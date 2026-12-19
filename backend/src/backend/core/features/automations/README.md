@@ -46,5 +46,6 @@ None.
 ### Tests
 
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/seed/test_demo_seed.py`
 
 <!-- module-facts:end -->

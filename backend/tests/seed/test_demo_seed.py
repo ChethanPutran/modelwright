@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.seed import runner, startup
+from backend.seed import extras, runner, startup
 from backend.seed.context import MODEL_NAME
 
 
@@ -56,7 +56,13 @@ def test_the_first_run_makes_every_area(seeded: runner.SeedReport) -> None:
     created = seeded.created
     assert created["projects"] == 1 and created["sweep_trials"] == 18 and created["annotations"] == 8
     assert (created["runs_completed"], created["runs_failed"], created["runs_stopped"]) == (4, 1, 1)
-    assert created["model_versions"] == 4 and created["exports"] == 1 and created["automation_runs"] == 1
+    assert (
+        created["model_versions"] == 7
+        and created["registered_models"] == 4
+        and created["graph_comments"] == 1
+        and created["exports"] == 1
+        and created["automation_runs"] == 1
+    )
     for area in ("members", "invites", "tokens", "secrets", "custom_components", "data_pipelines", "bundle_exports"):
         assert created[area] > 0, area
 
@@ -64,6 +70,23 @@ def test_the_first_run_makes_every_area(seeded: runner.SeedReport) -> None:
 def test_a_second_run_changes_nothing(seeded: runner.SeedReport) -> None:
     again = asyncio.run(runner.seed_demo())
     assert again.already_seeded and again.project_id == seeded.project_id and not again.created
+
+
+def test_a_demo_missing_the_extra_rows_is_topped_up(seeded: runner.SeedReport) -> None:
+    from backend.core.features.automations.store import get_automation_store
+    from backend.core.features.registry.store import get_registry_store
+
+    async def remove() -> None:
+        automations, registry = get_automation_store(), get_registry_store()
+        for found in await automations.list_automations(seeded.project_id):
+            if found["name"] == extras.EXTRA_AUTOMATIONS[1]["name"]:
+                await automations.delete(seeded.project_id, found["id"])
+        await registry.delete_model(seeded.project_id, "shapes-small")
+
+    asyncio.run(remove())
+    topped = asyncio.run(runner.seed_demo())
+    assert topped.already_seeded and topped.created == {"automations": 1, "registered_models": 1, "model_versions": 1}
+    assert not asyncio.run(runner.seed_demo()).created  # and the next run is a no-op again
 
 
 def test_runs_are_real_and_include_a_failed_and_a_stopped_one(api: Any) -> None:
@@ -82,12 +105,13 @@ def test_runs_are_real_and_include_a_failed_and_a_stopped_one(api: Any) -> None:
 def test_models_evaluations_batch_jobs_and_overview(api: Any, seeded: runner.SeedReport) -> None:
     model = api(f"/models/{MODEL_NAME}")
     assert len(model["versions"]) == 4
+    assert {m["name"] for m in api("/models")} == {MODEL_NAME, "shapes-small", "shapes-baseline", "shapes-int8"}
     assert api(f"/models/{MODEL_NAME}/versions/1/card")["sections"]["licence"]
     assert len(_items(api("/evaluation/reports?limit=50"))) >= 4
     assert [j["status"] for j in _items(api("/batch-inference/jobs?limit=50"))] == ["completed"]
     overview = api(f"/projects/{seeded.project_id}/overview")
     assert overview["production_model"]["model_version"]["version"] == 1
-    assert overview["models"] == {"registered": 1, "in_production": 1}
+    assert overview["models"] == {"registered": 4, "in_production": 1}
     assert api("/pipelines/artifacts?kind=model_path")["artifacts"]
 
 
@@ -96,7 +120,9 @@ def test_people_studio_and_data_areas(api: Any) -> None:
     assert {i["email"] for i in api("/auth/invites")} == {"new.member@example.com"}
     assert len(api("/model-studio/custom-components")) == 1
     assert len(api("/data-pipelines")) == 1 and len(api("/datasets")) == 2
-    automation = api("/automations")[0]
+    automations = api("/automations")
+    assert len(automations) == 3 and not any(a["enabled"] for a in automations)
+    automation = next(a for a in automations if a["name"].startswith("Nightly"))
     assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
     assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
     assert len(api("/sweeps")) == 1 and len(api("/recipes")) == 1
