@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
 
-class TaskPriority(str, Enum):
+class TaskPriority(StrEnum):
     """Priority levels used by the task queue."""
 
     CRITICAL = "critical"
@@ -20,7 +20,7 @@ class TaskPriority(str, Enum):
     BACKGROUND = "background"
 
 
-class TaskState(str, Enum):
+class TaskState(StrEnum):
     """Lifecycle states for a distributed task."""
 
     QUEUED = "queued"

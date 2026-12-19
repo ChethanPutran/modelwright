@@ -73,7 +73,7 @@ def node_requirements(node: PipelineNode, pipeline: Pipeline | None = None) -> t
     With ``pipeline``, a model wired from an upstream step (already finished when the node is ready) is used too.
     """
     resources = node.config.resources or {}
-    node_type = getattr(node.type, "value", node.type)
+    node_type = str(getattr(node.type, "value", node.type))
     cpu = resources.get("cpu", 1)
     if "memory_gb" in resources:
         return float(cpu), float(resources["memory_gb"])

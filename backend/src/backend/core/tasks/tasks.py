@@ -1,17 +1,21 @@
-from enum import Enum
+"""Task categories and types behind GET /tasks/* (legacy, not used by the pipeline)."""
+
+from enum import StrEnum
+from typing import Any, ClassVar
+
 from huggingface_hub import HfApi
 
 huggingface = HfApi()
 
 
 
-class TaskCategory(str, Enum):
+class TaskCategory(StrEnum):
     NLP = "NLP"
     Computer_Vision = "Computer Vision"
     Audio = "Audio"
     Multimodal = "Multimodal"
 
-class TaskType(str, Enum):
+class TaskType(StrEnum):
     TEXT_CLASSIFICATION = "text-classification"
     TOKEN_CLASSIFICATION = "token-classification"
     QUESTION_ANSWERING = "question-answering"
@@ -32,7 +36,7 @@ class TaskType(str, Enum):
 
 
 class Tasks:
-    TASK_CATEGORIES = {
+    TASK_CATEGORIES: ClassVar[dict[TaskCategory, list[TaskType]]] = {
     TaskCategory.NLP: [
         TaskType.TEXT_CLASSIFICATION,
         TaskType.TOKEN_CLASSIFICATION,
@@ -61,25 +65,25 @@ class Tasks:
     ]
 }
     @staticmethod
-    def get_available_tasks():
+    def get_available_tasks() -> list[TaskType]:
         # This is a placeholder implementation. In a real application, this might query a database or an external API.
         return [task for category in Tasks.TASK_CATEGORIES.values() for task in category]
     
     @staticmethod
-    def get_tasks_by_category(category: TaskCategory):
+    def get_tasks_by_category(category: TaskCategory) -> list[TaskType]:
         return Tasks.TASK_CATEGORIES.get(category, [])
     
     @staticmethod
-    def get_task_datasets(task_type: TaskType):
+    def get_task_datasets(task_type: TaskType) -> Any:
         # This is a placeholder implementation. In a real application, this might query a database or an external API.
         return huggingface.list_datasets(task_categories=task_type.value, limit=10)
 
     @staticmethod
-    def get_task_models(task_type: TaskType):
+    def get_task_models(task_type: TaskType) -> Any:
         # This is a placeholder implementation. In a real application, this might query a database or an external API.
         return huggingface.list_models(task=task_type.value, limit=10)
     
     @staticmethod
-    def get_task_categories():
+    def get_task_categories() -> list[TaskCategory]:
         return list(Tasks.TASK_CATEGORIES.keys())
     

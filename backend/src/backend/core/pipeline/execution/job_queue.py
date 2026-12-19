@@ -1,7 +1,7 @@
 """In-process priority queue of jobs, shared by the execution workers."""
 
 import asyncio
-from queue import PriorityQueue
+from queue import Empty, PriorityQueue
 from typing import Self
 from uuid import UUID
 
@@ -44,7 +44,7 @@ class JobQueue:
                 if job:
                     job.status = JobStatus.RUNNING
                 return job
-        except:
+        except Empty:
             return None
     
     async def get_job_status(self, job_id: UUID) -> BaseJob | None:

@@ -14,7 +14,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 ### Files
 
 - `__init__.py`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
-- `config.py`: (no module docstring)
+- `config.py`: Evaluation stage config: the single source of its defaults and limits.
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `metrics.py`: What the evaluation metrics are called, which way is better, and which ones headline each task.
 

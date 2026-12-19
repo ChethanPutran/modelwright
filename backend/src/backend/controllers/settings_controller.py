@@ -185,7 +185,7 @@ class SettingsController:
                     backup.unlink()
                     logger.info(f"Removed old backup: {backup.name}")
         except Exception as e:
-            logger.error(f"Failed to clean old backups: {e}")
+            logger.error(f"Failed to clean old backups: {e}", exc_info=True)
 
     async def list_backups(self) -> dict[str, Any]:
         """List all available backups"""
@@ -202,7 +202,7 @@ class SettingsController:
                             "size_bytes": backup_file.stat().st_size
                         })
                 except Exception as e:
-                    logger.error(f"Failed to read backup {backup_file}: {e}")
+                    logger.error(f"Failed to read backup {backup_file}: {e}", exc_info=True)
                     continue
             
             return {"backups": backups, "total": len(backups)}

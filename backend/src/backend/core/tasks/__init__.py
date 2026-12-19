@@ -1,3 +1,3 @@
-from .tasks import Tasks, TaskCategory, TaskType
+from .tasks import TaskCategory, Tasks, TaskType
 
-__all__ = ["Tasks", "TaskCategory", "TaskType"]
+__all__ = ["TaskCategory", "TaskType", "Tasks"]

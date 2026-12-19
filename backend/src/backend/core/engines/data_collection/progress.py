@@ -253,8 +253,11 @@ class CollectionTracker:
     async def _emit(self) -> None:
         self._last_emit = time.monotonic()
         self._dirty = False
+        callback = self.on_snapshot
+        if callback is None:
+            return
         try:
-            result = self.on_snapshot(self.snapshot())
+            result = callback(self.snapshot())
             if inspect.isawaitable(result):
                 await result
         except Exception:  # never let UI reporting break collection

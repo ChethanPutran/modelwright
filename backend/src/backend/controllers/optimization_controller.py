@@ -42,7 +42,6 @@ class OptimizationController(BaseController):
             Job information
         """
         try:
-            config = config or {}
             # Create job using factory
             job = JobFactory.create_optimization_job(
                 optimization_config=config,

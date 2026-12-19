@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Awaitable, Iterable
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
@@ -35,7 +35,8 @@ class SharedMemoryStore:
         self._connected = False
 
     async def ping(self) -> None:
-        await self.redis.ping()
+        # The client is async; its stubs also allow the sync (plain value) form.
+        await cast("Awaitable[bool]", self.redis.ping())
         self._connected = True
 
     async def ensure_consumer_group(self) -> None:
@@ -199,10 +200,13 @@ class SharedMemoryStore:
     async def write_heartbeat(self, heartbeat: WorkerHeartbeat) -> None:
         redis_key = f"{self.worker_heartbeat_prefix}{heartbeat.worker_id}"
         await self.redis.setex(redis_key, heartbeat.capacity * 10, heartbeat.model_dump_json())
-        await self.redis.hset("shared-memory:worker-heartbeats", heartbeat.worker_id, heartbeat.model_dump_json())
+        await cast(
+            "Awaitable[int]",
+            self.redis.hset("shared-memory:worker-heartbeats", heartbeat.worker_id, heartbeat.model_dump_json()),
+        )
 
     async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
-        values = await self.redis.hvals("shared-memory:worker-heartbeats")
+        values = await cast("Awaitable[list[Any]]", self.redis.hvals("shared-memory:worker-heartbeats"))
         return [WorkerHeartbeat.model_validate_json(value) for value in values]
 
     async def list_tasks(self) -> list[OrchestrationTask]:

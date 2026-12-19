@@ -2,7 +2,7 @@
 """Deployment stage settings (the source of defaults and limits) and the targets that are listed but not built."""
 
 import re
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -18,7 +18,7 @@ class DeploymentConfig(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
     serving_framework: str = Field(default="docker", description="docker (FastAPI model server container)")
     replicas: int = Field(default=1, ge=1, le=8, description="Containers to run")
-    host_port: Optional[int] = Field(default=None, ge=1024, le=65535, description="First host port (default: any free port)")
+    host_port: int | None = Field(default=None, ge=1024, le=65535, description="First host port (default: any free port)")
     memory_limit: str = Field(default="2g", description="Container memory limit")
     cpus: float = Field(default=2.0, gt=0, le=64, description="CPUs per container")
     bind_address: Literal["127.0.0.1", "0.0.0.0"] = Field(
@@ -58,11 +58,11 @@ class DeploymentConfig(BaseModel):
     azure_subscription_id: str = Field(default="", description="Azure subscription id")
     azure_resource_group: str = Field(default="", description="Azure resource group of the workspace")
     azure_workspace: str = Field(default="", description="Azure Machine Learning workspace name")
-    additional_params: Dict[str, Any] = Field(default_factory=dict, description="Additional parameters for model deployment")
+    additional_params: dict[str, Any] = Field(default_factory=dict, description="Additional parameters for model deployment")
     model_path: str = Field(default="")
-    deployment_id: Optional[str] = Field(default=None)
-    endpoint: Optional[str] = Field(default=None)
-    status_info: Dict[str, Any] = Field(default_factory=dict)
+    deployment_id: str | None = Field(default=None)
+    endpoint: str | None = Field(default=None)
+    status_info: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("cloud_credentials")
     @classmethod

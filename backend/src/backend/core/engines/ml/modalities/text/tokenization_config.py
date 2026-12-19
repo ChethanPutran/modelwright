@@ -1,5 +1,6 @@
+"""Tokenizer training stage config: the single source of its defaults and limits."""
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -33,10 +34,10 @@ class TokenizationConfig(BaseModel):
     text_field: str = Field(default="", description="Field holding the text (default: content/text)")
     output_path: str = Field(default="", description="Where to save the tokenizer (default: MODEL_STORAGE_PATH/tokenizers/<job id>)")
     dataset_path: str = Field(default="", description="Path to the dataset for training the tokenizer")
-    tokenizer_path: Optional[str] = Field(default=None)
+    tokenizer_path: str | None = Field(default=None)
     default_tokens: DefaultTokens = Field(default_factory=DefaultTokens, description="Default tokens for the tokenizer")
     tokenization_model_config: TokenizationModelConfig = Field(default_factory=TokenizationModelConfig, description="Model configuration for the tokenizer")
-    additional_params: Dict[str, Any] = Field(default_factory=dict, description="Additional parameters for tokenizer training")
+    additional_params: dict[str, Any] = Field(default_factory=dict, description="Additional parameters for tokenizer training")
 
 
 

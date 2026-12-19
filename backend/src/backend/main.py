@@ -1,10 +1,11 @@
-# app/main.py
+"""FastAPI application: lifespan (orchestrator start/stop), routers under /api/v1, exception handlers."""
 
 import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
@@ -90,14 +91,14 @@ manager = websocket_manager
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
     Lifespan context manager for startup and shutdown events
     """
     # Startup
     logger.info("Starting Modelwright...")
     logger.info(f"Environment: {settings.ENVIRONMENT}")
-    logger.info(f"API Version: v1")
+    logger.info("API Version: v1")
     auth.check_configuration()
     
     # Initialize orchestrator
@@ -264,7 +265,7 @@ app.include_router(websocket_router)
 
 
 @app.exception_handler(PlatformException)
-async def platform_exception_handler(request, exc: PlatformException):
+async def platform_exception_handler(request: Request, exc: PlatformException) -> JSONResponse:
     """Handle platform-specific exceptions"""
     logger.error(f"Platform exception: {exc.message}", exc_info=True)
     return JSONResponse(
@@ -278,9 +279,9 @@ async def platform_exception_handler(request, exc: PlatformException):
 
 
 @app.exception_handler(Exception)
-async def general_exception_handler(request, exc: Exception):
+async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle general exceptions"""
-    logger.error(f"Unexpected error: {str(exc)}", exc_info=True)
+    logger.error(f"Unexpected error: {exc!s}", exc_info=True)
     return JSONResponse(
         status_code=500,
         content={
@@ -292,7 +293,7 @@ async def general_exception_handler(request, exc: Exception):
 
 
 # Startup helper functions
-async def initialize_database(app: FastAPI):
+async def initialize_database(app: FastAPI) -> None:
     """
     Initialize database connections
     """
@@ -322,14 +323,14 @@ async def initialize_database(app: FastAPI):
             logger.warning("Database URL not configured, skipping database initialization")
             
     except Exception as e:
-        logger.error(f"Failed to initialize database: {str(e)}")
+        logger.error(f"Failed to initialize database: {e!s}")
         if settings.ENVIRONMENT == "production":
             raise
         else:
             logger.warning("Continuing without database connection")
 
 
-async def load_configurations(app: FastAPI):
+async def load_configurations(app: FastAPI) -> None:
     """
     Load additional configurations
     """
@@ -357,7 +358,7 @@ async def load_configurations(app: FastAPI):
         logger.info("No configuration files found in ./app/config")
 
 
-async def cleanup_resources(app: FastAPI):
+async def cleanup_resources(app: FastAPI) -> None:
     """
     Cleanup resources on shutdown
     """
@@ -377,7 +378,7 @@ async def cleanup_resources(app: FastAPI):
 
 # Middleware for request logging
 @app.middleware("http")
-async def log_requests(request, call_next):
+async def log_requests(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     """
     Log all incoming requests
     """

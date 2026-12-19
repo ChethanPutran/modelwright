@@ -73,7 +73,7 @@ async def websocket_execution_endpoint(websocket: WebSocket, execution_id: str) 
                             "execution_id": execution_id
                         }))
                     except Exception as e:
-                        logger.error(f"Failed to cancel execution: {e}")
+                        logger.error(f"Failed to cancel execution: {e}", exc_info=True)
                         await websocket.send_text(json.dumps({
                             "type": "error",
                             "message": f"Failed to cancel execution: {e!s}"
@@ -91,7 +91,7 @@ async def websocket_execution_endpoint(websocket: WebSocket, execution_id: str) 
                             "data": status
                         }))
                     except Exception as e:
-                        logger.error(f"Failed to get status: {e}")
+                        logger.error(f"Failed to get status: {e}", exc_info=True)
                         await websocket.send_text(json.dumps({
                             "type": "error",
                             "message": f"Failed to get status: {e!s}"
@@ -149,7 +149,7 @@ async def websocket_job_endpoint(websocket: WebSocket, job_id: str) -> None:
                         job_uuid = UUID(job_id)
                         job = orchestrator.get_job(job_uuid)
                         
-                        if job and hasattr(job, 'execution_id'):
+                        if job and job.execution_id is not None:
                             await orchestrator.cancel_execution(job.execution_id)
                             await websocket.send_text(json.dumps({
                                 "type": "cancelled",
@@ -161,7 +161,7 @@ async def websocket_job_endpoint(websocket: WebSocket, job_id: str) -> None:
                                 "message": "Job not found or cannot be cancelled"
                             }))
                     except Exception as e:
-                        logger.error(f"Failed to cancel job: {e}")
+                        logger.error(f"Failed to cancel job: {e}", exc_info=True)
                         await websocket.send_text(json.dumps({
                             "type": "error",
                             "message": f"Failed to cancel job: {e!s}"
@@ -191,7 +191,7 @@ async def websocket_job_endpoint(websocket: WebSocket, job_id: str) -> None:
                                 "message": "Job not found"
                             }))
                     except Exception as e:
-                        logger.error(f"Failed to get job status: {e}")
+                        logger.error(f"Failed to get job status: {e}", exc_info=True)
                         await websocket.send_text(json.dumps({
                             "type": "error",
                             "message": f"Failed to get job status: {e!s}"

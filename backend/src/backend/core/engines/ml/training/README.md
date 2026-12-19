@@ -13,8 +13,8 @@ Training: the stage config models (backends and registries follow, docs/architec
 ### Files
 
 - `__init__.py`: Training: the stage config models (backends and registries follow, docs/architecture/modality-generalization.md).
-- `config.py`: (no module docstring)
-- `finetuning_config.py`: (no module docstring)
+- `config.py`: Training stage config: the single source of its defaults and limits.
+- `finetuning_config.py`: Fine-tuning stage config: the single source of its defaults and limits.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
 
 ### Used by other packages (its public interface)

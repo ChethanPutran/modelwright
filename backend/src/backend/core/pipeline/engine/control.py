@@ -119,6 +119,7 @@ class RunControls:
         try:
             merged = {**self._local, **cast("dict[str, str]", self._redis.hgetall(REDIS_KEY))}
         except Exception:
+            logger.debug("Run controls: could not read Redis, using in-process state", exc_info=True)
             merged = dict(self._local)
         self._cache = (time.monotonic(), merged)
         return merged

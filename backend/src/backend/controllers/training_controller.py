@@ -34,7 +34,6 @@ class TrainingController(BaseController):
         """Start a training job"""
         
         try:
-            config = config or {}
             
             # Create job
             job = JobFactory.create_training_job(
@@ -70,7 +69,6 @@ class TrainingController(BaseController):
         """Start a fine-tuning job"""
         
         try:
-            config = config or {}
             
             
             # Create job

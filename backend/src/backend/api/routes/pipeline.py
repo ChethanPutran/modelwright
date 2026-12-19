@@ -650,7 +650,8 @@ async def validate_pipeline(
             nodes=result.get("nodes", 0),
             edges=result.get("edges", 0)
         )
-    except Exception as e:
+    except Exception as e:  # any failure to build the pipeline means "invalid", with the reason
+        logger.info("Pipeline definition is invalid: %s", e, exc_info=True)
         return ValidationResponse(
             valid=False,
             message="Pipeline definition is invalid",

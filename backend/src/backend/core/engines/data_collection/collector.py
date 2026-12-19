@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ from .base import Document
 from .config import DataCollectionConfig
 from .progress import CollectionTracker, SnapshotCallback
 from .sources import SCRAPER_CLASSES, CollectionContext
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -101,6 +104,7 @@ class MultiSourceCollector:
             try:
                 self.tracker.control = self._control(None)
             except Exception:
+                logger.debug("Collection heartbeat: could not read the run controls", exc_info=True)
                 self.tracker.control = None
             await self.tracker.touch()
 

@@ -225,7 +225,7 @@ async def get_finetuning_logs(
     if isinstance(logs, list) and len(logs) > tail:
         logs = logs[-tail:]
     
-    return LogsResponse(**{"job_id": job_id, "logs": logs, "tail": tail})
+    return LogsResponse(logs=logs, tail=tail)  # LogsResponse has no job_id field; it was always dropped
 
 
 @router.get("/strategies", response_model=ListResourcesResponse)

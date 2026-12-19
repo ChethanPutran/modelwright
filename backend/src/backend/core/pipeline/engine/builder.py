@@ -1,6 +1,7 @@
 """Pipeline builder: step-by-step construction of a pipeline graph with visual layout and templates."""
 
 import json
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from datetime import datetime
@@ -17,6 +18,8 @@ from backend.core.engines.runs.models import (
     VisualEdge,
     VisualNode,
 )
+
+logger = logging.getLogger(__name__)
 
 # Node counts above which `_generate_tags` labels a pipeline "complex" or "medium".
 _COMPLEX_NODE_COUNT = 10
@@ -736,8 +739,8 @@ class PipelineBuilder:
         for handler in self._change_handlers:
             try:
                 handler(change_type, data, self)
-            except Exception as e:
-                print(f"Error in change handler: {e}")
+            except Exception:  # a broken listener must not stop the edit or the other listeners
+                logger.exception("Error in pipeline change handler")
     
     def on_change(self, handler: Callable[..., Any]) -> 'PipelineBuilder':
         """
@@ -1153,95 +1156,3 @@ class PipelineTemplate:
         builder.add_edge("model_loader", "api_server")
 
         return builder
-
-# Example usage and demonstration
-if __name__ == "__main__":
-    # Example 1: Building a simple pipeline
-    print("=== Example 1: Simple Pipeline ===")
-    builder = PipelineBuilder(name="Simple Training Pipeline", description="A simple pipeline for training a model")
-    
-    builder.add_node(
-        name="Data Ingestion",
-        node_type=NodeType.DATA_INGESTION,
-        metadata={"dataset": "imdb", "split": "train"}
-    )
-    
-    builder.add_node(
-        name="Data Processing",
-        node_type=NodeType.DATA_PROCESSING,
-        metadata={"clean_text": True, "normalize": True}
-    )
-    
-    builder.add_node(
-        name="Model Training",
-        node_type=NodeType.MODEL_TRAINING,
-        metadata={"model": "bert-base", "epochs": 3},
-        resources={"cpu": 4, "memory_gb": 16, "gpu": 1}
-    )
-    
-    builder.add_edge("ingest", "process")
-    builder.add_edge("process", "train")
-    
-    # Apply layout
-    builder.apply_layout()
-    
-    # Build pipeline
-    pipeline = builder.build()
-    print(f"Built pipeline: {pipeline.name}")
-    print(f"Nodes: {len(pipeline.nodes)}")
-    print(f"Edges: {len(pipeline.edges)}")
-    print()
-    
-    # Example 2: Using templates
-    print("=== Example 2: Using Templates ===")
-    rag_pipeline = PipelineTemplate.rag_pipeline()
-    rag_pipeline.apply_layout()
-    rag_pipeline.validate()
-    
-    print(f"RAG Pipeline: {rag_pipeline.pipeline.name}")
-    print(f"Nodes: {len(rag_pipeline.pipeline.nodes)}")
-    print(f"Edges: {len(rag_pipeline.pipeline.edges)}")
-    
-    # Export to DAG format
-    dag_json = rag_pipeline.export_to_dag_json()
-    print(f"DAG Export: {len(dag_json['nodes'])} nodes, {len(dag_json['edges'])} edges")
-    print()
-    
-    # Example 3: JSON serialization
-    print("=== Example 3: JSON Serialization ===")
-    json_str = rag_pipeline.to_json(indent=2)
-    print(f"JSON length: {len(json_str)} characters")
-    
-    # Rebuild from JSON
-    data = rag_pipeline.to_dict()
-    rebuilt = PipelineBuilder.from_dict(data)
-    print(f"Rebuilt pipeline: {rebuilt.pipeline.name}")
-    print(f"Rebuilt nodes: {len(rebuilt.pipeline.nodes)}")
-    print()
-    
-    # Example 4: Subgraph extraction
-    print("=== Example 4: Subgraph Extraction ===")
-    subgraph = rag_pipeline.get_subgraph(["data_loader", "doc_processor", "embedding_gen"])
-    print(f"Subgraph: {subgraph.pipeline.name}")
-    print(f"Nodes in subgraph: {len(subgraph.pipeline.nodes)}")
-    
-    # Example 5: Pipeline merging
-    print("\n=== Example 5: Pipeline Merging ===")
-    classification = PipelineTemplate.classification_pipeline()
-    classification.merge_pipeline(rag_pipeline, prefix="rag_")
-    print(f"Merged pipeline: {classification.pipeline.name}")
-    print(f"Total nodes: {len(classification.pipeline.nodes)}")
-    print(f"Total edges: {len(classification.pipeline.edges)}")
-    
-    # Example 6: Change tracking
-    print("\n=== Example 6: Change Tracking ===")
-    def on_change(change_type: str, data: dict[str, Any], builder: PipelineBuilder) -> None:
-        print(f"  Change: {change_type} - {data}")
-    
-    builder = PipelineTemplate.classification_pipeline()
-    builder.on_change(on_change)
-    builder.update_node_config("train_bert", config={"epochs": 10})
-    builder.add_node(
-        name="New Node",
-        node_type=NodeType.DATA_PROCESSING
-    )

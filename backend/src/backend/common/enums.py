@@ -1,6 +1,6 @@
 """Enums shared across the backend: node, job and execution states and types."""
 
-from enum import Enum
+from enum import Enum, StrEnum
 
 
 class JobPriority(Enum):
@@ -42,31 +42,31 @@ class JobType(Enum):
     DATA_PIPELINE = "data_pipeline"
 
 
-class ModelType(str, Enum):
+class ModelType(StrEnum):
     BERT = "bert"
     BART = "bart"
     GPT = "gpt"
     VIT = "vit"
     VLM = "vlm"
 
-class FinetuningStrategy(str, Enum):
+class FinetuningStrategy(StrEnum):
     FULL = "full"
     LORA = "lora"
     ADAPTER = "adapter"
     PREFIX_TUNING = "prefix_tuning"
 
-class TaskType(str, Enum):
+class TaskType(StrEnum):
     CLASSIFICATION = "classification"
     SUMMARIZATION = "summarization"
     QA = "qa"
     GENERATION = "generation"
 
-class OptimizationType(str, Enum):
+class OptimizationType(StrEnum):
     PRUNING = "pruning"
     DISTILLATION = "distillation"
     QUANTIZATION = "quantization"
 
-class DeploymentTarget(str, Enum):
+class DeploymentTarget(StrEnum):
     LOCAL = "local"
     CLOUD = "cloud"
     EDGE = "edge"

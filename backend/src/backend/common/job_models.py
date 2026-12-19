@@ -40,32 +40,32 @@ class BaseJob(BaseModel):
     """Base job class with common functionality."""
 
     job_id: UUID = Field(default_factory=uuid4)
-    job_type: JobType = Field(JobType.DATA_PROCESSING)
-    status: JobStatus = Field(JobStatus.PENDING)
-    priority: JobPriority = Field(JobPriority.NORMAL)
-    progress: float = Field(0.0)
+    job_type: JobType = Field(default=JobType.DATA_PROCESSING)
+    status: JobStatus = Field(default=JobStatus.PENDING)
+    priority: JobPriority = Field(default=JobPriority.NORMAL)
+    progress: float = Field(default=0.0)
 
     # All timestamps are aware UTC — consistent across naive/aware callers
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
-    started_at: datetime | None = Field(None)
-    completed_at: datetime | None = Field(None)
+    started_at: datetime | None = Field(default=None)
+    completed_at: datetime | None = Field(default=None)
 
     # Identity / linkage
-    execution_id: UUID | None = Field(None)
-    pipeline_id: UUID | None = Field(None)
-    node_id: str | None = Field(None)
-    user_id: str | None = Field(None)
+    execution_id: UUID | None = Field(default=None)
+    pipeline_id: UUID | None = Field(default=None)
+    node_id: str | None = Field(default=None)
+    user_id: str | None = Field(default=None)
 
     # Result & error
-    result: dict[str, Any] | None = Field(None)
-    error: str | None = Field(None)
+    result: dict[str, Any] | None = Field(default=None)
+    error: str | None = Field(default=None)
     metadata: dict[str, Any] = Field(default_factory=dict)
     metrics: dict[str, Any] = Field(default_factory=dict)
 
     # Retry policy
-    retry_count: int = Field(0)
-    max_retries: int = Field(3)
+    retry_count: int = Field(default=0)
+    max_retries: int = Field(default=3)
     retry_policy: dict[str, Any] = Field(
         default_factory=lambda: {"retries": 3, "delay_seconds": 5}
     )

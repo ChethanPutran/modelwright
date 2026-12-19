@@ -197,7 +197,8 @@ class SharedMemoryWorker:
                 raise
             logger.info("Task %s was cancelled while running", task.task_id)
             await self.store.acknowledge_task(message_id)
-        except Exception as exc:
+        except Exception as exc:  # the step failed: record it on the task (retry or fail), never crash the worker
+            logger.warning("Task %s failed: %s", task.task_id, exc, exc_info=True)
             task.mark_failed(str(exc))
             partial = getattr(exc, "partial_result", None)
             if isinstance(partial, dict):  # what the step recorded before failing (e.g. where it ran)
