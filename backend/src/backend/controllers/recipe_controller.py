@@ -145,6 +145,9 @@ class RecipeController:
 
         return await asyncio.to_thread(work)
 
+    async def delete(self, recipe_id: str, project_id: str) -> dict[str, Any]:
+        return await asyncio.to_thread(self.store.delete, recipe_id, project_id)
+
     async def form(self, recipe_id: str, project_id: str) -> list[dict[str, Any]]:
         record = await asyncio.to_thread(self.store.get, recipe_id, project_id)
         return await asyncio.to_thread(recipes.recipe_form, record.get("settings") or {})

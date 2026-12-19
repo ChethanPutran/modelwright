@@ -107,6 +107,18 @@ class LabelingStore:
         async with self._session() as session:
             return await self._task(session, project_id, task_id)
 
+    async def delete_task(self, project_id: str, task_id: str) -> LabelingTaskRow:
+        """Delete a task with its items, annotations and skips (children explicitly: SQLite does not enforce the
+        cascades by default). Returns the deleted task."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await self._task(session, project_id, task_id)
+            await session.execute(delete(LabelingSkipRow).where(LabelingSkipRow.task_id == task_id))
+            await session.execute(delete(AnnotationRow).where(AnnotationRow.task_id == task_id))
+            await session.execute(delete(LabelingItemRow).where(LabelingItemRow.task_id == task_id))
+            await session.delete(row)
+        return row
+
     # ---------------------------------------------------------------- items
 
     async def items(self, task_id: str) -> list[LabelingItemRow]:

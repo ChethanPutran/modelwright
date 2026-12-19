@@ -30,7 +30,7 @@ the orchestrator and the recipes.
 
 ### Used by other packages (its public interface)
 
-`SweepError`, `SweepNotFoundError`, `SweepService`, `SweepStateError`, `get_sweep_store`, `models.SweepStatus`, `models.TrialStatus`, `reset_sweep_store`
+`SweepError`, `SweepNotFoundError`, `SweepService`, `SweepStateError`, `get_sweep_store`, `models.SweepStatus`, `models.TrialStatus`, `reset_sweep_store`, `service.MAX_PARALLEL_TRIALS`, `service.MAX_TRIALS`
 
 ### Depends on
 
@@ -38,7 +38,7 @@ the orchestrator and the recipes.
 
 ### Imported by
 
-`api.routes`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `dependencies`, `main`, `seed`
 
 ### Settings read
 

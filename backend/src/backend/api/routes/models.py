@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from backend.api.schemas.common import JobAccepted, ModelVersionSummary
+from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.model_cards import ModelCard, ModelCardUpdate
 from backend.api.schemas.model_exports import ExportFormatCatalog, ExportRequest
 from backend.api.schemas.models import (
@@ -27,12 +28,14 @@ from backend.api.schemas.models import (
     RegisteredModelCreate,
     RegisteredModelSummary,
 )
+from backend.controllers import create_forms
 from backend.controllers.optimization_controller import OptimizationController
 from backend.core.engines.ml.optimization.config import OptimizationConfig
 from backend.core.features.registry.service import ModelRegistry, RegistryRequestError
 from backend.core.features.registry.store import RegistryConflictError, RegistryNotFoundError
 from backend.core.features.reports import render_model_card
 from backend.core.platform.config import settings
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.dependencies.controller import get_optimization_controller
 from backend.dependencies.ship import get_model_registry
@@ -82,6 +85,18 @@ async def create_model(
         raise _http_error(exc) from exc
 
 
+@router.get("/forms/create", response_model=CreateForm)
+async def get_create_form() -> CreateForm:
+    """The fields of the Register Model dialog."""
+    return create_forms.model_form()
+
+
+@router.get("/forms/version", response_model=CreateForm)
+async def get_version_form() -> CreateForm:
+    """The fields of the Add Version dialog."""
+    return create_forms.version_form()
+
+
 @router.get("/{model_name}", response_model=RegisteredModel)
 async def get_model(
     model_name: str, http_request: Request, registry: ModelRegistry = Depends(get_model_registry)
@@ -91,6 +106,20 @@ async def get_model(
         return await registry.get_model(current_project(http_request), model_name)
     except RegistryNotFoundError as exc:
         raise _http_error(exc) from exc
+
+
+@router.delete("/{model_name}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_model(
+    model_name: str, http_request: Request, registry: ModelRegistry = Depends(get_model_registry)
+) -> Response:
+    """Delete a model and all its versions from the registry; the model files stay with the runs that made them.
+    Refused (409) while one of its versions is deployed."""
+    try:
+        await registry.delete_model(current_project(http_request), model_name)
+    except (RegistryNotFoundError, RegistryConflictError) as exc:
+        raise _http_error(exc) from exc
+    annotate(http_request, resource_label=model_name, summary="model deleted from the registry")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{model_name}/versions", response_model=ModelVersionSummary, status_code=status.HTTP_201_CREATED)
@@ -140,6 +169,19 @@ async def update_version(
         )
     except (RegistryNotFoundError, RegistryRequestError) as exc:
         raise _http_error(exc) from exc
+
+
+@router.delete("/{model_name}/versions/{version}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_version(
+    model_name: str, version: int, http_request: Request, registry: ModelRegistry = Depends(get_model_registry)
+) -> Response:
+    """Delete one version from the registry (its files stay with the run); refused (409) while it is deployed."""
+    try:
+        await registry.delete_version(current_project(http_request), model_name, version)
+    except (RegistryNotFoundError, RegistryConflictError) as exc:
+        raise _http_error(exc) from exc
+    annotate(http_request, resource_label=f"{model_name} v{version}", summary="model version deleted from the registry")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{model_name}/versions/{version}/card", response_model=ModelCard)

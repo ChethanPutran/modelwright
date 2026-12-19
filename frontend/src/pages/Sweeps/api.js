@@ -10,3 +10,8 @@ export const getTrials = (id) => apiService.request(`${sweep(id)}/trials`);
 export const controlSweep = (id, action) => apiService.request(`${sweep(id)}/${action}`, { method: 'POST' });
 /** Run the recipe with the best trial's settings. */
 export const trainBest = (id) => apiService.request(`${sweep(id)}/train-best`, { method: 'POST' });
+/** The New Sweep dialog's fields. */
+export const getSweepCreateForm = () => apiService.request('/sweeps/forms/create');
+export const createSweep = (body) => apiService.request('/sweeps', { method: 'POST', data: body });
+/** Delete an ended sweep with its trials (409 while it runs). */
+export const deleteSweep = (id) => apiService.request(sweep(id), { method: 'DELETE' });

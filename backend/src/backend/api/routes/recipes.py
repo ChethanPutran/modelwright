@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 
+from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.recipes import (
     ExecutionAccepted,
     Recipe,
@@ -20,8 +21,10 @@ from backend.api.schemas.recipes import (
     RecipeSummary,
     RecipeWrite,
 )
+from backend.controllers import create_forms
 from backend.controllers.recipe_controller import get_recipe_controller
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
@@ -49,6 +52,12 @@ async def create_recipe(body: RecipeWrite, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/forms/create", response_model=CreateForm)
+async def get_create_form() -> CreateForm:
+    """The fields of the New Recipe dialog."""
+    return create_forms.recipe_form()
+
+
 @router.get("/{recipe_id}", response_model=Recipe)
 async def get_recipe(recipe_id: str, request: Request) -> dict[str, Any]:
     """A recipe with its settings, YAML, bindings and edits since its last run."""
@@ -67,6 +76,17 @@ async def save_recipe(recipe_id: str, body: RecipeWrite, request: Request) -> di
         raise _not_found(recipe_id) from exc
     except RecipeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/{recipe_id}", status_code=204)
+async def delete_recipe(recipe_id: str, request: Request) -> Response:
+    """Delete a recipe and its revision history; runs it started are kept."""
+    try:
+        record = await get_recipe_controller().delete(recipe_id, current_project(request))
+    except RecipeNotFoundError as exc:
+        raise _not_found(recipe_id) from exc
+    annotate(request, resource_label=str(record.get("name") or recipe_id), summary="recipe deleted")
+    return Response(status_code=204)
 
 
 @router.get("/{recipe_id}/form", response_model=list[RecipeFormSection])

@@ -19,7 +19,7 @@ Model registry: registered models, versions, stages and model cards (d21 Models)
 
 ### Used by other packages (its public interface)
 
-`model_files.DEPLOYMENT_STEP`, `model_files.describe_model`, `model_files.model_uri_of`, `service.ModelRegistry`, `service.RegistryRequestError`, `store.ARCHIVED`, `store.PRODUCTION`, `store.RegistryConflictError`, `store.RegistryError`, `store.RegistryNotFoundError`, `store.RegistryStore`, `store.get_registry_store`, `store.reset_registry_store`
+`model_files.DEPLOYMENT_STEP`, `model_files.describe_model`, `model_files.model_uri_of`, `service.ModelRegistry`, `service.NAME_MAX_CHARS`, `service.RegistryRequestError`, `service.TASK_LABELS`, `store.ARCHIVED`, `store.PRODUCTION`, `store.RegistryConflictError`, `store.RegistryError`, `store.RegistryNotFoundError`, `store.RegistryStore`, `store.get_registry_store`, `store.reset_registry_store`
 
 ### Depends on
 
@@ -35,6 +35,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_create_forms.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_training_checkpoints.py`

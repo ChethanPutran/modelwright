@@ -186,6 +186,9 @@ class AuditResourceTypeOption(Contract):
         "machine",
         "setting",
         "assistant",
+        "recipe",
+        "sweep",
+        "labeling_task",
     ]
     label: str
 

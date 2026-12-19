@@ -1,19 +1,42 @@
-// The project's labeling tasks; opening one goes to its labeling workspace.
-import { Alert, Box, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+// The project's labeling tasks; opening one goes to its labeling workspace. New Labeling Task… creates one from the
+// backend's form; Delete… removes one with its items and annotations.
+import { useState } from 'react';
+import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel } from '../../components/ui';
+import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import MeterRow from '../../components/ui/MeterRow';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
-import { listTasks } from './api';
+import { runAction } from '../../utils/plannedAction';
+import { createTask, deleteTask, getTaskCreateForm, listTasks } from './api';
 
 export default function TaskList() {
   const navigate = useNavigate();
   const tasks = useApiData(listTasks);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const open = (id) => navigate(`/labeling/${encodeURIComponent(id)}`);
+  const remove = async (e, t) => {
+    e.stopPropagation();
+    const ok = await confirm({
+      title: `Delete ${t.name}?`,
+      message: 'The task, its queue and every annotation in it are deleted. Dataset versions saved from it are kept.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    setNotice(await runAction(() => deleteTask(t.id), `Deleted ${t.name}.`));
+    tasks.reload();
+  };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1280 }}>
+      <ToolbarActions>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Labeling Task…</Button>
+      </ToolbarActions>
       {tasks.loading && <LinearProgress />}
       {tasks.error && <Alert severity="error">{tasks.error}</Alert>}
+      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       <Panel title="Labeling tasks" bodySx={{ px: 0, pb: 0.5 }}>
         {tasks.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No labeling tasks in this project.</Typography>
@@ -28,11 +51,12 @@ export default function TaskList() {
                 <TableCell align="right">Agreement</TableCell>
                 <TableCell align="right">Disagreements</TableCell>
                 <TableCell>Created</TableCell>
+                <TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
               {(tasks.data || []).map((t) => (
-                <TableRow key={t.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/labeling/${encodeURIComponent(t.id)}`)}>
+                <TableRow key={t.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(t.id)}>
                   <TableCell><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography variant="caption" color="text.secondary">{t.task_label}</Typography></TableCell>
                   <TableCell>{t.dataset_id} · {t.dataset_version}</TableCell>
                   <TableCell><MeterRow label={null} value={t.labelled / (t.total || 1)} text={`${t.labelled.toLocaleString()} / ${t.total.toLocaleString()}`} /></TableCell>
@@ -40,12 +64,21 @@ export default function TaskList() {
                   <TableCell align="right">{t.agreement ? t.agreement.value.toFixed(2) : '—'}</TableCell>
                   <TableCell align="right">{t.disagreements}</TableCell>
                   <TableCell>{formatTime(t.created_at)}</TableCell>
+                  <TableCell align="right">
+                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${t.name}`}
+                      onClick={(e) => remove(e, t)}>Delete…</Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Panel>
+      {creating && (
+        <FormDialog title="New labeling task" loadForm={getTaskCreateForm} onSubmit={createTask}
+          onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+      )}
+      {confirmDialog}
     </Box>
   );
 }

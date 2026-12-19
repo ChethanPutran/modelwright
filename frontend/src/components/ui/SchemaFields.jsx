@@ -8,8 +8,13 @@
 // variant 'inspector' is the pipeline inspectors' form (DataPipeline design): a semibold grey label above the control,
 // a pill switcher for a choice of up to three, a switch with its value for a 'probability', and a bar with a small
 // value box for a ranged slider.
+// The standard variant also draws the create forms' types (GET /<area>/forms/create): 'multiselect' (several of the
+// options), 'tags' (a free list of strings) and 'rows' (a list of objects, one line of `item_fields` each).
 import { useState } from 'react';
-import { Box, FormControlLabel, InputBase, MenuItem, Select, Slider, Stack, Switch, TextField, Typography } from '@mui/material';
+import {
+  Autocomplete, Box, Button, Chip, FormControlLabel, IconButton, InputBase, MenuItem, Select, Slider, Stack, Switch, TextField, Typography,
+} from '@mui/material';
+import { Add as AddIcon, Close as CloseIcon } from '@mui/icons-material';
 import SegmentedControl from './SegmentedControl';
 import ToggleSwitch from './ToggleSwitch';
 import { fieldLabelSx } from './compactStyles';
@@ -114,6 +119,39 @@ const optionList = (field, optionsFor) => {
   return raw.map((o) => (typeof o === 'object' ? { value: o.value ?? o.id, label: o.label ?? o.name ?? String(o.value ?? o.id), disabled: o.disabled } : { value: o, label: String(o) }));
 };
 
+const rowDefaults = (itemFields) => Object.fromEntries(
+  (itemFields || []).filter((f) => f.default !== undefined && f.default !== null).map((f) => [f.key, f.default]),
+);
+
+// A list of objects: one line of fields per row, a remove button on each, Add below.
+function RowsField({ field, rows, onChange, optionsFor, disabled }) {
+  const items = Array.isArray(rows) ? rows : [];
+  const columns = field.item_fields || [];
+  const setRow = (i, row) => onChange(items.map((r, j) => (j === i ? row : r)));
+  return (
+    <Stack spacing={1}>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>{field.label}{field.required ? ' *' : ''}</Typography>
+      {field.help && <Typography variant="caption" color="text.secondary">{field.help}</Typography>}
+      {items.map((row, i) => (
+        // Rows have no id; they are edited in place, so the index is their key.
+        <Box key={i} role="group" aria-label={`${field.label} ${i + 1}`}
+          sx={{ display: 'grid', gridTemplateColumns: `${columns.map((c) => (c.type === 'tags' ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)')).join(' ')} auto`, gap: 1, alignItems: 'start' }}>
+          {columns.map((c) => (
+            <Field key={c.key} field={c} value={row?.[c.key]} optionsFor={optionsFor} disabled={disabled} variant="standard"
+                   onChange={(v) => setRow(i, { ...row, [c.key]: v })} />
+          ))}
+          <IconButton size="small" aria-label={`Remove ${field.label} ${i + 1}`} disabled={disabled}
+            onClick={() => onChange(items.filter((_, j) => j !== i))}><CloseIcon fontSize="small" /></IconButton>
+        </Box>
+      ))}
+      <Box>
+        <Button size="small" startIcon={<AddIcon />} disabled={disabled}
+          onClick={() => onChange([...items, rowDefaults(columns)])}>Add</Button>
+      </Box>
+    </Stack>
+  );
+}
+
 function Field({ field, value, onChange, optionsFor, disabled, variant, valueLabel }) {
   const current = value === undefined || value === null ? field.default ?? '' : value;
   if (variant === 'inspector' && !['boolean', 'checkbox'].includes(field.type)) {
@@ -122,7 +160,30 @@ function Field({ field, value, onChange, optionsFor, disabled, variant, valueLab
   if (variant === 'compact' && !['boolean', 'checkbox'].includes(field.type) && !(field.type === 'slider' && typeof field.min === 'number')) {
     return <CompactField field={field} current={current} options={optionList(field, optionsFor)} valueLabel={valueLabel} onChange={onChange} disabled={disabled} />;
   }
-  const common = { size: 'small', fullWidth: true, label: field.label, disabled, helperText: field.help || field.description };
+  const common = {
+    size: 'small', fullWidth: true, label: field.label, disabled, required: Boolean(field.required), helperText: field.help || field.description,
+  };
+  if (field.type === 'rows') {
+    return <RowsField field={field} rows={value ?? field.default} onChange={onChange} optionsFor={optionsFor} disabled={disabled} />;
+  }
+  if (field.type === 'tags') {
+    return (
+      <Autocomplete multiple freeSolo size="small" options={[]} disabled={disabled} value={Array.isArray(current) ? current : []}
+        onChange={(_, v) => onChange(v.map((t) => String(t).trim()).filter(Boolean))}
+        renderTags={(tags, getTagProps) => tags.map((t, i) => { const { key, ...tagProps } = getTagProps({ index: i }); return <Chip key={key} size="small" label={t} {...tagProps} />; })}
+        renderInput={(params) => <TextField {...params} {...common} placeholder="Type, then Enter" />} />
+    );
+  }
+  if (field.type === 'multiselect') {
+    const options = optionList(field, optionsFor);
+    const chosen = Array.isArray(current) ? current : [];
+    return (
+      <TextField select {...common} value={chosen} onChange={(e) => onChange(e.target.value)}
+        slotProps={{ select: { multiple: true, renderValue: (v) => options.filter((o) => v.includes(o.value)).map((o) => o.label).join(', ') } }}>
+        {options.map((o) => <MenuItem key={String(o.value)} value={o.value} disabled={o.disabled}>{o.label}</MenuItem>)}
+      </TextField>
+    );
+  }
   if (field.type === 'boolean' || field.type === 'checkbox') {
     return (
       <FormControlLabel

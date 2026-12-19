@@ -13,3 +13,7 @@ export const saveDefinition = (d) =>
 
 // The assistant's calls are Model Studio's (one conversation API for both canvases).
 export { getConversation, patchProposal, sendMessage, startConversation } from '../../../ModelStudio/api.js';
+
+export const listDefinitions = () => apiService.request('/pipelines/definitions');
+/** Delete a saved pipeline; its runs are kept. */
+export const deleteDefinition = (id) => apiService.request(definition(id), { method: 'DELETE' });

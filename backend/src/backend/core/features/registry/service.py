@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 from backend.core.engines.ml.evaluation.metrics import METRIC_LABELS
 from backend.core.features.registry.model_files import DEPLOYMENT_STEP, describe_model, model_uri_of
-from backend.core.features.registry.store import RegistryError, RegistryStore
+from backend.core.features.registry.store import RegistryConflictError, RegistryError, RegistryStore
 from backend.core.pipeline.engine.run_insights import run_environment, training_step
 from backend.core.pipeline.engine.run_store import RunStore, artifact_label
 from backend.core.platform.environment import describe_environment, short_commit
@@ -209,6 +209,26 @@ class ModelRegistry:
             raise RegistryRequestError(f"v{version} is still being trained; promote it when its run has finished")
         row = await self.store.update_version(project_id, name, version, stage=stage, description=description)
         return await self._version_summary(project_id, row, await self._latest_reports(project_id))
+
+    async def _refuse_if_deployed(self, project_id: str, name: str, row: dict[str, Any]) -> None:
+        if await self._deployments(project_id, row["model_uri"]):
+            raise RegistryConflictError(
+                f"{name} v{row['version']} is deployed; remove its deployment before deleting it from the registry"
+            )
+
+    async def delete_version(self, project_id: str, name: str, version: int) -> dict[str, Any]:
+        """Delete a version from the registry (its files stay with the run that made them); a deployed version is
+        refused (``RegistryConflictError``)."""
+        row = await self.store.get_version(project_id, name, version)
+        await self._refuse_if_deployed(project_id, name, row)
+        return await self.store.delete_version(project_id, name, version)
+
+    async def delete_model(self, project_id: str, name: str) -> dict[str, Any]:
+        """Delete a model and its versions from the registry; refused while any version is deployed."""
+        model = await self.store.get_model(project_id, name)
+        for row in model["versions"]:
+            await self._refuse_if_deployed(project_id, name, row)
+        return await self.store.delete_model(project_id, name)
 
     async def _latest_reports(self, project_id: str) -> dict[str, dict[str, Any]]:
         """Newest evaluation report summary per evaluated model path."""

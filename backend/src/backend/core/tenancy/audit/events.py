@@ -61,6 +61,9 @@ RESOURCE_TYPE_LABELS: dict[str, str] = {
     "machine": "Machines",
     "setting": "Settings",
     "assistant": "Assistant",
+    "recipe": "Recipes",
+    "sweep": "Sweeps",
+    "labeling_task": "Labeling",
 }
 
 OUTCOMES = ("success", "denied", "failed")
@@ -108,6 +111,11 @@ RULES: tuple[AuditRule, ...] = (
     _rule("POST", f"/deployment/execute/{_ID}", "deployment_created", "deployment"),
     _rule("DELETE", f"/deployment/containers/{_ID}", "deployment_deleted", "deployment"),
     _rule("DELETE", f"/model-graphs/{_ID}", "resource_deleted", "model"),
+    _rule("DELETE", f"/recipes/{_ID}", "resource_deleted", "recipe"),
+    _rule("DELETE", f"/sweeps/{_ID}", "resource_deleted", "sweep"),
+    _rule("DELETE", f"/labeling-tasks/{_ID}", "resource_deleted", "labeling_task"),
+    _rule("DELETE", f"/models/{_ID}", "resource_deleted", "model"),
+    _rule("DELETE", f"/models/{_ID}/versions/(?P<version>[^/]+)", "resource_deleted", "model"),
     _rule("POST", "/bundles/exports", "bundle_exported", "bundle"),
     _rule("POST", f"/bundles/imports/{_ID}/apply", "bundle_imported", "bundle"),
     _rule("POST", "/compute/machines/registrations", "machine_registered", "machine"),

@@ -16,12 +16,13 @@ import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../ModelStudio/assistantMessages.js';
+import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
 import { draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useSearchParams } from 'react-router-dom';
-import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx } from '../../../components/ui';
+import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
 import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
@@ -127,6 +128,23 @@ export const BuilderTab = ({
   /* ---------------- Assistant (?assistant=<conversation id>, or "new") ---------------- */
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [browsing, setBrowsing] = useState(false);
+  const setPipelineParam = (id) => setSearchParams((p) => {
+    const next = new URLSearchParams(p);
+    if (id) next.set('pipeline', id); else next.delete('pipeline');
+    return next;
+  });
+  const savedPipelines = browsing && (
+    <SavedPipelinesDialog
+      currentId={definitionId}
+      onClose={() => setBrowsing(false)}
+      onOpen={(id) => { setBrowsing(false); setPipelineParam(id); }}
+      onDeleted={(id) => { if (id === definitionId) { setDefinition(null); setPipelineParam(null); } }}
+      onRenamed={(id) => {
+        if (id === definitionId) builderApi.getDefinition(id).then(setDefinition).catch((err) => notify(err.message, 'error'));
+      }}
+    />
+  );
   const conversationId = searchParams.get('assistant');
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -353,14 +371,18 @@ export const BuilderTab = ({
 
   /* ------------------------ Clear / Export / Import --------- */
 
-  const handleClearAll = useCallback(() => {
+  const [confirm, confirmDialog] = useConfirm();
+  const handleClearAll = useCallback(async () => {
     if (!pipeline.length) return;
-    if (!window.confirm('Clear the entire pipeline? This cannot be undone.')) return;
+    if (!(await confirm({
+      title: 'Clear the pipeline?', message: 'Every stage is removed from the canvas. This cannot be undone.',
+      confirmLabel: 'Clear', destructive: true,
+    }))) return;
     setPipeline([]);
     setSelectedId(null);
     setRunQueue([]);
     notify('Pipeline cleared', 'info');
-  }, [pipeline, setPipeline, notify]);
+  }, [pipeline, setPipeline, notify, confirm]);
 
   const exportText = useMemo(() => JSON.stringify({
     pipeline,
@@ -655,6 +677,7 @@ export const BuilderTab = ({
 
   return (
     <Box sx={{ ...fullBleedSx, flexWrap: 'nowrap' }}>
+      {confirmDialog}
       <BuilderToolbar
         title={saved ? definition.name : 'Pipeline Canvas'}
         subtitle={saved ? `Pipeline · edited ${formatAgo(definition.updated_at, now)}` : `${pipeline.length} step${pipeline.length === 1 ? '' : 's'} · not saved`}
@@ -671,7 +694,10 @@ export const BuilderTab = ({
         onRun={handleRunGuarded}
         runDisabled={saved ? false : pipeline.length === 0 || isRunning || cascadeActive}
         onAssistant={saved ? null : () => openAssistant(true)}
-      />
+      >
+        <Button variant="outlined" onClick={() => setBrowsing(true)}>Saved Pipelines…</Button>
+      </BuilderToolbar>
+      {savedPipelines}
 
       <StagePalette onPick={pickStage} onPlanned={(item) => notify(`${item.label}: ${item.note}`, 'info')} />
 

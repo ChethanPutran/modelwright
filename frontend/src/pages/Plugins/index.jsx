@@ -2,7 +2,7 @@
 // Kinds (the filter tabs) and the platform plugin API version come from GET /plugins.
 import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
-import { Callout, PageHeading, compactInputSx, designPageSx } from '../../components/ui';
+import { Callout, PageHeading, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import { useApiData } from '../../hooks/useApiData';
@@ -15,6 +15,7 @@ export default function Plugins() {
   const [kind, setKind] = useState('all');
   const [source, setSource] = useState('');
   const [message, setMessage] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const act = async (action, doneText) => {
     const result = await runAction(action, doneText);
@@ -27,12 +28,13 @@ export default function Plugins() {
     if (await act(() => installPlugin(source.trim()), `Installing ${source.trim()}; it starts disabled.`)) setSource('');
   };
 
-  const toggle = (plugin, enabled) => {
+  const toggle = async (plugin, enabled) => {
     const pending = plugin.permissions.filter((p) => !p.approved);
     const body = { enabled };
     if (enabled && pending.length) {
       const list = pending.map((p) => `• ${p.id}: ${p.detail}`).join('\n');
-      if (!window.confirm(`${plugin.name} asks for:\n${list}\n\nApprove and enable it?`)) return;
+      const ok = await confirm({ title: `Enable ${plugin.name}?`, message: `It asks for:\n${list}`, confirmLabel: 'Approve and Enable' });
+      if (!ok) return;
       body.approve_permissions = pending.map((p) => p.id);
     }
     act(() => updatePlugin(plugin.id, body), `${plugin.name} ${enabled ? 'enabled' : 'disabled'}.`);
@@ -46,6 +48,7 @@ export default function Plugins() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0, ...designPageSx(14, 18) }}>
       <WorkspaceSettingsPane active="plugins" />
+      {confirmDialog}
       <PageHeading title="Plugins" subtitle={`Platform plugin API ${catalog.plugin_api_version} · ${catalog.items.length} installed`}>
         <TextField
           size="small" placeholder="Package name or wheel URL" value={source} sx={{ width: 240, ...compactInputSx }}

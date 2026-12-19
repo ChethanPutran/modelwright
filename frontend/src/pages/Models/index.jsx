@@ -1,11 +1,12 @@
 // Model registry (d21 "Models"): registered models, a model's versions with stage and headline metrics, and the
-// selected version's confusion matrix, lineage and reproducibility record; promote, download, deploy, export. Without
-// models the screen is the Models empty state.
+// selected version's confusion matrix, lineage and reproducibility record; promote, download, deploy, export. Register…
+// and Add Version… take a model a run wrote (fields from the backend's forms); Delete… removes a version or the model
+// from the registry. Without models the screen is the Models empty state.
 import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Divider, Menu, MenuItem, Typography } from '@mui/material';
 import { MONO_STACK } from '../../components/Theme';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Panel, ToolbarActions } from '../../components/ui';
+import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import MasterList from '../../components/ui/MasterList';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
@@ -14,7 +15,10 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
 import { keyLabel } from '../../utils/metricFormat';
-import { deployModel, downloadArtifact, getModel, getModelVersion, listModels, updateModelVersion } from './api';
+import {
+  addModelVersion, createModel, deleteModel, deleteModelVersion, deployModel, downloadArtifact, getModel, getModelCreateForm,
+  getModelVersion, getVersionForm, listModels, updateModelVersion,
+} from './api';
 import VersionTable from './VersionTable';
 import LineageChain from './LineageChain';
 
@@ -53,7 +57,9 @@ const Reproducibility = ({ record }) => (record ? (
 ) : null);
 
 
-function ModelDetail({ name }) {
+function ModelDetail({ name, onDeleted }) {
+  const [confirm, confirmDialog] = useConfirm();
+  const [addingVersion, setAddingVersion] = useState(false);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [menu, setMenu] = useState(null);
@@ -92,13 +98,45 @@ function ModelDetail({ name }) {
   };
 
   const deploy = async () => {
-    if (!window.confirm(`Deploy ${name} v${version.version} as a Docker model server?`)) return;
+    const ok = await confirm({
+      title: `Deploy ${name} v${version.version}?`, message: 'It is served by a new Docker model server.', confirmLabel: 'Deploy',
+    });
+    if (!ok) return;
     try {
       const job = await deployModel(uri);
       setNotice({ severity: 'success', text: `Deployment started (job ${job.job_id}).` });
     } catch (err) {
       setNotice({ severity: 'error', text: errorText(err) });
     }
+  };
+
+  const removeVersion = async () => {
+    setMenu(null);
+    const ok = await confirm({
+      title: `Delete ${name} v${version.version}?`,
+      message: 'The version leaves the registry; the model files its run wrote are kept. A deployed version cannot be deleted.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    const outcome = await runAction(() => deleteModelVersion(name, version.version), `Deleted v${version.version}.`);
+    setNotice(outcome);
+    if (outcome.severity === 'success') {
+      setParams((p) => { const next = new URLSearchParams(p); next.delete('version'); return next; });
+      model.reload();
+    }
+  };
+
+  const removeModel = async () => {
+    setMenu(null);
+    const ok = await confirm({
+      title: `Delete ${name}?`,
+      message: `${name} and its ${versions.length} ${versions.length === 1 ? 'version' : 'versions'} leave the registry; the model files are kept. A model with a deployed version cannot be deleted.`,
+      confirmLabel: 'Delete Model', destructive: true,
+    });
+    if (!ok) return;
+    const outcome = await runAction(() => deleteModel(name), `Deleted ${name}.`);
+    if (outcome.severity === 'success') onDeleted();
+    else setNotice(outcome);
   };
 
   if (model.error) return <Alert severity="error">{model.error}</Alert>;
@@ -113,9 +151,10 @@ function ModelDetail({ name }) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, lineHeight: 'normal' }}>
+      {confirmDialog}
       <ToolbarActions>
         <Button variant="outlined" disabled={!uri} onClick={download}>Download</Button>
-        <Button variant="outlined" disabled={!newest} onClick={(e) => setMenu(e.currentTarget)}>
+        <Button variant="outlined" onClick={(e) => setMenu(e.currentTarget)}>
           {newest ? `Promote v${newest}…` : 'Promote…'}
         </Button>
         <Button variant="contained" sx={{ px: '14px' }} disabled={!uri} onClick={deploy}>Deploy…</Button>
@@ -123,15 +162,28 @@ function ModelDetail({ name }) {
       {/* Promote…: the stage of the newest version, then the version's other pages (export, card, report). */}
       <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
         {STAGE_ACTIONS.map((a) => (
-          <MenuItem key={a.stage} disabled={latestStage === a.stage} onClick={() => setStage(a.stage)}>{a.label}</MenuItem>
+          <MenuItem key={a.stage} disabled={!newest || latestStage === a.stage} onClick={() => setStage(a.stage)}>{a.label}</MenuItem>
         ))}
         <Divider />
-        <MenuItem onClick={() => navigate(`${versionPath}/export`)}>Export…</MenuItem>
-        <MenuItem onClick={() => navigate(`${versionPath}/card`)}>Model card</MenuItem>
+        <MenuItem disabled={!version} onClick={() => navigate(`${versionPath}/export`)}>Export…</MenuItem>
+        <MenuItem disabled={!version} onClick={() => navigate(`${versionPath}/card`)}>Model card</MenuItem>
         {detail.data?.evaluation_report_id && (
           <MenuItem onClick={() => navigate(`/evaluation/${detail.data.evaluation_report_id}`)}>Evaluation report</MenuItem>
         )}
+        <Divider />
+        <MenuItem onClick={() => { setMenu(null); setAddingVersion(true); }}>Add version…</MenuItem>
+        {version && <MenuItem sx={{ color: 'error.main' }} onClick={removeVersion}>{`Delete v${version.version}…`}</MenuItem>}
+        <MenuItem sx={{ color: 'error.main' }} onClick={removeModel}>Delete model…</MenuItem>
       </Menu>
+      {addingVersion && (
+        <FormDialog title={`Add a version to ${name}`} submitLabel="Add Version" loadForm={getVersionForm}
+          onSubmit={(body) => addModelVersion(name, body)} onClose={() => setAddingVersion(false)}
+          onDone={(created) => {
+            setAddingVersion(false);
+            setNotice({ severity: 'success', text: `Registered v${created.version}.` });
+            model.reload();
+          }} />
+      )}
 
       <PageHeading title={m.name} subtitle={facts} />
       {m.description && <Typography variant="body2" color="text.secondary">{m.description}</Typography>}
@@ -171,13 +223,31 @@ export default function Models() {
   const list = useApiData(listModels);
   const models = list.data || [];
   const selected = modelName || models[0]?.name || null;
+  const [registering, setRegistering] = useState(false);
+  const register = registering && (
+    <FormDialog title="Register a model" submitLabel="Register" loadForm={getModelCreateForm} onSubmit={createModel}
+      onClose={() => setRegistering(false)}
+      onDone={(created) => { setRegistering(false); list.reload(); navigate(`/models/${encodeURIComponent(created.name)}`); }} />
+  );
+  const registerButton = (
+    <Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => setRegistering(true)}>Register…</Button>
+  );
 
-  if (list.data && models.length === 0 && !modelName) return <ProjectEmptyScreen area="models" title="Models" />;
+  if (list.data && models.length === 0 && !modelName) {
+    return (
+      <>
+        <ProjectEmptyScreen area="models" title="Models" toolbar={registerButton} />
+        {register}
+      </>
+    );
+  }
 
   return (
     <Box sx={{ minWidth: 0 }}>
+      {register}
       <MasterList
         title="Models"
+        actions={registerButton}
         loading={list.loading}
         items={models.map((m) => ({ id: m.name, primary: m.name, secondary: modelLine(m) }))}
         selectedId={selected}
@@ -185,7 +255,9 @@ export default function Models() {
         empty="No registered models yet."
       />
       {list.error && <Alert severity="error">{list.error}</Alert>}
-      {selected && <ModelDetail key={selected} name={selected} />}
+      {selected && (
+        <ModelDetail key={selected} name={selected} onDeleted={() => { list.reload(); navigate('/models'); }} />
+      )}
     </Box>
   );
 }

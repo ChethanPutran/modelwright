@@ -11,6 +11,7 @@ import { apiService } from '../../services/api';
 import { setToken } from '../../services/auth.js';
 import { NewTokenDialog, NewTokenShown, TokenTable } from './tokens';
 import { DEFAULT_PROJECT, getProjectId, setProjectId } from '../../services/project.js';
+import { useConfirm } from '../../components/ui';
 
 const errText = (err) => (typeof err?.detail === 'string' ? err.detail : err?.message || 'Request failed');
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
@@ -91,6 +92,7 @@ function Users({ users, roles, me, onChange, onError }) {
 }
 
 function Projects({ roles, canCreate, onError }) {
+  const [confirm, confirmDialog] = useConfirm();
   const current = getProjectId();
   const [projects, setProjects] = useState([]);
   const [members, setMembers] = useState(null);
@@ -141,6 +143,7 @@ function Projects({ roles, canCreate, onError }) {
 
   return (
     <Paper sx={{ p: 2, mb: 3 }}>
+      {confirmDialog}
       <Typography variant="h6" gutterBottom>Projects</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Runs, model graphs and datasets belong to a project; choose it in the menu. In Default everyone has their
@@ -176,7 +179,10 @@ function Projects({ roles, canCreate, onError }) {
             <Typography variant="subtitle1" sx={{ flex: 1 }}>Members of {currentName}</Typography>
             <Button size="small" color="error"
               onClick={act(async () => {
-                if (!window.confirm(`Delete the project ${currentName}? It must be empty.`)) return;
+                const ok = await confirm({
+                  title: `Delete ${currentName}?`, message: 'Only an empty project can be deleted.', confirmLabel: 'Delete', destructive: true,
+                });
+                if (!ok) return;
                 await apiService.deleteProject(current);
                 setProjectId(DEFAULT_PROJECT);
                 window.location.reload();

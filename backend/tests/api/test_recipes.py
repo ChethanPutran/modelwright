@@ -209,3 +209,13 @@ def test_estimate_formulas_for_graph_steps_and_the_learning_rate_curve() -> None
     assert estimate.lr_schedule({**lm, "scheduler": "constant"}, 10, is_graph=True)[-1] == [10, 0.01]
     size = estimate.graph_size({"summary": {"parameters": 1000, "activation_bytes": 4000, "batch_example": 2}})
     assert size is not None and size.activation_bytes_per_sample == 2000
+
+
+def test_a_recipe_is_deleted_only_in_its_own_project(client: TestClient) -> None:
+    recipe = _create(client).json()
+    other = {"X-Project-Id": "p_other"}
+    assert client.delete(f"/api/v1/recipes/{recipe['id']}", headers=other).status_code == 404
+    assert client.delete(f"/api/v1/recipes/{recipe['id']}").status_code == 204
+    assert client.get(f"/api/v1/recipes/{recipe['id']}").status_code == 404
+    assert client.get("/api/v1/recipes").json() == []
+    assert client.delete(f"/api/v1/recipes/{recipe['id']}").status_code == 404

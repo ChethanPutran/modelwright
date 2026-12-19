@@ -1,19 +1,44 @@
-// The project's sweeps; opening one shows its trials.
-import { Alert, Box, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+// The project's sweeps; opening one shows its trials. New Sweep… starts one on a recipe from the backend's form;
+// Delete… removes an ended sweep with its trials.
+import { useState } from 'react';
+import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, StatusDot } from '../../components/ui';
+import { FormDialog, Panel, StatusDot, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
-import { listSweeps } from './api';
-import { STRATEGY, objectiveText } from './format';
+import { runAction } from '../../utils/plannedAction';
+import { createSweep, deleteSweep, getSweepCreateForm, listSweeps } from './api';
+import { STRATEGY, objectiveText, sweepBody } from './format';
+
+const ENDED = ['completed', 'stopped', 'failed'];
 
 export default function SweepList() {
   const navigate = useNavigate();
   const sweeps = useApiData(listSweeps);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const open = (id) => navigate(`/sweeps/${encodeURIComponent(id)}`);
+  const remove = async (e, s) => {
+    e.stopPropagation();
+    const ok = await confirm({
+      title: `Delete ${s.name}?`,
+      message: 'The sweep and its trial records are deleted. Runs its trials started keep their results.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    setNotice(await runAction(() => deleteSweep(s.id), `Deleted ${s.name}.`));
+    sweeps.reload();
+  };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1280 }}>
+      <ToolbarActions>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Sweep…</Button>
+      </ToolbarActions>
       {sweeps.loading && <LinearProgress />}
       {sweeps.error && <Alert severity="error">{sweeps.error}</Alert>}
+      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       <Panel title="Sweeps" bodySx={{ px: 0, pb: 0.5 }}>
         {sweeps.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No sweeps yet.</Typography>
@@ -27,23 +52,35 @@ export default function SweepList() {
                 <TableCell align="right">Trials</TableCell>
                 <TableCell align="right">Best</TableCell>
                 <TableCell>Created</TableCell>
+                <TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
               {(sweeps.data || []).map((s) => (
-                <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/sweeps/${encodeURIComponent(s.id)}`)}>
+                <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(s.id)}>
                   <TableCell sx={{ fontWeight: 600 }}>{s.name}</TableCell>
                   <TableCell><StatusDot status={s.status} /></TableCell>
                   <TableCell>{STRATEGY[s.strategy] || s.strategy}</TableCell>
                   <TableCell align="right">{s.trials_completed + s.trials_pruned + s.trials_failed} / {s.max_trials}</TableCell>
                   <TableCell align="right">{s.best ? `${objectiveText(s.best.value)} ${s.objective.label}` : '—'}</TableCell>
                   <TableCell>{formatTime(s.created_at)}</TableCell>
+                  <TableCell align="right">
+                    {ENDED.includes(s.status) && (
+                      <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${s.name}`}
+                        onClick={(e) => remove(e, s)}>Delete…</Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Panel>
+      {creating && (
+        <FormDialog title="New sweep" submitLabel="Start Sweep" loadForm={getSweepCreateForm} onSubmit={createSweep} prepare={sweepBody}
+          onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+      )}
+      {confirmDialog}
     </Box>
   );
 }

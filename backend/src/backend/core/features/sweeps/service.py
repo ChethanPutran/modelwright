@@ -203,6 +203,19 @@ class SweepService:
         logger.info("Sweep %s: %s", sweep_id, action)
         return await self.get(project_id, sweep_id)
 
+    async def delete(self, project_id: str, sweep_id: str) -> dict[str, Any]:
+        """Delete a finished sweep and its trials (runs its trials started are kept); a live one must be stopped first
+        (``SweepStateError``). Returns the deleted sweep."""
+        async with self._lock(sweep_id):
+            sweep = await self.store.get(sweep_id, project_id)
+            status = SweepStatus(sweep["status"])
+            if status not in TERMINAL_SWEEP:
+                raise SweepStateError(f"The sweep is {status}; stop it before deleting it")
+            await self.store.delete(sweep_id)
+        self._locks.pop(sweep_id, None)
+        logger.info("Sweep %s deleted", sweep_id)
+        return sweep
+
     async def train_best(self, project_id: str, sweep_id: str, user_id: str | None) -> str:
         """Run the recipe with the best trial's parameters (all epochs, no pruning); returns the execution id.
 

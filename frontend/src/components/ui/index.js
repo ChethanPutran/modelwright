@@ -66,3 +66,4 @@ export { default as Dot } from './Dot';
 export { default as EmptyState } from './EmptyState';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as useConfirm } from './useConfirm';
+export { default as FormDialog } from './FormDialog';

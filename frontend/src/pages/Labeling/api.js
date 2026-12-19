@@ -22,3 +22,9 @@ export async function exportAnnotations(id, format) {
   saveBlob(blob, `labels-${id}-${format}`);
   return blob;
 }
+
+/** The New Labeling Task dialog's fields. */
+export const getTaskCreateForm = () => apiService.request('/labeling-tasks/forms/create');
+export const createTask = (body) => apiService.request('/labeling-tasks', { method: 'POST', data: body });
+/** Delete the task with its items and annotations (dataset versions saved from it are kept). */
+export const deleteTask = (id) => apiService.request(task(id), { method: 'DELETE' });
