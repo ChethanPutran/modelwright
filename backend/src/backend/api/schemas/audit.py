@@ -45,6 +45,8 @@ class AuditActionOption(Contract):
         "machine_registered",
         "settings_changed",
         "machine_revoked",
+        "assistant_conversation_started",
+        "assistant_proposal_decided",
         "resource_deleted",
     ]
     label: str = Field(description="text of the action chip")
@@ -183,6 +185,7 @@ class AuditResourceTypeOption(Contract):
         "bundle",
         "machine",
         "setting",
+        "assistant",
     ]
     label: str
 

@@ -5,7 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import ClassVar, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.core.platform import runtime_settings
@@ -155,6 +155,11 @@ class Settings(BaseSettings):
     # workers need no Docker socket. Start it with `python -m backend.core.features.deployment.runner`; both sides share the token.
     DEPLOY_RUNNER_URL: str = ""
     DEPLOY_RUNNER_TOKEN: str = ""
+    # Assistant (d21 "Assistant"): the Claude API key of the platform's chat assistant (backend/.env only; never logged).
+    # Empty = the assistant answers 503 "not configured". The model and the time one reply may take.
+    ANTHROPIC_API_KEY: SecretStr = SecretStr("")
+    ASSISTANT_MODEL: str = "claude-opus-5-5"
+    ASSISTANT_TIMEOUT_SECONDS: int = Field(default=120, ge=10, le=900)
     # Deployment monitoring (d21 Monitoring): how often the API scrapes every model container's /metrics into the
     # per-minute buckets, evaluates alert rules and advances rollouts. 0 = off (no metrics, alerts or rollout steps).
     MONITORING_INTERVAL_SECONDS: int = Field(default=60, ge=0)

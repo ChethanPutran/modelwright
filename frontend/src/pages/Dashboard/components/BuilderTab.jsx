@@ -14,6 +14,8 @@ import StageInspector from './builder/StageInspector';
 import BuilderDock from './builder/BuilderDock';
 import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
+import { errorText } from '../../../utils/plannedAction';
+import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../ModelStudio/assistantMessages.js';
 import { draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
@@ -139,7 +141,7 @@ export const BuilderTab = ({
       if (!alive) return;
       setConversation(c);
       setMessages(c.messages || []);
-    }).catch((err) => alive && notify(`Could not open the assistant: ${err.message}`, 'error'));
+    }).catch((err) => alive && notify(`Could not open the assistant: ${errorText(err)}`, 'error'));
     return () => {
       alive = false;
     };
@@ -157,16 +159,14 @@ export const BuilderTab = ({
     .find((p) => p.kind === 'draft_pipeline' && (p.status === 'pending' || p.status === 'partially_applied')) || null, [messages]);
   const drafts = useMemo(() => (assistant ? draftCanvas(draft) : { nodes: [], edges: [] }), [assistant, draft]);
 
-  const updateProposal = useCallback((next) => setMessages((ms) => ms.map((m) => ({
-    ...m, proposals: (m.proposals || []).map((p) => (p.id === next.id ? next : p)),
-  }))), []);
+  const updateProposal = useCallback((next) => setMessages((ms) => withProposal(ms, next)), []);
   // Record a decision on a proposal.
   const decide = useCallback(async (proposal, patch) => {
     try {
       const saved = await builderApi.patchProposal(conversation.id, proposal.id, patch);
       updateProposal(saved);
     } catch (err) {
-      notify(`Could not update the proposal: ${err.message}`, 'error');
+      notify(`Could not update the proposal: ${errorText(err)}`, 'error');
     }
   }, [conversation, updateProposal, notify]);
 
@@ -202,7 +202,8 @@ export const BuilderTab = ({
 
   const sendToAssistant = useCallback(async (text) => {
     if (!conversation) return;
-    setMessages((ms) => [...ms, { id: `local-${ms.length}`, role: 'user', text, proposals: [], based_on: [], suggestions: [] }]);
+    const pending = pendingUserMessage(text);
+    setMessages((ms) => [...ms, pending]);
     setAssistantBusy(true);
     try {
       const context = {
@@ -212,9 +213,10 @@ export const BuilderTab = ({
         dataset_ids: null,
       };
       const reply = await builderApi.sendMessage(conversation.id, { text, context, focus_step: null });
-      setMessages((ms) => [...ms, reply]);
+      setMessages((ms) => withReply(ms, pending.id, reply));
     } catch (err) {
-      notify(`The assistant could not answer: ${err.message}`, 'error');
+      setMessages((ms) => withoutMessage(ms, pending.id)); // nothing was stored
+      notify(`The assistant could not answer: ${errorText(err)}`, 'error');
     } finally {
       setAssistantBusy(false);
     }

@@ -42,6 +42,8 @@ ACTION_LABELS: dict[str, str] = {
     "machine_registered": "registered machine",
     "settings_changed": "changed settings",
     "machine_revoked": "revoked machine",
+    "assistant_conversation_started": "started assistant conversation",
+    "assistant_proposal_decided": "decided assistant proposal",
     "resource_deleted": "deleted",
 }
 
@@ -58,6 +60,7 @@ RESOURCE_TYPE_LABELS: dict[str, str] = {
     "bundle": "Bundles",
     "machine": "Machines",
     "setting": "Settings",
+    "assistant": "Assistant",
 }
 
 OUTCOMES = ("success", "denied", "failed")
@@ -110,6 +113,10 @@ RULES: tuple[AuditRule, ...] = (
     _rule("POST", "/compute/machines/registrations", "machine_registered", "machine"),
     _rule("PATCH", "/settings/runtime", "settings_changed", "setting"),
     _rule("DELETE", f"/compute/machines/registrations/{_ID}", "machine_revoked", "machine"),
+    _rule("POST", "/assistant/conversations", "assistant_conversation_started", "assistant"),
+    _rule(
+        "PATCH", f"/assistant/conversations/[^/]+/proposals/{_ID}", "assistant_proposal_decided", "assistant"
+    ),
 )
 
 

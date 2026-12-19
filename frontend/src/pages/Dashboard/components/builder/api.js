@@ -1,5 +1,5 @@
 // Calls of the pipeline canvas for saved pipelines and the assistant (d21 "Workspace" and "Assistant"; contracts in
-// api/planned/home_build.py and api/planned/studio.py).
+// api/schemas/pipelines.py and api/schemas/assistant.py).
 import { apiService } from '../../../../services/api';
 
 const definition = (id) => `/pipelines/definitions/${encodeURIComponent(id)}`;
