@@ -94,6 +94,11 @@ export const createStudioStore = (initialDoc) =>
       const { doc } = get();
       if (doc) set({ doc: { ...doc, pkg: fn(doc.pkg) } });
     },
+    /** A change made by someone else in the live room: not undoable and not an unsaved change. */
+    remote: (fn) => {
+      const { doc } = get();
+      if (doc) set({ doc: { ...doc, pkg: fn(doc.pkg) } });
+    },
     /** Document metadata after save or delete. */
     setMeta: (meta) => {
       const { doc } = get();

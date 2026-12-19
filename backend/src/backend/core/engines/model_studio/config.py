@@ -49,6 +49,17 @@ class ModelStudioConfig(BaseModel):
     max_custom_source_chars: int = Field(
         default=20_000, ge=100, description="Longest __init__ or forward source of a custom component"
     )
+    live_save_seconds: float = Field(
+        default=2.0, ge=0, le=300, description="Quiet time after a live edit before it is saved as a revision"
+    )
+    live_max_ops: int = Field(default=500, ge=1, description="Most operations in one live editing batch")
+    live_recent_changes: int = Field(default=20, ge=1, description="Changes a live room keeps for its change list")
+    live_log_size: int = Field(
+        default=200, ge=10, description="Batches a live room remembers to rebase a stale batch; older ones are refused"
+    )
+    live_presence_ttl_seconds: float = Field(
+        default=90.0, ge=10, description="A co-editor on another API process not heard from for this long has left"
+    )
 
 
 class GraphTarget(BaseModel):

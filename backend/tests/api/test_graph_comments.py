@@ -1,4 +1,4 @@
-"""CoEditing (d21): comment threads on a graph, stored per graph and project, and the honest live-room snapshot."""
+"""CoEditing (d21): comment threads on a graph, stored per graph and project, and the live-room snapshot."""
 
 from __future__ import annotations
 
@@ -82,11 +82,12 @@ def test_comments_reject_bad_input_and_stay_in_their_project(tmp_path: Path, mon
         assert client.get("/api/v1/model-graphs/mg_000000000000/comments").status_code == 404
 
 
-def test_live_room_shows_only_the_caller(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_live_room_without_an_open_room_shows_only_the_caller(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nobody has the graph open: the caller is alone. With a room open, see test_graph_live.py."""
     with TestClient(studio_app(tmp_path, monkeypatch)) as client:
         graph_id = _graph(client)
         room = client.get(f"/api/v1/model-graphs/{graph_id}/live", headers=RAVI).json()
-        assert room["graph_id"] == graph_id and room["revision_number"] == 1
+        assert room["graph_id"] == graph_id and room["revision_number"] == 1 and room["version"] == 0
         assert room["recent_changes"] == [] and room["synced"] is True
         [me] = room["participants"]
         assert me["you"] and me["user"]["id"] == "u_ravi" and me["cursor"] is None

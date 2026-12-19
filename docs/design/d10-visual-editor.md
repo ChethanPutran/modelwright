@@ -298,7 +298,8 @@ MGIR packages expose named **submodels** ([d09](d09-graph-ir.md) §5.3). The edi
 ## 15. Collaboration (later)
 
 - v1: single editor per package; others open read-only with a "being edited by …" banner (server-side soft lock with heartbeat).
-- Later: real-time co-editing with a CRDT (Yjs) over the MGIR working copy: nodes, edges and params mapped to `Y.Map`s keyed by uid, layout in a separate `Y.Map` (frequent, low-value updates). The server joins the room as a peer that validates and commits revisions. Presence (cursors, selections) via the Yjs awareness protocol. Comments pinned to node uids. Graph ops remain the unit of history so undo stays per-user.
+- Built instead (2026-12-19, ISS-0121): server-ordered JSON GraphOps over a WebSocket room, last writer wins per node field, validated per batch ([d21](d21-screen-api-contracts.md) CoEditing). The CRDT plan below stays for offline editing.
+- Earlier plan: real-time co-editing with a CRDT (Yjs) over the MGIR working copy: nodes, edges and params mapped to `Y.Map`s keyed by uid, layout in a separate `Y.Map` (frequent, low-value updates). The server joins the room as a peer that validates and commits revisions. Presence (cursors, selections) via the Yjs awareness protocol. Comments pinned to node uids. Graph ops remain the unit of history so undo stays per-user.
 - Difficulty: CRDT for the graph is Substantial engineering; merging concurrent structural edits that are each valid but jointly invalid (two users connecting into the same input) is handled by validation, not by the CRDT.
 
 ## 16. Accessibility
