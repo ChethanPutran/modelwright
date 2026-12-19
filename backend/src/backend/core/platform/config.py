@@ -1,7 +1,9 @@
+"""Platform settings (pydantic-settings) read from backend/.env, with paths resolved under RUNTIME_PATH."""
+
 import logging
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, List, Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,7 +13,7 @@ from backend.core.platform import runtime_settings
 logger = logging.getLogger(__name__)
 
 
-class Environment(str, Enum):
+class Environment(StrEnum):
     DEVELOPMENT = "development"
     STAGING = "staging"
     PRODUCTION = "production"
@@ -202,7 +204,7 @@ class Settings(BaseSettings):
 
     API_V1_PREFIX: str = "/api/v1"
 
-    CORS_ORIGINS: List[str] = [
+    CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://localhost:8000",
@@ -327,11 +329,13 @@ ensure_directories()
 # -------------------------------------------------------------
 
 if settings.DEBUG:
-    print("✓ Configuration loaded successfully")
-    print(f"  Environment : {settings.ENVIRONMENT}")
-    print(f"  Debug       : {settings.DEBUG}")
-    print(f"  Root dir    : {settings.ROOT}")
-    print(f"  Runtime dir : {settings.RUNTIME_PATH}")
-    print(f"  Config      : {settings.CONFIG_PATH}")
-    print(f"  Models      : {settings.MODEL_STORAGE_PATH}")
-    print(f"  Data        : {settings.DATA_STORAGE_PATH}")
+    logger.info(
+        "Configuration loaded: environment=%s debug=%s root=%s runtime=%s config=%s models=%s data=%s",
+        settings.ENVIRONMENT,
+        settings.DEBUG,
+        settings.ROOT,
+        settings.RUNTIME_PATH,
+        settings.CONFIG_PATH,
+        settings.MODEL_STORAGE_PATH,
+        settings.DATA_STORAGE_PATH,
+    )

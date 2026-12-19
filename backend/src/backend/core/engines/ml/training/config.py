@@ -1,26 +1,26 @@
-# backend/src/backend/core/engines/ml/training/config.py
+"""Training stage config: the single source of its defaults and limits."""
 
 from dataclasses import dataclass, field  # ← added `field`
-from enum import Enum
-from typing import Any, Dict, List, Literal, Optional
+from enum import StrEnum
+from typing import Any, Literal
 
 import torch
 from pydantic import BaseModel, Field
 
 
-class OptimizerType(str, Enum):
+class OptimizerType(StrEnum):
     ADAM = "adam"
     ADAMW = "adamw"
     SGD = "sgd"
 
 
-class SchedulerType(str, Enum):
+class SchedulerType(StrEnum):
     LINEAR = "linear"
     COSINE = "cosine"
     CONSTANT = "constant"
 
 
-class TrainingTaskType(str, Enum):
+class TrainingTaskType(StrEnum):
     TEXT_CLASSIFICATION = "text_classification"
     SEQUENCE_LABELING = "sequence_labeling"
     QUESTION_ANSWERING = "question_answering"
@@ -30,7 +30,7 @@ class TrainingTaskType(str, Enum):
 class TrainingTaskConfig(BaseModel):
     """Configuration for a specific training task"""
     task_name: str
-    parameters: Dict[str, Any] = Field(default_factory=dict)
+    parameters: dict[str, Any] = Field(default_factory=dict)
 
 
 @dataclass
@@ -88,7 +88,7 @@ class TrainingParameters:
     # Checkpointing
     output_dir: str = "./outputs"
     overwrite_output_dir: bool = True
-    save_total_limit: Optional[int] = 3
+    save_total_limit: int | None = 3
 
     # Early stopping
     early_stopping_patience: int = 3
@@ -99,9 +99,9 @@ class TrainingParameters:
     mlflow_experiment: str = "llm_finetuning"
     mlflow_uri: str = "./mlruns"
     # ↓ dataclasses.field, NOT pydantic.Field
-    mlflow_params: Dict[str, Any] = field(default_factory=dict)
+    mlflow_params: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         """Convert config to dictionary"""
         return {
             "model_name": self.model_name,
@@ -151,7 +151,7 @@ class TrainingConfig(BaseModel):
     n_head: int = Field(default=4, ge=1, le=64, description="Attention heads (scratch models)")
     n_embd: int = Field(default=128, ge=16, le=8192, description="Hidden size (scratch models)")
     validation_split: float = Field(default=0.1, ge=0, le=0.5)
-    sample_prompts: List[str] = Field(default_factory=list, description="Prompts for sample generations after training")
+    sample_prompts: list[str] = Field(default_factory=list, description="Prompts for sample generations after training")
     seed: int = Field(default=42)
     # Custom graph (Model Studio) training; used when the model family is "graph".
     model_graph: str = Field(default="", description="Saved Model Studio graph id (mg_...)")
@@ -174,7 +174,7 @@ class TrainingConfig(BaseModel):
         default_factory=TrainingParameters,
         description="Additional parameters for training",
     )
-    output_model_path: Optional[str] = None
+    output_model_path: str | None = None
     task: TrainingTaskConfig = Field(
         default_factory=lambda: TrainingTaskConfig(task_name="text_classification"),
         description="Configuration for the training task",

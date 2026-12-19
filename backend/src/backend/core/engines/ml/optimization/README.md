@@ -40,7 +40,7 @@ Optimizers should validate input artifact paths and return clear errors. Metrics
 ### Files
 
 - `__init__.py`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs (also ONNX).
-- `config.py`: (no module docstring)
+- `config.py`: Optimization stage config: the single source of its defaults and limits.
 - `graph_model.py`: Optimize a model trained from a Model Studio graph: the same three methods as for language models.
 - `optimize.py`: Make a trained model smaller / faster for serving:
 

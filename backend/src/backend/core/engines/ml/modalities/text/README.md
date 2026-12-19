@@ -20,8 +20,8 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 - `modality.py`: The text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 - `models.py`: Text-model helpers the neutral optimizer needs: GPT-2 layer swap and a tokenizer-based latency probe.
 - `preprocess.py`: Turn collected documents into a training-ready text dataset:
-- `preprocessing_config.py`: (no module docstring)
-- `tokenization_config.py`: (no module docstring)
+- `preprocessing_config.py`: Text preprocessing stage config: the single source of its defaults and limits.
+- `tokenization_config.py`: Tokenizer training stage config: the single source of its defaults and limits.
 - `tokenizer.py`: Train a tokenizer on a corpus with Hugging Face `tokenizers` and save it as a fast tokenizer directory that `AutoTokenizer.from_pretrained` loads.
 - `trainer.py`: Train or fine-tune a language model on a text dataset, on CPU or GPU.
 

@@ -1,4 +1,6 @@
-from typing import Any, Dict
+"""Text preprocessing stage config: the single source of its defaults and limits."""
+
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -24,5 +26,5 @@ class PreprocessingConfig(BaseModel):
     validation_split: float = Field(default=0.1, ge=0, le=0.5, description="Fraction of documents held out for validation")
     test_split: float = Field(default=0.0, ge=0, le=0.4, description="Fraction of documents held out for evaluation only (0 = none)")
     text_field: str = Field(default="", description="Field holding the text (default: content/text)")
-    additional_params: Dict[str, Any] = Field(default_factory=dict, description="Additional parameters for preprocessing")
-    metrics: Dict[str, Any] = Field(default_factory=dict, description="Metrics collected during preprocessing")
+    additional_params: dict[str, Any] = Field(default_factory=dict, description="Additional parameters for preprocessing")
+    metrics: dict[str, Any] = Field(default_factory=dict, description="Metrics collected during preprocessing")

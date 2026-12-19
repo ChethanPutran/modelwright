@@ -1,7 +1,4 @@
-
-from transformers import generation
-from transformers.pipelines import SUPPORTED_TASKS
-
+"""Static list of example Hugging Face models behind GET /models (legacy, not used by the pipeline)."""
 
 # data = get_task_resources("text-classification")
 
@@ -11,7 +8,7 @@ from transformers.pipelines import SUPPORTED_TASKS
 
 class Models:
     @staticmethod
-    def get_available_models():
+    def get_available_models() -> dict[str, list[dict[str, str]]]:
         # This is a placeholder implementation. In a real application, this might query a database or an external API.
 
         return {

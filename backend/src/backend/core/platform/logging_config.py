@@ -1,10 +1,11 @@
+"""Root logging set-up: console and optional file handler."""
+
 import logging
 import sys
 from datetime import datetime
-from typing import Optional
 
 
-def setup_logging(log_level: str = "INFO", log_file: Optional[str] = None):
+def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> logging.Logger:
     """
     Setup logging configuration
     """
