@@ -30,7 +30,7 @@ COMING_SOON = "coming soon"
 def _default(model: type[BaseModel], name: str) -> Any:
     f = model.model_fields[name]
     if f.default_factory is not None:
-        return f.default_factory()
+        return f.get_default(call_default_factory=True)
     return f.default
 
 

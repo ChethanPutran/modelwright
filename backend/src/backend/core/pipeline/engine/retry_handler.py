@@ -109,6 +109,8 @@ class RetryHandler:
         
         if last_exception:
             raise last_exception
+        # Only reachable when the loop never ran.
+        raise ValueError(f"max_retries must be 0 or more, got {max_retries}")
         
     
     def _is_retryable_exception(self, exception: Exception, retryable_exceptions: list[type]) -> bool:

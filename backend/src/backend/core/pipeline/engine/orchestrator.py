@@ -136,6 +136,8 @@ class PipelineOrchestrator:
         )
 
         self.active_executions: dict[UUID, ExecutionContext] = {}
+        # Strong references to the running executions' tasks: the event loop only keeps weak ones.
+        self._execution_tasks: set[asyncio.Task[None]] = set()
         self._jobs: dict[UUID, BaseJob] = {}
         self._job_metadata: dict[UUID, dict[str, Any]] = {}
         self.active_jobs: dict[UUID, BaseJob] = {}
@@ -905,9 +907,9 @@ class PipelineOrchestrator:
 
         await self.state_manager.save_state(execution_id, pipeline)
 
-        asyncio.create_task(
-            self._execute_pipeline_async(execution_id, pipeline, execution_context)
-        )
+        task = asyncio.create_task(self._execute_pipeline_async(execution_id, pipeline, execution_context))
+        self._execution_tasks.add(task)
+        task.add_done_callback(self._execution_tasks.discard)
 
         return {
             "execution_id": execution_id,
@@ -1274,7 +1276,7 @@ class PipelineOrchestrator:
         try:
             await manager.broadcast_to_all_clients(envelope)
         except Exception as e:
-            logger.error("Failed to broadcast execution update: %s", e)
+            logger.error("Failed to broadcast execution update: %s", e, exc_info=True)
 
     async def _broadcast_status(self, status_update: dict[str, Any]) -> None:
         """
@@ -1287,7 +1289,7 @@ class PipelineOrchestrator:
         try:
             await manager.broadcast_to_all_clients(status_update)
         except Exception as e:
-            logger.error("Failed to broadcast status update: %s", e)
+            logger.error("Failed to broadcast status update: %s", e, exc_info=True)
 
     async def _notify_execution_complete(self, execution_id: UUID, context: ExecutionContext) -> None:
         logger.info(

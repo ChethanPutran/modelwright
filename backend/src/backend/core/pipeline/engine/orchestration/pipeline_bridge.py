@@ -147,8 +147,8 @@ def _sync_job(local_job: Any, remote_payload: dict[str, Any] | None) -> None:
         if hasattr(remote_job, field) and hasattr(local_job, field):
             try:
                 setattr(local_job, field, getattr(remote_job, field))
-            except Exception:
-                pass
+            except (AttributeError, TypeError, ValueError):  # read-only or rejected by the job model
+                logger.debug("Could not copy %s from the worker's job", field, exc_info=True)
     # The final chart series (live updates arrive as "stage" events while the step runs).
     remote_meta = getattr(remote_job, "metadata", None) or {}
     _apply_stage_status(local_job, None, remote_meta.get(METRIC_SERIES_KEY))
@@ -297,6 +297,8 @@ class SharedMemoryNodeDispatcher:
     async def _wait_for(self, task_id: UUID) -> OrchestrationTask:
         """The task once it is finished, or while running on an unregistered worker (registration required)."""
         while True:
+            if self.store is None:
+                raise RuntimeError("The shared-memory dispatcher is not started")
             task = await self.store.load_task(task_id)
             if task is not None and task.state in TERMINAL_STATES:
                 return task
@@ -363,6 +365,8 @@ class SharedMemoryNodeDispatcher:
         from backend.core.pipeline.engine.connections import manager
 
         while True:
+            if self.store is None:
+                raise RuntimeError("The shared-memory dispatcher is not started")
             pubsub = self.store.redis.pubsub()
             try:
                 await pubsub.subscribe(PROGRESS_CHANNEL)
@@ -388,9 +392,9 @@ class SharedMemoryNodeDispatcher:
                 await asyncio.sleep(2)
             finally:
                 try:
-                    await pubsub.aclose()
+                    await pubsub.aclose()  # type: ignore[no-untyped-call]  # redis-py leaves PubSub.aclose unannotated
                 except Exception:
-                    pass
+                    logger.debug("Could not close the progress subscription", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -464,7 +468,7 @@ def make_node_task_handler(
 
     async def run_node(task: OrchestrationTask) -> dict[str, Any]:
         node_type = task.payload.get("node_type")
-        handler = handlers.get(node_type)
+        handler = handlers.get(node_type) if isinstance(node_type, str) else None
         if handler is None:
             raise LookupError(f"This worker has no handler for node type {node_type!r}")
         job = deserialize_job(task.payload.get("job") or {})

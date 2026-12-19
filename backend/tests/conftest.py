@@ -16,11 +16,11 @@ if "RUNTIME_PATH" not in os.environ:
     os.environ["RUNTIME_PATH"] = str(_runtime)
     atexit.register(shutil.rmtree, _runtime, ignore_errors=True)
 
-import pytest
 import asyncio
-import redis.asyncio as redis
-from typing import Dict, Any
-from unittest.mock import Mock, AsyncMock
+from unittest.mock import AsyncMock
+
+import pytest
+
 
 @pytest.fixture
 def event_loop():

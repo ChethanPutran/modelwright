@@ -326,7 +326,7 @@ async def test_node_is_recovered_when_its_worker_dies(redis_db, monkeypatch):
     handlers = {"model_training": handler}
     dispatcher = SharedMemoryNodeDispatcher(redis_url=redis_db, poll_interval_seconds=0.1, lease_seconds=2)
     await dispatcher.start()
-    w1, t1 = await _start_worker(handlers, "w1", lease_seconds=2)
+    _w1, t1 = await _start_worker(handlers, "w1", lease_seconds=2)
     try:
         pending = asyncio.create_task(dispatcher.dispatch("model_training", _proxy_job()))
         for _ in range(50):

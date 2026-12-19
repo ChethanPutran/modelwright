@@ -143,7 +143,7 @@ class Worker:
                     
                 except Exception as e:
                     self._metrics["jobs_failed"] += 1
-                    logger.error(f"Job {job.job_id} failed: {e}")
+                    logger.error(f"Job {job.job_id} failed: {e}", exc_info=True)
                     await self._handle_job_failure(job, e)
                     self._current_job_future.set_exception(e)
                     
@@ -157,7 +157,7 @@ class Worker:
                 logger.info(f"Worker {self.worker_id} work loop cancelled")
                 break
             except Exception as e:
-                logger.error(f"Worker error: {e}\n{traceback.format_exc()}")
+                logger.error(f"Worker error: {e}", exc_info=True)
                 await asyncio.sleep(1)
     
     async def _execute_job(self, job: BaseJob) -> Any:
@@ -294,5 +294,5 @@ class Worker:
             return True
             
         except Exception as e:
-            logger.error(f"Worker {self.worker_id} health check failed: {e}")
+            logger.error(f"Worker {self.worker_id} health check failed: {e}", exc_info=True)
             return False

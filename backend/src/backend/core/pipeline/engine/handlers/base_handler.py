@@ -6,10 +6,10 @@ import logging
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import Any, Generic, TypeVar
+from typing import Any, Protocol
 
 from backend.common.job_models import BaseJob
-from backend.core.pipeline.engine.connections import manager
+from backend.core.pipeline.engine.connections import manager as _websocket_manager
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY, append_point, metric_point
 
 logger = logging.getLogger(__name__)
@@ -23,10 +23,19 @@ _MILESTONE_STEP = 10
 stage_reporter: Callable[..., Awaitable[None]] | None = None
 
 
-# Create a Type Variable that must be a subclass of BaseJob
-T = TypeVar('T', bound=BaseJob)
+class ProgressSink(Protocol):
+    """Where handlers send live updates: the WebSocket manager in the API, a Redis publisher in remote workers."""
 
-class BaseHandler(ABC, Generic[T]):
+    async def broadcast_to_all_clients(self, data: dict[str, Any], /) -> None: ...
+
+    async def notify_job_update(self, job_id: str, data: dict[str, Any], /) -> None: ...
+
+
+# Replaced by shared-memory workers (pipeline_bridge) so handler progress is relayed through Redis.
+manager: ProgressSink = _websocket_manager
+
+
+class BaseHandler[T: BaseJob](ABC):
     """Base class for all job handlers"""
     
     @abstractmethod

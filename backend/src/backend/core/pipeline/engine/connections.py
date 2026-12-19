@@ -102,7 +102,7 @@ class ConnectionManager:
                 try:
                     await websocket.send_text(message)
                 except Exception as e:
-                    logger.error(f"Failed to send execution update: {e}")
+                    logger.error(f"Failed to send execution update: {e}", exc_info=True)
                     disconnected.append(websocket)
 
             # Clean up disconnected websockets
@@ -118,7 +118,7 @@ class ConnectionManager:
                 try:
                     await websocket.send_text(message)
                 except Exception as e:
-                    logger.error(f"Failed to send job update: {e}")
+                    logger.error(f"Failed to send job update: {e}", exc_info=True)
                     disconnected.append(websocket)
 
             # Clean up disconnected websockets
@@ -134,7 +134,7 @@ class ConnectionManager:
                 try:
                     await websocket.send_text(message)
                 except Exception as e:
-                    logger.error(f"Failed to send message to client {client_id}: {e}")
+                    logger.error(f"Failed to send message to client {client_id}: {e}", exc_info=True)
                     disconnected.append(websocket)
 
             # Clean up disconnected websockets
@@ -146,7 +146,7 @@ class ConnectionManager:
         try:
             await websocket.send_text(message)
         except Exception as e:
-            logger.error(f"Failed to send personal message: {e}")
+            logger.error(f"Failed to send personal message: {e}", exc_info=True)
 
     async def notify_job_update(self, job_id: str, data: dict[str, Any]) -> None:
         """Notify all subscribers about job update"""
@@ -168,7 +168,7 @@ class ConnectionManager:
                 try:
                     await websocket.send_text(message)
                 except Exception as e:
-                    logger.error(f"Failed to send message to client {client_id}: {e}")
+                    logger.error(f"Failed to send message to client {client_id}: {e}", exc_info=True)
                     disconnected_clients.append((client_id, websocket))
 
         # Clean up disconnected clients

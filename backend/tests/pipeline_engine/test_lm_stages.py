@@ -1,5 +1,6 @@
 """Stage building blocks: preprocessing, tokenizer, training, optimization, serving context, wiring."""
 
+import itertools
 import json
 import os
 import sys
@@ -176,7 +177,7 @@ def _chain(*specs):
     p = Pipeline(name="wiring")
     for node_id, node_type, job in specs:
         p.add_node(PipelineNode(id=node_id, name=node_id, type=node_type, job=job))
-    for (a, *_), (b, *_) in zip(specs, specs[1:]):
+    for (a, *_), (b, *_) in itertools.pairwise(specs):
         p.add_edge(PipelineEdge(source=a, target=b))
     return p
 

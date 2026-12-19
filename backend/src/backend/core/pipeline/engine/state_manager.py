@@ -46,7 +46,8 @@ def _json_safe(value: Any, _depth: int = 0) -> Any:
     if hasattr(value, "model_dump"):
         try:
             return _json_safe(value.model_dump(mode="json"), _depth + 1)
-        except Exception:
+        except Exception:  # a model that cannot dump itself is still recorded, as text
+            logger.debug("Could not dump %s as JSON", type(value).__name__, exc_info=True)
             return str(value)
     return str(value)
 
@@ -143,7 +144,7 @@ class RedisStateStorage(StateStorage):
                 return loaded
             return None
         except Exception as e:
-            logger.error(f"Failed to load state for key {key}: {e}")
+            logger.error(f"Failed to load state for key {key}: {e}", exc_info=True)
             return None
 
     async def delete(self, key: str) -> None:
@@ -160,7 +161,7 @@ class RedisStateStorage(StateStorage):
             count: int = await self.redis.exists(f"{self.prefix}{key}")
             return count > 0
         except Exception as e:
-            logger.error(f"Failed to check existence for key {key}: {e}")
+            logger.error(f"Failed to check existence for key {key}: {e}", exc_info=True)
             return False
 
     async def list_keys(self, pattern: str = "*") -> list[str]:
@@ -169,7 +170,7 @@ class RedisStateStorage(StateStorage):
             keys = await self.redis.keys(f"{self.prefix}{pattern}")
             return [k.replace(self.prefix, "") for k in keys]
         except Exception as e:
-            logger.error(f"Failed to list keys with pattern {pattern}: {e}")
+            logger.error(f"Failed to list keys with pattern {pattern}: {e}", exc_info=True)
             return []
 
     async def close(self) -> None:
@@ -178,7 +179,7 @@ class RedisStateStorage(StateStorage):
                 await self.redis.close()
                 self._connected = False
         except Exception as e:
-            logger.error(f"Error closing Redis connection: {e}")
+            logger.error(f"Error closing Redis connection: {e}", exc_info=True)
 
 
 class PipelineStateManager:
@@ -274,7 +275,7 @@ class PipelineStateManager:
             return pipeline
 
         except Exception as e:
-            logger.error(f"Failed to load state for execution {execution_id}: {e}")
+            logger.error(f"Failed to load state for execution {execution_id}: {e}", exc_info=True)
             return None
 
     # ------------------------------------------------------------------
@@ -303,7 +304,7 @@ class PipelineStateManager:
                 return None
             return await self._deserialize_pipeline(data["pipeline"])
         except Exception as e:
-            logger.error(f"Failed to load checkpoint {checkpoint_id}: {e}")
+            logger.error(f"Failed to load checkpoint {checkpoint_id}: {e}", exc_info=True)
             return None
 
     async def cleanup_checkpoints(self, execution_id: UUID) -> int:
@@ -313,7 +314,7 @@ class PipelineStateManager:
                 await self.storage.delete(key)
             return len(keys)
         except Exception as e:
-            logger.error(f"Failed to cleanup checkpoints for execution {execution_id}: {e}")
+            logger.error(f"Failed to cleanup checkpoints for execution {execution_id}: {e}", exc_info=True)
             return 0
 
     async def get_latest_checkpoint(self, execution_id: UUID) -> str | None:
@@ -324,7 +325,7 @@ class PipelineStateManager:
             keys.sort(key=lambda k: float(k.split(":")[1]), reverse=True)
             return keys[0]
         except Exception as e:
-            logger.error(f"Failed to get latest checkpoint for execution {execution_id}: {e}")
+            logger.error(f"Failed to get latest checkpoint for execution {execution_id}: {e}", exc_info=True)
             return None
 
     # ------------------------------------------------------------------
@@ -405,7 +406,7 @@ class PipelineStateManager:
             if isinstance(logs, list):
                 return logs
         except Exception as e:
-            logger.error(f"Failed to get logs for execution {execution_id}: {e}")
+            logger.error(f"Failed to get logs for execution {execution_id}: {e}", exc_info=True)
         return None
 
     async def append_log(self, execution_id: UUID, log_entry: str) -> None:
@@ -420,4 +421,4 @@ class PipelineStateManager:
             logs.append(f"{datetime.now(UTC).isoformat()} - {log_entry}")
             await self.storage.save(key, logs)
         except Exception as e:
-            logger.error(f"Failed to append log for execution {execution_id}: {e}")
+            logger.error(f"Failed to append log for execution {execution_id}: {e}", exc_info=True)

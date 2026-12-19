@@ -49,6 +49,10 @@ BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.
 
 # Topic words this short (or shorter) are ignored as keywords.
 _MAX_IGNORED_WORD_LEN = 2
+# topic_stems: only words longer than this lose a plural suffix, and no stem gets shorter than it.
+_MIN_STEM_LEN = 4
+# topic_stems: words longer than this also lose their last letter ("volcanic" -> "volcani").
+_TRIM_WORD_LEN = 6
 # extract_main_text: a text block shorter than this is navigation noise; a page whose kept blocks add up to less
 # than MIN_MAIN_TEXT_CHARS falls back to all of its text.
 _MIN_BLOCK_CHARS = 30
@@ -261,6 +265,13 @@ class PoliteHttpClient:
         if self._session is not None:
             await self._session.close()
 
+    @property
+    def session(self) -> aiohttp.ClientSession:
+        """The open session; the client only works inside ``async with``."""
+        if self._session is None:
+            raise RuntimeError("PoliteHttpClient used outside 'async with'")
+        return self._session
+
     async def _wait_for_slot(self) -> None:
         async with self._rate_lock:
             now = time.monotonic()
@@ -279,7 +290,7 @@ class PoliteHttpClient:
             await self._gate()
         async with self._semaphore:
             await self._wait_for_slot()
-            async with self._session.get(url, timeout=aiohttp.ClientTimeout(total=timeout, sock_read=60)) as resp:
+            async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=timeout, sock_read=60)) as resp:
                 if resp.status != HTTPStatus.OK:
                     raise HttpError(url, resp.status)
                 total = resp.content_length
@@ -314,7 +325,7 @@ class PoliteHttpClient:
             async with self._semaphore:
                 await self._wait_for_slot()
                 try:
-                    async with self._session.get(url, params=params, allow_redirects=True, timeout=req_timeout) as resp:
+                    async with self.session.get(url, params=params, allow_redirects=True, timeout=req_timeout) as resp:
                         if resp.status in (429, 500, 502, 503, 504) and attempt < retries:
                             retry_after = resp.headers.get("Retry-After", "")
                             delay = float(retry_after) if retry_after.isdigit() else 2.0 * (attempt + 1)
@@ -546,7 +557,7 @@ class SourceScraper(ABC):
             await self.report("Cancelled", level="warning", state=CANCELLED, activity="Cancelled")
             raise
         except Exception as exc:
-            logger.warning("%s scraper failed: %s", self.id, describe_error(exc))
+            logger.warning("%s scraper failed: %s", self.id, describe_error(exc), exc_info=True)
             self.finished = True
             msg = describe_error(exc)
             await self.report(
@@ -589,8 +600,9 @@ class SourceScraper(ABC):
                     await worker(item)
                 except asyncio.CancelledError:
                     raise
-                except Exception as exc:
+                except Exception as exc:  # one bad item must not end the scraper: report it and go on
                     msg = describe_error(exc)
+                    logger.debug("%s scraper: item failed: %s", self.id, msg, exc_info=True)
                     await self.report(f"Error: {msg}", level="warning", inc_errors=1, last_error=msg)
 
         workers = [asyncio.create_task(run_worker()) for _ in range(max(1, min(self.concurrency, len(items))))]
@@ -718,10 +730,10 @@ def topic_stems(topic: str) -> list[str]:
         if len(word) <= _MAX_IGNORED_WORD_LEN:
             continue
         for suffix, repl in (("ies", "y"), ("oes", "o"), ("es", ""), ("s", "")):
-            if len(word) > 4 and word.endswith(suffix) and not word.endswith("ss"):
+            if len(word) > _MIN_STEM_LEN and word.endswith(suffix) and not word.endswith("ss"):
                 word = word[: -len(suffix)] + repl
                 break
-        stems.append(word[: max(4, len(word) - 1)] if len(word) > 6 else word)
+        stems.append(word[: max(_MIN_STEM_LEN, len(word) - 1)] if len(word) > _TRIM_WORD_LEN else word)
     return stems or [topic.lower()]
 
 
@@ -773,6 +785,7 @@ class WebScraper(SourceScraper):
                 parser.parse(text.splitlines())
                 self._robots[base] = parser
             except Exception:
+                logger.debug("No readable robots.txt at %s", base, exc_info=True)
                 self._robots[base] = None  # no readable robots.txt: allowed
         robots = self._robots[base]
         return robots is None or robots.can_fetch(USER_AGENT, url)
@@ -970,6 +983,7 @@ class GutenbergScraper(SourceScraper):
         try:
             books = await self._search_gutendex()
         except Exception as exc:
+            logger.debug("Gutendex search failed", exc_info=True)
             await self.report(
                 f"Gutendex unavailable ({describe_error(exc)}); using the Gutenberg catalog", level="warning"
             )

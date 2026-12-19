@@ -207,7 +207,8 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
     for path, kind, required in fields:
         try:
             current = _get(job, path)
-        except Exception:
+        except (AttributeError, KeyError, TypeError):
+            logger.debug("Job has no input field %s", path, exc_info=True)
             continue
         ref = parse_artifact_ref(current)
         value: str | None = None

@@ -7,6 +7,7 @@ import asyncio
 import logging
 import os
 import socket
+import sys
 from typing import Any
 
 from backend.core.pipeline.compute.join import JOIN_TOKEN_ENV
@@ -85,7 +86,7 @@ async def submit_demo_task() -> None:
             payload={"message": "hello from the shared-memory queue"},
         )
         await coordinator.submit_task(task)
-        print(task.model_dump_json(indent=2))
+        sys.stdout.write(task.model_dump_json(indent=2) + "\n")  # CLI output, not a log line
     finally:
         await coordinator.stop()
 
