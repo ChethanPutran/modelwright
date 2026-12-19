@@ -21,7 +21,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.serving.cloud.base import CloudConfigError, EndpointStatus
+from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT, DeploymentError, usage
+from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
 from backend.core.features.deployment.deployer import get_deployer
 from backend.core.features.registry.model_files import DEPLOYMENT_STEP, describe_model, model_uri_of
 from backend.core.features.registry.store import RegistryStore
@@ -41,7 +44,21 @@ DEPLOYMENT_SCAN_LIMIT = 500
 CANDIDATE_ROLE = "candidate"  # containers of a rollout's candidate (core/engines/ml/serving/candidates.py)
 ROUTING_TOKEN_SUFFIX = "routing_token"
 API_KEY_SUFFIX = "api_key"
-TARGET_LABELS = {"docker": ("Docker", "Docker on this machine"), "kubernetes": ("Kubernetes manifest", "Kubernetes")}
+TARGET_LABELS = {
+    "docker": ("Docker", "Docker on this machine"),
+    "kubernetes": ("Kubernetes manifest", "Kubernetes"),
+    **{target.id: (target.short_label, target.label) for target in CLOUD_TARGETS.values()},
+}
+# What a cloud endpoint's state means on the Deployments screen.
+CLOUD_STATUS = {
+    EndpointStatus.READY: "healthy",
+    EndpointStatus.CREATING: "starting",
+    EndpointStatus.UPDATING: "starting",
+    EndpointStatus.FAILED: "failed",
+    EndpointStatus.DELETING: "stopped",
+    EndpointStatus.MISSING: "stopped",
+    EndpointStatus.UNKNOWN: "unknown",
+}
 
 
 # The last 'Try it' answer per deployment, so the pane is not empty when the screen is opened again (this process).
@@ -57,11 +74,10 @@ class DeploymentRequestError(ValueError):
 
 
 def _target(step: dict[str, Any]) -> str:
-    return (
-        "kubernetes"
-        if str((step.get("settings") or {}).get("deployment_target") or "").lower() == "kubernetes"
-        else "docker"
-    )
+    value = str((step.get("settings") or {}).get("deployment_target") or "").lower()
+    if value == "kubernetes" or is_cloud_target(value):
+        return value
+    return "docker"
 
 
 def _parse(value: Any) -> datetime | None:
@@ -85,6 +101,8 @@ def _status(step: dict[str, Any], containers: list[dict[str, Any]] | None, desir
         # The API does not query the cluster: an applied manifest's readiness is unknown, an unapplied one never ran.
         applied = "applied to" in str(step.get("summary") or "")
         return ("unknown" if applied else "stopped"), 0
+    if is_cloud_target(_target(step)):
+        return "unknown", 0  # the list does not call the provider for every row; the detail does
     if containers is None:
         return "unknown", 0
     ready = sum(1 for c in containers if c.get("status") == "running" and c.get("role") != CANDIDATE_ROLE)
@@ -109,11 +127,13 @@ class Deployments:
         registry: RegistryStore,
         traffic: TrafficLookup | None = None,
         active_rollout: RolloutLookup | None = None,
+        cloud: CloudEndpoints | None = None,
     ) -> None:
         self.run_store = run_store
         self.registry = registry
         self.traffic = traffic
         self.active_rollout = active_rollout
+        self.cloud = cloud or CloudEndpoints()
 
     async def _steps(self, project_id: str | None) -> list[dict[str, Any]]:
         steps = await self.run_store.steps([DEPLOYMENT_STEP], project_id, limit=DEPLOYMENT_SCAN_LIMIT)
@@ -210,7 +230,10 @@ class Deployments:
             await asyncio.to_thread(usage, endpoint, model_uri, with_key) if endpoint and facts.get("exists") else {}
         )
         routes = [r.strip() for r in str((step.get("outputs") or {}).get("routes") or "").split(",") if r.strip()]
-        health = await self._health(step, containers, summary) if summary["status"] != "starting" else None
+        if is_cloud_target(summary["target"]) and summary["status"] != "starting":
+            health = await self._cloud_health(project_id, step, summary)
+        else:
+            health = await self._health(step, containers, summary) if summary["status"] != "starting" else None
         target = summary["target"]
         return {
             "summary": summary,
@@ -261,6 +284,45 @@ class Deployments:
             return None
         return await asyncio.to_thread(_probe, base)
 
+    async def _cloud_health(
+        self, project_id: str, step: dict[str, Any], summary: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Ask the provider about the endpoint; sets the summary's status (None when it cannot be asked)."""
+        if step.get("status") != "completed":
+            return None
+        started = time.perf_counter()
+        checked = datetime.now(UTC)
+        try:
+            state = await self.cloud.status(project_id, step)
+        except (DeploymentError, CloudConfigError) as exc:
+            logger.warning("Could not read cloud endpoint of deployment %s: %s", step["job_id"], exc)
+            return None
+        summary["status"] = CLOUD_STATUS[state.status]
+        summary["replicas_ready"] = summary["replicas_desired"] if state.status == EndpointStatus.READY else 0
+        return {
+            "status": "ok" if state.status == EndpointStatus.READY else "failing",
+            "checked_at": checked,
+            "age_ms": 0,
+            "response_ms": round((time.perf_counter() - started) * 1000, 1),
+            "path": f"{summary['target']} endpoint status",
+        }
+
+    async def delete(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        """Delete a cloud endpoint, or stop and remove a Docker deployment's containers."""
+        step = await self._step(project_id, deployment_id)
+        target = _target(step)
+        if is_cloud_target(target):
+            return await self.cloud.delete(project_id, step)
+        if target == "kubernetes":
+            raise DeploymentRequestError("Delete a Kubernetes deployment with kubectl delete -f <its manifest>")
+        removed: dict[str, Any] = await asyncio.to_thread(get_deployer().remove, str(step["job_id"]), False)
+        return {
+            "deployment_id": str(step["job_id"]),
+            "target": target,
+            "deleted": True,
+            "removed_containers": removed.get("removed_containers") or [],
+        }
+
     async def restart(self, project_id: str, deployment_id: str) -> dict[str, Any]:
         """Restart every container of a Docker deployment; returns the summary after the restart."""
         step = await self._step(project_id, deployment_id)
@@ -277,6 +339,15 @@ class Deployments:
     ) -> dict[str, Any]:
         """Send one request to the model server with the deployment's API key (the browser never holds it)."""
         step = await self._step(project_id, deployment_id)
+        if is_cloud_target(_target(step)):
+            if step.get("status") != "completed":
+                raise DeploymentRequestError("The deployment has no endpoint to call")
+            try:
+                answer = await self.cloud.invoke(project_id, step, route, body)
+            except CloudConfigError as exc:
+                raise DeploymentRequestError(str(exc)) from exc
+            _LAST_TRY[str(step["job_id"])] = answer
+            return answer
         containers = await self._containers()
         base = self._base_url(step, containers)
         if base is None or step.get("status") != "completed":

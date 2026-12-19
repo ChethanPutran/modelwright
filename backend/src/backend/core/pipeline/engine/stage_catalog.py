@@ -784,13 +784,27 @@ def _optimization() -> dict[str, Any]:
 
 
 def _deployment() -> dict[str, Any]:
+    from backend.core.engines.ml.serving.cloud.registry import catalog as cloud_catalog
     from backend.core.engines.ml.serving.config import PLANNED_TARGETS
     from backend.core.engines.ml.serving.config import DeploymentConfig as C
 
     targets = [_opt("local", "This machine (Docker)"), _opt("kubernetes", "Kubernetes (manifests, optional kubectl apply)")]
     k8s = {"deployment_target": ["kubernetes"]}
     local = {"deployment_target": ["local"]}
+    clouds = cloud_catalog()
+    # An unavailable cloud target (SDK not installed) is listed, disabled, with the reason as its note.
+    targets += [_opt(t["id"], t["label"], disabled=not t["available"], note=t["reason"] or None) for t in clouds]
     targets += [_opt(k, v, disabled=True) for k, v in PLANNED_TARGETS.items() if k != "cloud"]
+    cloud = {"deployment_target": [t["id"] for t in clouds]}
+    container_targets = {"deployment_target": ["local", "kubernetes"]}
+    registry_targets = {"deployment_target": ["kubernetes", *[t["id"] for t in clouds if "image_registry" in
+                                                              t["required_settings"]]]}
+
+    def _when(*settings: str) -> dict[str, list[str]]:
+        return {"deployment_target": [t["id"] for t in clouds if set(settings) & set(t["required_settings"])]}
+
+    def _cloud_field(key: str, label: str, type_: str = "text", **extra: Any) -> dict[str, Any]:
+        return _field(key, label, type_, default=_default(C, key), helperText=C.model_fields[key].description, **extra)
     return {
         "id": "deployment",
         "name": "Deployment",
@@ -831,15 +845,31 @@ def _deployment() -> dict[str, Any]:
                 options=[_opt("ClusterIP", "ClusterIP (inside the cluster)"), _opt("NodePort", "NodePort"),
                          _opt("LoadBalancer", "LoadBalancer")],
             ),
-            _field("image_registry", "Image registry", "text", default="", showWhen=k8s,
+            _field("image_registry", "Image registry", "text", default="", showWhen=registry_targets,
                    helperText=C.model_fields["image_registry"].description),
+            _cloud_field("cloud_credentials", "Credentials (secret://NAME)", showWhen=cloud),
+            _cloud_field("cloud_region", "Region", showWhen=_when("cloud_region")),
+            _cloud_field("cloud_instance_type", "Instance type", showWhen=cloud),
+            _cloud_field("cloud_endpoint_name", "Endpoint name", showWhen=cloud),
+            _cloud_field("cloud_wait_minutes", "Wait for the endpoint (minutes)", "number", min=1, max=120,
+                         showWhen=cloud),
+            _cloud_field("hf_namespace", "Hugging Face namespace", showWhen=_when("hf_namespace")),
+            _cloud_field("hf_vendor", "Runs on", "select", showWhen=_when("hf_namespace"),
+                         options=[_opt("aws", "AWS"), _opt("azure", "Azure"), _opt("gcp", "Google Cloud")]),
+            _cloud_field("sagemaker_role_arn", "SageMaker execution role ARN", showWhen=_when("sagemaker_role_arn")),
+            _cloud_field("gcp_project", "Google Cloud project", showWhen=_when("gcp_project")),
+            _cloud_field("azure_subscription_id", "Azure subscription", showWhen=_when("azure_subscription_id")),
+            _cloud_field("azure_resource_group", "Azure resource group", showWhen=_when("azure_resource_group")),
+            _cloud_field("azure_workspace", "Azure ML workspace", showWhen=_when("azure_workspace")),
             _field("k8s_apply", "Apply with kubectl", "boolean", default=_default(C, "k8s_apply"), showWhen=k8s,
                    helperText=C.model_fields["k8s_apply"].description),
             _field("kube_context", "kubectl context", "text", default="", showWhen=k8s),
             _field("replicas", "Containers", "number", min=1, max=8, default=_default(C, "replicas")),
             _field("host_port", "Host port (empty = any free port)", "number", min=1024, max=65535, showWhen=local),
-            _field("memory_limit", "Memory limit per container", "text", default=_default(C, "memory_limit")),
-            _field("cpus", "CPUs per container", "number", min=0.5, max=16, default=_default(C, "cpus")),
+            _field("memory_limit", "Memory limit per container", "text", default=_default(C, "memory_limit"),
+                   showWhen=container_targets),
+            _field("cpus", "CPUs per container", "number", min=0.5, max=16, default=_default(C, "cpus"),
+                   showWhen=container_targets),
             _field(
                 "bind_address",
                 "Reachable from",
@@ -852,6 +882,7 @@ def _deployment() -> dict[str, Any]:
             _field(
                 "require_api_key", "Require an API key", "boolean", default=_default(C, "require_api_key"),
                 helperText=C.model_fields["require_api_key"].description,
+                showWhen=container_targets,
             ),
         ],
     }

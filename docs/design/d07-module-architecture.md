@@ -406,7 +406,17 @@ POST /runs {kind: eval|batch_infer, ...}
 - `core/engines/ml/optimization/optimize.py` (int8 dynamic quantisation, pruning, bf16) becomes `optimize` stages/runs.
 - `core/engines/ml/serving/deploy.py` is generalised into `deploy/docker`.
 - `core/features/deployment/onnx.py` is replaced.
-- The "coming soon" cloud targets in `GET /deployment/targets` stay disabled until implemented, consistent with the stage-catalog convention.
+- Cloud targets are implemented in `core/engines/ml/serving/cloud/` (2026-12-19): `base.CloudTarget` is the interface
+  (`push_artifact`, `create_or_update`, `status`, `invoke`, `delete`, `availability`), `ContainerTarget` builds and
+  pushes the model server image for SageMaker (`sagemaker.py`, with a `/ping`/`/invocations` shim), Azure ML
+  (`azure_ml.py`) and Vertex AI (`vertex_ai.py`); Hugging Face Inference Endpoints (`huggingface.py`) uploads the model
+  to a private Hub repository and calls the REST API through an injectable HTTP client. Provider SDKs are imported
+  lazily; `registry.catalog()` marks a target unavailable, with the packages to install, when its SDK is missing, and
+  the stage catalog shows it disabled with that note. `deploy_to_cloud` runs push, create and the status poll for the
+  deployment handler. Credentials are `secret://NAME` references only (`DeploymentConfig.cloud_credentials`), read by
+  the step through `with_secrets` and by the Deployments screen through the secret store
+  (`core/features/deployment/cloud_endpoints.py`). Live verification is open (ISS-0197); builds through the deploy
+  runner are open (ISS-0198). Edge stays in `PLANNED_TARGETS`.
 
 ## Workflow engine (`backend/workflow/`): the evolved `engine`
 
