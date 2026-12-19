@@ -18,7 +18,7 @@ Time-series modality: a table ordered in time, turned into supervised windows th
 
 ### Used by other packages (its public interface)
 
-`windows.is_window_table`
+`windows.LAG_FEATURE`, `windows.TARGET`, `windows.is_window_table`
 
 ### Depends on
 
@@ -26,7 +26,7 @@ Time-series modality: a table ordered in time, turned into supervised windows th
 
 ### Imported by
 
-`engines.ml.evaluation`
+`engines.ml.evaluation`, `engines.model_studio`
 
 ### Settings read
 

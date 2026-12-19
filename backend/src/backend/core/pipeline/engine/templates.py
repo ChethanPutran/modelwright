@@ -210,19 +210,37 @@ TEMPLATES: list[TemplateDef] = [
     TemplateDef(
         id="time_series_forecaster",
         name="Time-series forecaster",
-        summary="Windowed sequences into an LSTM or 1-D CNN.",
-        description="Cut a series into windows and train an LSTM or 1-D CNN to forecast the next values.",
+        summary="Windows of a series into a TCN that forecasts the next values.",
+        description=(
+            "Cut a series into windows, train a TCN graph from Model Studio to forecast the next values and "
+            "evaluate it with MASE and sMAPE."
+        ),
         modality="time_series",
+        tags=["model studio", "forecasting", "time series"],
         chips=["Series", "Window", "Train", "Eval"],
+        source="CSV or Parquet series",
         steps=[
-            TemplateStepDef(key="graph", stage="model_graph", label="LSTM graph", kind="model"),
-            TemplateStepDef(key="train", stage="training", config={"model_type": "graph"}, kind="train"),
+            TemplateStepDef(key="window", stage="featurize", config={"modality": "timeseries"}, label="Windows"),
+            TemplateStepDef(key="graph", stage="model_graph", label="TCN forecaster graph", kind="model"),
+            TemplateStepDef(
+                key="train",
+                stage="training",
+                config={"model_type": "graph", "graph_task": "regression"},
+                label="Train",
+                kind="train",
+            ),
+            TemplateStepDef(key="evaluate", stage="evaluation", label="Evaluate (MASE, sMAPE)", kind="eval"),
         ],
         inputs=[
-            TemplateInputDef(step="graph", field="model_graph", help="A graph saved in Model Studio."),
-            TemplateInputDef(step="train", field="dataset_path", help="An uploaded table with a time column."),
+            TemplateInputDef(
+                step="window", field="dataset_path", help="An uploaded series: one row per time step, numeric columns."
+            ),
+            TemplateInputDef(
+                step="graph", field="model_graph", help="A graph saved in Model Studio (the TCN forecaster template)."
+            ),
         ],
-        disabled_reason="Coming soon",
+        provide="A table with one row per time step; the last numeric column is forecast unless you pick another.",
+        estimate="About 2 min on the CPU for 10,000 steps",
     ),
     TemplateDef(
         id="anomaly_detector",

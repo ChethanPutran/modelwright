@@ -3,7 +3,9 @@
 What is read from the dataset (never guessed):
 
 - the number of classes: the class folders of an image folder, or the distinct values of a ``label`` column (CSV);
-- the number of input features of a table: its numeric columns other than the target.
+- the number of input features of a table: its numeric columns other than the target;
+- for a forecaster, the shape of the featurize stage's windows: the series (channels) and window length from the
+  ``<column>__t-<k>`` columns, and the forecast steps from ``target__h1..hN`` (one with a single ``target`` column).
 
 The template's head (the Linear feeding the first output) gets that many outputs and the first Linear of a tabular
 template that many inputs. A count that cannot be read and is not given leaves the template's value and says so in
@@ -14,9 +16,11 @@ from __future__ import annotations
 
 import copy
 import csv
+import re
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.modalities.timeseries.windows import LAG_FEATURE, TARGET
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.validator import analyze, report
@@ -27,6 +31,10 @@ MAX_ROWS_READ = 100_000
 MAX_CLASSES = 10_000
 TABLE_RANK = 2  # a table input is [B, features]
 SUMMARY_KEYS = ("parameters", "weights_bytes", "training_bytes_estimate", "batch_example")
+FORECASTING = "forecasting"
+RESHAPE = "core.tensor.reshape@1"
+TCN = "pack.temporal.TCNBlock@1"
+STEP_TARGET = re.compile(rf"^{TARGET}__h\d+$")
 
 
 class TemplateNotFoundError(LookupError):
@@ -64,6 +72,50 @@ def _table_facts(path: Path) -> dict[str, Any]:
                     numeric[column] = False
     features = [c for c in columns if numeric[c] and c != label]
     return {"classes": len(values) if label is not None else None, "features": len(features), "label": label}
+
+
+def window_facts(meta: dict[str, Any]) -> dict[str, int] | None:
+    """``channels``, ``window`` and ``steps`` of a featurized window table (its header only); None for other data."""
+    path = Path(str(meta.get("path") or ""))
+    file = _csv_file(path) if path.exists() else None
+    if file is None:
+        return None
+    with file.open(encoding="utf-8", errors="replace", newline="") as f:
+        columns = next(csv.reader(f), [])
+    lags = [c for c in columns if LAG_FEATURE.match(c)]
+    series = list(dict.fromkeys(c.rsplit("__t-", 1)[0] for c in lags))
+    steps = sum(1 for c in columns if STEP_TARGET.match(c)) or (1 if TARGET in columns else 0)
+    if not series or not steps or len(lags) % len(series):
+        return None
+    return {"channels": len(series), "window": len(lags) // len(series), "steps": steps}
+
+
+def _size_forecaster(
+    definition: dict[str, Any], meta: dict[str, Any], head: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Fit the reshape, the first TCN block, the input and the head to the windows; a note when they are unreadable."""
+    facts = window_facts(meta)
+    if facts is None:
+        message = (
+            "The dataset is not a featurized window table (<column>__t-<k> columns); the template keeps one series, "
+            "a window of its default length and one forecast step. Run the featurize stage on the series first."
+        )
+        return [_note("W-FIT-002", message, None)]
+    channels, window = facts["channels"], facts["window"]
+    nodes = definition.get("nodes") or []
+    reshape = next((n for n in nodes if n["op"] == RESHAPE), None)
+    if reshape is not None:
+        reshape["params"]["shape"] = [channels, window]
+    first = next((n for n in nodes if n["op"] == TCN), None)
+    if first is not None:
+        first["params"]["in_channels"] = channels
+    for port in definition.get("inputs") or []:
+        shape = (port.get("type") or {}).get("shape")
+        if isinstance(shape, list) and len(shape) == TABLE_RANK:
+            shape[1] = channels * window
+    if head is not None:
+        head["params"]["out_features"] = facts["steps"]
+    return []
 
 
 def _is_number(value: str | None) -> bool:
@@ -128,7 +180,9 @@ def instantiate(
     notes: list[dict[str, Any]] = []
     head = _head(definition)
     width = 1 if task_id == "regression" else num_classes or facts["classes"]
-    if head is not None and width:
+    if task_id == FORECASTING:
+        notes += _size_forecaster(definition, dataset, head)
+    elif head is not None and width:
         head["params"]["out_features"] = int(width)
     elif head is not None and task_id != "regression":
         kept = head["params"].get("out_features")
