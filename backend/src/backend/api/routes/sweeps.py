@@ -7,8 +7,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.recipes import ExecutionAccepted
 from backend.api.schemas.sweeps import Sweep, SweepCreate, SweepTrial
+from backend.controllers import create_forms
 from backend.core.features.sweeps import SweepError, SweepNotFoundError, SweepService, SweepStateError
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
 from backend.core.tenancy.audit.events import annotate
@@ -42,6 +44,12 @@ async def create_sweep(
         raise HTTPException(status_code=400, detail=f"Unknown recipe {body.recipe_id}") from exc
     except (SweepError, RecipeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/forms/create", response_model=CreateForm)
+async def get_create_form() -> CreateForm:
+    """The fields of the New Sweep dialog."""
+    return create_forms.sweep_form()
 
 
 @router.get("/{sweep_id}", response_model=Sweep)

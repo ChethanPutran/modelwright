@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from backend.api.schemas.common import JobAccepted, ModelVersionSummary
+from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.model_cards import ModelCard, ModelCardUpdate
 from backend.api.schemas.model_exports import ExportFormatCatalog, ExportRequest
 from backend.api.schemas.models import (
@@ -27,6 +28,7 @@ from backend.api.schemas.models import (
     RegisteredModelCreate,
     RegisteredModelSummary,
 )
+from backend.controllers import create_forms
 from backend.controllers.optimization_controller import OptimizationController
 from backend.core.engines.ml.optimization.config import OptimizationConfig
 from backend.core.features.registry.service import ModelRegistry, RegistryRequestError
@@ -81,6 +83,18 @@ async def create_model(
         )
     except (RegistryNotFoundError, RegistryConflictError, RegistryRequestError) as exc:
         raise _http_error(exc) from exc
+
+
+@router.get("/forms/create", response_model=CreateForm)
+async def get_create_form() -> CreateForm:
+    """The fields of the Register Model dialog."""
+    return create_forms.model_form()
+
+
+@router.get("/forms/version", response_model=CreateForm)
+async def get_version_form() -> CreateForm:
+    """The fields of the Add Version dialog."""
+    return create_forms.version_form()
 
 
 @router.get("/{model_name}", response_model=RegisteredModel)

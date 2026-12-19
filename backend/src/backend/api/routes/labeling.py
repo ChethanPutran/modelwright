@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse
 
 from backend.api.schemas.base import Page
 from backend.api.schemas.common import JobAccepted
+from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.labeling import (
     LABELING_QUEUE_EXAMPLE,
     Annotation,
@@ -28,6 +29,7 @@ from backend.api.schemas.labeling import (
     LabelingTask,
     LabelingTaskCreate,
 )
+from backend.controllers import create_forms
 from backend.core.features.labeling import LabelingError, LabelingForbiddenError, LabelingNotFoundError, LabelingService
 from backend.core.tenancy.audit import events as audit_events
 from backend.core.tenancy.identity import auth
@@ -74,6 +76,12 @@ async def create_task(
         return await service.create(project_id, body.model_dump(), _user(principal))
     except LabelingError as exc:
         raise _http_error(exc) from exc
+
+
+@router.get("/forms/create", response_model=CreateForm)
+async def get_create_form() -> CreateForm:
+    """The fields of the New Labeling Task dialog."""
+    return create_forms.labeling_form()
 
 
 @router.get("/{task_id}", response_model=LabelingTask)

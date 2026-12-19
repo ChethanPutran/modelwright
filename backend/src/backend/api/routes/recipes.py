@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.recipes import (
     ExecutionAccepted,
     Recipe,
@@ -20,6 +21,7 @@ from backend.api.schemas.recipes import (
     RecipeSummary,
     RecipeWrite,
 )
+from backend.controllers import create_forms
 from backend.controllers.recipe_controller import get_recipe_controller
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
 from backend.core.tenancy.audit.events import annotate
@@ -48,6 +50,12 @@ async def create_recipe(body: RecipeWrite, request: Request) -> dict[str, Any]:
         return await get_recipe_controller().create(body.model_dump(), current_project(request))
     except RecipeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/forms/create", response_model=CreateForm)
+async def get_create_form() -> CreateForm:
+    """The fields of the New Recipe dialog."""
+    return create_forms.recipe_form()
 
 
 @router.get("/{recipe_id}", response_model=Recipe)
