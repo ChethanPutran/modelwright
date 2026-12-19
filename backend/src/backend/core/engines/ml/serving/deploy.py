@@ -147,13 +147,17 @@ def build_image(
     report: Callable[[float | None, str], None],
     should_stop: Callable[[], bool] = lambda: False,
     tag: str | None = None,
+    customize: Callable[[Path], None] | None = None,
 ) -> tuple[str, Any, Path]:
     """Build the model server image with the local Docker daemon; returns (tag, image, build context).
-    ``deployment_id`` names the build context folder; ``tag`` defaults to ``image_tag(deployment_id)``."""
+    ``deployment_id`` names the build context folder; ``tag`` defaults to ``image_tag(deployment_id)``.
+    ``customize`` may change the build context before the build (a cloud target's serving contract)."""
     client = _client()
     tag = tag or image_tag(deployment_id)
     report(5, "Preparing Docker build context")
     ctx = build_context(model_path, context_root / deployment_id)
+    if customize is not None:
+        customize(ctx)
 
     report(10, f"Building image {tag} (first build downloads torch; later builds reuse the cached layer)")
     log_tail: list[str] = []
@@ -171,6 +175,26 @@ def build_image(
                 report(None, f"build: {line[:160]}")
     image = client.images.get(tag)
     return tag, image, ctx
+
+
+def push_image(
+    image: Any,
+    local_tag: str,
+    registry: str,
+    report: Callable[[float | None, str], None],
+    auth_config: dict[str, str] | None = None,
+) -> str:
+    """Tag the image for ``registry`` and push it; returns the remote reference. ``auth_config`` (username and
+    password) logs in for this push only; without it Docker uses its stored login (``docker login``)."""
+    repository = f"{registry.rstrip('/')}/{local_tag.split('/', 1)[-1].split(':', 1)[0]}"
+    image.tag(repository, tag="latest")
+    report(70, f"Pushing {repository}:latest")
+    for chunk in _client().images.push(
+        repository, tag="latest", stream=True, decode=True, **({"auth_config": auth_config} if auth_config else {})
+    ):
+        if "error" in chunk:
+            raise DeploymentError(f"Push to {registry} failed: {chunk['error']}")
+    return f"{repository}:latest"
 
 
 def deploy_model(

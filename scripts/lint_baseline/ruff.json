@@ -58,7 +58,6 @@
   "UP045": 4
  },
  "backend/src/backend/core/engines/ml/serving/config.py": {
-  "D100": 1,
   "UP006": 2,
   "UP035": 1,
   "UP045": 3

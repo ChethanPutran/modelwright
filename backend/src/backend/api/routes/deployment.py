@@ -17,12 +17,14 @@ from backend.api.models import (
 )
 from backend.api.schemas.deployment import (
     DEPLOYMENTS_EXAMPLE,
+    DeploymentDeleteResponse,
     DeploymentDetail,
     DeploymentSummary,
     DeploymentTryRequest,
     DeploymentTryResponse,
 )
 from backend.controllers.deployment_controller import DeploymentController
+from backend.core.engines.ml.serving.cloud.base import CloudConfigError, CloudCredentialsError
 from backend.core.engines.ml.serving.deploy import DeploymentError
 from backend.core.features.deployment.deployments import DeploymentNotFoundError, DeploymentRequestError, Deployments
 from backend.core.tenancy.identity.auth import current_project
@@ -246,6 +248,8 @@ async def remove_model_containers(
 def _deployment_error(exc: Exception) -> HTTPException:
     if isinstance(exc, DeploymentNotFoundError):
         return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, CloudCredentialsError | CloudConfigError):
+        return HTTPException(status_code=400, detail=str(exc))
     if isinstance(exc, DeploymentError):
         return HTTPException(status_code=503, detail=str(exc))
     return HTTPException(status_code=400, detail=str(exc))
@@ -296,4 +300,15 @@ async def try_deployment(
     try:
         return await deployments.try_request(current_project(http_request), deployment_id, body.route, body.body)
     except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError) as exc:
+        raise _deployment_error(exc) from exc
+
+
+@router.delete("/deployments/{deployment_id}", response_model=DeploymentDeleteResponse)
+async def delete_deployment(
+    deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
+) -> dict[str, Any]:
+    """Delete a deployment's cloud endpoint, or stop and remove its Docker containers (not Kubernetes)."""
+    try:
+        return await deployments.delete(current_project(http_request), deployment_id)
+    except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError, CloudConfigError) as exc:
         raise _deployment_error(exc) from exc

@@ -113,7 +113,9 @@ class DeploymentSummary(Contract):
     model_name: str | None = Field(None, description="registry name, None when the deployed model is not registered")
     model_version: int | None = Field(None)
     model_uri: str
-    target: Literal["docker", "kubernetes"] = Field(description="implemented targets only")
+    target: Literal["docker", "kubernetes", "aws_sagemaker", "azure_ml", "gcp_vertex_ai", "hf_inference_endpoints"] = (
+        Field(description="implemented targets only (cloud ids: core/engines/ml/serving/cloud/registry.py)")
+    )
     target_short_label: str | None = Field(
         None, description="list label of the target, e.g. 'Docker', 'Kubernetes manifest'"
     )
@@ -145,6 +147,20 @@ class DeploymentTraffic(Contract):
     latency_p50_ms: float | None = Field(None)
     latency_p95_ms: float | None = Field(None)
     peak_per_minute: float | None = Field(None)
+
+
+class DeploymentDeleteResponse(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "deployment_id": "8a1c2f4e-0b7d-4c5e-9f21-3d6b8e0a7c15",
+        "target": "aws_sagemaker",
+        "endpoint_name": "mw-8a1c2f4e0b7d",
+        "deleted": True,
+    }
+    deployment_id: str
+    target: str
+    endpoint_name: str | None = Field(None, description="the cloud endpoint deleted (cloud targets)")
+    removed_containers: list[str] | None = Field(None, description="the containers removed (Docker)")
+    deleted: bool
 
 
 class DeploymentTryRequest(Contract):

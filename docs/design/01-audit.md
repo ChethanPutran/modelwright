@@ -144,7 +144,8 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 | Monitoring of deployed models | Partial: model servers count requests, errors, latency and predicted classes on `GET /metrics`; the API collects them per minute into `deployment_metric_buckets`, measures predicted-class drift (PSI against the newest evaluation report) and opens and resolves alerts from rules (`core/features/monitoring/`, d21 Monitoring); no input-feature drift (ISS-0167), Docker deployments only (ISS-0165) |
 | Staged rollouts (canary, A/B, blue-green) | Partial: the replicas forward a share of requests to a candidate container; stages advance after soak when guardrails pass and roll back automatically when they fail; completing promotes the version in the registry (`core/features/rollouts/`); no swap after completion (ISS-0170), no feedback guardrail (ISS-0168) |
 | PDF export of evaluation reports and model cards | Done: rendered on request with matplotlib's PDF backend (`core/features/reports/`; ISS-0174) |
-| Cloud targets (SageMaker, Azure ML, Vertex AI, HF Endpoints) and edge | Listed in the UI as "coming soon", not implemented |
+| Cloud targets (SageMaker, Azure ML, Vertex AI, HF Endpoints) | Partial: one module per provider behind `CloudTarget` (`core/engines/ml/serving/cloud/`): push the model (server image to ECR / ACR / Artifact Registry, or a private Hub repository), create or update the endpoint, wait for it, status, Try it, delete (`DELETE /deployment/deployments/{id}`); credentials only as `secret://NAME`; Azure and Vertex SDKs optional (target listed unavailable without them). Tested against faked providers only, never a live account (ISS-0197); container builds bypass the deploy runner (ISS-0198) |
+| Edge deployment | Listed in the UI as "coming soon", not implemented |
 
 ## Architectural principles and constraints
 

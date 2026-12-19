@@ -19,7 +19,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `batch_inference.py`: Run a stored model over a dataset and write its predictions (core/engines/ml/inference/batch.py).
 - `data_collection.py`: Data collection stage: run the job's scrapers in parallel and save the documents they collect.
 - `data_pipeline.py`: Build a data pipeline revision into a new dataset version (core/features/data_pipelines/build.py).
-- `deployment.py`: Build a Docker image serving the model over HTTP and run it as container(s).
+- `deployment.py`: Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint.
 - `evaluation.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples.
 - `featurize.py`: Turn raw data of a modality (a time series, image, audio or video folder) into what a trainer reads.
 - `finetuning.py`: Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
@@ -35,7 +35,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `tenancy.secrets`
 
 ### Imported by
 
@@ -55,6 +55,7 @@ No other backend package.
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
+- `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 
 <!-- module-facts:end -->

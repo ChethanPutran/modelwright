@@ -59,8 +59,9 @@ Rules:
 - [x] Export stage: `torch.export` / ONNX (ISS-0006), as an `onnx` optimization of graph models. Branch `feat/onnx-export`.
 - [x] Kubernetes deployment target: image, hardened manifests, optional push and `kubectl apply`. Branch
   `feat/k8s-manifests`. Still to do: apply it once against a real cluster (kind or minikube).
-- [ ] Cloud deployment targets (SageMaker, Azure ML, Vertex AI, HF Endpoints), listed as "coming soon" in the catalog
-  (`PLANNED_TARGETS`); each needs an account and credentials to build and test.
+- [x] Cloud deployment targets (SageMaker, Azure ML, Vertex AI, HF Endpoints) behind one interface
+  (`core/engines/ml/serving/cloud/`), credentials from project secrets, SDKs optional. Branch `feat/cloud-deploy-targets`.
+  Still to do: one live deployment per provider (ISS-0197) and builds through the deploy runner (ISS-0198).
 
 ## Platform foundations (d19 phase 0)
 - [x] Run history store, SQLite or Postgres (ISS-0004 slice 1). Branch `feat/platform-foundations`.

@@ -1,0 +1,87 @@
+# Deploying models
+
+The deployment stage serves a model produced by training, fine-tuning or optimization. Pick the target in the stage's
+**Target** setting:
+
+| Target | What it does | Needs |
+|---|---|---|
+| `local` | Builds the model server image and runs it as container(s) on this machine's Docker | Docker |
+| `kubernetes` | Builds the image (optionally pushes it) and writes a Deployment, Service and Secret; `kubectl apply` when asked | Docker; `kubectl` to apply |
+| `aws_sagemaker` | Pushes the image to ECR and runs it on a SageMaker real-time endpoint | Docker, `boto3` (installed), an ECR repository, an execution role |
+| `azure_ml` | Pushes the image to an Azure Container Registry and runs it on a managed online endpoint | Docker, `azure-ai-ml` and `azure-identity`, a workspace |
+| `gcp_vertex_ai` | Pushes the image to Artifact Registry, uploads it as a Vertex model and deploys it to an endpoint | Docker, `google-cloud-aiplatform`, a project |
+| `hf_inference_endpoints` | Uploads the model to a private Hub repository and serves it on a Hugging Face Inference Endpoint | `huggingface_hub` (installed), a token with write access |
+
+The model server image is the same everywhere: `GET /health`, `GET /info`, `POST /predict` (every model),
+`POST /generate` or `POST /fill-mask` (language models). The Deployments screen shows every deployment, its status,
+a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
+
+## Cloud targets
+
+The implementation is `backend/src/backend/core/engines/ml/serving/cloud/` (one module per provider behind
+`base.CloudTarget`: push the artifact, create or update the endpoint, status, invoke, delete). The stage waits until
+the endpoint serves (`cloud_wait_minutes`, default 30) and can be stopped while it waits; a stopped deployment may
+still finish on the provider's side, so delete it from the Deployments screen.
+
+**These targets have been tested against faked providers only** (`backend/tests/pipeline_engine/test_cloud_targets.py`).
+No call has been made to a live AWS, Azure, Google Cloud or Hugging Face account (ISS-0197). Try one with a small
+model and a cheap instance type first.
+
+### Optional packages
+
+The Azure and Vertex AI SDKs are not dependencies of the platform. Until they are installed on the API and every
+worker, the target is listed as unavailable, with the packages to install as its note:
+
+```bash
+cd backend
+uv add --no-sync azure-ai-ml azure-identity        # Azure Machine Learning
+uv add --no-sync google-cloud-aiplatform           # Vertex AI
+uv sync --extra cpu
+```
+
+### Credentials
+
+Credentials never go into a pipeline. Store them on the **Secrets** screen, allow the secret for the `deployment`
+stage, and set **Credentials** to `secret://NAME`. Any other value is refused when the step is built (and the value is
+not echoed in the error). The step reads the secret when it starts; the Deployments screen reads it again for status,
+Try it and delete. Every read is recorded in the secret's use log.
+
+| Target | Secret value | Without a secret |
+|---|---|---|
+| SageMaker | `{"aws_access_key_id": "...", "aws_secret_access_key": "...", "aws_session_token": "..."}` (token optional) | boto3's default chain (environment, `~/.aws`, instance role) |
+| Azure ML | `{"tenant_id": "...", "client_id": "...", "client_secret": "..."}` (a service principal) | `DefaultAzureCredential` (`az login`, managed identity) |
+| Vertex AI | a service account JSON key file's content | Application Default Credentials |
+| HF Endpoints | the access token | refused: a secret is required |
+
+### Settings per target
+
+- **SageMaker:** `image_registry` (e.g. `123456789012.dkr.ecr.eu-west-1.amazonaws.com`), `cloud_region`,
+  `sagemaker_role_arn`; instance type default `ml.m5.large`. The push logs in to ECR with the same credentials.
+  SageMaker starts the container with `serve` and calls `/ping` and `/invocations` on port 8080, so the image gets a
+  small shim as its entry point (`sagemaker.py` `SHIM`) that maps them to `/health` and `/predict` (or the route
+  named in the `route=` custom attribute). Each deployment creates a new model and endpoint config; delete removes
+  the endpoint only.
+- **Azure ML:** `image_registry` (the workspace's ACR, e.g. `acme.azurecr.io`), `azure_subscription_id`,
+  `azure_resource_group`, `azure_workspace`; instance type default `Standard_DS3_v2`. The push uses Docker's stored
+  login: run `az acr login --name <registry>` on the machine that builds. The endpoint uses key auth; Try it reads
+  the key from Azure. Only `/predict` is routed, so Try it turns `/generate` and `/fill-mask` bodies into `/predict`
+  bodies.
+- **Vertex AI:** `image_registry` (e.g. `europe-west4-docker.pkg.dev/my-project/models`), `gcp_project`,
+  `cloud_region`; machine type default `n1-standard-2`. The push logs in with an OAuth token of the same credentials.
+  Try it uses `rawPredict`. Delete undeploys and deletes the endpoint; uploaded models stay in the Model Registry.
+- **HF Endpoints:** `hf_namespace` (user or organization), `cloud_region` (e.g. `us-east-1`), `hf_vendor`
+  (`aws`, `azure`, `gcp`); instance type `<instanceType>:<instanceSize>`, default `intel-spr:x2`. The model is
+  uploaded to the private repository `<namespace>/<endpoint name>` and served by Hugging Face's own container
+  (`text-generation` or `fill-mask`), so only transformers language models saved by the platform work: Model Studio
+  graph models and int8-optimized models are refused with a pointer to a container target.
+
+The endpoint name defaults to `mw-<first 12 hex digits of the deployment id>`; set `cloud_endpoint_name` (lower case
+letters, digits and `-`, up to 32 characters) to reuse an endpoint: a new deployment with the same name updates it.
+`Require an API key` does not apply to cloud targets (the provider authenticates callers) and is refused there.
+
+### Known limits
+
+- The container targets build with the Docker daemon of the process that runs the step; they do not go through the
+  deploy runner (`DEPLOY_RUNNER_URL`), so in the Compose setup they need a worker with Docker (ISS-0198).
+- The Deployments list does not call the providers for every row (status `unknown`); the detail view asks the
+  provider.

@@ -188,8 +188,10 @@ functions of `core/engines/ml` or handlers where practical, so the API starts fa
   - Never mutate job or node state directly to fake a stop.
 - **Artifacts** pass between steps by reference (`@stage:<id>:<name>`) or by auto-wiring from upstream
   `node.metadata["output"]`. Do not have handlers guess paths in `data/` or `models/`.
-- **Deployment targets:** only Docker (`local`) is implemented. Planned targets live in `PLANNED_TARGETS` and must fail with
-  a clear "planned, not implemented" error, not silently.
+- **Deployment targets:** Docker (`local`), `kubernetes` and the cloud targets in `core/engines/ml/serving/cloud/`
+  (one module per provider behind `CloudTarget`; SDKs imported lazily; credentials only as `secret://NAME`) are
+  implemented. Planned targets live in `PLANNED_TARGETS` and must fail with a clear "planned, not implemented" error,
+  not silently.
 - **Configuration** comes from `core/platform/config.py` settings and `backend/.env` (secrets). Add new keys to the settings model.
 - **Model files:** prefer safetensors. `torch.load` of pickled modules (quantized models) is allowed only for artifacts
   this platform produced. Never load a user-supplied pickle in the API process.

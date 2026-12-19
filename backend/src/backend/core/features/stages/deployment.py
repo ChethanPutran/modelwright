@@ -1,16 +1,21 @@
-"""Build a Docker image serving the model over HTTP and run it as container(s)."""
+"""Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint."""
 
 import logging
 import secrets
 from pathlib import Path
 from typing import Any
 
+from pydantic import SecretStr
+
 from backend.common.job_models import DeploymentJob
+from backend.core.engines.ml.serving.cloud.base import deploy_to_cloud
+from backend.core.engines.ml.serving.cloud.registry import get_target, is_cloud_target
 from backend.core.engines.ml.serving.config import PLANNED_TARGETS
 from backend.core.features.deployment.deployer import get_deployer
 from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +35,8 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
             target = (c.deployment_target or "local").lower()
             if target == "kubernetes":
                 return await self._deploy_kubernetes(job)
+            if is_cloud_target(target):
+                return await self._deploy_cloud(job, target)
             if target not in ("local", "docker"):
                 planned = PLANNED_TARGETS.get(target)
                 raise ValueError(
@@ -96,6 +103,36 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
         job.result = result
         await self._mark_completed(job, result)
         return result
+
+    async def _deploy_cloud(self, job: DeploymentJob, target_id: str) -> dict[str, Any]:
+        """Push the model and create or update a managed endpoint (core/engines/ml/serving/cloud)."""
+        c = job.config
+        control = self._control_for(job)
+        target = get_target(target_id)
+        credentials = cloud_credentials(c.cloud_credentials)
+        deployment_id = str(job.job_id)
+        context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+        result: dict[str, Any] = await self._run_with_progress(
+            job, lambda report: deploy_to_cloud(
+                target, c, credentials, c.model_path, deployment_id, context_root,
+                report=lambda p, m: report(p, m), should_stop=lambda: control() == "stopped"),
+            min_interval=2.0)
+        result.update({"success": True, "model_path": c.model_path,
+                       "summary": f"{target.label} endpoint {result['endpoint_name']} is serving "
+                                  f"({result['artifact']})"})
+        c.deployment_id = deployment_id
+        c.endpoint = result["endpoint"]
+        c.status_info = {"target": target_id, "endpoint_name": result["endpoint_name"], "artifact": result["artifact"]}
+        job.result = result
+        await self._mark_completed(job, result)
+        return result
+
+
+def cloud_credentials(reference: str) -> SecretStr | None:
+    """The value of the step's ``secret://NAME`` credentials (resolved by ``with_secrets``), or None."""
+    if not reference:
+        return None
+    return SecretStr(step_secret(reference.removeprefix(REFERENCE_PREFIX)))
 
 
 def _new_api_key(context_root: Path, deployment_id: str) -> tuple[str, Path]:

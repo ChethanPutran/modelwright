@@ -38,6 +38,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 ### Files
 
 - `__init__.py`: (no module docstring)
+- `cloud_endpoints.py`: Cloud deployments as the Deployments screen uses them: live status, 'Try it' and delete of a managed endpoint.
 - `deployer.py`: Who touches Docker for deployments: this process, or the deploy runner (ISS-0028).
 - `deployments.py`: Deployments as the Deployments screen sees them: deployment steps of the project joined with their containers.
 - `kubernetes.py`: Kubernetes deployment target: the model server image plus a Deployment, a Service and (optionally) a Secret.
@@ -49,7 +50,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 
 ### Depends on
 
-`engines.ml.serving`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`
+`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`, `tenancy.secrets`
 
 ### Imported by
 
@@ -64,6 +65,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
+- `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
