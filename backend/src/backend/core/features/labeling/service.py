@@ -127,7 +127,7 @@ class LabelingService:
             return {"summary": f"Scored {len(scored)} items for {row.name}", "items": len(scored), "task_id": row.id}
 
         return await self.jobs.start(
-            "labeling_suggestions", f"Suggestions for {row.name}", row.project_id, user[0], work
+            "labeling_suggestions", f"Suggestions for {row.name}", row.project_id, user[0], work, pausable=True
         )
 
     async def _view(self, row: LabelingTaskRow) -> dict[str, Any]:
@@ -286,6 +286,6 @@ class LabelingService:
             }
 
         job_id = await self.jobs.start(
-            "labeling_dataset_version", f"Save labels of {task.name}", project_id, user[0], work
+            "labeling_dataset_version", f"Save labels of {task.name}", project_id, user[0], work, pausable=True
         )
         return {"job_id": job_id, "execution_id": None}

@@ -219,6 +219,11 @@ class AugmentSettings(StepSettings):
         default="brightness 0.2 · contrast 0.2", json_schema_extra={"label": "Colour jitter", "type": "text"}
     )
     copies: int = Field(default=2, ge=1, le=10, json_schema_extra={"label": "Copies per image", "type": "number"})
+    online: bool = Field(
+        default=False,
+        description="Write no copies: the image trainer draws a new augmentation for every training batch",
+        json_schema_extra={"label": "At load time (per batch)", "type": "boolean"},
+    )
 
     @field_validator("colour_jitter")
     @classmethod
@@ -232,6 +237,10 @@ def run_augment(node_id: str, s: AugmentSettings, rows: list[Row], ctx: RunConte
     warnings: list[tuple[str, str | None]] = []
     if s.apply_to == "train" and not any("split" in row.fields for row in rows):
         warnings.append(("No split column: add a Split step before Augment, or apply it to all rows", "apply_to"))
+    if s.online:
+        # Recorded on each image for the dataset manifest; the trainer's loader applies it (ISS-0157).
+        spec = {"op": "online_augment", "hflip_p": s.hflip_p, "rotation_degrees": s.rotation_degrees, "jitter": jitter}
+        return StepResult(_for_images(rows, lambda ref: ref.with_op(spec)))
     out = []
     for row in rows:
         ctx.checkpoint()
@@ -248,6 +257,8 @@ def _augment_summary(s: AugmentSettings) -> str:
     parts = ["flip"] if s.hflip_p > 0 else []
     parts += ["rotate"] if s.rotation_degrees > 0 else []
     parts += ["jitter"] if parse_jitter(s.colour_jitter) else []
+    if s.online:
+        return f"{' · '.join(parts) or 'none'} · per batch"
     return f"{' · '.join(parts) or 'copies'} · ×{s.copies}"
 
 
@@ -292,7 +303,7 @@ STEPS = [
         id="augment",
         name="Augment",
         category="transform",
-        description="Random flips, rotations and colour jitter; adds copies.",
+        description="Random flips, rotations and colour jitter: written as copies, or drawn per batch at load time.",
         settings=AugmentSettings,
         run=run_augment,
         summary=_augment_summary,

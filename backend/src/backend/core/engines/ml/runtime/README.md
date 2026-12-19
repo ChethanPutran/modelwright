@@ -41,6 +41,7 @@ None.
 - `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
+- `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`

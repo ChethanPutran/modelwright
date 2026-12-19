@@ -2,7 +2,8 @@
 
 - ``steps/``: the step catalog (sources, image and table transforms, split, output), each with a settings model.
 - ``graph``: document checks, run order, input merging, YAML. ``engine``: runs the steps up to one node.
-- ``preview`` / ``profile``: a sampled run as before/after samples, schema, stats and diagnostics.
+- ``preview`` / ``profile``: a sampled run as before/after samples, schema, stats and diagnostics; ``preview_worker``
+  runs it in a child process with a hard time limit.
 - ``build`` / ``writer``: a full run written into the dataset store with its provenance (a pipeline job).
 - ``store``: cached previews (``data_previews``). ``service``: the operations behind ``/data-pipelines``.
 """

@@ -319,6 +319,11 @@ Distributed data-parallel training and federated learning (FL) are different thi
 | Coordinator (retries, stale workers) | Merged into the scheduler service ([d15](d15-scheduling-and-recovery.md)), which also owns allocations | HA scheduler with leader election (Redis lock or Postgres advisory lock) |
 | `controls` hash `pipeline:controls` | Adds the `run:` scope; gateway pushes to agents | Same |
 
+Background jobs outside the pipeline (Hub import, labeling suggestions, saving labels as a dataset version;
+`core/platform/background_jobs.py`) are asyncio tasks of the API process. Since ISS-0151 the Jobs screen can stop them,
+pause those whose work runs in a worker thread, and a restart marks their rows `interrupted` (and a running Hub import
+`failed`). They are not yet orchestrator job types, so they do not run on shared-memory workers (ISS-0200).
+
 The pipeline executor's `set_node_dispatcher` hook is where the new scheduler plugs in. A training node in a pipeline produces a **Run** submitted to the scheduler, and the pipeline node waits on that run's terminal state. This keeps the pipeline engine as the workflow layer. It no longer runs training in its own thread.
 
 ---

@@ -58,7 +58,8 @@ async def test_jobs_are_stored_without_config_and_interrupted_on_restart(tmp_pat
     jobs = {j["job_id"]: j for j in await again.list_jobs("default")}
     assert set(jobs) == {str(running.job_id), str(done.job_id)}
     assert jobs[str(running.job_id)]["status"] == "interrupted" and jobs[str(running.job_id)]["stored"] is True
-    assert jobs[str(done.job_id)]["status"] == "completed"
+    assert jobs[str(running.job_id)]["error"] == "Interrupted by a server restart"
+    assert jobs[str(done.job_id)]["status"] == "completed" and not jobs[str(done.job_id)].get("error")
     assert [j["job_id"] for j in await again.list_jobs("vision", status="failed")] == [str(other.job_id)]
     assert (await again.get_job(str(other.job_id)))["project_id"] == "vision"
     assert await again.get_job(str(uuid4())) is None
@@ -114,3 +115,20 @@ def test_job_route_answers_only_inside_the_project(monkeypatch: pytest.MonkeyPat
     project["id"] = "default"
     assert client.get("/jobs/a").status_code == 404
     assert client.get("/jobs/missing").status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_paused_background_job_is_interrupted_on_restart(tmp_path: Path) -> None:
+    db = tmp_path / "runs.db"
+    store = RunStore(_url(db))
+    await store.start()
+    job_id = str(uuid4())
+    record = {"job_id": job_id, "job_type": "labeling_suggestions", "status": "paused", "project_id": "default"}
+    await store.save_jobs([record])
+    await store.close()
+    again = RunStore(_url(db))
+    await again.start()
+    stored = await again.get_job(job_id)
+    assert stored is not None and stored["status"] == "interrupted"
+    assert stored["error"] == "Interrupted by a server restart"
+    await again.close()

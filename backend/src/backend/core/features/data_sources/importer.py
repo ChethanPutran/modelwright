@@ -1,9 +1,10 @@
 """Importing a Hugging Face dataset into ``core/engines/datasets``: the Parquet files of one config and the chosen splits.
 
 The files the dataset viewer lists are downloaded through the polite HTTP client into a staging folder, then stored
-with ``DatasetStore.create`` as a table dataset ``<name>/<split>/<file>.parquet`` (a new dataset, or the next version
-of the project's dataset with that name). The upload size cap applies before anything is downloaded. Progress is the
-share of bytes downloaded; a stopped job removes its staging folder.
+with ``DatasetStore.create`` (a new dataset, or the next version of the project's dataset with that name): as a table
+dataset ``<name>/<split>/<file>.parquet``, or, when the files have an image column, as an image folder
+``<name>/<class>/<image>`` with ``manifest.csv`` (``image_folder.py``). The upload size cap applies before anything is
+downloaded. Progress is the share of bytes downloaded; a stopped job removes its staging folder.
 """
 
 from __future__ import annotations
@@ -15,12 +16,36 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets.store import DatasetStore, DatasetTooLargeError, safe_filename
-from backend.core.features.data_sources import hub
+from backend.core.features.data_sources import hub, image_folder
 from backend.core.platform.background_jobs import Progress
 
 logger = logging.getLogger(__name__)
 
 STAGING = ".imports"
+DOWNLOAD_SHARE, CONVERT_SHARE = 90.0, 8.0  # progress of downloading, then of writing images
+
+
+def _as_image_folder(
+    files: list[hub.ParquetFile], downloaded: list[Path], staging: Path, folder_name: str, progress: Progress
+) -> dict[str, Any] | None:
+    """Replace the staged Parquet folder by an image folder when the files have an image column; returns its counts
+    (None: a table dataset, left as it is)."""
+    import pyarrow.parquet as pq
+
+    columns = image_folder.image_columns(pq.read_schema(downloaded[0]))
+    if columns is None:
+        return None
+    images = f"{folder_name}.images"
+
+    def check(done: int, total: int) -> None:
+        progress.update(DOWNLOAD_SHARE + CONVERT_SHARE * done / max(total, 1), f"Writing images ({done:,}/{total:,})")
+
+    counts = image_folder.write_image_folder(
+        [(f.split, path) for f, path in zip(files, downloaded, strict=True)], columns, staging / images, check
+    )
+    shutil.rmtree(staging / folder_name, ignore_errors=True)
+    shutil.move(str(staging / images), str(staging / folder_name))
+    return counts
 
 
 async def import_dataset(
@@ -44,22 +69,31 @@ async def import_dataset(
     folder_name = safe_filename(Path(name).stem or name)
     try:
         done_before = 0
+        downloaded: list[Path] = []
         for index, f in enumerate(files, start=1):
             target = staging / folder_name / safe_filename(f.split) / safe_filename(f.filename)
+            downloaded.append(target)
             base = done_before
 
             async def on_progress(done: int, _total: int | None, base: int = base, index: int = index) -> None:
                 if base + done > store.max_bytes:  # the listed sizes were wrong: stop mid-file
                     raise DatasetTooLargeError(f"The download grew past the {store.max_bytes // 2**20} MB limit")
                 share = (base + done) / total if total else index / len(files)
-                progress.update(95.0 * share, f"Downloading file {index}/{len(files)} ({(base + done) / 2**20:.0f} MB)")
+                progress.update(
+                    DOWNLOAD_SHARE * share, f"Downloading file {index}/{len(files)} ({(base + done) / 2**20:.0f} MB)"
+                )
 
-            progress.update(95.0 * done_before / total if total else 0.0, f"Downloading file {index}/{len(files)}")
+            progress.update(
+                DOWNLOAD_SHARE * done_before / total if total else 0.0, f"Downloading file {index}/{len(files)}"
+            )
             await http.download(f.url, target, on_progress)
             done_before += target.stat().st_size
             if done_before > store.max_bytes:
                 raise DatasetTooLargeError(f"The download grew past the {store.max_bytes // 2**20} MB limit")
-        progress.update(96.0, "Storing the dataset")
+        images = await asyncio.to_thread(
+            _as_image_folder, files, downloaded, staging, folder_name, progress
+        )
+        progress.update(DOWNLOAD_SHARE + CONVERT_SHARE, "Storing the dataset")
 
         def build(folder: Path) -> Path:
             return Path(shutil.move(str(staging / folder_name), str(folder / folder_name)))
@@ -70,6 +104,7 @@ async def import_dataset(
                 "ref": ref,
                 "config": files[0].config,
                 "splits": sorted({f.split for f in files}),
+                **({"images": images} if images else {}),
             }
         }
         meta = await asyncio.to_thread(store.create, name, project_id, build, provenance)

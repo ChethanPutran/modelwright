@@ -63,12 +63,18 @@ class HubImportRequest(Contract):
         "splits": ["train"],
         "dataset_id": None,
         "name": "aptos-2019",
+        "token_secret": None,
     }
     ref: str
     config: str | None = Field(None)
     splits: list[str] = Field(description="empty = all")
     dataset_id: str | None = Field(None, description="add as a new version of this dataset; null = new dataset")
     name: str | None = Field(None, description="new dataset name")
+    token_secret: str | None = Field(
+        None,
+        description="name of a project secret holding a Hugging Face access token, for gated or private datasets "
+        "(the secret must be allowed for the data_collection stage)",
+    )
 
 
 class HubItemDetails(Contract):

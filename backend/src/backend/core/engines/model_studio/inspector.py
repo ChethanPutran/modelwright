@@ -114,7 +114,9 @@ def read_batch(
         for index in _sample(len(files), batch_size, seed):
             with Image.open(files[index]) as img:
                 batch.append(graph_runtime.image_array(img, size))
-        return np.stack(batch)
+        if spec.get("kind") != "image_folder":
+            return np.stack(batch)
+        return graph_runtime.normalise_images(np.stack(batch), spec.get("mean"), spec.get("std"))
     if split:
         raise InspectionError("A table has no splits; leave split empty")
     if path.suffix.lower() not in TABULAR_SUFFIXES or not path.exists():

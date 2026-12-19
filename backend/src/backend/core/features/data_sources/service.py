@@ -2,7 +2,9 @@
 Hugging Face Hub search, details and import.
 
 Hub calls go through an HTTP client made by ``http_factory`` (``PoliteHttpClient`` by default: public addresses
-only, timeouts, rate limit). Imports run as background jobs and are recorded in ``dataset_imports``.
+only, timeouts, rate limit). Imports run as background jobs and are recorded in ``dataset_imports``. An import of a
+gated or private dataset names a project secret holding a Hugging Face token (``token_secret``); the token is read
+from the secret store when the import starts (the read is logged) and sent only by that import's client.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
-from typing import Any
+from typing import Any, Protocol
 
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
@@ -22,18 +24,27 @@ from backend.core.platform.background_jobs import BackgroundJobs, Progress, new_
 
 logger = logging.getLogger(__name__)
 
-HttpFactory = Callable[[], AbstractAsyncContextManager[hub.HubHttp]]
+
+class HttpFactory(Protocol):
+    """Makes the Hub HTTP client; ``token`` (a Hugging Face access token) is sent as a bearer token."""
+
+    def __call__(self, token: str | None = None) -> AbstractAsyncContextManager[hub.HubHttp]: ...
+
+
 # (project id, secret name, who reads it) -> value; raises PermissionError when the secret may not be read.
 SecretReader = Callable[[str, str, str], Awaitable[str]]
 HUB_TIMEOUT_S, HUB_REQUESTS_PER_S, HUB_CONCURRENCY = 30, 2.0, 2
 
 
-def polite_http() -> AbstractAsyncContextManager[hub.HubHttp]:
-    """The HTTP client of Hub calls: the scrapers' polite client."""
+def polite_http(token: str | None = None) -> AbstractAsyncContextManager[hub.HubHttp]:
+    """The HTTP client of Hub calls: the scrapers' polite client (with the token of a gated dataset, if given)."""
     from backend.core.engines.data_collection.sources import PoliteHttpClient
 
     return PoliteHttpClient(
-        timeout=HUB_TIMEOUT_S, requests_per_second=HUB_REQUESTS_PER_S, max_concurrency=HUB_CONCURRENCY
+        timeout=HUB_TIMEOUT_S,
+        requests_per_second=HUB_REQUESTS_PER_S,
+        max_concurrency=HUB_CONCURRENCY,
+        headers={"Authorization": f"Bearer {token}"} if token else None,
     )
 
 
@@ -143,11 +154,17 @@ class DataSourceService:
         config = body.get("config") or None
         splits = [str(s) for s in body.get("splits") or []]
         name = await asyncio.to_thread(self._import_name, project_id, ref, body.get("dataset_id"), body.get("name"))
+        token: str | None = None
+        if body.get("token_secret"):
+            try:
+                token = await self.secrets(project_id, str(body["token_secret"]), f"Hub import of {ref}")
+            except PermissionError as exc:
+                raise DataSourceError(f"The Hugging Face token cannot be read: {exc}") from exc
         job_id = new_job_id()
         row = await self.store.start_import(project_id, provider_id, ref, config, splits, job_id)
 
         async def work(progress: Progress) -> dict[str, Any]:
-            async with self.http_factory() as http:
+            async with self.http_factory(token) as http:
                 meta = await importer.import_dataset(
                     http, self.datasets, ref, config, splits, name, project_id, progress
                 )

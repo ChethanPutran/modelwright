@@ -25,11 +25,12 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `engine.py`: Runs a data graph up to one step: each step upstream of it, in order, on the rows its inputs produced.
 - `graph.py`: The data-pipeline document: checks, order, how a step's inputs are merged, node summaries and the YAML view.
 - `preview.py`: A preview: the graph run on a sample up to one step, as before/after samples, schema, statistics and diagnostics.
+- `preview_worker.py`: Runs a data-pipeline preview in a child process with a hard time limit (ISS-0159).
 - `profile.py`: What the rows at one step look like: their schema, column statistics and the warnings worth showing.
 - `rows.py`: The rows a data graph passes between steps, and how an image row becomes pixels.
 - `service.py`: Data pipelines of a project: save and load documents, YAML, cached previews, and what a build runs.
 - `store.py`: Cached previews of data pipelines: table ``data_previews`` (Alembic revision 0015) in the run-store database.
-- `writer.py`: Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, source).
+- `writer.py`: Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, online augmentation, source); the image trainer compiles the last two into its loader transform.
 - `steps/`: The data steps, by id, in the catalog's order: sources, transforms (image, then table), split, output.
 
 ### Used by other packages (its public interface)
@@ -52,5 +53,6 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/data_pipelines/test_engine.py`
+- `backend/tests/data_pipelines/test_preview_worker.py`
 
 <!-- module-facts:end -->
