@@ -23,7 +23,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 
 ### Used by other packages (its public interface)
 
-`SampleNotFoundError`, `SampleProjects`, `sample_projects`
+`SampleNotFoundError`, `SampleProjects`, `catalog.sample`, `sample_projects`
 
 ### Depends on
 

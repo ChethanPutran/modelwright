@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from backend.core.features.automations import get_automation_store
 from backend.core.features.workspace import empty_states, notifications, onboarding, overview, search, sidebar
 from backend.core.features.workspace.store import get_workspace_store
@@ -135,7 +137,37 @@ class WorkspaceController:
         outputs = await store.artifacts(limit=ARTIFACT_SIZE_SCAN, project_id=project_id) if store is not None else []
         output_bytes = await asyncio.to_thread(_local_size, [a["uri"] for a in outputs])
         dataset_bytes = sum(int(d.get("size_bytes") or 0) for d in datasets)
-        return overview.project_overview(runs, artifact_count, dataset_bytes + output_bytes, metric)
+        models, production = await self._production_model(project_id)
+        return overview.project_overview(
+            runs, artifact_count, dataset_bytes + output_bytes, metric, models, production
+        )
+
+    async def _production_model(self, project_id: str) -> tuple[dict[str, int] | None, dict[str, Any] | None]:
+        """Model counts and the newest production version's card (with its first deployment), from the registry."""
+        from backend.core.features.monitoring import traffic_24h
+        from backend.dependencies import ship
+
+        run_store = ship.get_run_store()
+        store = ship.get_registry()
+        registry = ship.get_model_registry(run_store, store, ship.get_reports(run_store, store))
+        try:
+            models = await registry.list_models(project_id)
+        except SQLAlchemyError as exc:
+            logger.error("Model registry unavailable for the overview: %s", exc)
+            return None, None
+        live = sorted((m for m in models if m.get("production_version")), key=lambda m: str(m.get("updated_at")))
+        if not live:
+            return overview.model_counts(models), None
+        newest = live[-1]
+        detail = await registry.version_detail(project_id, newest["name"], int(newest["production_version"]))
+        deployment = traffic = None
+        if detail.get("deployments"):
+            deployment_id = str(detail["deployments"][0])
+            monitoring = ship.get_monitoring_store_dep()
+            deployments = ship.get_deployments(run_store, store, monitoring, ship.get_rollout_store_dep())
+            deployment = await deployments.summary(project_id, deployment_id)
+            traffic = await traffic_24h(monitoring, deployment_id)
+        return overview.model_counts(models), overview.production_card(detail, deployment, traffic)
 
     async def activity(self, project_id: str, limit: int, cursor: str | None) -> dict[str, Any]:
         project, runs, datasets = await asyncio.gather(

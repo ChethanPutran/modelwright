@@ -72,6 +72,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                 raise ValueError("Training from scratch needs a tokenizer: add a tokenization step or a model name")
             out_dir = (Path(c.output_model_path) if c.output_model_path
                        else Path(settings.MODEL_STORAGE_PATH) / "training" / str(job.job_id)).resolve()
+            # On the step, so a stopped run's checkpoints are found without its outputs (ISS-0220).
+            c.output_model_path = str(out_dir)
             # A project retention policy replaces the trainer's own rotation and end-of-run cleanup.
             policy = await _retention_policy(job)
             series: list[dict[str, Any]] = job.metadata.setdefault(METRIC_SERIES_KEY, [])
@@ -164,6 +166,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             package, c.graph_revision = saved["package"], saved["revision"]
         out_dir = (Path(c.output_model_path) if c.output_model_path
                    else Path(settings.MODEL_STORAGE_PATH) / "training" / str(job.job_id)).resolve()
+        # On the step, so a stopped run's checkpoints are found without its outputs (ISS-0220).
+        c.output_model_path = str(out_dir)
         params = GraphTrainingParams(
             package=package, dataset_path=dataset, output_dir=str(out_dir), task=c.graph_task,
             target_column=c.target_column, optimizer=c.optimizer, learning_rate=c.learning_rate,

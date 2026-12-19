@@ -472,7 +472,8 @@ class PipelineOrchestrator:
                 pipeline,
                 user_id=job.user_id,
                 priority=job.priority,
-                project_id=project_id or DEFAULT_PROJECT,
+                # Without one given, the run belongs to the job's project (set when it was registered, ISS-0219).
+                project_id=project_id or str((job.metadata or {}).get("project_id") or DEFAULT_PROJECT),
                 pipeline_id=pipeline_id,
             )
 
@@ -1029,6 +1030,10 @@ class PipelineOrchestrator:
         if execution_id in self.active_executions:
             context = self.active_executions[execution_id]
             if context.status == "running":
+                # Steps that run in a thread (trainers) only see a stop through their control; cancelling the task
+                # alone left them training to the end after the run was "cancelled" (ISS-0220).
+                for node_id in context.pipeline.nodes:
+                    controls.apply(node_key(execution_id, node_id), "stop")
                 cancelled = self.pipeline_executor.cancel_pipeline(execution_id)
                 if cancelled:
                     context.status = "cancelled"

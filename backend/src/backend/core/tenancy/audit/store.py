@@ -181,10 +181,9 @@ class AuditStore:
         async with self._lock:
             if self._ready:
                 return
-            from backend.core.platform.database.base import migrate
+            from backend.core.platform.database.base import migrate_engine
 
-            async with self._engine.begin() as conn:
-                await conn.run_sync(migrate)
+            await migrate_engine(self._engine)
             cutoff = datetime.now(UTC) - timedelta(days=settings.AUDIT_RETENTION_DAYS)
             async with self._session() as session, session.begin():
                 removed = await session.execute(delete(AuditEventRow).where(AuditEventRow.at < cutoff))

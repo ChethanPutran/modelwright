@@ -24,6 +24,7 @@ from backend.controllers.dataset_controller import DatasetController
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.templates import get_template
+from backend.core.features.workspace.store import reset_workspace_store
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity import auth
@@ -103,6 +104,8 @@ def admin_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str
     monkeypatch.setattr(controller_deps, "get_orchestrator", FakeOrchestrator)
     yield value
     asyncio.run(identity.reset_identity_store())
+    # The project routes open the workspace store on this test's database; this app has no lifespan to drop it.
+    asyncio.run(reset_workspace_store())
 
 
 def _h(token: str, project: str | None = None) -> dict[str, str]:

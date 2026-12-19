@@ -46,7 +46,6 @@ None.
 
 ### Tests
 
-- `backend/tests/seed/test_demo_seed.py`
 - `backend/tests/sweeps/test_space_and_pruner.py`
 - `backend/tests/sweeps/test_sweeps.py`
 

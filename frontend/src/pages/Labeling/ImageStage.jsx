@@ -1,7 +1,7 @@
 // The item being labelled on a dark stage, with its file name, size and metadata, the drawing tools and the boxes
 // already drawn. A table row (no width or height) is shown as its column values instead of an image.
 import { Box } from '@mui/material';
-import { apiUrl } from '../../utils/apiUrl';
+import ApiImage from '../../components/ui/ApiImage';
 
 const TOOL_NAMES = { box: 'Box tool' };
 
@@ -26,9 +26,8 @@ export default function ImageStage({ item, tools = [], toolKeys = {} }) {
       )}
       {item && sized && (
         <Box sx={{ position: 'relative', maxWidth: '90%', maxHeight: '90%', aspectRatio: `${item.width} / ${item.height}`, height: 420 }}>
-          <Box component="img" src={apiUrl(item.content_url)} alt={item.file_name}
-               onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-               sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+          <ApiImage src={item.content_url} alt={item.file_name}
+                    sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
           {boxes.map((b) => (
             <Box
               key={`${b.who}-${b.x}-${b.y}`}

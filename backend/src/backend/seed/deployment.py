@@ -101,25 +101,23 @@ async def seed_deployment(ctx: SeedContext) -> str:
     document = train_and_deploy_document(base)
     saved = await workspace.create_definition(ctx.project_id, PIPELINE_NAME, document, ctx.actor)
     ctx.count("pipelines")
-    orchestrator = get_orchestrator()
-    await orchestrator.start()
-    try:
-        execution_id, snapshot = await run_document(orchestrator, ctx, PIPELINE_NAME, document, saved["id"])
-        training, deploy = step(snapshot, "model_training"), step(snapshot, "model_deployment")
-        await _register(ctx, training, execution_id)
-        deployment_id = str(deploy["job_id"])
-        await _collect(ctx, orchestrator, str(deploy["outputs"]["endpoint"]), deployment_id)
-        await seed_rollout(ctx, orchestrator, deployment_id)
-        return deployment_id
-    finally:
-        await orchestrator.stop()
+    orchestrator = get_orchestrator()  # started by the app's lifespan (``runner.seed_demo``)
+    execution_id, snapshot = await run_document(orchestrator, ctx, PIPELINE_NAME, document, saved["id"])
+    training, deploy = step(snapshot, "model_training"), step(snapshot, "model_deployment")
+    await _register(ctx, training, execution_id)
+    deployment_id = str(deploy["job_id"])
+    await _collect(ctx, orchestrator, str(deploy["outputs"]["endpoint"]), deployment_id)
+    await seed_rollout(ctx, orchestrator, deployment_id)
+    return deployment_id
 
 
 async def _register(ctx: SeedContext, training: dict[str, Any], execution_id: str) -> None:
     registry = get_registry_store()
-    await registry.create_model(
-        ctx.project_id, MODEL_NAME, "image_classification", "Demo model trained on the shapes dataset", ctx.user_id
-    )
+    if MODEL_NAME not in {m["name"] for m in await registry.list_models(ctx.project_id)}:  # the activity areas made it
+        await registry.create_model(
+            ctx.project_id, MODEL_NAME, "image_classification", "Demo model trained on the shapes dataset", ctx.user_id
+        )
+        ctx.count("registered_models")
     await registry.add_version(
         ctx.project_id,
         MODEL_NAME,
@@ -130,7 +128,6 @@ async def _register(ctx: SeedContext, training: dict[str, Any], execution_id: st
         node_id=str(training["node_id"]),
         created_by=ctx.user_id,
     )
-    ctx.count("registered_models")
     ctx.count("model_versions")
 
 

@@ -38,7 +38,7 @@ Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model 
 
 ### Imported by
 
-`api.routes`, `features.rollouts`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.rollouts`, `dependencies`, `main`, `seed`
 
 ### Settings read
 

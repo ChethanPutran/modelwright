@@ -119,6 +119,12 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("APP_NAME", "Application name", "text", "Shown in the API title and logs."),
                         f("ENVIRONMENT", "Environment", "text"),
                         f("DEBUG", "Debug mode", "boolean", "More logging and SQL echo."),
+                        f(
+                            "SEED_DEMO_ON_FIRST_START",
+                            "Demo data on first start",
+                            "boolean",
+                            "Fill an empty database with the demo project (python -m backend.seed) when the API starts.",
+                        ),
                     ],
                 ),
             ],

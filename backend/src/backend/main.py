@@ -83,6 +83,7 @@ from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import build_collector
 from backend.dependencies.studio import get_automation_service
 from backend.dependencies.training import get_sweep_service, shutdown_sweep_service
+from backend.seed.startup import seed_on_first_start
 
 # Setup logging
 logger = setup_logging(log_file=str(settings.LOG_PATH / "app.log"))
@@ -134,6 +135,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.metrics_collector = asyncio.create_task(run_collector(build_collector))
     # Automations: check triggers and finish runs whose pipeline run ended (core/features/automations/scheduler.py).
     app.state.automation_scheduler = asyncio.create_task(run_scheduler(get_automation_service().engine))
+    # Demo data on first start (SEED_DEMO_ON_FIRST_START, off by default; backend/seed/startup.py).
+    app.state.demo_seed = asyncio.create_task(seed_on_first_start(app))
 
     # Initialize database connections
     # await initialize_database(app)
@@ -148,7 +151,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Shutdown
     logger.info("Shutting down Modelwright...")
     
-    for name in ("utilization_sampler", "join_redeemer"):
+    for name in ("utilization_sampler", "join_redeemer", "demo_seed"):
         background = getattr(app.state, name, None)
         if background is not None:
             background.cancel()

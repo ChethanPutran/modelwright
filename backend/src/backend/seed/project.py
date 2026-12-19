@@ -7,6 +7,7 @@ from typing import Any
 
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.features.samples import SampleProjects
+from backend.core.features.samples.catalog import sample
 from backend.core.features.workspace.store import get_workspace_store
 from backend.core.tenancy.identity.store import IdentityStore, Principal, get_identity_store
 from backend.seed.context import DEMO_USER_NAME, DEMO_USER_SUBJECT, SeedContext
@@ -17,7 +18,8 @@ SAMPLE_ID = "shapes"
 DEPLOY_PIPELINE = "Shapes: train and deploy"  # made by seed.deployment
 PROJECT_NAME = "Demo project"
 DESCRIPTION = (
-    "Demo data made by `python -m backend.seed`: a generated dataset, a stopped sweep and a disabled automation."
+    "Demo data made by `python -m backend.seed`: real CPU runs of a small shapes classifier (completed, failed and "
+    "stopped), its registered versions, evaluations and batch scores, plus a stopped sweep and a disabled automation."
 )
 
 
@@ -70,7 +72,8 @@ async def context_of(found: dict[str, Any], datasets: Any, graphs: ModelGraphSto
     """The context of a demo project an earlier run made (to add an area to it)."""
     project_id = str(found["id"])
     graph_ids = [g["id"] for g in graphs.list(project_id)]
-    base = next(d for d in await get_workspace_store().list_definitions(project_id) if d["name"] != DEPLOY_PIPELINE)
+    base_name = sample(SAMPLE_ID).title  # the sample saves its pipeline under its title; the demo adds others
+    base = next(d for d in await get_workspace_store().list_definitions(project_id) if d["name"] == base_name)
     return SeedContext(
         project_id=project_id,
         user_id=user_id,

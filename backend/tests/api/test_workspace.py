@@ -302,7 +302,9 @@ def test_overview_reports_runs_best_metric_and_recent_runs(client: TestClient) -
     }
     assert data["storage_bytes"] == len(b"a,b\n1,2\n")
     # Not recorded by the platform: null, not made up.
-    assert (data["gpu_hours_month"], data["models"], data["production_model"]) == (None, None, None)
+    assert data["gpu_hours_month"] is None
+    # The registry is read (ISS-0223): no models yet, so zero counts and no production card.
+    assert (data["models"], data["production_model"]) == ({"registered": 0, "in_production": 0}, None)
 
 
 def test_project_detail_and_overview_need_access_to_the_project(client: TestClient) -> None:
