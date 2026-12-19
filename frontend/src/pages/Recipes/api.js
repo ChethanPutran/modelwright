@@ -11,3 +11,7 @@ export const saveRecipe = (id, body) => apiService.request(recipe(id), { method:
 export const estimateRecipe = (id, settings) => apiService.request(`${recipe(id)}/estimate`, { method: 'POST', data: { settings } });
 export const runRecipe = (id, body) => apiService.request(`${recipe(id)}/run`, { method: 'POST', data: body });
 export const getRecipeForm = (id) => apiService.request(`${recipe(id)}/form`);
+/** The New Recipe dialog's fields. */
+export const getRecipeCreateForm = () => apiService.request('/recipes/forms/create');
+export const createRecipe = (body) => apiService.request('/recipes', { method: 'POST', data: body });
+export const deleteRecipe = (id) => apiService.request(recipe(id), { method: 'DELETE' });

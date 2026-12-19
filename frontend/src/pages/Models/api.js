@@ -10,6 +10,15 @@ export const getModelVersion = (name, version) => apiService.request(versionPath
 export const updateModelVersion = (name, version, data) =>
   apiService.request(versionPath(name, version), { method: 'PATCH', data });
 
+/** The Register Model and Add Version dialogs' fields. */
+export const getModelCreateForm = () => apiService.request('/models/forms/create');
+export const getVersionForm = () => apiService.request('/models/forms/version');
+export const createModel = (data) => apiService.request('/models', { method: 'POST', data });
+export const addModelVersion = (name, data) => apiService.request(`/models/${enc(name)}/versions`, { method: 'POST', data });
+/** Delete a version or the whole model from the registry (409 while deployed); the files are kept. */
+export const deleteModel = (name) => apiService.request(`/models/${enc(name)}`, { method: 'DELETE' });
+export const deleteModelVersion = (name, version) => apiService.request(versionPath(name, version), { method: 'DELETE' });
+
 export const getExportFormats = (name, version) => apiService.request(`${versionPath(name, version)}/export-formats`);
 export const startExport = (name, version, data) =>
   apiService.request(`${versionPath(name, version)}/exports`, { method: 'POST', data });

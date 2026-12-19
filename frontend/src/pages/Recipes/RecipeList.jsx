@@ -1,22 +1,43 @@
-// The project's saved training recipes; opening one goes to its editor. Federated training (the Federated screen,
-// item "Recipes") opens from the toolbar.
+// The project's saved training recipes; opening one goes to its editor. New Recipe… creates one from the backend's
+// form and opens it; Delete… removes one. Federated training (the Federated screen, item "Recipes") opens from the
+// toolbar.
+import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Add as AddIcon } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { Panel, ToolbarActions } from '../../components/ui';
+import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
-import { listRecipes } from './api';
+import { runAction } from '../../utils/plannedAction';
+import { createRecipe, deleteRecipe, getRecipeCreateForm, listRecipes } from './api';
 
 export default function RecipeList() {
   const navigate = useNavigate();
   const recipes = useApiData(listRecipes);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const open = (id) => navigate(`/recipes/${encodeURIComponent(id)}`);
+  const remove = async (e, r) => {
+    e.stopPropagation();
+    const ok = await confirm({
+      title: `Delete ${r.name}?`,
+      message: 'The recipe and its revisions are deleted. Runs and sweeps it started keep their results.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    setNotice(await runAction(() => deleteRecipe(r.id), `Deleted ${r.name}.`));
+    recipes.reload();
+  };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1280 }}>
       <ToolbarActions>
         <Button variant="outlined" component={RouterLink} to="/federated">Federated Training</Button>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Recipe…</Button>
       </ToolbarActions>
       {recipes.loading && <LinearProgress />}
       {recipes.error && <Alert severity="error">{recipes.error}</Alert>}
+      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       <Panel title="Training recipes" bodySx={{ px: 0, pb: 0.5 }}>
         {recipes.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No recipes yet.</Typography>
@@ -29,22 +50,32 @@ export default function RecipeList() {
                 <TableCell>Model graph</TableCell>
                 <TableCell>Dataset</TableCell>
                 <TableCell>Updated</TableCell>
+                <TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
               {(recipes.data || []).map((r) => (
-                <TableRow key={r.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/recipes/${encodeURIComponent(r.id)}`)}>
+                <TableRow key={r.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(r.id)}>
                   <TableCell sx={{ fontWeight: 600 }}>{r.name}</TableCell>
                   <TableCell align="right">{r.revision}</TableCell>
                   <TableCell>{r.model_graph_id || '—'}</TableCell>
                   <TableCell>{r.dataset_id || '—'}</TableCell>
                   <TableCell>{formatTime(r.updated_at)}</TableCell>
+                  <TableCell align="right">
+                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${r.name}`}
+                      onClick={(e) => remove(e, r)}>Delete…</Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Panel>
+      {creating && (
+        <FormDialog title="New recipe" loadForm={getRecipeCreateForm} onSubmit={createRecipe}
+          onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+      )}
+      {confirmDialog}
     </Box>
   );
 }

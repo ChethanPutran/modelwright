@@ -33,3 +33,21 @@ export const decadeTicks = (low, high) => {
   }
   return out;
 };
+
+const numberOrText = (t) => (t !== '' && Number.isFinite(Number(t)) ? Number(t) : t);
+
+/**
+ * The New Sweep form's body as SweepCreate wants it: each search-space row labelled with its setting's name (from the
+ * form's own options), a choice keeping its values (numbers where they are numbers) and a range its low and high.
+ */
+export function sweepBody(body, fields) {
+  const rows = fields.find((f) => f.key === 'search_space')?.item_fields || [];
+  const settings = rows.find((f) => f.key === 'key')?.options || [];
+  const search_space = (body.search_space || []).map(({ key, kind, values, low, high }) => ({
+    key,
+    label: settings.find((o) => o.value === key)?.label || key,
+    kind,
+    ...(kind === 'choice' ? { values: (values || []).map(numberOrText) } : { low, high }),
+  }));
+  return { ...body, search_space };
+}
