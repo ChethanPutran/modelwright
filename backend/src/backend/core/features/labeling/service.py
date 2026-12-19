@@ -128,6 +128,11 @@ class LabelingService:
     async def get(self, project_id: str, task_id: str) -> dict[str, Any]:
         return await self._view(await self.store.get_task(project_id, task_id))
 
+    async def delete(self, project_id: str, task_id: str) -> dict[str, Any]:
+        """Delete a task and its annotations; dataset versions saved from it are kept. Returns ``{id, name}``."""
+        row = await self.store.delete_task(project_id, task_id)
+        return {"id": row.id, "name": row.name}
+
     # ---------------------------------------------------------------- queue and items
 
     async def queue(

@@ -175,6 +175,12 @@ class RecipeStore:
         self._write(record)
         return record
 
+    def delete(self, recipe_id: str, project_id: str) -> dict[str, Any]:
+        """Delete a recipe of the project; runs it started are kept. Returns the deleted record."""
+        record = self.get(recipe_id, project_id)
+        self._path(recipe_id).unlink()
+        return record
+
     def add_run(self, recipe_id: str, project_id: str, execution_id: str) -> dict[str, Any]:
         record = self.get(recipe_id, project_id)
         record["runs"] = [

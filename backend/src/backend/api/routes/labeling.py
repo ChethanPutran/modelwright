@@ -12,7 +12,7 @@ import mimetypes
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
 from backend.api.schemas.base import Page
@@ -29,6 +29,7 @@ from backend.api.schemas.labeling import (
     LabelingTaskCreate,
 )
 from backend.core.features.labeling import LabelingError, LabelingForbiddenError, LabelingNotFoundError, LabelingService
+from backend.core.tenancy.audit import events as audit_events
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
 from backend.dependencies.data import get_labeling_service
@@ -158,6 +159,22 @@ async def annotate(
         return await service.annotate(project_id, task_id, item_id, _user(principal), body.label, boxes)
     except LabelingError as exc:
         raise _http_error(exc) from exc
+
+
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_task(
+    task_id: str,
+    request: Request,
+    project_id: str = Depends(auth.current_project),
+    service: LabelingService = Depends(get_labeling_service),
+) -> Response:
+    """Delete a task with its items and every labeler's annotations; dataset versions saved from it are kept."""
+    try:
+        task = await service.delete(project_id, task_id)
+    except LabelingError as exc:
+        raise _http_error(exc) from exc
+    audit_events.annotate(request, resource_label=task["name"], summary="labeling task deleted")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{task_id}/annotations/{annotation_id}", status_code=status.HTTP_204_NO_CONTENT)

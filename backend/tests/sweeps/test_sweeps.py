@@ -256,3 +256,13 @@ def test_unknown_sweep_is_not_found_in_the_service(tmp_path: Path) -> None:
         await service.store.close()
 
     asyncio.run(scenario())
+
+
+def test_a_sweep_is_deleted_with_its_trials_once_it_has_ended(client: TestClient) -> None:
+    sweep_id = client.post("/api/v1/sweeps", json=_body()).json()["id"]
+    assert client.delete(f"/api/v1/sweeps/{sweep_id}").status_code == 409  # still running: stop it first
+    assert client.post(f"/api/v1/sweeps/{sweep_id}/stop").status_code == 200
+    assert client.delete(f"/api/v1/sweeps/{sweep_id}", headers={"X-Project-Id": "p_other"}).status_code == 404
+    assert client.delete(f"/api/v1/sweeps/{sweep_id}").status_code == 204
+    assert client.get(f"/api/v1/sweeps/{sweep_id}").status_code == 404
+    assert client.get("/api/v1/sweeps").json() == []

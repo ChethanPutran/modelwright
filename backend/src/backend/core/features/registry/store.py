@@ -12,7 +12,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint, func, select
+from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -281,6 +281,29 @@ class RegistryStore:
             row.card_updated_by = updated_by
             row.card_updated_at = now
         return _version_view(row)
+
+    async def delete_version(self, project_id: str, name: str, version: int) -> dict[str, Any]:
+        """Remove one version from the registry (its model files stay with the run). Returns the deleted version."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await self._version(session, project_id, name, version)
+            await session.delete(row)
+            model = await self._model(session, project_id, name)
+            model.updated_at = datetime.now(UTC)
+        return _version_view(row)
+
+    async def delete_model(self, project_id: str, name: str) -> dict[str, Any]:
+        """Remove a model and all its versions from the registry (model files stay with their runs)."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await self._model(session, project_id, name)
+            await session.execute(
+                delete(ModelVersionRow).where(
+                    ModelVersionRow.project_id == project_id, ModelVersionRow.model_name == name
+                )
+            )
+            await session.delete(row)
+        return _model_view(row)
 
     async def versions_by_uri(self, project_id: str, model_uri: str) -> list[dict[str, Any]]:
         """Versions registered from ``model_uri`` (newest first): which model and version a path is."""

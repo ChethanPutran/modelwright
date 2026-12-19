@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, select
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, delete, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.core.features.sweeps.models import SweepNotFoundError, SweepStatus, TrialStatus
@@ -144,6 +144,13 @@ class SweepStore(MigratedStore):
             row.status = status
             if ended:
                 row.ended_at = datetime.now(UTC)
+
+    async def delete(self, sweep_id: str) -> None:
+        """Delete a sweep and its trials (trials explicitly: SQLite does not enforce the cascade by default)."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            await session.execute(delete(SweepTrialRow).where(SweepTrialRow.sweep_id == sweep_id))
+            await session.execute(delete(SweepRow).where(SweepRow.id == sweep_id))
 
     async def trials(self, sweep_id: str) -> list[dict[str, Any]]:
         """The sweep's trials by number."""

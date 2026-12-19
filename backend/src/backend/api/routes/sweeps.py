@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from backend.api.schemas.recipes import ExecutionAccepted
 from backend.api.schemas.sweeps import Sweep, SweepCreate, SweepTrial
 from backend.core.features.sweeps import SweepError, SweepNotFoundError, SweepService, SweepStateError
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.dependencies.training import get_sweep_service
 
@@ -63,6 +64,19 @@ async def get_trials(
         return await sweeps.trials(current_project(request), sweep_id)
     except SweepNotFoundError as exc:
         raise _not_found(sweep_id) from exc
+
+
+@router.delete("/{sweep_id}", status_code=204)
+async def delete_sweep(sweep_id: str, request: Request, sweeps: SweepService = Depends(get_sweep_service)) -> Response:
+    """Delete a finished (completed, stopped or failed) sweep and its trials; the runs of its trials are kept."""
+    try:
+        sweep = await sweeps.delete(current_project(request), sweep_id)
+    except SweepNotFoundError as exc:
+        raise _not_found(sweep_id) from exc
+    except SweepStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    annotate(request, resource_label=str(sweep.get("name") or sweep_id), summary="sweep deleted")
+    return Response(status_code=204)
 
 
 @router.post("/{sweep_id}/train-best", response_model=ExecutionAccepted, status_code=202)

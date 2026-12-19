@@ -321,3 +321,16 @@ def test_a_suggestion_model_scores_items_and_orders_the_queue_by_uncertainty(env
     suggestion = item["suggestion"]
     assert suggestion["label"] in {"red", "blue"} and len(suggestion["scores"]) == 2
     assert abs(sum(s["score"] for s in suggestion["scores"]) - 1.0) < 1e-3
+
+
+def test_a_task_is_deleted_with_its_items_and_annotations(env: dict[str, Any]) -> None:
+    task = _create(env, _images_dataset(env)).json()
+    tid = task["id"]
+    item = env["client"].get(f"{URL}/{tid}/queue", params={"limit": 1}).json()["items"][0]["item_id"]
+    assert _label(env, tid, item, "cat", "asha").status_code == 201
+    assert env["client"].delete(f"{URL}/{tid}", headers={"X-Project-Id": "p_other"}).status_code == 404
+    assert env["client"].delete(f"{URL}/{tid}").status_code == 204
+    assert env["client"].get(f"{URL}/{tid}").status_code == 404
+    assert env["client"].get(URL).json() == []
+    again = _create(env, _images_dataset(env)).json()  # the store is usable afterwards
+    assert env["client"].get(f"{URL}/{again['id']}").json()["labelled"] == 0

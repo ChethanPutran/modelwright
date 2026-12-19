@@ -33,6 +33,7 @@ from backend.core.features.registry.service import ModelRegistry, RegistryReques
 from backend.core.features.registry.store import RegistryConflictError, RegistryNotFoundError
 from backend.core.features.reports import render_model_card
 from backend.core.platform.config import settings
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.dependencies.controller import get_optimization_controller
 from backend.dependencies.ship import get_model_registry
@@ -93,6 +94,20 @@ async def get_model(
         raise _http_error(exc) from exc
 
 
+@router.delete("/{model_name}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_model(
+    model_name: str, http_request: Request, registry: ModelRegistry = Depends(get_model_registry)
+) -> Response:
+    """Delete a model and all its versions from the registry; the model files stay with the runs that made them.
+    Refused (409) while one of its versions is deployed."""
+    try:
+        await registry.delete_model(current_project(http_request), model_name)
+    except (RegistryNotFoundError, RegistryConflictError) as exc:
+        raise _http_error(exc) from exc
+    annotate(http_request, resource_label=model_name, summary="model deleted from the registry")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/{model_name}/versions", response_model=ModelVersionSummary, status_code=status.HTTP_201_CREATED)
 async def add_version(
     model_name: str,
@@ -140,6 +155,19 @@ async def update_version(
         )
     except (RegistryNotFoundError, RegistryRequestError) as exc:
         raise _http_error(exc) from exc
+
+
+@router.delete("/{model_name}/versions/{version}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_version(
+    model_name: str, version: int, http_request: Request, registry: ModelRegistry = Depends(get_model_registry)
+) -> Response:
+    """Delete one version from the registry (its files stay with the run); refused (409) while it is deployed."""
+    try:
+        await registry.delete_version(current_project(http_request), model_name, version)
+    except (RegistryNotFoundError, RegistryConflictError) as exc:
+        raise _http_error(exc) from exc
+    annotate(http_request, resource_label=f"{model_name} v{version}", summary="model version deleted from the registry")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{model_name}/versions/{version}/card", response_model=ModelCard)

@@ -464,3 +464,28 @@ def test_evaluation_lists_wrong_predictions_most_confident_first() -> None:
         "predicted_class": "b",
         "confidence": pytest.approx(0.9526, abs=1e-4),
     }
+
+
+def test_registry_deletes_versions_and_models_but_not_deployed_ones(
+    client: TestClient, trained: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.registry.service import ModelRegistry
+
+    _register(client, trained["model"])
+    client.post("/api/v1/models/colours/versions", json={"model_uri": str(trained["model"])})
+    refused = client.delete("/api/v1/models/colours/versions/1")
+    assert refused.status_code == 409 and "remove its deployment" in refused.json()["detail"]
+    assert client.delete("/api/v1/models/colours").status_code == 409
+
+    async def not_deployed(self: ModelRegistry, project_id: str, model_uri: str) -> list[dict[str, Any]]:
+        return []
+
+    monkeypatch.setattr(ModelRegistry, "_deployments", not_deployed)
+    assert client.delete("/api/v1/models/colours/versions/1", headers=OTHER_HEADERS).status_code == 404
+    assert client.delete("/api/v1/models/colours/versions/1").status_code == 204
+    assert [v["version"] for v in client.get("/api/v1/models/colours").json()["versions"]] == [2]
+    assert client.delete("/api/v1/models/colours/versions/1").status_code == 404
+    assert client.delete("/api/v1/models/colours", headers=OTHER_HEADERS).status_code == 404
+    assert client.delete("/api/v1/models/colours").status_code == 204
+    assert client.get("/api/v1/models").json() == []
+    assert trained["model"].exists()  # the files stay with the run
