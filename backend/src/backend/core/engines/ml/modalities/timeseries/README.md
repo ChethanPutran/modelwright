@@ -26,7 +26,7 @@ Time-series modality: a table ordered in time, turned into supervised windows th
 
 ### Imported by
 
-`engines.model_studio`
+`engines.ml.evaluation`
 
 ### Settings read
 

@@ -61,11 +61,12 @@ def generate(a: Analysis, factory: str = "build_model") -> dict[str, Any]:
         "",
         "",
     ]
-    emitter = _Emitter(reserved={cls, *HELPERS})
+    helpers = _helpers(a)
+    emitter = _Emitter(reserved={cls, *HELPERS, *helpers})
     main, code_map = emitter.class_lines(a, cls)
     lines = list(header)
-    for name in sorted(_helpers(a)):
-        lines += [*HELPERS[name].splitlines(), "", ""]
+    for name in sorted(helpers):
+        lines += [*helpers[name].splitlines(), "", ""]
     for block in emitter.blocks:
         lines += [*block, "", ""]
     offset = len(lines)
@@ -102,9 +103,9 @@ def _torch_version() -> str | None:
         return None
 
 
-def _helpers(a: Analysis) -> set[str]:
-    """Helper modules (component packs) used by the definition and the subgraphs inside it."""
-    used = {h for comp in a.components.values() for h in comp.helpers}
+def _helpers(a: Analysis) -> dict[str, str]:
+    """Helper modules (component packs, custom components' classes) used by the definition and its subgraphs."""
+    used = {h: comp.helper_sources.get(h) or HELPERS[h] for comp in a.components.values() for h in comp.helpers}
     for inner in a.subgraphs.values():
         used |= _helpers(inner)
     return used

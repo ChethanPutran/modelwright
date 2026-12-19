@@ -51,6 +51,7 @@ class CustomTestRequest(BaseModel):
     params: dict[str, Any]  # the component's typed parameters, checked by its validator
     input_shapes: dict[str, list[int]]
     output_ports: list[str]
+    input_dtypes: dict[str, str] = Field(default_factory=dict)  # torch dtype names; missing = float32 random values
     cpu_seconds: int = Field(ge=1)
     memory_bytes: int = Field(ge=1)
 

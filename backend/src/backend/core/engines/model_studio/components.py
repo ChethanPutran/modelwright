@@ -8,7 +8,9 @@ code generation to pick it up: the frontend has no component list of its own.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -121,6 +123,7 @@ class Component:
     color: str = "#64748b"
     inline: list[str] = field(default_factory=list)
     helpers: tuple[str, ...] = ()  # helper modules from component_packs.HELPERS that the lowering uses
+    helper_sources: dict[str, str] = field(default_factory=dict)  # helpers of its own (a custom component's class)
 
     @property
     def ref(self) -> str:
@@ -1552,12 +1555,29 @@ def register(components: list[Component], categories: list[dict[str, str]]) -> N
         COMPONENTS[c.ref] = c
 
 
+# Components of one project (its registered custom components, ISS-0123), in scope for the current context only.
+_SCOPED: ContextVar[dict[str, Component] | None] = ContextVar("mgir_scoped_components", default=None)
+
+
+@contextmanager
+def scoped_components(found: Iterable[Component]) -> Iterator[None]:
+    """Make ``found`` resolvable by ``get_component`` inside the block (this thread or task only)."""
+    token = _SCOPED.set({**(_SCOPED.get() or {}), **{c.ref: c for c in found}})
+    try:
+        yield
+    finally:
+        _SCOPED.reset(token)
+
+
 def get_component(op: str) -> Component | None:
     """Resolve ``core.nn.Conv2d@1``; a missing version means the latest."""
+    scoped = _SCOPED.get() or {}
     if op in COMPONENTS:
         return COMPONENTS[op]
+    if op in scoped:
+        return scoped[op]
     if "@" not in op:
-        matches = [c for c in COMPONENTS.values() if c.id == op]
+        matches = [c for c in (*COMPONENTS.values(), *scoped.values()) if c.id == op]
         return max(matches, key=lambda c: c.version) if matches else None
     return None
 

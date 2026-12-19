@@ -158,7 +158,7 @@ Rules:
 - [x] LSTM/TCN components in the Model Studio library (TCN block `pack.temporal.TCNBlock`; LSTM/GRU/RNN were already there), and forecasting metrics (MASE, sMAPE in `ml/tasks/metrics.py`, reported by graph evaluation for window models). Branch `feat/forecasting`.
 - [x] Multi-step forecast horizons: featurize `horizon_steps` writes `target__h1..hN`; the tabular reader and graph trainer take several target columns as multi-output regression. Branch `feat/forecasting`.
 - [ ] A forecasting starter template (window -> TCN -> head) in `model_studio/templates.py`; it adds "forecasting" to the time-series tasks of the new-model wizard (and changes `tests/api/test_workspace.py`'s expected task list).
-- [ ] Model Studio's `evaluate` and `optimize` still live in `core/engines/model_studio`; the task registry holds the metric code only. Move them to `ml/evaluation` and `ml/optimization` once a second backend needs them.
+- [x] Model Studio's `evaluate` and `optimize` moved to `ml/evaluation/graph_model.py` and `ml/optimization/graph_model.py` (engines layer, no Model Studio imports; no behaviour change). Branch `feat/custom-components-in-graphs`.
 - [x] `core/engines/ml/inference/batch.py` uses `read_table` and `IMAGE_SUFFIXES` from `ml/modalities/{tabular,image}/data.py` (`read_table` now also reads TSV and upper-case suffixes).
 
 ## Architecture (docs/architecture/migration-map.md)

@@ -11,6 +11,8 @@ This module applies post-training optimization techniques to reduce model size, 
 - `pruning.py`: Pruning behavior.
 - `distillation.py`: Distillation behavior.
 - `pipeline.py`: Optimization pipeline wrapper.
+- `graph_model.py`: Optimization of models trained from Model Studio graphs (quantization, pruning, bf16, ONNX); moved
+  from `model_studio/optimize.py`.
 
 ## Flow
 
@@ -37,21 +39,22 @@ Optimizers should validate input artifact paths and return clear errors. Metrics
 
 ### Files
 
-- `__init__.py`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision.
+- `__init__.py`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs (also ONNX).
 - `config.py`: (no module docstring)
+- `graph_model.py`: Optimize a model trained from a Model Studio graph: the same three methods as for language models.
 - `optimize.py`: Make a trained model smaller / faster for serving:
 
 ### Used by other packages (its public interface)
 
-`config.OptimizationConfig`, `optimize.SUPPORTED`, `optimize.dir_size`, `optimize.normalize_optimization_type`, `optimize.optimize_model`
+`config.OptimizationConfig`, `graph_model.optimize_graph_model`, `graph_model.quality_change`, `optimize.SUPPORTED`, `optimize.optimize_model`
 
 ### Depends on
 
-`engines.ml.modalities`
+`engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.runtime`
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `engines.model_studio`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

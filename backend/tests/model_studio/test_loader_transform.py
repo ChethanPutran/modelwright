@@ -12,9 +12,9 @@ import numpy as np
 import torch
 from PIL import Image
 
+from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
 from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.runtime import graph_runtime
-from backend.core.engines.model_studio.evaluate import evaluate_graph_model
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 

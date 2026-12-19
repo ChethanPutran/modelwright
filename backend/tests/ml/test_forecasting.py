@@ -141,8 +141,8 @@ def test_featurize_catalog_offers_steps_to_predict_for_time_series_only() -> Non
 
 
 def test_tcn_graph_trains_on_multi_step_windows_and_evaluates_with_mase_and_smape(tmp_path: Path) -> None:
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
     from backend.core.engines.ml.runtime import graph_runtime
-    from backend.core.engines.model_studio.evaluate import evaluate_graph_model, headline
     from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 
     windows = make_windows(str(_series(tmp_path / "s.csv")), tmp_path / "w", window_size=12, horizon_steps=3)
@@ -181,7 +181,7 @@ def test_a_single_output_graph_is_rejected_for_several_steps(tmp_path: Path) -> 
 
 
 def test_single_step_window_models_report_forecasting_metrics_and_plain_tables_do_not(tmp_path: Path) -> None:
-    from backend.core.engines.model_studio.evaluate import evaluate_graph_model
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
     from backend.core.engines.model_studio.templates import get_template
     from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 

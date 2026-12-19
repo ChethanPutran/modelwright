@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
+from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
-from backend.core.engines.model_studio.evaluate import evaluate_graph_model, headline
 from backend.core.features.evaluation.reports import write_mistakes
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings

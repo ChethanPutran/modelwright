@@ -19,9 +19,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from safetensors.torch import load_file
 
+from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+from backend.core.engines.ml.optimization.graph_model import optimize_graph_model
 from backend.core.engines.ml.runtime import graph_runtime
-from backend.core.engines.model_studio.evaluate import evaluate_graph_model
-from backend.core.engines.model_studio.optimize import optimize_graph_model
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.trainer import GraphTrainingError, GraphTrainingParams, train_graph
 

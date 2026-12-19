@@ -35,7 +35,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `tenancy.identity`, `tenancy.secrets`
 
 ### Imported by
 
@@ -43,10 +43,11 @@ No other backend package.
 
 ### Settings read
 
-`DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`
+`CUSTOM_CODE_EXECUTION`, `CUSTOM_CODE_ISOLATION`, `DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`
 
 ### Tests
 
+- `backend/tests/api/test_custom_in_graphs.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`

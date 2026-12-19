@@ -19,9 +19,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
 from backend.core.engines.ml.optimization.optimize import dir_size, normalize_optimization_type
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
-from backend.core.engines.model_studio.evaluate import evaluate_graph_model
 
 COPIED_FILES = (
     graph_runtime.MODEL_FILE,

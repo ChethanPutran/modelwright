@@ -29,7 +29,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.serving`, `engines.model_studio`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.model_studio`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
 
 ### Settings read
 

@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.common.job_models import OptimizationJob
+from backend.core.engines.ml.optimization.graph_model import optimize_graph_model, quality_change
 from backend.core.engines.ml.optimization.optimize import optimize_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
-from backend.core.engines.model_studio.optimize import optimize_graph_model, quality_change
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 
