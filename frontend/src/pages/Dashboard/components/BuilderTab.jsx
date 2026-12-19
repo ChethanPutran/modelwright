@@ -14,8 +14,12 @@ import StageInspector from './builder/StageInspector';
 import BuilderDock from './builder/BuilderDock';
 import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
+<<<<<<< HEAD
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../ModelStudio/assistantMessages.js';
+=======
+import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
+>>>>>>> 971b0c1 (feat(builder): list, open, rename and delete saved pipelines from the canvas)
 import { draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
@@ -127,6 +131,23 @@ export const BuilderTab = ({
   /* ---------------- Assistant (?assistant=<conversation id>, or "new") ---------------- */
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [browsing, setBrowsing] = useState(false);
+  const setPipelineParam = (id) => setSearchParams((p) => {
+    const next = new URLSearchParams(p);
+    if (id) next.set('pipeline', id); else next.delete('pipeline');
+    return next;
+  });
+  const savedPipelines = browsing && (
+    <SavedPipelinesDialog
+      currentId={definitionId}
+      onClose={() => setBrowsing(false)}
+      onOpen={(id) => { setBrowsing(false); setPipelineParam(id); }}
+      onDeleted={(id) => { if (id === definitionId) { setDefinition(null); setPipelineParam(null); } }}
+      onRenamed={(id) => {
+        if (id === definitionId) builderApi.getDefinition(id).then(setDefinition).catch((err) => notify(err.message, 'error'));
+      }}
+    />
+  );
   const conversationId = searchParams.get('assistant');
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -676,7 +697,10 @@ export const BuilderTab = ({
         onRun={handleRunGuarded}
         runDisabled={saved ? false : pipeline.length === 0 || isRunning || cascadeActive}
         onAssistant={saved ? null : () => openAssistant(true)}
-      />
+      >
+        <Button variant="outlined" onClick={() => setBrowsing(true)}>Saved Pipelines…</Button>
+      </BuilderToolbar>
+      {savedPipelines}
 
       <StagePalette onPick={pickStage} onPlanned={(item) => notify(`${item.label}: ${item.note}`, 'info')} />
 
