@@ -289,6 +289,19 @@ async def restart_deployment(
         raise _deployment_error(exc) from exc
 
 
+@router.post("/deployments/{deployment_id}/routing-token", response_model=DeploymentSummary)
+async def reissue_routing_token(
+    deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
+) -> dict[str, Any]:
+    """Upgrade a Docker deployment for rollouts in place (ISS-0165): issue a new routing token, rebuild its image with
+    the current model server and recreate its replicas on the same ports. Deployments made before rollouts existed
+    need this once before a rollout; on a newer one it rotates the token. Replicas restart one at a time."""
+    try:
+        return await deployments.reissue_routing_token(current_project(http_request), deployment_id)
+    except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError) as exc:
+        raise _deployment_error(exc) from exc
+
+
 @router.post("/deployments/{deployment_id}/predict", response_model=DeploymentTryResponse)
 async def try_deployment(
     deployment_id: str,

@@ -2,7 +2,8 @@
 
 - ``scrape``: read a model server's ``/metrics`` and turn cumulative counters into increments;
 - ``collector``: the per-minute background task filing increments into ``deployment_metric_buckets``;
-- ``drift``: PSI of predicted-class shares against the newest evaluation report;
+- ``drift``: PSI of predicted-class shares against the newest evaluation report; input drift (PSI per feature,
+  MMD of input vectors) against the model's training ``input_reference.json`` (ISS-0167);
 - ``alerts``: alert rules (with defaults) and the evaluator that opens and resolves alerts;
 - ``service``: the Monitoring screen's views; ``store``: the tables (revision 0016).
 """

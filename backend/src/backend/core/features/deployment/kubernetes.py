@@ -5,10 +5,24 @@ and pushed there, so a cluster can pull it; otherwise the manifests reference th
 that shares this Docker daemon (Docker Desktop, kind with ``kind load docker-image``, minikube's docker-env).
 ``kubectl apply`` runs only when asked and ``kubectl`` is on the PATH; otherwise the manifests are written for the
 user to apply.
+
+Monitoring and rollouts on a cluster (ISS-0165) use ``kubectl`` too, so they need the platform (or the deploy runner)
+to have it and to reach pod IPs, that is to run inside the cluster:
+
+- ``list_pods`` lists a deployment's pods (replicas and rollout candidates) in the shape ``list_deployments`` gives
+  Docker containers, with each pod's IP as its endpoint; the collector scrapes each pod's ``/metrics``.
+- A rollout candidate is a second Deployment and Service (``<name>-v<version>``, labelled ``role=candidate``) next to
+  the replicas. The replicas' Service is unchanged; as on Docker, each replica forwards its share of prediction
+  requests to the candidate Service (``PUT /_routing`` on every pod, authorised by ``ROUTING_TOKEN`` from the
+  deployment's Secret). A weighted split of one Service by replica counts was rejected: it only gives shares in steps
+  of one replica and needs the candidate scaled like the baseline.
+
+Not verified on a live cluster here: the tests fake ``kubectl``.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import shutil
@@ -25,11 +39,28 @@ logger = logging.getLogger(__name__)
 
 SERVER_UID = 10001  # the non-root user of the model server image (serving.py Dockerfiles)
 NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+NAME_LABEL = "app.kubernetes.io/name"
+PART_OF_LABEL = "app.kubernetes.io/part-of"
+PART_OF = "llm-platform"
+ROLE_LABEL = "llm-platform/role"
+VERSION_LABEL = "llm-platform/version"
+CANDIDATE_ROLE = "candidate"
+SERVICE_PORT = 80
+KUBECTL_TIMEOUT_SECONDS = 120
+LIST_TIMEOUT_SECONDS = 20
+
+Kubectl = Callable[[list[str], float], subprocess.CompletedProcess[str]]
 
 
-def resource_name(deployment_id: str) -> str:
-    """A DNS-1123 name for one deployment's objects."""
-    return f"llm-model-{deployment_id.replace('-', '')[:12]}"
+def resource_name(deployment_id: str, version: int | None = None) -> str:
+    """A DNS-1123 name for one deployment's objects (``version``: its rollout candidate's)."""
+    name = f"llm-model-{deployment_id.replace('-', '')[:12]}"
+    return f"{name}-v{version}" if version is not None else name
+
+
+def candidate_service_url(deployment_id: str, version: int, namespace: str) -> str:
+    """The in-cluster URL replicas forward a candidate's share to."""
+    return f"http://{resource_name(deployment_id, version)}.{namespace}.svc.cluster.local"
 
 
 def k8s_memory(limit: str) -> str:
@@ -52,27 +83,28 @@ def render_manifests(
     service_type: str = "ClusterIP",
     api_key: str = "",
     pull_policy: str = "IfNotPresent",
+    routing_token: str = "",
+    version: int | None = None,
 ) -> list[dict[str, Any]]:
-    """The objects to apply: Secret (with an API key), Deployment and Service."""
+    """The objects to apply: Secret (with an API key or a routing token), Deployment and Service.
+
+    ``version`` renders a rollout candidate's objects instead (own name, ``role=candidate`` labels)."""
     if not NAME_PATTERN.match(namespace):
         raise ValueError(f"Namespace {namespace!r} is not a valid Kubernetes name")
-    name = resource_name(deployment_id)
-    labels = {"app.kubernetes.io/name": name, "app.kubernetes.io/part-of": "llm-platform"}
+    name = resource_name(deployment_id, version)
+    labels = {NAME_LABEL: name, PART_OF_LABEL: PART_OF}
+    if version is not None:
+        labels.update({ROLE_LABEL: CANDIDATE_ROLE, VERSION_LABEL: str(version)})
     meta = {"name": name, "namespace": namespace, "labels": labels}
     memory = k8s_memory(memory_limit)
     env: list[dict[str, Any]] = [{"name": "NUM_THREADS", "value": str(max(1, int(cpus)))}]
     docs: list[dict[str, Any]] = []
-    if api_key:
-        docs.append(
-            {
-                "apiVersion": "v1",
-                "kind": "Secret",
-                "metadata": meta,
-                "type": "Opaque",
-                "stringData": {"API_KEY": api_key},
-            }
+    secrets = {k: v for k, v in (("API_KEY", api_key), ("ROUTING_TOKEN", routing_token)) if v}
+    if secrets:
+        docs.append({"apiVersion": "v1", "kind": "Secret", "metadata": meta, "type": "Opaque", "stringData": secrets})
+        env.extend(
+            {"name": key, "valueFrom": {"secretKeyRef": {"name": name, "key": key}}} for key in secrets
         )
-        env.append({"name": "API_KEY", "valueFrom": {"secretKeyRef": {"name": name, "key": "API_KEY"}}})
     probe = {"httpGet": {"path": "/health", "port": "http"}, "periodSeconds": 10, "timeoutSeconds": 3}
     docs.append(
         {
@@ -81,7 +113,7 @@ def render_manifests(
             "metadata": meta,
             "spec": {
                 "replicas": replicas,
-                "selector": {"matchLabels": {"app.kubernetes.io/name": name}},
+                "selector": {"matchLabels": {NAME_LABEL: name}},
                 "template": {
                     "metadata": {"labels": labels},
                     "spec": {
@@ -123,8 +155,8 @@ def render_manifests(
             "metadata": meta,
             "spec": {
                 "type": service_type,
-                "selector": {"app.kubernetes.io/name": name},
-                "ports": [{"name": "http", "port": 80, "targetPort": "http"}],
+                "selector": {NAME_LABEL: name},
+                "ports": [{"name": "http", "port": SERVICE_PORT, "targetPort": "http"}],
             },
         }
     )
@@ -140,20 +172,139 @@ def write_manifests(docs: list[dict[str, Any]], path: Path) -> Path:
     return path
 
 
-def _push(image: Any, local_tag: str, registry: str, report: Callable[[float | None, str], None]) -> str:
+def _push(
+    image: Any, local_tag: str, registry: str, report: Callable[[float | None, str], None], tag: str = "latest"
+) -> str:
     """Tag the image for ``registry`` and push it; returns the remote reference."""
     return push_image(image, local_tag, registry, report)
 
 
-def apply_manifests(path: Path, context: str = "") -> str:
+def _run_kubectl(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     kubectl = shutil.which("kubectl")
     if kubectl is None:
         raise DeploymentError("kubectl is not on the PATH; apply the manifests yourself or install kubectl")
-    cmd = [kubectl, *(["--context", context] if context else []), "apply", "-f", str(path)]
-    done = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
+    return subprocess.run([kubectl, *args], capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def _kubectl(args: list[str], context: str, timeout: float, run: Kubectl | None) -> str:
+    """Run ``kubectl [--context c] args``; DeploymentError with its message when it fails."""
+    done = (run or _run_kubectl)([*(["--context", context] if context else []), *args], timeout)
     if done.returncode != 0:
-        raise DeploymentError(f"kubectl apply failed: {done.stderr.strip() or done.stdout.strip()}")
+        raise DeploymentError(f"kubectl {args[0]} failed: {done.stderr.strip() or done.stdout.strip()}")
     return done.stdout.strip()
+
+
+def apply_manifests(path: Path, context: str = "", run: Kubectl | None = None) -> str:
+    return _kubectl(["apply", "-f", str(path)], context, KUBECTL_TIMEOUT_SECONDS, run)
+
+
+def _pod_view(pod: dict[str, Any], deployment_id: str, namespace: str, context: str) -> dict[str, Any] | None:
+    """A pod in the shape ``deploy.list_deployments`` gives a container; None for another deployment's pod."""
+    meta = pod.get("metadata") or {}
+    labels = meta.get("labels") or {}
+    base = resource_name(deployment_id)
+    app = str(labels.get(NAME_LABEL) or "")
+    if app != base and not app.startswith(base + "-v"):
+        return None
+    status = pod.get("status") or {}
+    ready = any(c.get("type") == "Ready" and c.get("status") == "True" for c in status.get("conditions") or [])
+    phase = str(status.get("phase") or "unknown").lower()
+    version = str(labels.get(VERSION_LABEL) or "")
+    ip = status.get("podIP")
+    return {
+        "deployment_id": deployment_id,
+        "container": meta.get("name"),
+        "role": labels.get(ROLE_LABEL) or "replica",
+        "model_version": int(version) if version.isdigit() else None,
+        "restart_count": sum(int(c.get("restartCount") or 0) for c in status.get("containerStatuses") or []),
+        # A pod that runs but fails its readiness probe gets no traffic from the Service: not counted as running.
+        "status": ("running" if ready else "unready") if phase == "running" else phase,
+        "endpoint": f"http://{ip}:{CONTAINER_PORT}" if ip else None,
+        "started_at": status.get("startTime"),
+        "target": "kubernetes",
+        "namespace": namespace,
+        "kube_context": context,
+    }
+
+
+def list_pods(deployment_id: str, namespace: str, context: str = "", run: Kubectl | None = None) -> list[dict[str, Any]]:
+    """The pods of a deployment (replicas and rollout candidates), with each pod's IP as its endpoint."""
+    if not NAME_PATTERN.match(namespace):
+        raise DeploymentError(f"Namespace {namespace!r} is not a valid Kubernetes name")
+    out = _kubectl(
+        ["get", "pods", "-n", namespace, "-l", f"{PART_OF_LABEL}={PART_OF}", "-o", "json"],
+        context,
+        LIST_TIMEOUT_SECONDS,
+        run,
+    )
+    try:
+        items = json.loads(out or "{}").get("items") or []
+    except ValueError as exc:
+        raise DeploymentError(f"kubectl get pods did not return JSON: {exc}") from exc
+    views = [_pod_view(pod, deployment_id, namespace, context) for pod in items]
+    return [v for v in views if v is not None]
+
+
+def start_candidate_kubernetes(
+    model_path: str,
+    deployment_id: str,
+    version: int,
+    context_root: Path,
+    *,
+    namespace: str,
+    memory_limit: str,
+    cpus: float,
+    registry: str,
+    kube_context: str,
+    api_key: str,
+    report: Callable[[float | None, str], None],
+    should_stop: Callable[[], bool] = lambda: False,
+    builder: Callable[..., tuple[str, Any, Path]] | None = None,
+    run: Kubectl | None = None,
+) -> dict[str, Any]:
+    """Build (and push) the candidate's image and apply its Deployment and Service; returns the URL to forward to."""
+    from backend.core.engines.ml.serving.deploy import image_tag
+
+    local_tag = image_tag(deployment_id).rsplit(":", 1)[0] + f":v{version}"
+    tag, image, _ = (builder or build_image)(
+        model_path, f"{deployment_id}-v{version}", context_root, report, should_stop, tag=local_tag
+    )
+    reference = _push(image, tag, registry, report, tag=f"v{version}") if registry else tag
+    docs = render_manifests(
+        deployment_id,
+        reference,
+        namespace=namespace,
+        replicas=1,
+        memory_limit=memory_limit,
+        cpus=cpus,
+        api_key=api_key,
+        pull_policy="Always" if registry else "IfNotPresent",
+        version=version,
+    )
+    manifest = write_manifests(docs, context_root / f"{deployment_id}-v{version}.k8s.yaml")
+    report(90, f"kubectl apply {manifest.name}")
+    applied = apply_manifests(manifest, kube_context, run)
+    return {
+        "container": resource_name(deployment_id, version),
+        "candidate_url": candidate_service_url(deployment_id, version, namespace),
+        "image": reference,
+        "manifest": str(manifest),
+        "kubectl_output": applied,
+    }
+
+
+def stop_candidate_kubernetes(
+    deployment_id: str, version: int, namespace: str, kube_context: str = "", run: Kubectl | None = None
+) -> dict[str, Any]:
+    """Delete a candidate's Deployment, Service and Secret."""
+    name = resource_name(deployment_id, version)
+    out = _kubectl(
+        ["delete", "deployment,service,secret", name, "-n", namespace, "--ignore-not-found"],
+        kube_context,
+        KUBECTL_TIMEOUT_SECONDS,
+        run,
+    )
+    return {"deployment_id": deployment_id, "removed_containers": [name], "kubectl_output": out}
 
 
 def deploy_kubernetes(
@@ -173,6 +324,7 @@ def deploy_kubernetes(
     report: Callable[[float | None, str], None],
     should_stop: Callable[[], bool] = lambda: False,
     builder: Callable[..., tuple[str, Any, Path]] | None = None,
+    routing_token: str = "",
 ) -> dict[str, Any]:
     """Build (and push) the image, write the manifests, and apply them when asked."""
     tag, image, ctx = (builder or build_image)(model_path, deployment_id, context_root, report, should_stop)
@@ -187,6 +339,7 @@ def deploy_kubernetes(
         service_type=service_type,
         api_key=api_key,
         pull_policy="Always" if registry else "IfNotPresent",
+        routing_token=routing_token,
     )
     manifest = write_manifests(docs, context_root / f"{deployment_id}.k8s.yaml")
     report(85, f"Wrote {manifest}")

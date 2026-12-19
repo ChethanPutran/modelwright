@@ -5,7 +5,13 @@ hold no socket; they ask this runner, which can only:
 
 * build the platform's model-server image from a model folder under ``RUNTIME_PATH`` and run it (local target),
 * build it and write Kubernetes manifests (kubernetes target),
-* list and remove containers labelled ``llm-platform.deployment``,
+* list and remove containers labelled ``llm-platform.deployment``, start and stop rollout candidates, and upgrade an
+  older deployment's replicas in place (ISS-0165),
+* list a Kubernetes deployment's pods with ``kubectl``,
+* make the platform's calls to its model servers (``/metrics``, ``/_routing``, ``/health``, 'Try it'): in Compose
+  only the runner shares the ``models`` network with them. The caller names a deployment and a container; the runner
+  finds that container among the ones it labelled (or the deployment's pods) and calls only model server routes
+  (``model_http.MODEL_SERVER_PATHS``), so it cannot be used to reach other addresses.
 * run a custom Model Studio component's test in a hardened, throw-away container (``POST /custom-tests``, ISS-0122)
   of the image its own ``CUSTOM_CODE_IMAGE`` names.
 
@@ -63,6 +69,31 @@ class CandidateRequest(BaseModel):
     cpus: float = Field(default=2.0, gt=0, le=64)
     bind_address: Literal["127.0.0.1", "0.0.0.0"] = "127.0.0.1"
     api_key: str = ""
+    # A Kubernetes deployment's candidate (kubernetes.start_candidate_kubernetes)
+    target: Literal["docker", "kubernetes"] = "docker"
+    namespace: str = "default"
+    registry: str = ""
+    kube_context: str = ""
+
+
+class UpgradeRequest(BaseModel):
+    model_path: str
+    deployment_id: str
+    routing_token: str = Field(min_length=16)
+    api_key: str = ""
+
+
+class ModelCallRequest(BaseModel):
+    """One call to a model server on the API's behalf (``model_http``)."""
+
+    container: str = Field(min_length=1, max_length=253)
+    namespace: str = ""
+    kube_context: str = ""
+    method: Literal["GET", "PUT", "POST"] = "GET"
+    path: str
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: str | None = None
+    timeout: float = Field(default=10.0, gt=0, le=120)
 
 
 class KubernetesRequest(DeployRequest):
@@ -86,7 +117,7 @@ def _require_token(authorization: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Missing or wrong runner token")
 
 
-def _check(req: DeployRequest | CandidateRequest) -> Path:
+def _check(req: DeployRequest | CandidateRequest | UpgradeRequest) -> Path:
     """The model must lie under the runtime folder; returns the build-context root."""
     settings = _settings()
     if not DEPLOYMENT_ID.match(req.deployment_id):
@@ -156,8 +187,28 @@ async def deploy(req: DeployRequest) -> StreamingResponse:
 async def candidate(req: CandidateRequest) -> StreamingResponse:
     """Build and start a rollout candidate next to a deployment's replicas (serving_candidates.py)."""
     from backend.core.engines.ml.serving.candidates import start_candidate
+    from backend.core.features.deployment.kubernetes import start_candidate_kubernetes
 
     context_root = _check(req)
+    if req.target == "kubernetes":
+        return StreamingResponse(
+            _stream(
+                lambda report: start_candidate_kubernetes(
+                    req.model_path,
+                    req.deployment_id,
+                    req.version,
+                    context_root,
+                    namespace=req.namespace,
+                    memory_limit=req.memory_limit,
+                    cpus=req.cpus,
+                    registry=req.registry,
+                    kube_context=req.kube_context,
+                    api_key=req.api_key,
+                    report=report,
+                )
+            ),
+            media_type="application/x-ndjson",
+        )
     return StreamingResponse(
         _stream(
             lambda report: start_candidate(
@@ -177,12 +228,90 @@ async def candidate(req: CandidateRequest) -> StreamingResponse:
 
 
 @app.delete("/deployments/{deployment_id}/candidates")
-async def remove_candidates(deployment_id: str, version: int | None = None) -> dict[str, Any]:
-    from backend.core.engines.ml.serving.candidates import stop_candidate
+async def remove_candidates(
+    deployment_id: str, version: int | None = None, namespace: str = "", kube_context: str = ""
+) -> dict[str, Any]:
+    from backend.core.features.deployment.deployer import LocalDeployer
 
     if not DEPLOYMENT_ID.match(deployment_id):
         raise HTTPException(status_code=422, detail="Invalid deployment id")
-    return await asyncio.to_thread(stop_candidate, deployment_id, version)
+    removed: dict[str, Any] = await _deployment_call(
+        LocalDeployer().stop_candidate, deployment_id, version, namespace=namespace, kube_context=kube_context
+    )
+    return removed
+
+
+async def _deployment_call(work: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Run a deployer operation in a thread; its DeploymentError is the caller's 422."""
+    from backend.core.engines.ml.serving.deploy import DeploymentError
+
+    try:
+        return await asyncio.to_thread(work, *args, **kwargs)
+    except DeploymentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/deployments/{deployment_id}/upgrade")
+async def upgrade(deployment_id: str, req: UpgradeRequest) -> StreamingResponse:
+    """Rebuild an older deployment's image and recreate its replicas with a routing token (deploy.upgrade_replicas)."""
+    from backend.core.engines.ml.serving.deploy import upgrade_replicas
+
+    if deployment_id != req.deployment_id:
+        raise HTTPException(status_code=422, detail="The deployment id of the path and the body differ")
+    context_root = _check(req)
+    return StreamingResponse(
+        _stream(
+            lambda report: upgrade_replicas(
+                req.model_path,
+                req.deployment_id,
+                context_root,
+                routing_token=req.routing_token,
+                api_key=req.api_key,
+                report=report,
+            )
+        ),
+        media_type="application/x-ndjson",
+    )
+
+
+@app.get("/deployments/{deployment_id}/pods")
+async def pods(deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]:
+    from backend.core.features.deployment.kubernetes import list_pods
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    found: list[dict[str, Any]] = await _deployment_call(list_pods, deployment_id, namespace, kube_context)
+    return found
+
+
+@app.post("/deployments/{deployment_id}/call")
+async def call(deployment_id: str, req: ModelCallRequest) -> dict[str, Any]:
+    """Call one of the deployment's model servers; the answer carries the server's status code and body."""
+    from backend.core.engines.ml.serving.deploy import list_deployments
+    from backend.core.features.deployment.kubernetes import list_pods
+    from backend.core.features.deployment.model_http import ModelServerUnreachableError, call_direct, check_call
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    try:
+        check_call(req.method, req.path)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if req.namespace:
+        known = await _deployment_call(list_pods, deployment_id, req.namespace, req.kube_context)
+    else:
+        known = await _deployment_call(list_deployments)
+    container = next(
+        (c for c in known if c.get("deployment_id") == deployment_id and c.get("container") == req.container), None
+    )
+    if container is None:
+        raise HTTPException(status_code=404, detail=f"{req.container} is not a container of deployment {deployment_id}")
+    body = req.body.encode("utf-8") if req.body is not None else None
+    try:
+        answer = await asyncio.to_thread(call_direct, container, req.method, req.path, body, req.headers, req.timeout)
+    except ModelServerUnreachableError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return answer.as_dict()
 
 
 @app.post("/kubernetes")
@@ -205,6 +334,7 @@ async def kubernetes(req: KubernetesRequest) -> StreamingResponse:
                 apply=req.apply,
                 kube_context=req.kube_context,
                 api_key=req.api_key,
+                routing_token=req.routing_token,
                 report=report,
             )
         ),

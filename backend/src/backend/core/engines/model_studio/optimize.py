@@ -20,10 +20,16 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.optimization.optimize import dir_size, normalize_optimization_type
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.model_studio.evaluate import evaluate_graph_model
 
-COPIED_FILES = (graph_runtime.MODEL_FILE, graph_runtime.SPEC_FILE, "graph.json", "objective.py")
+COPIED_FILES = (
+    graph_runtime.MODEL_FILE,
+    graph_runtime.SPEC_FILE,
+    "graph.json",
+    "objective.py",
+    input_stats.REFERENCE_FILE,
+)
 
 
 def _prunable(model: Any) -> list[tuple[Any, str]]:

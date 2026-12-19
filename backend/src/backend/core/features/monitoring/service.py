@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -21,6 +22,11 @@ WINDOWS: dict[str, tuple[timedelta, timedelta]] = {
 DEFAULT_WINDOW = "24h"
 SEVERITY_RANK = {"critical": 0, "warning": 1, "info": 2}
 SHORT_LABEL_CHARS = 8
+NO_INPUT_REFERENCE = (
+    "A drift_mmd rule needs the model's input reference (input_reference.json, written when a Model Studio graph is"
+    " trained); this deployment's model has none (a language model, or trained before input references existed)."
+    " Retrain the model to measure input drift, or remove the rule."
+)
 NO_REFERENCE = (
     "Prediction drift is not measured: this model has no evaluation report to compare its predictions with."
     " Evaluate the model to set the reference."
@@ -236,16 +242,20 @@ class MonitoringService:
         p50, p95 = _series(buckets, start, spacing, points)
         rules = await alerts.effective_rules(self.store, project_id, dep_id)
         reference = await drift.reference(self.reports, project_id, model_uri_of(step))
+        inputs_ref = await asyncio.to_thread(drift.input_reference, model_uri_of(step))
         current = drift.class_counts(buckets)
         drift_rows = _drift_rows(await self.store.drift(dep_id, start))
         classifier = reference is not None or bool(current)
         note = None
-        if not classifier:
-            note = "measured for classifiers only"
-        elif reference is None:
-            note = "no reference: evaluate the model"
-        elif not drift_rows:
-            note = f"needs {drift.MIN_PREDICTIONS} predictions in an hour"
+        if not drift_rows:
+            waits = [f"{drift.MIN_PREDICTIONS} predictions"] if reference is not None else []
+            waits += [f"{drift.MIN_INPUTS} inputs"] if inputs_ref is not None else []
+            if waits:
+                note = f"needs {' or '.join(waits)} in an hour"
+            elif classifier:
+                note = "no reference: evaluate the model"
+            else:
+                note = "no input reference or evaluation report"
         banner = await self._banner(dep_id, reference, classifier, rules)
         return {
             "window": window,
@@ -306,5 +316,8 @@ class MonitoringService:
                 raise MonitoringError("Thresholds and durations cannot be negative")
         step = await self._deployment(project_id, deployment_id)
         dep_id = str(step["job_id"])
+        if any(rule["metric"] == "drift_mmd" for rule in rules):
+            if await asyncio.to_thread(drift.input_reference, model_uri_of(step)) is None:
+                raise MonitoringError(NO_INPUT_REFERENCE)
         await self.store.replace_rules(project_id, dep_id, rules)
         return await alerts.effective_rules(self.store, project_id, dep_id)

@@ -1,7 +1,11 @@
 """Who touches Docker for deployments: this process, or the deploy runner (ISS-0028).
 
 ``get_deployer()`` returns the local implementation unless ``DEPLOY_RUNNER_URL`` is set, in which case every call goes
-to the runner over HTTP with ``DEPLOY_RUNNER_TOKEN``. Both expose the same operations.
+to the runner over HTTP with ``DEPLOY_RUNNER_TOKEN``. Both expose the same operations, including the platform's calls
+to the model servers themselves (``call_model``, ``model_http.py``), since in Compose only the runner can reach them.
+
+A rollout candidate of a Kubernetes deployment is started and stopped through the same ``start_candidate`` and
+``stop_candidate`` with ``target="kubernetes"`` and the namespace (``kubernetes.py``).
 """
 
 from __future__ import annotations
@@ -9,12 +13,20 @@ from __future__ import annotations
 import json
 import logging
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
 from backend.core.engines.ml.serving.deploy import DeploymentError
+from backend.core.features.deployment.model_http import (
+    DEFAULT_TIMEOUT_SECONDS,
+    KUBERNETES,
+    ModelAnswer,
+    ModelServerUnreachableError,
+    call_direct,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +72,31 @@ class Deployer(Protocol):
         **options: Any,
     ) -> dict[str, Any]: ...
 
-    def stop_candidate(self, deployment_id: str, version: int | None = None) -> dict[str, Any]: ...
+    def stop_candidate(
+        self, deployment_id: str, version: int | None = None, namespace: str = "", kube_context: str = ""
+    ) -> dict[str, Any]: ...
+
+    def upgrade(
+        self,
+        model_path: str,
+        deployment_id: str,
+        context_root: Path,
+        report: Report,
+        should_stop: Callable[[], bool],
+        **options: Any,
+    ) -> dict[str, Any]: ...
+
+    def kubernetes_pods(self, deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]: ...
+
+    def call_model(
+        self,
+        container: dict[str, Any],
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> ModelAnswer: ...
 
 
 class LocalDeployer:
@@ -119,16 +155,61 @@ class LocalDeployer:
         should_stop: Callable[[], bool],
         **options: Any,
     ) -> dict[str, Any]:
+        if options.pop("target", None) == KUBERNETES:
+            from backend.core.features.deployment.kubernetes import start_candidate_kubernetes
+
+            return start_candidate_kubernetes(
+                model_path, deployment_id, version, context_root, report=report, should_stop=should_stop, **options
+            )
         from backend.core.engines.ml.serving.candidates import start_candidate
 
         return start_candidate(
             model_path, deployment_id, version, context_root, report=report, should_stop=should_stop, **options
         )
 
-    def stop_candidate(self, deployment_id: str, version: int | None = None) -> dict[str, Any]:
+    def stop_candidate(
+        self, deployment_id: str, version: int | None = None, namespace: str = "", kube_context: str = ""
+    ) -> dict[str, Any]:
+        if namespace:
+            from backend.core.features.deployment.kubernetes import stop_candidate_kubernetes
+
+            if version is None:
+                raise DeploymentError("Name the candidate version to remove from the cluster")
+            return stop_candidate_kubernetes(deployment_id, version, namespace, kube_context)
         from backend.core.engines.ml.serving.candidates import stop_candidate
 
         return stop_candidate(deployment_id, version)
+
+    def upgrade(
+        self,
+        model_path: str,
+        deployment_id: str,
+        context_root: Path,
+        report: Report,
+        should_stop: Callable[[], bool],
+        **options: Any,
+    ) -> dict[str, Any]:
+        from backend.core.engines.ml.serving.deploy import upgrade_replicas
+
+        return upgrade_replicas(
+            model_path, deployment_id, context_root, report=report, should_stop=should_stop, **options
+        )
+
+    def kubernetes_pods(self, deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]:
+        from backend.core.features.deployment.kubernetes import list_pods
+
+        return list_pods(deployment_id, namespace, kube_context)
+
+    def call_model(
+        self,
+        container: dict[str, Any],
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> ModelAnswer:
+        return call_direct(container, method, path, body, headers, timeout)
 
 
 class RunnerDeployer:
@@ -224,10 +305,60 @@ class RunnerDeployer:
         body = {"model_path": model_path, "deployment_id": deployment_id, "version": version, **options}
         return self._stream("/candidates", body, report, should_stop)
 
-    def stop_candidate(self, deployment_id: str, version: int | None = None) -> dict[str, Any]:
-        query = f"?version={version}" if version is not None else ""
+    def stop_candidate(
+        self, deployment_id: str, version: int | None = None, namespace: str = "", kube_context: str = ""
+    ) -> dict[str, Any]:
+        params = {
+            k: v for k, v in (("version", version), ("namespace", namespace), ("kube_context", kube_context)) if v
+        }
+        query = "?" + urllib.parse.urlencode(params) if params else ""
         with self._request("DELETE", f"/deployments/{deployment_id}/candidates{query}") as response:
             return dict(json.loads(response.read()))
+
+    def upgrade(
+        self,
+        model_path: str,
+        deployment_id: str,
+        context_root: Path,
+        report: Report,
+        should_stop: Callable[[], bool],
+        **options: Any,
+    ) -> dict[str, Any]:
+        body = {"model_path": model_path, "deployment_id": deployment_id, **options}
+        return self._stream(f"/deployments/{deployment_id}/upgrade", body, report, should_stop)
+
+    def kubernetes_pods(self, deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]:
+        query = urllib.parse.urlencode({"namespace": namespace, "kube_context": kube_context})
+        with self._request("GET", f"/deployments/{deployment_id}/pods?{query}") as response:
+            return list(json.loads(response.read()))
+
+    def call_model(
+        self,
+        container: dict[str, Any],
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> ModelAnswer:
+        """The runner makes the call: it looks the container up among its own and reaches it on its network."""
+        request = {
+            "container": container.get("container"),
+            "namespace": container.get("namespace") or "",
+            "kube_context": container.get("kube_context") or "",
+            "method": method,
+            "path": path,
+            "headers": headers or {},
+            "body": body.decode("utf-8") if body is not None else None,
+            "timeout": timeout,
+        }
+        try:
+            with self._request(
+                "POST", f"/deployments/{container.get('deployment_id')}/call", request, timeout=timeout + 5
+            ) as response:
+                return ModelAnswer.from_dict(json.loads(response.read()))
+        except (DeploymentError, ValueError, KeyError) as exc:
+            raise ModelServerUnreachableError(str(exc)) from exc
 
 
 def get_deployer() -> Deployer:

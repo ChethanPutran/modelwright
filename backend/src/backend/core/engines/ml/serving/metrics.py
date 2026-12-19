@@ -4,6 +4,7 @@ A model server (``SERVER_PY`` and ``GRAPH_SERVER_PY`` in ``serving.py``) calls `
 
 - counters since the process started: prediction requests, errors (status 500 and above), a latency histogram with
   fixed bounds (``LATENCY_BUCKETS_MS``) and predicted-class counts (graph classifiers call ``METRICS.count_classes``);
+  a server adds sections with ``METRICS.add_section`` (graph servers: input statistics, ``runtime/input_stats.py``);
 - ``GET /metrics`` returning them as cumulative totals with an ``instance`` id, so the platform's collector
   (``core/features/monitoring/collector.py``) can take differences and notice a restart;
 - the rollout traffic split: ``PUT /_routing {"candidate_url", "percent"}`` (header ``X-Routing-Token`` must equal the
@@ -52,6 +53,10 @@ class Metrics:
         self.classes = {}
         self.forwarded = 0
         self.forward_errors = 0
+        self.sections = []  # callables adding to the snapshot, e.g. the server's input statistics
+
+    def add_section(self, snapshot):
+        self.sections.append(snapshot)
 
     def observe(self, ms, status):
         with self.lock:
@@ -71,10 +76,13 @@ class Metrics:
 
     def snapshot(self):
         with self.lock:
-            return {"instance": self.instance, "started_at": self.started_at, "requests": self.requests,
-                    "errors": self.errors, "latency_buckets_ms": list(BUCKETS_MS), "latency_hist": list(self.hist),
-                    "class_counts": dict(self.classes), "forwarded": self.forwarded,
-                    "forward_errors": self.forward_errors}
+            out = {"instance": self.instance, "started_at": self.started_at, "requests": self.requests,
+                   "errors": self.errors, "latency_buckets_ms": list(BUCKETS_MS), "latency_hist": list(self.hist),
+                   "class_counts": dict(self.classes), "forwarded": self.forwarded,
+                   "forward_errors": self.forward_errors}
+        for section in self.sections:
+            out.update(section())
+        return out
 
 
 class Routing:

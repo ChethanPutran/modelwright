@@ -3,7 +3,7 @@
 Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3.4).
 
 - ``plans``: default stages per strategy, default guardrails, validation;
-- ``traffic``: the candidate container and the share of requests the replicas forward to it;
+- ``traffic``: the candidate container (or Kubernetes Deployment) and the share of requests the replicas forward to it;
 - ``guardrails``: checks of the candidate's own metric buckets;
 - ``engine``: transitions (start, advance, complete, roll back); ``controller``: the per-minute decisions;
 - ``service``: the Rollout screen's operations; ``store``: the tables (revision 0016).
@@ -47,5 +47,6 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
+- `backend/tests/pipeline_engine/test_model_server_reach.py`
 
 <!-- module-facts:end -->

@@ -12,7 +12,11 @@ One tick (``collect_once``):
    (``CounterTracker``) and add it to the minute bucket of (deployment, model version). A replica serves the deployment's
    registered version; a rollout candidate carries its version as a label. Forwards a replica could not deliver are
    booked as candidate errors;
-3. measure prediction drift every ``drift.EVERY_MINUTES`` (``drift.py``) and evaluate the alert rules (``alerts.py``);
+   Kubernetes deployments whose manifests were applied are scraped pod by pod (``Deployments.kubernetes_pods``, needs
+   the platform in the cluster); calls go through the deployer, so in Compose the deploy runner makes them (ISS-0165).
+   The replicas' input bin counts and recent input vectors go into the deployment's ``drift.InputWindow``;
+3. measure prediction and input drift every ``drift.EVERY_MINUTES`` (``drift.py``) and evaluate the alert rules
+   (``alerts.py``);
 4. run the ``after_tick`` hooks (the rollout controller), and once an hour drop buckets older than the retention.
 
 Only the API process runs it (started in ``main.py``'s lifespan): one collector per platform (ISS-0166).
@@ -33,7 +37,8 @@ from backend.core.features.deployment.deployments import (
     DeploymentRequestError,
     Deployments,
     api_key_for,
-    container_url,
+    is_applied,
+    is_kubernetes,
 )
 from backend.core.features.evaluation.reports import EvaluationReports
 from backend.core.features.monitoring import alerts, drift
@@ -50,7 +55,7 @@ RETENTION_EVERY = timedelta(hours=1)
 REFERENCE_TTL = timedelta(minutes=10)
 
 Hook = Callable[[datetime], Awaitable[None]]
-Fetch = Callable[[str, str], dict[str, Any]]
+Fetch = Callable[[dict[str, Any], str], dict[str, Any]]  # (container, API key) -> its /metrics document
 
 
 def minute_of(moment: datetime) -> datetime:
@@ -80,6 +85,8 @@ class MetricsCollector:
         self._restart_counts: dict[str, int] = {}
         self._drift_measured: dict[str, datetime] = {}
         self._references: dict[tuple[str, str], tuple[datetime, dict[str, Any] | None]] = {}
+        self._input_references: dict[str, tuple[datetime, dict[str, Any] | None]] = {}
+        self._inputs: dict[str, drift.InputWindow] = {}
         self._retention_done: datetime | None = None
 
     async def reference(self, project_id: str, model_uri: str, now: datetime) -> dict[str, Any] | None:
@@ -91,20 +98,32 @@ class MetricsCollector:
         self._references[(project_id, model_uri)] = (now, found)
         return found
 
+    async def input_reference(self, model_uri: str, now: datetime) -> dict[str, Any] | None:
+        """The training input reference of a model (cached for a few minutes: it is a file in the model folder)."""
+        cached = self._input_references.get(model_uri)
+        if cached and now - cached[0] < REFERENCE_TTL:
+            return cached[1]
+        found = await asyncio.to_thread(drift.input_reference, model_uri)
+        self._input_references[model_uri] = (now, found)
+        return found
+
     async def collect_once(self, now: datetime | None = None) -> None:
         """One tick: scrape, file, measure drift, evaluate alerts, run the hooks."""
         now = now or datetime.now(UTC)
         containers = await self.deployments.containers()
-        if containers is not None:
-            steps = {str(s["job_id"]): s for s in await self.deployments.steps(None)}
-            live: set[str] = set()
-            for deployment_id, mine in containers.items():
-                step = steps.get(deployment_id)
-                if step is None or not step.get("project_id"):
-                    continue
-                restarted = await self._collect_deployment(step, mine, now, live)
-                await self._watch(step, now, restarted)
-            self.tracker.keep_only(live)
+        live: set[str] = set()
+        for step in await self.deployments.steps(None):
+            if not step.get("project_id"):
+                continue
+            if is_kubernetes(step):
+                mine = await self.deployments.kubernetes_pods(step) if is_applied(step) else None
+            else:
+                mine = containers.get(str(step["job_id"])) if containers is not None else None
+            if not mine:
+                continue
+            restarted = await self._collect_deployment(step, mine, now, live)
+            await self._watch(step, now, restarted)
+        self.tracker.keep_only(live)
         for hook in self.after_tick:
             try:
                 await hook(now)
@@ -130,6 +149,8 @@ class MetricsCollector:
         restarted: list[str] = []
         unreachable_forwards = 0
         minute = minute_of(now)
+        window = self._inputs.setdefault(deployment_id, drift.InputWindow())
+        window.keep_containers({str(c["container"]) for c in running if c.get("role") != CANDIDATE_ROLE})
         for container in running:
             name = str(container["container"])
             live.add(name)
@@ -137,17 +158,19 @@ class MetricsCollector:
             if count > self._restart_counts.get(name, count):
                 restarted.append(name)
             self._restart_counts[name] = count
-            url = container_url(container)
-            if url is None:
-                continue
             try:
-                snapshot = await asyncio.to_thread(self.fetch, url, key)
+                snapshot = await asyncio.to_thread(self.fetch, container, key)
             except ScrapeError as exc:
                 logger.debug("No metrics from %s: %s", name, exc)
                 continue
+            replica = container.get("role") != CANDIDATE_ROLE
+            if replica and isinstance(snapshot.get("input_sample"), list):
+                window.set_sample(name, snapshot["input_sample"])
             inc = self.tracker.increment(name, snapshot, now.timestamp())
             if inc is None:
                 continue
+            if replica and inc["input_hist"]:
+                window.add(minute, inc["input_hist"])
             unreachable_forwards += inc["forward_errors"]
             served = container.get("model_version") if container.get("role") == CANDIDATE_ROLE else version
             if inc["requests"] or inc["class_counts"]:
@@ -172,8 +195,14 @@ class MetricsCollector:
         deployment_id, project_id = str(step["job_id"]), str(step["project_id"])
         last = self._drift_measured.get(deployment_id)
         if last is None or now - last >= timedelta(minutes=drift.EVERY_MINUTES):
-            ref = await self.reference(project_id, model_uri_of(step), now)
-            if ref is not None and await drift.measure(self.store, deployment_id, ref, now) is not None:
+            model_uri = model_uri_of(step)
+            ref = await self.reference(project_id, model_uri, now)
+            measured = ref is not None and await drift.measure(self.store, deployment_id, ref, now) is not None
+            inputs_ref = await self.input_reference(model_uri, now)
+            window = self._inputs.get(deployment_id)
+            if inputs_ref is not None and window is not None:
+                measured = bool(await drift.measure_inputs(self.store, deployment_id, inputs_ref, window, now)) or measured
+            if measured:
                 self._drift_measured[deployment_id] = now
         await alerts.evaluate(self.store, project_id, deployment_id, now, restarted)
 

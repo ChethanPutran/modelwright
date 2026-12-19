@@ -30,7 +30,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, cast
 
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.serving.metrics import server_metrics_source
 from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
 from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
@@ -105,6 +105,7 @@ def build_context(model_path: str, context_dir: Path) -> Path:
     shutil.copytree(src, context_dir / "model", ignore=shutil.ignore_patterns("checkpoints", "lora_adapter", "*.part"))
     if graph:
         shutil.copy(graph_runtime.__file__, context_dir / "graph_runtime.py")
+        shutil.copy(input_stats.__file__, context_dir / "input_stats.py")
         server, dockerfile = GRAPH_SERVER_PY, GRAPH_DOCKERFILE
     else:
         server, dockerfile = SERVER_PY, DOCKERFILE
@@ -292,6 +293,93 @@ def deploy_model(
         "bind_address": bind_address,
         "api_key_required": bool(api_key),
     }
+
+
+def _replica_settings(container: Any) -> dict[str, Any]:
+    """What ``upgrade_replicas`` keeps of a replica: host binding, limits, environment, networks, labels."""
+    attrs = container.attrs or {}
+    host = attrs.get("HostConfig") or {}
+    bindings = (host.get("PortBindings") or {}).get(f"{CONTAINER_PORT}/tcp") or []
+    published = (attrs.get("NetworkSettings", {}).get("Ports") or {}).get(f"{CONTAINER_PORT}/tcp") or []
+    binding = (bindings or published or [{}])[0]
+    env = dict(
+        item.split("=", 1) for item in (attrs.get("Config") or {}).get("Env") or [] if "=" in item
+    )
+    networks = [n for n in ((attrs.get("NetworkSettings") or {}).get("Networks") or {}) if n not in ("bridge", "host")]
+    return {
+        "name": container.name,
+        "bind_address": binding.get("HostIp") or "127.0.0.1",
+        "host_port": int(binding["HostPort"]) if str(binding.get("HostPort") or "").isdigit() else None,
+        "memory": host.get("Memory") or None,
+        "nano_cpus": host.get("NanoCpus") or None,
+        "num_threads": env.get("NUM_THREADS", "2"),
+        "networks": networks,
+        "labels": dict(container.labels or {}),
+    }
+
+
+def upgrade_replicas(
+    model_path: str,
+    deployment_id: str,
+    context_root: Path,
+    routing_token: str,
+    api_key: str = "",
+    report: Callable[[float | None, str], None] | None = None,
+    should_stop: Callable[[], bool] = lambda: False,
+    health_timeout: float = 180.0,
+) -> dict[str, Any]:
+    """Give an older deployment the current model server and a routing token, in place (ISS-0165).
+
+    Deployments made before rollouts existed run an image without ``/metrics`` or ``/_routing`` and containers without
+    ``ROUTING_TOKEN``. Their image is rebuilt from the same model with the current templates, and each replica is
+    recreated with its own name, host address and port, limits, networks and labels, plus the token, so the endpoint
+    clients use does not change. Requests during the swap fail (one replica at a time is down)."""
+    from backend.core.platform.config import settings
+
+    report = report or (lambda p, m: None)
+    client = _client()
+    replicas = [
+        c
+        for c in client.containers.list(all=True, filters={"label": f"{LABEL}={deployment_id}"})
+        if (c.labels or {}).get(ROLE_LABEL) != "candidate"
+    ]
+    if not replicas:
+        raise DeploymentError("The deployment has no containers to upgrade; run its deployment step again")
+    kept = [_replica_settings(c) for c in replicas]
+    tag, _, _ = build_image(model_path, deployment_id, context_root, report, should_stop)
+    started, probes = [], []
+    for i, (old, keep) in enumerate(zip(replicas, kept, strict=True)):
+        if should_stop():
+            raise DeploymentError("Upgrade stopped by the user")
+        report(60 + 30 * i / len(kept), f"Recreating {keep['name']}")
+        old.remove(force=True)
+        network = settings.DEPLOY_NETWORK or (keep["networks"][0] if keep["networks"] else None)
+        c = client.containers.run(
+            tag,
+            detach=True,
+            name=keep["name"],
+            ports={f"{CONTAINER_PORT}/tcp": (keep["bind_address"], keep["host_port"])},
+            **({"network": network} if network else {}),
+            labels=keep["labels"],
+            **({"mem_limit": keep["memory"]} if keep["memory"] else {}),
+            **({"nano_cpus": keep["nano_cpus"]} if keep["nano_cpus"] else {}),
+            environment={
+                "NUM_THREADS": keep["num_threads"],
+                **({"API_KEY": api_key} if api_key else {}),
+                "ROUTING_TOKEN": routing_token,
+            },
+            restart_policy={"Name": "unless-stopped"},
+        )
+        for extra in keep["networks"]:
+            if extra != network:
+                client.networks.get(extra).connect(c)
+        started.append(c)
+        probes.append(
+            f"http://{c.name}:{CONTAINER_PORT}" if settings.DEPLOY_NETWORK else f"http://localhost:{_published_port(c)}"
+        )
+    report(92, "Waiting for the upgraded replicas to become healthy")
+    wait_healthy(started, probes, health_timeout, should_stop)
+    return {"deployment_id": deployment_id, "upgraded_containers": [c.name for c in started], "image": tag}
 
 
 def wait_healthy(

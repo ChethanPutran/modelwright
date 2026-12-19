@@ -212,7 +212,7 @@ def test_quantization_needs_linear_layers(tmp_path: Path, classifier: tuple[Path
 def _server(ctx: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("MODEL_DIR", str(ctx / "model"))
     monkeypatch.syspath_prepend(str(ctx))
-    for name in ("server", "graph_runtime", "server_metrics"):
+    for name in ("server", "graph_runtime", "server_metrics", "input_stats"):
         sys.modules.pop(name, None)
     module = importlib.import_module("server")
     monkeypatch.setitem(sys.modules, "server", module)
@@ -228,7 +228,10 @@ def test_graph_server_predicts_table_rows(
     optimized = optimize_graph_model(str(model), tmp_path / "q", "quantization")["model_path"]
     ctx = build_context(optimized, tmp_path / "ctx")
     dockerfile = (ctx / "Dockerfile").read_text()
-    assert "COPY graph_runtime.py server.py server_metrics.py /app/" in dockerfile and "transformers" not in dockerfile
+    assert "COPY graph_runtime.py input_stats.py server.py server_metrics.py /app/" in dockerfile
+    assert "transformers" not in dockerfile
+    # The training input reference travels with the optimized copy into the image (ISS-0167).
+    assert (ctx / "model" / "input_reference.json").is_file() and (ctx / "input_stats.py").is_file()
     client = _server(ctx, monkeypatch)
 
     info = client.get("/info").json()
@@ -254,6 +257,11 @@ def test_graph_server_predicts_table_rows(
     assert metrics["requests"] == 4 and metrics["errors"] == 0 and sum(metrics["latency_hist"]) == 4
     assert sum(metrics["class_counts"].values()) == 8 and metrics["forwarded"] == 0
     assert client.put("/_routing", json={"percent": 10}).status_code == 404  # no ROUTING_TOKEN in this container
+    # Input statistics against the training reference: 8 rows counted per feature, their vectors kept (ISS-0167).
+    reference = json.loads((ctx / "model" / "input_reference.json").read_text())
+    assert set(metrics["input_hist"]) == set(reference["bins"]) == set(frame.columns) - {"label"}
+    assert all(sum(counts) == 8 for counts in metrics["input_hist"].values())
+    assert len(metrics["input_sample"]) == 8 and len(metrics["input_sample"][0]) == len(reference["bins"])
 
 
 def test_graph_server_predicts_images(
@@ -270,6 +278,14 @@ def test_graph_server_predicts_images(
         blobs.append(base64.b64encode(buf.getvalue()).decode())
     preds = client.post("/predict", json={"images": blobs}).json()["predictions"]
     assert [p["label"] for p in preds] == ["red", "blue"]
+    # Image statistics against the training reference: brightness, contrast and the sizes sent (ISS-0167).
+    reference = json.loads((model / "input_reference.json").read_text())
+    assert set(reference["bins"]) == {"brightness", "contrast", "width", "height"}
+    assert sum(reference["counts"]["brightness"]) == len(reference["sample"]) == 16  # the training split (80 %)
+    assert sum(reference["counts"]["width"]) == 20 and reference["bins"]["width"] == [20.0]  # every file is 20 wide
+    metrics = client.get("/metrics").json()
+    assert all(sum(metrics["input_hist"][name]) == 2 for name in reference["bins"])
+    assert len(metrics["input_sample"]) == 2 and len(metrics["input_sample"][0]) == 6  # mean and std of 3 channels
     assert client.post("/predict", json={"images": ["not base64!"]}).status_code == 400
     assert client.post("/predict", json={"inputs": [[1, 2]]}).status_code == 400  # rows sent to an image model
 
