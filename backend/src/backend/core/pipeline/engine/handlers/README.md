@@ -47,6 +47,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_data_jobs.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/ml/test_audio.py`

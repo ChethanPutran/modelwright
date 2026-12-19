@@ -354,8 +354,14 @@ class PipelineExecutor:
                     )
                     node_job_id_str = str(node_job_id) if node_job_id else None
 
-                    if isinstance(result, asyncio.CancelledError) or (execution_id, node_id) in self._stopped_nodes:
-                        # Stopped by the user (its task was cancelled).
+                    # Stopped by the user: its task was cancelled, or it ended itself with an error after a stop request
+                    # (a step that stops cooperatively, e.g. a data job).
+                    stop_requested = controls.get(node_key(execution_id, node_id)) == STOPPED
+                    if (
+                        isinstance(result, asyncio.CancelledError)
+                        or (execution_id, node_id) in self._stopped_nodes
+                        or (isinstance(result, BaseException) and stop_requested)
+                    ):
                         self._stopped_nodes.discard((execution_id, node_id))
                         if isinstance(result, BaseException):
                             await self._mark_node_stopped(pipeline, execution_id, node_id)

@@ -1,8 +1,8 @@
 """The labeling service: tasks on dataset versions, each labeler's queue, annotations, agreement, export, and saving
 the labels as a new dataset version.
 
-Long work runs as background jobs (``core.background_jobs``): scoring the items with a suggestion model when a task is
-created with one, and writing a new dataset version. File reads run in worker threads.
+Long work runs as orchestrator data jobs (``jobs.py``, ISS-0200): scoring the items with a suggestion model when a task
+is created with one, and writing a new dataset version. File reads run in worker threads.
 """
 
 from __future__ import annotations
@@ -15,12 +15,14 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets import explorer
+from backend.core.engines.datasets.data_job_configs import LabelingSuggestionsConfig, LabelingVersionConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
-from backend.core.features.labeling import agreement, items, suggestions, versions, views
+from backend.core.features.labeling import agreement, items, suggestions, views
 from backend.core.features.labeling.export import export as export_annotations
-from backend.core.features.labeling.models import LabelingError, LabelingNotFoundError, LabelingTaskRow
+from backend.core.features.labeling.jobs import dataset_version
+from backend.core.features.labeling.models import LabelingError, LabelingTaskRow
 from backend.core.features.labeling.store import TASK_PREFIX, LabelingStore, aware, new_id
-from backend.core.platform.background_jobs import BackgroundJobs, Progress
+from backend.core.platform.job_progress import JobStarter
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +54,9 @@ def _check_boxes(boxes: list[dict[str, Any]], width: int | None, height: int | N
 
 
 class LabelingService:
-    """Labeling over the project's datasets; one per request (cheap), sharing the store and the job runner."""
+    """Labeling over the project's datasets; one per request (cheap), sharing the store and the job starter."""
 
-    def __init__(self, store: LabelingStore, datasets: DatasetStore, jobs: BackgroundJobs) -> None:
+    def __init__(self, store: LabelingStore, datasets: DatasetStore, jobs: JobStarter) -> None:
         self.store = store
         self.datasets = datasets
         self.jobs = jobs
@@ -62,11 +64,7 @@ class LabelingService:
     # ---------------------------------------------------------------- datasets
 
     def _version(self, project_id: str, dataset_id: str, version: str | None) -> dict[str, Any]:
-        try:
-            family = explorer.family(self.datasets, dataset_id, project_id)
-            return explorer.pick_version(family, dataset_id, version)
-        except DatasetError as exc:
-            raise LabelingNotFoundError(str(exc)) from exc
+        return dataset_version(self.datasets, project_id, dataset_id, version)
 
     async def _dataset_of(self, task: LabelingTaskRow) -> dict[str, Any]:
         return await asyncio.to_thread(self._version, task.project_id, task.dataset_id, task.dataset_version)
@@ -86,7 +84,8 @@ class LabelingService:
             raise LabelingError("Ordering by model uncertainty needs a suggestion model")
         meta = await asyncio.to_thread(self._version, project_id, str(body["dataset_id"]), body.get("dataset_version"))
         source = await asyncio.to_thread(items.read_items, meta)
-        model = await asyncio.to_thread(suggestions.load_model, model_path, meta) if model_path else None
+        if model_path:  # it must load now; the scoring job loads it again where it runs
+            await asyncio.to_thread(suggestions.load_model, model_path, meta)
         task_id = new_id(TASK_PREFIX)
         if order == "random":
             random.Random(task_id).shuffle(source)
@@ -115,20 +114,10 @@ class LabelingService:
             row.dataset_version,
             len(source),
         )
-        if model is not None:
-            await self._start_scoring(row, meta, model, user)
+        if model_path:
+            config = LabelingSuggestionsConfig(project_id=project_id, task_id=task_id, task_name=row.name)
+            await self.jobs.start_data_job(config, f"Suggestions for {row.name}", project_id, user[0])
         return views.task(row, len(source), [])
-
-    async def _start_scoring(self, row: LabelingTaskRow, meta: dict[str, Any], model: Any, user: User) -> str:
-        async def work(progress: Progress) -> dict[str, Any]:
-            stored = [(i.item_id, i.meta) for i in await self.store.items(row.id)]
-            scored = await asyncio.to_thread(suggestions.score, model, meta, stored, progress.update, progress.stopped)
-            await self.store.set_suggestions(row.id, scored, reorder=row.queue_order == "uncertainty")
-            return {"summary": f"Scored {len(scored)} items for {row.name}", "items": len(scored), "task_id": row.id}
-
-        return await self.jobs.start(
-            "labeling_suggestions", f"Suggestions for {row.name}", row.project_id, user[0], work, pausable=True
-        )
 
     async def _view(self, row: LabelingTaskRow) -> dict[str, Any]:
         return views.task(row, await self.store.count_items(row.id), await self.store.annotations(row.id))
@@ -249,43 +238,9 @@ class LabelingService:
     async def save_version(self, project_id: str, task_id: str, note: str, rule: str, user: User) -> dict[str, Any]:
         """Start a job that writes the labelled items as the next version of the task's dataset."""
         task = await self.store.get_task(project_id, task_id)
-        meta = await self._dataset_of(task)
-        notes = await self.store.annotations(task_id)
-        if not notes:
+        await self._dataset_of(task)
+        if not await self.store.annotations(task_id):
             raise LabelingError("Nothing is labelled yet")
-
-        async def work(progress: Progress) -> dict[str, Any]:
-            labels = agreement.labels_by_item((a.item_id, a.user_id, a.label) for a in notes)
-            first: dict[str, str] = {}
-            for a in notes:
-                first.setdefault(a.item_id, a.label)
-            chosen = {i: lab for i, by in labels.items() if (lab := agreement.resolve(by, first[i], rule)) is not None}
-            stored = {r.item_id: r.meta for r in await self.store.items(task_id)}
-            boxes = [
-                {"item_id": a.item_id, "label": a.label, "labeler": a.user_name, **b}
-                for a in notes
-                if a.item_id in chosen
-                for b in a.boxes or []
-            ]
-            provenance = {
-                "task_id": task.id,
-                "note": note,
-                "resolve_disagreements": rule,
-                "source_version": task.dataset_version,
-            }
-            new = await asyncio.to_thread(
-                versions.build_version, self.datasets, meta, chosen, stored, boxes, provenance, progress.update
-            )
-            excluded = len(labels) - len(chosen)
-            return {
-                "summary": f"Saved {len(chosen)} labelled items as {new['name']} {new.get('version')}",
-                "dataset_id": new["id"],
-                "dataset_version": new.get("version") or "",
-                "items": len(chosen),
-                "excluded": excluded,
-            }
-
-        job_id = await self.jobs.start(
-            "labeling_dataset_version", f"Save labels of {task.name}", project_id, user[0], work, pausable=True
-        )
-        return {"job_id": job_id, "execution_id": None}
+        config = LabelingVersionConfig(project_id=project_id, task_id=task_id, task_name=task.name, note=note, rule=rule)
+        started = await self.jobs.start_data_job(config, f"Save labels of {task.name}", project_id, user[0])
+        return {"job_id": str(started["job_id"]), "execution_id": started.get("execution_id")}

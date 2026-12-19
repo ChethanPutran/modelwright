@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -26,9 +27,11 @@ from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_sources import DataSourceService, get_data_source_store, reset_data_source_store
 from backend.core.features.data_sources.connections import check_s3
 from backend.core.features.data_sources.models import StorageConnectionRow
-from backend.core.platform.background_jobs import BackgroundJobs
+from backend.core.features.stages import data_jobs
 from backend.core.platform.config import settings
 from backend.dependencies.data import get_data_source_service
+
+from .data_jobs_harness import Harness, local_orchestrator
 
 URL = "/api/v1/data-sources"
 REF = "eye-research/aptos-2019"
@@ -105,12 +108,6 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
     monkeypatch.setattr(settings, "RUNTIME_PATH", tmp_path)
     datasets = DatasetStore(tmp_path / "uploads", 2**22)
     fake = FakeHub()
-    records: dict[str, dict[str, Any]] = {}
-
-    async def sink(record: dict[str, Any]) -> None:
-        records[record["job_id"]] = record
-
-    jobs = BackgroundJobs(sink)
 
     @asynccontextmanager
     async def http(token: str | None = None) -> AsyncIterator[FakeHub]:
@@ -124,7 +121,8 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
             raise PermissionError("no such secret in this project")
         return secrets[name]
 
-    service = DataSourceService(get_data_source_store(), datasets, jobs, http, read_secret)
+    monkeypatch.setattr(data_jobs, "hub_http", http)
+    monkeypatch.setattr(data_jobs, "read_secret", read_secret)
     app = FastAPI()
 
     @app.middleware("http")
@@ -133,13 +131,14 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
         return await call_next(request)
 
     app.include_router(data_source_routes.router, prefix="/api/v1")
-    app.dependency_overrides[get_data_source_service] = lambda: service
-    with TestClient(app) as client:
+    with TestClient(app) as client, local_orchestrator(client, monkeypatch, datasets) as harness:
+        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret)
+        app.dependency_overrides[get_data_source_service] = lambda: service
         yield {
             "client": client,
             "fake": fake,
-            "jobs": jobs,
-            "records": records,
+            "harness": harness,
+            "records": harness.records,
             "datasets": datasets,
             "tmp": tmp_path,
             "secrets": secrets,
@@ -148,11 +147,9 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
 
 
 def _wait(env: dict[str, Any], job_id: str) -> dict[str, Any]:
-    deadline = time.monotonic() + 30
-    while job_id in env["jobs"].running() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    time.sleep(0.1)
-    return env["records"][job_id]
+    """The import job's record once its run ended (it runs on the orchestrator, ISS-0200)."""
+    harness: Harness = env["harness"]
+    return harness.wait(job_id)
 
 
 def test_providers_say_what_is_built(env: dict[str, Any]) -> None:
@@ -331,13 +328,12 @@ def test_a_stopped_import_is_cancelled_and_leaves_no_staging(env: dict[str, Any]
     env["fake"].download_steps = 10_000
     accepted = env["client"].post(f"{URL}/huggingface/imports", json={"ref": REF, "splits": []})
     job_id = accepted.json()["job_id"]
-    jobs: BackgroundJobs = env["jobs"]
     portal = env["client"].portal
     assert portal is not None
     deadline = time.monotonic() + 10
     while not env["fake"].downloads and time.monotonic() < deadline:
         time.sleep(0.01)
-    portal.call(jobs.control, job_id, "stop", "default")
+    portal.call(env["harness"].orchestrator.control_job, UUID(job_id), "stop")
     record = _wait(env, job_id)
     assert record["status"] == "cancelled"
     assert not any((env["datasets"].root / ".imports").glob("*/*"))

@@ -5,7 +5,7 @@ the owner's review; changes to the contract of a lower layer need the owners of 
 
 | Team | Owns (under `backend/src/backend/core/`) | Public interface | May depend on |
 |---|---|---|---|
-| Platform | `platform/*` (config, database, db, sql_store, storage, background_jobs, exceptions, logging), scripts, CI, docker | settings, DB session, store helpers | nothing internal |
+| Platform | `platform/*` (config, database, db, sql_store, storage, job_progress, exceptions, logging), scripts, CI, docker | settings, DB session, store helpers | nothing internal |
 | Identity and tenancy | `tenancy/*` (identity, projects, project_templates, secrets, audit, preferences), `features/workspace` | `current_project`, `require(action)`, secret resolver | Platform |
 | Data | `engines/data_collection`, `engines/datasets`, `features/data_sources`, `features/data_pipelines`, `features/samples`, `features/labeling` | dataset/artifact records, scraper registry | Platform, Tenancy |
 | ML and training | `engines/ml`, `features/training`, `features/checkpoints`, `features/sweeps`, `features/evaluation`, `features/reports` | `RunHooks`, the modality/task/backend registries, trainer entry points | Platform, Runs contracts |

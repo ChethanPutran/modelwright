@@ -78,7 +78,6 @@ from backend.core.tenancy.identity.store import reset_identity_store
 from backend.core.tenancy.preferences import reset_preference_store
 from backend.core.tenancy.secrets.store import reset_secret_store
 from backend.dependencies.controller import get_orchestrator
-from backend.dependencies.data import shutdown_background_jobs
 from backend.dependencies.ship import build_collector
 from backend.dependencies.studio import get_automation_service
 from backend.dependencies.training import get_sweep_service, shutdown_sweep_service
@@ -114,7 +113,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Answers the join tokens of new worker machines (shared-memory mode only; returns at once otherwise).
     app.state.join_redeemer = asyncio.create_task(run_redeemer(orchestrator))
 
-    # Hub imports whose background job died with the previous process (ISS-0151); their jobs rows are marked
+    # Hub imports whose run died with the previous process (ISS-0151, ISS-0200); their runs and jobs rows are marked
     # interrupted by the run store above.
     try:
         failed_imports = await get_data_source_store().fail_unfinished()
@@ -178,7 +177,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await reset_registration_store()
     await reset_import_store()
     await reset_secret_store()
-    await shutdown_background_jobs()
     await reset_labeling_store()
     await reset_data_source_store()
     await reset_sample_store()

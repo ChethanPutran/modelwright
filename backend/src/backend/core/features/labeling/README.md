@@ -21,6 +21,7 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 - `agreement.py`: Agreement between labelers: Cohen's kappa and the items they disagree on.
 - `export.py`: Annotations of a labeling task in external formats: Label Studio JSON, CSV and COCO.
 - `items.py`: The items of a labeling task, read from a dataset version of ``core/engines/datasets``.
+- `jobs.py`: The work of the labeling data jobs (ISS-0200), run by their orchestrator handlers wherever the step runs (the API process or a shared-memory worker): scoring a task's items with its suggestion model, and writing the labelled items as the next version of the task's dataset. Both read the task from the store when they run and report through a ``JobProgress`` from their worker thread, so pause holds them and stop ends them.
 - `models.py`: Labeling tables (D22 §3.2, Alembic revision 0014) and the errors of the labeling subsystem.
 - `service.py`: The labeling service: tasks on dataset versions, each labeler's queue, annotations, agreement, export, and saving the labels as a new dataset version.
 - `store.py`: Persistence of labeling tasks, items, annotations and skips (tables of revision 0014, in the run-store database).
@@ -30,15 +31,15 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Used by other packages (its public interface)
 
-`LabelingError`, `LabelingForbiddenError`, `LabelingNotFoundError`, `LabelingService`, `get_labeling_store`, `reset_labeling_store`, `service.LabelingService`, `store.get_labeling_store`
+`LabelingError`, `LabelingForbiddenError`, `LabelingNotFoundError`, `LabelingService`, `get_labeling_store`, `jobs`, `reset_labeling_store`, `service.LabelingService`, `store.LabelingStore`, `store.get_labeling_store`
 
 ### Depends on
 
-`engines.datasets`, `engines.ml.runtime`, `pipeline.engine`, `platform.background_jobs`, `platform.config`, `platform.database`
+`engines.datasets`, `engines.ml.runtime`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`
 
 ### Imported by
 
-`api.routes`, `dependencies`, `main`, `seed`
+`api.routes`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -46,6 +47,7 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Tests
 
+- `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_labeling.py`
 
 <!-- module-facts:end -->

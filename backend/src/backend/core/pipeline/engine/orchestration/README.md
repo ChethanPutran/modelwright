@@ -86,6 +86,7 @@ No other backend package.
 ### Tests
 
 - `backend/tests/api/test_compute.py`
+- `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 

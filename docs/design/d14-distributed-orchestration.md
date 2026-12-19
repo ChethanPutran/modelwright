@@ -336,10 +336,17 @@ Distributed data-parallel training and federated learning (FL) are different thi
 | Coordinator (retries, stale workers) | Merged into the scheduler service ([d15](d15-scheduling-and-recovery.md)), which also owns allocations | HA scheduler with leader election (Redis lock or Postgres advisory lock) |
 | `controls` hash `pipeline:controls` | Adds the `run:` scope; gateway pushes to agents | Same |
 
-Background jobs outside the pipeline (Hub import, labeling suggestions, saving labels as a dataset version;
-`core/platform/background_jobs.py`) are asyncio tasks of the API process. Since ISS-0151 the Jobs screen can stop them,
-pause those whose work runs in a worker thread, and a restart marks their rows `interrupted` (and a running Hub import
-`failed`). They are not yet orchestrator job types, so they do not run on shared-memory workers (ISS-0200).
+Data jobs started from the data screens (Hub import, labeling suggestions, saving labels as a dataset version) are
+orchestrator job types since ISS-0200 (`dataset_import`, `labeling_suggestions`, `labeling_dataset_version`; configs in
+`core/engines/datasets/data_job_configs.py`, handlers in `core/features/stages/data_jobs.py`, started by
+`controllers/data_jobs_controller.py` as one-step runs in the request's project). They are internal: not in the stage
+catalog. As steps they show on the Jobs screen, are admitted by the scheduler's memory reservation, run on
+shared-memory workers (each job opens its own data stores, since a worker runs a step in a new event loop), and a
+restart marks their runs and jobs `interrupted` like any step (a running Hub import's `dataset_imports` row becomes
+`failed`). Stop is cooperative (`BaseHandler.cooperative_stop`: the work ends at its next progress report and cleans
+up, and a step that fails after a stop request is recorded as stopped); the labeling jobs pause in their worker
+thread (`core/platform/job_progress.py`); a Hub import refuses pause (`BaseHandler.can_pause = False`, 400) because a
+held download would time out. They are not resumed after a restart: the user starts them again.
 
 The pipeline executor's `set_node_dispatcher` hook is where the new scheduler plugs in. A training node in a pipeline produces a **Run** submitted to the scheduler, and the pipeline node waits on that run's terminal state. This keeps the pipeline engine as the workflow layer. It no longer runs training in its own thread.
 

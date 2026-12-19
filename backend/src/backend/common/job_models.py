@@ -6,6 +6,11 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
+from backend.core.engines.datasets.data_job_configs import (
+    HubImportConfig,
+    LabelingSuggestionsConfig,
+    LabelingVersionConfig,
+)
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
@@ -197,6 +202,38 @@ class DataPipelineJob(BaseJob):
     max_retries: int = Field(0)  # a build is not retried: a failure is in the data or the graph
 
 
+class DatasetImportJob(BaseJob):
+    """A Hub import (core/features/data_sources), started from the Data sources screen (ISS-0200)."""
+
+    job_type: JobType = JobType.DATASET_IMPORT
+    config: HubImportConfig = Field(default_factory=HubImportConfig)
+    max_retries: int = Field(0)  # the user starts it again; a retry would download everything again
+
+
+class LabelingSuggestionsJob(BaseJob):
+    """Scoring a labeling task's items with its suggestion model (core/features/labeling, ISS-0200)."""
+
+    job_type: JobType = JobType.LABELING_SUGGESTIONS
+    config: LabelingSuggestionsConfig = Field(default_factory=LabelingSuggestionsConfig)
+    max_retries: int = Field(0)
+
+
+class LabelingVersionJob(BaseJob):
+    """Saving a labeling task's labels as a new dataset version (core/features/labeling, ISS-0200)."""
+
+    job_type: JobType = JobType.LABELING_DATASET_VERSION
+    config: LabelingVersionConfig = Field(default_factory=LabelingVersionConfig)
+    max_retries: int = Field(0)
+
+
+# Data job config -> its job class (the data jobs controller picks the job from the config it is given).
+DATA_JOB_CLASSES: dict[type[BaseModel], type[BaseJob]] = {
+    HubImportConfig: DatasetImportJob,
+    LabelingSuggestionsConfig: LabelingSuggestionsJob,
+    LabelingVersionConfig: LabelingVersionJob,
+}
+
+
 # ---------------------------------------------------------------------------
 # Priority mapping
 # ---------------------------------------------------------------------------
@@ -215,6 +252,9 @@ PRIORITY_MAP = {
     JobType.BATCH_INFERENCE: JobPriority.NORMAL,
     JobType.MODEL_GRAPH: JobPriority.HIGH,
     JobType.DATA_PIPELINE: JobPriority.HIGH,
+    JobType.DATASET_IMPORT: JobPriority.NORMAL,
+    JobType.LABELING_SUGGESTIONS: JobPriority.NORMAL,
+    JobType.LABELING_DATASET_VERSION: JobPriority.HIGH,
 }
 
 
@@ -236,6 +276,9 @@ _RESOURCE_MAP: dict[JobType, dict[str, Any]] = {
     JobType.BATCH_INFERENCE: {"cpu": 4, "memory": "8GB"},
     JobType.MODEL_GRAPH: {"cpu": 1, "memory": "1GB"},
     JobType.DATA_PIPELINE: {"cpu": 2, "memory": "2GB"},
+    JobType.DATASET_IMPORT: {"cpu": 1, "memory": "1GB"},
+    JobType.LABELING_SUGGESTIONS: {"cpu": 2, "memory": "2GB"},
+    JobType.LABELING_DATASET_VERSION: {"cpu": 1, "memory": "1GB"},
 }
 
 
@@ -425,6 +468,14 @@ class JobFactory:
             priority=PRIORITY_MAP.get(JobType.DATA_PIPELINE, JobPriority.NORMAL),
             **kwargs,
         )
+
+    @staticmethod
+    def create_data_job(config: BaseModel, **kwargs: Any) -> BaseJob:
+        """The job of a data job config (``DATA_JOB_CLASSES``); KeyError for another config."""
+        job_cls = DATA_JOB_CLASSES[type(config)]
+        job_type = job_cls.model_fields["job_type"].default
+        priority = PRIORITY_MAP.get(job_type, JobPriority.NORMAL)
+        return job_cls.model_validate({"config": config, "priority": priority, **kwargs})
 
     @staticmethod
     def create_pipeline_job(

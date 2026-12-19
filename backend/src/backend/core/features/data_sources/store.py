@@ -25,11 +25,13 @@ def aware(value: datetime) -> datetime:
 class DataSourceStore:
     """Async store of ``storage_connections`` and ``dataset_imports``; the schema is migrated on first use."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, migrate: bool = True) -> None:
+        """``migrate=False``: the schema is known to be current (a data job's own store, ISS-0200), so it is not
+        checked again (Alembic is not safe to run twice at once in one process)."""
         self.url = url
         self._engine: AsyncEngine = create_async_engine(url, future=True)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
-        self._ready = False
+        self._ready = not migrate
         self._lock = asyncio.Lock()
 
     async def ready(self) -> None:
