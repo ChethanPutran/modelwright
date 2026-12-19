@@ -5,7 +5,8 @@
 Source text of files copied into the image by `deploy.build_context`; this module is never imported by the server.
 """
 
-# Server for a Model Studio graph model; graph_runtime.py is copied next to it (same preprocessing as evaluation).
+# Server for a Model Studio graph model; graph_runtime.py (same preprocessing as evaluation) and input_stats.py (the
+# training input reference's bins and features) are copied next to it.
 GRAPH_SERVER_PY = r"""
 import base64, binascii, io, os, time
 from pathlib import Path
@@ -17,6 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 import graph_runtime
+import input_stats
 import server_metrics
 
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/app/model"))
@@ -29,6 +31,10 @@ TRAINED = graph_runtime.training_metrics(MODEL_DIR)
 STARTED = time.time()
 app = FastAPI(title="Modelwright graph model server")
 server_metrics.install(app)  # request counters, GET /metrics and the rollout traffic split
+# Input statistics against the training reference (input_reference.json), for drift; none for older models.
+INPUTS = input_stats.Recorder.load(MODEL_DIR)
+if INPUTS is not None:
+    server_metrics.METRICS.add_section(INPUTS.snapshot)
 
 # Optional API key (ISS-0024): set API_KEY in the container to require it on every route but /health.
 _API_KEY = os.environ.get("API_KEY", "")
@@ -81,11 +87,17 @@ def predict(req: PredictRequest):
             if not req.images or len(req.images) > MAX_IMAGES:
                 raise HTTPException(400, f"Send 1 to {MAX_IMAGES} base64 images in 'images'")
             images = [Image.open(io.BytesIO(base64.b64decode(b, validate=True))) for b in req.images]
-            preds = gm.predict_images(images, req.top_k)
+            x = gm.image_array(images)
+            preds = gm.predictions(gm.forward(x), req.top_k)
+            if INPUTS is not None:
+                INPUTS.observe(input_stats.image_features(x, [img.size for img in images]), input_stats.image_vectors(x))
         else:
             if not req.inputs or len(req.inputs) > MAX_ROWS:
                 raise HTTPException(400, f"Send 1 to {MAX_ROWS} rows in 'inputs'")
-            preds = gm.predict_rows(req.inputs, req.top_k)
+            x = gm.tabular_array(req.inputs)
+            preds = gm.predictions(gm.forward(x), req.top_k)
+            if INPUTS is not None:
+                INPUTS.observe(input_stats.tabular_features(x, gm.spec.get("features") or []), x)
     except (graph_runtime.GraphInputError, binascii.Error, UnidentifiedImageError) as exc:
         raise HTTPException(400, str(exc)) from exc
     server_metrics.METRICS.count_classes([p["label"] for p in preds if isinstance(p, dict) and "label" in p])
@@ -97,7 +109,7 @@ ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN pip install torch=={torch} --index-url https://download.pytorch.org/whl/cpu \\
  && pip install numpy safetensors pillow fastapi==0.* "uvicorn[standard]"==0.*{extra_packages}
 WORKDIR /app
-COPY graph_runtime.py server.py server_metrics.py /app/
+COPY graph_runtime.py input_stats.py server.py server_metrics.py /app/
 COPY model /app/model
 RUN useradd --create-home --uid 10001 model
 USER model

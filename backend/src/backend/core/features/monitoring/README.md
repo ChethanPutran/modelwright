@@ -4,7 +4,8 @@ Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model 
 
 - ``scrape``: read a model server's ``/metrics`` and turn cumulative counters into increments;
 - ``collector``: the per-minute background task filing increments into ``deployment_metric_buckets``;
-- ``drift``: PSI of predicted-class shares against the newest evaluation report;
+- ``drift``: PSI of predicted-class shares against the newest evaluation report; input drift (PSI per feature,
+  MMD of input vectors) against the model's training ``input_reference.json`` (ISS-0167);
 - ``alerts``: alert rules (with defaults) and the evaluator that opens and resolves alerts;
 - ``service``: the Monitoring screen's views; ``store``: the tables (revision 0016).
 
@@ -21,7 +22,7 @@ Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model 
 - `__init__.py`: Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model servers, prediction drift and alerts.
 - `alerts.py`: Alert rules of a deployment and the evaluator that opens and resolves alerts from the metric buckets.
 - `collector.py`: The metrics collector: every minute, scrape each running model container and file the increments.
-- `drift.py`: Prediction drift: the population stability index (PSI) of the predicted-class shares against a reference.
+- `drift.py`: Drift of a deployment: prediction drift and input drift, each against a reference.
 - `histogram.py`: Latency histograms with the model server's fixed bounds, percentiles from them, and the population stability index.
 - `scrape.py`: Reading a model server's ``GET /metrics`` and turning its cumulative counters into increments.
 - `service.py`: The Monitoring screen's data, computed per request from the buckets, drift scores and alerts (d21 Monitoring).
@@ -33,7 +34,7 @@ Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model 
 
 ### Depends on
 
-`engines.ml.serving`, `features.deployment`, `features.evaluation`, `features.registry`, `platform.database`
+`engines.ml.runtime`, `engines.ml.serving`, `features.deployment`, `features.evaluation`, `features.registry`, `platform.database`
 
 ### Imported by
 
@@ -46,6 +47,8 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_monitoring.py`
+- `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
+- `backend/tests/pipeline_engine/test_model_server_reach.py`
 
 <!-- module-facts:end -->

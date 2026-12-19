@@ -126,9 +126,10 @@ class FakeMetrics:
         for label, n in (classes or {}).items():
             doc["class_counts"][label] = doc["class_counts"].get(label, 0) + n
 
-    def fetch(self, url: str, api_key: str) -> dict[str, Any]:
+    def fetch(self, container: dict[str, Any], api_key: str) -> dict[str, Any]:
         from backend.core.features.monitoring.scrape import ScrapeError
 
+        url = container.get("endpoint")
         if url not in self.docs:
             raise ScrapeError("down")
         return copy.deepcopy(self.docs[url])
@@ -304,6 +305,46 @@ def test_alert_rules_default_replace_and_restore(env: dict[str, Any]) -> None:
     assert client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=negative).status_code == 400
     assert client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=[]).json()[0]["rule_id"]  # defaults again
     assert client.get(f"{DEPLOYMENTS}/{DEPLOY_ID}/alert-rules", headers=OTHER_HEADERS).status_code == 404
+
+
+def test_collector_measures_input_drift_from_the_replicas_input_statistics(env: dict[str, Any]) -> None:
+    import json
+
+    from backend.core.features.monitoring import drift
+
+    client, portal, metrics = env["client"], env["portal"], env["metrics"]
+    reference = json.loads((env["trained"]["model"] / "input_reference.json").read_text())
+    collector = env["collector"]()
+    now = datetime.now(UTC)
+    for url in ("http://localhost:49000", "http://localhost:49001"):
+        metrics.add(url, 60, classes={"red": 60})
+        # Every image far brighter than in training: all in the last brightness bin; vectors unlike the reference.
+        metrics.docs[url]["input_hist"] = {
+            name: [0] * len(edges) + [60] for name, edges in reference["bins"].items()
+        }
+        metrics.docs[url]["input_sample"] = [[1.0] * len(reference["sample"][0])] * 40
+    portal.call(collector.collect_once, now)
+
+    detail = client.get(f"{DEPLOYMENTS}/latest/metrics", params={"window": "1h"}).json()
+    rows = {row["input"]: row for row in detail["drift"]}
+    assert rows["brightness"]["measure"] == "psi" and rows["brightness"]["status"] == "critical"
+    # The MMD needs drift.MIN_MMD_SAMPLE reference vectors; this model was trained on 7 images (test_input_drift.py).
+    assert len(reference["sample"]) < drift.MIN_MMD_SAMPLE and drift.MMD_INPUT not in rows
+    tiles = {t["key"]: t for t in detail["tiles"]}
+    assert tiles["inputs_drifting"]["value"] >= 2 and tiles["inputs_drifting"]["status"] == "critical"
+
+
+def test_a_drift_mmd_rule_needs_the_models_input_reference(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.features.monitoring import drift
+
+    client = env["client"]
+    mmd = [{"metric": "drift_mmd", "threshold": 0.05, "for_minutes": 30, "severity": "warning", "enabled": True}]
+    # The image model was trained with an input reference (input_reference.json): the rule is kept (ISS-0167).
+    saved = client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=mmd)
+    assert saved.status_code == 200 and saved.json()[0]["metric"] == "drift_mmd"
+    monkeypatch.setattr(drift, "input_reference", lambda model_uri: None)  # a language model, or an older model
+    refused = client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=mmd)
+    assert refused.status_code == 400 and "input reference" in refused.json()["detail"]
 
 
 # ------------------------------------------------------------------------------------------------------ rollouts

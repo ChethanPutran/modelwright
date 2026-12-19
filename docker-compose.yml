@@ -14,7 +14,8 @@
 #
 # The runner is not published to the host. The model servers it starts join the `models` network (named by
 # DEPLOY_NETWORK), which only the runner shares, so it health-checks them by container name and they cannot reach Redis,
-# the API or the object store. Their ports are published on 127.0.0.1 as before (ISS-0049).
+# the API or the object store. Their ports are published on 127.0.0.1 as before (ISS-0049). The API's own calls to
+# them (metrics, rollout traffic split, health, Try it) go through the runner as well (ISS-0165).
 #
 # Step outputs are also stored in the object-store service (SeaweedFS's S3 API; MinIO and AWS S3 work the same way),
 # so workers that do not share ./var can fetch their inputs (d16). It needs S3 keys you choose:

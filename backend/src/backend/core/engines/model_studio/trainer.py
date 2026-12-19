@@ -34,7 +34,7 @@ import numpy as np
 
 from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices
 from backend.core.engines.ml.modalities.image import loader_transform
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
@@ -74,6 +74,7 @@ class GraphTrainingParams:
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
+MAX_SIZE_FILES = 2000  # image files whose sizes go into the input reference (headers only)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -458,6 +459,7 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     (out_dir / "spec.json").write_text(json.dumps(asdict(spec), indent=2))
     if objective is not None:
         (out_dir / "objective.py").write_text(objective.source)
+    input_stats.write_reference(out_dir, _input_reference(spec, x[train_idx], data_path, params.seed))
     metrics = {f"val_{k}": v for k, v in final.items()} if n_val else {"train_loss": final["loss"]}
     metrics["train_loss"] = history[-1]["train_loss"] if history else math.nan
     result = {
@@ -492,6 +494,20 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
     hooks.report(100, "Training finished" + (" (stopped)" if stopped else ""), result["metrics"])
     return result
+
+
+def _input_reference(spec: DataSpec, x_train: np.ndarray, data_path: Path, seed: int) -> dict[str, Any]:
+    """The training inputs' reference for drift (``input_stats``): what the deployed server's inputs are compared with."""
+    if spec.kind == "image_folder":
+        from backend.core.engines.ml.modalities.image.data import image_files
+
+        files = [f for f, _ in image_files(data_path)]
+        picked = np.random.RandomState(seed).permutation(len(files))[:MAX_SIZE_FILES]
+        sizes = input_stats.image_sizes([files[i] for i in picked])
+        features = input_stats.image_features(x_train, sizes)
+        return input_stats.build_reference(spec.kind, features, input_stats.image_vectors(x_train), seed)
+    features = input_stats.tabular_features(x_train, spec.features)
+    return input_stats.build_reference(spec.kind, features, x_train, seed)
 
 
 def _epoch_message(record: dict[str, Any]) -> str:

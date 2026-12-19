@@ -23,6 +23,12 @@ This module packages trained or optimized models for serving and tracks deployme
 
 Add a new serving backend by implementing the base deployer, registering it in `factory.py`, and adding any framework-specific config fields to `DeploymentConfig.additional_params`.
 
+## Reaching model servers
+
+`model_http.py`: every platform call to a model server (metrics, traffic split, health, Try it) goes through
+`Deployer.call_model`, directly or via the deploy runner (`runner.py` `POST /deployments/{id}/call`, the only way in
+Compose). `kubernetes.py` lists a deployment's pods and runs rollout candidates on a cluster (ISS-0165).
+
 ## Operational Notes
 
 Deployment code should validate that model artifacts exist before packaging. Local/demo deployers may create placeholders, but production deployers should return actionable errors for missing artifacts or unsupported frameworks.
@@ -42,11 +48,12 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `deployer.py`: Who touches Docker for deployments: this process, or the deploy runner (ISS-0028).
 - `deployments.py`: Deployments as the Deployments screen sees them: deployment steps of the project joined with their containers.
 - `kubernetes.py`: Kubernetes deployment target: the model server image plus a Deployment, a Service and (optionally) a Secret.
+- `model_http.py`: HTTP calls from the platform to one model server container or Kubernetes pod (ISS-0165).
 - `runner.py`: Deploy runner: the only process that talks to Docker (ISS-0028, d17).
 
 ### Used by other packages (its public interface)
 
-`deployer.get_deployer`, `deployments.API_KEY_SUFFIX`, `deployments.CANDIDATE_ROLE`, `deployments.DeploymentNotFoundError`, `deployments.DeploymentRequestError`, `deployments.Deployments`, `deployments.ROUTING_TOKEN_SUFFIX`, `deployments.api_key_for`, `deployments.container_url`, `deployments.secret_file`
+`deployer.get_deployer`, `deployments.API_KEY_SUFFIX`, `deployments.CANDIDATE_ROLE`, `deployments.DeploymentNotFoundError`, `deployments.DeploymentRequestError`, `deployments.Deployments`, `deployments.ROUTING_TOKEN_SUFFIX`, `deployments.api_key_for`, `deployments.is_applied`, `deployments.is_kubernetes`, `deployments.new_secret_file`, `deployments.secret_file`, `kubernetes.candidate_service_url`, `model_http.ModelServerUnreachableError`
 
 ### Depends on
 
@@ -68,6 +75,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
+- `backend/tests/pipeline_engine/test_model_server_reach.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
 
 <!-- module-facts:end -->

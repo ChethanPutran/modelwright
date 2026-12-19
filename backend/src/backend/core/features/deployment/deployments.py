@@ -10,12 +10,10 @@ given (``core/features/monitoring``, ``core/features/rollouts``; they depend on 
 from __future__ import annotations
 
 import asyncio
-import http.client
 import json
 import logging
+import secrets
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,9 +21,10 @@ from typing import Any
 
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, EndpointStatus
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
-from backend.core.engines.ml.serving.deploy import CONTAINER_PORT, DeploymentError, usage
+from backend.core.engines.ml.serving.deploy import DeploymentError, usage
 from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
 from backend.core.features.deployment.deployer import get_deployer
+from backend.core.features.deployment.model_http import ModelAnswer, ModelServerUnreachableError, request_url
 from backend.core.features.registry.model_files import DEPLOYMENT_STEP, describe_model, model_uri_of
 from backend.core.features.registry.store import RegistryStore
 from backend.core.pipeline.engine.run_store import RunStore
@@ -34,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 LATEST = "latest"
 HEALTH_PATH = "/health"
+HTTP_OK = 200
 HEALTH_TIMEOUT_SECONDS = 3.0
 PREDICT_TIMEOUT_SECONDS = 60.0
 MAX_TRY_BODY_BYTES = 16 * 1024 * 1024
@@ -78,6 +78,16 @@ def _target(step: dict[str, Any]) -> str:
     if value == "kubernetes" or is_cloud_target(value):
         return value
     return "docker"
+
+
+def is_kubernetes(step: dict[str, Any]) -> bool:
+    """Whether the deployment step targets Kubernetes (otherwise Docker)."""
+    return _target(step) == "kubernetes"
+
+
+def is_applied(step: dict[str, Any]) -> bool:
+    """Whether a completed Kubernetes deployment step applied its manifests (rather than only writing them)."""
+    return step.get("status") == "completed" and "applied to" in str(step.get("summary") or "")
 
 
 def _parse(value: Any) -> datetime | None:
@@ -258,31 +268,76 @@ class Deployments:
         newer = [v["version"] for v in model["versions"] if v["version"] > version and v["stage"] != "archived"]
         return max(newer) if newer else None
 
-    def _base_url(self, step: dict[str, Any], containers: dict[str, list[dict[str, Any]]] | None) -> str | None:
-        """Where this process reaches the first replica: the published port, or the container by name on
-        ``DEPLOY_NETWORK`` when the deployer runs in a container (as ``deploy_model`` probes it)."""
-        from backend.core.platform.config import settings
+    async def kubernetes_pods(self, step: dict[str, Any]) -> list[dict[str, Any]] | None:
+        """The pods of an applied Kubernetes deployment (``kubernetes.list_pods``); None when they cannot be listed."""
+        settings = step.get("settings") or {}
+        try:
+            return await asyncio.to_thread(
+                get_deployer().kubernetes_pods,
+                str(step["job_id"]),
+                str(settings.get("k8s_namespace") or "default"),
+                str(settings.get("kube_context") or ""),
+            )
+        except DeploymentError as exc:
+            logger.warning("Could not list the pods of deployment %s: %s", step.get("job_id"), exc)
+            return None
 
+    async def replicas(
+        self, step: dict[str, Any], containers: dict[str, list[dict[str, Any]]] | None = None
+    ) -> list[dict[str, Any]] | None:
+        """The running replicas (not rollout candidates) of a deployment: its Docker containers or Kubernetes pods.
+
+        ``containers`` is a listing already made (Docker); None when they cannot be listed."""
+        if _target(step) == "kubernetes":
+            mine = await self.kubernetes_pods(step)
+        else:
+            listed = containers if containers is not None else await self._containers()
+            mine = listed.get(str(step["job_id"]), []) if listed is not None else None
+        if mine is None:
+            return None
+        return [c for c in mine if c.get("status") == "running" and c.get("role") != CANDIDATE_ROLE]
+
+    async def _call_first_replica(
+        self,
+        step: dict[str, Any],
+        containers: dict[str, list[dict[str, Any]]] | None,
+        method: str,
+        path: str,
+        body: bytes | None,
+        headers: dict[str, str],
+        timeout: float,
+    ) -> ModelAnswer:
+        """Call the first running Docker replica through the deployer (directly or via the deploy runner); without
+        one, the step's endpoint directly (a Kubernetes Service, or Docker that cannot be listed)."""
+        mine = await self.replicas(step, containers) if _target(step) == "docker" and containers is not None else None
+        if mine:
+            return await asyncio.to_thread(get_deployer().call_model, mine[0], method, path, body, headers, timeout)
         endpoint = (step.get("outputs") or {}).get("endpoint")
-        if settings.DEPLOY_NETWORK and containers is not None:
-            mine = [
-                c
-                for c in containers.get(str(step["job_id"]), [])
-                if c.get("status") == "running" and c.get("role") != CANDIDATE_ROLE
-            ]
-            if mine:
-                return f"http://{mine[0]['container']}:{CONTAINER_PORT}"
-        return str(endpoint) if endpoint else None
+        if not endpoint:
+            raise ModelServerUnreachableError("The deployment has no endpoint to call")
+        return await asyncio.to_thread(request_url, str(endpoint), method, path, body, headers, timeout)
 
     async def _health(
         self, step: dict[str, Any], containers: dict[str, list[dict[str, Any]]] | None, summary: dict[str, Any]
     ) -> dict[str, Any] | None:
         if summary["target"] != "docker" or summary["status"] in ("stopped", "failed", "unknown"):
             return None
-        base = self._base_url(step, containers)
-        if base is None:
-            return None
-        return await asyncio.to_thread(_probe, base)
+        if not (step.get("outputs") or {}).get("endpoint") and not await self.replicas(step, containers):
+            return None  # nothing to probe: the health stays unknown
+        checked = datetime.now(UTC)
+        try:
+            answer = await self._call_first_replica(step, containers, "GET", HEALTH_PATH, None, {}, HEALTH_TIMEOUT_SECONDS)
+            ok, elapsed = answer.status_code == HTTP_OK, answer.elapsed_ms
+        except ModelServerUnreachableError as exc:
+            logger.info("Health check of deployment %s failed: %s", step.get("job_id"), exc)
+            ok, elapsed = False, round((datetime.now(UTC) - checked).total_seconds() * 1000, 1)
+        return {
+            "status": "ok" if ok else "failing",
+            "checked_at": checked,
+            "age_ms": 0,
+            "response_ms": elapsed,
+            "path": HEALTH_PATH,
+        }
 
     async def _cloud_health(
         self, project_id: str, step: dict[str, Any], summary: dict[str, Any]
@@ -349,8 +404,7 @@ class Deployments:
             _LAST_TRY[str(step["job_id"])] = answer
             return answer
         containers = await self._containers()
-        base = self._base_url(step, containers)
-        if base is None or step.get("status") != "completed":
+        if step.get("status") != "completed":
             raise DeploymentRequestError("The deployment has no endpoint to call")
         facts = await asyncio.to_thread(describe_model, model_uri_of(step))
         path = route or ("/predict" if facts.get("kind") == "graph" else "/generate")
@@ -360,9 +414,49 @@ class Deployments:
         if len(payload) > MAX_TRY_BODY_BYTES:
             raise DeploymentRequestError(f"The request body is over {MAX_TRY_BODY_BYTES // 2**20} MB")
         key = _api_key(str(step["job_id"])) if (step.get("settings") or {}).get("require_api_key") else ""
-        answer = await asyncio.to_thread(_send, base + path, None if path in GET_ROUTES else payload, key)
+        headers = {"Content-Type": "application/json", **({"X-API-Key": key} if key else {})}
+        get = path in GET_ROUTES
+        try:
+            reply = await self._call_first_replica(
+                step, containers, "GET" if get else "POST", path, None if get else payload, headers,
+                PREDICT_TIMEOUT_SECONDS,
+            )
+        except ModelServerUnreachableError as exc:
+            raise DeploymentRequestError(f"The model server did not answer: {exc}") from exc
+        answer = _try_answer(reply)
         _LAST_TRY[str(step["job_id"])] = answer
         return answer
+
+    async def reissue_routing_token(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        """Upgrade an older Docker deployment for rollouts in place (ISS-0165): write a new routing token, rebuild its
+        image with the current model server and recreate its replicas on the same ports with the token. Also rotates
+        the token of a newer deployment. Returns the summary afterwards."""
+        from backend.core.platform.config import settings
+
+        step = await self._step(project_id, deployment_id)
+        if _target(step) != "docker" or step.get("status") != "completed":
+            raise DeploymentRequestError(
+                "Only a running Docker deployment can be upgraded in place; run a Kubernetes deployment's step again"
+            )
+        model_uri = model_uri_of(step)
+        if not model_uri:
+            raise DeploymentRequestError("The deployment step does not name its model; deploy it again")
+        dep_id = str(step["job_id"])
+        context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+        api_key = api_key_for(step)
+        token, _ = new_secret_file(context_root, dep_id, ROUTING_TOKEN_SUFFIX)
+        result = await asyncio.to_thread(
+            get_deployer().upgrade,
+            model_uri,
+            dep_id,
+            context_root,
+            lambda p, m: logger.info("Upgrading deployment %s: %s", dep_id, m),
+            lambda: False,
+            routing_token=token,
+            api_key=api_key,
+        )
+        logger.info("Upgraded deployment %s for rollouts: %s", dep_id, result.get("upgraded_containers"))
+        return await self._summary(project_id, step, await self._containers())
 
 
 def secret_file(deployment_id: str, suffix: str) -> str | None:
@@ -391,51 +485,26 @@ def api_key_for(step: dict[str, Any]) -> str:
     return _api_key(str(step["job_id"]))
 
 
-def container_url(container: dict[str, Any]) -> str | None:
-    """Where this process reaches one model container: by name on ``DEPLOY_NETWORK``, else its published endpoint."""
-    from backend.core.platform.config import settings
+def new_secret_file(context_root: Path, deployment_id: str, suffix: str) -> tuple[str, Path]:
+    """A random token written to ``<deployment id>.<suffix>``, readable only by the owner (never into run logs)."""
+    context_root.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_urlsafe(32)
+    path = context_root / f"{deployment_id}.{suffix}"
+    path.touch(mode=0o600)
+    path.chmod(0o600)
+    path.write_text(key + "\n", encoding="utf-8")
+    return key, path
 
-    if settings.DEPLOY_NETWORK:
-        return f"http://{container['container']}:{CONTAINER_PORT}"
-    endpoint = container.get("endpoint")
-    return str(endpoint) if endpoint else None
 
-
-def _probe(base: str) -> dict[str, Any]:
-    started = time.perf_counter()
-    checked = datetime.now(UTC)
+def _try_answer(reply: ModelAnswer) -> dict[str, Any]:
+    """'Try it' shows the server's answer, error statuses included."""
+    text = reply.body.decode(errors="replace")
     try:
-        with urllib.request.urlopen(base + HEALTH_PATH, timeout=HEALTH_TIMEOUT_SECONDS) as response:
-            ok = response.status == http.client.OK
-    except (OSError, http.client.HTTPException) as exc:  # URLError is an OSError
-        logger.info("Health check of %s failed: %s", base, exc)
-        ok = False
-    return {
-        "status": "ok" if ok else "failing",
-        "checked_at": checked,
-        "age_ms": 0,
-        "response_ms": round((time.perf_counter() - started) * 1000, 1),
-        "path": HEALTH_PATH,
-    }
-
-
-def _send(url: str, payload: bytes | None, api_key: str) -> dict[str, Any]:
-    headers = {"Content-Type": "application/json", **({"X-API-Key": api_key} if api_key else {})}
-    request = urllib.request.Request(
-        url, data=payload, method="POST" if payload is not None else "GET", headers=headers
-    )
-    started = time.perf_counter()
-    try:
-        with urllib.request.urlopen(request, timeout=PREDICT_TIMEOUT_SECONDS) as response:
-            status, raw = response.status, response.read()
-    except urllib.error.HTTPError as exc:  # the server answered with an error: show it as the response
-        status, raw = exc.code, exc.read()
-    except (OSError, http.client.HTTPException) as exc:
-        raise DeploymentRequestError(f"The model server did not answer: {exc}") from exc
-    elapsed = round((time.perf_counter() - started) * 1000, 1)
-    text = raw.decode(errors="replace")
-    try:
-        body: dict[str, Any] | str = json.loads(text)
+        body: Any = json.loads(text)
     except ValueError:
         body = text
-    return {"status_code": status, "elapsed_ms": elapsed, "body": body if isinstance(body, (dict, str)) else text}
+    return {
+        "status_code": reply.status_code,
+        "elapsed_ms": reply.elapsed_ms,
+        "body": body if isinstance(body, (dict, str)) else text,
+    }

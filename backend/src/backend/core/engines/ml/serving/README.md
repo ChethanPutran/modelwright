@@ -24,7 +24,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Used by other packages (its public interface)
 
-`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.PLANNED_TARGETS`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.undeploy`, `deploy.usage`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`
+`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.PLANNED_TARGETS`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`
 
 ### Depends on
 
@@ -48,5 +48,6 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/pipeline_engine/test_model_server_reach.py`
 
 <!-- module-facts:end -->

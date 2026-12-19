@@ -167,6 +167,8 @@ def _runs(paths: dict[str, Path]) -> list[dict[str, Any]]:
 class _FakeDeployer:
     def __init__(self) -> None:
         self.restarted: list[str] = []
+        self.upgraded: list[dict[str, Any]] = []
+        self.calls: list[tuple[str, str, str]] = []
 
     def list_deployments(self) -> list[dict[str, Any]]:
         return [
@@ -177,6 +179,27 @@ class _FakeDeployer:
     def restart(self, deployment_id: str) -> dict[str, Any]:
         self.restarted.append(deployment_id)
         return {"deployment_id": deployment_id, "restarted_containers": ["c0", "c1"]}
+
+    def call_model(
+        self,
+        container: dict[str, Any],
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = 10.0,
+    ) -> Any:
+        """Every call answers ok; the calls are recorded (the replica called, method, path)."""
+        from backend.core.features.deployment.model_http import ModelAnswer
+
+        self.calls.append((str(container.get("container")), method, path))
+        return ModelAnswer(200, b'{"status": "ok"}', "application/json", 1.0)
+
+    def upgrade(
+        self, model_path: str, deployment_id: str, context_root: Path, report: Any, should_stop: Any, **options: Any
+    ) -> dict[str, Any]:
+        self.upgraded.append({"model_path": model_path, "deployment_id": deployment_id, **options})
+        return {"deployment_id": deployment_id, "upgraded_containers": ["c0"]}
 
 
 FAKE_DEPLOYER = _FakeDeployer()
@@ -195,18 +218,9 @@ def client(trained: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(settings, "DATA_STORAGE_PATH", root / "var" / "data")
     fake = FAKE_DEPLOYER
     fake.restarted.clear()
+    fake.upgraded.clear()
+    fake.calls.clear()
     monkeypatch.setattr(deployments, "get_deployer", lambda: fake)
-    monkeypatch.setattr(
-        deployments,
-        "_probe",
-        lambda base: {
-            "status": "ok",
-            "checked_at": "2026-12-19T00:00:00Z",
-            "age_ms": 0,
-            "response_ms": 1.0,
-            "path": "/health",
-        },
-    )
     url = f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}"
     stores: dict[str, Any] = {}
 
@@ -363,6 +377,28 @@ def test_deployments_join_steps_with_containers(client: TestClient, trained: dic
     assert restarted.status_code == 202 and FAKE_DEPLOYER.restarted == [DEPLOY_ID]
     bad_route = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/predict", json={"route": "/admin", "body": {}})
     assert bad_route.status_code == 400
+    # 'Try it' and the health probe go to the running replica through the deployer (the runner in Compose: ISS-0165).
+    tried = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/predict", json={"route": "/info", "body": {}})
+    assert tried.status_code == 200 and tried.json()["body"] == {"status": "ok"}
+    assert ("c0", "GET", "/health") in FAKE_DEPLOYER.calls and ("c0", "GET", "/info") in FAKE_DEPLOYER.calls
+
+
+def test_an_older_deployment_is_upgraded_in_place_with_a_new_routing_token(client: TestClient) -> None:
+    from backend.core.features.deployment.deployments import ROUTING_TOKEN_SUFFIX, secret_file
+
+    assert secret_file(DEPLOY_ID, ROUTING_TOKEN_SUFFIX) is None  # deployed before rollouts existed
+    upgraded = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/routing-token")
+    assert upgraded.status_code == 200 and upgraded.json()["deployment_id"] == DEPLOY_ID
+    token = secret_file(DEPLOY_ID, ROUTING_TOKEN_SUFFIX)
+    (sent,) = FAKE_DEPLOYER.upgraded
+    assert token and sent["routing_token"] == token and sent["api_key"] == "" and sent["deployment_id"] == DEPLOY_ID
+    again = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/routing-token")
+    assert again.status_code == 200 and secret_file(DEPLOY_ID, ROUTING_TOKEN_SUFFIX) != token  # rotated
+    other = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/routing-token", headers=OTHER_HEADERS)
+    assert other.status_code == 404
+    from backend.core.platform.config import settings
+
+    (Path(settings.DATA_STORAGE_PATH).resolve() / "deployments" / f"{DEPLOY_ID}.{ROUTING_TOKEN_SUFFIX}").unlink()
     assert client.get("/api/v1/deployment/deployments", headers=OTHER_HEADERS).json() == []
     assert client.get(f"/api/v1/deployment/deployments/{DEPLOY_ID}", headers=OTHER_HEADERS).status_code == 404
 

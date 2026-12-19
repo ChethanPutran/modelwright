@@ -1,7 +1,6 @@
 """Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint."""
 
 import logging
-import secrets
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +11,7 @@ from backend.core.engines.ml.serving.cloud.base import deploy_to_cloud
 from backend.core.engines.ml.serving.cloud.registry import get_target, is_cloud_target
 from backend.core.engines.ml.serving.config import PLANNED_TARGETS
 from backend.core.features.deployment.deployer import get_deployer
-from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX
+from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX, new_secret_file
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
@@ -48,7 +47,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
             context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
             api_key, key_file = (_new_api_key(context_root, deployment_id) if c.require_api_key else ("", None))
             # Lets the platform set the rollout traffic split on the replicas (core/features/rollouts, serving_metrics.py).
-            routing_token = _new_secret_file(context_root, deployment_id, ROUTING_TOKEN_SUFFIX)[0]
+            routing_token = new_secret_file(context_root, deployment_id, ROUTING_TOKEN_SUFFIX)[0]
             result: dict[str, Any] = await self._run_with_progress(
                 job, lambda report: deployer.deploy(
                     c.model_path, deployment_id, context_root,
@@ -82,13 +81,15 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
         deployment_id = str(job.job_id)
         context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
         api_key, key_file = _new_api_key(context_root, deployment_id) if c.require_api_key else ("", None)
+        # Lets the platform set the rollout traffic split on the pods (core/features/deployment/kubernetes.py).
+        routing_token = new_secret_file(context_root, deployment_id, ROUTING_TOKEN_SUFFIX)[0]
         result: dict[str, Any] = await self._run_with_progress(
             job, lambda report: deployer.deploy_kubernetes(
                 c.model_path, deployment_id, context_root,
                 report=lambda p, m: report(p, m), should_stop=lambda: control() == "stopped",
                 namespace=c.k8s_namespace, replicas=c.replicas, memory_limit=c.memory_limit, cpus=c.cpus,
                 service_type=c.k8s_service_type, registry=c.image_registry, apply=c.k8s_apply,
-                kube_context=c.kube_context, api_key=api_key),
+                kube_context=c.kube_context, api_key=api_key, routing_token=routing_token),
             min_interval=2.0)
         where = "applied to" if result["applied"] else "written for"
         result.update({"success": True, "model_path": c.model_path,
@@ -137,15 +138,4 @@ def cloud_credentials(reference: str) -> SecretStr | None:
 
 def _new_api_key(context_root: Path, deployment_id: str) -> tuple[str, Path]:
     """A random key for one deployment, written to a file only the owner can read (never into run logs)."""
-    return _new_secret_file(context_root, deployment_id, API_KEY_SUFFIX)
-
-
-def _new_secret_file(context_root: Path, deployment_id: str, suffix: str) -> tuple[str, Path]:
-    """A random token written to ``<deployment id>.<suffix>``, readable only by the owner (never into run logs)."""
-    context_root.mkdir(parents=True, exist_ok=True)
-    key = secrets.token_urlsafe(32)
-    path = context_root / f"{deployment_id}.{suffix}"
-    path.touch(mode=0o600)
-    path.chmod(0o600)
-    path.write_text(key + "\n", encoding="utf-8")
-    return key, path
+    return new_secret_file(context_root, deployment_id, API_KEY_SUFFIX)

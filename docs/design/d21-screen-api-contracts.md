@@ -1196,7 +1196,19 @@ Contract module: `api/planned/ship.py`.
   - *Drift.* Every 10 minutes, with at least 50 predictions in the last hour, the PSI of the predicted-class shares
     against the per-class support of the model's newest evaluation report (the reference) is stored in `drift_scores`
     (< 0.1 good, < 0.25 warning, else critical). Without a report there is no reference: nothing is measured and the
-    banner says to evaluate the model. Numeric input features and MMD are not measured (ISS-0167).
+    banner says to evaluate the model.
+  - *Input drift (ISS-0167).* The Model Studio trainer writes `input_reference.json` into the model folder (and
+    optimization copies it): per input feature, 10 bins with edges at the training split's quantiles and its counts,
+    plus a sample of up to 200 input vectors (`core/engines/ml/runtime/input_stats.py`, copied into the graph server
+    image). Features are the tabular columns as the model sees them (standardised) or, for images, brightness, contrast,
+    width and height; vectors are the standardised rows or each image's per-channel mean and standard deviation. The
+    server counts every input in those bins and keeps its 200 latest vectors (`/metrics` `input_hist`, `input_sample`).
+    The collector keeps the last hour of the replicas' bin increments in memory (an API restart restarts that hour) and,
+    with the prediction PSI, stores a PSI per feature (at least 50 inputs) and the squared MMD of the recent vectors
+    against the reference sample (RBF kernel, median-distance bandwidth; at least 30 vectors on both sides; < 0.05 good,
+    < 0.15 warning, else critical) as input `input vectors`, measure `mmd`. `drift_psi` rules may name a feature;
+    `drift_mmd` rules work like them and are refused (400) for a model without an input reference. Language models
+    and models trained before this have no input reference and get no input drift.
   - *Alerts.* A deployment starts with four default rules (error rate > 1 % for 5 min, p95 > 200 ms for 10 min, drift
     PSI > 0.2 for 30 min, a Docker restart), stored on first use so they have ids; `PUT alert-rules` replaces all rules
     in one transaction (an empty list restores the defaults). Each tick the evaluator opens one alert per breached
@@ -1209,8 +1221,22 @@ Contract module: `api/planned/ship.py`.
     to the candidate container by name; if the candidate cannot be reached the request is served locally and booked
     as a candidate error. The candidate (`core/engines/ml/serving/candidates.py`, `Deployer.start_candidate`, also on the
     deploy runner) is built from the candidate version's model and labelled with the deployment id, role `candidate`
-    and the version; it shares `DEPLOY_NETWORK` or a per-deployment Docker network with the replicas. Older
-    deployments without a routing token and Kubernetes deployments are refused (ISS-0165).
+    and the version; it shares `DEPLOY_NETWORK` or a per-deployment Docker network with the replicas.
+  - *Older deployments, Kubernetes and Compose (ISS-0165).* A Docker deployment made before rollouts has no routing
+    token and an image without `/metrics` or `/_routing`; starting a rollout says so and names
+    `POST /deployment/deployments/{id}/routing-token`, which writes a new token, rebuilds the image from the same model
+    with the current server and recreates each replica with its name, host address and port, limits, networks and
+    labels plus the token (`deploy.upgrade_replicas`; replicas restart one at a time; on a newer deployment it rotates
+    the token). Kubernetes deployments get the token in their Secret; an older one is deployed again. On a cluster
+    whose manifests were applied, the collector scrapes each pod (`kubectl get pods`, pod IP) and a rollout's
+    candidate is a second Deployment and Service `<name>-v<version>` (labels `role=candidate`, `version`); the replica
+    pods forward to that Service as on Docker. A Service split by replica counts was rejected (shares only in steps of
+    one replica). This needs the platform (or the deploy runner) inside the cluster with `kubectl`; it is tested with
+    a faked `kubectl` only. Every call to a model server (scrape, split, health, Try it) goes through
+    `Deployer.call_model` (`core/features/deployment/model_http.py`): with `DEPLOY_RUNNER_URL` the runner makes it
+    (`POST /deployments/{id}/call`), looking the container up among its own, so in Compose, where only the runner is on
+    the `models` network, monitoring and rollouts work; tested with a real runner and a fake model server on loopback,
+    not with Compose.
   - *Lifecycle.* `POST .../rollouts` validates the plan (stages rising to 100 %, default stages per strategy: canary
     10/25/50/100, ab 50/100, blue_green 100; guardrails `error_rate`, `latency_p95_ms`, `accuracy_on_feedback`),
     records the rollout and builds the candidate in the background (202). When the candidate is healthy the first

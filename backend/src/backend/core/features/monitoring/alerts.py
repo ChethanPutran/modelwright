@@ -6,10 +6,12 @@ have ids and the Alert Rules dialog edits them like any other. Saving an empty l
 Every collector tick the evaluator measures each enabled rule over its last ``for_minutes`` (at least one minute):
 
 - ``error_rate`` and ``latency_p95_ms`` over the buckets of all versions (no requests = not breached);
-- ``drift_psi`` breaches when every drift score of the window is above the threshold (and there is one);
+- ``drift_psi`` breaches when every PSI score of the window (of the rule's ``feature``: an input feature or "predicted
+  class"; any when empty) is above the threshold (and there is one);
+- ``drift_mmd`` the same with the MMD of the recent input vectors (``drift.measure_inputs``); a rule on it is refused
+  for a model without an input reference (``service.MonitoringService.replace_rules``);
 - ``replica_restart`` is an event: a container's Docker restart count went up by at least ``threshold``; the alert is
   recorded already resolved;
-- ``drift_mmd`` is accepted but never fires: no MMD is measured (ISS-0167).
 
 A breached rule opens one alert (none while one is open); the alert resolves when the rule no longer breaches, is
 disabled or removed.
@@ -33,6 +35,7 @@ DEFAULT_RULES: list[dict[str, Any]] = [
     {"metric": "replica_restart", "feature": None, "threshold": 1.0, "for_minutes": 0, "severity": "critical"},
 ]
 MIN_WINDOW_MINUTES = 1
+DRIFT_MEASURES = {"drift_psi": "psi", "drift_mmd": "mmd"}  # rule metric -> drift_scores.measure
 
 
 async def effective_rules(store: MonitoringStore, project_id: str, deployment_id: str) -> list[dict[str, Any]]:
@@ -69,17 +72,18 @@ async def _breach(store: MonitoringStore, deployment_id: str, rule: dict[str, An
             p95 is not None and p95 > threshold,
             f"p95 latency {p95 or 0:.0f} ms above {threshold:.0f} ms for {minutes} minutes",
         )
-    if metric == "drift_psi":
+    if metric in DRIFT_MEASURES:
+        measure = DRIFT_MEASURES[metric]
         scores = [
             d
             for d in await store.drift(deployment_id, _window(rule, now))
-            if d["measure"] == "psi" and (rule.get("feature") in (None, "", d["input"]))
+            if d["measure"] == measure and (rule.get("feature") in (None, "", d["input"]))
         ]
         if not scores or not all(d["score"] > threshold for d in scores):
             return False, ""
         worst = max(scores, key=lambda d: d["score"])
-        return True, f"Drift on {worst['input']} (PSI {worst['score']:.2f}) above {threshold:g}"
-    return False, ""  # drift_mmd: not measured; replica_restart: handled as an event
+        return True, f"Drift on {worst['input']} ({measure.upper()} {worst['score']:.2f}) above {threshold:g}"
+    return False, ""  # replica_restart: handled as an event
 
 
 async def evaluate(
