@@ -46,8 +46,7 @@ async def _retention_policy(job: TrainingJob) -> RetentionPolicy:
 class TrainingHandler(BaseHandler[TrainingJob]):
     async def execute(self, job: TrainingJob) -> dict[str, Any]:
         await self._mark_started(job)
-        async with self._resource_sampler(job):
-            return await self._execute(job)
+        return await self._execute(job)
 
     async def _execute(self, job: TrainingJob) -> dict[str, Any]:
         c = job.config

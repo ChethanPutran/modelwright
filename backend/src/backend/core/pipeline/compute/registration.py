@@ -1,7 +1,7 @@
 """'Register Machine…' (d21 "Compute"): a one-time join token and the command a new machine runs with it.
 
-The token is shown once, in the command; the database keeps its hash (``registration_store``). The worker redeems it
-on its first heartbeat (``join``).
+The token is shown once, in the command; the database keeps its hash and the machine's sealed signing key
+(``registration_store``). The worker redeems it on its first heartbeat (``join``).
 """
 
 from __future__ import annotations
@@ -10,10 +10,11 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from backend.core.pipeline.compute.join import JOIN_TOKEN_ENV, token_hash
+from backend.core.pipeline.compute.join import JOIN_TOKEN_ENV, seal_worker_key, token_hash, worker_key
 from backend.core.pipeline.compute.registration_store import RegistrationStore
 from backend.core.platform.config import settings
 from backend.core.platform.settings_catalog import mask_url_credentials
+from backend.core.tenancy.secrets.crypto import SecretKeyError
 
 TOKEN_PREFIX = "mwj_"
 TOKEN_TTL_MINUTES = 60
@@ -45,7 +46,11 @@ async def create_registration(store: RegistrationStore, created_by_id: str) -> d
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
     expires_at = datetime.now(UTC) + timedelta(minutes=TOKEN_TTL_MINUTES)
     registration_id = f"mr_{secrets.token_hex(8)}"
-    await store.add(registration_id, token_hash(token), created_by_id, expires_at)
+    try:
+        sealed = seal_worker_key(registration_id, worker_key(token))
+    except SecretKeyError as exc:
+        raise RegistrationUnavailableError(f"The machine's key cannot be sealed: {exc}") from exc
+    await store.add(registration_id, token_hash(token), created_by_id, expires_at, sealed)
     redis_url = mask_url_credentials(settings.REDIS_URL)
     return {
         "registration_id": registration_id,

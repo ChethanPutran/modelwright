@@ -1,41 +1,41 @@
-"""Compute cost per project for one month (d21 "Compute", ISS-0083): GPU-hours times the configured rate.
+"""Compute cost per project for one month (d21 "Compute", ISS-0083, ISS-0185): metered GPU-hours times the rates.
 
-A step's GPU-hours are its wall-clock time inside the month, counted when
+Each model step (``metering.GPU_STEP_TYPES``) records where it ran (``placement``: machine, worker, the GPUs it could
+use; ``metering.with_metering``). Its GPU-hours are its wall-clock time inside the month times the number of those
+GPUs: allocation, not utilisation (d15 §7). A step on a machine without GPUs costs nothing.
 
-- its type is one that runs a model (``GPU_STEP_TYPES``; collecting, cleaning or deploying is not GPU work), and
-- some machine reported a GPU in the utilisation samples taken while it ran (one sample per machine every
-  ``SAMPLE_EVERY_SECONDS``, so the window is widened by one interval on each side).
+Steps recorded before placements existed are **estimated** as before: one GPU for their wall-clock time when some
+machine reported a GPU in the utilisation samples taken while they ran (``SAMPLE_EVERY_SECONDS`` apart, so the window is
+widened by one interval on each side). The report says how many hours are estimated.
 
-A step is counted as one GPU (the trainers use one device). Prices come from the settings catalog
-(``COMPUTE_GPU_HOUR_RATE``, ``COMPUTE_CURRENCY``, ``COMPUTE_MONTHLY_BUDGET``); there is no cost table.
+Prices come from the settings catalog: ``COMPUTE_MACHINE_RATES`` per machine, ``COMPUTE_GPU_HOUR_RATE`` for the
+others (and for estimated hours, whose machine is unknown), ``COMPUTE_CURRENCY``, ``COMPUTE_MONTHLY_BUDGET``. When the
+month's total passes ``BUDGET_WARNING_PERCENT`` or the budget, ``check_budget`` (run by the API's sampler) logs a
+warning and broadcasts a ``compute_budget_alert`` event once per month and level. The budget is not enforced: runs keep
+starting (ISS-0185).
 """
 
 from __future__ import annotations
 
 import bisect
+import logging
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from backend.common.enums import NodeType
+from backend.core.pipeline.compute.metering import GPU_STEP_TYPES, PLACEMENT_KEY
 from backend.core.pipeline.compute.samples import SAMPLE_EVERY_SECONDS, SampleStore
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.platform.config import settings
 
+logger = logging.getLogger(__name__)
+
 MONTH_PATTERN = re.compile(r"^(?P<year>\d{4})-(?P<month>0[1-9]|1[0-2])$")
 SECONDS_PER_HOUR = 3600.0
-GPU_STEP_TYPES = frozenset(
-    t.value
-    for t in (
-        NodeType.MODEL_TRAINING,
-        NodeType.MODEL_FINETUNING,
-        NodeType.MODEL_EVALUATION,
-        NodeType.OPTIMIZATION,
-        NodeType.BATCH_INFERENCE,
-        NodeType.MODEL_GRAPH,
-    )
-)
 DECIMALS = 2
+PERCENT = 100.0
+BUDGET_WARNING_PERCENT = 80.0
+BUDGET_ALERT_EVENT = "compute_budget_alert"
 
 
 class CostMonthError(ValueError):
@@ -73,11 +73,12 @@ def _had_gpu(gpu_times: list[datetime], start: datetime, end: datetime) -> bool:
     return index < len(gpu_times) and gpu_times[index] <= end + margin
 
 
-def gpu_hours_by_project(
+def usage_records(
     runs: list[dict[str, Any]], gpu_times: list[datetime], start: datetime, end: datetime, now: datetime
-) -> dict[str, float]:
-    """GPU-hours inside [start, end) per project; ``gpu_times`` are sorted GPU sample times."""
-    hours: dict[str, float] = {}
+) -> list[dict[str, Any]]:
+    """GPU use inside [start, end) per model step: project, machine (None when estimated), GPU-hours, whether metered.
+    ``gpu_times`` are the sorted GPU sample times, the evidence for steps without a placement."""
+    records = []
     for run in runs:
         run_end = _time(run.get("ended_at"))
         for step in run.get("steps") or []:
@@ -87,23 +88,74 @@ def gpu_hours_by_project(
             if began is None:
                 continue
             finished = _time(step.get("ended_at")) or run_end or now
-            if not _had_gpu(gpu_times, began, finished):
-                continue
             seconds = (min(finished, end, now) - max(began, start)).total_seconds()
-            if seconds > 0:
-                project = str(run.get("project_id"))
-                hours[project] = hours.get(project, 0.0) + seconds / SECONDS_PER_HOUR
+            if seconds <= 0:
+                continue
+            placed = step.get(PLACEMENT_KEY)
+            if isinstance(placed, dict):
+                gpus = int(placed.get("gpu_count") or 0)
+                machine: str | None = str(placed.get("machine_id") or "") or None
+            else:
+                gpus = 1 if _had_gpu(gpu_times, began, finished) else 0
+                machine = None
+            if gpus:
+                records.append(
+                    {
+                        "project_id": str(run.get("project_id")),
+                        "machine_id": machine,
+                        "gpu_hours": seconds * gpus / SECONDS_PER_HOUR,
+                        "metered": isinstance(placed, dict),
+                    }
+                )
+    return records
+
+
+def gpu_hours_by_project(
+    runs: list[dict[str, Any]], gpu_times: list[datetime], start: datetime, end: datetime, now: datetime
+) -> dict[str, float]:
+    """GPU-hours inside [start, end) per project."""
+    hours: dict[str, float] = {}
+    for record in usage_records(runs, gpu_times, start, end, now):
+        hours[record["project_id"]] = hours.get(record["project_id"], 0.0) + record["gpu_hours"]
     return hours
 
 
-def _basis(rate: float, currency: str) -> str:
+def machine_rates() -> dict[str, float]:
+    """``COMPUTE_MACHINE_RATES`` as {machine_id: price per GPU-hour} (entries are validated by the settings)."""
+    rates = {}
+    for entry in settings.COMPUTE_MACHINE_RATES:
+        name, _, rate = entry.partition("=")
+        rates[name.strip()] = float(rate)
+    return rates
+
+
+def _basis(rates: dict[str, float], default_rate: float, currency: str, estimated_hours: float) -> str:
     what = (
-        "GPU-hours of model steps (training, fine-tuning, evaluation, optimization, batch inference, graph training) "
-        "that ran while a machine reported a GPU, one GPU per step"
+        "GPU-hours of model steps (training, fine-tuning, evaluation, optimization, batch inference, graph training): "
+        "wall-clock time × the GPUs visible to the step on the machine it ran on"
     )
-    if not rate:
+    if estimated_hours:
+        what += (
+            f"; {estimated_hours:.{DECIMALS}f} h are estimated (steps recorded before metering: one GPU while a machine "
+            "reported a GPU)"
+        )
+    if not default_rate and not rates:
         return f"{what}; no price per GPU-hour is set (COMPUTE_GPU_HOUR_RATE), so amounts are 0."
-    return f"{what}, × {rate:g} {currency} per GPU-hour."
+    priced = f"{default_rate:g} {currency} per GPU-hour"
+    if rates:
+        named = ", ".join(f"{name} {rate:g}" for name, rate in sorted(rates.items()))
+        priced = f"{named} {currency} per GPU-hour; other machines {priced}"
+    return f"{what}, × {priced}."
+
+
+def budget_state(total: float, budget: float) -> tuple[str, float | None]:
+    """("none" | "ok" | "warning" | "exceeded", percent of the budget used)."""
+    if not budget:
+        return "none", None
+    used = total / budget * PERCENT
+    if used >= PERCENT:
+        return "exceeded", round(used, 1)
+    return ("warning" if used >= BUDGET_WARNING_PERCENT else "ok"), round(used, 1)
 
 
 async def cost_report(
@@ -114,8 +166,15 @@ async def cost_report(
     margin = timedelta(seconds=SAMPLE_EVERY_SECONDS)
     runs = await run_store.runs_between(start, end)
     gpu_times = await sample_store.gpu_sample_times(start - margin, end + margin)
-    hours = gpu_hours_by_project(runs, gpu_times, start, end, datetime.now(UTC))
-    rate, currency = settings.COMPUTE_GPU_HOUR_RATE, settings.COMPUTE_CURRENCY
+    records = usage_records(runs, gpu_times, start, end, datetime.now(UTC))
+    rates, default_rate = machine_rates(), settings.COMPUTE_GPU_HOUR_RATE
+    hours: dict[str, float] = {}
+    amounts: dict[str, float] = {}
+    for record in records:
+        project = record["project_id"]
+        rate = rates.get(record["machine_id"] or "", default_rate)
+        hours[project] = hours.get(project, 0.0) + record["gpu_hours"]
+        amounts[project] = amounts.get(project, 0.0) + record["gpu_hours"] * rate
     ranked = sorted(
         hours.items(), key=lambda entry: (-round(entry[1], DECIMALS), project_names.get(entry[0], entry[0]))
     )
@@ -123,16 +182,56 @@ async def cost_report(
         {
             "project_id": project_id,
             "project_name": project_names.get(project_id, project_id),
-            "amount": round(used * rate, DECIMALS),
+            "amount": round(amounts[project_id], DECIMALS),
             "gpu_hours": round(used, DECIMALS),
         }
         for project_id, used in ranked
     ]
+    total = round(sum(amounts.values()), DECIMALS)
+    estimated = sum(r["gpu_hours"] for r in records if not r["metered"])
+    state, used_percent = budget_state(total, settings.COMPUTE_MONTHLY_BUDGET)
     return {
         "month": month,
-        "currency": currency,
-        "total": round(sum(hours.values()) * rate, DECIMALS),
+        "currency": settings.COMPUTE_CURRENCY,
+        "total": total,
         "budget": settings.COMPUTE_MONTHLY_BUDGET or None,
-        "basis": _basis(rate, currency),
+        "budget_state": state,
+        "budget_used_percent": used_percent,
+        "metered_gpu_hours": round(sum(r["gpu_hours"] for r in records if r["metered"]), DECIMALS),
+        "estimated_gpu_hours": round(estimated, DECIMALS),
+        "basis": _basis(rates, default_rate, settings.COMPUTE_CURRENCY, estimated),
         "by_project": by_project,
     }
+
+
+_alerted: set[tuple[str, str]] = set()  # (month, state) already announced by this process
+
+
+async def check_budget(run_store: RunStore, sample_store: SampleStore) -> dict[str, Any] | None:
+    """Warn once per month and level when this month's cost passes BUDGET_WARNING_PERCENT or the budget; returns the
+    alert sent, if any."""
+    if not settings.COMPUTE_MONTHLY_BUDGET:
+        return None
+    month = current_month()
+    report = await cost_report(month, run_store, sample_store, {})
+    state = report["budget_state"]
+    if state not in ("warning", "exceeded") or (month, state) in _alerted:
+        return None
+    _alerted.add((month, state))
+    alert = {
+        "type": BUDGET_ALERT_EVENT,
+        "month": month,
+        "state": state,
+        "total": report["total"],
+        "budget": report["budget"],
+        "currency": report["currency"],
+        "used_percent": report["budget_used_percent"],
+    }
+    logger.warning(
+        "Compute budget %s for %s: %s of %s %s (%s%%)",
+        state, month, report["total"], report["budget"], report["currency"], report["budget_used_percent"],
+    )
+    from backend.core.pipeline.engine.connections import manager
+
+    await manager.broadcast_to_all_clients(alert)
+    return alert

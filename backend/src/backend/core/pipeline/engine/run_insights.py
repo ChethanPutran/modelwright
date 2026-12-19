@@ -174,10 +174,17 @@ def run_step(step: dict[str, Any], now: datetime) -> dict[str, Any]:
         "epoch": epoch,
         "epochs_total": total,
         "eta_seconds": _eta_seconds(step, now),
-        # Memory is reserved by the scheduler but not measured or stored per step (ISS-0091).
-        "memory_used_gb": None,
-        "memory_reserved_gb": None,
+        "memory_used_gb": memory_used_gb(step),
+        "memory_reserved_gb": _number(step.get("memory_reserved_gb")),
     }
+
+
+def memory_used_gb(step: dict[str, Any]) -> float | None:
+    """The step's measured peak (ISS-0091): GPU memory when it ran with GPUs, else the RAM of its process."""
+    peak = step.get("resource_peak") or {}
+    with_gpus = bool((step.get("placement") or {}).get("gpu_count"))
+    value = _number(peak.get("gpu_memory_gb")) if with_gpus else None
+    return value if value is not None else _number(peak.get("ram_gb"))
 
 
 def _seed(snapshot: dict[str, Any]) -> int | None:

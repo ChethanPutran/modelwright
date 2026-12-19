@@ -105,13 +105,13 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 |---|---|
 | Local execution with a worker pool | Done |
 | Multiple processes or hosts coordinated through Redis | Partial: covered by tests, not run on real separate hosts |
-| Resource discovery (CPU, RAM) | Partial: psutil; the GPU discovery code (`core/pipeline/execution/resource_manager.py`) has not been checked on a GPU |
+| Resource discovery (CPU, RAM) | Partial: psutil; GPUs through NVML (`core/pipeline/execution/gpus.py`, ISS-0005), tested with a fake NVML only, not on a GPU |
 | Resource estimation | Partial: memory estimated from the model and batch for scheduling (`resource_estimate.py`) and a formula recipe estimate with parameters, memory breakdown, steps, LR curve and per-machine fits (`core/features/training/estimate.py`); no timed dry run, so no time or cost (ISS-0138) |
 | Scheduling, allocation and release | Done (memory based) |
-| Utilisation monitoring | Partial: `/system/resources`; per-machine history (5-minute samples, 62 days) and a cross-project step queue on the Compute screen (`core/pipeline/compute`); per step, GPU memory and utilisation, CPU and RAM sampled every 5 s while training and fine-tuning steps run (`core/pipeline/step_resources`, ISS-0139) |
+| Utilisation monitoring | Partial: `/system/resources`; per-machine history (5-minute samples, 62 days) and a cross-project step queue on the Compute screen (`core/pipeline/compute`); per step, GPU memory and utilisation, CPU and RAM sampled every 5 s while any step runs, with the peaks and the machine kept on the run's steps (`core/pipeline/step_resources`, `core/pipeline/compute/metering.py`, ISS-0091; limits ISS-0139) |
 | Failed or disconnected workers, checkpoint recovery | Missing |
-| Cloud GPUs, remote machines, edge devices, heterogeneous hardware | Missing (a remote machine can join the shared Redis queue with a one-time registration token, `core/pipeline/compute/join.py`; no node agent, ISS-0186) |
-| Cost tracking | Partial: monthly GPU-hours and cost per project from step durations and GPU utilisation samples, one rate, a budget figure (`core/pipeline/compute/costs.py`, `GET /compute/costs`); no per-machine rates, no usage records, no budget enforcement (ISS-0185) |
+| Cloud GPUs, remote machines, edge devices, heterogeneous hardware | Missing (a remote machine can join the shared Redis queue with a one-time registration token; verdicts and results are signed per machine, registrations can be revoked and required, `core/pipeline/compute/join.py`, ISS-0186; no node agent, Redis ACLs still the boundary, ISS-0202) |
+| Cost tracking | Partial: monthly GPU-hours metered from each step's machine and GPU count, per-machine rates, budget state and a budget alert event (`core/pipeline/compute/costs.py`, `metering.py`, `GET /compute/costs`, ISS-0185); no hard budget limit, no usage records table, no wasted-cost split (ISS-0201) |
 
 ## Module G: Experiment management (about 20%)
 

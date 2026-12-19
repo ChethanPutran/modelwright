@@ -41,6 +41,7 @@ ACTION_LABELS: dict[str, str] = {
     "bundle_imported": "imported bundle",
     "machine_registered": "registered machine",
     "settings_changed": "changed settings",
+    "machine_revoked": "revoked machine",
     "resource_deleted": "deleted",
 }
 
@@ -108,6 +109,7 @@ RULES: tuple[AuditRule, ...] = (
     _rule("POST", f"/bundles/imports/{_ID}/apply", "bundle_imported", "bundle"),
     _rule("POST", "/compute/machines/registrations", "machine_registered", "machine"),
     _rule("PATCH", "/settings/runtime", "settings_changed", "setting"),
+    _rule("DELETE", f"/compute/machines/registrations/{_ID}", "machine_revoked", "machine"),
 )
 
 

@@ -120,9 +120,26 @@ Difficulty: agent with Docker launch and heartbeats is Substantial engineering (
 creates a one-time `mwj_` join token (60 minutes; stored as its SHA-256 in `machine_registrations`, migration 0018) and
 returns the `pipeline-worker` command with it. The worker sends the token's hash in its heartbeat and waits; the API's
 redeemer (`core/pipeline/compute/join.py`, shared-memory mode) redeems it once, records the machine and writes the verdict to
-the Redis shared namespace `compute-join`; the worker starts taking tasks only when accepted. This records who joined
-and when; it is not yet access control: anything with the Redis credentials can still read the task stream, and there
-are no node labels, certificates or revocation (ISS-0186).
+the Redis shared namespace `compute-join`; the worker starts taking tasks only when accepted.
+
+**Access control (ISS-0186, 2026-12-19).** The token also derives a per-machine signing key (HMAC of a fixed label under
+the token); the API stores it sealed with the platform key (`SECRETS_KEY`, migration 0019) and the worker derives it
+from `MW_JOIN_TOKEN`. The key never travels through Redis.
+
+- The verdict is signed with the machine's key; a worker refuses an "accepted" verdict whose signature does not match,
+  so a Redis writer without the token cannot admit a worker.
+- Every task result carries an attestation: the registration (token hash), the machine and an HMAC over the task id,
+  the machine and the result.
+- With `COMPUTE_REQUIRE_REGISTRATION=true`, a worker without a token refuses to start; the dispatcher takes a step back
+  from a worker whose heartbeat names no active registration of its machine (cancels the task and sends it again, at
+  most three times), and refuses a result whose attestation does not check against an active, unrevoked registration.
+- `GET /compute/machines/registrations` lists the tokens (pending, expired, active, revoked); `DELETE
+  /compute/machines/registrations/{id}` revokes one: the token can no longer join and the machine's results are refused.
+  `GET /compute/machines` has `registered` per machine.
+
+What still depends on Redis ACLs (ISS-0202): anything with the Redis credentials can read every task payload, delete
+or reorder tasks, forge refusals and fake progress, and an unregistered worker sees a step's inputs before the API
+takes it back. Node labels, certificates and per-machine Redis users are not built.
 
 ---
 

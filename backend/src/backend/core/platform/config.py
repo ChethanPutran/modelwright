@@ -3,7 +3,7 @@ from enum import Enum
 from pathlib import Path
 from typing import ClassVar, List, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.core.platform import runtime_settings
@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     COMPUTE_GPU_HOUR_RATE: float = Field(default=0.0, ge=0)
     COMPUTE_CURRENCY: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
     COMPUTE_MONTHLY_BUDGET: float = Field(default=0.0, ge=0)
+    # Price per GPU-hour of named machines (ISS-0185), as "machine_id=rate" entries (JSON list in .env, e.g.
+    # ["lab-server-2=2.5", "workstation=0.4"]); machines not listed use COMPUTE_GPU_HOUR_RATE.
+    COMPUTE_MACHINE_RATES: list[str] = Field(default_factory=list)
+    # Shared workers must join with a registration token (ISS-0186): a worker without one refuses to start, and the
+    # API refuses results that are not signed by a registered, unrevoked machine.
+    COMPUTE_REQUIRE_REGISTRATION: bool = False
 
     # ---------------------------------------------------------
     # Database
@@ -235,6 +241,19 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------
     # Pydantic Settings
     # ---------------------------------------------------------
+
+    @field_validator("COMPUTE_MACHINE_RATES")
+    @classmethod
+    def _machine_rates_are_named_prices(cls, entries: list[str]) -> list[str]:
+        for entry in entries:
+            name, sep, rate = entry.partition("=")
+            try:
+                valid = bool(sep and name.strip()) and float(rate) >= 0
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ValueError(f"COMPUTE_MACHINE_RATES entries are 'machine_id=rate' with rate >= 0, got {entry!r}")
+        return entries
 
     @model_validator(mode="after")
     def _resolve_runtime_paths(self) -> "Settings":

@@ -1,8 +1,8 @@
 """A step's resource samples as the ``StepResourceUsage`` contract: the samples, the device limits, and markers.
 
 Markers are the step's start, each epoch boundary its chart points show, and where it failed. Limits are the total GPU
-memory and RAM of this machine, given only in ``local`` mode, where steps run on it; with remote workers the machine a
-step ran on is not recorded, so they are null.
+memory and RAM of the machine the step ran on, from its recorded placement (``compute.metering``); a step recorded
+before placements existed falls back to this machine in ``local`` mode and to null with remote workers.
 """
 
 from __future__ import annotations
@@ -22,7 +22,13 @@ GIB = 1024**3
 LOCAL_BACKEND = "local"
 
 
-def _limits() -> dict[str, float | None]:
+def _limits(placement: dict[str, Any] | None = None) -> dict[str, float | None]:
+    if placement:
+        gpus = placement.get("gpus") or []
+        return {
+            "gpu_memory_gb": round(sum(float(g.get("memory_gb") or 0) for g in gpus), 1) if gpus else None,
+            "ram_gb": placement.get("ram_gb"),
+        }
     if settings.ORCHESTRATION_BACKEND != LOCAL_BACKEND:
         return {"gpu_memory_gb": None, "ram_gb": None}
     devices = gpu_devices(torch_fallback=False)
@@ -60,7 +66,7 @@ async def step_usage(store: StepResourceStore, execution_id: str, step: dict[str
     return {
         "node_id": node_id,
         "samples": [{**s, "step": int(s["step"]) if s.get("step") is not None else None} for s in samples],
-        "limits": await asyncio.to_thread(_limits),
+        "limits": await asyncio.to_thread(_limits, step.get("placement")),
         "markers": markers(step, samples),
         # How many steps a step was set to run is known only once it ran them all (max_steps is only a cap).
         "steps_total": int(max(reached)) if completed and reached else None,

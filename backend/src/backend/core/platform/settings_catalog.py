@@ -161,6 +161,18 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("COMPUTE_GPU_HOUR_RATE", "Price per GPU-hour", "number", "0 means no rate (costs show 0)."),
                         f("COMPUTE_CURRENCY", "Currency", "text", "ISO 4217 code, e.g. USD or EUR."),
                         f("COMPUTE_MONTHLY_BUDGET", "Monthly budget", "number", "0 means no budget."),
+                        f(
+                            "COMPUTE_MACHINE_RATES",
+                            "Machine rates",
+                            "list",
+                            "machine_id=price per GPU-hour; other machines use the price above.",
+                        ),
+                        f(
+                            "COMPUTE_REQUIRE_REGISTRATION",
+                            "Require machine registration",
+                            "boolean",
+                            "Shared workers must join with a token; results of unregistered machines are refused.",
+                        ),
                     ],
                 ),
             ],

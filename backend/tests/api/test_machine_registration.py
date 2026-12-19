@@ -111,7 +111,7 @@ def test_the_first_heartbeat_redeems_the_token_once(client: TestClient) -> None:
 
     async def scenario() -> None:
         assert await join.redeem_pending(redis, store) == 1
-        await join.wait_for_verdict(redis, join.token_hash(token), wait_seconds=0)
+        await join.wait_for_verdict(redis, join.token_hash(token), join.worker_key(token), wait_seconds=0)
         assert await join.redeem_pending(redis, store) == 0  # answered already
         assert await store.registered_machines() == {"lab-3"}
         # Another machine with the same token is refused; the same machine again (a restart) is accepted.
@@ -120,6 +120,10 @@ def test_the_first_heartbeat_redeems_the_token_once(client: TestClient) -> None:
         await store.close()
 
     asyncio.run(scenario())
+
+
+async def _verdict(redis: FakeRedis, token: str) -> None:
+    await join.wait_for_verdict(redis, join.token_hash(token), join.worker_key(token), wait_seconds=0)
 
 
 def test_unknown_and_expired_tokens_are_refused(tmp_path: Path) -> None:
@@ -131,11 +135,11 @@ def test_unknown_and_expired_tokens_are_refused(tmp_path: Path) -> None:
         redis.beat("lab-6", "mwj_never_issued")
         assert await join.redeem_pending(redis, store) == 2
         with pytest.raises(join.JoinRefusedError, match="expired"):
-            await join.wait_for_verdict(redis, join.token_hash("mwj_old"), wait_seconds=0)
+            await _verdict(redis, "mwj_old")
         with pytest.raises(join.JoinRefusedError, match="unknown join token"):
-            await join.wait_for_verdict(redis, join.token_hash("mwj_never_issued"), wait_seconds=0)
+            await _verdict(redis, "mwj_never_issued")
         with pytest.raises(join.JoinRefusedError, match="No answer"):
-            await join.wait_for_verdict(redis, join.token_hash("mwj_nobody_asked"), wait_seconds=0)
+            await _verdict(redis, "mwj_nobody_asked")
         await store.close()
 
     asyncio.run(scenario())
@@ -163,3 +167,130 @@ def test_a_worker_with_a_token_sends_its_hash_in_the_heartbeat_not_the_token() -
     [beat] = written
     assert beat.metadata[join.HEARTBEAT_KEY] == join.token_hash("mwj_secret")
     assert "mwj_secret" not in beat.model_dump_json()
+
+
+# ---------------------------------------------------------------- access control (ISS-0186)
+
+
+def test_a_forged_or_unsigned_accepted_verdict_is_refused_by_the_worker(client: TestClient) -> None:
+    _, token = _register(client)
+    hashed, key = join.token_hash(token), join.worker_key(token)
+    redis = FakeRedis()
+
+    async def scenario() -> None:
+        redis.values[(join.NAMESPACE, hashed)] = {"accepted": True, "reason": None, "machine_id": "evil"}
+        with pytest.raises(join.JoinRefusedError, match="not signed by the API"):
+            await join.wait_for_verdict(redis, hashed, key, wait_seconds=0)
+        # Signed with a key derived from another token: refused too.
+        forged = join._verdict_signature(join.worker_key("mwj_attacker"), hashed, True, "evil")
+        redis.values[(join.NAMESPACE, hashed)] = {"accepted": True, "machine_id": "evil", "signature": forged}
+        with pytest.raises(join.JoinRefusedError, match="not signed by the API"):
+            await join.wait_for_verdict(redis, hashed, key, wait_seconds=0)
+        # The API's own verdict passes.
+        del redis.values[(join.NAMESPACE, hashed)]
+        redis.beat("lab-8", token)
+        await join.redeem_pending(redis, get_registration_store())
+        await join.wait_for_verdict(redis, hashed, key, wait_seconds=0)
+
+    asyncio.run(scenario())
+
+
+def test_registrations_are_listed_and_revoked(client: TestClient) -> None:
+    _, token = _register(client)
+    _register(client)
+    redis = FakeRedis()
+    redis.beat("lab-9", token)
+    store = get_registration_store()
+    asyncio.run(join.redeem_pending(redis, store))
+
+    listed = client.get("/api/v1/compute/machines/registrations").json()
+    assert sorted(r["state"] for r in listed) == ["active", "pending"]
+    active = next(r for r in listed if r["state"] == "active")
+    assert active["machine_id"] == "lab-9" and active["used_at"] and active["revoked_at"] is None
+
+    revoked = client.delete(f"/api/v1/compute/machines/registrations/{active['id']}")
+    assert revoked.status_code == 200 and revoked.json()["state"] == "revoked"
+    assert client.delete("/api/v1/compute/machines/registrations/mr_nope").status_code == 404
+    assert asyncio.run(store.registered_machines()) == set()
+    # The machine cannot rejoin with the revoked token, and its signed results no longer pass.
+    refused = asyncio.run(store.redeem(join.token_hash(token), "lab-9"))
+    assert refused is not None and "revoked" in refused
+    output = {"result": {"ok": 1}}
+    signed = {**output, join.ATTESTATION_KEY: join.sign_result(join.worker_key(token), join.token_hash(token), "lab-9",
+                                                               "t1", output)}
+    reason = asyncio.run(join.verify_result(store, "t1", signed))
+    assert reason is not None and "no active registration" in reason
+    events = client.get("/api/v1/audit/events", params={"action": "machine_revoked"}).json()["items"]
+    done = [e for e in events if e["outcome"] == "success"]
+    assert len(done) == 1 and done[0]["resource_label"] == "lab-9"
+
+
+def test_only_results_signed_by_a_registered_machine_pass(client: TestClient) -> None:
+    _, token = _register(client)
+    redis = FakeRedis()
+    redis.beat("lab-10", token)
+    store = get_registration_store()
+    asyncio.run(join.redeem_pending(redis, store))
+    hashed, key = join.token_hash(token), join.worker_key(token)
+    output = {"result": {"accuracy": 0.9}, "job": {"kind": "node_proxy"}}
+
+    def attested(machine: str, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        return {**body, join.ATTESTATION_KEY: join.sign_result(key, hashed, machine, task_id, body)}
+
+    assert asyncio.run(join.verify_result(store, "t1", attested("lab-10", "t1", output))) is None
+    tampered = {**attested("lab-10", "t1", output), "result": {"accuracy": 1.0}}
+    assert "does not match" in (asyncio.run(join.verify_result(store, "t1", tampered)) or "")
+    replayed = attested("lab-10", "t1", output)  # a signature for another task
+    assert "does not match" in (asyncio.run(join.verify_result(store, "t2", replayed)) or "")
+    other_machine = attested("lab-11", "t1", output)
+    assert "no active registration" in (asyncio.run(join.verify_result(store, "t1", other_machine)) or "")
+    assert "not signed" in (asyncio.run(join.verify_result(store, "t1", output)) or "")
+
+
+def test_a_worker_without_a_token_refuses_to_start_when_registration_is_required(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "COMPUTE_REQUIRE_REGISTRATION", True)
+    worker = SharedMemoryWorker(store=cast(SharedMemoryStore, object()), worker_id="w0")
+    with pytest.raises(join.JoinRefusedError, match="MW_JOIN_TOKEN"):
+        asyncio.run(worker.start())
+
+
+def test_a_registered_worker_keeps_naming_its_registration_and_signs_its_results() -> None:
+    worker = SharedMemoryWorker(
+        store=cast(SharedMemoryStore, object()), worker_id="w1", machine_id="lab-7", join_token="mwj_secret"
+    )
+    from backend.core.pipeline.engine.orchestration.models import OrchestrationTask
+
+    task = OrchestrationTask(name="pipeline.node")
+    signed = worker._signed(task, {"result": {"loss": float("inf")}})
+    # Signed as stored in Redis: inf becomes null, so the API's check sees the same value.
+    assert signed["result"] == {"loss": None}
+    attestation = signed[join.ATTESTATION_KEY]
+    assert attestation["machine_id"] == "lab-7" and attestation["registration"] == join.token_hash("mwj_secret")
+    unsigned = SharedMemoryWorker(store=cast(SharedMemoryStore, object()), worker_id="w2")
+    assert unsigned._signed(task, {"result": 1}) == {"result": 1}
+
+
+def test_machines_say_whether_they_are_registered(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, token = _register(client)
+    redis = FakeRedis()
+    redis.beat("lab-12", token)
+    asyncio.run(join.redeem_pending(redis, get_registration_store()))
+
+    async def machines(orchestrator: Any) -> list[dict[str, Any]]:
+        base = {
+            "status": "online",
+            "last_heartbeat_at": datetime.now(UTC),
+            "hardware": {"cpu_count": 4, "memory_gb": 8.0, "gpus": []},
+            "usage": None,
+            "worker_count": 1,
+            "active_steps": 0,
+        }
+        return [{**base, "id": m, "name": m} for m in ("lab-12", "stranger")]
+
+    from backend.core.pipeline.compute import service
+
+    monkeypatch.setattr(service, "machines", machines)
+    found = {m["id"]: m["registered"] for m in client.get("/api/v1/compute/machines").json()}
+    assert found == {"lab-12": True, "stranger": False}

@@ -150,10 +150,19 @@ async def sample_once(orchestrator: Any) -> int:
 
 
 async def run_sampler(orchestrator: Any) -> None:
-    """Background task: sample every SAMPLE_EVERY_SECONDS until cancelled; a failed sample is logged and skipped."""
+    """Background task: sample every SAMPLE_EVERY_SECONDS until cancelled, then check the month's cost against the
+    budget (``costs.check_budget``); a failed sample or check is logged and skipped."""
+    from backend.core.pipeline.compute.costs import check_budget
+
     while True:
         try:
             await sample_once(orchestrator)
         except (SQLAlchemyError, RedisError, OSError) as exc:
             logger.error("Could not sample machine utilisation: %s", exc)
+        run_store = getattr(orchestrator, "run_store", None)
+        if run_store is not None:
+            try:
+                await check_budget(run_store, get_sample_store())
+            except (SQLAlchemyError, OSError) as exc:
+                logger.error("Could not check the compute budget: %s", exc)
         await asyncio.sleep(SAMPLE_EVERY_SECONDS)

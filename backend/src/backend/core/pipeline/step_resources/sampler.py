@@ -10,7 +10,8 @@ measures the process the step runs in and the machine's GPUs, and stores the sam
 - ``gpu_memory_gb`` / ``gpu_util``: memory used on all GPUs and their mean utilisation, as the driver reports them
   (every process on the GPU counts); null without a GPU.
 
-A store failure is logged once and ends the sampling; the step itself is never affected.
+A store failure is logged once and ends the sampling; the step itself is never affected. ``peak`` keeps the highest
+RAM and GPU memory measured (RunStep ``memory_used_gb``, ISS-0091), stored or not.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_EVERY_SECONDS = 5.0
 GIB = 1024**3
+PEAK_FIELDS = ("ram_gb", "gpu_memory_gb")
 
 
 def measure(process: psutil.Process) -> dict[str, float | None]:
@@ -77,17 +79,36 @@ class ResourceSampler:
         self._process = psutil.Process()
         self._task: asyncio.Task[None] | None = None
         self._failed = False
+        self._store_failed = False
+        self.peak: dict[str, float | None] = dict.fromkeys(PEAK_FIELDS)
+
+    def _keep_peak(self, values: dict[str, float | None]) -> None:
+        for name in PEAK_FIELDS:
+            value, highest = values.get(name), self.peak[name]
+            if value is not None and (highest is None or value > highest):
+                self.peak[name] = value
 
     async def sample(self) -> None:
-        """Measure and store one sample (no-op after a store failure)."""
+        """Measure one sample, keep the peaks and store it (measuring stops after a measurement failure, storing
+        after a store failure)."""
         if self._failed:
             return
         try:
             values = await asyncio.to_thread(measure, self._process)
-            await self.store.add(self.execution_id, self.node_id, datetime.now(UTC), {**values, "step": self.step_of()})
-        except (SQLAlchemyError, OSError, psutil.Error) as exc:
+        except (OSError, psutil.Error) as exc:
             self._failed = True
             logger.warning("Resource sampling of %s/%s stopped: %s", self.execution_id, self.node_id, exc)
+            return
+        self._keep_peak(values)
+        if self._store_failed:
+            return
+        try:
+            await self.store.add(self.execution_id, self.node_id, datetime.now(UTC), {**values, "step": self.step_of()})
+        # RuntimeError: a shared-memory worker runs each step in its own event loop, which a pooled database
+        # connection made in another loop refuses; storing then stops, the step goes on.
+        except (SQLAlchemyError, OSError, RuntimeError) as exc:
+            self._store_failed = True
+            logger.warning("Resource samples of %s/%s are no longer stored: %s", self.execution_id, self.node_id, exc)
 
     async def _loop(self) -> None:
         self._process.cpu_percent(interval=None)  # the first reading only starts the measurement window
