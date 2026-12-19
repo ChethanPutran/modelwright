@@ -3,19 +3,18 @@ Claude settings. Tests replace it with ``app.dependency_overrides``."""
 
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 
 from backend.core.features.assistant import AssistantService, get_assistant_store
 from backend.core.features.assistant.llm import anthropic_client
 from backend.core.platform.config import settings
 
-_clients: dict[str, Any] = {}
+_clients: dict[tuple[str, float], Any] = {}
 
 
 def _shared_client(api_key: str, timeout: float) -> Any:
-    """One Claude client per key and timeout for the process (keyed by a hash, so the key is not kept twice)."""
-    cache_key = f"{hashlib.sha256(api_key.encode()).hexdigest()}:{timeout}"
+    """One Claude client per key and timeout for the process (the key is already held by the settings; nothing is hashed or logged)."""
+    cache_key = (api_key, timeout)
     if cache_key not in _clients:
         _clients.clear()
         _clients[cache_key] = anthropic_client(api_key, timeout)
