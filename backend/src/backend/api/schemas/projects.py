@@ -96,7 +96,7 @@ class ProjectDetail(Contract):
     name: str
     description: str | None = Field(None)
     created_at: datetime
-    role: Literal["viewer", "developer", "deployer", "admin"]
+    role: Literal["viewer", "developer", "maintainer", "admin"]
     member_count: int
     notes: str | None = Field(None, description="markdown")
 
