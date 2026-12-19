@@ -19,6 +19,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `__init__.py`: Per-modality adapters and the modality registry.
 - `data.py`: What every supervised dataset reader shares: its error, the spec saved with a model, and the train/validation split.
 - `featurize_config.py`: Settings of the featurize stage: turn raw data of a modality into what a trainer reads.
+- `audio/`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
 - `image/`: Image modality: an image folder with one sub-folder per class.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
@@ -43,6 +44,7 @@ None.
 ### Tests
 
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`

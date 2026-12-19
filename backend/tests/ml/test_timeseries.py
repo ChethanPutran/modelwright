@@ -81,7 +81,7 @@ async def test_featurize_handler_writes_windows_and_reports_them(
     assert Path(result["output_path"]).is_file() and result["dataset_path"] == result["output_path"]
     assert job.status.value == "completed" and "windows of 8 steps" in result["summary"]
 
-    bad = FeaturizeJob(config=FeaturizeConfig(modality="audio", dataset_path=str(tmp_path / "s.csv")))
+    bad = FeaturizeJob(config=FeaturizeConfig(modality="video", dataset_path=str(tmp_path / "s.csv")))
     with pytest.raises(ValueError, match="does not support featurize"):
         await FeaturizeHandler().execute(bad)
 
@@ -95,7 +95,7 @@ def test_featurize_is_a_catalog_stage_wired_to_training() -> None:
     stage = next(s for s in stage_catalog() if s["id"] == "featurize")
     modality = next(f for f in stage["fields"] if f["key"] == "modality")
     enabled = {o["value"] for o in modality["options"] if not o.get("disabled")}
-    assert {"timeseries", "image"} <= enabled
+    assert {"timeseries", "image", "audio"} <= enabled
     window = next(f for f in stage["fields"] if f["key"] == "window_size")
     assert window["showWhen"] == {"modality": ["timeseries"]}  # each featurizer's fields show for its modality only
     assert any(i["stage"] == "featurize" for g in stage_palette() for i in g["items"])

@@ -42,6 +42,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_registries.py`
 

@@ -8,9 +8,9 @@ The repository today is an **end-to-end language-model pipeline platform**:
 
 collect → clean → tokenize → train / fine-tune → evaluate → optimize → deploy as a Docker container
 
-- **Data and models:** text (GPT-2-style and BERT-style models), plus tabular data, image folders and time series trained
-  through Model Studio graphs. Data types, tasks and training backends are registries in `core/engines/ml`
-  (2026-12-19, `docs/architecture/modality-generalization.md`); audio and video are listed as coming soon.
+- **Data and models:** text (GPT-2-style and BERT-style models), plus tabular data, image folders, time series and audio
+  clips trained through Model Studio graphs. Data types, tasks and training backends are registries in `core/engines/ml`
+  (2026-12-19, `docs/architecture/modality-generalization.md`); video is listed as coming soon.
 - **Hardware:** it runs on one machine on the CPU.
 - **Scale-out:** it can spread pipeline steps over several worker processes coordinated through Redis.
 - **Coverage:** it covers part of modules A, E, F, G and H of the spec.
@@ -48,7 +48,7 @@ A full API run of all 8 stages on the topic "volcanoes" completed in about 35 s.
 | Item | Status | Notes |
 |---|---|---|
 | Text and document datasets | Done | json, jsonl, csv, parquet, txt, directories |
-| Image, video, audio, tabular, time-series, graph, 3D datasets | Partial | Training a Model Studio graph reads tabular files (CSV, Parquet, JSONL), image folders (`root/<class>/<image>`, resized and augmented by the `featurize` stage, `core/engines/ml/modalities/image`) and time series (windowed by the `featurize` stage, `core/engines/ml/modalities/timeseries`); audio, video, graph and 3D are missing (TODO.md); text preprocessing is text only |
+| Image, video, audio, tabular, time-series, graph, 3D datasets | Partial | Training a Model Studio graph reads tabular files (CSV, Parquet, JSONL), image folders (`root/<class>/<image>`, resized and augmented by the `featurize` stage, `core/engines/ml/modalities/image`), time series (windowed by the `featurize` stage, `core/engines/ml/modalities/timeseries`) and audio (WAV class folders turned into log-mel spectrogram images by the `featurize` stage, `core/engines/ml/modalities/audio`, then trained as image classification); video, graph and 3D are missing (TODO.md); text preprocessing is text only |
 | Upload local datasets | Done | Datasets screen: upload by button or drop (files, or a ZIP such as an image folder), list, and a preview of the files and first records (`/datasets`, `GET /datasets/{id}/details`) |
 | Import from public repositories | Partial | Hugging Face Hub: search, details and import of a dataset's Parquet files as a dataset version (`/data-sources`, `core/features/data_sources/`, d11 §4.3.1); Kaggle and Zenodo listed as coming soon (ISS-0149, ISS-0150, ISS-0152) |
 | Connect external storage | Partial | Storage connections (S3, local folder) per project with a live status check; no route to add one, no browsing or import from them; GCS and Azure missing (ISS-0148, ISS-0152) |
@@ -151,7 +151,7 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 | Constraint | Status |
 |---|---|
 | Use existing frameworks (PyTorch, Hugging Face, PEFT) | Met |
-| Not limited to image classification or traditional ML | Partly met: text LMs, and graphs on tabular, image and time-series data; audio and video missing |
+| Not limited to image classification or traditional ML | Partly met: text LMs, and graphs on tabular, image, time-series and audio data; video missing |
 | Model designer not restricted to predefined architectures | Partly met: Model Studio draws arbitrary graphs from the core library and trains them on tabular or image-folder data |
 | Arbitrary custom Python/PyTorch code | Not met |
 | Visual and code development treated as equals | Partly met: graph → code only |

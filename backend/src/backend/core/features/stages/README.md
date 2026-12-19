@@ -21,7 +21,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `data_pipeline.py`: Build a data pipeline revision into a new dataset version (core/features/data_pipelines/build.py).
 - `deployment.py`: Build a Docker image serving the model over HTTP and run it as container(s).
 - `evaluation.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples.
-- `featurize.py`: Turn raw data of a modality (a time series today) into what a trainer reads.
+- `featurize.py`: Turn raw data of a modality (a time series or an audio folder today) into what a trainer reads.
 - `finetuning.py`: Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
 - `model_graph.py`: Pin a saved Model Studio graph revision as the step's `model_graph` artifact (core/engines/model_studio/pin.py).
 - `optimization.py`: Quantize, prune or halve a model; reports size/latency/perplexity before and after.
@@ -48,6 +48,7 @@ No other backend package.
 ### Tests
 
 - `backend/tests/data_collection/test_multi_source_collection.py`
+- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`

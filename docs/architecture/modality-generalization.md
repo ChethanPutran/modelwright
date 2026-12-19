@@ -1,6 +1,6 @@
 # Generalizing `core/lm` to any data type and task
 
-Status: steps 1 to 5 done for text, tabular, image and time series (registries in `ml/registry.py`, `modalities`, `tasks`, `backends`; the `featurize` stage; `/predict` on the text server; `modality` and `learning_task` in the training config). Audio and video remain (TODO.md). Replaces item 3 of `migration-map.md` (`lm <-> model_studio`).
+Status: steps 1 to 5 done for text, tabular, image, time series and audio (registries in `ml/registry.py`, `modalities`, `tasks`, `backends`; the `featurize` stage; `/predict` on the text server; `modality` and `learning_task` in the training config). Audio is featurized into log-mel spectrogram images that the image reader trains on. Video remains (TODO.md). Replaces item 3 of `migration-map.md` (`lm <-> model_studio`).
 
 ## Where things stand (read from the code)
 
