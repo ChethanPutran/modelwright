@@ -2,7 +2,7 @@
 # Backend API / pipeline worker image. Dependencies come from uv.lock, so the
 # image matches the local development environment. TORCH_EXTRA picks the PyTorch
 # build: cpu (default, small) or cu (PyPI wheels with CUDA, several GB larger).
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ARG TORCH_EXTRA=cpu
 
