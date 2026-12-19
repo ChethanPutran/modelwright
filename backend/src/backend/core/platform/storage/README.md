@@ -40,5 +40,6 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
+- `backend/tests/storage/test_sizes.py`
 
 <!-- module-facts:end -->
