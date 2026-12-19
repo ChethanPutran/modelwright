@@ -158,6 +158,7 @@ class RecipeController:
         config: dict[str, Any] = dict(record.get("settings") or {})
         if record.get("model_graph_id"):
             config["model_graph"] = record["model_graph_id"]
+            config.setdefault("model_type", "graph")  # bound to a graph: train it, not a default text model (ISS-0250)
             if record.get("graph_revision"):
                 config["graph_revision"] = record["graph_revision"]
         if record.get("model_name"):

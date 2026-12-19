@@ -112,7 +112,7 @@ class RunDetail(Contract):
     ended_at: datetime | None = Field(None)
     started_by: RunDetailStartedBy | None = Field(None)
     error: str | None = Field(None)
-    control: dict[str, Any] | None = Field(None, description="existing control state")
+    control: str | None = Field(None, description="\"paused\" while the run is paused (or stopped), else null")
     seed: int | None = Field(None)
     code_commit: str | None = Field(None)
     previous_execution_id: str | None = Field(None, description="previous run of the same pipeline, for 'vs run #11'")
