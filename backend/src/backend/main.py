@@ -55,7 +55,7 @@ from backend.core.engines.model_import import reset_import_analysis_store
 from backend.core.features.automations import reset_automation_store, run_scheduler
 from backend.core.features.bundles.import_store import reset_import_store
 from backend.core.features.checkpoints.store import reset_project_settings_store
-from backend.core.features.data_sources import reset_data_source_store
+from backend.core.features.data_sources import get_data_source_store, reset_data_source_store
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.monitoring import reset_monitoring_store, run_collector
 from backend.core.features.registry.store import reset_registry_store
@@ -112,6 +112,15 @@ async def lifespan(app: FastAPI):
     app.state.utilization_sampler = asyncio.create_task(run_sampler(orchestrator))
     # Answers the join tokens of new worker machines (shared-memory mode only; returns at once otherwise).
     app.state.join_redeemer = asyncio.create_task(run_redeemer(orchestrator))
+
+    # Hub imports whose background job died with the previous process (ISS-0151); their jobs rows are marked
+    # interrupted by the run store above.
+    try:
+        failed_imports = await get_data_source_store().fail_unfinished()
+        if failed_imports:
+            logger.warning("Marked %d Hub import(s) interrupted by a server restart as failed", failed_imports)
+    except SQLAlchemyError as exc:
+        logger.error("Could not mark unfinished Hub imports: %s", exc)
 
     # Sweeps left running by a previous process continue (their lost trials are marked failed).
     try:

@@ -54,6 +54,11 @@ class ImageRef:
         found = [op for op in self.ops if op["op"] == "normalise"]
         return found[-1] if found else None
 
+    def online_augment(self) -> dict[str, Any] | None:
+        """The last augmentation left to the loader (an Augment step 'at load time'), without its ``op`` key."""
+        found = [op for op in self.ops if op["op"] == "online_augment"]
+        return {k: v for k, v in found[-1].items() if k != "op"} if found else None
+
 
 @dataclass(frozen=True)
 class Row:
@@ -79,7 +84,8 @@ class RunContext:
 
 
 def materialise(ref: ImageRef) -> Image.Image:
-    """Decode the image as RGB and apply its operations (normalisation is metadata and is skipped)."""
+    """Decode the image as RGB and apply its operations (normalisation and online augmentation are metadata for the
+    loader and are skipped)."""
     with Image.open(ref.path) as src:
         img = src.convert("RGB")
     for op in ref.ops:

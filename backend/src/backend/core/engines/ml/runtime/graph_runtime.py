@@ -87,6 +87,20 @@ def image_array(img: Any, size: Sequence[int]) -> np.ndarray:
     return arr[None] if channels == GRAYSCALE_CHANNELS else arr.transpose(2, 0, 1)
 
 
+def normalise_images(x: np.ndarray, mean: Sequence[float] | None, std: Sequence[float] | None) -> np.ndarray:
+    """``[N, C, H, W]`` pixels in ``[0, 1]`` normalised per channel (the dataset manifest's normalisation, ISS-0157).
+
+    No statistics leave the pixels as they are. Three-channel statistics on a one-channel input use their average."""
+    if not mean or not std:
+        return x.astype(np.float32)
+    channels = x.shape[1]
+    m, s = np.asarray(mean, dtype=np.float32), np.asarray(std, dtype=np.float32)
+    if len(m) != channels:
+        m, s = np.full(channels, m.mean(), np.float32), np.full(channels, s.mean(), np.float32)
+    out: np.ndarray = ((x - m[None, :, None, None]) / s[None, :, None, None]).astype(np.float32)
+    return out
+
+
 @dataclass
 class GraphModel:
     model: Any
@@ -155,7 +169,13 @@ class GraphModel:
         if self.kind != "image_folder":
             raise GraphInputError("This model takes table rows, not images")
         size = self.spec["image_size"]
-        return np.stack([image_array(img, size) for img in images]) if images else np.empty((0, *size), np.float32)
+        if not images:
+            return np.empty((0, *size), np.float32)
+        return self.normalise_images(np.stack([image_array(img, size) for img in images]))
+
+    def normalise_images(self, x: np.ndarray) -> np.ndarray:
+        """Image pixels in ``[0, 1]`` normalised as in training (``spec.mean`` / ``spec.std`` per channel)."""
+        return normalise_images(x, self.spec.get("mean"), self.spec.get("std"))
 
     def forward(self, x: np.ndarray, batch_size: int = 256) -> Any:
         import torch

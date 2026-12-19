@@ -8,7 +8,9 @@ Data:
   last column), or several for multi-output regression (``tabular.data.target_columns``, e.g. a multi-step forecast's
   ``target__h1..``). Features are standardised with statistics from the training split.
 - **Image folder**: ``root/<class>/<image>``; images are resized to the graph input's ``[C, H, W]`` and scaled to
-  ``[0, 1]``. Always classification.
+  ``[0, 1]``. Always classification. A ``dataset.json`` written by a data pipeline is compiled into the loader's batch
+  transform (``ml/modalities/image/loader_transform.py``): its normalisation applies to every batch and is saved in
+  ``spec.json`` for inference; its online augmentation applies to training batches only.
 
 The graph must have one input and one output. Classification uses cross-entropy (output ``[B, classes]``),
 regression uses MSE (output ``[B]`` or ``[B, 1]``; ``[B, H]`` for H target columns). The output folder is self-contained: ``model.py`` (generated),
@@ -31,6 +33,7 @@ from typing import Any
 import numpy as np
 
 from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices
+from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.model_studio.codegen import generate
@@ -218,6 +221,15 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         std[std == 0] = 1.0
         x = (x - mean) / std
         spec.mean, spec.std = mean.tolist(), std.tolist()
+    batch_transform: loader_transform.LoaderTransform | None = None
+    if spec.kind == "image_folder":
+        batch_transform = loader_transform.from_manifest(loader_transform.read_manifest(data_path), x.shape[1])
+        spec.mean, spec.std = batch_transform.mean, batch_transform.std
+    augment_generator = torch.Generator().manual_seed(params.seed)
+
+    def prepare(batch: Any, train: bool) -> Any:
+        """The loader transform of a batch already on the device (identity for tables, standardised above)."""
+        return batch if batch_transform is None else batch_transform(batch, train, augment_generator)
 
     device = torch.device("cuda" if params.device != "cpu" and torch.cuda.is_available() else "cpu")
     module, source = build_module(analysis)
@@ -285,7 +297,7 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         extra: dict[str, float] = {}
         with torch.no_grad():
             for start in range(0, len(idx), 256):
-                bx = xt[idx[start : start + 256]].to(device)
+                bx = prepare(xt[idx[start : start + 256]].to(device), train=False)
                 by = yt[idx[start : start + 256]].to(device)
                 logits = model(bx)
                 loss, metrics = objective_outputs(logits, by)
@@ -376,7 +388,7 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
             if check_control():
                 stopped = True
                 break
-            bx, by = bx.to(device), by.to(device)
+            bx, by = prepare(bx.to(device), train=True), by.to(device)
             optimizer.zero_grad()
             loss = compute_loss(model(bx), by)
             if not torch.isfinite(loss):
@@ -461,6 +473,8 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         "task": spec.task,
         "objective": objective.name if objective else ("cross_entropy" if spec.task == "classification" else "mse"),
         "data_kind": spec.kind,
+        "normalisation": {"mean": spec.mean, "std": spec.std} if batch_transform and spec.mean else None,
+        "online_augment": asdict(batch_transform.augment) if batch_transform and batch_transform.augment else None,
         "classes": spec.classes,
         "parameters": {"total": n_params},
         "metrics": {k: round(v, 6) if isinstance(v, float) else v for k, v in metrics.items()},

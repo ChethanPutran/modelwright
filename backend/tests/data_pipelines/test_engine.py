@@ -221,6 +221,26 @@ def test_a_build_writes_a_new_dataset_version_with_its_provenance(store: Dataset
     assert again["dataset_version"] == "v2"
 
 
+def test_online_augment_writes_no_copies_and_records_the_loader_transform(store: DatasetStore, tmp_path: Path) -> None:
+    dataset_id = upload_folder(store, image_folder(tmp_path / "pets"))
+    document = image_document(dataset_id)
+    aug = next(n for n in document["nodes"] if n["id"] == "aug")
+    aug["settings"] = {"online": True, "hflip_p": 0.5, "rotation_degrees": 10, "colour_jitter": "brightness 0.3"}
+    planned = engine.run_graph(document, "aug", context(store))
+    assert planned.error is None and len(planned.rows("aug")) == len(planned.rows("split"))
+    config = DataPipelineBuildConfig(
+        pipeline_id="dp_1", pipeline_name="prep", revision=1, project_id="default", document=document
+    )
+    result = build_dataset(
+        config, execution_id=None, datasets=store, control=lambda: None, report=lambda p, m, metrics=None: None
+    )
+    root = Path(store.get(result["dataset_id"])["path"])
+    assert not any("~aug" in p.name for p in root.rglob("*.png"))
+    manifest = json.loads((root / "dataset.json").read_text())
+    assert manifest["online_augment"] == {"hflip_p": 0.5, "rotation_degrees": 10, "jitter": {"brightness": 0.3}}
+    assert manifest["normalisation"]["name"] == "imagenet"
+
+
 def test_a_stopped_build_leaves_no_dataset(store: DatasetStore, tmp_path: Path) -> None:
     dataset_id = upload_folder(store, image_folder(tmp_path / "pets"))
     config = DataPipelineBuildConfig(

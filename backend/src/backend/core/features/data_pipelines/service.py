@@ -1,8 +1,8 @@
 """Data pipelines of a project: save and load documents, YAML, cached previews, and what a build runs.
 
 Documents are saved pipelines of kind ``data`` (``WorkspaceStore``), so revisions and optimistic concurrency are the
-saved-pipeline ones. Saving a new revision drops the cached previews of the old one. A preview runs off the event loop
-with a time limit and is cached for ``PREVIEW_TTL_SECONDS``; the same request on the same revision is served from the
+saved-pipeline ones. Saving a new revision drops the cached previews of the old one. A preview runs in a child process
+(``preview_worker``) that is killed when it exceeds its time limit, and is cached for ``PREVIEW_TTL_SECONDS``; the same request on the same revision is served from the
 cache. A build is a job (``controllers/data_pipeline_controller.py``) on the revision returned by ``build_config``.
 """
 
@@ -20,12 +20,9 @@ from typing import Any
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import graph
-from backend.core.features.data_pipelines.config import (
-    PREVIEW_TIME_LIMIT_SECONDS,
-    PREVIEW_TTL_SECONDS,
-)
-from backend.core.features.data_pipelines.context import make_context
-from backend.core.features.data_pipelines.preview import build_preview, deadline_checkpoint, recorded_files
+from backend.core.features.data_pipelines.config import PREVIEW_TTL_SECONDS
+from backend.core.features.data_pipelines.preview import recorded_files
+from backend.core.features.data_pipelines.preview_worker import PREVIEW_SETTINGS, PreviewJob, run_preview
 from backend.core.features.data_pipelines.store import PreviewStore
 from backend.core.features.workspace.store import DATA, WorkspaceStore
 
@@ -149,9 +146,22 @@ class DataPipelineService:
         await self._drop_files(await self.previews.remove(expired_before=now))
         preview_id = f"pv_{uuid.uuid4().hex[:12]}"
         files_dir = self.files_root / preview_id
-        ctx = make_context(project_id, self.datasets, deadline_checkpoint(PREVIEW_TIME_LIMIT_SECONDS), sample_rows)
+        from backend.core.platform.config import settings
+
+        job = PreviewJob(
+            document=saved["document"],
+            node_id=node_id,
+            project_id=project_id,
+            sample_rows=sample_rows,
+            datasets_root=str(self.datasets.root),
+            datasets_max_bytes=self.datasets.max_bytes,
+            files_dir=str(files_dir),
+            preview_id=preview_id,
+            now=now,
+            settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
+        )
         try:
-            result = await asyncio.to_thread(build_preview, saved["document"], node_id, ctx, files_dir, preview_id, now)
+            result = await asyncio.to_thread(run_preview, job)
         except BaseException:
             shutil.rmtree(files_dir, ignore_errors=True)
             raise

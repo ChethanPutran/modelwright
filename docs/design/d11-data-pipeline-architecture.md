@@ -202,7 +202,11 @@ D22 §3.2, revision 0014) builds the first connector without the full `Connector
 - **Import** is a background job. It downloads the Parquet files the dataset viewer lists for one config and the chosen
   splits (never a loading script, so no remote code runs), checks the upload size cap before and during the download,
   and stores `<name>/<split>/<file>.parquet` with `DatasetStore.create`: a new table dataset, or the next version of
-  the dataset named in the request. The provenance (`imported_from`) and a `dataset_imports` row record it, and the
+  the dataset named in the request. Files with an `Image` column become an image folder instead
+  (`<class>/<split>-<n>.<ext>` and `manifest.csv`; classes from the `ClassLabel` names), which the image trainer,
+  labeling and data pipelines read. Gated or private datasets name a project secret holding a Hugging Face token
+  (`token_secret`); datasets without a Parquet conversion fail with what to do (ISS-0199). The import job can be
+  stopped from the Jobs screen; an import interrupted by a restart is marked failed (ISS-0151). The provenance (`imported_from`) and a `dataset_imports` row record it, and the
   search marks the results the project has imported.
 - **Connections** name a URI, an access mode and an optional secret (`ACCESS_KEY_ID:SECRET_ACCESS_KEY`, read through
   the secret store, which logs the read). Each one is checked when the list is read: S3 with `HeadBucket` on the
@@ -298,7 +302,8 @@ The first slice of the data graph backs the DataPipeline screen (d21 "DataPipeli
 
 Steps built: sources `image_folder` (class sub-folders give the label) and `table_file` (CSV, JSON Lines, JSON); image transforms
 `remove_bad_files` (undecodable files, byte-identical duplicates), `labels_from_csv`, `resize_normalise`, `center_crop`,
-`augment` (flip, rotation, colour jitter, N copies of train rows); table transforms `filter_rows`, `select_columns`,
+`augment` (flip, rotation, colour jitter: N copies of train rows, or, with "At load time (per batch)", no copies and an
+`online_augment` entry in `dataset.json` that the image trainer applies per training batch); table transforms `filter_rows`, `select_columns`,
 `dedupe_rows`; `split` (train/validation/test, stratified by a label column, seeded); `write_dataset` (image folder, CSV
 or JSON Lines). All random choices are seeded by row id and node id, so a preview shows exactly what a build writes.
 
@@ -310,13 +315,21 @@ Storage (D22 §3.3, Alembic 0015): a data pipeline is a saved pipeline document 
 optimistic concurrency (`base_revision`, 409) are one code path. `data_previews` caches a preview's result and files
 folder (`var/temp/previews/<id>`) for 24 hours; a new revision drops the old revision's previews.
 
-Execution: a preview runs in a thread off the event loop on a fixed random sample (default 200 source rows, at most
-1000) with a 60 s limit; a step error comes back as an error diagnostic and is not cached. A build is a `data_pipeline`
+Execution: a preview runs in a child process (`preview_worker.py`, started with `spawn`) on a fixed random sample
+(default 200 source rows, at most 1000) with a 60 s limit checked between rows; the API kills the process when it runs
+15 s past that (a step stuck in one decode), and answers 422. A step error comes back as an error diagnostic and is not
+cached. A build is a `data_pipeline`
 job (`handlers/data_pipeline_handler.py`) started as a one-step run in the pipeline's project: progress is reported per
 step and per row written, pause waits and stop raises, and a stopped or failed build removes what it wrote.
 
-Differences from sections 5.1–5.3, recorded as issues: no content-hash step cache (ISS-0156), augmentation is offline
-(ISS-0157), previews are not sandboxed (ISS-0159), no Hub source yet (ISS-0155), no Parquet without pyarrow (ISS-0158).
+Loader transform (ISS-0157, 2026-12-19): `dataset.json` carries the `normalisation` (Resize + normalise) and the
+`online_augment` of the graph; the Model Studio image trainer compiles them into a per-batch transform
+(`core/engines/ml/modalities/image/loader_transform.py`): seeded flip, rotation and colour jitter on training batches,
+then the per-channel normalisation on every batch. The normalisation is saved in the model's `spec.json`, so inference,
+evaluation and the model server normalise the same way.
+
+Differences from sections 5.1–5.3, recorded as issues: no content-hash step cache (ISS-0156), previews run in a
+separate process but not in a sandbox (ISS-0122), no Hub source yet (ISS-0155), no Parquet without pyarrow (ISS-0158).
 
 ## 6. Synthetic data generation
 

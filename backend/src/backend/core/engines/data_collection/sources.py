@@ -211,12 +211,16 @@ class PoliteHttpClient:
         retries: int = 2,
         gate: Callable[[], Awaitable[None]] | None = None,
         allow_private: bool | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         # `gate` runs before every request: it waits while the scraper is
         # paused and raises ScraperStopped once it is stopped.
         from backend.core.platform.config import settings
 
         self._gate = gate
+        # Extra headers of every request (e.g. a Hub token). aiohttp drops Authorization on a redirect to another
+        # origin, so a token is not sent on to a CDN.
+        self._headers = dict(headers or {})
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         # The operator's ceiling (Settings screen) wins over a faster rate asked for by a run; read per client, so a
         # change applies from the next run.
@@ -242,7 +246,12 @@ class PoliteHttpClient:
             trace_configs.append(trace)
         self._session = aiohttp.ClientSession(
             timeout=self._timeout,
-            headers={"User-Agent": USER_AGENT, "Accept": BROWSER_ACCEPT, "Accept-Language": "en-US,en;q=0.7"},
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": BROWSER_ACCEPT,
+                "Accept-Language": "en-US,en;q=0.7",
+                **self._headers,
+            },
             connector=connector,
             trace_configs=trace_configs,
         )

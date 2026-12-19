@@ -64,7 +64,7 @@ def _images(gm: graph_runtime.GraphModel, root: Path) -> tuple[np.ndarray, list[
     for f, _ in items:
         with Image.open(f) as img:
             images.append(graph_runtime.image_array(img, gm.spec["image_size"]))
-    return np.stack(images), [label for _, label in items], [f.relative_to(root).as_posix() for f, _ in items]
+    return gm.normalise_images(np.stack(images)), [label for _, label in items], [f.relative_to(root).as_posix() for f, _ in items]
 
 
 def _targets(gm: graph_runtime.GraphModel, labels: list[Any]) -> np.ndarray:

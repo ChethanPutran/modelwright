@@ -8,7 +8,9 @@ stored here except what an import downloads.
   API pages by cursor in a Link header that the client does not expose, so pages are cut from one longer answer).
 - Details: the repository info (licence, gated, files) and the dataset viewer's ``/info`` (configs, splits, columns)
   and ``/size`` (bytes of the Parquet files an import downloads).
-- Import files: the dataset viewer's ``/parquet`` list of Parquet files per config and split.
+- Import files: the dataset viewer's ``/parquet`` list of Parquet files per config and split. Gated and private
+  datasets need a Hugging Face token (the import's ``token_secret``, sent as a bearer token by the HTTP client).
+  Datasets the viewer has not converted to Parquet (loading scripts, some very large ones) cannot be imported (ISS-0199).
 """
 
 from __future__ import annotations
@@ -26,6 +28,11 @@ logger = logging.getLogger(__name__)
 
 API = "https://huggingface.co/api"
 VIEWER = "https://datasets-server.huggingface.co"
+NO_PARQUET_HINT = (
+    "Gated or private datasets need a Hugging Face access token: store it as a project secret allowed for "
+    "data_collection and name it in token_secret. Datasets with a loading script, or too large for the dataset "
+    "viewer, have no Parquet conversion and cannot be imported yet."
+)
 REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}(/[A-Za-z0-9][A-Za-z0-9_.-]{0,95})?$")
 MAX_SEARCH = 100
 MAX_DESCRIPTION_CHARS = 300
@@ -210,14 +217,17 @@ async def details(http: HubHttp, ref: str) -> dict[str, Any]:
 async def parquet_files(http: HubHttp, ref: str, config: str | None, splits: list[str]) -> list[ParquetFile]:
     """The Parquet files of one config (default: the first) and the given splits (empty: all)."""
     ref = check_ref(ref)
-    listed = (await _get(http, f"{VIEWER}/parquet", {"dataset": ref})).get("parquet_files") or []
+    try:
+        listed = (await _get(http, f"{VIEWER}/parquet", {"dataset": ref})).get("parquet_files") or []
+    except DataSourceNotFoundError as exc:
+        raise DataSourceError(f"The dataset viewer gives no Parquet files of {ref}. {NO_PARQUET_HINT}") from exc
     files = [
         ParquetFile(str(f["config"]), str(f["split"]), str(f["url"]), str(f["filename"]), int(f.get("size") or 0))
         for f in listed
         if isinstance(f, dict) and f.get("url") and f.get("filename")
     ]
     if not files:
-        raise DataSourceError(f"{ref} has no Parquet files in the dataset viewer, so it cannot be imported")
+        raise DataSourceError(f"{ref} has no Parquet files in the dataset viewer. {NO_PARQUET_HINT}")
     configs = list(dict.fromkeys(f.config for f in files))
     chosen = config or configs[0]
     if chosen not in configs:

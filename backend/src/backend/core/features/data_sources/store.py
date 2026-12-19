@@ -7,12 +7,13 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from backend.core.features.data_sources.models import DatasetImportRow, DataSourceError, StorageConnectionRow
 
 CONNECTION_PREFIX, IMPORT_PREFIX = "sc_", "di_"
+RUNNING, FAILED = "running", "failed"
 ACCESS = ("read_only", "read_write")
 
 
@@ -94,7 +95,7 @@ class DataSourceStore:
             dataset_id=None,
             dataset_version=None,
             job_id=job_id,
-            status="running",
+            status=RUNNING,
             imported_at=datetime.now(UTC),
         )
         async with self._session() as session, session.begin():
@@ -114,6 +115,16 @@ class DataSourceStore:
             row.dataset_version = dataset_version
             if status == "completed":
                 row.imported_at = datetime.now(UTC)
+
+    async def fail_unfinished(self) -> int:
+        """Server start: imports left ``running`` by a previous process (their job died with it) become ``failed``;
+        returns how many (ISS-0151)."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            result = await session.execute(
+                update(DatasetImportRow).where(DatasetImportRow.status == RUNNING).values(status=FAILED)
+            )
+        return int(result.rowcount or 0)
 
     async def imported(self, project_id: str, provider_id: str, refs: Sequence[str]) -> dict[str, DatasetImportRow]:
         """ref -> the project's latest completed import of it."""

@@ -2,7 +2,8 @@
 status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``).
 
 Modules: ``models`` (tables, errors), ``store`` (persistence), ``providers`` (static catalog and filters), ``hub``
-(the Hub's HTTP APIs), ``connections`` (status checks), ``importer`` (the import job) and ``service``.
+(the Hub's HTTP APIs), ``connections`` (status checks), ``importer`` (the import job), ``image_folder`` (image columns written as an image
+folder) and ``service``.
 """
 
 from backend.core.features.data_sources.models import (

@@ -301,7 +301,8 @@ class JobRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-UNFINISHED_JOBS = ("pending", "queued", "running", "retrying")
+UNFINISHED_JOBS = ("pending", "queued", "running", "retrying", "paused")
+INTERRUPTED_ERROR = "Interrupted by a server restart"
 # Fields of the Jobs list view that are stored; configs are not (they may hold credentials).
 JOB_RECORD_KEYS = (
     "job_id",
@@ -368,7 +369,7 @@ class RunStore:
             jobs = await session.execute(
                 update(JobRecord)
                 .where(JobRecord.status.in_(UNFINISHED_JOBS))
-                .values(status=INTERRUPTED, updated_at=datetime.now(UTC))
+                .values(status=INTERRUPTED, error=INTERRUPTED_ERROR, updated_at=datetime.now(UTC))
             )
         count = result.rowcount or 0
         if count:
@@ -1048,6 +1049,7 @@ def _job_view(row: JobRecord) -> dict[str, Any]:
         "project_id": row.project_id,
         "control": None,
         "stored": True,
+        **({"error": row.error} if row.error else {}),  # e.g. "Interrupted by a server restart" set at start()
     }
 
 

@@ -1,4 +1,5 @@
-"""Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, source).
+"""Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, online
+augmentation, source); the image trainer compiles the last two into its loader transform.
 
 - ``image_folder``: ``<label>/<name>.png|jpg`` (``unlabelled/`` without a label), the layout the image trainer reads,
   and ``manifest.csv`` with each file's split and values.
@@ -123,6 +124,7 @@ def write_dataset(
         "splits": dict(Counter(str(r.fields["split"]) for r in rows if "split" in r.fields)),
         "schema": profile.schema(rows, profile.image_sizes(rows)),
         "normalisation": first_image.normalisation() if first_image else None,
+        "online_augment": first_image.online_augment() if first_image else None,
     }
     return path, manifest
 

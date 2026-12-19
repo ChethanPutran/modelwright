@@ -8,6 +8,9 @@ MAX_SAMPLE_ROWS = 1000
 PREVIEW_SAMPLES_SHOWN = 8
 # A preview stops with an error after this long; it runs on a sample, so this is generous.
 PREVIEW_TIME_LIMIT_SECONDS = 60.0
+# The preview process is killed this long after the time limit (start-up of the process, and a step stuck in one
+# call that never reaches the time-limit check; ISS-0159).
+PREVIEW_KILL_GRACE_SECONDS = 15.0
 # How long a cached preview (its result and files) is kept.
 PREVIEW_TTL_SECONDS = 24 * 3600
 # Longest side of a preview's before/after files, and the size of the inline thumbnail.

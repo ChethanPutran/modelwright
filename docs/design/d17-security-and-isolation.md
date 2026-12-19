@@ -166,6 +166,14 @@ forward pass of `core/engines/model_studio/custom_runner.py` (which imports noth
   Registered custom components are not yet usable in graphs (ISS-0123), so generated code, the dry-run, training and
   serving still run only core-library code.
 
+### 4.5 Data-pipeline previews (separate process, 2026-12-19)
+
+A data-pipeline preview decodes user-supplied files (images, tables) with platform code only. It runs in a child
+process (`core/features/data_pipelines/preview_worker.py`, `spawn`), so a decoder stuck on a crafted file cannot hold
+an API thread: the API kills the child once the preview's time limit plus a grace has passed (ISS-0159). The child gets
+only the dataset store root and the path-check settings it needs; it runs as the server's user without resource limits,
+like T0 (ISS-0122 covers T1).
+
 ## 5. Network egress policy
 
 Default-deny egress for job containers, with these allowances:
