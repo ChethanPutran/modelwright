@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.planned import router as planned_routes
 from backend.api.project_scope import job_in_project
+from backend.api.routes import assistant as assistant_routes
 from backend.api.routes import audit as audit_routes
 from backend.api.routes import auth as auth_routes
 from backend.api.routes import automations as automations_routes
@@ -53,6 +54,7 @@ from backend.api.routes import sweeps as sweeps_routes
 from backend.api.routes import workspace as workspace_routes
 from backend.api.websocket import router as websocket_router
 from backend.core.engines.model_import import reset_import_analysis_store
+from backend.core.features.assistant import reset_assistant_store
 from backend.core.features.automations import reset_automation_store, run_scheduler
 from backend.core.features.bundles.import_store import reset_import_store
 from backend.core.features.checkpoints.store import reset_project_settings_store
@@ -186,6 +188,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await reset_monitoring_store()
     await reset_rollout_store()
     await reset_automation_store()
+    await reset_assistant_store()
     await reset_import_analysis_store()
     await reset_preference_store()
     logger.info("Application shutdown complete")
@@ -253,6 +256,7 @@ app.include_router(model_studio_authoring_routes.router, prefix=settings.API_V1_
 app.include_router(model_import_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(sample_projects_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(automations_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(assistant_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(model_studio_routes.graphs_router, prefix=settings.API_V1_PREFIX)
 # Planned contracts for the proposed screens (docs/design/d21): documented in /docs, answer 501. Last, so real routes win.
 app.include_router(planned_routes.router, prefix=settings.API_V1_PREFIX)

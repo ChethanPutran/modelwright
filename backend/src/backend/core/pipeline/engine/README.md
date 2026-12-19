@@ -86,7 +86,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Imported by
 
-`api.models`, `api.routes`, `api.websocket`, `config`, `controllers`, `features.bundles`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `features.inference`, `features.labeling`, `features.registry`, `features.samples`, `features.stages`, `features.sweeps`, `features.training`, `features.workspace`, `pipeline.compute`, `pipeline.step_resources`, `platform.database`, `dependencies`, `main`
+`api.models`, `api.routes`, `api.websocket`, `config`, `controllers`, `features.assistant`, `features.bundles`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `features.inference`, `features.labeling`, `features.registry`, `features.samples`, `features.stages`, `features.sweeps`, `features.training`, `features.workspace`, `pipeline.compute`, `pipeline.step_resources`, `platform.database`, `dependencies`, `main`
 
 ### Settings read
 

@@ -1,4 +1,4 @@
-// Calls of the Model Studio sub-screens (d21 "Model Studio"; contracts in backend/src/backend/api/schemas, the still-planned ones in api/planned/studio.py).
+// Calls of the Model Studio sub-screens (d21 "Model Studio"; contracts in backend/src/backend/api/schemas).
 import { apiService } from '../../services/api.jsx';
 
 const graph = (graphId) => `/model-graphs/${encodeURIComponent(graphId)}`;

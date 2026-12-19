@@ -27,6 +27,8 @@ Rules:
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
+- [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a
+  draft) and record the result in ISS-0217; the assistant is tested only against a fake Anthropic client.
 
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The
@@ -65,6 +67,9 @@ Rules:
 - [x] Cloud deployment targets (SageMaker, Azure ML, Vertex AI, HF Endpoints) behind one interface
   (`core/engines/ml/serving/cloud/`), credentials from project secrets, SDKs optional. Branch `feat/cloud-deploy-targets`.
   Still to do: one live deployment per provider (ISS-0197) and builds through the deploy runner (ISS-0198).
+- [x] Assistant on the Pipeline Canvas and in Model Studio (d21 "Assistant", un-deferred 2026-12-20): Claude with
+  read-only tools, conversations per project, proposals the user applies. Branch `feat/assistant`. Still to do:
+  streaming replies (ISS-0216) and a live check (ISS-0217).
 
 ## Platform foundations (d19 phase 0)
 - [x] Run history store, SQLite or Postgres (ISS-0004 slice 1). Branch `feat/platform-foundations`.

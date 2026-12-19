@@ -1,11 +1,12 @@
 // The assistant's chat beside the pipeline canvas (Assistant design): a 340 px pane with the conversation, the drafted
 // steps to accept one by one, the evidence a reply is based on, fixes to apply, follow-up chips and the message box.
 // Nothing changes the pipeline until the user accepts or applies. Data: GET /assistant/conversations/{id},
-// POST .../messages, PATCH .../proposals/{id} (contracts in api/planned/studio.py).
+// POST .../messages, PATCH .../proposals/{id} (contract in api/schemas/assistant.py).
 import { useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, InputBase, Typography } from '@mui/material';
 import { DesignIcon, InspectorPane, smallButtonSx } from '../../../../components/ui';
 import { MONO_STACK } from '../../../../components/Theme';
+import { latestSuggestions } from '../../../ModelStudio/assistantMessages.js';
 
 export const ASSISTANT_WIDTH = 340;
 
@@ -64,7 +65,7 @@ function AssistantReply({ message, onAccept, onEdit, onApplyFix, onShowFiles }) 
 export default function AssistantChat({ messages, busy, onSend, onAccept, onApplyFix }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState(null);
-  const suggestions = [...messages].reverse().find((m) => m.role === 'assistant')?.suggestions || [];
+  const suggestions = latestSuggestions(messages);
   const send = (body) => {
     const t = (body ?? text).trim();
     if (!t || busy) return;

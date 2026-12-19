@@ -757,6 +757,33 @@ the training step reported; `name` is `Run #<run number>`; `recipe_hash` leaves 
 
 On the Pipeline Canvas, a chat assistant drafts pipeline steps from a goal and explains and proposes fixes for problems; nothing changes until the user applies a proposal.
 
+**Status (2026-12-20): implemented** (branch `feat/assistant`). The four routes below are real (`api/routes/assistant.py`,
+contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend:
+`core/features/assistant/` (`store`: tables `assistant_conversations` and `assistant_messages`, Alembic 0020, per
+project; `platform`: the read-only view of runs, datasets, model graphs and validation, implemented in
+`controllers/assistant_platform.py`; `tools`: the tool definitions and their execution; `llm`: the Anthropic Python SDK
+client (imported lazily), system prompt and manual tool-use loop; `service`). Answers to the open questions:
+
+- Provider: Claude through the Anthropic API (`ANTHROPIC_API_KEY`, `ASSISTANT_MODEL` default `claude-opus-5-5`,
+  `ASSISTANT_TIMEOUT_SECONDS`; the key is a `SecretStr`, shown on the Settings screen only as set or not set, and never
+  logged). Adaptive thinking, effort `medium`, server-side refusal fallbacks on (`fallbacks: "default"`). Without a key,
+  `POST .../messages` answers **503** "The assistant is not configured" and stores nothing; a Claude API failure or a
+  timeout answers **502** and stores nothing.
+- Model Studio gets the assistant too (context kind `model_graph`): the Assistant view in Studio's More… menu is the real
+  panel (no `ComingSoon`); its proposals are shown and can be discarded, applying stays on the Pipeline Canvas.
+- No streaming: one 201 response per message, as the contract says (ISS-0216).
+- Tools (all read-only, scoped to the caller's project): `list_stages`, `describe_stage`, `list_runs`, `explain_run`,
+  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`; and two that only shape the reply:
+  `propose_steps` (each step is checked against the stage catalog: unknown stage and out-of-range or unknown option values
+  are `error` problems, unknown config keys are dropped with a `warning`) and `suggest_followups`. Evidence
+  (`based_on`) records stage catalog, dataset and validation lookups.
+- Confirmation: the assistant never writes, runs or deploys. Proposals are data; the builder applies accepted steps
+  client-side and records the decision with `PATCH .../proposals/{id}`; later replies see the decisions in their history.
+- Auth: the routes are `write` (they store messages), so viewers can read conversations but not chat. Starting a
+  conversation and deciding a proposal are audited (`assistant_conversation_started`, `assistant_proposal_decided`).
+- Tested with a fake Anthropic client only (`tests/api/test_assistant.py`); no live call to the Claude API was made
+  while building it.
+
 **Uses today**
 
 | Endpoint | What the screen uses |

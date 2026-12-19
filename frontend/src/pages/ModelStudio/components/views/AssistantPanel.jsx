@@ -1,7 +1,8 @@
 // Assistant (d21 "Assistant"): a chat bound to this model graph that explains problems and proposes changes; nothing
 // changes until the user applies a proposal. Data: POST /assistant/conversations, POST .../messages, PATCH
-// .../proposals/{id}. Proposals carry pipeline steps (stage configs), so from Model Studio they are shown and can be
-// discarded, but applying them belongs to the Pipeline Canvas.
+// .../proposals/{id} (backend: core/features/assistant, Claude with read-only tools over the project). Proposals carry
+// pipeline steps (stage configs), so from Model Studio they are shown and can be discarded, but applying them belongs to
+// the Pipeline Canvas. Without a Claude API key the backend answers 503 and the message says so.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, Link, TextField, Tooltip, Typography } from '@mui/material';
@@ -9,6 +10,7 @@ import { Send } from '@mui/icons-material';
 import ViewFrame from '../../../../components/ui/ViewFrame';
 import { errorText, plural } from './viewUtils.js';
 import { patchProposal, sendMessage, startConversation } from '../../api.js';
+import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../assistantMessages.js';
 
 const ACTION_TONE = { add: 'success.main', update: 'info.main', remove: 'error.main' };
 
@@ -101,19 +103,25 @@ export default function AssistantPanel({ onClose, pkg, graphId, selection }) {
     setText('');
     setBusy(true);
     setNotice(null);
-    setMessages((ms) => [...ms, { id: `local-${ms.length}`, role: 'user', text: t }]);
+    const pending = pendingUserMessage(t);
+    setMessages((ms) => [...ms, pending]);
     sendMessage(conv.id, { text: t, context, focus_step: selection || null })
       .then((reply) => {
-        setMessages((ms) => [...ms, reply]);
+        setMessages((ms) => withReply(ms, pending.id, reply));
       })
-      .catch((err) => setNotice({ severity: 'error', text: errorText(err) }))
+      .catch((err) => {
+        // Nothing was stored: the question goes back into the box so it can be sent again.
+        setMessages((ms) => withoutMessage(ms, pending.id));
+        setText(t);
+        setNotice({ severity: 'error', text: errorText(err) });
+      })
       .finally(() => setBusy(false));
   };
 
   const setStatus = (p, status) =>
     patchProposal(conv.id, p.id, { status, applied_step_ids: null })
       .then((r) => {
-        setMessages((ms) => ms.map((m) => ({ ...m, proposals: (m.proposals || []).map((x) => (x.id === r.id ? r : x)) })));
+        setMessages((ms) => withProposal(ms, r));
       })
       .catch((err) => setNotice({ severity: 'error', text: errorText(err) }));
 

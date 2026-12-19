@@ -1,4 +1,4 @@
-// The four deferred features show "coming soon" and the API client no longer answers a planned 501 with example data.
+// The three deferred features show "coming soon" and the API client no longer answers a planned 501 with example data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -18,6 +18,8 @@ test('federated, plugins and classroom routes show coming soon', () => {
   }
 });
 
-test('the assistant view is a coming soon panel', () => {
-  assert.match(read('../src/pages/ModelStudio/components/studioViews.js'), /AssistantPlanned/);
+test('the assistant view is the real panel, no longer coming soon', () => {
+  const views = read('../src/pages/ModelStudio/components/studioViews.js');
+  assert.match(views, /View: AssistantPanel/);
+  assert.ok(!views.includes('AssistantPlanned'));
 });

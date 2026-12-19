@@ -1,4 +1,4 @@
-// A screen whose backend is not built yet (federated learning, plugins, classroom, assistant). It shows no data: the
+// A screen whose backend is not built yet (federated learning, plugins, classroom). It shows no data: the
 // backend answers 501 and the platform never makes example data up for the screen (d21).
 import { Box, Typography } from '@mui/material';
 import PageHeading from './PageHeading';

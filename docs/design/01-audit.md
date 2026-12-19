@@ -77,6 +77,8 @@ First slice, 2026-12-18: `core/engines/model_studio/` (backend), `frontend/src/p
 | Comments on graph nodes | Done | Threads pinned to node uids with replies, @mentions and resolve, per graph and project (`core/engines/model_studio/comments.py`, 2026-12-19). Live co-editing (presence, cursors, shared edits) is missing (ISS-0121) |
 | Saved graphs with revisions | Done | File store under `var/models/graphs/` (Postgres later, ISS-0004). Revisions record their number and author; `GET /model-graphs/{id}/diff` compares two revisions (nodes by uid, settings, wiring, size) and `/runs` lists the runs that trained each revision (2026-12-19) |
 
+Assistant (2026-12-20, `core/features/assistant/`, d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio, answered by Claude (Anthropic API, `ANTHROPIC_API_KEY`) with read-only tools over the project's stage catalog, runs, datasets, model graphs and validation. It drafts steps checked against the stage catalog; the user applies them, the assistant never writes. Partial: replies are not streamed (ISS-0216) and the integration is tested only against a fake client, never live (ISS-0217).
+
 Training a drawn graph works (2026-12-18): "Train" in Model Studio opens the builder with a training stage set to "Custom graph (Model Studio)", and `core/engines/model_studio/trainer.py` trains it on tabular data or an image folder (d13 status note). Language models still use the GPT-2-style and BERT-style path.
 
 ## Module C: Tensor and graph validation (about 35%)

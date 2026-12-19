@@ -288,6 +288,15 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("DEPLOY_NETWORK", "Docker network", "text"),
                     ],
                 ),
+                SettingGroup(
+                    title="Assistant",
+                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API).",
+                    fields=[
+                        f("ANTHROPIC_API_KEY", "Claude API key", "secret", "Empty means the assistant is off."),
+                        f("ASSISTANT_MODEL", "Model", "text"),
+                        f("ASSISTANT_TIMEOUT_SECONDS", "Reply timeout (seconds)", "number"),
+                    ],
+                ),
             ],
         ),
     ]
