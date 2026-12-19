@@ -147,7 +147,8 @@ Rules:
 - [x] Step 4b: `learning_task` field in the training config and catalog (options from the task registry, checked against the modality); the new `featurize` stage (config, job, handler, resolver, catalog, palette, frontend map).
 - [x] Step 5 (first modality): time series = windows (`ml/modalities/timeseries/windows.py`) read by the tabular reader and trained by a graph as regression; task `forecasting`.
 - [x] Audio modality: WAV class folders featurized into log-mel spectrogram images (`ml/modalities/audio`), read by the image reader and trained by a graph as classification.
-- [ ] Video modality (an adapter plus tasks).
+- [x] Video modality: `ml/modalities/video` samples evenly spaced frames per clip (PyAV) into an image folder that image graphs train on (frame-level classification; a clip's prediction is the majority or mean over its frames); `frames_per_clip` and `frame_size` in the featurize stage.
+- [ ] Video follow-ups: a temporal model (3D or frame-sequence components) for motion-dependent classes, a clip-level train/validation split, and clip-level prediction on the server.
 - [x] Image and audio featurizers for the `featurize` stage (image: resize, grayscale and seeded augmented copies in `ml/modalities/image/featurize.py`, pixel ops shared with the data-pipeline steps in `image/transforms.py`; audio: log-mel spectrogram images in `ml/modalities/audio/modality.py`).
 - [ ] Audio follow-ups: a raw-audio codec for `/predict` (a deployed audio model takes spectrogram images today), formats other than WAV, and enabling the "Keyword spotting" pipeline template (add a featurize step).
 - [x] LSTM/TCN components in the Model Studio library (TCN block `pack.temporal.TCNBlock`; LSTM/GRU/RNN were already there), and forecasting metrics (MASE, sMAPE in `ml/tasks/metrics.py`, reported by graph evaluation for window models). Branch `feat/forecasting`.

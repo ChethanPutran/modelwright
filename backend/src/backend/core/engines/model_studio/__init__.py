@@ -11,7 +11,7 @@ if "torch-graph" not in BACKENDS:
         Backend(
             "torch-graph",
             "Model Studio graph (PyTorch)",
-            modalities=("tabular", "image", "timeseries", "audio"),
+            modalities=("tabular", "image", "timeseries", "audio", "video"),
             tasks=("classification", "regression", "forecasting", "gan"),
             trainer="backend.core.engines.model_studio.trainer:train_graph",
         ),

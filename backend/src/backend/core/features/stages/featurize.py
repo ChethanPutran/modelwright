@@ -1,4 +1,4 @@
-"""Turn raw data of a modality (a time series or an audio folder today) into what a trainer reads."""
+"""Turn raw data of a modality (a time series, image, audio or video folder) into what a trainer reads."""
 
 import logging
 from pathlib import Path

@@ -45,5 +45,6 @@ None.
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_registries.py`
+- `backend/tests/ml/test_video.py`
 
 <!-- module-facts:end -->

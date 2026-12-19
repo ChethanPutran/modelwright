@@ -38,3 +38,6 @@ class FeaturizeConfig(BaseModel):
     clip_seconds: float = Field(
         default=1.0, gt=0, le=60, description="Clips are trimmed or zero-padded to this length (sets the width)"
     )
+    # Video (modality "video"): sampled frames become an image folder (see ml/modalities/video/frames.py).
+    frames_per_clip: int = Field(default=8, ge=1, le=256, description="Evenly spaced frames sampled from each clip")
+    frame_size: int = Field(default=112, ge=8, le=1024, description="Side of the square frames written (pixels)")

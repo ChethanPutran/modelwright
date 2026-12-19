@@ -16,11 +16,11 @@ def test_registry_resolves_string_entries_lazily_and_rejects_duplicates():
         reg.get("nope")
 
 
-def test_text_is_the_default_modality_and_others_are_coming_soon():
+def test_text_is_the_default_modality_and_every_modality_is_built():
     text = get_modality()
     assert text.name == "text" and text.available
     assert text.comparison_metric == "perplexity"
-    assert "video" in MODALITIES and not get_modality("video").available
+    assert all(get_modality(name).available for name in MODALITIES)
     with pytest.raises(ValueError, match="does not support"):
         get_modality("video").require("load_model")
 
@@ -30,7 +30,7 @@ def test_tasks_and_backends_line_up():
     assert task_for_objective("masked").name == "masked_language_modeling"
     assert backend_for("text", "language_modeling").name == "hf-transformers"
     with pytest.raises(ValueError, match="No backend"):
-        backend_for("video", "classification")
+        backend_for("text", "forecasting")
     for name in BACKENDS:
         for task in BACKENDS.get(name).tasks:
             assert task in TASKS
@@ -60,7 +60,7 @@ def test_training_catalog_offers_modalities_from_the_registry():
     assert field["default"] == "text"
     options = {o["value"]: o for o in field["options"]}
     assert not options["text"].get("disabled") and not options["image"].get("disabled")
-    assert options["video"]["disabled"] and set(options) == set(MODALITIES)
+    assert not any(o.get("disabled") for o in options.values()) and set(options) == set(MODALITIES)
 
 
 def test_load_dataset_picks_the_modality_that_accepts_the_path(tmp_path):
