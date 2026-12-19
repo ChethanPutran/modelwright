@@ -102,8 +102,50 @@ def recent_runs(runs: list[dict[str, Any]], name: str | None, now: datetime | No
     return out
 
 
+# Labels of the evaluation metrics a production model card shows (the registry's version metrics).
+MODEL_METRIC_LABELS = {"accuracy": "Accuracy", "macro_f1": "Macro F1", "r2": "R²", "mae": "MAE", "perplexity": "Perplexity"}
+# Deployment status (core/features/deployment/deployments.py) -> the Overview's health.
+DEPLOYMENT_HEALTH = {"healthy": "healthy", "degraded": "degraded", "stopped": "down", "failed": "down"}
+
+
+def model_counts(models: list[dict[str, Any]]) -> dict[str, int]:
+    """Registered models and how many have a production version (ModelCounts)."""
+    return {"registered": len(models), "in_production": sum(1 for m in models if m.get("production_version"))}
+
+
+def production_card(
+    detail: dict[str, Any], deployment: dict[str, Any] | None, traffic: dict[str, Any] | None
+) -> dict[str, Any]:
+    """The ProductionModelCard of a production version (the registry's version detail) and its first deployment."""
+    summary = detail["summary"]
+    metrics = [
+        {"name": name, "label": MODEL_METRIC_LABELS.get(name, name), "value": float(value)}
+        for name, value in (summary.get("metrics") or {}).items()
+    ]
+    health = None
+    if deployment is not None:
+        health = {
+            "deployment_id": deployment["deployment_id"],
+            "health": DEPLOYMENT_HEALTH.get(str(deployment.get("status")), "unknown"),
+            "replicas": int(deployment.get("replicas_ready") or 0),
+            "requests_24h": (traffic or {}).get("requests"),
+        }
+    report = detail.get("evaluation_report_id")
+    return {
+        "model_version": summary,
+        "metrics": metrics,
+        "deployment": health,
+        "evaluation_report_uri": f"/evaluation/{report}" if report else None,
+    }
+
+
 def project_overview(
-    runs: list[dict[str, Any]], artifact_count: int, storage_bytes: int, metric: str | None
+    runs: list[dict[str, Any]],
+    artifact_count: int,
+    storage_bytes: int,
+    metric: str | None,
+    models: dict[str, int] | None = None,
+    production_model: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The Overview's KPI tiles, metric chart and recent runs (ProjectOverview)."""
     from backend.core.pipeline.engine.metric_series import HEADLINE_METRICS
@@ -115,12 +157,12 @@ def project_overview(
         "runs": run_counts(runs),
         "best_metric": best_metric(series, name) if name else None,
         "metric_series": series,
-        "models": None,
+        "models": models,
         "gpu_hours_month": None,
         "gpu_hours_budget": None,
         "storage_bytes": storage_bytes,
         "artifact_count": artifact_count,
-        "production_model": None,
+        "production_model": production_model,
         "recent_runs": recent_runs(runs, name),
         "metric_label": METRIC_LABELS.get(name, name) if name else None,
         "metric_short_label": short.capitalize() if short else name,

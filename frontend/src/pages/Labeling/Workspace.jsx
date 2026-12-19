@@ -9,7 +9,7 @@ import MeterRow from '../../components/ui/MeterRow';
 import PageHeading from '../../components/ui/PageHeading';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
-import { apiUrl } from '../../utils/apiUrl';
+import ApiImage from '../../components/ui/ApiImage';
 import {
   deleteAnnotation, exportAnnotations, getItem, getQueue, getTask, saveVersion, skipItem, submitAnnotation,
 } from './api';
@@ -120,8 +120,7 @@ export default function Workspace({ taskId }) {
                   outline: q.item_id === itemId ? 2 : 0, outlineStyle: 'solid', outlineColor: 'primary.main', outlineOffset: 1,
                 }}
               >
-                <Box component="img" src={apiUrl(q.thumbnail_url)} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-                     sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <ApiImage src={q.thumbnail_url} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </ButtonBase>
             </Tooltip>
           ))}

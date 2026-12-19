@@ -42,7 +42,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.core.platform.database.base import Base, migrate
+from backend.core.platform.database.base import Base, migrate_engine
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
@@ -358,8 +358,7 @@ class RunStore:
 
     async def start(self) -> int:
         """Migrate the schema and mark runs left unfinished by a previous process; returns that count."""
-        async with self._engine.begin() as conn:
-            await conn.run_sync(migrate)
+        await migrate_engine(self._engine)
         async with self._session() as session, session.begin():
             result = await session.execute(
                 update(PipelineRun)

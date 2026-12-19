@@ -29,6 +29,12 @@ Rules:
   (ISS-0186; tested only against one local Redis).
 - [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a
   draft) and record the result in ISS-0217; the assistant is tested only against a fake Anthropic client.
+- [x] Demo data on every screen (ISS-0190): `python -m backend.seed` fills the Demo project through the stores and the
+  API (real CPU runs, registry, people, data pipeline, bundle, audit); `SEED_DEMO_ON_FIRST_START` seeds an empty
+  database (off by default). Branch `feat/full-demo-seed`.
+- [ ] Run `python -m backend.seed --deploy` on top of the new demo with Docker (`SEED_DEPLOY_TEST=1 pytest
+  tests/seed/test_demo_deploy.py`): not run in `feat/full-demo-seed`, whose `--deploy` path changed only in how it
+  reuses the registered model and the running app.
 
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The

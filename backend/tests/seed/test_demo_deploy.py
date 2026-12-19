@@ -39,7 +39,7 @@ def test_deploy_seeds_a_monitored_model_with_a_finished_rollout() -> None:
         assert report.deployment_id
         created = report.created
         assert created["runs"] == 2
-        assert created["model_versions"] == 2
+        assert created["model_versions"] == 6  # 4 from the activity areas, 2 from --deploy
         assert created["predict_requests"] >= 50  # enough for a drift score
         assert created["alert_rules"] > 0
         assert created["rollouts"] == 1

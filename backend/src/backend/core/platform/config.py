@@ -110,6 +110,10 @@ class Settings(BaseSettings):
     # Postgres: postgresql+asyncpg://user:password@host:5432/llm_platform
     RUN_STORE_URL: str = ""
 
+    # Demo data (ISS-0190): fill an empty database with the demo project when the API starts (``backend.seed``).
+    # Off by default: a new installation starts empty unless the operator asks for the demo.
+    SEED_DEMO_ON_FIRST_START: bool = False
+
     # Audit log (d17 §13): events older than this are removed when the store starts.
     AUDIT_RETENTION_DAYS: int = Field(default=365, ge=1)
 

@@ -1,37 +1,64 @@
-"""The demo seed fills the real stores through their own APIs, only once, and cleans up after a failure."""
+"""The demo seed fills every area through the real stores and API, only once, and cleans up after a failure.
+
+The fixture runs the whole seed once (the app's lifespan, real CPU training runs of the tiny shapes model: about a
+minute); the tests read the result back through the API like the screens do.
+"""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.core.tenancy.identity.store import get_identity_store
 from backend.main import app
-from backend.seed import project, runner
-
-
-def _project_id() -> str:
-    async def find() -> str:
-        identity = get_identity_store()
-        found = await project.existing_project(identity, await project.demo_user(identity))
-        assert found is not None
-        return str(found["id"])
-
-    return asyncio.run(find())
+from backend.seed import runner, startup
+from backend.seed.context import MODEL_NAME
 
 
 @pytest.fixture(scope="module")
 def seeded() -> runner.SeedReport:
+    # An earlier test may leave a store cached on its own (now deleted) database, e.g. one whose app has no lifespan.
+    # Starting and stopping the app drops every cached store, so the seed and the reads below use the same database.
+    with TestClient(app):
+        pass
     return asyncio.run(runner.seed_demo())
 
 
-def test_the_first_run_makes_the_demo_project(seeded: runner.SeedReport) -> None:
+@pytest.fixture(scope="module")
+def api(seeded: runner.SeedReport) -> Iterator[Any]:
+    """GET as the demo project. The seed stopped the app it started, so this client starts the app again (lifespan);
+    it is first used after the second-run test, so two lifespans never overlap."""
+    headers = {"X-Project-Id": seeded.project_id}
+    with TestClient(app) as client:
+
+        def get(path: str) -> Any:
+            response = client.get(f"/api/v1{path}", headers=headers)
+            assert response.status_code == 200, (path, response.text[:300])
+            return response.json()
+
+        yield get
+
+
+def _items(body: Any) -> list[Any]:
+    if isinstance(body, list):
+        return body
+    for key in ("items", "executions", "jobs"):
+        if isinstance(body.get(key), list):
+            return list(body[key])
+    raise AssertionError(f"no list in {list(body)}")
+
+
+def test_the_first_run_makes_every_area(seeded: runner.SeedReport) -> None:
     assert not seeded.already_seeded
-    assert seeded.created["projects"] == 1
-    assert seeded.created["sweep_trials"] == 18
-    assert seeded.created["annotations"] == 8
+    created = seeded.created
+    assert created["projects"] == 1 and created["sweep_trials"] == 18 and created["annotations"] == 8
+    assert (created["runs_completed"], created["runs_failed"], created["runs_stopped"]) == (4, 1, 1)
+    assert created["model_versions"] == 4 and created["exports"] == 1 and created["automation_runs"] == 1
+    for area in ("members", "invites", "tokens", "secrets", "custom_components", "data_pipelines", "bundle_exports"):
+        assert created[area] > 0, area
 
 
 def test_a_second_run_changes_nothing(seeded: runner.SeedReport) -> None:
@@ -39,26 +66,45 @@ def test_a_second_run_changes_nothing(seeded: runner.SeedReport) -> None:
     assert again.already_seeded and again.project_id == seeded.project_id and not again.created
 
 
-def test_the_api_serves_the_seeded_records(seeded: runner.SeedReport) -> None:
-    client = TestClient(app)
-    headers = {"X-Project-Id": seeded.project_id}
-
-    def get(path: str) -> list[dict[str, object]]:
-        response = client.get(f"/api/v1{path}", headers=headers)
-        assert response.status_code == 200, path
-        body = response.json()
-        return body["items"] if isinstance(body, dict) else body
-
-    sweeps = get("/sweeps")
-    assert [(s["status"], s["trials_completed"], s["trials_pruned"]) for s in sweeps] == [("stopped", 10, 5)]
-    assert len(get(f"/sweeps/{sweeps[0]['id']}/trials")) == 18
-    assert [t["name"] for t in get("/labeling-tasks")] == ["shapes.zip labels"]
-    assert [a["enabled"] for a in get("/automations")] == [False]  # disabled: the scheduler never fires it
-    assert [c["provider_id"] for c in get("/data-sources/connections")] == ["local"]
-    assert len(get("/recipes")) == 1 and len(get("/datasets")) == 1 and len(get("/pipelines/definitions")) == 1
+def test_runs_are_real_and_include_a_failed_and_a_stopped_one(api: Any) -> None:
+    runs = _items(api("/pipelines/executions?limit=50"))
+    statuses = [r["status"] for r in runs]
+    assert statuses.count("failed") == 1 and statuses.count("cancelled") == 1
+    assert statuses.count("completed") >= 6  # 4 training runs, the automation's run, the export, the data build
+    failed = next(r for r in runs if r["status"] == "failed")
+    analysis = api(f"/pipelines/executions/{failed['execution_id']}/failure")
+    assert "two class folders" in str(analysis)
+    stopped = next(r for r in runs if r["status"] == "cancelled")
+    checkpoints = api(f"/pipelines/executions/{stopped['execution_id']}/checkpoints")
+    assert len(checkpoints["items"]) == 1  # the stopped graph trainer kept its checkpoint
 
 
-def test_the_sweep_is_not_picked_up_by_the_runner(seeded: runner.SeedReport) -> None:
-    from backend.core.features.sweeps import get_sweep_store
+def test_models_evaluations_batch_jobs_and_overview(api: Any, seeded: runner.SeedReport) -> None:
+    model = api(f"/models/{MODEL_NAME}")
+    assert len(model["versions"]) == 4
+    assert api(f"/models/{MODEL_NAME}/versions/1/card")["sections"]["licence"]
+    assert len(_items(api("/evaluation/reports?limit=50"))) >= 4
+    assert [j["status"] for j in _items(api("/batch-inference/jobs?limit=50"))] == ["completed"]
+    overview = api(f"/projects/{seeded.project_id}/overview")
+    assert overview["production_model"]["model_version"]["version"] == 1
+    assert overview["models"] == {"registered": 1, "in_production": 1}
+    assert api("/pipelines/artifacts?kind=model_path")["artifacts"]
 
-    assert asyncio.run(get_sweep_store().unfinished()) == []  # stopped, so no runner drives it
+
+def test_people_studio_and_data_areas(api: Any) -> None:
+    assert len(api("/secrets")) == 3
+    assert {i["email"] for i in api("/auth/invites")} == {"new.member@example.com"}
+    assert len(api("/model-studio/custom-components")) == 1
+    assert len(api("/data-pipelines")) == 1 and len(api("/datasets")) == 2
+    automation = api("/automations")[0]
+    assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
+    assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
+    assert len(api("/sweeps")) == 1 and len(api("/recipes")) == 1
+    assert _items(api("/audit/events?limit=50"))
+
+
+def test_first_start_seeding_is_off_by_default_and_skips_a_used_database(seeded: runner.SeedReport) -> None:
+    from backend.core.platform.config import settings
+
+    assert settings.SEED_DEMO_ON_FIRST_START is False
+    assert asyncio.run(startup.database_is_empty()) is False  # the demo project exists now

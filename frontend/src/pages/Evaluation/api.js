@@ -12,5 +12,3 @@ export const reportPdf = (reportId) =>
   apiService.request(`/evaluation/reports/${enc(reportId)}/pdf`, { responseType: 'blob' });
 
 /** A sample thumbnail as a Blob; `imageUrl` is the report's API path (/api/v1/...). */
-export const sampleImage = (imageUrl) =>
-  apiService.request(String(imageUrl).replace(/^\/api\/v\d+/, ''), { params: { size: 128 }, responseType: 'blob' });

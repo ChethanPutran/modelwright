@@ -5,12 +5,15 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
+from fastapi import FastAPI
+
 from backend.controllers.recipe_controller import RecipeController
 from backend.core.features.labeling.service import LabelingService
 from backend.core.features.labeling.store import get_labeling_store
 from backend.core.platform.config import settings
 from backend.dependencies.data import get_data_jobs, get_dataset_store
-from backend.seed import data, deployment, project, studio, training
+from backend.seed import data, deployment, history, models, people, project, studio, training, workshop
+from backend.seed.client import running_app, seed_client
 from backend.seed.context import SeedContext
 
 logger = logging.getLogger(__name__)
@@ -26,9 +29,17 @@ class SeedReport:
     deployment_id: str | None = None
 
 
-async def seed_demo(deploy: bool = False) -> SeedReport:
+async def seed_demo(deploy: bool = False, api: FastAPI | None = None) -> SeedReport:
     """Create the demo project and fill its areas. Safe to repeat. ``deploy`` also trains, deploys and monitors a
-    model in Docker (``deployment.seed_deployment``); it can be added to a demo made without it."""
+    model in Docker (``deployment.seed_deployment``); it can be added to a demo made without it.
+
+    The activity areas (runs, models, people, ...) go through the API of ``api``, a running app (the server seeding
+    itself on first start); without one the app's lifespan is started here for the duration of the seed."""
+    async with running_app(start=api is None) as app:
+        return await _seed(app, deploy)
+
+
+async def _seed(api: FastAPI, deploy: bool) -> SeedReport:
     from backend.api.routes.model_studio import get_model_studio_controller
 
     identity = project.identity_store()
@@ -39,10 +50,15 @@ async def seed_demo(deploy: bool = False) -> SeedReport:
     if found is not None:
         logger.info("Demo data already present in project %s", found["id"])
         report = SeedReport(project_id=str(found["id"]), already_seeded=True)
+        if not await project.has_pipeline(report.project_id, history.FULL_PIPELINE):
+            # A demo made before the activity areas existed: add them (a failure leaves what was made; see ISS-0224).
+            existing = await project.context_of(found, datasets, graphs, user_id)
+            await _activity(api, existing)
+            report.created.update(existing.created)
         if deploy and not await project.has_pipeline(report.project_id, project.DEPLOY_PIPELINE):
             await _deploy(await project.context_of(found, datasets, graphs, user_id), report)
         return report
-    ctx: SeedContext = await project.create_project(identity, datasets, graphs, user_id)
+    ctx = await project.create_project(identity, datasets, graphs, user_id)
     ctx.count("projects")
     ctx.count("datasets")
     ctx.count("pipelines")
@@ -52,6 +68,7 @@ async def seed_demo(deploy: bool = False) -> SeedReport:
         await data.seed_labeling(ctx, LabelingService(get_labeling_store(), datasets, get_data_jobs()))
         await data.seed_connection(ctx)
         await studio.seed_automation(ctx)
+        await _activity(api, ctx)
     except Exception:
         # A half-made demo would make the next run think it is complete: remove the project so a rerun starts over.
         logger.exception("Seeding failed; removing the half-made demo project %s", ctx.project_id)
@@ -62,6 +79,23 @@ async def seed_demo(deploy: bool = False) -> SeedReport:
     if deploy:
         await _deploy(ctx, report)
     return report
+
+
+async def _activity(api: FastAPI, ctx: SeedContext) -> None:
+    """The areas made through the API: people and secrets, a custom component, a data pipeline build, the run
+    history, the model registry, a manual automation run and a bundle export."""
+    async with seed_client(api, ctx.project_id) as client:
+        await people.seed_people(client, ctx)
+        await workshop.seed_custom_component(client, ctx)
+        await workshop.seed_data_pipeline(client, ctx)
+        runs = history.RunHistory()
+        await history.seed_problem_runs(client, ctx, runs)
+        await history.seed_full_run(client, ctx, runs)
+        await models.seed_production_model(client, ctx, runs)
+        await history.seed_base_runs(client, ctx, runs)
+        await models.seed_candidate_versions(client, ctx, runs)
+        await workshop.seed_automation_run(client, ctx)
+        await workshop.seed_bundle_export(client, ctx)
 
 
 async def _deploy(ctx: SeedContext, report: SeedReport) -> None:

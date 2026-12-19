@@ -24,6 +24,12 @@ planned route is reached (no real route hides it) and that it answers 501.
 
 **Status (2026-12-18):** every proposed screen has a frontend built on these contracts, showing their example data (PRs #79–#83). The gaps found while building them are ISS-0062 to ISS-0065. The next step is the backend, screen by screen; each implemented route removes its `planned(...)` call.
 
+**Demo data (2026-12-20, ISS-0190):** the screens no longer render the examples; the examples stay as OpenAPI
+documentation. `python -m backend.seed` (`backend/seed/`) fills a "Demo project" through the real stores and, for
+runs, models, people, data pipelines, bundles and the audit log, through this API called in-process, with real CPU
+runs of a tiny model. Deployments, monitoring and rollouts need `--deploy` (Docker). `SEED_DEMO_ON_FIRST_START`
+(off by default) seeds an empty database when the API starts. What stays empty in the demo, and why, is ISS-0224.
+
 ## Conventions
 
 - Paths are plural and kebab-case under `/api/v1`; requests act in the project named by `X-Project-Id`.

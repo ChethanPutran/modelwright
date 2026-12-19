@@ -7,10 +7,13 @@ applied by `migrate` the first time a store opens the database.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import weakref
 from pathlib import Path
 
 from sqlalchemy import Connection, inspect
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import DeclarativeBase
 
 logger = logging.getLogger(__name__)
@@ -36,6 +39,19 @@ def migrate(connection: Connection) -> None:
         logger.info("Run store predates migrations; stamping it at revision %s", LEGACY_REVISION)
         command.stamp(config, LEGACY_REVISION)
     command.upgrade(config, "head")
+
+
+# One lock per event loop: Alembic keeps the running migration in module globals, so two stores migrating at once
+# (the lifespan's background tasks and the first requests) break each other (ISS-0218).
+_MIGRATION_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
+
+
+async def migrate_engine(engine: AsyncEngine) -> None:
+    """``migrate`` on ``engine``, one store at a time in this process."""
+    loop = asyncio.get_running_loop()
+    lock = _MIGRATION_LOCKS.setdefault(loop, asyncio.Lock())
+    async with lock, engine.begin() as conn:
+        await conn.run_sync(migrate)
 
 
 def default_url() -> str:
