@@ -1,0 +1,134 @@
+"""Sample frames from a video folder (``root/<class>/<clip>.<mp4|avi|mov|webm>``) into an image folder.
+
+Each clip gives ``frames_per_clip`` evenly spaced frames, written as ``out/<class>/<clip>_f<k>.png``. The output is a
+plain image folder, so the image reader and any image graph train on it unchanged: the model classifies single frames,
+and a clip's prediction is the majority vote (or the mean of the class probabilities) over its frames.
+
+Why frames and not a clip tensor or a mosaic: a ``[T, C, H, W]`` input needs 3D or temporal components that the Model
+Studio library does not have yet, and a mosaic ties the graph's input size to ``frames_per_clip``. Frame-level
+classification reuses the image path end to end; motion-dependent classes need a temporal model later (TODO.md).
+
+Frames of one clip are near duplicates, so the trainer's random train/validation split puts frames of the same clip on
+both sides and validation accuracy is optimistic; hold out whole clips to measure generalization.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from backend.core.engines.ml.modalities.data import DataError
+
+logger = logging.getLogger(__name__)
+
+VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".webm"}
+MIN_CLASSES = 2  # classification needs two classes
+FRAME_NAME_SEPARATOR = "__"  # joins sub-folder names of a clip, so clips in different sub-folders do not collide
+
+
+def video_files(root: Path) -> list[tuple[Path, str]]:
+    """Every clip under ``root/<class>/`` (sub-folders included) with its class, in a stable order."""
+    items = []
+    for class_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+        for f in sorted(class_dir.rglob("*")):
+            if f.is_file() and f.suffix.lower() in VIDEO_SUFFIXES:
+                items.append((f, class_dir.name))
+    return items
+
+
+def frame_indices(total: int, count: int) -> list[int]:
+    """``count`` evenly spaced frame numbers in ``[0, total)``; every frame when the clip is shorter."""
+    if total <= count:
+        return list(range(total))
+    return sorted({int(i) for i in np.linspace(0, total - 1, count).round()})
+
+
+def _count_frames(path: Path) -> int:
+    import av
+
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        if stream.frames:
+            return int(stream.frames)
+        # Some containers (webm, some avi) do not store the frame count; one packet per frame holds for video.
+        return sum(1 for packet in container.demux(stream) if packet.size)
+
+
+def read_frames(path: Path, count: int, size: int) -> list[Any]:
+    """``count`` evenly spaced frames of a clip as RGB PIL images of ``size`` x ``size``."""
+    import av
+
+    try:
+        wanted = set(frame_indices(_count_frames(path), count))
+        frames = []
+        if wanted:
+            last = max(wanted)
+            with av.open(str(path)) as container:
+                for index, frame in enumerate(container.decode(video=0)):
+                    if index in wanted:
+                        frames.append(frame.to_image().convert("RGB").resize((size, size)))
+                    if index >= last:
+                        break
+    except (av.FFmpegError, IndexError, OSError) as err:  # IndexError: the file has no video stream
+        raise DataError(f"Cannot read video {path}: {err}") from err
+    if not frames:
+        raise DataError(f"Video {path} has no frames")
+    return frames
+
+
+def _clip_name(path: Path, class_dir: Path) -> str:
+    return FRAME_NAME_SEPARATOR.join(path.relative_to(class_dir).with_suffix("").parts)
+
+
+def sample_frames(
+    dataset_path: str,
+    output_dir: Path,
+    *,
+    frames_per_clip: int = 8,
+    frame_size: int = 112,
+    report: Callable[[float, str], None] | None = None,
+) -> dict[str, Any]:
+    report = report or (lambda p, m: None)
+    root = Path(dataset_path)
+    if not root.is_dir():
+        raise DataError(f"Video folder not found: {root} (a folder with one sub-folder of clips per class)")
+    clips = video_files(root)
+    if not clips:
+        raise DataError(
+            f"{root} has no videos: put clips ({', '.join(sorted(VIDEO_SUFFIXES))}) in one sub-folder per class"
+        )
+    classes = sorted({c for _, c in clips})
+    if len(classes) < MIN_CLASSES:
+        raise DataError(f"{root} needs at least two class folders with videos (found {len(classes)})")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    frames_per_class = dict.fromkeys(classes, 0)
+    total = 0
+    for i, (path, label) in enumerate(clips):
+        report(5 + 90 * i / len(clips), f"Sampling frames from {path.name} ({i + 1}/{len(clips)})")
+        class_out = output_dir / label
+        class_out.mkdir(exist_ok=True)
+        name = _clip_name(path, root / label)
+        frames = read_frames(path, frames_per_clip, frame_size)
+        for k, image in enumerate(frames):
+            image.save(class_out / f"{name}_f{k}.png")
+        written = len(frames)
+        frames_per_class[label] += written
+        total += written
+    logger.info("Sampled %d frames from %d clips into %s", total, len(clips), output_dir)
+    report(95, f"Wrote {total} frames")
+    return {
+        "output_path": str(output_dir),
+        "stats": {
+            "clips": len(clips),
+            "frames": total,
+            "classes": classes,
+            "frames_per_class": frames_per_class,
+            "frames_per_clip": frames_per_clip,
+            "frame_size": frame_size,
+        },
+    }

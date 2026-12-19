@@ -113,6 +113,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_timeseries.py`
+- `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`

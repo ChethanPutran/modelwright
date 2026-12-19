@@ -277,6 +277,7 @@ def _featurize() -> dict[str, Any]:
     ts = {"modality": ["timeseries"]}  # each featurizer's fields show only for its modality
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
+    video = {"modality": ["video"]}
     return {
         "id": "featurize",
         "name": "Featurize",
@@ -342,6 +343,25 @@ def _featurize() -> dict[str, Any]:
                 step=0.1,
                 default=_default(C, "clip_seconds"),
                 showWhen=audio,
+            ),
+            _field(
+                "frames_per_clip",
+                "Frames per clip",
+                "number",
+                min=1,
+                max=256,
+                default=_default(C, "frames_per_clip"),
+                showWhen=video,
+                helperText="Evenly spaced; each frame becomes an image of the clip's class",
+            ),
+            _field(
+                "frame_size",
+                "Frame size (pixels)",
+                "number",
+                min=8,
+                max=1024,
+                default=_default(C, "frame_size"),
+                showWhen=video,
             ),
         ],
         "advancedFields": [

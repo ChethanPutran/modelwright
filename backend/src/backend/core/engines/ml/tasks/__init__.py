@@ -39,7 +39,7 @@ TASKS.register(
 )
 TASKS.register(
     "classification",
-    Task("classification", "Classification", ("loss", "accuracy", "macro_f1"), ("/predict",), ("tabular", "image", "audio")),
+    Task("classification", "Classification", ("loss", "accuracy", "macro_f1"), ("/predict",), ("tabular", "image", "audio", "video")),
 )
 TASKS.register(
     "regression",
