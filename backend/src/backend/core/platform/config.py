@@ -131,11 +131,17 @@ class Settings(BaseSettings):
     INPUT_PATH_ROOTS: list[Path] = []
     INPUT_PATH_CHECK: bool = True
 
-    # Custom Model Studio components (d17 §4, ISS-0122): "Run Test" runs the user's PyTorch code in a separate,
-    # resource-limited process without the server's environment. That is process isolation, not a sandbox, so
-    # "auto" allows it only while authentication is off (one trusted local user); "on" allows it for every
-    # developer of a multi-user server; "off" refuses it.
+    # Custom Model Studio components (d17 §4, ISS-0122): "Run Test" runs the user's PyTorch code. "off" refuses it;
+    # "auto" and "on" allow it, but with authentication on only in a container (CUSTOM_CODE_ISOLATION=container).
     CUSTOM_CODE_EXECUTION: Literal["auto", "on", "off"] = "auto"
+    # Isolation tier of that code. "process" (T0): a child process with limits but the server's user, files and
+    # network; allowed only while authentication is off. "container" (T1): a hardened throw-away Docker container
+    # (no network, read-only root, non-root, no capabilities, limits), started by the deploy runner when
+    # DEPLOY_RUNNER_URL is set, else through the local Docker socket.
+    CUSTOM_CODE_ISOLATION: Literal["process", "container"] = "process"
+    # Image the container tier runs: a local image with Python and PyTorch, e.g. the backend image
+    # (`docker build -t llm-platform-backend:cpu backend`). It is never pulled automatically.
+    CUSTOM_CODE_IMAGE: str = ""
 
     # Deploy runner (ISS-0028): when set, Docker is reached only through this separate process, so the API and the
     # workers need no Docker socket. Start it with `python -m backend.core.features.deployment.runner`; both sides share the token.

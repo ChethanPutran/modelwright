@@ -5,7 +5,9 @@ hold no socket; they ask this runner, which can only:
 
 * build the platform's model-server image from a model folder under ``RUNTIME_PATH`` and run it (local target),
 * build it and write Kubernetes manifests (kubernetes target),
-* list and remove containers labelled ``llm-platform.deployment``.
+* list and remove containers labelled ``llm-platform.deployment``,
+* run a custom Model Studio component's test in a hardened, throw-away container (``POST /custom-tests``, ISS-0122)
+  of the image its own ``CUSTOM_CODE_IMAGE`` names.
 
 Every request needs ``Authorization: Bearer <DEPLOY_RUNNER_TOKEN>``. Start it with:
 
@@ -33,6 +35,8 @@ from typing import Any, Literal
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+
+from backend.core.engines.model_studio.custom_sandbox import ContainerTestRequest
 
 logger = logging.getLogger(__name__)
 
@@ -231,6 +235,17 @@ async def restart(deployment_id: str) -> dict[str, Any]:
     if not DEPLOYMENT_ID.match(deployment_id):
         raise HTTPException(status_code=422, detail="Invalid deployment id")
     return await asyncio.to_thread(restart, deployment_id)
+
+
+@app.post("/custom-tests")
+async def custom_test(req: ContainerTestRequest) -> dict[str, Any]:
+    """One custom component test in a T1 container; 503 when Docker or the image is not available here."""
+    from backend.core.engines.model_studio.custom_sandbox import CustomCodeSandboxError, run_locally
+
+    try:
+        return await asyncio.to_thread(run_locally, req.test, req.timeout_seconds, _settings().CUSTOM_CODE_IMAGE)
+    except CustomCodeSandboxError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 def main(argv: list[str] | None = None) -> None:

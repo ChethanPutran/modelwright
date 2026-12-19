@@ -353,19 +353,14 @@ class ModelStudioController:
         input_shapes: dict[str, list[int]] | None,
         params: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        """Run the component's test in the limited child process (refused unless CUSTOM_CODE_EXECUTION allows it)."""
+        """Run the component's test at the CUSTOM_CODE_ISOLATION tier (refused unless check_execution allows it)."""
         from backend.core.tenancy.identity.auth import auth_enabled
 
-        if not custom.execution_allowed(settings.CUSTOM_CODE_EXECUTION, auth_enabled()):
-            raise custom.CustomCodeDisabledError(
-                "This server does not run custom code: CUSTOM_CODE_EXECUTION is "
-                f"'{settings.CUSTOM_CODE_EXECUTION}'"
-                + (" and authentication is on" if settings.CUSTOM_CODE_EXECUTION == "auto" else "")
-                + ". An operator can set it to 'on' (see d17 and ISS-0122)."
-            )
+        isolation = settings.CUSTOM_CODE_ISOLATION
+        custom.check_execution(settings.CUSTOM_CODE_EXECUTION, isolation, auth_enabled())
         record = await asyncio.to_thread(self.custom_store.get, component_id, project_id)
-        logger.info("Testing custom component %s (%s) in a child process", component_id, record["name"])
-        result = await asyncio.to_thread(custom.run_test, record, input_shapes, params)
+        logger.info("Testing custom component %s (%s) at isolation %s", component_id, record["name"], isolation)
+        result = await asyncio.to_thread(custom.run_test, record, input_shapes, params, MODEL_STUDIO, isolation)
         await asyncio.to_thread(self.custom_store.record_test, component_id, project_id, result)
         return result
 

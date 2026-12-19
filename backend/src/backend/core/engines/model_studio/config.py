@@ -35,6 +35,16 @@ class ModelStudioConfig(BaseModel):
     custom_test_max_elements: int = Field(
         default=10_000_000, ge=1, description="Largest test input (elements per port)"
     )
+    custom_container_cpus: float = Field(
+        default=1.0, gt=0, le=16, description="CPUs of a custom component's test container (CUSTOM_CODE_ISOLATION)"
+    )
+    custom_container_pids: int = Field(default=128, ge=16, le=4096, description="Process and thread limit of it")
+    custom_container_tmpfs_mb: int = Field(
+        default=64, ge=8, le=1024, description="Size of its only writable folder, a tmpfs at /tmp"
+    )
+    custom_container_start_seconds: int = Field(
+        default=30, ge=0, le=300, description="Time allowed on top of the test's limit to start it and import torch"
+    )
     max_inspection_batch: int = Field(default=64, ge=1, description="Largest batch the tensor inspector runs")
     max_custom_source_chars: int = Field(
         default=20_000, ge=100, description="Longest __init__ or forward source of a custom component"

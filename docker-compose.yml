@@ -94,6 +94,7 @@ services:
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       DEPLOY_NETWORK: ${DEPLOY_NETWORK:-llm-platform-models}
       RUNTIME_PATH: /app/var
+      CUSTOM_CODE_IMAGE: ${CUSTOM_CODE_IMAGE:-}  # image with torch for custom component tests (ISS-0122; never pulled)
     networks: [default, models]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -116,6 +117,7 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_ROLE_CLAIM: ${OIDC_ROLE_CLAIM:-roles}
+      CUSTOM_CODE_ISOLATION: ${CUSTOM_CODE_ISOLATION:-process}  # container = tests run via the deploy runner (d17 §4.4)
       DEPLOY_RUNNER_URL: http://deploy-runner:8100
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       ARTIFACT_STORE: s3

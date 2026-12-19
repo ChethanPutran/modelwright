@@ -9,6 +9,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.core.engines.model_studio import custom_components
+from backend.core.engines.model_studio.custom_sandbox import CustomCodeSandboxError, CustomTestRequest
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity import auth
 
@@ -143,11 +145,31 @@ def test_names_are_unique_per_project_and_components_stay_in_their_project(clien
 
 def test_running_custom_code_follows_the_setting(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     cid = client.post(URL, json=GATED).json()["id"]
+    monkeypatch.setattr(settings, "CUSTOM_CODE_ISOLATION", "process")
     monkeypatch.setattr(auth, "auth_enabled", lambda: True)
     refused = client.post(f"{URL}/{cid}/test", json={})
     assert refused.status_code == 403 and "CUSTOM_CODE_EXECUTION" in refused.text
-    monkeypatch.setattr(settings, "CUSTOM_CODE_EXECUTION", "on")
-    assert client.post(f"{URL}/{cid}/test", json={}).json()["ok"]
+    monkeypatch.setattr(settings, "CUSTOM_CODE_EXECUTION", "on")  # on does not lift the container rule (ISS-0122)
+    refused = client.post(f"{URL}/{cid}/test", json={})
+    assert refused.status_code == 403 and "CUSTOM_CODE_ISOLATION=container" in refused.text
+
+    seen: list[str] = []
+
+    def fake_container(request: CustomTestRequest, timeout_seconds: int, config: Any) -> dict[str, Any]:
+        seen.append(request.class_name)
+        return {"ok": True, "output_shapes": {"y": [2, 8, 8, 8]}, "parameters": 99, "error": None}
+
+    monkeypatch.setattr(settings, "CUSTOM_CODE_ISOLATION", "container")
+    monkeypatch.setattr(custom_components, "run_in_container", fake_container)
+    tested = client.post(f"{URL}/{cid}/test", json={})
+    assert tested.status_code == 200 and tested.json()["matches_rule"] and seen == ["GatedSpatialAttention"]
+
+    def no_docker(request: CustomTestRequest, timeout_seconds: int, config: Any) -> dict[str, Any]:
+        raise CustomCodeSandboxError("Docker is not reachable")
+
+    monkeypatch.setattr(custom_components, "run_in_container", no_docker)
+    unavailable = client.post(f"{URL}/{cid}/test", json={})
+    assert unavailable.status_code == 503 and "Docker is not reachable" in unavailable.text
     monkeypatch.setattr(auth, "auth_enabled", lambda: False)
     monkeypatch.setattr(settings, "CUSTOM_CODE_EXECUTION", "off")
     assert client.post(f"{URL}/{cid}/test", json={}).status_code == 403
