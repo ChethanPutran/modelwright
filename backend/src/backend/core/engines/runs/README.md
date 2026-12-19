@@ -41,6 +41,7 @@ None.
 - `backend/tests/pipeline_engine/test_resource_blocking.py`
 - `backend/tests/pipeline_engine/test_resource_estimate.py`
 - `backend/tests/pipeline_engine/test_run_controls.py`
+- `backend/tests/pipeline_engine/test_run_insights_step_types.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/storage/test_artifact_store.py`

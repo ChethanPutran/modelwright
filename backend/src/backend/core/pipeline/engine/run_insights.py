@@ -23,13 +23,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from backend.common.enums import NodeType
 from backend.core.engines.ml.training.retention import RetentionPolicy, read_ledger
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.platform.environment import RunEnvironment, describe_environment, short_commit
 
 logger = logging.getLogger(__name__)
 
-TRAINING_STEP_TYPES = ("training", "finetuning")
+# A snapshot step's ``type`` is its node type (orchestrator ``_node_summary``); the job-type spellings are kept for
+# snapshots written before ISS-0193 was found.
+TRAINING_STEP_TYPES = (NodeType.MODEL_TRAINING.value, NodeType.MODEL_FINETUNING.value, "training", "finetuning")
 # Run states of the executor/run store as the run screens name them.
 RUN_STATUS = {
     "created": "pending",

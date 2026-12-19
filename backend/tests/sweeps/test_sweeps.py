@@ -36,7 +36,7 @@ class FakeRuns:
 
     def set(self, execution_id: str, status: str, values: list[float], metric: str = "val_accuracy") -> None:
         series = [{"step": i * 10, "epoch": float(i), metric: v} for i, v in enumerate(values, start=1)]
-        step = {"node_id": "train", "type": "training", "status": status, "metric_series": series}
+        step = {"node_id": "train", "type": "model_training", "status": status, "metric_series": series}
         self.snapshots[execution_id] = {"execution_id": execution_id, "status": status, "steps": [step]}
 
     async def snapshot(self, execution_id: str) -> dict[str, Any] | None:
