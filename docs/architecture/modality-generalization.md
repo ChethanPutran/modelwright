@@ -14,7 +14,7 @@ Status: steps 1 to 5 done for text, tabular, image, time series and audio (regis
 | `lm/optimize.py` | 203 | quantize, prune, bf16, size, latency are neutral for torch models; `swap_conv1d` (GPT-2) and the tokenizer-based latency probe are text |
 | `lm/evaluate.py` | 136 | `evaluate_language_model` is text (perplexity); `load_model_any` is neutral |
 | `lm/preprocess.py`, `lm/tokenizer.py` | 447 | text only |
-| `model_studio/trainer.py`, `evaluate.py`, `optimize.py` | 1,020 | already tabular, image folder, classification, regression, GAN, with its own `/predict` server |
+| `model_studio/trainer.py`, `evaluate.py`, `optimize.py` (evaluate and optimize now `ml/evaluation/graph_model.py`, `ml/optimization/graph_model.py`) | 1,020 | already tabular, image folder, classification, regression, GAN, with its own `/predict` server |
 
 So roughly **half of `lm` is already modality-neutral** but named and located as if it were text, and the generic
 trainer for other data types was built next to it in `model_studio`, which is why the two import each other.
@@ -80,7 +80,8 @@ cycle by direction, not by shuffling files. Dependency direction stays: engines 
    `core/engines/ml/runtime` and `core/engines/ml/serving`; leave `core.lm` re-exporting. Cycle with `model_studio` disappears.
 2. **Introduce registries** with text only: `Modality`, `Task`, `Backend`; move text files under `modalities/text`.
 3. **Re-home `model_studio` trainer/eval/optimize** onto the registries (tabular, image folder, classification,
-   regression, GAN become registered adapters and tasks).
+   regression, GAN become registered adapters and tasks). Graph evaluation and optimization now live in
+   `ml/evaluation/graph_model.py` and `ml/optimization/graph_model.py`; the trainer stays in `model_studio`.
 4. **Generic serving + `modality`/`task` fields** in stage configs and the catalog.
 5. Add audio, timeseries, video as separate features, each a new adapter plus tasks.
 

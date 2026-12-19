@@ -105,9 +105,12 @@ class ValidateRequest(PackageRequest):
 async def get_components(
     request: Request, controller: ModelStudioController = Depends(get_model_studio_controller)
 ) -> dict[str, Any]:
-    """Component catalog for the palette and inspector (mirrors GET /pipelines/stages), plus the project's registered
-    custom components under ``custom_components`` (listed, not usable in graphs yet: ISS-0123)."""
-    return {**controller.components(), "custom_components": await controller.registered_custom(current_project(request))}
+    """Component catalog for the palette and inspector (mirrors GET /pipelines/stages). The project's registered custom
+    components are in ``components`` too (``source: custom``, usable in graphs, ISS-0123) and, with their source
+    fields, under ``custom_components``."""
+    catalog = controller.components()
+    custom = await controller.registered_custom(current_project(request))
+    return {**catalog, "components": [*catalog["components"], *custom], "custom_components": custom}
 
 
 def _custom_fields(body: CustomComponentInput) -> dict[str, Any]:
@@ -228,19 +231,29 @@ async def get_schema(controller: ModelStudioController = Depends(get_model_studi
 
 @studio_router.post("/validate")
 async def validate_graph(
-    request: ValidateRequest, controller: ModelStudioController = Depends(get_model_studio_controller)
+    request: ValidateRequest,
+    http_request: Request,
+    controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
+    """Static checks; with ``dry_run``, one forward pass. A graph with the project's custom components dry-runs in the
+    custom component runner, only where the server runs custom code (else warning W-DRYRUN-102)."""
     return await controller.validate(
-        request.package, run_dry=request.dry_run, definition=request.definition, target=request.target
+        request.package,
+        run_dry=request.dry_run,
+        definition=request.definition,
+        target=request.target,
+        project_id=current_project(http_request),
     )
 
 
 @studio_router.post("/codegen")
 async def generate_code(
-    request: PackageRequest, controller: ModelStudioController = Depends(get_model_studio_controller)
+    request: PackageRequest,
+    http_request: Request,
+    controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
     try:
-        return await controller.generate_code(request.package)
+        return await controller.generate_code(request.package, current_project(http_request))
     except CodegenError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

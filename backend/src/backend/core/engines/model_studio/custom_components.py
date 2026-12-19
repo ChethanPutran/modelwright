@@ -74,7 +74,8 @@ def _now() -> str:
 # ---- validation ------------------------------------------------------------------------------------------------
 
 
-def _dims(shape: str, where: str) -> list[str]:
+def port_dims(shape: str, where: str) -> list[str]:
+    """The dimensions of a port's declared shape: sizes and symbol names."""
     match = SHAPE_TEXT.match(shape.strip())
     if not match:
         raise CustomComponentError(f"{where}: write the shape as a list, e.g. [B, C, H, W]")
@@ -123,7 +124,7 @@ def validate(component: dict[str, Any], taken_names: set[str], config: ModelStud
     names = [p["name"] for p in ports] + [p["name"] for p in component["params"]]
     for p in ports:
         _check_identifier(p["name"], "Port")
-        _dims(p["shape"], f"Port '{p['name']}'")
+        port_dims(p["shape"], f"Port '{p['name']}'")
     for p in component["params"]:
         _check_identifier(p["name"], "Parameter")
     if len(set(names)) != len(names):
@@ -181,7 +182,7 @@ def expected_shapes(
     names: dict[str, Any] = dict(params)
     for port in (p for p in component["ports"] if p["direction"] == "in"):
         concrete = shapes[port["name"]]
-        dims = _dims(port["shape"], f"Port '{port['name']}'")
+        dims = port_dims(port["shape"], f"Port '{port['name']}'")
         if len(dims) != len(concrete):
             raise CustomComponentError(
                 f"Input '{port['name']}' has rank {len(concrete)}; its port declares {len(dims)}"
@@ -214,7 +215,7 @@ def default_shapes(component: dict[str, Any], config: ModelStudioConfig = MODEL_
             int(d)
             if d.isdigit()
             else (config.custom_test_batch if d == BATCH_SYMBOL else config.custom_test_default_dim)
-            for d in _dims(port["shape"], f"Port '{port['name']}'")
+            for d in port_dims(port["shape"], f"Port '{port['name']}'")
         ]
     return shapes
 
@@ -407,10 +408,7 @@ def run_test(
         cpu_seconds=config.custom_test_cpu_seconds,
         memory_bytes=config.custom_test_memory_mb * MB,
     )
-    if isolation == CONTAINER:
-        reply = run_in_container(request, config.custom_test_timeout_seconds, config)
-    else:
-        reply = _run_child(request.model_dump(), config.custom_test_timeout_seconds)
+    reply = run_request(request, isolation, config)
     result.update(
         ok=bool(reply.get("ok")),
         output_shapes=reply.get("output_shapes") or {},
@@ -420,6 +418,13 @@ def run_test(
     result["matches_rule"] = result["ok"] and result["output_shapes"] == result["expected_shapes"]
     result["seconds"] = round(time.perf_counter() - started, 3)
     return result
+
+
+def run_request(request: CustomTestRequest, isolation: str, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, Any]:
+    """Run one forward pass of ``request`` at the isolation tier; the runner's reply ``{ok, output_shapes, ...}``."""
+    if isolation == CONTAINER:
+        return run_in_container(request, config.custom_test_timeout_seconds, config)
+    return _run_child(request.model_dump(), config.custom_test_timeout_seconds)
 
 
 def _run_child(request: dict[str, Any], timeout_seconds: int) -> dict[str, Any]:

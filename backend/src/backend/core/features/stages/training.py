@@ -12,6 +12,10 @@ from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, objective_for, train_language_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
+from backend.core.engines.model_studio.components import Component, scoped_components
+from backend.core.engines.model_studio.custom_components import CustomComponentStore
+from backend.core.engines.model_studio.custom_lowering import check_graph_execution, custom_ops, lower_registered
+from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.pin import parse_graph_ref
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
@@ -116,7 +120,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             raise
 
     async def _train_gan(self, job: TrainingJob, c: Any, package: dict[str, Any], dataset: str, out_dir: Path,
-                         control: Any) -> dict[str, Any]:
+                         control: Any, library: list[Component]) -> dict[str, Any]:
         """Adversarial training of the graph (generator) against its 'discriminator' submodel (gan.py)."""
         from backend.core.engines.model_studio.gan import GanTrainingParams, train_gan
 
@@ -125,8 +129,11 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps, seed=c.seed,
             device="cpu" if c.device == "cpu" else "auto",
         )
-        result: dict[str, Any] = await self._run_with_progress(
-            job, lambda report: train_gan(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control)))
+        def train(report: Any) -> dict[str, Any]:
+            with scoped_components(library):
+                return train_gan(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control))
+
+        result: dict[str, Any] = await self._run_with_progress(job, train)
         m = result["metrics"]
         result.update({
             "success": True, "dataset_path": dataset, "model_graph": c.model_graph,
@@ -166,10 +173,15 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             resume_from=c.resume_from,
         )
         control = self._control_for(job)
+        library = await asyncio.to_thread(_custom_library, package, store.project(c.model_graph))
         if c.graph_task == "gan":
-            return await self._train_gan(job, c, package, dataset, out_dir, control)
-        result: dict[str, Any] = await self._run_with_progress(
-            job, lambda report: train_graph(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control)))
+            return await self._train_gan(job, c, package, dataset, out_dir, control, library)
+
+        def train(report: Any) -> dict[str, Any]:
+            with scoped_components(library):
+                return train_graph(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control))
+
+        result: dict[str, Any] = await self._run_with_progress(job, train)
         m = result["metrics"]
         headline = ", ".join(f"{k} {v}" for k, v in m.items() if k in ("val_accuracy", "val_r2", "val_loss"))
         result.update({
@@ -183,6 +195,21 @@ class TrainingHandler(BaseHandler[TrainingJob]):
         job.result = result
         await self._mark_completed(job, result)
         return result
+
+
+def _custom_library(package: dict[str, Any], project_id: str) -> list[Component]:
+    """The graph components of the project's custom components, when the graph uses any (ISS-0123).
+
+    Training runs the graph's code in this process, so a graph with custom code is refused unless the execution
+    policy allows custom code in process (``custom_lowering.check_graph_execution``)."""
+    if not custom_ops(ModelPackage.model_validate(package)):
+        return []
+    from backend.core.tenancy.identity.auth import auth_enabled
+
+    check_graph_execution(settings.CUSTOM_CODE_EXECUTION, settings.CUSTOM_CODE_ISOLATION, auth_enabled(),
+                          in_process=True)
+    store = CustomComponentStore(Path(settings.MODEL_STORAGE_PATH) / "components")
+    return lower_registered(store.list(project_id))
 
 
 def _prune(out_dir: Path, series: list[dict[str, Any]], policy: RetentionPolicy, keep_newest: bool) -> None:

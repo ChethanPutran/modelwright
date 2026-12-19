@@ -44,6 +44,11 @@ baselines) was rewritten. No re-export shims: nothing outside the repository imp
 now name whole layer folders. Adding `handlers/__init__.py` (it was a namespace package, invisible to import-linter)
 exposed `BaseHandler -> step_resources`, so `step_resources` moved to the pipeline layer.
 
+Later move (2026-12-20): the evaluation and optimization of models trained from Model Studio graphs moved from
+`core/engines/model_studio/{evaluate,optimize}.py` to `core/engines/ml/evaluation/graph_model.py` and
+`core/engines/ml/optimization/graph_model.py`. They only ever imported `core/engines/ml`, so `ml` stays free of Model
+Studio; the evaluation and optimization stage handlers import them from there. No shims, no behaviour change.
+
 ## Ambiguous placement (needs an owner decision)
 
 | File/package | Candidates | Why unclear |

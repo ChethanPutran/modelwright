@@ -420,8 +420,8 @@ Stated plainly, as the spec requires: arbitrary Python cannot always be represen
 - The result is the working copy with the changes (not saved), the GraphDiff-style changes and the validator report.
   409 when `base_content_hash` is not the working copy's hash; 422 for syntax errors or a changed `forward` signature.
 - Code is parsed, never executed. Custom nodes lower to a module that raises, so the graph validates but cannot train
-  until they are replaced (graphs cannot run custom code yet, ISS-0123; the container tier of ISS-0122 runs only
-  component tests).
+  until they are replaced. (Registered custom components are a different thing: they lower to their class, copied into
+  model.py, and run under the custom-code policy, ISS-0123.)
 
 ## 7. Custom forward functions and custom modules
 
@@ -430,6 +430,12 @@ Stated plainly, as the spec requires: arbitrary Python cannot always be represen
 - **Custom functions** (`def swiglu(x, w1, w2)`) can be registered in the package as function components with declared signatures, giving users a lightweight path to new math ops without writing a module.
 
 All custom code is executed only in the sandbox (dry-run, probes, training) ([d17](d17-security-and-isolation.md)); the API process only parses it with libcst.
+
+**As built (ISS-0123):** a custom module node is a registered project component (`custom.<Name>@<version>`,
+`core/engines/model_studio/custom_lowering.py`). Its class source is copied into `model.py` (not imported from a
+`custom/` folder), so the file stays self-contained. The dry-run of such a graph runs in the custom component runner at
+the `CUSTOM_CODE_ISOLATION` tier; training runs in the training process and is allowed only without authentication at
+the process tier (ISS-0206 tracks the container trainer and serving under the policy).
 
 ## 8. Importing existing models
 

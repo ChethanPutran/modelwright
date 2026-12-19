@@ -32,7 +32,7 @@ per-batch transform of the image trainer's loader.
 
 ### Imported by
 
-`engines.ml.inference`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`
 
 ### Settings read
 

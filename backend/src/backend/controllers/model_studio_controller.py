@@ -10,10 +10,17 @@ from typing import Any
 from backend.core.engines.model_studio import custom_components as custom
 from backend.core.engines.model_studio.codegen import CodegenError, generate
 from backend.core.engines.model_studio.comments import GraphCommentStore, initials
-from backend.core.engines.model_studio.components import catalog
+from backend.core.engines.model_studio.components import Component, catalog, scoped_components
 from backend.core.engines.model_studio.config import MGIR_VERSION, MODEL_STUDIO, GraphTarget
+from backend.core.engines.model_studio.custom_lowering import (
+    check_graph_execution,
+    custom_ops,
+    lower_registered,
+    manifest,
+)
+from backend.core.engines.model_studio.custom_sandbox import CustomCodeSandboxError
 from backend.core.engines.model_studio.diff import diff_packages
-from backend.core.engines.model_studio.dryrun import dry_run
+from backend.core.engines.model_studio.dryrun import dry_run, dry_run_isolated
 from backend.core.engines.model_studio.export import export_project
 from backend.core.engines.model_studio.graph_runs import TRAINING_STEP_TYPE, graph_runs
 from backend.core.engines.model_studio.inspector import (
@@ -77,32 +84,61 @@ class ModelStudioController:
 
     @staticmethod
     def _validate_sync(
-        package: ModelPackage, run_dry: bool, definition: str | None = None, target: GraphTarget | None = None
+        package: ModelPackage,
+        run_dry: bool,
+        definition: str | None = None,
+        target: GraphTarget | None = None,
+        library: list[Component] | None = None,
     ) -> dict[str, Any]:
-        analysis = analyze(package, definition=definition)
-        result = report(analysis)
-        if definition is None:
-            seen = len(analysis.diagnostics)
-            result["target"] = check_target(analysis, target or GraphTarget(), result["summary"])
-            added = analysis.diagnostics[seen:]
-            result["diagnostics"].extend(d.to_dict() for d in added)
-            result["counts"]["errors"] += sum(1 for d in added if d.severity == "error")
-            result["counts"]["warnings"] += sum(1 for d in added if d.severity == "warning")
-            result["valid"] = result["valid"] and not any(d.severity == "error" for d in added)
-        if run_dry and result["valid"] and definition is None:
-            dry = dry_run(analysis)
-            result["dry_run"] = dry
-            if not dry.get("ok"):
-                code = "W-DRYRUN-101" if dry.get("mismatches") else "E-DRYRUN-001"
-                message = (
-                    f"Dry-run shapes differ from the static ones: {dry['mismatches']}"
-                    if dry.get("mismatches")
-                    else f"Dry-run failed: {dry.get('error')}"
-                )
-                severity = "warning" if code.startswith("W-") else "error"
-                result["diagnostics"].append({"code": code, "message": message, "severity": severity})
-                result["valid"] = result["valid"] and severity != "error"
+        with scoped_components(library or []):
+            analysis = analyze(package, definition=definition)
+            result = report(analysis)
+            if definition is None:
+                seen = len(analysis.diagnostics)
+                result["target"] = check_target(analysis, target or GraphTarget(), result["summary"])
+                added = analysis.diagnostics[seen:]
+                result["diagnostics"].extend(d.to_dict() for d in added)
+                result["counts"]["errors"] += sum(1 for d in added if d.severity == "error")
+                result["counts"]["warnings"] += sum(1 for d in added if d.severity == "warning")
+                result["valid"] = result["valid"] and not any(d.severity == "error" for d in added)
+            if run_dry and result["valid"] and definition is None:
+                dry = ModelStudioController._dry_run(package, analysis)
+                result["dry_run"] = dry
+                if dry.get("refused"):
+                    result["diagnostics"].append(
+                        {"code": "W-DRYRUN-102", "message": f"Dry-run not run: {dry['error']}", "severity": "warning"}
+                    )
+                    result["counts"]["warnings"] += 1
+                elif not dry.get("ok"):
+                    code = "W-DRYRUN-101" if dry.get("mismatches") else "E-DRYRUN-001"
+                    message = (
+                        f"Dry-run shapes differ from the static ones: {dry['mismatches']}"
+                        if dry.get("mismatches")
+                        else f"Dry-run failed: {dry.get('error')}"
+                    )
+                    severity = "warning" if code.startswith("W-") else "error"
+                    result["diagnostics"].append({"code": code, "message": message, "severity": severity})
+                    result["valid"] = result["valid"] and severity != "error"
         return result
+
+    @staticmethod
+    def _dry_run(package: ModelPackage, analysis: Any) -> dict[str, Any]:
+        """The dry-run: in this process for library-only graphs; through the custom component runner, under the
+        execution policy, for graphs with custom components (ISS-0123)."""
+        if not custom_ops(package):
+            return dry_run(analysis)
+        from backend.core.tenancy.identity.auth import auth_enabled
+
+        isolation = settings.CUSTOM_CODE_ISOLATION
+        try:
+            check_graph_execution(settings.CUSTOM_CODE_EXECUTION, isolation, auth_enabled(), in_process=False)
+            return dry_run_isolated(analysis, isolation)
+        except (custom.CustomCodeDisabledError, CustomCodeSandboxError) as exc:
+            return {"ok": False, "refused": True, "error": str(exc), "seconds": 0.0}
+
+    async def custom_library(self, project_id: str) -> list[Component]:
+        """The project's registered custom components as graph components (ISS-0123)."""
+        return lower_registered(await asyncio.to_thread(self.custom_store.list, project_id))
 
     async def validate(
         self,
@@ -110,18 +146,23 @@ class ModelStudioController:
         run_dry: bool = False,
         definition: str | None = None,
         target: GraphTarget | None = None,
+        project_id: str = DEFAULT_PROJECT,
     ) -> dict[str, Any]:
-        return await asyncio.to_thread(self._validate_sync, package, run_dry, definition, target)
+        library = await self.custom_library(project_id)
+        return await asyncio.to_thread(self._validate_sync, package, run_dry, definition, target, library)
 
-    async def generate_code(self, package: ModelPackage) -> dict[str, Any]:
+    async def generate_code(self, package: ModelPackage, project_id: str = DEFAULT_PROJECT) -> dict[str, Any]:
+        library = await self.custom_library(project_id)
+
         def work() -> dict[str, Any]:
-            analysis = analyze(package)
-            if analysis.errors:
-                raise CodegenError(
-                    f"The graph has {len(analysis.errors)} error(s); fix them before generating code: "
-                    + "; ".join(d.message for d in analysis.errors[:3])
-                )
-            return generate(analysis)
+            with scoped_components(library):
+                analysis = analyze(package)
+                if analysis.errors:
+                    raise CodegenError(
+                        f"The graph has {len(analysis.errors)} error(s); fix them before generating code: "
+                        + "; ".join(d.message for d in analysis.errors[:3])
+                    )
+                return generate(analysis)
 
         return await asyncio.to_thread(work)
 
@@ -314,25 +355,21 @@ class ModelStudioController:
         return [custom.public(r) for r in await asyncio.to_thread(self.custom_store.list, project_id)]
 
     async def registered_custom(self, project_id: str) -> list[dict[str, Any]]:
-        """The project's registered custom components as catalog entries (ISS-0123: not usable in graphs yet)."""
+        """The project's registered custom components as palette entries (usable in graphs, ISS-0123)."""
         records = await asyncio.to_thread(self.custom_store.list, project_id)
-        return [
-            {
-                "id": r["ref"],
-                "name": r["name"],
-                "version": r["version"],
-                "category": r["category"],
-                "label": r["name"],
-                "source": "custom",
-                "inputs": [{"name": p["name"], "shape": p["shape"]} for p in r["ports"] if p["direction"] == "in"],
-                "outputs": [{"name": p["name"], "shape": p["shape"]} for p in r["ports"] if p["direction"] == "out"],
-                "params": r["params"],
-                "shape_rule": r["shape_rule"],
-                "usable_in_graphs": False,
-            }
-            for r in records
-            if r["status"] == "registered"
-        ]
+        entries = []
+        for r in records:
+            if r["status"] != "registered" or not r.get("ref"):
+                continue
+            entries.append(
+                {
+                    **manifest(lower_registered([r])[0]),
+                    "params": r["params"],
+                    "shape_rule": r["shape_rule"],
+                    "ports": r["ports"],
+                }
+            )
+        return entries
 
     async def create_custom(self, fields: dict[str, Any], project_id: str) -> dict[str, Any]:
         return custom.public(await asyncio.to_thread(self.custom_store.create, fields, project_id))
@@ -426,7 +463,7 @@ class ModelStudioController:
             data = await self.revision(graph_id, digest)
         else:
             data = (await self.get_graph(graph_id))["package"]
-        return await self.generate_code(ModelPackage.model_validate(data))
+        return await self.generate_code(ModelPackage.model_validate(data), await self.graph_project(graph_id))
 
     async def export_project(
         self, graph_id: str, digest: str | None, overrides: dict[str, Any] | None = None

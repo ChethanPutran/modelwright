@@ -6,7 +6,9 @@ stdin (T0) or from the ``MW_CUSTOM_TEST_REQUEST`` environment variable (T1, wher
 inputs and writes one JSON line to stdout. It imports nothing from the platform, so the user's code sees no settings,
 secrets or stores. This is process isolation with limits, not a sandbox at T0: see d17 §4 and ISS-0122.
 
-Request: ``{source, class_name, params, input_shapes: {port: shape}, output_ports, cpu_seconds, memory_bytes}``.
+Request: ``{source, class_name, params, input_shapes: {port: shape}, output_ports, input_dtypes?, cpu_seconds,
+memory_bytes}``; a port named in ``input_dtypes`` gets zeros of that dtype instead of random float32 values (the
+dry-run of a whole graph with custom components, ISS-0123).
 Reply: ``{ok, output_shapes, parameters, error}``.
 """
 
@@ -75,7 +77,11 @@ def main() -> None:
         namespace: dict[str, Any] = {"__name__": "custom_component"}
         exec(compile(request["source"], USER_FILE, "exec"), namespace)
         module = namespace[request["class_name"]](**request["params"]).eval()
-        inputs = [torch.randn(shape) for shape in request["input_shapes"].values()]
+        dtypes = request.get("input_dtypes") or {}
+        inputs = [
+            torch.zeros(shape, dtype=getattr(torch, dtypes[port])) if port in dtypes else torch.randn(shape)
+            for port, shape in request["input_shapes"].items()
+        ]
         with torch.no_grad():
             result = module(*inputs)
         reply = {

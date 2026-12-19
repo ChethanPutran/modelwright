@@ -33,7 +33,7 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 
 ### Imported by
 
-`api.routes`, `api.websocket`, `controllers`, `features.samples`, `features.workspace`, `pipeline.engine`, `dependencies`, `main`, `seed`
+`api.routes`, `api.websocket`, `controllers`, `features.samples`, `features.stages`, `features.workspace`, `pipeline.engine`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -48,6 +48,7 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
 - `backend/tests/api/test_custom_components.py`
+- `backend/tests/api/test_custom_in_graphs.py`
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_runtime_settings.py`

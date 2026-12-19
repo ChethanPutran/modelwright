@@ -19,7 +19,7 @@ Rule: contains no product concepts (no "model", "dataset", "deployment"). Anythi
 | Module | Purpose | Notes |
 |---|---|---|
 | `core/engines/ml` | corpus, preprocess, tokenizer, trainer, evaluate, optimize, serving for language models | |
-| `core/engines/model_studio` | graph IR, components, validator, codegen, graph trainer/eval/optimize | `lm <-> model_studio` is circular (see item 3) |
+| `core/engines/model_studio` | graph IR, components, validator, codegen, graph trainer (graph eval/optimize: `ml/evaluation`, `ml/optimization`) | `lm <-> model_studio` is circular (see item 3) |
 | `core/engines/data_collection` | scrapers, polite HTTP, collector | |
 | `core/engines/datasets`, `core/engines/model_import` | data and model ingestion | |
 | `core/engines/ml/inference` | batch inference over a stored model | moved from `core/features/inference` |

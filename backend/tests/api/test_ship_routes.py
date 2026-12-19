@@ -19,9 +19,9 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
 from backend.core.engines.ml.inference.batch import run_batch_inference
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
-from backend.core.engines.model_studio.evaluate import evaluate_graph_model
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 from backend.core.features.evaluation.reports import write_mistakes

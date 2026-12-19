@@ -21,11 +21,11 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
 - `custom_components.py`: Custom components of a project (the ComponentLibrary screen, d21): drafts, tests and registration.
+- `custom_lowering.py`: Registered custom components as graph components (ISS-0123, d21).
 - `custom_runner.py`: Child process that runs one forward pass of a custom component (``python -I custom_runner.py``, ISS-0122).
 - `custom_sandbox.py`: Isolation tier T1 for custom component tests: a hardened, throw-away Docker container (ISS-0122, d17 §4.4).
 - `diff.py`: Structural diff of two model-graph revisions (the GraphDiff screen, d21).
 - `dryrun.py`: Dry-run (d09 §13): build the generated module and run one forward pass to confirm the static shapes.
-- `evaluate.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `export.py`: Standalone project export of a model graph (d12 §9): generated model, plain PyTorch training, self-test.
 - `expressions.py`: Safe evaluation of parameter expressions such as ``"=2*d_model"`` (d09 §5.1).
 - `external.py`: Opaque ``external`` nodes: a part of a graph that the component library cannot show (d09 §9, d12 §6).
@@ -34,7 +34,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
-- `optimize.py`: Optimize a model trained from a Model Studio graph: the same three methods as for language models.
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
 - `shapes.py`: Symbolic tensor types and the shape environment (d09 §6).
 - `store.py`: File-backed model-graph store.
@@ -46,11 +45,11 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Used by other packages (its public interface)
 
-`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.CommentNotFoundError`, `comments.GraphCommentStore`, `comments.initials`, `components.catalog`, `components.get_component`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `evaluate.evaluate_graph_model`, `evaluate.headline`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `gan.GanTrainingParams`, `gan.train_gan`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `optimize.optimize_graph_model`, `optimize.quality_change`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainer.GraphTrainingParams`, `trainer.train_graph`, `validator.analyze`, `validator.report`, `wizard.modality_tasks`
+`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.CommentNotFoundError`, `comments.GraphCommentStore`, `comments.initials`, `components.Component`, `components.catalog`, `components.get_component`, `components.scoped_components`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `gan.GanTrainingParams`, `gan.train_gan`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainer.GraphTrainingParams`, `trainer.train_graph`, `validator.analyze`, `validator.report`, `wizard.modality_tasks`
 
 ### Depends on
 
-`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.tasks`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.runtime`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 
@@ -65,6 +64,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/api/studio_app.py`
 - `backend/tests/api/test_bundle_imports.py`
 - `backend/tests/api/test_custom_components.py`
+- `backend/tests/api/test_custom_in_graphs.py`
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_studio_home.py`
