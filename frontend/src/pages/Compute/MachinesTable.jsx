@@ -1,4 +1,5 @@
-// The machines that run steps: hardware, heartbeat state and live CPU / RAM / GPU / VRAM use.
+// The machines that run steps: hardware, heartbeat state (and, with shared workers, whether registered) and live
+// CPU / RAM / GPU / VRAM use.
 import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { StatusDot, compactTableSx } from '../../components/ui';
 import UsageMeter from '../../components/ui/UsageMeter';
@@ -50,6 +51,9 @@ export default function MachinesTable({ machines }) {
                 label={m.status === 'lost' ? `Lost · last heartbeat ${formatAgo(m.last_heartbeat_at)}` : 'Online'}
                 variant="inline" sx={{ color: m.status === 'lost' ? 'error.main' : 'success.main' }}
               />
+              {m.registered === false && (
+                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'warning.main' }}>not registered</Typography>
+              )}
             </TableCell>
             {METERS.map(([key, label]) => {
               const v = m.usage ? m.usage[key] : null;

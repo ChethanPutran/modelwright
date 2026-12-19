@@ -1,4 +1,5 @@
 // Import a hub dataset: its configs, splits, columns, size and licence, as a new dataset or a new version of one.
+// Gated or private datasets name a project secret holding a Hugging Face access token (token_secret).
 import { useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress,
@@ -9,12 +10,17 @@ import KeyValueList from '../../components/ui/KeyValueList';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { formatBytes } from '../../utils/format';
-import { getHubDetails, listDatasets, startImport } from './api';
+import { getHubDetails, listDatasets, listSecrets, startImport } from './api';
+
+// The stage a Hub import reads its token as (HubImportRequest.token_secret: the secret must allow data_collection).
+const TOKEN_STAGE = 'data_collection';
 
 export default function ImportDialog({ providerId, item, onClose }) {
   const details = useApiData(() => getHubDetails(providerId, item.ref), `${providerId}|${item.ref}`);
   const datasets = useApiData(listDatasets);
-  const [form, setForm] = useState({ config: null, splits: null, target: '', name: item.ref.split('/').pop() });
+  const secrets = useApiData(listSecrets);
+  const tokenSecrets = (secrets.data || []).filter((s) => (s.stages || []).includes(TOKEN_STAGE));
+  const [form, setForm] = useState({ config: null, splits: null, target: '', name: item.ref.split('/').pop(), token: '' });
   const action = usePlannedAction();
   const d = details.data;
   const config = form.config ?? d?.configs?.[0]?.name ?? '';
@@ -28,6 +34,7 @@ export default function ImportDialog({ providerId, item, onClose }) {
   const submit = () => action.run(
     () => startImport(providerId, {
       ref: item.ref, config: config || null, splits, dataset_id: form.target || null, name: form.target ? null : form.name,
+      token_secret: form.token || null,
     }),
     (res) => `Import started (job ${res.job_id}). The dataset appears under Datasets when it finishes.`,
   );
@@ -64,6 +71,17 @@ export default function ImportDialog({ providerId, item, onClose }) {
               {(datasets.data || []).map((ds) => <MenuItem key={ds.id} value={ds.id}>A new version of {ds.name}</MenuItem>)}
             </TextField>
             {!form.target && <TextField size="small" label="Dataset name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
+            <TextField
+              select size="small" label="Access token" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })}
+              helperText={secrets.error
+                ? `Secrets cannot be listed: ${secrets.error}`
+                : tokenSecrets.length
+                  ? 'A project secret holding a Hugging Face token, for gated or private datasets.'
+                  : 'For a gated or private dataset, add a Hugging Face token under Secrets, allowed for data collection.'}
+            >
+              <MenuItem value="">None (public dataset)</MenuItem>
+              {tokenSecrets.map((s) => <MenuItem key={s.name} value={s.name}>{s.name}</MenuItem>)}
+            </TextField>
           </>
         )}
         <ActionNotice notice={action.notice} onClose={action.clear} />

@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 const store = new Map();
+const events = new EventTarget();
 globalThis.window = {
+  addEventListener: events.addEventListener.bind(events),
+  removeEventListener: events.removeEventListener.bind(events),
+  dispatchEvent: events.dispatchEvent.bind(events),
   localStorage: {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
@@ -11,7 +15,9 @@ globalThis.window = {
   },
 };
 
-const { DEFAULT_PROJECT, getProjectId, isProjectChosen, projectStorageKey, setProjectId } = await import(
+const {
+  DEFAULT_PROJECT, getProjectId, isProjectChosen, notifyProjectsChanged, onProjectsChanged, projectStorageKey, setProjectId,
+} = await import(
   '../src/services/project.js'
 );
 
@@ -36,4 +42,13 @@ test('storage keys are per project and default keeps the old keys', () => {
   setProjectId('p_abc');
   assert.equal(projectStorageKey('builder.pipeline'), 'p.p_abc.builder.pipeline');
   assert.notEqual(projectStorageKey('pipelineHistory'), projectStorageKey('pipelineHistory', 'p_other'));
+});
+
+test('a rename or delete tells the other project lists on the page to load again', () => {
+  let heard = 0;
+  const stop = onProjectsChanged(() => { heard += 1; });
+  notifyProjectsChanged();
+  stop();
+  notifyProjectsChanged();
+  assert.equal(heard, 1);
 });

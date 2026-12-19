@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
 import PageHeading from '../../components/ui/PageHeading';
+import { useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
 import * as api from './api';
 import AutomationList from './AutomationList.jsx';
@@ -88,6 +89,29 @@ export default function Automations() {
   const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)` })), (saved) => setSelectedId(saved.id));
   const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled));
   const runNow = () => act(() => api.runNow(draft.id), null, 'Run started.');
+  const [confirm, confirmDialog] = useConfirm();
+  const rename = async () => {
+    const name = await confirm({ title: `Rename ${draft.name}`, input: { label: 'Name', value: draft.name }, confirmLabel: 'Rename' });
+    if (!name || name === draft.name) return;
+    act(() => api.saveAutomation(draft.id, api.toWrite({ ...draft, name }, draft.revision)), setDraft, `Renamed to ${name}.`);
+  };
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Delete ${draft.name}?`,
+      message: 'The automation and its run history are deleted. Runs it started are kept.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const outcome = await runAction(() => api.deleteAutomation(draft.id), `Deleted ${draft.name}.`);
+    setBusy(false);
+    setNotice(outcome);
+    if (outcome.severity === 'success') {
+      setDraft(null);
+      setSelectedId(null);
+      setVersion((v) => v + 1);
+    }
+  };
   const createNew = () => { setNotice(null); setSelectedId(null); setRuns({ items: [], error: null }); setDraft(newDraft(catalog)); };
 
   const optionsFor = (field) => {
@@ -109,6 +133,8 @@ export default function Automations() {
       >
         <Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button>
         <Button variant="outlined" onClick={duplicate} disabled={busy || !draft}>Duplicate</Button>
+        <Button variant="outlined" onClick={rename} disabled={busy || !draft?.id}>Rename…</Button>
+        <Button variant="outlined" onClick={remove} disabled={busy || !draft?.id} sx={{ color: 'error.main' }}>Delete…</Button>
         <Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button>
       </PageHeading>
 
@@ -139,6 +165,7 @@ export default function Automations() {
           <Typography variant="body2" color="text.secondary">Create an automation to run a pipeline on a schedule or when data changes.</Typography>
         )}
       </Box>
+      {confirmDialog}
     </Box>
   );
 }

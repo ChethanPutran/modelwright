@@ -2,7 +2,7 @@
 export { default as StatusDot } from './StatusDot';
 export { default as ToolbarActions } from './ToolbarActions';
 export { ToolbarSlotContext } from './toolbarSlot';
-export { TONE_COLOR, jobDisplayStatus, statusLabel, statusTone } from './status';
+export { TONE_COLOR, isJobControllable, isJobPaused, jobDisplayStatus, statusLabel, statusTone } from './status';
 export { default as StatTile } from './StatTile';
 export { default as Panel } from './Panel';
 export { default as FileDetails } from './FileDetails';
@@ -64,3 +64,5 @@ export { default as ToggleSwitch } from './ToggleSwitch';
 export { default as ToolbarSearch } from './ToolbarSearch';
 export { default as Dot } from './Dot';
 export { default as EmptyState } from './EmptyState';
+export { default as ConfirmDialog } from './ConfirmDialog';
+export { default as useConfirm } from './useConfirm';

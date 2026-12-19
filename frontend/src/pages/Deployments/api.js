@@ -1,6 +1,7 @@
 // Deployment, monitoring and rollout calls (d21 "Deployments", "Monitoring", "Rollout"; contracts in backend
 // api/schemas/deployment.py, monitoring.py and rollouts.py). Containers themselves are the existing
-// /deployment/containers endpoints.
+// /deployment/containers endpoints; deleting goes through DELETE /deployment/deployments/{id}, which also handles
+// cloud endpoints.
 import { apiService } from '../../services/api';
 
 const enc = encodeURIComponent;
@@ -10,7 +11,10 @@ export const listDeployments = () => apiService.request('/deployment/deployments
 export const getDeployment = (id) => apiService.request(dep(id));
 export const restartDeployment = (id) => apiService.request(`${dep(id)}/restart`, { method: 'POST' });
 export const tryDeployment = (id, data) => apiService.request(`${dep(id)}/predict`, { method: 'POST', data });
-export const removeDeployment = (id) => apiService.removeModelContainers(id);
+// Deletes a cloud endpoint, or stops and removes the Docker containers.
+export const removeDeployment = (id) => apiService.request(dep(id), { method: 'DELETE' });
+// Upgrade in place for rollouts (a new routing token, the image rebuilt, replicas recreated one at a time; ISS-0165).
+export const upgradeDeployment = (id) => apiService.request(`${dep(id)}/routing-token`, { method: 'POST' });
 export const getStageCatalog = () => apiService.getStageCatalog();
 
 export const getMonitoring = (id, window) => apiService.request(`${dep(id)}/metrics`, { params: { window } });

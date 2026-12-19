@@ -5,7 +5,7 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { PageHeading, Panel, designPageSx } from '../../components/ui';
+import { PageHeading, Panel, designPageSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import CodeBlock from '../../components/ui/CodeBlock';
 import HorizontalBars from '../../components/ui/HorizontalBars';
@@ -14,9 +14,12 @@ import { seriesColor } from '../../components/ui/seriesColor';
 import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
-import { getBackends, getCosts, getMachines, getQueue, getUtilization, registerMachine } from './api';
+import {
+  getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, revokeRegistration,
+} from './api';
 import MachinesTable from './MachinesTable';
 import QueueTable from './QueueTable';
+import RegistrationsTable from './RegistrationsTable';
 
 const money = (amount, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 
@@ -43,13 +46,28 @@ const sixHourTicks = (series) => {
 export default function Compute() {
   const theme = useTheme();
   const { data, error, loading } = useApiData(loadAll);
+  const registrations = useApiData(listRegistrations);
   const [message, setMessage] = useState(null);
   const [registration, setRegistration] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const register = async () => {
     const result = await runAction(registerMachine, 'Run the command on the new machine.');
     if (result.data) setRegistration(result.data);
     else setMessage(result);
+    registrations.reload();
+  };
+  const revoke = async (r) => {
+    const ok = await confirm({
+      title: r.machine_id ? `Revoke ${r.machine_id}?` : 'Revoke this join token?',
+      message: r.machine_id
+        ? 'The machine can no longer join with this token; with COMPUTE_REQUIRE_REGISTRATION its results are refused from now on.'
+        : 'Nobody can join with this token any more.',
+      confirmLabel: 'Revoke', destructive: true,
+    });
+    if (!ok) return;
+    setMessage(await runAction(() => revokeRegistration(r.id), r.machine_id ? `Revoked ${r.machine_id}.` : 'Join token revoked.'));
+    registrations.reload();
   };
 
   if (loading) return <><WorkspaceSettingsPane active="compute" /><LinearProgress /></>;
@@ -131,6 +149,12 @@ export default function Compute() {
         </Panel>
       </Box>
 
+      <Panel variant="card" title="Machine registrations" sx={{ pb: '6px' }}>
+        {registrations.error
+          ? <Alert severity="error" sx={{ mx: 2, mb: 1.5 }}>Could not list registrations: {registrations.error}</Alert>
+          : <RegistrationsTable registrations={registrations.data || []} onRevoke={revoke} />}
+      </Panel>
+
       <Panel
         variant="card"
         title="Job queue"
@@ -151,6 +175,7 @@ export default function Compute() {
         </DialogContent>
         <DialogActions><Button onClick={() => setRegistration(null)}>Done</Button></DialogActions>
       </Dialog>
+      {confirmDialog}
     </Box>
   );
 }

@@ -4,7 +4,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
+import { SegmentedControl, StatTile, ToolbarActions, designTileSx, useConfirm } from '../../components/ui';
 import MasterList from '../../components/ui/MasterList';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
@@ -13,7 +13,9 @@ import { MONO_STACK } from '../../components/Theme';
 import { useApiData } from '../../hooks/useApiData';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { formatPercent, sinceText } from '../../utils/metricFormat';
-import { getDeployment, getStageCatalog, listDeployments, removeDeployment, restartDeployment } from './api';
+import {
+  getDeployment, getStageCatalog, listDeployments, removeDeployment, restartDeployment, upgradeDeployment,
+} from './api';
 import { deploymentLine, deploymentTitle, replicaLine } from './format';
 import TryIt from './TryIt';
 import { codeSx } from './codeSx';
@@ -77,15 +79,38 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const restart = async () => {
     setNotice(await runAction(() => restartDeployment(deploymentId), 'Restarting all replicas.'));
   };
+  const [confirm, confirmDialog] = useConfirm();
   const remove = async () => {
-    if (!window.confirm('Remove this deployment? Its containers are stopped and deleted.')) return;
+    const cloud = data && data.summary.target !== 'docker';
+    const ok = await confirm({
+      title: 'Remove this deployment?',
+      message: cloud
+        ? 'Its cloud endpoint is deleted. Clients calling it stop getting answers.'
+        : 'Its containers are stopped and deleted. Clients calling the endpoint stop getting answers.',
+      confirmLabel: 'Remove', destructive: true,
+    });
+    if (!ok) return;
     try {
       const result = await removeDeployment(deploymentId);
-      setNotice({ severity: 'success', text: `Removed ${result.removed_containers?.length ?? 0} containers.` });
+      const what = result.endpoint_name ? `the endpoint ${result.endpoint_name}` : `${result.removed_containers?.length ?? 0} containers`;
+      setNotice({ severity: 'success', text: `Removed ${what}.` });
       onChanged();
     } catch (err) {
       setNotice({ severity: 'error', text: errorText(err) });
     }
+  };
+  const upgrade = async () => {
+    const ok = await confirm({
+      title: 'Upgrade for rollouts?',
+      message: 'The model server image is rebuilt with the current server and a new routing token, and the replicas are '
+        + 'recreated one at a time on the same ports. Deployments made before rollouts need this once; on a newer one '
+        + 'it rotates the routing token.',
+      confirmLabel: 'Upgrade',
+    });
+    if (!ok) return;
+    setNotice({ severity: 'info', text: 'Upgrading: rebuilding the image and recreating the replicas…' });
+    setNotice(await runAction(() => upgradeDeployment(deploymentId), 'Upgraded: the deployment can now be rolled out.'));
+    onChanged();
   };
 
   const base = `/deployments/${encodeURIComponent(deploymentId)}`;
@@ -94,11 +119,15 @@ function DeploymentDetail({ deploymentId, onChanged }) {
     ? 'Rollout'
     : `Roll out${data?.candidate_version ? ` v${data.candidate_version}` : ''}…`;
   const toolbar = (
-    <ToolbarActions>
-      <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
-      <Button variant="outlined" onClick={restart}>Restart</Button>
-      <Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Remove</Button>
-    </ToolbarActions>
+    <>
+      <ToolbarActions>
+        <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
+        {data?.summary?.target === 'docker' && <Button variant="outlined" onClick={upgrade}>Upgrade…</Button>}
+        <Button variant="outlined" onClick={restart}>Restart</Button>
+        <Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Remove…</Button>
+      </ToolbarActions>
+      {confirmDialog}
+    </>
   );
   if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;
   if (!data) return toolbar;

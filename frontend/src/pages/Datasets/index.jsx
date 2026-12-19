@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FileDetails, MasterList, SegmentedControl } from '../../components/ui';
+import { FileDetails, MasterList, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
 import useApiData from '../../hooks/useApiData';
@@ -93,6 +93,30 @@ export default function Datasets() {
     setParams((p) => { const next = new URLSearchParams(p); next.delete('upload'); return next; }, { replace: true });
   }, [wantsUpload, setParams]);
 
+  // Each version is an upload of its own (DELETE /datasets/{id} removes one); the others stay.
+  const [confirm, confirmDialog] = useConfirm();
+  const removeVersion = async () => {
+    const upload = (list.data || []).find((d) => d.name === dataset.name && d.version === version) || dataset;
+    const others = versionList.length - 1;
+    const ok = await confirm({
+      title: `Delete ${upload.title || upload.name}${upload.version ? ` ${upload.version}` : ''}?`,
+      message: others > 0
+        ? `Its files are deleted; the other ${others} ${others === 1 ? 'version stays' : 'versions stay'}. Runs that read it will fail.`
+        : 'Its files are deleted. Runs and pipelines that read this dataset will fail.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await apiService.deleteDataset(upload.id);
+      setMessage({ severity: 'success', text: `Deleted ${upload.name}${upload.version ? ` ${upload.version}` : ''}.` });
+      setSelectedId(null);
+      setPicked(null);
+      list.reload();
+    } catch (err) {
+      setMessage({ severity: 'error', text: errText(err) });
+    }
+  };
+
   const useInPipeline = () => {
     const target = builderTarget(dataset);
     setBuilderPrefill(target.stage, target.config);
@@ -115,6 +139,7 @@ export default function Datasets() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', lineHeight: 'normal' }}>
       {picker}
+      {confirmDialog}
       <MasterList
         title="Datasets"
         width={270}
@@ -169,6 +194,7 @@ export default function Datasets() {
           )}
         >
           <SegmentedControl variant="pill" ariaLabel="Section" value={view} onChange={setView} options={VIEWS} sx={viewSx} />
+          <Button variant="outlined" onClick={removeVersion} sx={{ color: 'error.main', flexShrink: 0 }}>Delete…</Button>
           <Button variant="contained" onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
         </PageHeading>
       )}

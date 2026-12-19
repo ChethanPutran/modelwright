@@ -10,6 +10,7 @@ export const listRuns = (id, limit = 20) => apiService.request(`${path(id)}/runs
 export const createAutomation = (body) => apiService.request('/automations', { method: 'POST', data: body });
 export const saveAutomation = (id, body) => apiService.request(path(id), { method: 'PUT', data: body });
 export const toggleAutomation = (id, enabled) => apiService.request(path(id), { method: 'PATCH', data: { enabled } });
+export const deleteAutomation = (id) => apiService.request(path(id), { method: 'DELETE' });
 export const runNow = (id) => apiService.request(`${path(id)}/runs`, { method: 'POST' });
 export const listDatasets = () => apiService.listDatasets();
 export const listPipelines = () => apiService.request('/pipelines/definitions');

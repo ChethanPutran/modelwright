@@ -31,6 +31,15 @@ export const setProjectId = (projectId) => {
   }
 };
 
+// A project was created, renamed or deleted on this page: lists of projects elsewhere on it (the projects home's
+// sidebar) load again.
+const PROJECTS_CHANGED_EVENT = 'llmPlatform.projectsChanged';
+export const notifyProjectsChanged = () => window.dispatchEvent(new Event(PROJECTS_CHANGED_EVENT));
+export const onProjectsChanged = (listener) => {
+  window.addEventListener(PROJECTS_CHANGED_EVENT, listener);
+  return () => window.removeEventListener(PROJECTS_CHANGED_EVENT, listener);
+};
+
 // Opening a project reloads the app, so every page and connection starts over in it.
 export const openProject = (projectId, path = '/overview') => {
   setProjectId(projectId);
