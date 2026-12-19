@@ -7,3 +7,6 @@ export const getUtilization = (metric = 'gpu', hours = 24) => apiService.request
 export const getCosts = (month) => apiService.request('/compute/costs', { params: month ? { month } : undefined });
 export const getQueue = () => apiService.request('/compute/queue');
 export const registerMachine = () => apiService.request('/compute/machines/registrations', { method: 'POST' });
+export const listRegistrations = () => apiService.request('/compute/machines/registrations');
+export const revokeRegistration = (id) =>
+  apiService.request(`/compute/machines/registrations/${encodeURIComponent(id)}`, { method: 'DELETE' });

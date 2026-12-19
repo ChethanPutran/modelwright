@@ -6,9 +6,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, ButtonBase, CircularProgress, IconButton, InputBase, Tooltip, Typography } from '@mui/material';
 import { DeleteOutline as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
 import { apiService } from '../../services/api';
-import { DEFAULT_PROJECT, getProjectId, isDefaultProject, isProjectChosen, openProject, orderProjects, projectLabel } from '../../services/project.js';
+import {
+  DEFAULT_PROJECT, getProjectId, isDefaultProject, isProjectChosen, notifyProjectsChanged, openProject, orderProjects, projectLabel,
+} from '../../services/project.js';
 import ProjectDialog from '../../components/ProjectDialog.jsx';
-import { DesignIcon, SegmentedControl, ToolbarActions } from '../../components/ui';
+import { DesignIcon, SegmentedControl, ToolbarActions, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import { formatModified } from '../../utils/format';
 import { setBuilderPrefill } from '../../utils/builderPrefill';
@@ -23,7 +25,7 @@ const TEMPLATE_ICONS = {
   table: ['tableGrid', 'home.iconOrange'],
   text: ['textLines', 'switchOn'],
 };
-const COLUMNS = '2.2fr 1.4fr 1fr 1fr 1fr';
+const COLUMNS = '2.2fr 1.4fr 1fr 1fr 1fr 64px'; // the last: rename / delete
 const RUN_LOOK = {
   running: ['Running', 'info.main'], pending: ['Queued', 'text.secondary'], paused: ['Paused', 'text.secondary'],
   completed: ['Completed', 'success.main'], failed: ['Failed', 'error.main'], cancelled: ['Stopped', 'text.secondary'],
@@ -58,20 +60,23 @@ function lastRunText(run) {
   return [`● ${label}${step ? ` · ${step}${pct}` : ''}`, color];
 }
 
-function ProjectActions({ project, onEdit, onDelete }) {
+// Rename and delete for the projects the caller administers (not the default one). Always shown, faint until the row
+// or tile is hovered or focused, so the actions are discoverable without hovering first.
+function ProjectActions({ project, onEdit, onDelete, sx }) {
   if (project.role !== 'admin' || project.id === DEFAULT_PROJECT) return null;
   return (
     <Box className="row-actions" onClick={(e) => e.stopPropagation()}
-      sx={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', display: 'none', gap: 0.5, bgcolor: 'background.paper', borderRadius: '6px' }}>
-      <Tooltip title="Edit">
-        <IconButton size="small" aria-label={`Edit ${project.name}`} onClick={() => onEdit(project)}><EditIcon fontSize="small" /></IconButton>
+      sx={{ display: 'flex', gap: 0.5, opacity: 0.55, transition: 'opacity 120ms', borderRadius: '6px', ...sx }}>
+      <Tooltip title="Rename">
+        <IconButton size="small" color="inherit" sx={{ p: '3px' }} aria-label={`Rename ${project.name}`} onClick={() => onEdit(project)}><EditIcon fontSize="small" /></IconButton>
       </Tooltip>
       <Tooltip title="Delete (only when empty)">
-        <IconButton size="small" aria-label={`Delete ${project.name}`} onClick={() => onDelete(project)}><DeleteIcon fontSize="small" /></IconButton>
+        <IconButton size="small" color="inherit" sx={{ p: '3px' }} aria-label={`Delete ${project.name}`} onClick={() => onDelete(project)}><DeleteIcon fontSize="small" /></IconButton>
       </Tooltip>
     </Box>
   );
 }
+const revealActions = { '&:hover .row-actions, &:focus-within .row-actions': { opacity: 1 } };
 
 function ProjectRow({ project, current, last, onEdit, onDelete }) {
   const isDefault = isDefaultProject(project);
@@ -88,8 +93,7 @@ function ProjectRow({ project, current, last, onEdit, onDelete }) {
         position: 'relative', display: 'grid', gridTemplateColumns: COLUMNS, alignItems: 'center', justifyContent: 'stretch',
         textAlign: 'left', p: '10px 16px', fontSize: 13, lineHeight: 'normal',
         bgcolor: current ? 'primary.main' : 'transparent', color: current ? 'primary.contrastText' : 'text.primary',
-        borderBottom: current || last ? 0 : 1, borderColor: 'gridline',
-        '&:hover .row-actions': { display: 'flex' },
+        borderBottom: current || last ? 0 : 1, borderColor: 'gridline', ...revealActions,
       }}
     >
       <Box component="span" sx={{ fontWeight: current ? 600 : 500, color: isDefault && !current ? 'text.secondary' : 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -99,12 +103,14 @@ function ProjectRow({ project, current, last, onEdit, onDelete }) {
       <span>{stats ? stats.runs : '—'}</span>
       <span>{stats ? stats.artifacts : '—'}</span>
       <Box component="span" sx={{ color: faint }}>{formatModified(stats?.modified_at || project.created_at)}</Box>
-      <ProjectActions project={project} onEdit={onEdit} onDelete={onDelete} />
+      <Box component="span" sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <ProjectActions project={project} onEdit={onEdit} onDelete={onDelete} />
+      </Box>
     </ButtonBase>
   );
 }
 
-function ProjectTile({ project, current }) {
+function ProjectTile({ project, current, onEdit, onDelete }) {
   const [runText, runColor] = lastRunText(project.stats?.last_run);
   return (
     <ButtonBase
@@ -112,10 +118,11 @@ function ProjectTile({ project, current }) {
       onClick={() => openProject(project.id)}
       aria-label={`Open ${project.name}`}
       sx={{
-        display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', p: '14px 16px', borderRadius: '10px',
-        border: current ? 2 : 1, borderColor: current ? 'primary.main' : 'divider', textAlign: 'left', lineHeight: 'normal',
+        position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', p: '14px 16px', borderRadius: '10px',
+        border: current ? 2 : 1, borderColor: current ? 'primary.main' : 'divider', textAlign: 'left', lineHeight: 'normal', ...revealActions,
       }}
     >
+      <ProjectActions project={project} onEdit={onEdit} onDelete={onDelete} sx={{ position: 'absolute', right: 6, top: 6 }} />
       <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{project.name}</Typography>
       <Typography sx={{ fontSize: 12, color: runColor, lineHeight: 'normal' }}>{runText}</Typography>
       <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>
@@ -162,7 +169,7 @@ export default function Projects() {
   }, [linked, navigate]);
 
   const [version, setVersion] = useState(0); // bump to list again
-  const load = () => setVersion((v) => v + 1);
+  const load = () => { setVersion((v) => v + 1); notifyProjectsChanged(); };
 
   useEffect(() => {
     let cancelled = false;
@@ -180,8 +187,14 @@ export default function Projects() {
     return () => { cancelled = true; };
   }, []);
 
+  const [confirm, confirmDialog] = useConfirm();
   const remove = async (project) => {
-    if (!window.confirm(`Delete the project "${project.name}"? Only an empty project can be deleted.`)) return;
+    const ok = await confirm({
+      title: `Delete ${project.name}?`,
+      message: 'Only an empty project can be deleted: move or delete its runs, datasets, models and graphs first.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
     try {
       await apiService.deleteProject(project.id);
       if (project.id === current) openProject(DEFAULT_PROJECT, '/projects');
@@ -239,12 +252,15 @@ export default function Projects() {
         {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 1 }}>{error}</Alert>}
         {projects === null ? <CircularProgress size={20} /> : view === 'grid' ? (
           <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' } }}>
-            {ordered.map((p) => <ProjectTile key={p.id} project={p} current={p.id === current} />)}
+            {ordered.map((p) => (
+              <ProjectTile key={p.id} project={p} current={p.id === current}
+                onEdit={(project) => setDialog({ project })} onDelete={remove} />
+            ))}
           </Box>
         ) : (
           <Box role="table" aria-label="Projects" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
             <Box role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, p: '8px 16px', fontSize: 11, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
-              <span>Name</span><span>Last run</span><span>Runs</span><span>Artifacts</span><span>Modified</span>
+              <span>Name</span><span>Last run</span><span>Runs</span><span>Artifacts</span><span>Modified</span><span />
             </Box>
             {ordered.map((p, i) => (
               <ProjectRow key={p.id} project={p} current={p.id === current} last={i === ordered.length - 1}
@@ -257,6 +273,7 @@ export default function Projects() {
         )}
       </Box>
 
+      {confirmDialog}
       {dialog && (
         <ProjectDialog
           open

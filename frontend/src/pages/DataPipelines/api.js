@@ -13,6 +13,7 @@ export const saveDataPipeline = (p) =>
   apiService.request(path(p.id), { method: 'PUT', data: { name: p.name, document: p.document, base_revision: p.revision } });
 export const runPreview = (id, nodeId, sampleRows) =>
   apiService.request(`${path(id)}/previews`, { method: 'POST', data: { node_id: nodeId, sample_rows: sampleRows } });
+export const deleteDataPipeline = (id) => apiService.request(path(id), { method: 'DELETE' });
 export const buildDataset = (id) => apiService.request(`${path(id)}/builds`, { method: 'POST' });
 
 /** URL of a preview's sample file (an image), for <img src>. */

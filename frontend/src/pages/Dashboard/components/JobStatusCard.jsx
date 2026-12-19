@@ -1,5 +1,5 @@
 import { Card, CardContent, Box, Typography, LinearProgress, Alert, Button } from '@mui/material';
-import { StatusDot, jobDisplayStatus } from '../../../components/ui';
+import { StatusDot, isJobControllable, isJobPaused, jobDisplayStatus } from '../../../components/ui';
 
 export const JobStatusCard = ({ job, onCancel, onViewDetails, onControl }) => (
   <Card sx={{ mb: 1 }}>
@@ -25,10 +25,10 @@ export const JobStatusCard = ({ job, onCancel, onViewDetails, onControl }) => (
 
       <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
         <Button size="small" onClick={() => onViewDetails(job)}>Details</Button>
-        {['running', 'pending', 'queued'].includes(job.status) && onControl && (
+        {isJobControllable(job) && onControl && (
           <>
-            <Button size="small" onClick={() => onControl(job.id, job.control === 'paused' ? 'resume' : 'pause')}>
-              {job.control === 'paused' ? 'Resume' : 'Pause'}
+            <Button size="small" onClick={() => onControl(job.id, isJobPaused(job) ? 'resume' : 'pause')}>
+              {isJobPaused(job) ? 'Resume' : 'Pause'}
             </Button>
             <Button size="small" color="error" onClick={() => onControl(job.id, 'stop')}>Stop</Button>
           </>

@@ -13,3 +13,5 @@ export const getHubDetails = (providerId, ref) => apiService.request(`${src(prov
 /** Start an import (202 with a job id). */
 export const startImport = (providerId, body) => apiService.request(`${src(providerId)}/imports`, { method: 'POST', data: body });
 export const listDatasets = () => apiService.request('/datasets');
+/** The project's secrets (names and the stages each may be read by), for the import's access token. */
+export const listSecrets = () => apiService.request('/secrets');

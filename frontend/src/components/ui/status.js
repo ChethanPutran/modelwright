@@ -38,3 +38,13 @@ export function statusLabel(status) {
 
 /** The status to show for a job: a running job that is paused shows as paused. */
 export const jobDisplayStatus = (job) => (job?.control === 'paused' && job?.status === 'running' ? 'paused' : job?.status);
+
+// A background job (Hub import, labeling) that is held reports status 'paused'; a pipeline step keeps 'running' with
+// control 'paused'. Both can be resumed or stopped.
+const CONTROLLABLE = new Set(['running', 'pending', 'queued', 'paused']);
+
+/** Whether a job is held (Resume instead of Pause). */
+export const isJobPaused = (job) => job?.status === 'paused' || job?.control === 'paused';
+
+/** Whether a job can still be paused, resumed or stopped. */
+export const isJobControllable = (job) => CONTROLLABLE.has(job?.status);

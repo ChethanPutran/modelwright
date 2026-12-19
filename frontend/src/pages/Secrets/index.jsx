@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import {
   Alert, Box, Button, Link, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
-import { Callout, PageHeading, Panel, compactTableSx, designPageSx, smallButtonSx } from '../../components/ui';
+import { Callout, PageHeading, Panel, compactTableSx, designPageSx, smallButtonSx, useConfirm } from '../../components/ui';
 import Tag from '../../components/ui/Tag';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import { MONO_STACK } from '../../components/Theme';
@@ -25,6 +25,7 @@ export default function Secrets() {
   const [editing, setEditing] = useState(null);
   const [rotating, setRotating] = useState(null);
   const nameRef = useRef(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const act = async (action, doneText) => {
     const result = await runAction(action, doneText);
@@ -131,13 +132,15 @@ export default function Secrets() {
         <EditSecretDialog
           secret={editing} stages={stages} runs={runs} onClose={() => setEditing(null)}
           onSave={(s, form) => { setEditing(null); act(() => updateSecret(s.name, form), `${s.name} updated.`); }}
-          onDelete={(s) => {
-            if (!window.confirm(`Delete ${s.name}? Runs that need it will fail.`)) return;
+          onDelete={async (s) => {
+            const ok = await confirm({ title: `Delete ${s.name}?`, message: 'Runs that need it will fail.', confirmLabel: 'Delete', destructive: true });
+            if (!ok) return;
             setEditing(null);
             act(() => deleteSecret(s.name), `${s.name} deleted.`);
           }}
         />
       )}
+      {confirmDialog}
       {rotating && (
         <RotateSecretDialog
           secret={rotating} onClose={() => setRotating(null)}

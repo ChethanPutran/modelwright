@@ -1,13 +1,13 @@
 // The sidebar of the projects home (the Main design): a New Project button, the projects (GET /projects), the
 // workspace-wide Platform rows and the executor line (GET /workspace/sidebar). Every other screen has the project
 // sidebar of Navigation.
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Box, ButtonBase, List, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { DesignIcon, SourceListRow } from './ui';
 import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
-import { getProjectId, isDefaultProject, openProject, orderProjects, projectLabel } from '../services/project.js';
+import { getProjectId, isDefaultProject, onProjectsChanged, openProject, orderProjects, projectLabel } from '../services/project.js';
 import { HOME_PLATFORM, itemHref } from '../navigation/sections.js';
 
 // The design's 240 px pane grows by 0.6 px in its 1398 px window (flex: 1 1 240px beside flex: 999 1 560px).
@@ -27,7 +27,9 @@ function SectionLabel({ children, pt }) {
 export default function ProjectsHomeSidebar({ status, dotColor, onNavigate }) {
   const navigate = useNavigate();
   const loadProjects = useCallback(() => apiService.listProjects(), []);
-  const projects = orderProjects(useApiData(loadProjects).data);
+  const { data, reload } = useApiData(loadProjects);
+  const projects = orderProjects(data);
+  useEffect(() => onProjectsChanged(reload), [reload]);
   const go = (fn) => () => { fn(); onNavigate?.(); };
 
   return (

@@ -4,7 +4,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { useParams } from 'react-router-dom';
-import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
+import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import LineChart from '../../components/ui/LineChart';
 import ChartLegend from '../../components/ui/ChartLegend';
@@ -61,8 +61,11 @@ function RolloutDetail({ rolloutId }) {
   const { data, error, reload } = useApiData(loader);
   const series = useApiData(seriesLoader);
 
+  const [confirm, confirmDialog] = useConfirm();
   const act = async (action, done) => {
-    if (action === 'rollback' && !window.confirm('Roll back? All traffic returns to the baseline version.')) return;
+    if (action === 'rollback' && !(await confirm({
+      title: 'Roll back?', message: 'All traffic returns to the baseline version.', confirmLabel: 'Roll Back', destructive: true,
+    }))) return;
     setNotice(await runAction(() => controlRollout(rolloutId, action), done));
     reload();
   };
@@ -84,6 +87,7 @@ function RolloutDetail({ rolloutId }) {
           {data.next_action === 'complete' ? 'Complete Rollout' : `Promote to ${data.next_percent}%`}
         </Button>
       )}
+      {confirmDialog}
     </ToolbarActions>
   );
   if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;

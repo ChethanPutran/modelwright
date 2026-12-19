@@ -1,17 +1,20 @@
-// The project's data pipelines (d21 "DataPipeline"): each turns a source into a dataset. A row opens its editor.
+// The project's data pipelines (d21 "DataPipeline"): each turns a source into a dataset. A row opens its editor;
+// Rename… and Delete… act on it in place.
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, ToolbarActions } from '../../components/ui';
+import { Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
-import { createDataPipeline, listDataPipelines } from './api';
+import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipelines, saveDataPipeline } from './api';
 
 export default function DataPipelines() {
   const navigate = useNavigate();
   const [state, setState] = useState({ loading: true, items: [], error: null });
   const [notice, setNotice] = useState(null);
+  const [version, setVersion] = useState(0); // bump to list again
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -19,15 +22,32 @@ export default function DataPipelines() {
       .then((items) => { if (!cancelled) setState({ loading: false, items: Array.isArray(items) ? items : [], error: null }); })
       .catch((e) => { if (!cancelled) setState({ loading: false, items: [], error: errorText(e) }); });
     return () => { cancelled = true; };
-  }, []);
+  }, [version]);
 
   const create = async () => {
-    const name = window.prompt('Name of the new data pipeline');
-    if (!name?.trim()) return;
-    const outcome = await runAction(() => createDataPipeline(name.trim()));
+    const name = await confirm({ title: 'New data pipeline', input: { label: 'Name' }, confirmLabel: 'Create' });
+    if (!name) return;
+    const outcome = await runAction(() => createDataPipeline(name));
     if (outcome.data) navigate(`/data-pipelines/${encodeURIComponent(outcome.data.id)}`);
     else setNotice(outcome);
   };
+  const rename = async (p) => {
+    const name = await confirm({ title: `Rename ${p.name}`, input: { label: 'Name', value: p.name }, confirmLabel: 'Rename' });
+    if (!name || name === p.name) return;
+    setNotice(await runAction(async () => saveDataPipeline({ ...(await getDataPipeline(p.id)), name }), `Renamed to ${name}.`));
+    setVersion((v) => v + 1);
+  };
+  const remove = async (p) => {
+    const ok = await confirm({
+      title: `Delete ${p.name}?`,
+      message: 'The pipeline and its cached previews are deleted; datasets it built are kept.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    setNotice(await runAction(() => deleteDataPipeline(p.id), `Deleted ${p.name}.`));
+    setVersion((v) => v + 1);
+  };
+  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1200 }}>
@@ -50,6 +70,7 @@ export default function DataPipelines() {
                 <TableCell>Writes dataset</TableCell>
                 <TableCell align="right">Revision</TableCell>
                 <TableCell>Updated</TableCell>
+                <TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -59,12 +80,19 @@ export default function DataPipelines() {
                   <TableCell>{p.output_dataset_name}</TableCell>
                   <TableCell align="right">{p.revision}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime(p.updated_at)}</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
+                      <Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}>Rename…</Button>
+                      <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}>Delete…</Button>
+                    </Box>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Panel>
+      {confirmDialog}
     </Box>
   );
 }
