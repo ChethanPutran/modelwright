@@ -12,7 +12,7 @@ from backend.core.features.labeling.service import LabelingService
 from backend.core.features.labeling.store import get_labeling_store
 from backend.core.platform.config import settings
 from backend.dependencies.data import get_data_jobs, get_dataset_store
-from backend.seed import data, deployment, history, models, people, project, studio, training, workshop
+from backend.seed import data, deployment, extras, history, models, people, project, studio, training, workshop
 from backend.seed.client import running_app, seed_client
 from backend.seed.context import SeedContext
 
@@ -55,6 +55,12 @@ async def _seed(api: FastAPI, deploy: bool) -> SeedReport:
             existing = await project.context_of(found, datasets, graphs, user_id)
             await _activity(api, existing)
             report.created.update(existing.created)
+        else:
+            # A demo made before the extra rows existed: top it up (each part skips what is there).
+            existing = await project.context_of(found, datasets, graphs, user_id)
+            async with seed_client(api, existing.project_id) as client:
+                await extras.seed_extras(client, existing)
+            report.created.update(existing.created)
         if deploy and not await project.has_pipeline(report.project_id, project.DEPLOY_PIPELINE):
             await _deploy(await project.context_of(found, datasets, graphs, user_id), report)
         return report
@@ -96,6 +102,7 @@ async def _activity(api: FastAPI, ctx: SeedContext) -> None:
         await models.seed_candidate_versions(client, ctx, runs)
         await workshop.seed_automation_run(client, ctx)
         await workshop.seed_bundle_export(client, ctx)
+        await extras.seed_extras(client, ctx)
 
 
 async def _deploy(ctx: SeedContext, report: SeedReport) -> None:
