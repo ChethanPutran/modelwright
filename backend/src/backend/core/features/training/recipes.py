@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -99,6 +100,9 @@ class RecipeStore:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
+        # The routes run store calls on worker threads: two people saving one recipe (or a run being recorded while it
+        # is edited) must not interleave their read-modify-write (ISS-0255).
+        self._lock = threading.RLock()
 
     def _path(self, recipe_id: str) -> Path:
         if not RECIPE_ID_PATTERN.match(recipe_id):
@@ -107,7 +111,7 @@ class RecipeStore:
 
     def _write(self, record: dict[str, Any]) -> None:
         path = self._path(record["id"])
-        tmp = path.with_suffix(".tmp")
+        tmp = path.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
         tmp.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
         tmp.replace(path)
 
@@ -157,38 +161,41 @@ class RecipeStore:
         self, recipe_id: str, project_id: str, name: str, settings: dict[str, Any], bindings: dict[str, Any]
     ) -> dict[str, Any]:
         """Store new settings and bindings; a new revision when either changed."""
-        record = self.get(recipe_id, project_id)
-        digest = content_hash(settings, bindings)
-        now = _now()
-        record["name"] = name
-        if digest != record.get("sha256"):
-            record["revision"] = int(record.get("revision", 0)) + 1
-            record["sha256"] = digest
-            record["settings"] = settings
-            record.update({k: bindings.get(k) for k in BINDING_FIELDS})
-            revisions = [
-                *record.get("revisions", []),
-                {"revision": record["revision"], "sha256": digest, "saved_at": now},
-            ]
-            record["revisions"] = revisions[-MAX_REVISIONS_KEPT:]
-        record["updated_at"] = now
-        self._write(record)
-        return record
+        with self._lock:
+            record = self.get(recipe_id, project_id)
+            digest = content_hash(settings, bindings)
+            now = _now()
+            record["name"] = name
+            if digest != record.get("sha256"):
+                record["revision"] = int(record.get("revision", 0)) + 1
+                record["sha256"] = digest
+                record["settings"] = settings
+                record.update({k: bindings.get(k) for k in BINDING_FIELDS})
+                revisions = [
+                    *record.get("revisions", []),
+                    {"revision": record["revision"], "sha256": digest, "saved_at": now},
+                ]
+                record["revisions"] = revisions[-MAX_REVISIONS_KEPT:]
+            record["updated_at"] = now
+            self._write(record)
+            return record
 
     def delete(self, recipe_id: str, project_id: str) -> dict[str, Any]:
         """Delete a recipe of the project; runs it started are kept. Returns the deleted record."""
-        record = self.get(recipe_id, project_id)
-        self._path(recipe_id).unlink()
-        return record
+        with self._lock:
+            record = self.get(recipe_id, project_id)
+            self._path(recipe_id).unlink()
+            return record
 
     def add_run(self, recipe_id: str, project_id: str, execution_id: str) -> dict[str, Any]:
-        record = self.get(recipe_id, project_id)
-        record["runs"] = [
-            *record.get("runs", []),
-            {"execution_id": execution_id, "revision": record["revision"], "started_at": _now()},
-        ]
-        self._write(record)
-        return record
+        with self._lock:
+            record = self.get(recipe_id, project_id)
+            record["runs"] = [
+                *record.get("runs", []),
+                {"execution_id": execution_id, "revision": record["revision"], "started_at": _now()},
+            ]
+            self._write(record)
+            return record
 
     def origin_of(self, execution_id: str, project_id: str) -> dict[str, Any] | None:
         """``{"kind": "recipe", "recipe_id", ...}`` when one of the project's recipes started the run."""

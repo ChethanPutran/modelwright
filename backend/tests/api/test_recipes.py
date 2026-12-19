@@ -219,3 +219,57 @@ def test_a_recipe_is_deleted_only_in_its_own_project(client: TestClient) -> None
     assert client.get(f"/api/v1/recipes/{recipe['id']}").status_code == 404
     assert client.get("/api/v1/recipes").json() == []
     assert client.delete(f"/api/v1/recipes/{recipe['id']}").status_code == 404
+
+
+def test_a_recipe_bound_to_a_graph_trains_the_graph_unless_it_names_another_family(tmp_path: Path) -> None:
+    """ISS-0250: a graph-bound recipe with default settings ran as a text model and failed with 'No data files'."""
+    controller = recipe_controller.RecipeController(RecipeStore(tmp_path / "r"))
+    record = {"id": "rc_1", "name": "g", "revision": 1, "model_graph_id": "mg_1", "settings": {"num_epochs": 2}}
+    config = controller.pipeline_json(record, evaluate=False)["nodes"][0]["config"]
+    assert config["model_type"] == "graph" and config["model_graph"] == "mg_1"
+    chosen = controller.pipeline_json({**record, "settings": {"model_type": "gpt"}}, evaluate=False)["nodes"][0]
+    assert chosen["config"]["model_type"] == "gpt"
+
+
+def test_a_blank_or_overlong_name_is_refused(client: TestClient) -> None:
+    """ISS-0251: recipes (and sweeps) were created with an empty or whitespace name."""
+    assert _create(client, name="").status_code == 422
+    assert _create(client, name="   ").status_code == 422
+    assert _create(client, name="x" * 201).status_code == 422
+    assert _create(client, name="  padded  ").json()["name"] == "padded"
+
+
+def test_a_sweep_needs_a_name() -> None:
+    from pydantic import ValidationError
+
+    from backend.api.schemas.sweeps import SweepCreate
+
+    SweepCreate.model_validate(SweepCreate.EXAMPLE)
+    with pytest.raises(ValidationError):
+        SweepCreate.model_validate({**SweepCreate.EXAMPLE, "name": "  "})
+
+
+def test_two_people_saving_one_recipe_at_once_do_not_collide(tmp_path: Path) -> None:
+    """ISS-0255: concurrent saves shared one temp file and one read-modify-write; one of them failed with a 500."""
+    import threading
+
+    store = RecipeStore(tmp_path / "r")
+    record = store.create("shared", {"learning_rate": 0.001}, {}, "default")
+    failures: list[Exception] = []
+
+    def edit(i: int) -> None:
+        try:
+            for n in range(10):
+                store.save(record["id"], "default", f"editor {i}", {"learning_rate": 0.001 * (i * 10 + n + 2)}, {})
+                store.add_run(record["id"], "default", f"run-{i}-{n}")
+        except Exception as exc:
+            failures.append(exc)
+
+    threads = [threading.Thread(target=edit, args=(i,)) for i in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert failures == []
+    final = store.get(record["id"], "default")
+    assert final["revision"] == 61 and len(final["runs"]) == 60

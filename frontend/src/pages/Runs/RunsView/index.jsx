@@ -9,6 +9,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ProjectEmptyScreen from '../../../components/ProjectEmptyScreen';
 import { MasterList, SegmentedControl, StatTile, designTileSx } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
+import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { apiService } from '../../../services/api';
 import { getMetrics, getRun, listRuns } from '../api';
@@ -41,7 +42,11 @@ export default function RunsView({ onOpenInBuilder }) {
   const [now] = useState(() => Date.now());
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
-  const runs = useApiData(() => listRuns(50).then((all) => all.filter((r) => r.pipeline_kind !== 'data')), 'runs');
+  // A paused run keeps status 'running' with control 'paused' (ISS-0254): show it as paused.
+  const runs = useApiData(
+    () => listRuns(50).then((all) => all.filter((r) => r.pipeline_kind !== 'data').map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
+    'runs',
+  );
   const shown = (runs.data || []).filter(KEEP[filter]);
   const chosenId = params.get('run') || shown[0]?.execution_id || null;
   const run = (runs.data || []).find((r) => r.execution_id === chosenId) || null;
