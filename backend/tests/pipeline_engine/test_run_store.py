@@ -40,6 +40,10 @@ async def test_runs_are_kept_newest_first_and_unfinished_ones_become_interrupted
     assert await restarted.start() == 1
     runs = {r["execution_id"]: r for r in await restarted.list(10)}
     assert runs["b"]["status"] == INTERRUPTED and runs["b"]["ended_at"]
+    # ISS-0253: the interrupted run's steps do not read "running" for ever, and its pause is cleared
+    one = await restarted.get("b")
+    assert one is not None and one["ended_at"] and one["control"] is None
+    assert [s["status"] for s in one["steps"]] == ["cancelled"] and runs["a"]["steps"][0]["status"] == "completed"
     assert runs["a"]["status"] == "completed" and runs["c"]["error"] == "boom"
     assert await restarted.delete("c") and not await restarted.delete("c")
     await restarted.close()

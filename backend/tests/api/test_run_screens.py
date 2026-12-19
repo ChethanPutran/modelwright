@@ -277,3 +277,11 @@ def test_audit_bundle_holds_the_record_log_and_hashes(client: TestClient) -> Non
     with_files = _get(client, f"{RUN_B}/audit-bundle", include_artifacts="true")
     with zipfile.ZipFile(io.BytesIO(with_files.content)) as archive:
         assert any(n.startswith("artifacts/out-b/checkpoints/") for n in archive.namelist())
+
+
+def test_a_paused_run_validates_against_the_run_detail_contract() -> None:
+    """ISS-0252: the engine reports ``control`` as the string 'paused'; the contract wanted a dict, so the run's detail
+    answered 500 while the run was paused."""
+    from backend.api.schemas.runs import RunDetail
+
+    assert RunDetail.model_validate({**RunDetail.EXAMPLE, "control": "paused"}).control == "paused"

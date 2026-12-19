@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from backend.api.schemas.base import Contract
 
@@ -146,7 +146,7 @@ class RecipeWrite(Contract):
         "settings": {"learning_rate": 0.0003},
         "yaml": None,
     }
-    name: str
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     model_graph_id: str | None = Field(None)
     graph_revision: str | None = Field(None)
     model_name: str | None = Field(None)

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from backend.api.schemas.base import Contract
 
@@ -154,7 +154,7 @@ class SweepCreate(Contract):
         ],
         "pruner": {"kind": "median", "warmup_epochs": 4},
     }
-    name: str
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     recipe_id: str
     strategy: Literal["grid", "random", "bayesian"]
     objective: SweepCreateObjective

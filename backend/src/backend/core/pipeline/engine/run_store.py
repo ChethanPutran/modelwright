@@ -48,6 +48,7 @@ from backend.core.tenancy.projects import DEFAULT_PROJECT
 logger = logging.getLogger(__name__)
 
 UNFINISHED = ("created", "running", "paused", "pending")
+UNFINISHED_STEPS = ("created", "pending", "queued", "running", "retrying", "paused")
 INTERRUPTED = "interrupted"
 
 
@@ -360,6 +361,15 @@ class RunStore:
         """Migrate the schema and mark runs left unfinished by a previous process; returns that count."""
         await migrate_engine(self._engine)
         async with self._session() as session, session.begin():
+            for row in (await session.execute(select(PipelineRun).where(PipelineRun.status.in_(UNFINISHED)))).scalars():
+                # The snapshot froze mid-run: its steps would read "running" and its pause "paused" for ever (ISS-0253).
+                snapshot = dict(row.snapshot or {})
+                steps = [
+                    {**step, "status": "cancelled"} if step.get("status") in UNFINISHED_STEPS else step
+                    for step in snapshot.get("steps") or []
+                ]
+                row.snapshot = {**snapshot, "steps": steps, "control": None}
+                await self._save_steps(session, row.execution_id, steps)
             result = await session.execute(
                 update(PipelineRun)
                 .where(PipelineRun.status.in_(UNFINISHED))
@@ -947,7 +957,13 @@ class RunStore:
             row = await session.get(PipelineRun, execution_id)
             if row is None:
                 return None
-            return {**row.snapshot, "status": row.status, "stored": True, "project_id": row.project_id}
+            return {
+                **row.snapshot,
+                "status": row.status,
+                "ended_at": _iso(row.ended_at) or (row.snapshot or {}).get("ended_at"),
+                "stored": True,
+                "project_id": row.project_id,
+            }
 
     async def save_jobs(self, records: Sequence[dict[str, Any]]) -> None:
         """Insert or replace job records (the Jobs list view); only ``JOB_RECORD_KEYS`` are kept."""
