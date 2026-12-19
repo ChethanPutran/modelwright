@@ -845,10 +845,11 @@ class APIService {
     return this.request('/settings/export');
   }
 
+  // `settings`: an exported file ({ settings, exported_at, version }) or the settings object itself.
   importSettings(settings) {
     return this.request('/settings/import', {
       method: 'POST',
-      data: settings
+      data: { settings }
     });
   }
 

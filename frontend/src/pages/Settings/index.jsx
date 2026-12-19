@@ -10,6 +10,7 @@ import { apiService } from '../../services/api';
 import { DesignIcon, PageHeading, ToolbarActions, designPageSx } from '../../components/ui';
 import { MONO_STACK } from '../../components/Theme';
 import { changedValues, fieldErrors } from './settingsForm';
+import BackupPanel from './BackupPanel';
 
 // Pictures for the icon keys the catalog names.
 const SECTION_ICONS = {
@@ -118,6 +119,15 @@ export default function Settings() {
   const [drafts, setDrafts] = useState({}); // edited values of editable fields, by key
   const [errors, setErrors] = useState({}); // the backend's validation errors, by key ('' = not tied to a field)
   const [saving, setSaving] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false); // backups, import, export and reset are admins' (GET /auth/me)
+
+  useEffect(() => {
+    let cancelled = false;
+    apiService.getMe()
+      .then((me) => { if (!cancelled) setIsAdmin(me?.role === 'admin'); })
+      .catch(() => { if (!cancelled) setIsAdmin(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,6 +228,7 @@ export default function Settings() {
           </Box>
         </Paper>
       )}
+      {isAdmin && <BackupPanel />}
     </Box>
   );
 }
