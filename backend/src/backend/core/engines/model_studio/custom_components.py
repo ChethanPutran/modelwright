@@ -2,8 +2,9 @@
 
 A custom component is source text: the body of ``__init__``, a ``def forward``, typed parameters, ports with symbolic
 shapes and a declarative shape rule. The API process only parses it (``ast``) and evaluates the shape rule with the
-safe expression evaluator; it never executes it. "Run Test" runs one forward pass in a separate, resource-limited
-process (``custom_runner.py``) and only when ``CUSTOM_CODE_EXECUTION`` allows it (ISS-0122, d17 §4).
+safe expression evaluator; it never executes it. "Run Test" runs one forward pass of ``custom_runner.py`` at the
+isolation tier ``CUSTOM_CODE_ISOLATION`` names: a resource-limited child process (T0) or a hardened container
+(T1, ``custom_sandbox.py``), and only when ``check_execution`` allows it (ISS-0122, d17 §4.4).
 
 Records live in ``<MODEL_STORAGE_PATH>/components/<id>.json`` with their ``project_id``.
 
@@ -34,6 +35,7 @@ from typing import Any
 
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS
 from backend.core.engines.model_studio.config import MODEL_STUDIO, ModelStudioConfig
+from backend.core.engines.model_studio.custom_sandbox import CustomTestRequest, parse_reply, run_in_container
 from backend.core.engines.model_studio.expressions import ExpressionError, evaluate
 from backend.core.engines.model_studio.mgir import RESERVED_IDS
 
@@ -48,6 +50,8 @@ OUT_ALIAS = "out"
 RUNNER = Path(__file__).with_name("custom_runner.py")
 MB = 1024 * 1024
 BATCH_SYMBOL = "B"
+PROCESS = "process"  # CUSTOM_CODE_ISOLATION tiers: T0
+CONTAINER = "container"  # T1
 HEADER = "import math\n\nimport torch\nimport torch.nn.functional as F\nfrom torch import nn\n\n\n"
 
 
@@ -337,11 +341,21 @@ class CustomComponentStore:
 
 
 class CustomCodeDisabledError(PermissionError):
-    """This server does not run custom code (CUSTOM_CODE_EXECUTION)."""
+    """This server does not run custom code (CUSTOM_CODE_EXECUTION, CUSTOM_CODE_ISOLATION)."""
 
 
-def execution_allowed(mode: str, auth_on: bool) -> bool:
-    return mode == "on" or (mode == "auto" and not auth_on)
+def check_execution(mode: str, isolation: str, auth_on: bool) -> None:
+    """Tier rules (d17 §4.4): ``off`` refuses; with authentication on, only the container tier may run user code."""
+    if mode == "off":
+        raise CustomCodeDisabledError(
+            "This server does not run custom code: CUSTOM_CODE_EXECUTION is 'off'. An operator can set it to 'auto'."
+        )
+    if auth_on and isolation != CONTAINER:
+        raise CustomCodeDisabledError(
+            f"This server does not run custom code: CUSTOM_CODE_EXECUTION is '{mode}', authentication is on and "
+            f"CUSTOM_CODE_ISOLATION is '{isolation}'. With authentication on, custom code runs only in a hardened "
+            "container: an operator can set CUSTOM_CODE_ISOLATION=container and CUSTOM_CODE_IMAGE (d17, ISS-0122)."
+        )
 
 
 def run_test(
@@ -349,8 +363,11 @@ def run_test(
     input_shapes: dict[str, list[int]] | None,
     params: dict[str, Any] | None,
     config: ModelStudioConfig = MODEL_STUDIO,
+    isolation: str = PROCESS,
 ) -> dict[str, Any]:
-    """One forward pass in a child process; the result compares the output shapes with the shape rule."""
+    """One forward pass at the given isolation tier; the result compares the output shapes with the shape rule.
+
+    Raises ``CustomCodeSandboxError`` when the container tier cannot run (no Docker, no image, runner unreachable)."""
     started = time.perf_counter()
     values = {p["name"]: p.get("default") for p in record["params"]}
     values.update(params or {})
@@ -381,18 +398,19 @@ def run_test(
         result["error"] = str(exc)
         result["seconds"] = round(time.perf_counter() - started, 3)
         return result
-    reply = _run_child(
-        {
-            "source": source_of(record),
-            "class_name": record["name"],
-            "params": values,
-            "input_shapes": {name: shapes[name] for name in inputs},
-            "output_ports": [p["name"] for p in record["ports"] if p["direction"] == "out"],
-            "cpu_seconds": config.custom_test_cpu_seconds,
-            "memory_bytes": config.custom_test_memory_mb * MB,
-        },
-        config.custom_test_timeout_seconds,
+    request = CustomTestRequest(
+        source=source_of(record),
+        class_name=record["name"],
+        params=values,
+        input_shapes={name: shapes[name] for name in inputs},
+        output_ports=[p["name"] for p in record["ports"] if p["direction"] == "out"],
+        cpu_seconds=config.custom_test_cpu_seconds,
+        memory_bytes=config.custom_test_memory_mb * MB,
     )
+    if isolation == CONTAINER:
+        reply = run_in_container(request, config.custom_test_timeout_seconds, config)
+    else:
+        reply = _run_child(request.model_dump(), config.custom_test_timeout_seconds)
     result.update(
         ok=bool(reply.get("ok")),
         output_shapes=reply.get("output_shapes") or {},
@@ -422,13 +440,5 @@ def _run_child(request: dict[str, Any], timeout_seconds: int) -> dict[str, Any]:
             )
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": f"The test took longer than {timeout_seconds} s and was stopped"}
-    lines = done.stdout.strip().splitlines()
-    if not lines:
-        tail = done.stderr.strip().splitlines()[-1:] or [f"exit code {done.returncode}"]
-        logger.warning("Custom component test process ended without a result: %s", tail[0])
-        return {"ok": False, "error": f"The test process stopped without a result ({tail[0]}); it may have hit a limit"}
-    try:
-        reply: dict[str, Any] = json.loads(lines[-1])
-    except json.JSONDecodeError:
-        return {"ok": False, "error": "The test process printed something that is not its result"}
-    return reply
+    tail = done.stderr.strip().splitlines()[-1:] or [f"exit code {done.returncode}"]
+    return parse_reply(done.stdout, tail[0])

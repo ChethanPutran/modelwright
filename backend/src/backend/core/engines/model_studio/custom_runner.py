@@ -1,9 +1,10 @@
 """Child process that runs one forward pass of a custom component (``python -I custom_runner.py``, ISS-0122).
 
-It is started by ``custom_components.run_test`` with an empty environment in a temporary folder, reads one JSON request
-from stdin, lowers its own resource limits before it touches the user's code, builds the module, runs it on random
+It is started by ``custom_components.run_test`` with an empty environment in a temporary folder (tier T0), or as
+``python -I -c <this file>`` in a hardened container (tier T1, ``custom_sandbox.py``). It reads one JSON request from
+stdin (T0) or from the ``MW_CUSTOM_TEST_REQUEST`` environment variable (T1, where nothing is mounted), lowers its own resource limits before it touches the user's code, builds the module, runs it on random
 inputs and writes one JSON line to stdout. It imports nothing from the platform, so the user's code sees no settings,
-secrets or stores. This is process isolation with limits, not a sandbox: see d17 §4 and ISS-0122.
+secrets or stores. This is process isolation with limits, not a sandbox at T0: see d17 §4 and ISS-0122.
 
 Request: ``{source, class_name, params, input_shapes: {port: shape}, output_ports, cpu_seconds, memory_bytes}``.
 Reply: ``{ok, output_shapes, parameters, error}``.
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 SEED = 0
 USER_FILE = "<custom component>"
+REQUEST_ENV = "MW_CUSTOM_TEST_REQUEST"  # custom_sandbox.REQUEST_ENV
 
 
 def _limit(cpu_seconds: int, memory_bytes: int) -> None:
@@ -61,7 +63,7 @@ def _error_text(exc: BaseException) -> str:
 
 
 def main() -> None:
-    request = json.loads(sys.stdin.read())
+    request = json.loads(os.environ.pop(REQUEST_ENV, "") or sys.stdin.read())
     # The reply goes to the original stdout; whatever the user's code prints goes to stderr instead.
     reply_stream = os.fdopen(os.dup(sys.stdout.fileno()), "w")
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())

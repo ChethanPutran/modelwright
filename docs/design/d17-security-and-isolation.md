@@ -131,26 +131,40 @@ Implement T1 first (Phase 0/1). It is **Straightforward** with Docker or Kuberne
 
 Every job gets: CPU and memory limits, pids limit, ephemeral storage limit, wall-clock timeout, GPU count, and a maximum number of concurrent jobs per project. Preview executions (data graph previews, shape-probe runs in Model Studio) get small fixed budgets (e.g. 2 CPU, 4 GB, 60 s) so interactive features cannot be used for mining. Abuse detection: alert on sustained 100% GPU utilisation in jobs with no metrics reported, and on egress volume anomalies.
 
-### 4.4 What runs today: custom component tests (T0 with limits, 2026-12-19)
+### 4.4 What runs today: custom component tests (T0 or T1, 2026-12-19)
 
 The first user code the platform runs is the "Run Test" of a custom Model Studio component
-(`POST /model-studio/custom-components/{id}/test`, `core/engines/model_studio/custom_components.py`). Until T1 exists it runs
-at **T0 with limits**, and only where that is acceptable:
+(`POST /model-studio/custom-components/{id}/test`, `core/engines/model_studio/custom_components.py`). The API never runs
+it: it only parses the source (`ast`) and evaluates the declarative shape rule with the safe expression evaluator. One
+forward pass of `core/engines/model_studio/custom_runner.py` (which imports nothing from the platform) runs at the tier
+`CUSTOM_CODE_ISOLATION` names:
 
-- **Not in the API process.** The API only parses the source (`ast`) and evaluates the declarative shape rule with the
-  safe expression evaluator. One forward pass runs in a child process: `python -I core/engines/model_studio/custom_runner.py`,
-  which imports nothing from the platform.
-- **No inherited environment.** The child gets `PATH`, a scratch `HOME`/`TMPDIR` and `OMP_NUM_THREADS=1`: no
-  `backend/.env` values, tokens or store credentials. Its working folder is a temporary directory removed afterwards.
-- **Limits.** The child lowers its own limits before it reads the user's code: CPU seconds, address space and no core
-  dumps (`ModelStudioConfig.custom_test_*`), plus a wall-clock timeout from the API; test inputs are capped in
-  elements. The reply is read from the child's original stdout; what the user's code prints goes to stderr.
-- **Gate.** `CUSTOM_CODE_EXECUTION` (settings): `auto` (default) runs tests only while authentication is off, the
-  single trusted local user of §4.2; `on` lets every project developer run them on a multi-user server (the operator
-  accepts T0); `off` refuses with 403. With auth on the route also needs the write role.
-- **Not contained:** the child runs as the server's user, can read what that user can read and can open network
-  connections. That is the gap to T1 (ISS-0122). Registered custom components are not yet usable in graphs
-  (ISS-0123), so generated code, the dry-run, training and serving still run only core-library code.
+- **T0, `process` (default).** A child process `python -I custom_runner.py` with no inherited environment (`PATH`, a
+  scratch `HOME`/`TMPDIR`, `OMP_NUM_THREADS=1`; no `backend/.env` values, tokens or store credentials) in a temporary
+  folder removed afterwards. The child lowers its own limits before it reads the user's code: CPU seconds, address
+  space and no core dumps (`ModelStudioConfig.custom_test_*`), plus a wall-clock timeout from the API. Not contained:
+  it runs as the server's user, can read what that user can read and can open network connections.
+- **T1, `container`** (`core/engines/model_studio/custom_sandbox.py`). A throw-away container of `CUSTOM_CODE_IMAGE` (a
+  local image with Python and PyTorch, e.g. the backend image; never pulled automatically) with `network_mode=none`, a
+  read-only root filesystem, user 65534, `cap_drop=ALL`, `no-new-privileges`, `ipc_mode=none`, Docker's default
+  seccomp profile, pids, memory (swap equal to memory, so none) and CPU limits (`ModelStudioConfig.custom_container_*`,
+  `custom_test_memory_mb`), no core dumps and a `noexec,nosuid,nodev` tmpfs at `/tmp` as the only writable place. Nothing
+  of the host is mounted: the runner arrives as the `python -I -c` argument and the request (component source and test
+  shapes) in one environment variable. A bind mount would name a path on the Docker host, which a deploy runner inside
+  Compose does not share. The runner's own limits still apply inside. After the test limit plus a start allowance
+  (`custom_container_start_seconds`) the container is killed; it is always removed (label `modelwright.custom-test`).
+  With `DEPLOY_RUNNER_URL` set the deploy runner (§11, ISS-0028) starts it (`POST /custom-tests`, token-protected, its own
+  `CUSTOM_CODE_IMAGE`), so the API holds no Docker socket; otherwise the API process uses the local socket. No Docker,
+  no image or an unreachable runner is a 503 that says what to fix.
+- **Tier rule** (`custom_components.check_execution`): `CUSTOM_CODE_EXECUTION=off` refuses with 403. With
+  authentication on, only the container tier runs user code (`auto` and `on` alike); without it both tiers run (the
+  single trusted local user of §4.2). With auth on the route also needs the write role.
+- Test inputs are capped in elements; the reply is the runner's last stdout line, and what the user's code prints goes
+  to stderr.
+- **Not yet:** T1 is not the default for the single-user case as §4.2 recommends (it needs an image with torch on the
+  host), no user-namespace remapping or custom AppArmor profile is set, and there is no GPU in the test container.
+  Registered custom components are not yet usable in graphs (ISS-0123), so generated code, the dry-run, training and
+  serving still run only core-library code.
 
 ## 5. Network egress policy
 

@@ -420,7 +420,8 @@ Stated plainly, as the spec requires: arbitrary Python cannot always be represen
 - The result is the working copy with the changes (not saved), the GraphDiff-style changes and the validator report.
   409 when `base_content_hash` is not the working copy's hash; 422 for syntax errors or a changed `forward` signature.
 - Code is parsed, never executed. Custom nodes lower to a module that raises, so the graph validates but cannot train
-  until they are replaced (the sandboxed runner, ISS-0122, is still missing).
+  until they are replaced (graphs cannot run custom code yet, ISS-0123; the container tier of ISS-0122 runs only
+  component tests).
 
 ## 7. Custom forward functions and custom modules
 

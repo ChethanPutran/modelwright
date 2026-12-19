@@ -36,6 +36,7 @@ from backend.core.engines.model_studio.custom_components import (
     CustomComponentError,
     CustomComponentNotFoundError,
 )
+from backend.core.engines.model_studio.custom_sandbox import CustomCodeSandboxError
 from backend.core.engines.model_studio.inspector import InspectionError, InspectionNotFoundError
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import GraphNotFoundError
@@ -168,8 +169,10 @@ async def test_custom_component(
     body: CustomComponentTestRequest | None = None,
     controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
-    """'Run Test': one forward pass in a separate, resource-limited process (not in the API process; d17, ISS-0122),
-    compared with the shape rule. 403 when this server does not run custom code (CUSTOM_CODE_EXECUTION)."""
+    """'Run Test': one forward pass outside the API process, in a resource-limited child process or a hardened
+    container (CUSTOM_CODE_ISOLATION; d17, ISS-0122), compared with the shape rule. 403 when this server does not run
+    custom code (CUSTOM_CODE_EXECUTION, or authentication on without the container tier); 503 when the container tier
+    cannot run (Docker, image or deploy runner unavailable)."""
     try:
         return await controller.test_custom(
             component_id,
@@ -181,6 +184,8 @@ async def test_custom_component(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except CustomCodeDisabledError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CustomCodeSandboxError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @studio_router.post("/custom-components/{component_id}/register", response_model=CustomComponent)
