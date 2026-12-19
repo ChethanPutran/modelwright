@@ -136,8 +136,10 @@ export default function TaskWizard() {
   ].filter(Boolean);
 
   const estimate = estimateParts(instance?.summary) || estimateParts(template);
+  // Items, not files: a table is one file, so its file count is only the item count for an image folder (ISS-0242).
+  const itemCount = dataset?.item_count ?? (dataset?.kind === 'image_folder' ? dataset.files : null);
   const ranked = [choice.modality, choice.taskId].filter(Boolean).join(' · ')
-    + (dataset?.files != null && modality?.item_label ? ` · ${dataset.files.toLocaleString()} ${modality.item_label}` : '');
+    + (itemCount != null && modality?.item_label ? ` · ${itemCount.toLocaleString()} ${modality.item_label}` : '');
 
   return (
     <Box>

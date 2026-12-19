@@ -183,9 +183,13 @@ class ModelStudioController:
         return await asyncio.to_thread(self.store.get, graph_id)
 
     async def save_graph(
-        self, graph_id: str, package: ModelPackage, author: dict[str, str] | None = None
+        self,
+        graph_id: str,
+        package: ModelPackage,
+        author: dict[str, str] | None = None,
+        base_revision: str | None = None,
     ) -> dict[str, Any]:
-        return await asyncio.to_thread(self.store.save, graph_id, package, author)
+        return await asyncio.to_thread(self.store.save, graph_id, package, author, base_revision)
 
     async def delete_graph(self, graph_id: str) -> None:
         await asyncio.to_thread(self.store.delete, graph_id)

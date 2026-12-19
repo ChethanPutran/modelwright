@@ -33,6 +33,10 @@ class GraphNotFoundError(LookupError):
     pass
 
 
+class GraphConflictError(RuntimeError):
+    """The graph was saved by someone else since the caller loaded it (``base_revision`` is not the stored one)."""
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -78,10 +82,24 @@ class ModelGraphStore:
         self._write(path / "meta.json", meta)
         return self.save(graph_id, package, author)
 
-    def save(self, graph_id: str, package: ModelPackage, author: dict[str, str] | None = None) -> dict[str, Any]:
-        """Store the working copy; add a revision when the semantic content changed (``author``: {id, name})."""
+    def save(
+        self,
+        graph_id: str,
+        package: ModelPackage,
+        author: dict[str, str] | None = None,
+        base_revision: str | None = None,
+    ) -> dict[str, Any]:
+        """Store the working copy; add a revision when the semantic content changed (``author``: {id, name}).
+
+        With ``base_revision`` (the revision the caller edited), a graph that moved on is refused with
+        ``GraphConflictError`` instead of being overwritten."""
         path = self._dir(graph_id)
         meta = json.loads((path / "meta.json").read_text())
+        if base_revision is not None and base_revision != meta["revision"]:
+            raise GraphConflictError(
+                f"The graph was saved by someone else (revision {meta['revision'][:19]}, yours {base_revision[:19]}); "
+                "reload it and apply your change again"
+            )
         package = package.model_copy(update={"id": graph_id})
         digest = content_hash(package)
         data = package.model_dump(mode="json")
