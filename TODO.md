@@ -41,8 +41,8 @@ Rules:
 - [x] Make the `mypy` job blocking once its baseline is stable on CI. Branch `chore/frontend-hygiene`.
 - [x] Dependabot (pip/uv, npm, GitHub Actions) and a security scan (e.g. `pip-audit`, `npm audit`, CodeQL). Branch
   `chore/frontend-hygiene` (ISS-0041).
-- [ ] Burn down the lint baselines (`scripts/lint_baseline/`), starting with the files added on this branch
-  (`core/engines/ml/*`: missing annotations and docstrings).
+- [x] Burn down the lint baselines (`scripts/lint_baseline/`), starting with the files added on this branch
+  (`core/engines/ml/*`: missing annotations and docstrings). Branch `refactor/lint-burn-down` (both baselines empty).
 
 ## Training (d13)
 - [x] Wire optimizer, scheduler, gradient clipping, mixed precision, checkpointing and early stopping into
