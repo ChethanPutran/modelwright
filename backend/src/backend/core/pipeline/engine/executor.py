@@ -11,6 +11,7 @@ from uuid import UUID
 
 from backend.common.enums import ExecutionEvent, ExecutionStatus, NodeStatus
 from backend.core.engines.runs.models import Pipeline, PipelineNode, ResourceAvailability, SchedulingContext
+from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 
 from .control import PAUSED, STOPPED, controls, execution_key, node_key
@@ -579,7 +580,7 @@ class PipelineExecutor:
             if wired:
                 job.metadata["resolved_inputs"] = wired
                 logger.info("Step %s inputs: %s", node.name, wired)
-            return await self._invoke_handler(node_type, handler, job)
+            return await self._invoke_metered(node, node_type, handler, job)
 
         job = NodeJobProxy(
             job_id=execution_id,
@@ -596,7 +597,18 @@ class PipelineExecutor:
                 "node_name": node.name,
             },
         )
-        return await self._invoke_handler(node_type, handler, job)
+        return await self._invoke_metered(node, node_type, handler, job)
+
+    async def _invoke_metered(self, node: PipelineNode, node_type: str, handler: Callable[..., Any], job: Any) -> Any:
+        """Run the handler, then keep where the step ran and its resource peaks on the node (ISS-0185, ISS-0091),
+        also when it failed."""
+        try:
+            return await self._invoke_handler(node_type, handler, job)
+        finally:
+            meta = getattr(job, "metadata", None) or {}
+            for key in METERING_KEYS:
+                if key in meta:
+                    node.metadata[key] = meta[key]
 
     async def _invoke_handler(self, node_type: str, handler: Callable[..., Any], job: Any) -> Any:
         """Run a node's handler in-process, or hand it to the remote dispatcher."""

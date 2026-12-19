@@ -12,8 +12,19 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from pydantic import TypeAdapter
+
+from backend.core.pipeline.compute.join import (
+    ATTESTATION_KEY,
+    REGISTRATION_KEY,
+    JoinRefusedError,
+    sign_result,
+    token_hash,
+    wait_for_verdict,
+    worker_key,
+)
 from backend.core.pipeline.compute.join import HEARTBEAT_KEY as JOIN_HEARTBEAT_KEY
-from backend.core.pipeline.compute.join import token_hash, wait_for_verdict
+from backend.core.platform.config import settings
 
 from .models import OrchestrationEvent, OrchestrationTask, TaskState, WorkerHeartbeat
 from .shared_memory import SharedMemoryStore
@@ -24,6 +35,7 @@ logger = logging.getLogger(__name__)
 HEARTBEAT_SNAPSHOT_SECONDS = 30.0
 
 TERMINAL_STATES = {TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED}
+_RESULT: TypeAdapter[dict[str, Any]] = TypeAdapter(dict[str, Any])
 
 TaskHandler = Callable[[OrchestrationTask], Awaitable[dict[str, Any]] | dict[str, Any]]
 
@@ -48,20 +60,28 @@ class SharedMemoryWorker:
         self._running = False
         self._handlers: dict[str, TaskHandler] = {}
         self._active_tasks = 0
-        # Hash of the one-time registration token, sent in heartbeats until the API accepts it (core/pipeline/compute/join).
+        # Hash of the one-time registration token, sent in heartbeats until the API accepts it, and the key this
+        # machine signs its verdict check and results with (core/pipeline/compute/join).
         self._join_hash = token_hash(join_token) if join_token else None
+        self._registration = self._join_hash
+        self._key = worker_key(join_token) if join_token else None
 
     def register_handler(self, name: str, handler: TaskHandler) -> None:
         self._handlers[name] = handler
 
     async def start(self) -> None:
+        if settings.COMPUTE_REQUIRE_REGISTRATION and self._key is None:
+            raise JoinRefusedError(
+                "This platform requires registered machines (COMPUTE_REQUIRE_REGISTRATION): start the worker with "
+                "the MW_JOIN_TOKEN from Compute > Register Machine"
+            )
         await self.store.ping()
         await self.store.ensure_consumer_group()
         self._running = True
         heartbeat_task = asyncio.create_task(self._heartbeat_loop(), name=f"heartbeat-{self.worker_id}")
         try:
-            if self._join_hash is not None:
-                await wait_for_verdict(self.store, self._join_hash)
+            if self._join_hash is not None and self._key is not None:
+                await wait_for_verdict(self.store, self._join_hash, self._key)
                 self._join_hash = None
             while self._running:
                 reclaimed = await self.store.claim_stale_tasks(self.worker_id, self.lease_timeout_seconds * 1000)
@@ -100,6 +120,8 @@ class SharedMemoryWorker:
             metadata: dict[str, Any] = {"consumer_group": self.store.consumer_group, **machine}
             if self._join_hash is not None:
                 metadata[JOIN_HEARTBEAT_KEY] = self._join_hash
+            if self._registration is not None:
+                metadata[REGISTRATION_KEY] = self._registration
             heartbeat = WorkerHeartbeat(
                 worker_id=self.worker_id,
                 machine_id=self.machine_id,
@@ -157,7 +179,7 @@ class SharedMemoryWorker:
             if not isinstance(result, dict):
                 result = {"value": result}
 
-            task.mark_succeeded(result)
+            task.mark_succeeded(self._signed(task, result))
             await self.store.update_task(task)
             await self.store.record_event(
                 OrchestrationEvent(
@@ -177,6 +199,9 @@ class SharedMemoryWorker:
             await self.store.acknowledge_task(message_id)
         except Exception as exc:
             task.mark_failed(str(exc))
+            partial = getattr(exc, "partial_result", None)
+            if isinstance(partial, dict):  # what the step recorded before failing (e.g. where it ran)
+                task.result = self._signed(task, partial)
             if task.should_retry():
                 await self.store.schedule_retry(task)
             else:
@@ -200,6 +225,15 @@ class SharedMemoryWorker:
             if handler_task is not None and not handler_task.done():
                 handler_task.cancel()
             self._active_tasks = max(0, self._active_tasks - 1)
+
+    def _signed(self, task: OrchestrationTask, result: dict[str, Any]) -> dict[str, Any]:
+        """``result`` with this machine's attestation when it joined with a token (the API checks it)."""
+        if self._key is None or self._registration is None:
+            return result
+        # Signed as the API will read it back from Redis (the JSON of the task: inf and NaN become null).
+        stored = _RESULT.validate_json(_RESULT.dump_json(result))
+        attestation = sign_result(self._key, self._registration, self.machine_id, str(task.task_id), stored)
+        return {**stored, ATTESTATION_KEY: attestation}
 
     @staticmethod
     async def _call_handler(handler: TaskHandler, task: OrchestrationTask) -> Any:

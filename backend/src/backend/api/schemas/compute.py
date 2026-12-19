@@ -57,6 +57,9 @@ class Machine(Contract):
     usage: MachineUsage | None = Field(None, description="None when lost")
     worker_count: int = Field(description="workers on this machine (1 in local mode)")
     active_steps: int
+    registered: bool | None = Field(
+        None, description="joined with a registration token that is not revoked; None in local mode"
+    )
 
 
 class MachineHardware(Contract):
@@ -148,6 +151,10 @@ class ComputeCostReport(Contract):
         "currency": "USD",
         "total": 412.0,
         "budget": 600.0,
+        "budget_state": "ok",
+        "budget_used_percent": 68.7,
+        "metered_gpu_hours": 180.1,
+        "estimated_gpu_hours": 0.0,
         "basis": "GPU hours × machine rate; local machines at electricity cost.",
         "by_project": [
             {"project_id": "p_1a2b3c4d5e6f", "project_name": "Vision experiments", "amount": 214.0, "gpu_hours": 96.5},
@@ -160,6 +167,12 @@ class ComputeCostReport(Contract):
     currency: str = Field(description="ISO 4217")
     total: float
     budget: float | None = Field(None)
+    budget_state: Literal["none", "ok", "warning", "exceeded"] = Field(
+        "none", description="none = no budget; warning from 80% of it"
+    )
+    budget_used_percent: float | None = Field(None, description="total as a percent of the budget")
+    metered_gpu_hours: float = Field(0.0, description="from steps that recorded the machine and GPUs they ran on")
+    estimated_gpu_hours: float = Field(0.0, description="from steps recorded before metering (one GPU while one was seen)")
     basis: str = Field(description="how cost is computed, shown under the chart")
     by_project: list[ProjectCost]
 
@@ -173,6 +186,27 @@ class MachineRegistration(Contract):
     command: str = Field(description="shell command to run on the new machine")
     token_expires_at: datetime
     instructions: str
+
+
+class MachineRegistrationRecord(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "mr_3f9a1c0b7d2e4a51",
+        "machine_id": "lab-server-2",
+        "state": "active",
+        "created_by_id": "u_admin",
+        "created_at": "2026-12-18T11:42:00Z",
+        "expires_at": "2026-12-18T12:42:00Z",
+        "used_at": "2026-12-18T11:50:12Z",
+        "revoked_at": None,
+    }
+    id: str
+    machine_id: str | None = Field(None, description="the machine that redeemed the token; None until then")
+    state: Literal["pending", "expired", "active", "revoked"]
+    created_by_id: str
+    created_at: datetime
+    expires_at: datetime
+    used_at: datetime | None = Field(None)
+    revoked_at: datetime | None = Field(None)
 
 
 COMPUTE_MACHINES_EXAMPLE: list[dict[str, Any]] = [

@@ -82,7 +82,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.execution`, `pipeline.step_resources`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
 
 ### Imported by
 
@@ -90,7 +90,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Settings read
 
-`DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`
+`COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`
 
 ### Tests
 
@@ -108,6 +108,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`

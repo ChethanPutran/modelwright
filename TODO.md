@@ -23,7 +23,10 @@ Rules:
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
-  image).
+  image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
+  GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
+- [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
+  (ISS-0186; tested only against one local Redis).
 
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The

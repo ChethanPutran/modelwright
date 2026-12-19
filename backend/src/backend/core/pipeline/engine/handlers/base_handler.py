@@ -2,7 +2,6 @@
 """Base class of the stage handlers: job status updates, live progress, and pause/stop checks."""
 
 import asyncio
-import contextlib
 import logging
 import time
 from abc import ABC, abstractmethod
@@ -81,17 +80,6 @@ class BaseHandler(ABC, Generic[T]):
 
         scope = step_scope(getattr(job, "execution_id", None), getattr(job, "node_id", None), job.job_id)
         return lambda: controls.node_state(*scope)
-
-    def _resource_sampler(self, job: T) -> contextlib.AbstractAsyncContextManager[Any]:
-        """Samples GPU, CPU and RAM while a pipeline step runs (``core/pipeline/step_resources``); nothing for a lone job."""
-        from backend.core.pipeline.step_resources import ResourceSampler, get_step_resource_store, step_reached
-
-        execution_id, node_id = getattr(job, "execution_id", None), getattr(job, "node_id", None)
-        if not execution_id or not node_id:
-            return contextlib.nullcontext()
-        return ResourceSampler(
-            get_step_resource_store(), str(execution_id), str(node_id), lambda: step_reached(job.metadata)
-        )
 
     async def _run_with_progress(self, job: T, work: Callable[..., Any], *args: Any,
                                  min_interval: float = 1.0, **kwargs: Any) -> Any:

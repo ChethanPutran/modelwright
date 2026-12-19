@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeType
 from backend.common.job_models import BaseJob
 from backend.core.engines.runs.models import Pipeline, PipelineNode
+from backend.core.pipeline.compute.metering import PEAK_KEY, PLACEMENT_KEY
 from backend.core.pipeline.engine.builder import PipelineBuilder
 from backend.core.pipeline.engine.code_generator import PipelineCodeGenerator
 from backend.core.pipeline.engine.connections import manager
@@ -31,7 +32,7 @@ from backend.core.pipeline.engine.optimizer import PipelineOptimizer
 from backend.core.pipeline.engine.plugins import NodeDispatcher, load_named
 from backend.core.pipeline.engine.retry_handler import RetryHandler
 from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind
-from backend.core.pipeline.engine.scheduler import PipelineScheduler, PriorityScheduler
+from backend.core.pipeline.engine.scheduler import PipelineScheduler, PriorityScheduler, node_requirements
 from backend.core.pipeline.engine.state_manager import PipelineStateManager, RedisStateStorage
 from backend.core.pipeline.execution.async_executor import AsyncExecutor
 from backend.core.pipeline.execution.resource_manager import ResourceManager
@@ -177,13 +178,16 @@ class PipelineOrchestrator:
             for job_type, node_type in JOB_TYPE_TO_NODE_TYPE.items()
         }
 
+        from backend.core.pipeline.compute.metering import with_metering
         from backend.core.platform.storage.step_artifacts import with_artifacts
         from backend.core.tenancy.secrets.runtime import with_secrets
 
         for node_type, handler in self.handlers.items():
-            self.pipeline_executor.register_node_handler(node_type, with_artifacts(with_secrets(handler.execute)))
+            self.pipeline_executor.register_node_handler(
+                node_type, with_metering(with_artifacts(with_secrets(handler.execute)))
+            )
         for job_type, handler in worker_handler_aliases.items():
-            self.async_executor.register_handler(job_type, with_artifacts(with_secrets(handler.execute)))
+            self.async_executor.register_handler(job_type, with_metering(with_artifacts(with_secrets(handler.execute))))
 
         logger.info("Registered %d job handlers", len(self.handlers))
 
@@ -711,6 +715,11 @@ class PipelineOrchestrator:
             "settings": settings_view,
             "editable": status == "pending",
             "graceful": node.type.value in GRACEFUL_NODE_TYPES,
+            # Where the step ran and its measured peaks (ISS-0185, ISS-0091); a running local step has them on its job.
+            "placement": (node.metadata or {}).get(PLACEMENT_KEY) or meta.get(PLACEMENT_KEY),
+            "resource_peak": (node.metadata or {}).get(PEAK_KEY) or meta.get(PEAK_KEY),
+            # The scheduler's reservation (cached on the node at admission), once the step was admitted.
+            "memory_reserved_gb": node_requirements(node, ctx.pipeline)[1] if node.start_time else None,
         }
 
     async def update_node_settings(self, execution_id: UUID, node_id: str,

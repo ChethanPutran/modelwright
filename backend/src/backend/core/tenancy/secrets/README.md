@@ -20,7 +20,7 @@ for running steps (``runtime``).
 
 ### Used by other packages (its public interface)
 
-`crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `runtime.REFERENCE_PREFIX`, `runtime.step_secret`, `runtime.with_secrets`, `store.MAX_VALUE_CHARS`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.get_secret_store`, `store.reset_secret_store`
+`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `runtime.REFERENCE_PREFIX`, `runtime.step_secret`, `runtime.with_secrets`, `store.MAX_VALUE_CHARS`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.get_secret_store`, `store.reset_secret_store`
 
 ### Depends on
 
@@ -28,7 +28,7 @@ for running steps (``runtime``).
 
 ### Imported by
 
-`api.routes`, `features.bundles`, `features.data_sources`, `features.deployment`, `features.stages`, `pipeline.engine`, `pipeline.engine.orchestration`, `main`
+`api.routes`, `features.bundles`, `features.data_sources`, `features.deployment`, `features.stages`, `pipeline.compute`, `pipeline.engine`, `pipeline.engine.orchestration`, `main`
 
 ### Settings read
 

@@ -35,7 +35,7 @@ Keep handlers small: if one grows, move the logic into the relevant package and 
 
 ### Depends on
 
-`common`, `pipeline.step_resources`
+`common`
 
 ### Imported by
 

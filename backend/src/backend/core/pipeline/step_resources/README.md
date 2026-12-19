@@ -28,7 +28,7 @@ stored per step (``store``, table ``step_resource_samples``) and served as the F
 
 ### Imported by
 
-`api.routes`, `pipeline.engine.handlers`, `dependencies`, `main`
+`api.routes`, `pipeline.compute`, `dependencies`, `main`
 
 ### Settings read
 
@@ -37,5 +37,6 @@ stored per step (``store``, table ``step_resource_samples``) and served as the F
 ### Tests
 
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/execution/test_compute_metering.py`
 
 <!-- module-facts:end -->

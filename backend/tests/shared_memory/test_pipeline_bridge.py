@@ -471,3 +471,94 @@ async def test_pipeline_executor_still_runs_in_process_without_dispatcher():
 
     assert summary["status"] == "completed"
     assert calls == ["collect", "train"]
+
+
+# ---------------------------------------------------------------------------
+# Metering and registration (ISS-0185, ISS-0186)
+# ---------------------------------------------------------------------------
+
+
+async def _start_named_worker(handlers, worker_id, machine_id, join_token=None):
+    store = SharedMemoryStore(REDIS_URL)
+    worker = SharedMemoryWorker(
+        store=store, worker_id=worker_id, machine_id=machine_id, heartbeat_interval_seconds=1, join_token=join_token
+    )
+    worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers, worker.machine_id, worker.worker_id))
+    return worker, asyncio.create_task(worker.start())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail_with", ["", "out of memory"])
+async def test_the_worker_records_where_the_step_ran_and_the_api_keeps_it(redis_db, monkeypatch, fail_with):
+    monkeypatch.setattr(base_handler, "manager", RedisProgressPublisher(redis_db))
+    worker, worker_task = await _start_named_worker(
+        {"model_training": RecordingHandler(fail_with=fail_with)}, "w-meter", "lab-meter"
+    )
+    dispatcher = SharedMemoryNodeDispatcher(redis_url=redis_db, poll_interval_seconds=0.1)
+    await dispatcher.start()
+    job = _proxy_job("train-metered")
+    try:
+        running = dispatcher.dispatch("model_training", job)
+        if fail_with:
+            with pytest.raises(RemoteNodeError, match=fail_with):
+                await asyncio.wait_for(running, 15)
+        else:
+            await asyncio.wait_for(running, 15)
+    finally:
+        await dispatcher.stop()
+        await _stop_worker(worker, worker_task)
+    placement = job.metadata["placement"]
+    assert placement["machine_id"] == "lab-meter" and placement["worker_id"] == "w-meter"
+    assert job.metadata["resource_peak"]["ram_gb"] > 0
+
+
+@pytest.mark.asyncio
+async def test_with_registration_required_only_a_registered_machine_runs_the_step(
+    redis_db, monkeypatch, tmp_path
+):
+    from backend.core.pipeline.compute import join, registration
+    from backend.core.pipeline.compute.registration_store import get_registration_store, reset_registration_store
+    from backend.core.pipeline.engine.orchestration import pipeline_bridge
+    from backend.core.platform.config import settings
+
+    monkeypatch.setattr(base_handler, "manager", RedisProgressPublisher(redis_db))
+    monkeypatch.setattr(settings, "RUN_STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "shared_memory")
+    monkeypatch.setattr(pipeline_bridge, "MAX_REASSIGNMENTS", 1)
+    await reset_registration_store()
+    registrations = get_registration_store()
+    created = await registration.create_registration(registrations, "admin")
+    token = created["command"].split("MW_JOIN_TOKEN=")[1].split()[0]
+
+    dispatcher = SharedMemoryNodeDispatcher(redis_url=redis_db, poll_interval_seconds=0.1)
+    await dispatcher.start()
+    try:
+        # Only an unregistered worker: it gets the step twice, the API takes it back both times and gives up.
+        monkeypatch.setattr(settings, "COMPUTE_REQUIRE_REGISTRATION", False)  # this worker ignores the setting
+        stranger = RecordingHandler(sleep_seconds=2)
+        w1, t1 = await _start_named_worker({"model_training": stranger}, "w-stranger", "stranger")
+        while not w1._running:  # past its registration check
+            await asyncio.sleep(0.05)
+        monkeypatch.setattr(settings, "COMPUTE_REQUIRE_REGISTRATION", True)
+        with pytest.raises(RemoteNodeError, match="unregistered machines"):
+            await asyncio.wait_for(dispatcher.dispatch("model_training", _proxy_job("n-1")), 30)
+        await _stop_worker(w1, t1)
+        assert stranger.calls == 2  # it ran, but its results were never used
+
+        # A registered worker joins (the API answers its token) and its signed result is accepted.
+        redeemer = asyncio.create_task(_redeem_until_cancelled(dispatcher.store, registrations, join))
+        trusted = RecordingHandler()
+        w2, t2 = await _start_named_worker({"model_training": trusted}, "w-trusted", "trusted", join_token=token)
+        result = await asyncio.wait_for(dispatcher.dispatch("model_training", _proxy_job("n-2")), 30)
+        assert result == {"output_path": "/data/n-2", "node_id": "n-2"} and trusted.calls == 1
+        redeemer.cancel()
+        await _stop_worker(w2, t2)
+    finally:
+        await dispatcher.stop()
+        await reset_registration_store()
+
+
+async def _redeem_until_cancelled(store, registrations, join):
+    while True:
+        await join.redeem_pending(store, registrations)
+        await asyncio.sleep(0.2)

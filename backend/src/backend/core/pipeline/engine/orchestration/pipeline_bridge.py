@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.platform.config import settings
 from backend.core.tenancy.secrets.runtime import with_secrets
@@ -46,6 +47,8 @@ logger = logging.getLogger(__name__)
 NODE_TASK_NAME = "pipeline.node"
 PROGRESS_CHANNEL = "shared-memory:progress"
 TERMINAL_STATES = {TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED}
+# How often a step is sent again after workers of unregistered machines took it (COMPUTE_REQUIRE_REGISTRATION).
+MAX_REASSIGNMENTS = 3
 
 # Fields copied from the worker's copy of a job back onto the API's copy.
 _SYNCED_JOB_FIELDS = ("status", "progress", "result", "error", "metrics", "started_at", "completed_at")
@@ -149,6 +152,9 @@ def _sync_job(local_job: Any, remote_payload: dict[str, Any] | None) -> None:
     # The final chart series (live updates arrive as "stage" events while the step runs).
     remote_meta = getattr(remote_job, "metadata", None) or {}
     _apply_stage_status(local_job, None, remote_meta.get(METRIC_SERIES_KEY))
+    local_meta = getattr(local_job, "metadata", None)
+    if isinstance(local_meta, dict):
+        local_meta.update({k: remote_meta[k] for k in METERING_KEYS if k in remote_meta})
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +186,7 @@ class SharedMemoryNodeDispatcher:
         self.coordinator: DistributedOrchestrationCoordinator | None = None
         self._progress_task: asyncio.Task[None] | None = None
         self._jobs: dict[str, Any] = {}  # job id -> the API's job, while its node runs remotely
+        self._registered_workers: set[str] = set()  # workers seen with an active registration (early check only)
 
     async def start(self) -> None:
         self.store = SharedMemoryStore(self.redis_url)
@@ -217,29 +224,67 @@ class SharedMemoryNodeDispatcher:
             self.store = None
 
     async def dispatch(self, node_type: str, job: Any) -> Any:
-        """Send one node to the workers and wait for its result."""
+        """Send one node to the workers and wait for its result.
+
+        With ``COMPUTE_REQUIRE_REGISTRATION``, a task taken by a worker whose heartbeat names no active registration
+        is cancelled and sent again (up to ``MAX_REASSIGNMENTS`` times), and a result not signed by a registered
+        machine is refused (ISS-0186)."""
         if self.store is None:
             raise RuntimeError("SharedMemoryNodeDispatcher.start() has not been called")
 
         execution_id = getattr(job, "execution_id", None)
-        task = OrchestrationTask(
-            name=NODE_TASK_NAME,
-            payload={"node_type": node_type, "job": serialize_job(job)},
-            # The pipeline executor already retries nodes per their retry
-            # policy; retrying here as well would multiply attempts.
-            max_retries=0,
-            lease_seconds=self.lease_seconds,
-            tags=[f"node_type:{node_type}", f"execution:{execution_id}"],
-        )
-        await self.store.enqueue_task(task)
-        logger.info("Dispatched %s node as task %s", node_type, task.task_id)
-
         self._jobs[str(job.job_id)] = job
         try:
-            if self.timeout_seconds:
-                final = await asyncio.wait_for(self._wait_for(task.task_id), self.timeout_seconds)
+            for _ in range(MAX_REASSIGNMENTS + 1):
+                task = OrchestrationTask(
+                    name=NODE_TASK_NAME,
+                    payload={"node_type": node_type, "job": serialize_job(job)},
+                    # The pipeline executor already retries nodes per their retry
+                    # policy; retrying here as well would multiply attempts.
+                    max_retries=0,
+                    lease_seconds=self.lease_seconds,
+                    tags=[f"node_type:{node_type}", f"execution:{execution_id}"],
+                )
+                await self.store.enqueue_task(task)
+                logger.info("Dispatched %s node as task %s", node_type, task.task_id)
+                final = await self._wait(node_type, task)
+                if final.state in TERMINAL_STATES:
+                    break
+                logger.warning(
+                    "Worker %s took task %s but its machine is not registered; sending the step again",
+                    final.assigned_worker, task.task_id,
+                )
+                await self._cancel(task.task_id)
             else:
-                final = await self._wait_for(task.task_id)
+                raise RemoteNodeError(
+                    f"{node_type} node was taken {MAX_REASSIGNMENTS + 1} times by workers of unregistered machines; "
+                    "register them (Compute > Register Machine) or stop them"
+                )
+        finally:
+            self._jobs.pop(str(job.job_id), None)
+
+        output = final.result or {}
+        if settings.COMPUTE_REQUIRE_REGISTRATION and final.state != TaskState.CANCELLED:
+            from backend.core.pipeline.compute.join import verify_result
+            from backend.core.pipeline.compute.registration_store import get_registration_store
+
+            refused = await verify_result(get_registration_store(), str(final.task_id), output)
+            if refused is not None:
+                logger.warning("Refused the result of task %s from %s: %s", final.task_id, final.assigned_worker,
+                               refused)
+                raise RemoteNodeError(f"{node_type} node's result was refused: {refused}")
+        _sync_job(job, output.get("job"))
+        if final.state == TaskState.SUCCEEDED:
+            return output.get("result")
+        if final.state == TaskState.CANCELLED:
+            raise RemoteNodeError(f"{node_type} node was cancelled (task {final.task_id})")
+        raise RemoteNodeError(final.error or f"{node_type} node failed (task {final.task_id})")
+
+    async def _wait(self, node_type: str, task: OrchestrationTask) -> OrchestrationTask:
+        try:
+            if self.timeout_seconds:
+                return await asyncio.wait_for(self._wait_for(task.task_id), self.timeout_seconds)
+            return await self._wait_for(task.task_id)
         except TimeoutError:
             await self._cancel(task.task_id)
             raise RemoteNodeError(
@@ -248,23 +293,40 @@ class SharedMemoryNodeDispatcher:
         except asyncio.CancelledError:
             await asyncio.shield(self._cancel(task.task_id))
             raise
-        finally:
-            self._jobs.pop(str(job.job_id), None)
-
-        output = final.result or {}
-        _sync_job(job, output.get("job"))
-        if final.state == TaskState.SUCCEEDED:
-            return output.get("result")
-        if final.state == TaskState.CANCELLED:
-            raise RemoteNodeError(f"{node_type} node was cancelled (task {task.task_id})")
-        raise RemoteNodeError(final.error or f"{node_type} node failed (task {task.task_id})")
 
     async def _wait_for(self, task_id: UUID) -> OrchestrationTask:
+        """The task once it is finished, or while running on an unregistered worker (registration required)."""
         while True:
             task = await self.store.load_task(task_id)
             if task is not None and task.state in TERMINAL_STATES:
                 return task
+            if (
+                task is not None
+                and task.state == TaskState.RUNNING
+                and settings.COMPUTE_REQUIRE_REGISTRATION
+                and not await self._is_registered_worker(task.assigned_worker)
+            ):
+                return task
             await asyncio.sleep(self.poll_interval_seconds)
+
+    async def _is_registered_worker(self, worker_id: str | None) -> bool:
+        """Whether the worker's heartbeat names an active registration of its machine. A heartbeat can be forged by
+        a Redis writer, so this only takes work back early; the signed result is the real check."""
+        if worker_id in self._registered_workers:
+            return True
+        if self.store is None:
+            return False
+        from backend.core.pipeline.compute.join import REGISTRATION_KEY
+        from backend.core.pipeline.compute.registration_store import get_registration_store
+
+        beat = next((b for b in await self.store.list_worker_heartbeats() if b.worker_id == worker_id), None)
+        hashed = (beat.metadata or {}).get(REGISTRATION_KEY) if beat is not None else None
+        if not isinstance(hashed, str) or beat is None:
+            return False
+        if await get_registration_store().active_key(hashed, beat.machine_id) is None:
+            return False
+        self._registered_workers.add(str(worker_id))
+        return True
 
     async def _cancel(self, task_id: UUID) -> None:
         try:
@@ -387,8 +449,18 @@ async def _await(awaitable: Awaitable[Any]) -> Any:
     return await awaitable
 
 
-def make_node_task_handler(handlers: dict[str, Any]) -> Callable[[OrchestrationTask], Awaitable[dict[str, Any]]]:
-    """Worker task handler that runs a pipeline node with its stage handler."""
+class NodeTaskError(RuntimeError):
+    """A node failed on this worker; ``partial_result`` carries the job (placement, peaks, chart) back to the API."""
+
+    def __init__(self, message: str, partial_result: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.partial_result = partial_result
+
+
+def make_node_task_handler(
+    handlers: dict[str, Any], machine_id: str | None = None, worker_id: str | None = None
+) -> Callable[[OrchestrationTask], Awaitable[dict[str, Any]]]:
+    """Worker task handler that runs a pipeline node with its stage handler (metered as ``machine_id``)."""
 
     async def run_node(task: OrchestrationTask) -> dict[str, Any]:
         node_type = task.payload.get("node_type")
@@ -396,13 +468,16 @@ def make_node_task_handler(handlers: dict[str, Any]) -> Callable[[OrchestrationT
         if handler is None:
             raise LookupError(f"This worker has no handler for node type {node_type!r}")
         job = deserialize_job(task.payload.get("job") or {})
+        from backend.core.pipeline.compute.metering import with_metering
         from backend.core.platform.storage.step_artifacts import with_artifacts
 
-        execute = with_artifacts(with_secrets(getattr(handler, "execute", handler)))
+        execute = with_metering(with_artifacts(with_secrets(getattr(handler, "execute", handler))), machine_id, worker_id)
         key = str(getattr(job, "job_id", ""))
         _running_jobs[key] = job
         try:
             result = await asyncio.to_thread(_run_handler_in_own_loop, execute, job)
+        except Exception as exc:  # boundary: the failure goes back to the API with what the step recorded
+            raise NodeTaskError(str(exc), {"job": serialize_job(job)}) from exc
         finally:
             _running_jobs.pop(key, None)
         return {"result": to_json_safe(result), "job": serialize_job(job)}
@@ -450,5 +525,5 @@ def build_pipeline_worker(
         lease_timeout_seconds=settings.SHARED_MEMORY_LEASE_SECONDS,
         join_token=join_token,
     )
-    worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers))
+    worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers, worker.machine_id, worker.worker_id))
     return worker

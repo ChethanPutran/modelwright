@@ -18,6 +18,7 @@ from backend.api.schemas.compute import (
     ComputeCostReport,
     Machine,
     MachineRegistration,
+    MachineRegistrationRecord,
     MachineUtilizationSeries,
     QueueEntry,
 )
@@ -27,6 +28,7 @@ from backend.core.pipeline.compute.registration import RegistrationUnavailableEr
 from backend.core.pipeline.compute.registration_store import RegistrationStore
 from backend.core.pipeline.compute.samples import SampleStore, get_sample_store
 from backend.core.pipeline.engine.run_store import RunStore
+from backend.core.platform.config import settings
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal, get_identity_store
@@ -57,10 +59,16 @@ async def compute_backends(principal: Principal = Depends(auth.current_principal
 
 
 @router.get("/machines", response_model=list[Machine], responses=_example(COMPUTE_MACHINES_EXAMPLE))
-async def compute_machines(principal: Principal = Depends(auth.current_principal)) -> list[Machine]:
-    """Machines that run steps, with hardware, heartbeat state and current utilisation."""
-    auth.require(principal, "admin")
-    return [Machine.model_validate(m) for m in await service.machines(get_orchestrator())]
+async def compute_machines(
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+) -> list[Machine]:
+    """Machines that run steps, with hardware, heartbeat state, current utilisation and whether they are registered."""
+    found = await service.machines(get_orchestrator())
+    if settings.ORCHESTRATION_BACKEND != "local":
+        registered = await registrations.registered_machines()
+        found = [{**m, "registered": m["id"] in registered} for m in found]
+    return [Machine.model_validate(m) for m in found]
 
 
 @router.get(
@@ -115,3 +123,29 @@ async def register_machine(
     registration_id = created.pop("registration_id")
     annotate(request, resource_id=registration_id, resource_label=registration_id, summary="join token created")
     return MachineRegistration.model_validate(created)
+
+
+@router.get("/machines/registrations", response_model=list[MachineRegistrationRecord])
+async def list_machine_registrations(
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+) -> list[MachineRegistrationRecord]:
+    """Every join token, newest first: pending, expired, active (a machine joined with it) or revoked."""
+    return [MachineRegistrationRecord.model_validate(r) for r in await registrations.registrations()]
+
+
+@router.delete("/machines/registrations/{registration_id}", response_model=MachineRegistrationRecord)
+async def revoke_machine_registration(
+    registration_id: str,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+) -> MachineRegistrationRecord:
+    """Revoke a join token or the registration of the machine that used it: the token can no longer join, and with
+    COMPUTE_REQUIRE_REGISTRATION the machine's results are refused from now on."""
+    revoked = await registrations.revoke(registration_id)
+    if revoked is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No machine registration {registration_id}")
+    label = revoked["machine_id"] or registration_id
+    annotate(request, resource_id=registration_id, resource_label=label, summary="machine registration revoked")
+    return MachineRegistrationRecord.model_validate(revoked)

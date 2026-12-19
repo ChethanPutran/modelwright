@@ -179,6 +179,12 @@ feedback from measured peaks.
 
 Difficulty: Straightforward (NVIDIA). Straggler detection and the derived hints are Substantial engineering (moderate).
 
+**Built (2026-12-19), per step (ISS-0091):** every stage's step is sampled every 5 s while it runs (GPU memory and
+utilisation, process CPU and RAM; `core/pipeline/step_resources`, wrapped around each handler by
+`compute/metering.with_metering`). The samples are stored per step; the peaks and the machine the step ran on are kept in
+the run snapshot, which fills RunStep `memory_used_gb` (GPU peak with GPUs, else RAM) next to the scheduler's
+`memory_reserved_gb`. Limits of these figures: ISS-0139.
+
 ---
 
 ## 5. Failure modes and recovery
@@ -287,13 +293,26 @@ Controls are recorded in Postgres (an audit trail: who paused what, when) and pu
 
 Difficulty: metering and budgets on platform-managed allocations are Straightforward. Cloud billing reconciliation (matching provider invoices, including storage and egress) is Substantial engineering and probably out of MVP scope.
 
-**Built (2026-12-19), a first step:** `GET /compute/costs?month=YYYY-MM` (`core/pipeline/compute/costs.py`) reports GPU-hours
-and cost per project without a usage table. GPU-hours are the wall-clock time inside the month of model steps
-(training, fine-tuning, evaluation, optimization, batch inference, graph training) that ran while some machine
-reported a GPU in the 5-minute utilisation samples (`machine_samples`, now kept 62 days), one GPU per step. One rate
-(`COMPUTE_GPU_HOUR_RATE`), a currency and a monthly budget figure come from the settings. Missing compared with this
-section: per-node rates, allocation-based usage records, attribution of a step to the machine that ran it, wasted vs
-productive cost, budget alerts and enforcement (ISS-0185).
+**Built (2026-12-19):** `GET /compute/costs?month=YYYY-MM` (`core/pipeline/compute/costs.py`) reports GPU-hours and
+cost per project, metered from what each step recorded (ISS-0185):
+
+- **Placement.** `compute/metering.with_metering` wraps every stage handler, in the API process and on shared-memory
+  workers. Before a step runs it records `placement`: machine, worker, the machine's RAM and, for model steps
+  (training, fine-tuning, evaluation, optimization, batch inference, graph training), the GPUs the process can see
+  (NVML, narrowed by `CUDA_VISIBLE_DEVICES`). The executor copies it onto the node (also when the step fails; from a
+  worker it comes back in the task result), so the run snapshot keeps it.
+- **Metering.** GPU-hours of a step are its wall-clock time inside the month × its GPU count: allocation, not
+  utilisation. A step on a CPU-only machine counts 0. Steps recorded before placements existed are estimated as before
+  (one GPU while some machine reported a GPU in the 5-minute samples), and the report gives `estimated_gpu_hours`
+  separately. Usage is read from the run snapshots; there is no `usage_records` table yet.
+- **Rates.** `COMPUTE_MACHINE_RATES` (`machine_id=rate` entries) prices named machines; the others, and estimated hours,
+  use `COMPUTE_GPU_HOUR_RATE`.
+- **Budget.** `COMPUTE_MONTHLY_BUDGET` gives `budget_state` (none, ok, warning from 80 %, exceeded) and
+  `budget_used_percent`. The API's sampler checks it every 5 minutes and, once per month and level, logs a warning and
+  broadcasts a `compute_budget_alert` WebSocket event. It is an alert, not a limit: runs still start.
+
+Missing compared with this section (ISS-0201): a hard limit, per-project and per-run budgets, a `usage_records` table
+written while steps run, wasted vs productive cost, per-GPU-model, CPU and RAM rates, electricity estimates.
 
 ---
 
