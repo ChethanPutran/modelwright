@@ -57,7 +57,7 @@ class ProjectSummary(Contract):
     name: str
     description: str | None = Field(None)
     created_at: datetime
-    role: Literal["viewer", "developer", "deployer", "admin"] = Field(
+    role: Literal["viewer", "developer", "maintainer", "admin"] = Field(
         description="caller's role in the project (values as core/tenancy/identity Role)"
     )
     is_default: bool = Field(description="the shared default project (cannot be renamed or deleted)")
