@@ -101,7 +101,7 @@ async def get_job_record(job_id: str, request: Request) -> dict[str, Any]:
 
 # Root endpoint
 @router.get("/")
-async def root():
+async def root() -> dict[str, Any]:
     """
     Root endpoint with API information
     """
@@ -124,7 +124,7 @@ async def root():
 @router.get("/tasks/categories")
 async def list_available_tasks(
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     List available finetuning tasks
     """
@@ -139,7 +139,7 @@ async def list_available_tasks(
 async def list_available_task_types_by_query(
         category: str,
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     List available task types by category using a query parameter.
     """
@@ -154,7 +154,7 @@ async def list_available_task_types_by_query(
 async def list_available_task_types(
         category: str,
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     List available finetuning task types
     """
@@ -170,7 +170,7 @@ async def list_available_task_types(
 async def list_available_datasets(
         task_type: str,
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     List available datasets
     """
@@ -185,7 +185,7 @@ async def list_available_datasets(
 async def list_available_datasets_alias(
         task_type: str,
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     List available datasets. Alias kept for the frontend API service.
     """
@@ -196,7 +196,7 @@ async def list_available_datasets_alias(
 async def list_available_models(
     category: str,
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     List all available pre-trained models
     """
@@ -213,7 +213,7 @@ async def list_available_models(
 
 # Health check endpoint
 @router.get("/health")
-async def health_check():
+async def health_check() -> dict[str, Any]:
     """
     Health check endpoint for monitoring
     """
@@ -227,7 +227,7 @@ async def health_check():
 
 # System info endpoint
 @router.get("/system/info")
-async def system_info():
+async def system_info() -> dict[str, Any]:
     """
     Get system information
     """
@@ -250,7 +250,7 @@ async def system_info():
 
 
 @router.get("/user/info")
-async def user_info():
+async def user_info() -> dict[str, Any]:
     """
     Get current user information.
     """
@@ -265,7 +265,7 @@ async def user_info():
 @router.get("/system/status")
 async def system_status(
         controller: GeneralController = Depends(get_general_controller)
-):
+) -> dict[str, Any]:
     """
     Get live system status for dashboard monitoring.
     """
@@ -273,7 +273,7 @@ async def system_status(
 
 
 @router.get("/system/metrics")
-async def system_metrics():
+async def system_metrics() -> dict[str, Any]:
     """
     Get CPU, memory, disk, and optional GPU metrics.
     """
@@ -281,7 +281,7 @@ async def system_metrics():
 
     from backend.core.pipeline.execution.gpus import gpu_devices
 
-    metrics = {
+    metrics: dict[str, Any] = {
         "cpu_percent": psutil.cpu_percent(interval=0.1),
         "cpu_count": psutil.cpu_count(),
         "memory": {
@@ -304,7 +304,7 @@ async def system_metrics():
 
 
 @router.get("/system/resources")
-async def system_resources():
+async def system_resources() -> dict[str, Any]:
     """
     Get available compute resources.
     """
@@ -333,7 +333,7 @@ async def system_resources():
 
 
 @router.get("/system/resource-usage")
-async def system_resource_usage():
+async def system_resource_usage() -> dict[str, Any]:
     """
     Alias for current system metrics, kept for frontend compatibility.
     """
@@ -341,7 +341,7 @@ async def system_resource_usage():
 
 
 @router.get("/system/logs")
-async def system_logs(tail: int = 100):
+async def system_logs(tail: int = 100) -> dict[str, Any]:
     """
     Return recent application log lines when a local log file exists.
     """

@@ -4,6 +4,8 @@ import logging
 from datetime import datetime
 from typing import Any
 
+import httpx
+
 from backend.core.models.main import Models
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.tasks import TaskCategory, Tasks, TaskType
@@ -33,7 +35,7 @@ class GeneralController:
                 getattr(dataset, "id", None) or getattr(dataset, "name", None) or str(dataset)
                 for dataset in datasets
             ]
-        except Exception as exc:
+        except (ValueError, OSError, httpx.HTTPError) as exc:  # unknown task type, or the Hub is unreachable
             logger.warning("Falling back to built-in dataset list for %s: %s", category_str, exc)
             return {
                 "text-classification": ["imdb", "ag_news", "yelp_review_full"],
@@ -51,7 +53,7 @@ class GeneralController:
                 getattr(model, "modelId", None) or getattr(model, "id", None) or str(model)
                 for model in models
             ]
-        except Exception as exc:
+        except (ValueError, OSError, httpx.HTTPError) as exc:  # unknown task type, or the Hub is unreachable
             logger.warning("Falling back to built-in model list for %s: %s", category_str, exc)
             return {
                 "text-classification": ["bert-base-uncased", "distilbert-base-uncased"],

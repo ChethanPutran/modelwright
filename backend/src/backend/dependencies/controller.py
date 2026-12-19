@@ -1,4 +1,4 @@
-# app/dependencies/controller.py
+"""FastAPI dependencies: the orchestrator singleton and one controller per area."""
 
 from fastapi import Depends
 

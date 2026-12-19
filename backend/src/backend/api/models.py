@@ -140,10 +140,10 @@ class ResponseBase(BaseModel):
     still satisfies the schema.
     """
     tags: list[str] | None = Field(
-        None, description="Optional tags for categorization"
+        default=None, description="Optional tags for categorization"
     )
     user_id: UUID | None = Field(
-        None, description="User ID who triggered the request"
+        default=None, description="User ID who triggered the request"
     )
     status: str = Field(
         default="success",

@@ -1,7 +1,6 @@
 """Shared controller logic: register, execute, inspect and remove orchestrator jobs."""
 
 import logging
-from abc import ABC, abstractmethod
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -12,8 +11,13 @@ from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 logger = logging.getLogger(__name__)
 
 
-class BaseController(ABC):
-    """Base controller with common functionality"""
+class BaseController:
+    """Base controller with common functionality.
+
+    Each subclass adds an ``add_job(*, config, ...)`` taking its own stage config. It is not declared here: the
+    signatures differ per stage (training also takes model and dataset configs), and every caller uses a concrete
+    controller.
+    """
 
     # The job type this controller's /jobs and /statistics routes cover; None = every type.
     JOB_TYPE: ClassVar[str | None] = None
@@ -42,19 +46,6 @@ class BaseController(ABC):
             res["execution_status"] = "started"
             
         return res
-    
-    @abstractmethod
-    async def add_job(self, **kwargs: Any) -> dict[str, Any]:
-        """
-        Add a new job
-        
-        Args:
-            **kwargs: Job-specific parameters
-            
-        Returns:
-            Job information dictionary
-        """
-        pass
     
     def _get_job(self, job_id: UUID) -> BaseJob | None:
         """Get a job by ID"""
@@ -136,7 +127,7 @@ class BaseController(ABC):
             }
             
         except Exception as e:
-            logger.error(f"Failed to execute pipeline: {e}")
+            logger.error(f"Failed to execute pipeline: {e}", exc_info=True)
             return {"error": "Failed to execute pipeline"}
         
     async def get_job_status(self, job_id: str) -> dict[str, Any] | None:
@@ -175,7 +166,7 @@ class BaseController(ABC):
             logger.error(f"Invalid job ID: {job_id}")
             return None
         except Exception as e:
-            logger.error(f"Failed to get job status: {e}")
+            logger.error(f"Failed to get job status: {e}", exc_info=True)
             return None
 
     async def get_execution_status(self, execution_id: str) -> dict[str, Any]:
@@ -198,7 +189,7 @@ class BaseController(ABC):
             logger.error(f"Invalid execution ID: {execution_id}")
             return {"error": "Invalid execution ID"}
         except Exception as e:
-            logger.error(f"Failed to get execution status: {e}")
+            logger.error(f"Failed to get execution status: {e}", exc_info=True)
             return {"error": "Failed to get execution status"}
         
     async def cancel_execution(self, execution_id: str) -> dict[str, Any]:
@@ -220,7 +211,7 @@ class BaseController(ABC):
                 "status": "cancelled"
             }
         except Exception as e:
-            logger.error(f"Failed to cancel execution {execution_id}: {e}")
+            logger.error(f"Failed to cancel execution {execution_id}: {e}", exc_info=True)
             return {
                 "error": "Failed to cancel execution"
             }
@@ -247,7 +238,7 @@ class BaseController(ABC):
 
             }
         except Exception:
-            logger.error(f"Invalid job ID: {job_id}")
+            logger.error(f"Invalid job ID: {job_id}", exc_info=True)
             return {
                 "error": "Invalid job ID"   
             }

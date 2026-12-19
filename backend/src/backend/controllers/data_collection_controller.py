@@ -42,7 +42,6 @@ class DataCollectionController(BaseController):
         """
 
         try:
-            config = config or {}
             # Create data collection job
             job = JobFactory.create_data_collection_job(data_collection_config=config,**kwargs)
             metadata = JobFactory.create_job_metadata(

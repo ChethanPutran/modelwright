@@ -190,5 +190,5 @@ class PipelineController(BaseController):
                 "tail": tail
             }
         except Exception as e:
-            logger.error(f"Failed to get execution logs: {e}")
+            logger.error(f"Failed to get execution logs: {e}", exc_info=True)
             return {"error": str(e)}
