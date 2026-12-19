@@ -14,12 +14,9 @@ import StageInspector from './builder/StageInspector';
 import BuilderDock from './builder/BuilderDock';
 import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
-<<<<<<< HEAD
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../ModelStudio/assistantMessages.js';
-=======
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
->>>>>>> 971b0c1 (feat(builder): list, open, rename and delete saved pipelines from the canvas)
 import { draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
