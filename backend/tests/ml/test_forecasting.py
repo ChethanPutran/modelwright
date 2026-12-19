@@ -213,3 +213,56 @@ def test_single_step_window_models_report_forecasting_metrics_and_plain_tables_d
     )
     report = evaluate_graph_model(other["model_path"], str(tmp_path / "plain.csv"))
     assert report["learning_task"] == "regression" and "smape" not in report["metrics"]
+
+
+# ---- the forecasting starter template ------------------------------------------------------------------------------
+
+
+def _two_series(path: Path, rows: int = 240) -> Path:
+    t = np.arange(rows)
+    pd.DataFrame({"temp": np.cos(t / 6.0), "load": np.sin(t / 4.0) + 0.01 * t}).to_csv(path, index=False)
+    return path
+
+
+def test_tcn_template_is_sized_from_featurized_windows_trains_and_reports_mase_and_smape(tmp_path: Path) -> None:
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+    from backend.core.engines.model_studio.instantiate import instantiate
+    from backend.core.engines.model_studio.templates import ranked
+    from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
+
+    assert [t.id for t in ranked("time_series", "forecasting")] == ["tcn_forecaster", "blank"]
+    windows = make_windows(
+        str(_two_series(tmp_path / "s.csv")), tmp_path / "w", target_column="load", window_size=12, horizon_steps=3
+    )
+    fitted = instantiate("tcn_forecaster", {"path": windows["output_path"], "kind": "table"}, "forecasting", None, None)
+    assert fitted["diagnostics"] == []
+    model = fitted["package"]["definitions"]["Model"]
+    nodes = {n["id"]: n["params"] for n in model["nodes"]}
+    assert nodes["seq"]["shape"] == [2, 12] and nodes["tcn1"]["in_channels"] == 2
+    assert nodes["head"]["out_features"] == 3 and model["inputs"][0]["type"]["shape"] == ["B", 24]
+
+    result = train_graph(
+        GraphTrainingParams(
+            package=fitted["package"],
+            dataset_path=windows["output_path"],
+            output_dir=str(tmp_path / "model"),
+            num_epochs=3,
+            learning_rate=5e-3,
+        )
+    )
+    assert result["task"] == "regression" and np.isfinite(result["metrics"]["val_loss"])
+    report = evaluate_graph_model(result["model_path"], windows["output_path"])
+    assert report["learning_task"] == "forecasting"
+    assert 0 <= report["metrics"]["smape"] <= 200 and report["metrics"]["mase"] > 0
+    assert len(report["samples"][0]["values"]) == 3
+
+
+def test_tcn_template_on_a_raw_series_keeps_its_sizes_and_says_to_featurize(tmp_path: Path) -> None:
+    from backend.core.engines.model_studio.instantiate import instantiate
+
+    fitted = instantiate(
+        "tcn_forecaster", {"path": str(_series(tmp_path / "s.csv")), "kind": "time_series"}, "forecasting", None, None
+    )
+    assert [d["code"] for d in fitted["diagnostics"]] == ["W-FIT-002"]
+    head = next(n for n in fitted["package"]["definitions"]["Model"]["nodes"] if n["id"] == "head")
+    assert head["params"]["out_features"] == 1

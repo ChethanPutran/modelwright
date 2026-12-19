@@ -65,8 +65,6 @@ PROJECT_TEMPLATES: list[ProjectTemplate] = [
         icon="table",
         path="/datasets",
         home=False,
-        disabled=True,
-        disabled_reason="Coming soon: there is no forecasting pipeline yet",
     ),
     ProjectTemplate(
         id="language",

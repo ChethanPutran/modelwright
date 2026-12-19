@@ -14,7 +14,7 @@ MODALITIES: dict[str, tuple[str, str, list[str]]] = {
     "tabular": ("Tabular", "rows", ["table"]),
     "time_series": ("Time series", "sequences", ["time_series", "table"]),
 }
-TASK_LABELS = {"classification": "Classification", "regression": "Regression"}
+TASK_LABELS = {"classification": "Classification", "regression": "Regression", "forecasting": "Forecasting"}
 
 
 def modality_tasks() -> list[dict[str, Any]]:
