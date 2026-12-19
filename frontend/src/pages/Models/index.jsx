@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Divider, Menu, MenuItem, Typography } from '@mui/material';
 import { MONO_STACK } from '../../components/Theme';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Panel, ToolbarActions } from '../../components/ui';
+import { Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import MasterList from '../../components/ui/MasterList';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
@@ -54,6 +54,7 @@ const Reproducibility = ({ record }) => (record ? (
 
 
 function ModelDetail({ name }) {
+  const [confirm, confirmDialog] = useConfirm();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [menu, setMenu] = useState(null);
@@ -92,7 +93,10 @@ function ModelDetail({ name }) {
   };
 
   const deploy = async () => {
-    if (!window.confirm(`Deploy ${name} v${version.version} as a Docker model server?`)) return;
+    const ok = await confirm({
+      title: `Deploy ${name} v${version.version}?`, message: 'It is served by a new Docker model server.', confirmLabel: 'Deploy',
+    });
+    if (!ok) return;
     try {
       const job = await deployModel(uri);
       setNotice({ severity: 'success', text: `Deployment started (job ${job.job_id}).` });
@@ -113,6 +117,7 @@ function ModelDetail({ name }) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, lineHeight: 'normal' }}>
+      {confirmDialog}
       <ToolbarActions>
         <Button variant="outlined" disabled={!uri} onClick={download}>Download</Button>
         <Button variant="outlined" disabled={!newest} onClick={(e) => setMenu(e.currentTarget)}>

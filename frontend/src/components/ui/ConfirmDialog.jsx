@@ -17,7 +17,7 @@ export default function ConfirmDialog({
       <DialogTitle id="confirm-dialog-title" sx={{ fontSize: 15 }}>{title}</DialogTitle>
       {(message || input) && (
         <DialogContent>
-          {message && <Typography sx={{ fontSize: 13, lineHeight: 1.5, color: 'text.secondary' }}>{message}</Typography>}
+          {message && <Typography sx={{ fontSize: 13, lineHeight: 1.5, color: 'text.secondary', whiteSpace: 'pre-line' }}>{message}</Typography>}
           {input && (
             <TextField
               autoFocus fullWidth size="small" label={input.label} value={text} sx={{ mt: message ? 2 : 1 }}

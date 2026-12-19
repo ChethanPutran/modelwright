@@ -21,7 +21,7 @@ import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useSearchParams } from 'react-router-dom';
-import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx } from '../../../components/ui';
+import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
 import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
@@ -353,14 +353,18 @@ export const BuilderTab = ({
 
   /* ------------------------ Clear / Export / Import --------- */
 
-  const handleClearAll = useCallback(() => {
+  const [confirm, confirmDialog] = useConfirm();
+  const handleClearAll = useCallback(async () => {
     if (!pipeline.length) return;
-    if (!window.confirm('Clear the entire pipeline? This cannot be undone.')) return;
+    if (!(await confirm({
+      title: 'Clear the pipeline?', message: 'Every stage is removed from the canvas. This cannot be undone.',
+      confirmLabel: 'Clear', destructive: true,
+    }))) return;
     setPipeline([]);
     setSelectedId(null);
     setRunQueue([]);
     notify('Pipeline cleared', 'info');
-  }, [pipeline, setPipeline, notify]);
+  }, [pipeline, setPipeline, notify, confirm]);
 
   const exportText = useMemo(() => JSON.stringify({
     pipeline,
@@ -655,6 +659,7 @@ export const BuilderTab = ({
 
   return (
     <Box sx={{ ...fullBleedSx, flexWrap: 'nowrap' }}>
+      {confirmDialog}
       <BuilderToolbar
         title={saved ? definition.name : 'Pipeline Canvas'}
         subtitle={saved ? `Pipeline · edited ${formatAgo(definition.updated_at, now)}` : `${pipeline.length} step${pipeline.length === 1 ? '' : 's'} · not saved`}

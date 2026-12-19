@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { InspectorPane, SegmentedControl } from '../../components/ui';
+import { InspectorPane, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import MediaCard from '../../components/ui/MediaCard.jsx';
 import StepNumber from '../../components/ui/StepNumber.jsx';
@@ -94,6 +94,7 @@ export default function Templates() {
   const [selectedId, setSelectedId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const templates = useMemo(() => data?.templates ?? [], [data]);
   const filters = [{ id: ALL, label: 'All' }, ...(data?.modalities ?? [])];
@@ -106,7 +107,11 @@ export default function Templates() {
 
   const preview = async () => {
     const current = readPersistentState(BUILDER_KEY, [], Array.isArray);
-    if (current.length && !window.confirm(`Replace the ${current.length} stages on the pipeline canvas with "${selected.name}"?`)) return;
+    if (current.length && !(await confirm({
+      title: 'Replace the pipeline canvas?',
+      message: `Its ${current.length} stages are replaced with "${selected.name}".`,
+      confirmLabel: 'Replace', destructive: true,
+    }))) return;
     setBusy(true);
     const outcome = await runAction(() => instantiateTemplate(selected.id));
     if (!outcome.data) {
@@ -122,6 +127,7 @@ export default function Templates() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {confirmDialog}
       <PageHeading title="Templates">
         {filters.length > 2 && <SegmentedControl variant="pill" options={filters} value={modality} onChange={setModality} ariaLabel="Data type" />}
         <InputBase
