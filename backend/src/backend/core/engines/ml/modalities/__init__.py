@@ -1,8 +1,9 @@
 """Per-modality adapters and the modality registry.
 
-A modality is what the data is (text, image, ...). Text lives in `text/`; tabular and image have
-their readers live in `tabular/` and `image/` (Model Studio graphs train on them). Modalities that are planned but not
-built are listed with `available=False` so the catalog can show them as "coming soon"; they have no code.
+A modality is what the data is (text, image, ...). Text lives in `text/`; tabular and image have their readers in
+`tabular/` and `image/` (Model Studio graphs train on them). Image, time series and audio have featurizers (the featurize
+stage) that turn raw data into an image folder or a table for those readers. Modalities that are planned but not built
+are listed with `available=False` so the catalog can show them as "coming soon"; they have no code.
 """
 
 from __future__ import annotations
@@ -56,11 +57,8 @@ MODALITIES.register("text", "backend.core.engines.ml.modalities.text.modality:TE
 MODALITIES.register("tabular", "backend.core.engines.ml.modalities.tabular.modality:TABULAR")
 MODALITIES.register("image", "backend.core.engines.ml.modalities.image.modality:IMAGE")
 MODALITIES.register("timeseries", "backend.core.engines.ml.modalities.timeseries.modality:TIMESERIES")
-for _name, _label in (
-    ("audio", "Audio"),
-    ("video", "Video"),
-):
-    MODALITIES.register(_name, Modality(name=_name, label=_label, available=False))
+MODALITIES.register("audio", "backend.core.engines.ml.modalities.audio.modality:AUDIO")
+MODALITIES.register("video", Modality(name="video", label="Video", available=False))
 
 
 def get_modality(name: str | None = None) -> Modality:

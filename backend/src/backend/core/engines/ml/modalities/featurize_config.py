@@ -32,3 +32,9 @@ class FeaturizeConfig(BaseModel):
     flip: bool = Field(default=True, description="Augmented copies may be mirrored left to right")
     rotate_degrees: float = Field(default=0.0, ge=0, le=45, description="Augmented copies turn by up to this angle")
     seed: int = Field(default=0, ge=0, description="Fixes the augmentation, so a rerun writes the same images")
+    # Audio (modality "audio"): root/<class>/<clip>.wav -> one log-mel spectrogram image per clip.
+    sample_rate: int = Field(default=16000, ge=1000, le=96000, description="Rate every clip is resampled to (Hz)")
+    n_mels: int = Field(default=64, ge=8, le=256, description="Mel bands: the spectrogram's height")
+    clip_seconds: float = Field(
+        default=1.0, gt=0, le=60, description="Clips are trimmed or zero-padded to this length (sets the width)"
+    )

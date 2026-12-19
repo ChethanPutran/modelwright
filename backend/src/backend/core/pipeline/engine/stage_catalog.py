@@ -276,6 +276,7 @@ def _featurize() -> dict[str, Any]:
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     ts = {"modality": ["timeseries"]}  # each featurizer's fields show only for its modality
     image = {"modality": ["image"]}
+    audio = {"modality": ["audio"]}
     return {
         "id": "featurize",
         "name": "Featurize",
@@ -323,6 +324,25 @@ def _featurize() -> dict[str, Any]:
                 "augment_copies", "Augmented copies per image", "number", min=0, max=10,
                 default=_default(C, "augment_copies"), showWhen=image,
             ),
+            _field(
+                "sample_rate",
+                "Sample rate (Hz)",
+                "number",
+                min=1000,
+                max=96000,
+                default=_default(C, "sample_rate"),
+                showWhen=audio,
+            ),
+            _field(
+                "clip_seconds",
+                "Clip length (seconds)",
+                "number",
+                min=0.1,
+                max=60,
+                step=0.1,
+                default=_default(C, "clip_seconds"),
+                showWhen=audio,
+            ),
         ],
         "advancedFields": [
             _field("stride", "Stride", "number", min=1, max=4096, default=_default(C, "stride"), showWhen=ts),
@@ -332,6 +352,7 @@ def _featurize() -> dict[str, Any]:
                 default=_default(C, "rotate_degrees"), showWhen=image,
             ),
             _field("seed", "Augmentation seed", "number", min=0, default=_default(C, "seed"), showWhen=image),
+            _field("n_mels", "Mel bands", "number", min=8, max=256, default=_default(C, "n_mels"), showWhen=audio),
         ],
     }
 

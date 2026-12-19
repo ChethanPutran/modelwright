@@ -49,6 +49,7 @@ None.
 
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
+- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
