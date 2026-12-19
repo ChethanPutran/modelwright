@@ -185,7 +185,13 @@ class AuditResourceTypeOption(Contract):
         "bundle",
         "machine",
         "setting",
+<<<<<<< HEAD
         "assistant",
+=======
+        "recipe",
+        "sweep",
+        "labeling_task",
+>>>>>>> 087a6cd (fix(api): accept the recipe, sweep and labeling resource types in the audit facets)
     ]
     label: str
 
