@@ -32,7 +32,10 @@ def job_summary(job: Any) -> dict[str, Any]:
     config = getattr(job, "config", None)
     topic = getattr(config, "topic", None) if config is not None else None
     job_type = data.get("job_type") or "job"
-    name = job_type.replace("_", " ").capitalize() + (f": {topic}" if topic else "")
+    # A data job (ISS-0200) carries the name its screen gave it ("Import owner/name").
+    name = str((job.metadata or {}).get("display_name") or "") or (
+        job_type.replace("_", " ").capitalize() + (f": {topic}" if topic else "")
+    )
     result = job.result or {}
     try:
         control = controls.node_state(*step_scope(job.execution_id, job.node_id, job.job_id))

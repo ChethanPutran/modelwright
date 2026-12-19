@@ -14,7 +14,7 @@ engine     engine ---- imports 25 other packages (handlers) ----+
               ^                                                         v
 engines    lm <-> model_studio     data_collection datasets inference labeling model_import
 tenancy    auth <-> identity   secrets   projects   audit   workspace
-platform   config db sql_store exceptions background_jobs storage
+platform   config db sql_store exceptions job_progress storage
 ```
 
 ## Circular pairs found (19) and their cause

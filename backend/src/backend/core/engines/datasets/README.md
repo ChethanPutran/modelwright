@@ -32,13 +32,14 @@ The current implementation is intentionally lightweight in places. When adding p
 
 - `__init__.py`: (no module docstring)
 - `config.py`: Dataset loading configuration.
+- `data_job_configs.py`: Configs of the data jobs started from the data screens (ISS-0200): a Hub import, scoring a labeling task's items with its suggestion model, and saving a labeling task's labels as a new dataset version.
 - `explorer.py`: What the Datasets and Dataset Explorer screens show of an uploaded dataset (d21 "Datasets", "DatasetExplorer").
 - `pipeline_build_config.py`: Config of a data-pipeline build job: one saved revision of a data pipeline, in its project (stage config).
 - `store.py`: Uploaded datasets under ``DATA_STORAGE_PATH/uploads/<id>/``.
 
 ### Used by other packages (its public interface)
 
-`config.DatasetConfig`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`
+`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`
 
 ### Depends on
 
@@ -54,7 +55,9 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Tests
 
+- `backend/tests/api/data_jobs_harness.py`
 - `backend/tests/api/studio_app.py`
+- `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_dataset_explorer.py`

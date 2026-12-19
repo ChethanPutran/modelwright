@@ -6,7 +6,7 @@ import logging
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 from backend.common.job_models import BaseJob
 from backend.core.pipeline.engine.connections import manager as _websocket_manager
@@ -37,7 +37,14 @@ manager: ProgressSink = _websocket_manager
 
 class BaseHandler[T: BaseJob](ABC):
     """Base class for all job handlers"""
-    
+
+    # A running step of this handler can be paused (POST .../pause answers 400 otherwise, e.g. a Hub import whose held
+    # download would time out).
+    can_pause: ClassVar[bool] = True
+    # Stop asks the running step to end at its next control check instead of cancelling its task (so it also ends
+    # on a shared-memory worker and cleans up); a step that then fails is recorded as stopped.
+    cooperative_stop: ClassVar[bool] = False
+
     @abstractmethod
     async def execute(self, job: T) -> dict[str, Any]:
         """Execute the job"""
@@ -97,6 +104,12 @@ class BaseHandler[T: BaseJob](ABC):
         message, metrics=None)` may be called from that thread; messages are
         forwarded at most every `min_interval` seconds (milestones always).
         """
+        report = self._reporter(job, min_interval)
+        return await asyncio.to_thread(work, *args, report=report, **kwargs)
+
+    def _reporter(self, job: T, min_interval: float = 1.0) -> Callable[..., None]:
+        """``report(progress, message, metrics=None)`` for ``job``, callable from the event loop or a worker thread;
+        messages are forwarded at most every ``min_interval`` seconds (milestones always). Make it on the loop."""
         loop = asyncio.get_running_loop()
         last = {"t": 0.0, "p": -1.0}
 
@@ -112,7 +125,7 @@ class BaseHandler[T: BaseJob](ABC):
             last["t"], last["p"] = now, progress if progress is not None else last["p"]
             asyncio.run_coroutine_threadsafe(self._report(job, progress, message, metrics=metrics), loop)
 
-        return await asyncio.to_thread(work, *args, report=report, **kwargs)
+        return report
 
     async def _update_progress(self, job: T, progress: float, message: str | None = None) -> None:
         """Update job progress"""

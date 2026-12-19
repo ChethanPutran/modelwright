@@ -15,11 +15,11 @@ L0 platform: shared kernel (settings, database, storage); imports no other core 
 
 Single-file modules:
 
-- `background_jobs.py`: Background jobs that are not pipeline steps: a Hub import, saving labels as a dataset version, scoring items.
 - `config.py`: Platform settings (pydantic-settings) read from backend/.env, with paths resolved under RUNTIME_PATH.
 - `db.py`: Shared plumbing of the stores that keep their rows in the run-store database (``RUN_STORE_URL``).
 - `environment.py`: The software and hardware a run executes on, captured once per run for its reproducibility record (ISS-0093).
 - `exceptions.py`: Platform exceptions with an error code, turned into JSON responses by main.py.
+- `job_progress.py`: Progress, pause and stop for the work of a data job (a Hub import, labeling suggestions, saving labels).
 - `logging_config.py`: Root logging set-up: console and optional file handler.
 - `runtime_settings.py`: Settings an admin may change from the Settings screen while the platform runs (TODO.md "Editable runtime settings").
 - `settings_catalog.py`: The Settings screen's content (``GET /settings/catalog``): the platform configuration that takes effect.

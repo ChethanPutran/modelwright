@@ -372,20 +372,10 @@ async def system_logs(tail: int = 100) -> dict[str, Any]:
 
 
 @router.post("/jobs/{job_id}/{action}")
-async def control_job(job_id: UUID, action: Literal["pause", "resume", "stop"], request: Request) -> dict[str, Any]:
-    """Pause, resume or stop the step running a job, or a background job of this process (Hub import, labeling)."""
-    from backend.core.platform.background_jobs import JobControlError
+async def control_job(job_id: UUID, action: Literal["pause", "resume", "stop"]) -> dict[str, Any]:
+    """Pause, resume or stop the step running a job (Hub imports and labeling jobs are steps too, ISS-0200)."""
     from backend.dependencies.controller import get_orchestrator
-    from backend.dependencies.data import get_background_jobs
 
-    background = get_background_jobs()
-    if str(job_id) in background.running():
-        try:
-            return await background.control(str(job_id), action, current_project(request))
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
-        except JobControlError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
         return await get_orchestrator().control_job(job_id, action)
     except KeyError as exc:

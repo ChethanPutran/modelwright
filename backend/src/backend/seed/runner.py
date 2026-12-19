@@ -9,7 +9,7 @@ from backend.controllers.recipe_controller import RecipeController
 from backend.core.features.labeling.service import LabelingService
 from backend.core.features.labeling.store import get_labeling_store
 from backend.core.platform.config import settings
-from backend.dependencies.data import get_background_jobs, get_dataset_store
+from backend.dependencies.data import get_data_jobs, get_dataset_store
 from backend.seed import data, deployment, project, studio, training
 from backend.seed.context import SeedContext
 
@@ -49,7 +49,7 @@ async def seed_demo(deploy: bool = False) -> SeedReport:
     try:
         training.seed_recipe(ctx, RecipeController())
         await training.seed_sweep(ctx)
-        await data.seed_labeling(ctx, LabelingService(get_labeling_store(), datasets, get_background_jobs()))
+        await data.seed_labeling(ctx, LabelingService(get_labeling_store(), datasets, get_data_jobs()))
         await data.seed_connection(ctx)
         await studio.seed_automation(ctx)
     except Exception:

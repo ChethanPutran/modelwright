@@ -29,15 +29,15 @@ folder) and ``service``.
 
 ### Used by other packages (its public interface)
 
-`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `get_data_source_store`, `reset_data_source_store`, `store.get_data_source_store`
+`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `get_data_source_store`, `reset_data_source_store`, `service`, `store.DataSourceStore`, `store.get_data_source_store`
 
 ### Depends on
 
-`engines.data_collection`, `engines.datasets`, `platform.background_jobs`, `platform.config`, `platform.database`, `tenancy.secrets`
+`engines.data_collection`, `engines.datasets`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.secrets`
 
 ### Imported by
 
-`api.routes`, `dependencies`, `main`, `seed`
+`api.routes`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -45,6 +45,7 @@ folder) and ``service``.
 
 ### Tests
 
+- `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
 
 <!-- module-facts:end -->

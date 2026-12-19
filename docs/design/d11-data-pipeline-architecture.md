@@ -397,8 +397,9 @@ the export.
   It is stored with `DatasetStore.create` under the source dataset's name, so it becomes that dataset's next version,
   with the task in its provenance (`produced_by_labeling`).
 
-Background jobs (`core/platform/background_jobs.py`) record their progress in the run store's `jobs` table, so `GET /jobs/{id}`
-follows them; they are not orchestrator steps and cannot be paused (ISS-0151). Limits: ISS-0145 to ISS-0147, ISS-0154.
+Scoring with the suggestion model and saving labels run as orchestrator data jobs (`labeling_suggestions`,
+`labeling_dataset_version`; d14 §"Data jobs", ISS-0200): `GET /jobs/{id}` follows them, the Jobs screen pauses, resumes
+and stops them, and they run on shared-memory workers. Limits: ISS-0145 to ISS-0147, ISS-0154.
 
 ## 9. Splitting
 

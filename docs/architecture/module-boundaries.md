@@ -5,7 +5,7 @@ the engine layer, `features/`; legacy `models/`, `tasks/`, `rag/` stay at the to
 (plugin hook) or a contract in `platform`.
 
 ## L0 `platform`: shared kernel (small on purpose)
-`core/platform/config`, `core/platform/database` (Base, Alembic history, URL), `core/platform/db`, `core/platform/sql_store`, `core/platform/exceptions`, `core/platform/logging_config`, `core/platform/background_jobs`,
+`core/platform/config`, `core/platform/database` (Base, Alembic history, URL), `core/platform/db`, `core/platform/sql_store`, `core/platform/exceptions`, `core/platform/logging_config`, `core/platform/job_progress`,
 `core/platform/settings_catalog`, `core/platform/storage`, `common/enums`, `utils`.
 Rule: contains no product concepts (no "model", "dataset", "deployment"). Anything product-specific stays out.
 

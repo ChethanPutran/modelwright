@@ -17,7 +17,7 @@ from typing import Any
 
 from backend.core.engines.datasets.store import DatasetStore, DatasetTooLargeError, safe_filename
 from backend.core.features.data_sources import hub, image_folder
-from backend.core.platform.background_jobs import Progress
+from backend.core.platform.job_progress import JobProgress
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ DOWNLOAD_SHARE, CONVERT_SHARE = 90.0, 8.0  # progress of downloading, then of wr
 
 
 def _as_image_folder(
-    files: list[hub.ParquetFile], downloaded: list[Path], staging: Path, folder_name: str, progress: Progress
+    files: list[hub.ParquetFile], downloaded: list[Path], staging: Path, folder_name: str, progress: JobProgress
 ) -> dict[str, Any] | None:
     """Replace the staged Parquet folder by an image folder when the files have an image column; returns its counts
     (None: a table dataset, left as it is)."""
@@ -56,7 +56,7 @@ async def import_dataset(
     splits: list[str],
     name: str,
     project_id: str,
-    progress: Progress,
+    progress: JobProgress,
 ) -> dict[str, Any]:
     """Download and store the dataset; returns the new dataset's metadata (with ``version``)."""
     files = await hub.parquet_files(http, ref, config, splits)

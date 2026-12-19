@@ -716,7 +716,7 @@ class PipelineOrchestrator:
             "depends_on": ctx.pipeline.get_dependencies(node.id),
             "settings": settings_view,
             "editable": status == "pending",
-            "graceful": node.type.value in GRACEFUL_NODE_TYPES,
+            "graceful": self._graceful(node),
             # Where the step ran and its measured peaks (ISS-0185, ISS-0091); a running local step has them on its job.
             "placement": (node.metadata or {}).get(PLACEMENT_KEY) or meta.get(PLACEMENT_KEY),
             "resource_peak": (node.metadata or {}).get(PEAK_KEY) or meta.get(PEAK_KEY),
@@ -1066,6 +1066,12 @@ class PipelineOrchestrator:
         })
         return {"execution_id": str(execution_id), "action": action, "state": state}
 
+    def _graceful(self, node: PipelineNode) -> bool:
+        """Whether stop asks the step to end itself (data collection keeps what it has; handlers with
+        ``cooperative_stop`` clean up) rather than cancelling its task."""
+        handler = getattr(self, "handlers", {}).get(node.type.value)
+        return node.type.value in GRACEFUL_NODE_TYPES or bool(getattr(handler, "cooperative_stop", False))
+
     def _find_node(self, execution_id: UUID, node_id: str) -> tuple[ExecutionContext, PipelineNode]:
         ctx = self.active_executions.get(execution_id)
         if ctx is None:
@@ -1086,11 +1092,15 @@ class PipelineOrchestrator:
         status = node.status.value if hasattr(node.status, "value") else str(node.status)
         if status in ("completed", "failed", "cancelled", "skipped"):
             raise ValueError(f"Step '{node.name}' is already {status}")
-        graceful = node.type.value in GRACEFUL_NODE_TYPES
+        graceful = self._graceful(node)
         running = self.pipeline_executor.is_node_running(execution_id, node_id)
+        if action == "pause" and running and not getattr(getattr(self, "handlers", {}).get(node.type.value), "can_pause", True):
+            raise ValueError(f"'{node.name}' cannot be paused while it runs; stop it and start it again")
         if action == "stop":
             self.pipeline_executor.stop_node(execution_id, node_id, graceful=graceful)
-            note = ("Stopping: keeping what it collected so far" if graceful and running
+            keeps = node.type.value in GRACEFUL_NODE_TYPES
+            note = ("Stopping: keeping what it collected so far" if keeps and running
+                    else "Stopping at its next checkpoint" if graceful and running
                     else "Stopping" if running else "Will be skipped")
         else:
             controls.apply(node_key(execution_id, node_id), action)

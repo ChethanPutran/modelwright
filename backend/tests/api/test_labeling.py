@@ -8,7 +8,6 @@ import copy
 import csv
 import io
 import json
-import time
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -23,23 +22,14 @@ from backend.api.routes import labeling as labeling_routes
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.labeling import agreement, reset_labeling_store
-from backend.core.platform.background_jobs import BackgroundJobs
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity.store import Principal
-from backend.dependencies.data import get_background_jobs, get_dataset_store
+from backend.dependencies.data import get_data_jobs, get_dataset_store
+
+from .data_jobs_harness import Harness, local_orchestrator
 
 URL = "/api/v1/labeling-tasks"
 CLASSES = ["cat", "dog", "bird"]
-
-
-class Recorder:
-    """A job sink that keeps the last record of each job."""
-
-    def __init__(self) -> None:
-        self.records: dict[str, dict[str, Any]] = {}
-
-    async def __call__(self, record: dict[str, Any]) -> None:
-        self.records[record["job_id"]] = record
 
 
 def _image_folder(folder: Path, count: int = 6) -> Path:
@@ -59,8 +49,6 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
     monkeypatch.setattr(settings, "RUN_STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
     monkeypatch.setattr(settings, "RUNTIME_PATH", tmp_path)
     store = DatasetStore(tmp_path / "uploads", 2**26)
-    recorder = Recorder()
-    jobs = BackgroundJobs(recorder)
     app = FastAPI()
 
     @app.middleware("http")
@@ -72,9 +60,9 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
 
     app.include_router(labeling_routes.router, prefix="/api/v1")
     app.dependency_overrides[get_dataset_store] = lambda: store
-    app.dependency_overrides[get_background_jobs] = lambda: jobs
-    with TestClient(app) as client:
-        yield {"client": client, "store": store, "jobs": jobs, "records": recorder.records, "tmp": tmp_path}
+    with TestClient(app) as client, local_orchestrator(client, monkeypatch, store) as harness:
+        app.dependency_overrides[get_data_jobs] = lambda: harness.jobs
+        yield {"client": client, "store": store, "harness": harness, "tmp": tmp_path}
     asyncio.run(reset_labeling_store())
 
 
@@ -110,11 +98,9 @@ def _create(env: dict[str, Any], dataset: dict[str, Any], **extra: Any) -> Any:
 
 
 def _wait(env: dict[str, Any], job_id: str) -> dict[str, Any]:
-    deadline = time.monotonic() + 60
-    while job_id in env["jobs"].running() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    time.sleep(0.1)
-    return env["records"][job_id]
+    """The job's record once its run ended (labeling jobs run on the orchestrator, ISS-0200)."""
+    harness: Harness = env["harness"]
+    return harness.wait(job_id)
 
 
 def _label(
@@ -325,7 +311,7 @@ def test_a_suggestion_model_scores_items_and_orders_the_queue_by_uncertainty(env
     created = _create(env, dataset, queue_order="uncertainty", suggestion_model=str(model), classes=["red", "blue"])
     assert created.status_code == 201, created.text
     tid = created.json()["id"]
-    jobs = [j for j, r in env["records"].items() if r["job_type"] == "labeling_suggestions"]
+    jobs = env["harness"].job_ids("labeling_suggestions")
     record = _wait(env, jobs[0])
     assert record["status"] == "completed" and record["metrics"]["items"] == 6
     queue = env["client"].get(f"{URL}/{tid}/queue", params={"limit": 6}).json()["items"]

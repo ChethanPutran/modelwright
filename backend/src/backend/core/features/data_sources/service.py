@@ -2,25 +2,29 @@
 Hugging Face Hub search, details and import.
 
 Hub calls go through an HTTP client made by ``http_factory`` (``PoliteHttpClient`` by default: public addresses
-only, timeouts, rate limit). Imports run as background jobs and are recorded in ``dataset_imports``. An import of a
-gated or private dataset names a project secret holding a Hugging Face token (``token_secret``); the token is read
-from the secret store when the import starts (the read is logged) and sent only by that import's client.
+only, timeouts, rate limit). An import runs as a one-step orchestrator run (job type ``dataset_import``, ISS-0200:
+the Jobs screen stops it, it runs on shared-memory workers, a restart fails it) and is recorded in
+``dataset_imports``. An import of a gated or private dataset names a project secret holding a Hugging Face token
+(``token_secret``): the request checks that the secret can be read, and the job reads it again where it runs (both
+reads are logged); the token is sent only by that import's client and never stored in the job.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Protocol
 
 from backend.core.engines.datasets import explorer
+from backend.core.engines.datasets.data_job_configs import HubImportConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
 from backend.core.features.data_sources import connections, hub, importer, providers
 from backend.core.features.data_sources.models import DataSourceError, DataSourceNotFoundError
 from backend.core.features.data_sources.store import DataSourceStore, aware
-from backend.core.platform.background_jobs import BackgroundJobs, Progress, new_job_id
+from backend.core.platform.job_progress import JobProgress, JobStarter
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +64,7 @@ class DataSourceService:
         self,
         store: DataSourceStore,
         datasets: DatasetStore,
-        jobs: BackgroundJobs,
+        jobs: JobStarter,
         http_factory: HttpFactory = polite_http,
         secrets: SecretReader = read_secret,
     ) -> None:
@@ -160,25 +164,47 @@ class DataSourceService:
                 token = await self.secrets(project_id, str(body["token_secret"]), f"Hub import of {ref}")
             except PermissionError as exc:
                 raise DataSourceError(f"The Hugging Face token cannot be read: {exc}") from exc
-        job_id = new_job_id()
+        job_id = str(uuid.uuid4())
         row = await self.store.start_import(project_id, provider_id, ref, config, splits, job_id)
+        job_config = HubImportConfig(
+            project_id=project_id,
+            provider_id=provider_id,
+            ref=ref,
+            config=config,
+            splits=splits,
+            name=name,
+            token_secret=str(body["token_secret"]) if token is not None else None,
+            import_id=row.id,
+        )
+        try:
+            started = await self.jobs.start_data_job(job_config, f"Import {ref}", project_id, user_id, job_id)
+        except Exception:
+            await self.store.finish_import(row.id, "failed", None, None)
+            raise
+        return {"job_id": job_id, "execution_id": started.get("execution_id")}
 
-        async def work(progress: Progress) -> dict[str, Any]:
-            async with self.http_factory(token) as http:
-                meta = await importer.import_dataset(
-                    http, self.datasets, ref, config, splits, name, project_id, progress
-                )
-            return {
-                "summary": f"Imported {ref} as {meta['name']} {meta.get('version')}",
-                "dataset_id": meta["id"],
-                "dataset_version": meta.get("version") or "",
-            }
 
-        async def on_end(status: str, result: dict[str, Any] | None, error: str | None) -> None:
-            result = result or {}
-            await self.store.finish_import(
-                row.id, status, result.get("dataset_id"), result.get("dataset_version") or None
-            )
-
-        await self.jobs.start("dataset_import", f"Import {ref}", project_id, user_id, work, on_end, job_id=job_id)
-        return {"job_id": job_id, "execution_id": None}
+async def run_import(
+    config: HubImportConfig,
+    progress: JobProgress,
+    datasets: DatasetStore,
+    http_factory: HttpFactory = polite_http,
+    secrets: SecretReader = read_secret,
+) -> dict[str, Any]:
+    """The work of a ``dataset_import`` job: read the token (if any), download and store the dataset; returns the
+    new dataset's id and version with a summary."""
+    token: str | None = None
+    if config.token_secret:
+        try:
+            token = await secrets(config.project_id, config.token_secret, f"Hub import of {config.ref}")
+        except PermissionError as exc:
+            raise DataSourceError(f"The Hugging Face token cannot be read: {exc}") from exc
+    async with http_factory(token) as http:
+        meta = await importer.import_dataset(
+            http, datasets, config.ref, config.config, config.splits, config.name, config.project_id, progress
+        )
+    return {
+        "summary": f"Imported {config.ref} as {meta['name']} {meta.get('version')}",
+        "dataset_id": meta["id"],
+        "dataset_version": meta.get("version") or "",
+    }

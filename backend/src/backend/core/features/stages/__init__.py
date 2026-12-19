@@ -14,6 +14,11 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
     """Create one handler instance per pipeline node type."""
     from backend.core.features.stages.batch_inference import BatchInferenceHandler
     from backend.core.features.stages.data_collection import DataCollectionHandler
+    from backend.core.features.stages.data_jobs import (
+        DatasetImportHandler,
+        LabelingSuggestionsHandler,
+        LabelingVersionHandler,
+    )
     from backend.core.features.stages.data_pipeline import DataPipelineHandler
     from backend.core.features.stages.deployment import DeploymentHandler
     from backend.core.features.stages.evaluation import EvaluationHandler
@@ -38,4 +43,8 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         NodeType.BATCH_INFERENCE.value: BatchInferenceHandler(),
         NodeType.MODEL_GRAPH.value: ModelGraphHandler(),
         NodeType.DATA_PIPELINE.value: DataPipelineHandler(),
+        # Internal data jobs (ISS-0200): started from the data screens, not in the builder's catalog.
+        NodeType.DATASET_IMPORT.value: DatasetImportHandler(),
+        NodeType.LABELING_SUGGESTIONS.value: LabelingSuggestionsHandler(),
+        NodeType.LABELING_DATASET_VERSION.value: LabelingVersionHandler(),
     }
