@@ -73,7 +73,7 @@ def _train_step(status: str, out_dir: Path, *, error: str | None = None) -> dict
     return {
         "node_id": "train",
         "name": "Train",
-        "type": "training",
+        "type": "model_training",
         "status": status,
         "started_at": "2026-12-18T10:00:00+00:00",
         "ended_at": "2026-12-18T10:03:20+00:00",
@@ -179,7 +179,7 @@ def test_run_detail_has_number_previous_run_seed_and_epochs(client: TestClient) 
     assert detail["previous_execution_id"] == RUN_A and detail["previous_number"] == 1
     assert detail["origin"]["kind"] == "pipeline" and detail["started_by"] is None and detail["machine"] is None
     step = detail["steps"][0]
-    assert step["type"] == "training" and step["epoch"] == 3 and step["epochs_total"] == 3
+    assert step["type"] == "model_training" and step["epoch"] == 3 and step["epochs_total"] == 3
     assert _get(client, RUN_A).json()["previous_execution_id"] is None
 
 

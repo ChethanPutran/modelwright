@@ -51,7 +51,7 @@ def _step(out_dir: Path) -> dict[str, Any]:
     return {
         "node_id": "train",
         "name": "Train",
-        "type": "training",
+        "type": "model_training",
         "status": "failed",
         "outputs": {"model_path": str(out_dir)},
         "settings": {},

@@ -135,6 +135,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_resource_blocking.py`
 - `backend/tests/pipeline_engine/test_resource_estimate.py`
 - `backend/tests/pipeline_engine/test_run_controls.py`
+- `backend/tests/pipeline_engine/test_run_insights_step_types.py`
 - `backend/tests/pipeline_engine/test_run_list_fields.py`
 - `backend/tests/pipeline_engine/test_run_logs.py`
 - `backend/tests/pipeline_engine/test_run_store.py`
