@@ -417,6 +417,25 @@ def test_api_round_trip(client: TestClient) -> None:
     assert client.get("/api/v1/model-graphs").json() == []
 
 
+def test_stale_base_revision_is_a_conflict_not_a_silent_overwrite(client: TestClient) -> None:
+    """ISS-0240: two editors load the same revision; the second save is refused (409), an unversioned save still works."""
+    package = _template("mlp_regressor")
+    created = client.post("/api/v1/model-graphs", json={"package": package}).json()
+    graph_id, base = created["id"], created["revision"]
+    first = copy.deepcopy(package)
+    first["name"] = "first_editor"
+    saved = client.put(f"/api/v1/model-graphs/{graph_id}", json={"package": first, "base_revision": base})
+    assert saved.status_code == 200
+    second = copy.deepcopy(package)
+    second["name"] = "second_editor"
+    stale = client.put(f"/api/v1/model-graphs/{graph_id}", json={"package": second, "base_revision": base})
+    assert stale.status_code == 409 and "saved by someone else" in stale.json()["detail"]
+    assert client.get(f"/api/v1/model-graphs/{graph_id}").json()["name"] == "first_editor"
+    current = saved.json()["revision"]
+    assert client.put(f"/api/v1/model-graphs/{graph_id}", json={"package": second, "base_revision": current}).status_code == 200
+    assert client.put(f"/api/v1/model-graphs/{graph_id}", json={"package": first}).status_code == 200
+
+
 def test_api_rejects_malformed_documents(client: TestClient) -> None:
     package = _template("mlp_regressor")
     _node(package, "fc1")["id"] = "Bad-Id"

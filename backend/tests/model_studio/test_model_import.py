@@ -134,3 +134,29 @@ def test_disabled_sources_and_unknown_analyses_are_refused(
         asyncio.run(svc.analyse("p1", {"source": "python_file", "file_id": "f1", "trust_remote_code": True}, "u1"))
     with pytest.raises(AnalysisNotFoundError):
         asyncio.run(svc.start_import("p1", {"analysis_id": "ia_missing"}, {"id": "u1"}))
+
+
+def test_a_model_that_cannot_run_on_meta_tensors_is_an_import_error_not_a_crash() -> None:
+    """ISS-0241: a forward that calls ``.item()`` (tiny-random GPT-2 with a pad token) raised a bare RuntimeError (HTTP 500)."""
+    from torch import nn
+
+    from backend.core.engines.model_import.analyse import analyse
+    from backend.core.engines.model_import.builders import BuiltModel
+    from backend.core.engines.model_import.errors import ModelImportError
+
+    class NeedsValues(nn.Module):
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return x * x.sum().item()
+
+    built = BuiltModel(
+        module=NeedsValues(),
+        inputs={"x": torch.empty(2, 4, device="meta")},
+        dims=None,  # type: ignore[arg-type]  # never reached: tracing fails first
+        model_class="NeedsValues",
+        note="",
+        weights_url=None,
+        weights_format="safetensors",
+        name="demo/needs-values",
+    )
+    with pytest.raises(ModelImportError, match="cannot be traced without its weights"):
+        analyse(built)

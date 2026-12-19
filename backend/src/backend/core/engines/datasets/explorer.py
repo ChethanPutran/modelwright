@@ -123,13 +123,29 @@ def _images(meta: dict[str, Any]) -> list[tuple[Path, str | None]]:
     return out
 
 
+def _parquet_rows(path: Path) -> int | None:
+    """Rows of the Parquet files under ``path``, read from their footers (a Hub import writes Parquet); None if none."""
+    files = [f for f in _files(path) if f.suffix.lower() == ".parquet"]
+    if not files:
+        return None
+    import pyarrow.parquet as pq  # a dependency of ``datasets``; only needed for Parquet
+
+    try:
+        return sum(pq.ParquetFile(f).metadata.num_rows for f in files)
+    except (OSError, ValueError) as exc:  # pyarrow.ArrowInvalid is a ValueError
+        logger.warning("Could not read the Parquet footer under %s: %s", path, exc)
+        return None
+
+
 def item_count(meta: dict[str, Any]) -> int | None:
     path = Path(meta["path"])
     if meta.get("kind") == "image_folder":
         return len(_images(meta))
     if meta.get("kind") in ("text", "table", "time_series"):
         records = _records(path)
-        return len(records) if records else None  # parquet and JSON files are not counted (no record lines)
+        if records:
+            return len(records)
+        return _parquet_rows(path)  # JSON files are not counted (no record lines) (ISS-0243)
     return None
 
 

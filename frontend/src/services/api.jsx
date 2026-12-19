@@ -737,10 +737,11 @@ class APIService {
     return this.request(`/model-graphs/${encodeURIComponent(graphId)}`);
   }
 
-  saveModelGraph(graphId, pkg) {
+  /** `baseRevision`: the revision the package was edited from; the server answers 409 when it moved on (ISS-0240). */
+  saveModelGraph(graphId, pkg, baseRevision = null) {
     return this.request(`/model-graphs/${encodeURIComponent(graphId)}`, {
       method: 'PUT',
-      data: { package: pkg },
+      data: baseRevision ? { package: pkg, base_revision: baseRevision } : { package: pkg },
     });
   }
 

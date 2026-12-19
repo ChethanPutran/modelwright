@@ -77,7 +77,10 @@ def _opaque_note(graph: BuiltGraph) -> str:
 
 def analyse(built: BuiltModel, target_classes: int | None = None) -> dict[str, Any]:
     """Record ``built`` on the meta device and describe how it imports; runs in a worker thread."""
-    trace = record(built.module, built.inputs)
+    try:
+        trace = record(built.module, built.inputs)
+    except (RuntimeError, TypeError, ValueError) as exc:  # the model's own forward cannot run on meta tensors (ISS-0241)
+        raise ModelImportError(f"{built.name} cannot be traced without its weights: {exc}") from exc
     try:
         graph = build(trace, built.dims, built.name)
     except ValueError as exc:

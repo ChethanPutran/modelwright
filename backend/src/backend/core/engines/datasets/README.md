@@ -69,6 +69,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_parquet_item_count.py`
 - `backend/tests/security/test_projects.py`
 
 <!-- module-facts:end -->

@@ -168,6 +168,8 @@ function Studio({ graphId }) {
   const FullView = VIEWS.find((v) => v.key === fullView)?.View;
   const [menu, setMenu] = useState(null);
   const [revisions, setRevisions] = useState(null);
+  // The revision the working copy was loaded or last saved at, sent with a save so a newer save by someone else is a 409.
+  const baseRevisionRef = useRef(null);
   const theme = useTheme();
   // Collaborating (the Comments or History tab): the live room's presence is drawn on the canvas and in the toolbar.
   const collaborating = mode === 'graph' && (panel === 'comments' || panel === 'history');
@@ -230,6 +232,7 @@ function Studio({ graphId }) {
       .then((g) => {
         if (!alive) return;
         setRevisions(g.revision_count ?? null);
+        if (!current || !baseRevisionRef.current) baseRevisionRef.current = g.revision ?? null;
         if (current) return;
         load({ graphId: g.id, pkg: g.package, dirty: false });
         setTimeout(showGraph, 50);
@@ -681,8 +684,9 @@ function Studio({ graphId }) {
     setSaving(true);
     try {
       const result = doc.graphId
-        ? await apiService.saveModelGraph(doc.graphId, doc.pkg)
+        ? await apiService.saveModelGraph(doc.graphId, doc.pkg, baseRevisionRef.current)
         : await apiService.createModelGraph(doc.pkg);
+      baseRevisionRef.current = result.revision ?? null;
       setMeta({ graphId: result.id, dirty: false });
       setRevisions(result.revision_count ?? null);
       navigate(`/studio/models/${result.id}`, { replace: true });
@@ -692,7 +696,13 @@ function Studio({ graphId }) {
       });
       return result;
     } catch (err) {
-      setToast({ severity: 'error', text: `Save failed: ${formatSchemaError(err)}` });
+      const stale = err?.httpStatus === 409;
+      setToast({
+        severity: 'error',
+        text: stale
+          ? 'Someone else saved a newer revision of this graph. Reopen it from Open to get their changes before saving again.'
+          : `Save failed: ${formatSchemaError(err)}`,
+      });
       return null;
     } finally {
       setSaving(false);
@@ -1076,6 +1086,7 @@ function Studio({ graphId }) {
               .getModelGraph(id)
               .then((g) => {
                 loadPackage(g.id, g.package);
+                baseRevisionRef.current = g.revision ?? null;
                 setRevisions(g.revision_count ?? null);
               })
               .catch((err) => setToast({ severity: 'error', text: errorText(err) }))

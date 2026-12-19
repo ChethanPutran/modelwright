@@ -39,7 +39,7 @@ from backend.core.engines.model_studio.custom_components import (
 from backend.core.engines.model_studio.custom_sandbox import CustomCodeSandboxError
 from backend.core.engines.model_studio.inspector import InspectionError, InspectionNotFoundError
 from backend.core.engines.model_studio.mgir import ModelPackage
-from backend.core.engines.model_studio.store import GraphNotFoundError
+from backend.core.engines.model_studio.store import GraphConflictError, GraphNotFoundError
 from backend.core.engines.model_studio.templates import TemplateChoice
 from backend.core.engines.model_studio.wizard import modality_tasks
 from backend.core.pipeline.engine.run_store import RunStore
@@ -89,6 +89,13 @@ graphs_router = APIRouter(prefix="/model-graphs", tags=["model-studio"], depende
 
 class PackageRequest(BaseModel):
     package: ModelPackage = Field(..., description="MGIR model package")
+
+
+class SaveGraphRequest(PackageRequest):
+    base_revision: str | None = Field(
+        default=None,
+        description="The revision (content hash) the caller edited; 409 when the graph has been saved since. Omitted = overwrite.",
+    )
 
 
 class ValidateRequest(PackageRequest):
@@ -289,14 +296,16 @@ async def get_graph(
 @graphs_router.put("/{graph_id}")
 async def save_graph(
     graph_id: str,
-    request: PackageRequest,
+    request: SaveGraphRequest,
     http_request: Request,
     controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
     try:
-        return await controller.save_graph(graph_id, request.package, _author(http_request))
+        return await controller.save_graph(graph_id, request.package, _author(http_request), request.base_revision)
     except GraphNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except GraphConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @graphs_router.delete("/{graph_id}", status_code=204)
