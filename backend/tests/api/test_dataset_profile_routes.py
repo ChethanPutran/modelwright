@@ -204,3 +204,22 @@ def test_the_columns_route_explains_a_dataset_without_columns_and_stays_in_the_p
 
     assert body["columns"] == [] and "table or time series" in body["message"]
     assert client.get(f"{BASE}/{text_id}/columns", headers={"X-Project-Id": "other"}).status_code == 404
+
+
+def test_the_rows_route_gives_the_first_rows_with_missing_values_as_null(client: TestClient) -> None:
+    dataset_id = _upload(client, "churn.csv", _churn_csv())
+
+    body = client.get(f"{BASE}/{dataset_id}/rows", params={"limit": 5}).json()
+
+    assert [c["name"] for c in body["columns"]] == ["tenure", "tickets", "plan", "churned"]
+    assert len(body["rows"]) == 5 and all(len(r) == 4 for r in body["rows"])
+    assert body["message"] is None
+
+
+def test_the_rows_route_explains_a_text_dataset_and_stays_in_the_project(client: TestClient) -> None:
+    text_id = _upload(client, "notes.txt", b"one\ntwo\n")
+
+    body = client.get(f"{BASE}/{text_id}/rows").json()
+
+    assert body["rows"] == [] and "table or time series" in body["message"]
+    assert client.get(f"{BASE}/{text_id}/rows", headers={"X-Project-Id": "other"}).status_code == 404

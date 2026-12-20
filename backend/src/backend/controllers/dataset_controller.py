@@ -104,6 +104,11 @@ class DatasetController:
         meta = await self._version(dataset_id, project_id, version)
         return await run_in_threadpool(profiler.column_samples, meta)
 
+    async def rows(self, dataset_id: str, project_id: str, version: str | None, limit: int) -> dict[str, Any]:
+        """The first rows of a table or time series version for the explorer's table view."""
+        meta = await self._version(dataset_id, project_id, version)
+        return await run_in_threadpool(profiler.table_rows, meta, limit)
+
     async def set_target(
         self, dataset_id: str, project_id: str, version: str | None, column: str | None, task: str
     ) -> dict[str, Any] | None:

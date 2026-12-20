@@ -475,3 +475,19 @@ class DatasetProfile(Contract):
     target_setting: TargetSetting | None = Field(None, description="the target column set on this version, if any")
     table: TableProfile | None = Field(None, description="tables and time series")
     text: TextProfile | None = Field(None, description="text data")
+
+
+class DatasetRowsColumn(Contract):
+    name: str
+    dtype: str
+
+
+class DatasetRows(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "columns": [{"name": "age", "dtype": "int64"}, {"name": "city", "dtype": "object"}],
+        "rows": [[34, "Pune"], [None, "Delhi"]],
+        "message": None,
+    }
+    columns: list[DatasetRowsColumn]
+    rows: list[list[Any]] = Field(description="one list per row, in column order; missing values are null")
+    message: str | None = Field(None, description="why there are no rows (not a table)")
