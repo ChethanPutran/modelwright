@@ -3,18 +3,21 @@
 // Settings at the bottom) and a 52 px toolbar with the screen title. The sections live in navigation/sections.js.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AppBar, Toolbar, Typography, Drawer, List, IconButton, Box, Link,
+  AppBar, Toolbar, Typography, Drawer, List, IconButton, Box, ButtonBase, Tooltip,
   useTheme, useMediaQuery,
 } from '@mui/material';
 import {
+  ArrowBack as AllProjectsIcon,
   Menu as MenuIcon,
+  MenuOpen as HideSidebarIcon,
+  ViewSidebarOutlined as ShowSidebarIcon,
 } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate, useLocation } from 'react-router-dom';
 import ProjectSwitcher from './ProjectSwitcher';
 import ProjectsHomeSidebar, { HOME_SIDEBAR_WIDTH } from './ProjectsHomeSidebar.jsx';
 import NotificationsButton from './notifications/NotificationsButton.jsx';
 import CommandPalette from './commandPalette/CommandPalette.jsx';
-import { openCommandPalette } from './commandPalette/openPalette.js';
+import SidebarFooter from './SidebarFooter.jsx';
 import { isProjectChosen } from '../services/project.js';
 import { SECTIONS, activeItemId, itemHref, pageTitle } from '../navigation/sections.js';
 import { PageChromeContext, SourceListRow, ToolbarSlotContext } from './ui';
@@ -22,23 +25,21 @@ import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 
 export const SIDEBAR_WIDTH = 232;
+const COLLAPSED_KEY = 'llmPlatform.sidebarCollapsed';
 // The toolbar is 52 px including its 1 px bottom border, as in the designs.
 export const TOOLBAR_HEIGHT = 52;
-
-// A plain 12 px link in the sidebar footer, as the Sidebar design draws it.
-function FooterLink({ onClick, sx, children }) {
-  return (
-    <Link component="button" underline="hover" onClick={onClick} sx={{ fontSize: 12, lineHeight: 'normal', textAlign: 'left', color: 'text.secondary', ...sx }}>
-      {children}
-    </Link>
-  );
-}
 
 // Colour of the workspace status dot, by tone.
 const TONE_DOT = { success: 'home.statusDot', warning: 'warning.main', error: 'error.main', neutral: 'text.disabled' };
 
 const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The desktop sidebar can be hidden; the choice is kept in this browser.
+  const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSED_KEY) === '1');
+  const setSidebarCollapsed = (value) => {
+    setCollapsed(value);
+    window.localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
+  };
   // The element pages render their toolbar actions into (<ToolbarActions>).
   const [toolbarSlot, setToolbarSlot] = useState(null);
   // A screen's own heading (<PageHeading>) and list pane (<ListPane>, its width), in place of the plain title.
@@ -69,7 +70,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   // The projects home has its own sidebar (projects, Platform rows); until a project is opened every route shows the
   // projects page (ISS-0057), so it has that sidebar too.
   const home = !chosen || location.pathname === '/projects';
-  const sidebarWidth = home ? HOME_SIDEBAR_WIDTH : SIDEBAR_WIDTH;
+  const sidebarWidth = collapsed ? 0 : home ? HOME_SIDEBAR_WIDTH : SIDEBAR_WIDTH;
   // As in the designs, the list pane's width (250 px) excludes its 1 px right border.
   const paneWidth = listWidth ? listWidth + 1 : 0;
   const contentLeft = sidebarWidth + paneWidth;
@@ -92,6 +93,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
     navigate(itemHref(item));
     if (isMobile) setMobileOpen(false);
   };
+  const goTo = (path) => () => open({ path });
 
   // The top 26 px of the designs' sidebar hold the macOS window buttons; the space is kept so rows line up.
   const sidebar = home ? (
@@ -99,9 +101,25 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       status={summary?.executor}
       dotColor={TONE_DOT[summary?.executor?.tone] || 'text.disabled'}
       onNavigate={() => isMobile && setMobileOpen(false)}
+      onHide={() => setSidebarCollapsed(true)}
     />
   ) : (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', px: 1.25, pt: '40px', pb: '12px', boxSizing: 'border-box' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', mb: '8px' }}>
+        <ButtonBase
+          onClick={goTo('/projects')}
+          aria-label="All projects"
+          sx={{ flex: 1, justifyContent: 'flex-start', gap: '6px', height: 28, px: '8px', borderRadius: '6px', fontFamily: 'inherit', fontSize: 12, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover' } }}
+        >
+          <AllProjectsIcon sx={{ fontSize: 16 }} />
+          All projects
+        </ButtonBase>
+        <Tooltip title="Hide sidebar">
+          <IconButton size="small" aria-label="Hide sidebar" onClick={() => setSidebarCollapsed(true)} sx={{ color: 'text.secondary', display: { xs: 'none', sm: 'inline-flex' } }}>
+            <HideSidebarIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Box>
       <ProjectSwitcher onNavigate={() => isMobile && setMobileOpen(false)} />
       {SECTIONS.map((section) => (
           <List
@@ -132,20 +150,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           </List>
       ))}
       <Box sx={{ flexGrow: 1 }} />
-      <Box
-        component="nav"
-        aria-label="Workspace"
-        sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', p: '10px' }}
-      >
-        {summary?.status && (
-          <FooterLink onClick={() => navigate('/compute')} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, bgcolor: TONE_DOT[summary.status.tone] || 'text.disabled' }} />
-            {summary.status.label}
-          </FooterLink>
-        )}
-        <FooterLink onClick={openCommandPalette}>Search ⌘K</FooterLink>
-        <FooterLink onClick={() => navigate('/settings')}>Settings…</FooterLink>
-      </Box>
+      <SidebarFooter status={summary?.status} dotColor={TONE_DOT[summary?.status?.tone] || 'text.disabled'} onNavigate={() => isMobile && setMobileOpen(false)} />
     </Box>
   );
 
@@ -173,6 +178,13 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           >
             <MenuIcon />
           </IconButton>
+          {collapsed && (
+            <Tooltip title="Show sidebar">
+              <IconButton aria-label="Show sidebar" onClick={() => setSidebarCollapsed(false)} sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: 'text.secondary' }}>
+                <ShowSidebarIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
           {heading?.backTo && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, lineHeight: 'normal' }}>
               <Box component={RouterLink} to={heading.backTo} sx={{ fontSize: 12, color: 'primary.dark', textDecoration: 'none' }}>{heading.backLabel}</Box>
@@ -214,7 +226,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
         <Drawer
           variant="permanent"
           open
-          sx={{ display: { xs: 'none', sm: 'block' }, '& .MuiDrawer-paper': drawerPaper }}
+          sx={{ display: { xs: 'none', sm: collapsed ? 'none' : 'block' }, '& .MuiDrawer-paper': drawerPaper }}
         >
           {sidebar}
         </Drawer>

@@ -43,6 +43,7 @@ Audit log (d17 §13): which API writes are audited (``events``) and the append-o
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
 - `backend/tests/api/test_machine_registration.py`
+- `backend/tests/api/test_profile.py`
 - `backend/tests/api/test_runtime_settings.py`
 - `backend/tests/api/test_sdk_info.py`
 - `backend/tests/api/test_secret_rotation_policy.py`

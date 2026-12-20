@@ -2,9 +2,11 @@
 // workspace-wide Platform rows and the executor line (GET /workspace/sidebar). Every other screen has the project
 // sidebar of Navigation.
 import { useCallback, useEffect } from 'react';
-import { Box, ButtonBase, List, Typography } from '@mui/material';
+import { Box, ButtonBase, IconButton, List, Tooltip, Typography } from '@mui/material';
+import { MenuOpen as HideSidebarIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { DesignIcon, SourceListRow } from './ui';
+import SidebarFooter from './SidebarFooter.jsx';
 import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 import { getProjectId, isDefaultProject, onProjectsChanged, openProject, orderProjects, projectLabel } from '../services/project.js';
@@ -24,7 +26,7 @@ function SectionLabel({ children, pt }) {
   );
 }
 
-export default function ProjectsHomeSidebar({ status, dotColor, onNavigate }) {
+export default function ProjectsHomeSidebar({ status, dotColor, onNavigate, onHide }) {
   const navigate = useNavigate();
   const loadProjects = useCallback(() => apiService.listProjects(), []);
   const { data, reload } = useApiData(loadProjects);
@@ -36,7 +38,15 @@ export default function ProjectsHomeSidebar({ status, dotColor, onNavigate }) {
     // The design's window is 2 px taller than the screen (its border lies outside min-height), hence 12 px at the bottom.
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', height: '100%', p: '14px 10px 12px', boxSizing: 'border-box' }}>
       {/* The macOS window buttons' row of the design. */}
-      <Box sx={{ height: 30, flexShrink: 0 }} />
+      <Box sx={{ height: 30, flexShrink: 0, display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+        {onHide && (
+          <Tooltip title="Hide sidebar">
+            <IconButton size="small" aria-label="Hide sidebar" onClick={onHide} sx={{ color: 'text.secondary', display: { xs: 'none', sm: 'inline-flex' } }}>
+              <HideSidebarIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
       <ButtonBase
         onClick={go(() => navigate('/projects?new=1'))}
         sx={{
@@ -75,12 +85,9 @@ export default function ProjectsHomeSidebar({ status, dotColor, onNavigate }) {
           />
         ))}
       </List>
-      {status && (
-        <Box sx={{ mt: 'auto', display: 'flex', alignItems: 'center', gap: '8px', p: '10px', fontSize: 12, lineHeight: 'normal', color: 'text.secondary' }}>
-          <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, bgcolor: dotColor }} />
-          {status.label}
-        </Box>
-      )}
+      <Box sx={{ mt: 'auto' }}>
+        <SidebarFooter status={status} dotColor={dotColor} onNavigate={onNavigate} />
+      </Box>
     </Box>
   );
 }

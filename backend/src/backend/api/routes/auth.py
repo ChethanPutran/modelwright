@@ -47,6 +47,11 @@ class CreateUserRequest(BaseModel):
     email: str | None = Field(None, max_length=255)
 
 
+class UpdateProfileRequest(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=255)
+    email: str | None = Field(None, max_length=255, description="Empty clears it")
+
+
 class UpdateUserRequest(BaseModel):
     role: Role | None = None
     disabled: bool | None = None
@@ -78,6 +83,44 @@ async def sign_in_config() -> dict[str, Any]:
 @router.get("/me")
 async def me(principal: Principal = Depends(auth.current_principal)) -> dict[str, Any]:
     return {**principal.to_dict(), "auth_enabled": auth.auth_enabled()}
+
+
+@router.patch("/me")
+async def update_me(
+    body: UpdateProfileRequest, request: Request, principal: Principal = Depends(auth.current_principal)
+) -> dict[str, Any]:
+    """Edit your own display name and email. Not for single sign-on users (the provider owns them) nor for the
+    bootstrap admin or the no-sign-in user, who have no profile of their own."""
+    if principal.via == "oidc":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Your profile is managed by your sign-in provider"
+        )
+    if not principal.user_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Sign in as a user to edit a profile")
+    if body.name is None and body.email is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Send a name and/or an email")
+    store = get_identity_store()
+    before = await store.user(principal.user_id)
+    try:
+        user = await store.update_profile(principal.user_id, body.name, body.email)
+    except IdentityNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except IdentityError as exc:
+        raise _bad_request(exc) from exc
+    if before is not None:
+        changes = {k: (before[k], user[k]) for k in ("name", "email") if before[k] != user[k]}
+        annotate(
+            request,
+            action="resource_updated",
+            resource_id=user["id"],
+            resource_label=user["name"],
+            summary=f"{user['name']} edited their profile ({', '.join(changes) or 'no change'})",
+            changes={
+                k: (str(a) if a is not None else None, str(b) if b is not None else None)
+                for k, (a, b) in changes.items()
+            },
+        )
+    return {**principal.to_dict(), "name": user["name"], "email": user["email"], "auth_enabled": auth.auth_enabled()}
 
 
 @router.get("/capabilities", response_model=Capabilities)

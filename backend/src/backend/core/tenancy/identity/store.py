@@ -356,6 +356,21 @@ class IdentityStore:
                 user.disabled = disabled
         return user_dict(user)
 
+    async def update_profile(self, user_id: str, name: str | None = None, email: str | None = None) -> dict[str, Any]:
+        """A person's own display name and email (the sign-in identity, ``subject``, never changes)."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            user = await session.get(User, user_id)
+            if user is None:
+                raise IdentityNotFoundError(f"No user {user_id}")
+            if name is not None:
+                if not name.strip():
+                    raise IdentityError("A name cannot be empty")
+                user.name = name.strip()
+            if email is not None:
+                user.email = email.strip() or None
+        return user_dict(user)
+
     async def delete_user(self, user_id: str) -> dict[str, Any]:
         """Remove a user with their project memberships and tokens; returns the removed user. Refused for the
         bootstrap admin and for the last enabled admin. Audit events and run records keep the user's id and name."""

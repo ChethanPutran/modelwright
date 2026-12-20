@@ -20,3 +20,20 @@ export const setToken = (token) => {
 };
 
 export const signalAuthRequired = () => window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+
+/**
+ * Forget this browser's token and leave: single sign-on users also end their session at the provider (`config` is
+ * GET /auth/config, `me` GET /auth/me); everyone else lands on the start page, which asks for a token again.
+ */
+export function signOutUser(me, config) {
+  setToken('');
+  const endSession = config?.oidc?.end_session_endpoint;
+  if (me?.via === 'oidc' && endSession) {
+    const url = new URL(endSession);
+    url.searchParams.set('client_id', config.oidc.client_id);
+    url.searchParams.set('post_logout_redirect_uri', window.location.origin);
+    window.location.assign(url.toString());
+  } else {
+    window.location.assign('/');
+  }
+}
