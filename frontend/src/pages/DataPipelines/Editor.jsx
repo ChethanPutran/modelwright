@@ -143,6 +143,8 @@ export default function DataPipelineEditor() {
     while (nodes.some((x) => x.id === `${stepId}-${n}`)) n += 1;
     const id = `${stepId}-${n}`;
     const defaults = Object.fromEntries((step.fields || []).filter((f) => f.default !== undefined).map((f) => [f.key, f.default]));
+    // A table source writes a table: Write dataset defaults to CSV there (its own default, an image folder, fits images).
+    if (stepId === 'write_dataset' && nodes.some((x) => x.step === 'table_file') && !nodes.some((x) => x.step === 'image_folder')) defaults.format = 'csv';
     const slot = { x: 40 + 190 * (nodes.length % 4), y: 40 + 130 * Math.floor(nodes.length / 4) };
     const added = { id, step: stepId, title: step.name, summary: null, settings: defaults, position: position || slot };
     edit((d) => ({ nodes: [...d.nodes, added] }));
@@ -167,6 +169,11 @@ export default function DataPipelineEditor() {
     setBusy(true);
     setNotice(null);
     try {
+      // The server runs the saved pipeline, so unsaved edits are saved first.
+      if (dirty) {
+        setPipeline(await api.saveDataPipeline(pipeline));
+        setDirty(false);
+      }
       const result = await api.runPreview(id, node.id, SAMPLE_ROWS);
       setPreview(result);
     } catch (e) {
@@ -184,9 +191,23 @@ export default function DataPipelineEditor() {
     else setNotice(outcome);
   };
   const save = () => act(() => api.saveDataPipeline(pipeline), (saved) => { setPipeline(saved); setDirty(false); setNotice({ severity: 'success', text: 'Saved.' }); });
-  const build = () => act(() => api.buildDataset(id), (job) => setNotice({ severity: 'success', text: `Build started (job ${job.job_id}). Follow it in Active Jobs.` }));
+  const build = () => act(async () => {
+    if (dirty) {
+      setPipeline(await api.saveDataPipeline(pipeline));
+      setDirty(false);
+    }
+    return api.buildDataset(id);
+  }, (job) => setNotice({ severity: 'success', text: `Build started (job ${job.job_id}). Follow it in Active Jobs.` }));
 
   const optionsFor = (field) => (!field.options && field.key === 'dataset_id' ? datasets.map((d) => ({ value: d.id, label: [d.name, d.kind_short_label || d.kind, d.version].filter(Boolean).join(' · ') })) : null);
+  // A source that reads an uploaded dataset shows the dataset's name, not its id.
+  const namedDocument = !pipeline ? null : {
+    ...pipeline.document,
+    nodes: pipeline.document.nodes.map((n) => {
+      const picked = datasets.find((d) => d.id === n.settings?.dataset_id && !n.settings?.path);
+      return picked ? { ...n, summary: [picked.name, picked.version].filter(Boolean).join(' · ') } : n;
+    }),
+  };
   const diagnostics = (preview?.diagnostics || []).filter((d) => !d.node_id || d.node_id === node?.id);
   const previewNode = preview && nodes.find((n) => n.id === preview.node_id);
 
@@ -219,7 +240,7 @@ export default function DataPipelineEditor() {
           {view === 'graph' && (
             <Box sx={{ flexGrow: 1, display: 'flex', minHeight: 0 }}>
               <StepPalette specs={specs} onAdd={addStep} />
-              <DataGraph document={pipeline.document} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
+              <DataGraph document={namedDocument} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
                 onAddAt={addStep} onMove={moveNode} onConnect={connect} onRemove={remove} />
             </Box>
           )}
@@ -233,7 +254,7 @@ export default function DataPipelineEditor() {
               <CodeBlock code={yaml ? yaml.text : 'Loading…'} sx={{ minHeight: 200 }} />
             </Box>
           )}
-          {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} />}
+          {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} problems={(preview.diagnostics || []).map((d) => ({ ...d, title: nodes.find((x) => x.id === d.node_id)?.title || d.node_id }))} />}
           <StepInspector node={node} spec={spec} stats={stats[node?.id]} diagnostics={diagnostics} onChange={changeNode} optionsFor={optionsFor} renderField={renderField}
             framework={framework} frameworks={frameworks} onRemove={node ? () => remove([node.id], []) : null} />
         </>
