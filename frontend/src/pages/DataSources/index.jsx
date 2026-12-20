@@ -46,7 +46,8 @@ export default function DataSources() {
   const providerId = provider?.id;
   const filters = useApiData(() => providerId && getFilters(providerId, { q, type }), `${providerId}|${q}|${type}`);
   const [chosen, setChosen] = useState({ for: null, ids: [] });
-  const activeFilters = chosen.for === filters.data ? chosen.ids : (filters.data || []).filter((f) => f.suggested).map((f) => f.id);
+  // No chip is applied until it is picked: the hub ANDs filters, so applying every suggested chip found nothing.
+  const activeFilters = chosen.for === filters.data ? chosen.ids : [];
   const toggleFilter = (id) => setChosen({
     for: filters.data, ids: activeFilters.includes(id) ? activeFilters.filter((x) => x !== id) : [...activeFilters, id],
   });
@@ -118,8 +119,8 @@ export default function DataSources() {
         {(filters.data || []).map((f) => {
           const on = activeFilters.includes(f.id);
           return (
-            <Box key={f.id} component="button" type="button" title={f.group} onClick={() => toggleFilter(f.id)}
-                 sx={{ font: 'inherit', p: '3px 10px', borderRadius: '12px', fontSize: 12, lineHeight: 'normal', cursor: 'pointer', border: 1, borderColor: on ? 'primary.main' : 'line.control', bgcolor: on ? 'background.tint' : 'background.paper', color: on ? 'info.main' : 'text.primary' }}>
+            <Box key={f.id} component="button" type="button" title={f.suggested ? `${f.group} · suggested for the data in this project` : f.group} onClick={() => toggleFilter(f.id)}
+                 sx={{ font: 'inherit', p: '3px 10px', borderRadius: '12px', fontSize: 12, lineHeight: 'normal', cursor: 'pointer', border: 1, borderColor: on ? 'primary.main' : 'line.control', bgcolor: on ? 'background.tint' : 'background.paper', color: on ? 'info.main' : 'text.primary', fontWeight: f.suggested ? 600 : 400 }}>
               {f.label}
             </Box>
           );
