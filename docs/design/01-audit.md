@@ -61,7 +61,7 @@ A full API run of all 8 stages on the topic "volcanoes" completed in about 35 s.
 | Visualization and analysis | Partial | A `stats.json` file is written; nothing is shown in the UI |
 | Dataset versioning | Partial | Uploads of the same file name are versions of one dataset: version list, statistics, quality checks, samples and diffs per version (`core/engines/datasets/explorer.py`); no immutable version store (ISS-0095) |
 | Quality validation and leakage detection | Missing | Duplicate removal only (text preprocessing; corrupt and duplicate image removal in data pipelines) |
-| Node-based data pipeline editor | Partial | DataPipeline screen (`/data-pipelines`): a graph of image and table steps with sampled before/after previews, stats and diagnostics, and a build job that writes a dataset version with provenance (`core/features/data_pipelines/`, d11 §5.5). Few step types; no Hub source, joins or custom code (ISS-0155) |
+| Node-based data pipeline editor | Partial | DataPipeline screen (`/data-pipelines`): a graph of image and table steps with sampled before/after previews, stats and diagnostics, and a build job that writes a dataset version with provenance (`core/features/data_pipelines/`, d11 §5.5). Palette plus drag, connect and delete on the canvas; table steps run on the built-in engine or pandas (the pipeline's framework; ISS-0358); Spark is coming soon. Few step types; no Hub source, joins or custom code (ISS-0155) |
 
 ## Module B: Model Studio (about 20%)
 

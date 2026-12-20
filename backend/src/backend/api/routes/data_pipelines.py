@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 
 from backend.api.schemas.common import JobAccepted
 from backend.api.schemas.data_pipelines import (
+    DataFramework,
     DataPipeline,
     DataPipelineSummary,
     DataPipelineWrite,
@@ -24,6 +25,7 @@ from backend.api.schemas.data_pipelines import (
 from backend.api.schemas.pipelines import PipelineCode
 from backend.controllers.data_pipeline_controller import DataPipelineController
 from backend.core.features.data_pipelines import (
+    FRAMEWORKS,
     DataPipelineService,
     DocumentError,
     PreviewNotFoundError,
@@ -61,6 +63,12 @@ def _document(body: DataPipelineWrite) -> dict[str, Any]:
 async def list_steps() -> list[DataStepSpec]:
     """Catalog of data steps (source, transform, split, output) with their form fields; unbuilt ones are disabled."""
     return [DataStepSpec.model_validate(step) for step in step_catalog()]
+
+
+@router.get("/frameworks", response_model=list[DataFramework])
+async def list_frameworks() -> list[DataFramework]:
+    """What a pipeline's table steps can run on (a pipeline's ``document.framework``); unbuilt ones are disabled."""
+    return [DataFramework.model_validate(item) for item in FRAMEWORKS]
 
 
 @router.get("", response_model=list[DataPipelineSummary])

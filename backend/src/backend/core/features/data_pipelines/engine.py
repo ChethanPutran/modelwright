@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from backend.core.features.data_pipelines import graph
+from backend.core.features.data_pipelines import frameworks, graph, pandas_bridge
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps import StepDef, StepResult
 
@@ -34,6 +34,17 @@ class GraphRun:
         return self.runs[node_id].result.rows
 
 
+def _execute(
+    step: StepDef, framework: str, node_id: str, settings: Any, rows: list[Row], ctx: RunContext
+) -> StepResult:
+    """Run one step on the document's framework: pandas when the step has a pandas version, else the row engine."""
+    if framework == "pandas" and step.run_pandas is not None and step.category != "source":
+        frame = step.run_pandas(node_id, settings, pandas_bridge.rows_to_frame(rows), ctx)
+        return StepResult(pandas_bridge.frame_to_rows(frame, rows))
+    assert step.run is not None  # check_document refuses disabled steps
+    return step.run(node_id, settings, rows, ctx)
+
+
 def run_graph(
     document: dict[str, Any],
     target: str,
@@ -45,6 +56,7 @@ def run_graph(
     by_id = graph.nodes_by_id(document)
     if target not in by_id:
         raise graph.DocumentError(f"No step {target!r} in this pipeline")
+    framework = frameworks.framework_of(document)
     full_order = graph.topological_order(document)
     upstream = graph.ancestors(document, target)
     run = GraphRun(order=[node_id for node_id in full_order if node_id in upstream])
@@ -62,7 +74,7 @@ def run_graph(
                 rows_in = graph.merge(step.category, [run.rows(source) for source in inputs])
             if step.run is None:  # check_document refuses disabled steps; kept for type narrowing
                 raise StepError(f"{step.name} cannot be used yet", node_id)
-            result = step.run(node_id, settings, rows_in or [], ctx)
+            result = _execute(step, framework, node_id, settings, rows_in or [], ctx)
         except StepError as exc:
             exc.node_id = exc.node_id or node_id
             run.error = exc

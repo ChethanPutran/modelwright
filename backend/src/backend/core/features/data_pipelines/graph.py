@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from backend.core.features.data_pipelines import frameworks
 from backend.core.features.data_pipelines.rows import Row, StepError
 from backend.core.features.data_pipelines.steps import STEPS, StepDef
 
@@ -70,6 +71,9 @@ def topological_order(document: dict[str, Any]) -> list[str]:
 
 def check_document(document: dict[str, Any]) -> None:
     """Ids unique, steps known and available, settings valid, edges between nodes, no cycle, one output at most."""
+    problem = frameworks.check_framework(document)
+    if problem:
+        raise DocumentError(problem, field="framework")
     nodes = document.get("nodes") or []
     ids = [str(node.get("id") or "") for node in nodes]
     if any(not node_id for node_id in ids):
@@ -203,5 +207,9 @@ def yaml_text(name: str, document: dict[str, Any]) -> str:
         if node.get("settings"):
             entry["settings"] = node["settings"]
         steps.append(entry)
-    text: str = yaml.safe_dump({"name": name, "kind": "data", "steps": steps}, sort_keys=False, allow_unicode=True)
+    text: str = yaml.safe_dump(
+        {"name": name, "kind": "data", "framework": frameworks.framework_of(document), "steps": steps},
+        sort_keys=False,
+        allow_unicode=True,
+    )
     return text
