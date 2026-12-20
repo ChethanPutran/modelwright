@@ -62,6 +62,7 @@ export const OTHER_PAGES = [
   { id: 'history', label: 'History', path: '/dashboard', tab: 'history', item: 'runs' },
   { id: 'jobs', label: 'Active Jobs', path: '/dashboard', tab: 'jobs', item: 'runs' },
   { id: 'logs', label: 'Logs', path: '/dashboard', tab: 'logs', item: 'runs' },
+  { id: 'pipelines', label: 'Pipelines', path: '/pipelines', item: 'runs' },
   { id: 'lineage', label: 'Lineage', path: '/lineage', item: 'models' },
   { id: 'federated', label: 'Federated', path: '/federated', item: 'recipes' },
   { id: 'bundles', label: 'Bundles', path: '/bundles', item: 'overview' },

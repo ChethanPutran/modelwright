@@ -168,6 +168,19 @@ class WorkspaceStore:
             )
         return {**current, "revision": row.revision, "name": row.name, "document": row.document}
 
+    async def list_revisions(self, project_id: str, definition_id: str, kind: str = TRAINING) -> list[dict[str, Any]]:
+        """The saved revisions of a pipeline, newest first: ``{revision, name, saved_at}``."""
+        await self.get_definition(project_id, definition_id, kind)
+        async with self._session() as session:
+            rows = (
+                await session.execute(
+                    select(PipelineRevisionRow)
+                    .where(PipelineRevisionRow.definition_id == definition_id)
+                    .order_by(PipelineRevisionRow.revision.desc())
+                )
+            ).scalars()
+            return [{"revision": r.revision, "name": r.name, "saved_at": r.saved_at} for r in rows]
+
     async def create_definition(
         self,
         project_id: str,

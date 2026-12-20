@@ -49,6 +49,7 @@ const DataSources = lazy(() => import('./pages/DataSources'));
 const Labeling = lazy(() => import('./pages/Labeling'));
 const Recipes = lazy(() => import('./pages/Recipes'));
 const Sweeps = lazy(() => import('./pages/Sweeps'));
+const Pipelines = lazy(() => import('./pages/Pipelines'));
 const Checkpoints = lazy(() => import('./pages/Runs/Checkpoints'));
 const FailedRun = lazy(() => import('./pages/Runs/FailedRun'));
 const Lineage = lazy(() => import('./pages/Runs/Lineage'));
@@ -133,6 +134,8 @@ function App() {
                 <Route path="/labeling/:taskId" element={<Labeling />} />
                 <Route path="/recipes" element={<Recipes />} />
                 <Route path="/recipes/:recipeId" element={<Recipes />} />
+                <Route path="/pipelines" element={<Pipelines />} />
+                <Route path="/pipelines/:pipelineId" element={<Pipelines />} />
                 <Route path="/sweeps" element={<Sweeps />} />
                 <Route path="/sweeps/:sweepId" element={<Sweeps />} />
                 <Route path="/runs/:executionId/checkpoints" element={<Checkpoints />} />

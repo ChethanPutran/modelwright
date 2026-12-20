@@ -19,6 +19,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 - `onboarding.py`: The getting-started checklist (d21 Onboarding): three steps, each done when the platform has what it asks for.
 - `overview.py`: The project Overview and its activity feed, computed from the project's runs, datasets and graphs.
 - `people.py`: How a person is shown next to what they did: id, name and avatar initials (ActorRef).
+- `pipeline_page.py`: What belongs to one saved pipeline (D22 §7.2): its revisions, the recipes its steps name, its runs, the sweeps of those recipes, the automations that start or watch it, and what its newest run produced. Pure functions over records the route already read, so the page is one answer and the logic is testable without a server.
 - `runs.py`: Views of stored run snapshots (the dicts ``list_executions_with_history`` returns) for the workspace screens.
 - `search.py`: Quick-open search of the command palette over one project's runs, saved pipelines, model graphs, datasets and members, plus the actions it can start. Matching is a case-insensitive substring test on what the row shows.
 - `sidebar.py`: The status lines of the sidebar: the compute the platform runs on, and how busy the step workers are.
@@ -26,7 +27,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Used by other packages (its public interface)
 
-`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
+`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
 
 ### Depends on
 
@@ -48,6 +49,7 @@ None.
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
+- `backend/tests/pipeline_engine/test_pipeline_page.py`
 - `backend/tests/pipeline_engine/test_pipeline_revisions.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`

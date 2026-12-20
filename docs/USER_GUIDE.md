@@ -44,6 +44,10 @@ step accepts (for example a model for Deploy, data for Preprocess), and nothing 
 pipeline the arrow is kept when you save. To remove an arrow in a saved pipeline, click it and press Delete; in an unsaved
 pipeline the arrow is the step's input, so clear that input in the step's settings.
 
+## Pipeline page
+
+Saved pipelines → **Details** (or the command palette, *Pipelines*) opens one page for a pipeline: its revisions, the recipes its steps name and the revision each pins, its runs with the revision and recipe each used, the sweeps of those recipes, the automations that start or watch it, and the files its newest run wrote with their status.
+
 ## Dataset statistics
 
 Open **Datasets**, pick a dataset and choose **Statistics**. What you see depends on the kind of data:
