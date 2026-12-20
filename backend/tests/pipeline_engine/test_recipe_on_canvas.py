@@ -104,8 +104,15 @@ async def test_the_canvas_run_resolves_the_recipe_drops_the_prebuilt_job_and_rec
     orchestrator = _Orchestrator()
     document = {
         "name": "p",
-        "nodes": [{"id": "train", "type": "training", "name": "Train", "job_id": "not-a-job",
-                   "config": {"recipe": record["id"], "num_epochs": 1}}],
+        "nodes": [
+            {
+                "id": "train",
+                "type": "training",
+                "name": "Train",
+                "job_id": "not-a-job",
+                "config": {"recipe": record["id"], "num_epochs": 1},
+            }
+        ],
         "edges": [],
     }
     await PipelineController(orchestrator).execute_pipeline_definition(  # type: ignore[arg-type]
