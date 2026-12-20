@@ -141,6 +141,34 @@ const DETAIL_SCREENS = [
 
 const detailScreen = (pathname) => DETAIL_SCREENS.find((d) => d.pattern.test(pathname));
 
+// The list a detail screen was opened from, for its "back" link in the toolbar (a screen's own <PageHeading back> wins).
+// Each entry: the address pattern (captures are ids, kept as in the URL) and the list's address and name.
+const BACK_LINKS = [
+  { pattern: /^\/models\/([^/]+)\/versions\/[^/]+\/(?:export|card)\/?$/, to: (m) => `/models/${m[1]}`, label: 'Model' },
+  { pattern: /^\/models\/[^/]+\/?$/, to: () => '/models', label: 'Models' },
+  { pattern: /^\/evaluation\/[^/]+\/?$/, to: () => '/evaluation', label: 'Evaluation' },
+  { pattern: /^\/deployments\/([^/]+)\/(?:monitoring|rollouts(?:\/[^/]+)?)\/?$/, to: (m) => `/deployments/${m[1]}`, label: 'Deployment' },
+  { pattern: /^\/deployments\/[^/]+\/?$/, to: () => '/deployments', label: 'Deployments' },
+  { pattern: /^\/datasets\/[^/]+\/?$/, to: () => '/datasets', label: 'Datasets' },
+  { pattern: /^\/labeling\/[^/]+\/?$/, to: () => '/labeling', label: 'Labeling' },
+  { pattern: /^\/recipes\/[^/]+\/?$/, to: () => '/recipes', label: 'Recipes' },
+  { pattern: /^\/pipelines\/([^/]+)\/overview\/?$/, to: (m) => `/pipelines/${m[1]}`, label: 'Canvas' },
+  { pattern: /^\/pipelines\/[^/]+\/?$/, to: () => '/pipelines', label: 'Pipelines' },
+  { pattern: /^\/sweeps\/[^/]+\/?$/, to: () => '/sweeps', label: 'Sweeps' },
+  { pattern: /^\/studio\/models\/[^/]+\/?$/, to: () => '/studio/models', label: 'Models' },
+  { pattern: /^\/data-pipelines\/[^/]+\/?$/, to: () => '/data-pipelines', label: 'Data pipelines' },
+  { pattern: /^\/runs\/[^/]+\/(?:checkpoints|failure)\/?$/, to: () => '/dashboard?tab=runs', label: 'Runs' },
+];
+
+/** The "back" link of a detail screen ({ to, label }), or null on a list or top-level screen. */
+export function backLink(pathname) {
+  for (const b of BACK_LINKS) {
+    const m = pathname.match(b.pattern);
+    if (m) return { to: b.to(m), label: b.label };
+  }
+  return null;
+}
+
 /** The toolbar title for a location: the active item's label, else the app name. */
 export function pageTitle(pathname, search, storedTab = 0) {
   const detail = detailScreen(pathname);

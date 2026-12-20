@@ -19,7 +19,7 @@ import NotificationsButton from './notifications/NotificationsButton.jsx';
 import CommandPalette from './commandPalette/CommandPalette.jsx';
 import SidebarFooter from './SidebarFooter.jsx';
 import { isProjectChosen } from '../services/project.js';
-import { SECTIONS, activeItemId, itemHref, pageTitle } from '../navigation/sections.js';
+import { SECTIONS, activeItemId, itemHref, pageTitle, backLink } from '../navigation/sections.js';
 import { PageChromeContext, SourceListRow, ToolbarSlotContext } from './ui';
 import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
@@ -88,6 +88,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   // Until a project is opened every route shows the projects page (ISS-0057).
   const activeId = chosen ? activeItemId(location.pathname, location.search) : null;
   const title = chosen ? pageTitle(location.pathname, location.search) : 'Projects';
+
+  const back = !chosen ? null : heading?.backTo ? { to: heading.backTo, label: heading.backLabel } : backLink(location.pathname);
 
   const open = (item) => {
     navigate(itemHref(item));
@@ -185,9 +187,9 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
               </IconButton>
             </Tooltip>
           )}
-          {heading?.backTo && (
+          {back && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, lineHeight: 'normal' }}>
-              <Box component={RouterLink} to={heading.backTo} sx={{ fontSize: 12, color: 'primary.dark', textDecoration: 'none' }}>{heading.backLabel}</Box>
+              <Box component={RouterLink} to={back.to} aria-label={`Back to ${back.label}`} sx={{ fontSize: 12, color: 'primary.dark', textDecoration: 'none' }}>‹ {back.label}</Box>
               <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>›</Box>
             </Box>
           )}
