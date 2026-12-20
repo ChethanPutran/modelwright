@@ -14,9 +14,13 @@ Rules:
 - [ ] Rotate every credential in `backend/.env` (ISS-0014).
 - [x] Turn on GitHub private vulnerability reporting (Settings → Code security), enabled 2026-12-20. `SECURITY.md` and the conduct
   reporting rely on it.
-- [ ] Branch ruleset on `main`: require these checks: `commits`, `pr-title`, `pr-body`, `ruff`, `tests` (backend),
-  `lint-build` (frontend) and `build` (docker). Allow squash merges only. Leave `mypy` advisory until its baseline is stable
-  on CI.
+- [ ] Branch ruleset on `main` (Settings → Rules → Rulesets). Require these status checks: `gate`, `commits`, `pr-title`,
+  `pr-body` and `CodeQL`. Allow squash merges only, block force pushes and deletion, 0 required approvals while one
+  person merges, and do not require branches to be up to date. `gate` (`scripts/ci_gate.py`) stands in for `tests`, `ruff`,
+  `mypy`, `architecture`, `lint-build` and `compose`: those workflows run only when matching files change, so they
+  cannot be required one by one, but `gate` runs on every pull request and waits for exactly the ones the changed files
+  trigger. Leave `npm-audit` and `pip-audit` advisory. The first pull request with `gate` merged must be checked for
+  the name `gate` before the rule is saved.
 - [ ] Each clone: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.
 
 ## Verify recent changes

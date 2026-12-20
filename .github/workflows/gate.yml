@@ -1,0 +1,39 @@
+# The one required check for code. The backend, frontend, code-standards and docker workflows run only when matching
+# files change, so their jobs cannot be required checks (a required check that never starts blocks the merge).
+# `gate` runs on every pull request, waits for exactly the jobs the changed files trigger and fails if one fails.
+# See scripts/ci_gate.py. Make `gate` (with commits, pr-title, pr-body and CodeQL) the required checks of the ruleset.
+name: gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+      - name: Wait for the checks the changed files trigger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          python3 scripts/ci_gate.py
+          --repo "${{ github.repository }}"
+          --sha "${{ github.event.pull_request.head.sha }}"
+          --pr "${{ github.event.pull_request.number }}"
