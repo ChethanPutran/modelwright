@@ -7,7 +7,7 @@ const { emptyStatePath, objectPath, pagePath } = await import('../src/navigation
 test('object references open their screen, unknown kinds open nothing', () => {
   assert.equal(objectPath({ kind: 'run', id: 'e1' }), '/dashboard?tab=runs&run=e1');
   assert.equal(objectPath({ kind: 'dataset', id: 'd1' }), '/datasets/d1');
-  assert.equal(objectPath({ kind: 'pipeline', id: 'pl_1' }), '/dashboard?tab=builder&pipeline=pl_1');
+  assert.equal(objectPath({ kind: 'pipeline', id: 'pl_1' }), '/pipelines/pl_1');
   assert.equal(objectPath({ kind: 'deployment', id: 'dep1' }), '/deployments/dep1');
   assert.equal(objectPath({ kind: 'project', id: 'p_1' }), '/overview');
   assert.equal(objectPath({ kind: 'model_version', id: 'retina:3' }), '/models/retina?version=3');

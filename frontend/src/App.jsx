@@ -17,6 +17,7 @@ import { ComingSoon } from './components/ui';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Settings = lazy(() => import('./pages/Settings'));
 const ModelStudio = lazy(() => import('./pages/ModelStudio'));
+const ModelGraphs = lazy(() => import('./pages/ModelStudio/GraphList.jsx'));
 const OverStudio = lazy(() => import('./pages/ModelStudio').then((m) => ({ default: m.OverStudio })));
 const Datasets = lazy(() => import('./pages/Datasets'));
 const Access = lazy(() => import('./pages/Access'));
@@ -50,6 +51,7 @@ const Labeling = lazy(() => import('./pages/Labeling'));
 const Recipes = lazy(() => import('./pages/Recipes'));
 const Sweeps = lazy(() => import('./pages/Sweeps'));
 const Pipelines = lazy(() => import('./pages/Pipelines'));
+const PipelineOverview = lazy(() => import('./pages/Pipelines/Overview.jsx'));
 const Checkpoints = lazy(() => import('./pages/Runs/Checkpoints'));
 const FailedRun = lazy(() => import('./pages/Runs/FailedRun'));
 const Lineage = lazy(() => import('./pages/Runs/Lineage'));
@@ -109,7 +111,8 @@ function App() {
                 <Route path="/" element={<Navigate to="/overview" replace />} />
                 <Route path="/overview" element={<Overview />} />
                 <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/studio/models" element={<ModelStudio />} />
+                <Route path="/studio/models" element={<ModelGraphs />} />
+                <Route path="/studio/models/new" element={<ModelStudio />} />
                 <Route path="/studio/models/:graphId" element={<ModelStudio />} />
                 <Route path="/studio/import" element={<OverStudio><ImportModel /></OverStudio>} />
                 <Route path="/studio/components" element={<ComponentLibrary />} />
@@ -135,7 +138,8 @@ function App() {
                 <Route path="/recipes" element={<Recipes />} />
                 <Route path="/recipes/:recipeId" element={<Recipes />} />
                 <Route path="/pipelines" element={<Pipelines />} />
-                <Route path="/pipelines/:pipelineId" element={<Pipelines />} />
+                <Route path="/pipelines/:pipelineId" element={<Dashboard />} />
+                <Route path="/pipelines/:pipelineId/overview" element={<PipelineOverview />} />
                 <Route path="/sweeps" element={<Sweeps />} />
                 <Route path="/sweeps/:sweepId" element={<Sweeps />} />
                 <Route path="/runs/:executionId/checkpoints" element={<Checkpoints />} />

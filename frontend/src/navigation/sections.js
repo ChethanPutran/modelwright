@@ -21,7 +21,7 @@ export const SECTIONS = [
   {
     label: 'Build',
     items: [
-      { id: 'builder', label: 'Pipeline Canvas', icon: 'canvas', path: '/dashboard', tab: 'builder' },
+      { id: 'builder', label: 'Pipeline Canvas', icon: 'canvas', path: '/pipelines' },
       { id: 'studio', label: 'Model Studio', icon: 'studio', path: '/studio/models' },
       { id: 'components', label: 'Components', icon: 'components', path: '/studio/components' },
       { id: 'templates', label: 'Templates', icon: 'templates', path: '/templates' },
@@ -58,11 +58,13 @@ export const OTHER_PAGES = [
   { id: 'welcome', label: 'Welcome', path: '/welcome', item: null },
   // The new-model wizard and the import sheet open over Model Studio.
   { id: 'new-model', label: 'New model', path: '/new', item: 'studio' },
+  { id: 'unsaved-model', label: 'Unsaved model', path: '/studio/models/new', item: 'studio' },
   { id: 'import-model', label: 'Import model', path: '/studio/import', item: 'studio' },
   { id: 'history', label: 'History', path: '/dashboard', tab: 'history', item: 'runs' },
   { id: 'jobs', label: 'Active Jobs', path: '/dashboard', tab: 'jobs', item: 'runs' },
   { id: 'logs', label: 'Logs', path: '/dashboard', tab: 'logs', item: 'runs' },
-  { id: 'pipelines', label: 'Pipelines', path: '/pipelines', item: 'runs' },
+  // The pipelines list is the Pipeline Canvas row; the builder's own (unsaved) canvas is a tab of the dashboard.
+  { id: 'scratch-canvas', label: 'Pipeline Canvas', path: '/dashboard', tab: 'builder', item: 'builder' },
   { id: 'lineage', label: 'Lineage', path: '/lineage', item: 'models' },
   { id: 'federated', label: 'Federated', path: '/federated', item: 'recipes' },
   { id: 'bundles', label: 'Bundles', path: '/bundles', item: 'overview' },

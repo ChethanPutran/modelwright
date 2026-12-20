@@ -8,7 +8,7 @@ const OBJECT_ROUTES = {
   sweep: () => '/dashboard?tab=runs',
   dataset: (id) => `/datasets/${enc(id)}`,
   model_graph: (id) => `/studio/models/${enc(id)}`,
-  pipeline: (id) => `/dashboard?tab=builder&pipeline=${enc(id)}`,
+  pipeline: (id) => `/pipelines/${enc(id)}`,
   deployment: (id) => `/deployments/${enc(id)}`,
   project: () => '/overview',
   model_version: (id) => `/models/${enc(id.split(':')[0])}?version=${enc(id.split(':').pop())}`,

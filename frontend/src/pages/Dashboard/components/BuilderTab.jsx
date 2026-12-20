@@ -22,7 +22,7 @@ import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { planConnection } from './builder/connect';
 import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
@@ -82,7 +82,8 @@ export const BuilderTab = ({
   runStage,             // ← from Dashboard: execution.runStage
   executionId,
   executionLogs = [],
-  definitionId = null,  // ?pipeline=<id>: a saved pipeline
+  definitionId = null,  // /pipelines/:id or ?pipeline=<id>: a saved pipeline
+  pathRoute = false,    // the saved pipeline is in the path: opening another one navigates to its path
   onCloseDefinition,
   onOpenRuns,
 }) => {
@@ -133,11 +134,12 @@ export const BuilderTab = ({
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [browsing, setBrowsing] = useState(false);
-  const setPipelineParam = (id) => setSearchParams((p) => {
+  const navigate = useNavigate();
+  const setPipelineParam = (id) => (pathRoute ? navigate(id ? `/pipelines/${encodeURIComponent(id)}` : '/pipelines') : setSearchParams((p) => {
     const next = new URLSearchParams(p);
     if (id) next.set('pipeline', id); else next.delete('pipeline');
     return next;
-  });
+  }));
   const savedPipelines = browsing && (
     <SavedPipelinesDialog
       currentId={definitionId}

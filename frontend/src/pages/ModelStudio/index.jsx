@@ -109,7 +109,8 @@ function Studio({ graphId }) {
   const navigate = useNavigate();
   const params = useParams();
   // The graph in the URL (/studio/models/:graphId), or the one a sheet over the studio names (?graph=).
-  const routeGraphId = graphId ?? params.graphId;
+  // /studio/models/new is the working copy that is not saved yet; /studio/models is the list of graphs.
+  const routeGraphId = (graphId ?? params.graphId) === 'new' ? undefined : graphId ?? params.graphId;
   const flow = useReactFlow();
   const canvasRef = useRef(null);
   // A graph that fits the canvas is shown at 100 % where its layout puts it; a larger one is fitted to the canvas.
@@ -693,7 +694,7 @@ function Studio({ graphId }) {
     load({ graphId, pkg: structuredClone(newPkg), dirty: !graphId });
     setSelection(null);
     setDialog(null);
-    navigate(graphId ? `/studio/models/${graphId}` : '/studio/models', { replace: true });
+    navigate(graphId ? `/studio/models/${graphId}` : '/studio/models/new', { replace: true });
     setTimeout(showGraph, 50);
   };
 
