@@ -11,7 +11,15 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from backend.api.schemas.base import Page
-from backend.api.schemas.comments import Comment, CommentCreate, CommentUpdate, Note, NoteWrite, TargetKind
+from backend.api.schemas.comments import (
+    Comment,
+    CommentCreate,
+    CommentUpdate,
+    Mentionable,
+    Note,
+    NoteWrite,
+    TargetKind,
+)
 from backend.controllers.collaboration_controller import CollaborationController, TargetNotFoundError
 from backend.core.features.collaboration import service
 from backend.core.features.collaboration.store import CommentNotFoundError, NoteConflictError
@@ -66,6 +74,14 @@ async def list_comments(
         current_principal(request), current_project(request), target_kind, target_id, status_filter
     )
     return Page[Comment].model_validate(page(items, limit, cursor))
+
+
+@router.get("/comments/mentionable", response_model=list[Mentionable])
+async def mentionable(
+    request: Request, controller: CollaborationController = Depends(get_collaboration_controller)
+) -> list[Mentionable]:
+    """The people a comment of this project can mention with ``@handle`` (for the comment box's autocomplete)."""
+    return [Mentionable.model_validate(m) for m in await controller.mentionable(current_project(request))]
 
 
 @router.post("/comments", response_model=Comment, status_code=status.HTTP_201_CREATED)

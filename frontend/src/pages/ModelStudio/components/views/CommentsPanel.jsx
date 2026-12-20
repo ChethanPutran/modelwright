@@ -10,6 +10,8 @@ import { formatTime } from '../../../../utils/format';
 import { errorText } from './viewUtils.js';
 import { addComment, deleteComment, editComment, getRevisions, listComments, replyComment, resolveComment } from '../../api.js';
 import { useLoad } from './viewUtils.js';
+import MentionMenu from '../../../../components/collaboration/MentionPicker';
+import { useMentionable, useMentionPicker } from '../../../../components/collaboration/useMentions';
 import Can from '../../../../components/ui/Can.jsx';
 
 const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
@@ -59,6 +61,12 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
   const [showResolved, setShowResolved] = useState(false);
   const [notice, setNotice] = useState(null);
   const [editing, setEditing] = useState(null); // { id, text } while a message is being edited
+  const members = useMentionable();
+  const draftMention = useMentionPicker({ value: draft, setValue: setDraft, members });
+  const replyMention = useMentionPicker({ value: reply, setValue: setReply, members });
+  const editMention = useMentionPicker({
+    value: editing?.text ?? '', setValue: (text) => setEditing((e) => (e ? { ...e, text } : e)), members,
+  });
   const revisions = useLoad(() => getRevisions(graphId), view === 'history' ? graphId : null);
 
   const data = comments.data;
@@ -138,11 +146,15 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
                   <span><b>{m.author?.name || 'Unknown'}</b> <Box component="span" sx={{ ...LAB, lineHeight: 'inherit' }}>{clock(m.created_at)}</Box></span>
                   {editing?.id === m.id ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <InputBase
-                        multiline autoFocus value={editing.text} inputProps={{ 'aria-label': 'Edit comment' }}
-                        onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
-                        sx={{ border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', py: '4px', fontSize: 12, bgcolor: 'background.paper' }}
-                      />
+                      <Box sx={{ position: 'relative' }}>
+                        <InputBase
+                          multiline fullWidth autoFocus value={editing.text}
+                          inputRef={editMention.bind.inputRef} onChange={editMention.bind.onChange} onKeyDown={editMention.handleKey}
+                          inputProps={{ 'aria-label': 'Edit comment', onSelect: editMention.bind.onSelect }}
+                          sx={{ border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', py: '4px', fontSize: 12, bgcolor: 'background.paper' }}
+                        />
+                        <MentionMenu {...editMention.menu} />
+                      </Box>
                       <Box sx={{ display: 'flex', gap: '6px' }}>
                         <Button variant="contained" onClick={saveEdit} disabled={!editing.text.trim()} sx={{ minHeight: 22, height: 22, fontSize: 11, px: '10px' }}>Save</Button>
                         <Button variant="outlined" onClick={() => setEditing(null)} sx={{ minHeight: 22, height: 22, fontSize: 11, px: '10px' }}>Cancel</Button>
@@ -161,17 +173,24 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
               </Box>
             ))}
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: 1, borderColor: 'graph.softLine', pt: '10px' }}>
-              <InputBase
-                value={reply}
-                onChange={(e) => setReply(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-                placeholder="Reply, @ to mention…"
-                inputProps={{ 'aria-label': 'Reply' }}
-                sx={{
-                  height: 32, border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', fontSize: 12, bgcolor: 'background.paper',
-                  '& input': { p: 0 }, '& input::placeholder': { color: 'graph.placeholder', opacity: 1 },
-                }}
-              />
+              <Box sx={{ position: 'relative' }}>
+                <InputBase
+                  fullWidth value={reply}
+                  inputRef={replyMention.bind.inputRef}
+                  onChange={replyMention.bind.onChange}
+                  onKeyDown={(e) => {
+                    if (replyMention.handleKey(e)) return;
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+                  }}
+                  placeholder="Reply, @ to mention…"
+                  inputProps={{ 'aria-label': 'Reply', onSelect: replyMention.bind.onSelect }}
+                  sx={{
+                    height: 32, border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', fontSize: 12, bgcolor: 'background.paper',
+                    '& input': { p: 0 }, '& input::placeholder': { color: 'graph.placeholder', opacity: 1 },
+                  }}
+                />
+                <MentionMenu {...replyMention.menu} />
+              </Box>
               <Box sx={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                 <Box component="span" sx={{ ...LAB, flexGrow: 1 }}>{`Pinned to node id ${current.node_uid}, follows it when moved`}</Box>
                 <Can action="write" what="reply to comments"><Button variant="contained" onClick={send} sx={{ minHeight: 24, height: 24, fontSize: 12, px: '14px' }}>Reply</Button></Can>
@@ -221,13 +240,16 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
       {node && !list.some((c) => nodeOf(c.node_uid)?.id === selection) && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <Box component="span" sx={SEC}>{`New thread on "${node.id}"`}</Box>
-          <InputBase
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Comment, @ to mention…"
-            inputProps={{ 'aria-label': 'New comment' }}
-            sx={{ height: 30, border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', fontSize: 12, bgcolor: 'background.paper', '& input': { p: 0 } }}
-          />
+          <Box sx={{ position: 'relative' }}>
+            <InputBase
+              fullWidth value={draft}
+              inputRef={draftMention.bind.inputRef} onChange={draftMention.bind.onChange} onKeyDown={draftMention.handleKey}
+              placeholder="Comment, @ to mention…"
+              inputProps={{ 'aria-label': 'New comment', onSelect: draftMention.bind.onSelect }}
+              sx={{ height: 30, border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', fontSize: 12, bgcolor: 'background.paper', '& input': { p: 0 } }}
+            />
+            <MentionMenu {...draftMention.menu} />
+          </Box>
           <Box>
             <Can action="write" what="comment"><Button
               variant="contained"

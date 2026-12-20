@@ -27,7 +27,7 @@ Modules: ``store`` (tables), ``mentions`` (``@handle`` resolution), ``service`` 
 
 ### Used by other packages (its public interface)
 
-`derived`, `events`, `graph_threads`, `kinds`, `service`, `store.CollaborationStore`, `store.CommentNotFoundError`, `store.NoteConflictError`, `store.get_collaboration_store`, `store.reset_collaboration_store`
+`derived`, `events`, `graph_threads`, `kinds`, `mentions`, `service`, `store.CollaborationStore`, `store.CommentNotFoundError`, `store.NoteConflictError`, `store.get_collaboration_store`, `store.reset_collaboration_store`
 
 ### Depends on
 

@@ -9,9 +9,12 @@ import { runAction } from '../../utils/plannedAction';
 import { formatFeedTime } from '../../utils/format';
 import { createComment, deleteComment, listComments, updateComment } from './api';
 import Can from '../../components/ui/Can.jsx';
+import MentionMenu from './MentionPicker';
+import { useMentionable, useMentionPicker } from './useMentions';
 
-function Composer({ placeholder, submitLabel, initial = '', onSubmit, onCancel }) {
+function Composer({ placeholder, submitLabel, initial = '', members, onSubmit, onCancel }) {
   const [text, setText] = useState(initial);
+  const mention = useMentionPicker({ value: text, setValue: setText, members });
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
@@ -21,8 +24,12 @@ function Composer({ placeholder, submitLabel, initial = '', onSubmit, onCancel }
   };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-      <TextField size="small" multiline maxRows={6} placeholder={placeholder} value={text}
-        onChange={(e) => setText(e.target.value)} inputProps={{ 'aria-label': placeholder, maxLength: 4000 }} />
+      <Box sx={{ position: 'relative' }}>
+        <TextField size="small" multiline maxRows={6} placeholder={placeholder} value={text} fullWidth
+          inputRef={mention.bind.inputRef} onChange={mention.bind.onChange} onKeyDown={mention.handleKey}
+          inputProps={{ 'aria-label': placeholder, maxLength: 4000, onSelect: mention.bind.onSelect }} />
+        <MentionMenu {...mention.menu} />
+      </Box>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         {onCancel && <Button size="small" onClick={onCancel}>Cancel</Button>}
         <Can action="write" what="comment"><Button size="small" variant="contained" disabled={!text.trim() || busy} onClick={send}>{submitLabel}</Button></Can>
@@ -43,7 +50,7 @@ function Body({ comment }) {
   );
 }
 
-function CommentRow({ comment, reply, onChanged, onNotice, onReply }) {
+function CommentRow({ comment, reply, members, onChanged, onNotice, onReply }) {
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const act = async (action, done) => {
@@ -63,7 +70,7 @@ function CommentRow({ comment, reply, onChanged, onNotice, onReply }) {
           </Box>
         </Typography>
         {editing ? (
-          <Composer placeholder="Edit comment" submitLabel="Save" initial={comment.text} onCancel={() => setEditing(false)}
+          <Composer placeholder="Edit comment" submitLabel="Save" initial={comment.text} members={members} onCancel={() => setEditing(false)}
             onSubmit={async (text) => { const ok = await act(() => updateComment(comment.id, { text })); if (ok) setEditing(false); return false; }} />
         ) : <Body comment={comment} />}
         {!editing && !comment.deleted && (
@@ -79,7 +86,7 @@ function CommentRow({ comment, reply, onChanged, onNotice, onReply }) {
           </Box>
         )}
         {replying && (
-          <Composer placeholder="Reply…" submitLabel="Reply" onCancel={() => setReplying(false)}
+          <Composer placeholder="Reply…" submitLabel="Reply" members={members} onCancel={() => setReplying(false)}
             onSubmit={async (text) => { const ok = await onReply(comment.id, text); if (ok) setReplying(false); return false; }} />
         )}
       </Box>
@@ -90,6 +97,7 @@ function CommentRow({ comment, reply, onChanged, onNotice, onReply }) {
 export default function CommentsPanel({ target }) {
   const [showResolved, setShowResolved] = useState(false);
   const [notice, setNotice] = useState(null);
+  const members = useMentionable();
   const key = `comments:${target.kind}:${target.id}`;
   const comments = useApiData(() => listComments(target), key);
   const items = comments.data?.items || [];
@@ -111,14 +119,14 @@ export default function CommentsPanel({ target }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {(notice || comments.error) && <Alert severity="error" onClose={() => setNotice(null)}>{notice || comments.error}</Alert>}
-      <Composer placeholder="Write a comment… use @name to mention a member" submitLabel="Comment" onSubmit={(text) => post(text)} />
+      <Composer placeholder="Write a comment… type @ to mention a member" submitLabel="Comment" members={members} onSubmit={(text) => post(text)} />
       {!comments.loading && !shown.length && (
         <Typography variant="body2" color="text.secondary">{hidden ? 'All threads are resolved.' : 'No comments yet.'}</Typography>
       )}
       {shown.map(({ top, replies }) => (
         <Box key={top.id} sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1, border: 1, borderColor: 'divider', borderRadius: '8px', opacity: top.resolved ? 0.7 : 1 }}>
-          <CommentRow comment={top} onChanged={comments.reload} onNotice={setNotice} onReply={post} />
-          {replies.map((r) => <CommentRow key={r.id} comment={r} reply onChanged={comments.reload} onNotice={setNotice} onReply={post} />)}
+          <CommentRow comment={top} members={members} onChanged={comments.reload} onNotice={setNotice} onReply={post} />
+          {replies.map((r) => <CommentRow key={r.id} comment={r} reply members={members} onChanged={comments.reload} onNotice={setNotice} onReply={post} />)}
         </Box>
       ))}
       {visible.some((t) => t.top.resolved) && (

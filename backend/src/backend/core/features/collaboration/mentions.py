@@ -21,6 +21,11 @@ def _keys(member: dict[str, Any]) -> list[str]:
     return [k for k in keys if k]
 
 
+def handle(member: dict[str, Any]) -> str:
+    """The handle the autocomplete inserts for a member: their name without spaces, which ``resolve`` always accepts."""
+    return str(member.get("name") or "").replace(" ", "")
+
+
 def resolve(text: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The members the text mentions, once each, in order of appearance."""
     first_names: dict[str, list[dict[str, Any]]] = {}
