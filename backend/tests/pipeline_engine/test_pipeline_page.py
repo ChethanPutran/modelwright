@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.workspace.pipeline_page import build_overview
+from backend.core.features.workspace.pipeline_page import build_overview, pipelines_using
 
 SAVED: dict[str, Any] = {
     "id": "pl1",
@@ -77,3 +77,9 @@ def test_artifacts_are_the_distinct_paths_of_the_newest_run() -> None:
 def test_a_recipe_without_a_pinned_revision_follows_the_latest() -> None:
     doc = {"nodes": [{"id": "t", "type": "training", "name": "Train", "settings": {"recipe": "rc1"}}]}
     assert _build(saved={**SAVED, "document": doc})["recipes"][0]["pinned_revision"] == "latest"
+
+
+def test_a_recipe_finds_the_pipelines_whose_steps_name_it() -> None:
+    other = {"id": "pl2", "name": "b", "revision": 1, "document": {"nodes": [{"id": "t", "settings": {}}]}}
+    assert pipelines_using("rc1", [SAVED, other]) == [{"id": "pl1", "name": "retina", "revision": 3}]
+    assert pipelines_using("rc9", [SAVED, other]) == []

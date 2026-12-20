@@ -11,6 +11,7 @@ import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { estimateRecipe, getRecipe, getRecipeForm, runRecipe, saveRecipe } from './api';
 import EstimatePanel from './EstimatePanel';
+import UsedByPipelines from './UsedByPipelines';
 import RecipeCheckPanel from './RecipeCheckPanel';
 import RecipeForm from './RecipeForm';
 import Can from '../../components/ui/Can.jsx';
@@ -60,6 +61,7 @@ export default function RecipeEditor({ recipeId }) {
         <Can action="write" what="save a recipe"><Button variant="outlined" disabled={action.busy} onClick={save}>Save</Button></Can>
         <Can action="write" what="run a recipe"><Button variant="contained" disabled={action.busy} onClick={run} sx={{ px: '14px' }}>Run ▸</Button></Can>
       </PageHeading>
+      <UsedByPipelines recipeId={recipeId} />
       <ActionNotice notice={action.notice} onClose={action.clear} />
 
       {view === 'form' ? (

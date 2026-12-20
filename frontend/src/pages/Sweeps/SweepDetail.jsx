@@ -11,6 +11,7 @@ import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { DIRECTION, STRATEGY, decadeTicks, etaText, halfDecadeDomain, objectiveText, paramSummary, paramValue } from './format';
 import { controlSweep, getSweep, getTrials, trainBest } from './api';
+import UsedByPipelines from '../Recipes/UsedByPipelines';
 import Can from '../../components/ui/Can.jsx';
 
 const LIVE = new Set(['running', 'paused', 'pending']);
@@ -87,6 +88,7 @@ export default function SweepDetail({ sweepId }) {
       </PageHeading>
       <LinearProgress variant="determinate" value={(100 * started) / (s.max_trials || 1)}
                       sx={{ mx: '-20px', mb: '2px', height: 3, bgcolor: 'divider', '& .MuiLinearProgress-bar': { transition: 'none' } }} />
+      <UsedByPipelines recipeId={s.recipe_id} />
       <ActionNotice notice={action.notice} onClose={action.clear} />
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
