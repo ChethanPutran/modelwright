@@ -6,18 +6,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FileDetails, MasterList, SegmentedControl, useConfirm } from '../../components/ui';
+import { MasterList, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
 import useApiData from '../../hooks/useApiData';
 import { apiService } from '../../services/api';
 import { setBuilderPrefill } from '../../utils/builderPrefill';
 import { formatBytes } from '../../utils/format';
-import { getDataset, getDetails, getProfile, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
+import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
 import { builderTarget } from './builderTarget';
 import DatasetStatistics from './DatasetStatistics';
 import ProfilePanels from './ProfilePanels';
 import VersionsTab from './Explorer/VersionsTab';
+import SamplesTab from './Explorer/SamplesTab';
 import DependantsNote from '../Runs/Lineage/DependantsNote';
 import Can from '../../components/ui/Can.jsx';
 
@@ -65,7 +66,6 @@ export default function Datasets() {
   const targetChanged = () => { profile.reload(); stats.reload(); quality.reload(); summary.reload(); };
   const parent = selectedVersion?.parent_version;
   const diff = useApiData(() => id && version && parent && view === 'versions' && getVersionDiff(id, version, parent), `diff|${id}|${version}|${view}`);
-  const details = useApiData(() => id && view === 'preview' && getDetails(id), `details|${id}|${view}`);
 
   const s = summary.data;
   const unit = UNIT[s?.modality] || 'items';
@@ -216,7 +216,9 @@ export default function Datasets() {
           <ProfilePanels profile={profile.data} loading={profile.loading} error={profile.error} datasetId={id} version={version} onTargetChange={targetChanged} />
         </Box>
       )}
-      {dataset && view === 'preview' && (details.error ? <Alert severity="warning">{details.error}</Alert> : details.data && <FileDetails details={details.data} />)}
+      {dataset && view === 'preview' && s && (
+        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isImage={s.modality === 'image'} modality={s.modality} />
+      )}
       {dataset && view === 'versions' && (
         <VersionsTab versions={versionList} selected={version} onSelect={(v) => setPicked({ id, version: v })} diff={diff.data} unit={unit} />
       )}
