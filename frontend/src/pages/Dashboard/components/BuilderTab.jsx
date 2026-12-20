@@ -20,6 +20,7 @@ import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
 import { draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
+import { planConnection } from './builder/connect';
 import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useSearchParams } from 'react-router-dom';
 import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
@@ -476,6 +477,36 @@ export const BuilderTab = ({
     }
   }, [definition, notify]);
 
+  /* ------------------ Arrows drawn on the canvas ------------- */
+
+  // An arrow from one step to another: a saved pipeline gets an edge in its document; a local pipeline gets the
+  // target's input set to the source's output (its job is registered again). A refused arrow says why.
+  const connectSteps = useCallback(async (source, target) => {
+    if (isRunning) {
+      notify('Wait for the run to finish before changing the pipeline.', 'warning');
+      return;
+    }
+    const stages = saved
+      ? definition.document.nodes.map((n) => ({ id: n.id, type: n.type, name: n.name || n.id, config: n.settings || {} }))
+      : pipeline;
+    const plan = planConnection({ source, target, stages, edges, defs: STAGE_DEFINITIONS });
+    if (!plan.ok) {
+      notify(plan.message, 'warning');
+      return;
+    }
+    const from = stages.find((s) => s.id === source);
+    const to = stages.find((s) => s.id === target);
+    if (saved) {
+      setDefinition((d) => ({ ...d, document: { ...d.document, edges: [...d.document.edges, { source, target }] } }));
+      setDefinitionDirty(true);
+      notify(`${from.name} now feeds ${to.name}. Save the pipeline to keep it.`, 'success');
+      return;
+    }
+    const [fresh] = await rehydrateJobs([{ ...to, config: { ...to.config, [plan.field.key]: plan.value } }]);
+    setPipeline((prev) => prev.map((s) => (s.id === fresh.id ? fresh : s)));
+    notify(fresh.jobId ? `${from.name} now feeds ${to.name} (${plan.field.label})` : `${to.name}: ${fresh.error}`, fresh.jobId ? 'success' : 'error');
+  }, [isRunning, saved, definition, pipeline, edges, setPipeline, notify]);
+
   /* ------------------ Single-stage execution ----------------- */
 
   /**
@@ -710,7 +741,7 @@ export const BuilderTab = ({
           </Box>
         ) : (
           <>
-            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }} />
+            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onConnect={connectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
                 <Typography sx={{ fontSize: 11, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>

@@ -35,6 +35,14 @@ server must listen on an address the Docker network can reach (`--host 0.0.0.0` 
 `127.0.0.1`); keep it off the public network with a firewall. Small models follow the tools less reliably than Claude:
 the assistant only proposes drafts, and you still accept each step on the canvas.
 
+## Connecting steps on the canvas
+
+Each step card has a dot on its left edge (input) and one on its right (output). Drag from the right dot of one step to the
+left dot of another to draw an arrow: the second step then reads the first step's output. If the arrow is not allowed, the
+canvas says why: a step cannot feed itself, an arrow cannot be repeated or close a loop, the output must be a kind the other
+step accepts (for example a model for Deploy, data for Preprocess), and nothing changes while a run is active. In a saved
+pipeline the arrow is kept when you save.
+
 ## Dataset statistics
 
 Open **Datasets**, pick a dataset and choose **Statistics**. What you see depends on the kind of data:

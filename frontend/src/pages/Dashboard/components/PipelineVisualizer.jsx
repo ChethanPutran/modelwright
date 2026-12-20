@@ -31,10 +31,25 @@ function Handles({ h }) {
   ]);
 }
 
+// Drag from the dot on a card's right edge to the dot on another card's left edge to draw an arrow; shown only when the
+// canvas accepts arrows (`onConnect`).
+const dotSx = (side) => ({
+  width: 12, height: 12, minWidth: 12, minHeight: 12, borderRadius: '50%', border: '2px solid', borderColor: 'var(--mui-palette-primary-main, #1976d2)',
+  background: 'var(--mui-palette-background-paper, #fff)', top: 33, transform: 'translateY(-50%)', cursor: 'crosshair',
+  ...(side === 'right' ? { right: -7, left: 'auto' } : { left: -7, right: 'auto' }),
+});
+
+function ConnectDots() {
+  return [
+    <Handle key="c-in" id="c-in" type="target" position={Position.Left} style={dotSx('left')} isConnectableStart={false} />,
+    <Handle key="c-out" id="c-out" type="source" position={Position.Right} style={dotSx('right')} isConnectableEnd={false} />,
+  ];
+}
+
 const TONE = { success: 'success.main', info: 'info.main', warning: 'warning.main', error: 'error.main', secondary: 'text.secondary' };
 
 function StageNode({ data }) {
-  const { node, selected } = data;
+  const { node, selected, connectable } = data;
   const running = node.run?.status === 'running';
   const line = statusLine(node.run);
   const problem = node.problem; // 'cycle' | 'broken' | null
@@ -64,6 +79,7 @@ function StageNode({ data }) {
         </>
       )}
       <Handles h={33} />
+      {connectable && <ConnectDots />}
     </Box>
   );
 }
@@ -103,7 +119,7 @@ function ElbowEdge({ id, data, style }) {
 const EDGE_TYPES = { elbow: ElbowEdge };
 
 // `dots` is the theme colour of the canvas's dots (the Workspace's, or the lighter ones of the Assistant design).
-export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
+export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onConnect, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
   const theme = useTheme();
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setEdges] = useEdgesState([]);
@@ -114,10 +130,10 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
       id: n.id,
       type: n.kind === 'draft' ? 'draft' : 'stage',
       position: n.position,
-      data: { node: n, selected: n.id === selectedId },
+      data: { node: n, selected: n.id === selectedId, connectable: Boolean(onConnect) && n.kind !== 'draft' },
       draggable: n.kind !== 'draft',
     })));
-  }, [nodes, selectedId, setNodes]);
+  }, [nodes, selectedId, onConnect, setNodes]);
 
   // Lines follow the cards as they are dragged: positions come from React Flow's node state.
   const placed = useMemo(() => Object.fromEntries(rfNodes.map((n) => [n.id, n.position])), [rfNodes]);
@@ -139,6 +155,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
     }));
   }, [edges, byId, placed, setEdges]);
 
+  const handleConnect = useCallback((c) => onConnect?.(c.source, c.target), [onConnect]);
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);
 
   return (
@@ -166,7 +183,8 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         minZoom={0.3}
         maxZoom={2}
         zoomOnScroll={false}
-        nodesConnectable={false}
+        nodesConnectable={Boolean(onConnect)}
+        onConnect={handleConnect}
         proOptions={{ hideAttribution: true }}
       />
     </Box>
