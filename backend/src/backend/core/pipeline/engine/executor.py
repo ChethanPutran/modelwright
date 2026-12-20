@@ -15,6 +15,7 @@ from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 from backend.core.pipeline.engine.rerun import REUSED_KEY
 
+from . import gates
 from .control import PAUSED, STOPPED, controls, execution_key, node_key
 from .retry_handler import RetryHandler
 from .scheduler import FIFOScheduler, PipelineScheduler
@@ -271,7 +272,8 @@ class PipelineExecutor:
             blocked_since: float | None = None
 
             pause_announced = False
-            while len(completed_nodes) + len(failed_nodes) < total_nodes:
+            skipped_nodes: list[str] = []
+            while len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) < total_nodes:
                 # Paused pipeline: running steps carry on (or pause themselves,
                 # if they support it); no new step starts until resumed.
                 if controls.execution_paused(execution_id):
@@ -298,6 +300,10 @@ class PipelineExecutor:
                         await self._mark_node_stopped(pipeline, execution_id, node_id)
                         failed_nodes.append(node_id)
                         node_results[node_id] = {"error": node.error, "stopped": True}
+
+                await self._skip_gated(pipeline, execution_id, completed_nodes, failed_nodes, skipped_nodes, node_results)
+                if len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) >= total_nodes:
+                    break
 
                 context = SchedulingContext(
                     pipeline=pipeline,
@@ -407,6 +413,8 @@ class PipelineExecutor:
             final_status = (
                 ExecutionStatus.COMPLETED if not failed_nodes else ExecutionStatus.FAILED
             )
+            for result_key in skipped_nodes:
+                node_results.setdefault(result_key, {"skipped": True})
 
             await self._emit_event(ExecutionEvent.PIPELINE_COMPLETED, {
                 "pipeline_id": pipeline.id,
@@ -422,6 +430,7 @@ class PipelineExecutor:
                 "status": final_status.value,
                 "completed_nodes": completed_nodes,
                 "failed_nodes": failed_nodes,
+                "skipped_nodes": skipped_nodes,
                 "node_results": node_results,
                 "total_nodes": total_nodes,
             }
@@ -455,6 +464,64 @@ class PipelineExecutor:
                 del self._running_pipelines[execution_id]
             controls.clear_prefix(execution_key(execution_id))
             controls.clear_prefix(f"node:{execution_id}:")
+
+    async def _skip_gated(
+        self,
+        pipeline: Pipeline,
+        execution_id: UUID,
+        completed_nodes: list[str],
+        failed_nodes: list[str],
+        skipped_nodes: list[str],
+        node_results: dict[str, Any],
+    ) -> None:
+        """Skip every step whose ``run_if`` is false, and the steps that need a skipped step (D22 §4.7).
+
+        Only steps whose dependencies all finished are judged; a skipped step is recorded as skipped, not failed."""
+        by_ref: dict[str, Any] = {}
+        for done in completed_nodes:
+            result = node_results.get(done)
+            by_ref[done] = by_ref[pipeline.nodes[done].name] = result if isinstance(result, dict) else {}
+        changed = True
+        while changed:
+            changed = False
+            for node_id, node in pipeline.nodes.items():
+                if node.status != NodeStatus.PENDING or node_id in skipped_nodes or node_id in failed_nodes:
+                    continue
+                deps = pipeline.get_dependencies(node_id)
+                reason = None
+                if any(d in skipped_nodes for d in deps):
+                    reason = "a step it needs was skipped"
+                elif all(d in completed_nodes for d in deps) and (node.metadata or {}).get("run_if"):
+                    expression = str(node.metadata["run_if"])
+                    try:
+                        holds, why = gates.evaluate(expression, by_ref)
+                    except gates.GateError as exc:
+                        node.error = str(exc)
+                        node.status = NodeStatus.FAILED
+                        node.end_time = datetime.now(UTC)
+                        failed_nodes.append(node_id)
+                        node_results[node_id] = {"error": node.error}
+                        await self._emit_event(ExecutionEvent.NODE_FAILED, {
+                            "pipeline_id": pipeline.id, "execution_id": execution_id,
+                            "node_id": node_id, "job_id": None, "error": node.error,
+                        })
+                        changed = True
+                        continue
+                    if not holds:
+                        reason = f"run_if {expression} is false ({why})"
+                if reason is None:
+                    continue
+                node.status = NodeStatus.SKIPPED
+                node.error = None
+                node.metadata["skipped_reason"] = reason
+                node.end_time = datetime.now(UTC)
+                skipped_nodes.append(node_id)
+                node_results[node_id] = {"skipped": True, "reason": reason}
+                await self._emit_event(ExecutionEvent.NODE_SKIPPED, {
+                    "pipeline_id": pipeline.id, "execution_id": execution_id,
+                    "node_id": node_id, "job_id": None, "reason": reason,
+                })
+                changed = True
 
     async def _mark_node_stopped(self, pipeline: Pipeline, execution_id: UUID, node_id: str) -> None:
         node = pipeline.nodes[node_id]

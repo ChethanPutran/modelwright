@@ -194,7 +194,7 @@ class PipelineController(BaseController):
                     "name": node.get("name", node["id"]),
                     "type": self._frontend_node_type(node.get("type", "custom")),
                     "config": {"parameters": node.get("config", {})},
-                    "metadata": node.get("metadata", {}),
+                    "metadata": {**node.get("metadata", {}), **({"run_if": node["run_if"]} if node.get("run_if") else {})},
                     "job": self._job_from_node(node),
                 }
                 for node in pipeline_json.get("nodes", [])

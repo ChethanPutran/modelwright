@@ -118,6 +118,7 @@ class ExecutionEvent(Enum):
     NODE_STARTED = "node_started"
     NODE_COMPLETED = "node_completed"
     NODE_FAILED = "node_failed"
+    NODE_SKIPPED = "node_skipped"
     NODE_RETRYING = "node_retrying"
     PIPELINE_STARTED = "pipeline_started"
     PIPELINE_COMPLETED = "pipeline_completed"

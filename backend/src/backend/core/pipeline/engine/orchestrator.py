@@ -367,6 +367,34 @@ class PipelineOrchestrator:
                 job_id=job_id,
             )
 
+        @self.pipeline_executor.on(ExecutionEvent.NODE_SKIPPED)
+        async def on_node_skipped(data: dict[str, Any]) -> None:
+            """A step a ``run_if`` gate (or a skipped step it needs) kept from running: recorded as skipped, and it
+            counts towards the run being complete."""
+            execution_id, node_id = data.get("execution_id"), data.get("node_id")
+            if execution_id is None or node_id is None:
+                return
+            execution_id, node_id_str, reason = _to_uuid(execution_id), str(node_id), str(data.get("reason") or "")
+            ctx = self.active_executions.get(execution_id)
+            if ctx is not None:
+                if node_id_str not in ctx.completed_nodes:
+                    ctx.completed_nodes.append(node_id_str)
+                ctx.node_results[node_id_str] = {"skipped": True, "reason": reason}
+                if len(ctx.completed_nodes) == len(ctx.pipeline.nodes) and not ctx.failed_nodes:
+                    ctx.status = "completed"
+                    ctx.end_time = datetime.now(UTC)
+                    await self._notify_execution_complete(execution_id, ctx)
+            await self._emit_execution_update(
+                {
+                    "execution_id": str(execution_id),
+                    "node_id": node_id_str,
+                    "node_status": "skipped",
+                    "message": f"Step {node_id_str} skipped: {reason}",
+                    "level": "info",
+                },
+                job_id=data.get("job_id"),
+            )
+
         @self.pipeline_executor.on(ExecutionEvent.NODE_FAILED)
         async def on_node_failed(data: dict[str, Any]) -> None:
             execution_id = data.get("execution_id")
