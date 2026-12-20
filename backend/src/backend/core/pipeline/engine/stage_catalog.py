@@ -720,6 +720,30 @@ def _model_graph() -> dict[str, Any]:
     }
 
 
+def _data_pipeline() -> dict[str, Any]:
+    return {
+        "id": "data_pipeline",
+        "name": "Data Pipeline",
+        "color": "#0891b2",
+        "produces": [{"kind": "clean_data", "key": "output_path", "label": "Dataset version"}],
+        "requires": [],
+        "fields": [
+            _field(
+                "pipeline_id",
+                "Data pipeline",
+                "select",
+                required=True,
+                optionsUrl="/data-pipelines",
+                optionsValue="id",
+                optionsLabel="name",
+                helperText="Built into a new dataset version when the run reaches this step: its latest saved revision, "
+                "recorded on the run. Edit the steps on the Data pipelines screen",
+            ),
+        ],
+        "advancedFields": [],
+    }
+
+
 def _batch_inference() -> dict[str, Any]:
     from backend.core.engines.ml.inference.config import BatchInferenceConfig as C
 
@@ -919,6 +943,7 @@ BUILDERS = [
     _preprocessing,
     _tokenization,
     _featurize,
+    _data_pipeline,
     _model_graph,
     _training,
     _finetuning,
@@ -940,6 +965,7 @@ PALETTE: list[dict[str, Any]] = [
         "label": "Data",
         "items": [
             {"label": "Dataset", "stage": None, "note": COMING_SOON},
+            {"label": "Data pipeline", "stage": "data_pipeline"},
             {"label": "Collect from web", "stage": "data_collection"},
             {"label": "Preprocess", "stage": "preprocessing"},
             {"label": "Featurize", "stage": "featurize"},

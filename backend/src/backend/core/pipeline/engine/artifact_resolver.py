@@ -39,6 +39,7 @@ NODE_OUTPUTS: dict[str, dict[str, str]] = {
     "model_deployment": {"endpoint": "endpoint"},
     "batch_inference": {"predictions": "output_path"},
     "model_graph": {"model_graph": "model_graph"},
+    "data_pipeline": {"data": "output_path", "clean_data": "output_path"},
 }
 
 # Builder output names (pipelineStages.js `produces[].kind`) -> generic kind.

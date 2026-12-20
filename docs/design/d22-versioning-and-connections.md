@@ -206,7 +206,7 @@ Navigation follows the same objects: from any artifact, "open pipeline" jumps to
 
 ### 7.1 The data pipeline is a canvas stage
 
-Structure is defined only on the canvas. A **Data** stage points at a data pipeline (D11) and builds a dataset version with provenance and a contract (§6.2); training, featurizing and evaluation consume that version through the artifact resolver like any other dataset. The standalone Data Pipeline screen stays as the editor that stage opens. A run of the canvas pipeline builds the dataset, so a changed data pipeline revision is part of the run record (§5).
+Structure is defined only on the canvas. A **Data** stage points at a data pipeline (D11) and builds a dataset version with provenance and a contract (§6.2); training, featurizing and evaluation consume that version through the artifact resolver like any other dataset. The standalone Data Pipeline screen stays as the editor that stage opens. A run of the canvas pipeline builds the dataset, so a changed data pipeline revision is part of the run record (§5). Built 2026-12-20: the `data_pipeline` stage (palette row "Data pipeline", one field `pipeline_id`) is filled at run start by `PipelineController._with_data_pipelines` with the data pipeline's latest saved revision and document, so the step's settings and `config_hash` record the revision; its `output_path` is offered as `data` and `clean_data` to later steps (`artifact_resolver.NODE_OUTPUTS`). Pinning an older revision, the dataset-version contract on the output and the pipeline page (§7.2) are not built.
 
 ### 7.2 A pipeline page
 

@@ -19,6 +19,7 @@ export const STAGE_TYPES = {
   DEPLOYMENT: "deployment",
   BATCH_INFERENCE: "batch_inference",
   MODEL_GRAPH: "model_graph",
+  DATA_PIPELINE: "data_pipeline",
 };
 
 const bind = (fn) => fn.bind(apiService);
@@ -38,6 +39,8 @@ const STAGE_API = {
   },
   // Runs only inside a pipeline (POST /pipelines/execute): there is no standalone start or status route.
   [STAGE_TYPES.FEATURIZE]: {},
+  // Runs only inside a pipeline too: it builds a saved data pipeline into a dataset version.
+  [STAGE_TYPES.DATA_PIPELINE]: {},
   [STAGE_TYPES.TRAINING]: {
     startApi: bind(apiService.createTrainingJob),
     statusApi: bind(apiService.getTrainingStatus),

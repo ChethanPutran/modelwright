@@ -33,6 +33,7 @@ STAGE_NODE_TYPES: dict[str, str] = {
     "deployment": NodeType.MODEL_DEPLOYMENT.value,
     "batch_inference": NodeType.BATCH_INFERENCE.value,
     "model_graph": NodeType.MODEL_GRAPH.value,
+    "data_pipeline": NodeType.DATA_PIPELINE.value,
 }
 _STAGE_BY_NODE_TYPE = {v: k for k, v in STAGE_NODE_TYPES.items()}
 

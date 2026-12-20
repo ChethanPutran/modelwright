@@ -77,6 +77,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_uploads/test_dataset_profile.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/data_uploads/test_parquet_item_count.py`
+- `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/security/test_projects.py`
 
 <!-- module-facts:end -->

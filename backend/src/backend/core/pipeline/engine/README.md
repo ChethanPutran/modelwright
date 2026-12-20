@@ -131,6 +131,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_artifacts_tab.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`
 - `backend/tests/pipeline_engine/test_job_cancel_routes.py`
 - `backend/tests/pipeline_engine/test_job_history.py`
