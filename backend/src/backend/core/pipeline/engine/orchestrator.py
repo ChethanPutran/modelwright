@@ -14,6 +14,7 @@ from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeTyp
 from backend.common.job_models import BaseJob
 from backend.core.engines.runs.models import Pipeline, PipelineNode
 from backend.core.pipeline.compute.metering import PEAK_KEY, PLACEMENT_KEY
+from backend.core.pipeline.engine import fingerprints
 from backend.core.pipeline.engine.builder import PipelineBuilder
 from backend.core.pipeline.engine.code_generator import PipelineCodeGenerator
 from backend.core.pipeline.engine.connections import manager
@@ -128,6 +129,8 @@ class ExecutionContext:
         self.definition: dict[str, Any] | None = None  # the pipeline document the run was started with (ISS-0256)
         self.rerun_of: str | None = None  # the run this one repeats (ISS-0256)
         self.deterministic: bool = False  # a re-run with the recorded seeds pinned
+        # What configured the run (D22 §5): {pipeline_revision, recipe: {id, revision, requested}, sweep: {id, trial}}.
+        self.origin: dict[str, Any] = {}
 
 
 class PipelineOrchestrator:
@@ -705,6 +708,10 @@ class PipelineOrchestrator:
             "definition": ctx.definition,
             "rerun_of": ctx.rerun_of,
             "deterministic": ctx.deterministic,
+            "pipeline_revision": ctx.origin.get("pipeline_revision"),
+            "recipe_binding": ctx.origin.get("recipe"),
+            "sweep_trial": ctx.origin.get("sweep"),
+            "definition_hash": fingerprints.definition_hash(ctx.definition),
             "steps": [self._node_summary(ctx, node) for node in ctx.pipeline.nodes.values()],
         }
 
@@ -722,7 +729,15 @@ class PipelineOrchestrator:
         output = (node.metadata or {}).get("output") or getattr(job, "result", None) or {}
         if not isinstance(output, dict):
             output = {}
+        settings_hash = fingerprints.config_hash(settings_view)
+        input_hashes = output.get("input_hashes") or meta.get("input_hashes")
+        code_version = (getattr(ctx, "environment", None) or {}).get("code_version")
         return {
+            "config_hash": settings_hash,
+            "fingerprint": fingerprints.step_fingerprint(
+                node.type.value, settings_hash, input_hashes,
+                bool(ctx.pipeline.get_dependencies(node.id)) or bool(meta.get("hash_inputs")), code_version,
+            ),
             "message": live.get("message"),
             "summary": output.get("summary"),
             "outputs": {k: output[k] for k in ("output_path", "model_path", "endpoint", "routes", "report_path",
@@ -895,6 +910,7 @@ class PipelineOrchestrator:
         definition: dict[str, Any] | None = None,
         rerun_of: str | None = None,
         deterministic: bool = False,
+        origin: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         optimization_result = self.pipeline_optimizer.optimize(pipeline)
         pipeline = optimization_result.pipeline
@@ -924,6 +940,7 @@ class PipelineOrchestrator:
         execution_context.definition = _definition_of(definition)
         execution_context.rerun_of = rerun_of
         execution_context.deterministic = deterministic
+        execution_context.origin = {k: v for k, v in (origin or {}).items() if v is not None}
         execution_context.run_number = await self._next_run_number(project_id)
         execution_context.environment = await _run_environment()
         for node in pipeline.nodes.values():  # the run's jobs belong to its project (ISS-0046)

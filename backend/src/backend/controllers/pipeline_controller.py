@@ -97,9 +97,11 @@ class PipelineController(BaseController):
         pipeline_id: str | None = None,
         rerun_of: str | None = None,
         deterministic: bool = False,
+        origin: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Execute a pipeline definition supplied by the API client; ``pipeline_id`` names the saved pipeline,
-        ``rerun_of`` the run this one repeats."""
+        ``rerun_of`` the run this one repeats. ``origin`` records what configured the run (pipeline revision, recipe
+        binding, sweep trial; D22 §5); a recipe or sweep may also carry it in the document's ``origin`` key."""
         if not pipeline_json:
             return await self.execute_pipeline(user_id=user_id or "system", priority=priority)
 
@@ -107,6 +109,7 @@ class PipelineController(BaseController):
         result = await self.orchestrator._execute_pipeline(
             pipeline, user_id=user_id, priority=priority, project_id=project_id, pipeline_id=pipeline_id,
             definition=pipeline_json, rerun_of=rerun_of, deterministic=deterministic,
+            origin={**(pipeline_json.get("origin") or {}), **(origin or {})},
         )
         return {
             "execution_id": str(result.get("execution_id")),

@@ -27,11 +27,13 @@ class RecordingOrchestrator:
 
     def __init__(self) -> None:
         self.pipelines: list[tuple[Any, str]] = []
+        self.origins: list[dict[str, Any] | None] = []
 
     async def _execute_pipeline(
         self, pipeline: Any, user_id: Any, priority: Any, project_id: str, pipeline_id: str | None = None, **_run_info: Any
     ) -> dict[str, Any]:
         self.pipelines.append((pipeline, project_id))
+        self.origins.append(_run_info.get("origin"))
         return {"execution_id": EXECUTION, "pipeline_id": pipeline.id, "status": "started"}
 
 
@@ -148,6 +150,9 @@ def test_run_starts_a_training_pipeline_and_records_the_run(
         and train["model_name"] == "distilgpt2"
         and train["dataset_path"].endswith("corpus.jsonl")
     )
+    # The run records which recipe revision configured it (D22 §5).
+    expected = {"id": recipe["id"], "revision": recipe["revision"], "requested": "latest"}
+    assert orchestrator.origins[-1] == {"recipe": expected}
     after = client.get(path).json()
     assert after["last_execution_id"] == EXECUTION and after["edits_since_last_run"] == 0
     origin = recipe_controller.get_recipe_controller().store.origin_of(EXECUTION, "default")

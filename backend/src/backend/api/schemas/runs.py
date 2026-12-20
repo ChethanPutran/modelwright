@@ -119,7 +119,21 @@ class RunDetail(Contract):
     previous_number: int | None = Field(None)
     origin: RunDetailOrigin | None = Field(None)
     machine: str | None = Field(None, description="worker/compute target label")
+    pipeline_revision: int | None = Field(
+        None, description="revision of the saved pipeline the run started from; null for an ad hoc or older run"
+    )
+    recipe_binding: RunRecipeBinding | None = Field(
+        None, description="the recipe revision that configured the run; null when no recipe did"
+    )
+    definition_hash: str | None = Field(None, description="sha256 of the pipeline document the run started with")
     steps: list[RunStep]
+
+
+class RunRecipeBinding(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"id": "rc_0123456789ab", "revision": 7, "requested": "latest"}
+    id: str
+    revision: int = Field(description="the revision the run used")
+    requested: str = Field(description="what was asked for: 'latest' or a revision number")
 
 
 class RunDetailOrigin(Contract):
@@ -269,6 +283,8 @@ class RunStep(Contract):
         "eta_seconds": None,
         "memory_used_gb": None,
         "memory_reserved_gb": None,
+        "config_hash": None,
+        "fingerprint": None,
     }
     node_id: str
     name: str
@@ -287,3 +303,11 @@ class RunStep(Contract):
     eta_seconds: int | None = Field(None)
     memory_used_gb: float | None = Field(None)
     memory_reserved_gb: float | None = Field(None)
+    config_hash: str | None = Field(
+        None, description="sha256 of the step's resolved settings (credential-like values left out)"
+    )
+    fingerprint: str | None = Field(
+        None,
+        description="sha256 of step type + config_hash + input content hashes + code version; null until the inputs"
+        " are hashed",
+    )

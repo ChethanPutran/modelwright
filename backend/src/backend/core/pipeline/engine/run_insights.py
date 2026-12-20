@@ -172,6 +172,8 @@ def run_step(step: dict[str, Any], now: datetime) -> dict[str, Any]:
         "message": step.get("message"),
         "error": step.get("error"),
         "settings": step.get("settings") or {},
+        "config_hash": step.get("config_hash"),
+        "fingerprint": step.get("fingerprint"),
         "outputs": {k: v for k, v in (step.get("outputs") or {}).items() if isinstance(v, str)},
         "depends_on": [str(d) for d in step.get("depends_on") or []],
         "epoch": epoch,
@@ -220,6 +222,9 @@ def run_detail(
         "previous_execution_id": previous.get("execution_id") if previous else None,
         "previous_number": previous.get("run_number") if previous else None,
         "origin": origin or {"kind": "pipeline"},
+        "pipeline_revision": snapshot.get("pipeline_revision"),
+        "recipe_binding": snapshot.get("recipe_binding"),
+        "definition_hash": snapshot.get("definition_hash"),
         "machine": None,  # not recorded (ISS-0090)
         "steps": [run_step(s, now) for s in snapshot.get("steps") or [] if isinstance(s, dict)],
     }
