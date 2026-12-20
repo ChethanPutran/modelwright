@@ -3,6 +3,7 @@ implements it over the run store, saved pipelines, datasets and the model regist
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Protocol
 
 
@@ -13,6 +14,11 @@ class Platform(Protocol):
 
     async def run(self, execution_id: str) -> dict[str, Any] | None:
         """One run (same fields), or None."""
+        ...
+
+    async def drift(self, project_id: str, deployment_id: str, since: datetime) -> list[dict[str, Any]]:
+        """Drift measurements of one of the project's deployments since ``since`` (status, score, input, at);
+        raises ``LookupError`` for a deployment of another project or one that does not exist."""
         ...
 
     async def pipelines(self, project_id: str) -> dict[str, str]:

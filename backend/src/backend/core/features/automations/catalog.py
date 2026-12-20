@@ -50,6 +50,24 @@ TRIGGERS = [
         [_PIPELINE, {"key": "max_runs", "label": "Runs at most", "type": "number", "default": 3}],
     ),
     _spec(
+        "drift",
+        "Deployment drift",
+        "Fires when a deployment's input or prediction drift reaches the level since the last check (the drift the "
+        "Monitoring screen shows). Pair it with Run pipeline to retrain on the recipe's current revision; add the "
+        "condition 'No run is already active' so runs do not pile up.",
+        [
+            {"key": "deployment_id", "label": "Deployment", "type": "text", "required": True},
+            {
+                "key": "level",
+                "label": "At least",
+                "type": "select",
+                "default": "critical",
+                "options": [{"value": "warning", "label": "Warning"}, {"value": "critical", "label": "Critical"}],
+            },
+            _CRON,
+        ],
+    ),
+    _spec(
         "dataset_change",
         "New dataset version",
         "Fires when a newer version of a dataset is uploaded with at least this many new rows or files.",
