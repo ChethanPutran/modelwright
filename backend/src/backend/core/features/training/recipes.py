@@ -107,8 +107,19 @@ def validate_stage_settings(stage: str, settings: dict[str, Any]) -> dict[str, A
     return dict(settings)
 
 
+NODE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+
+
+def split_stage_key(key: str) -> tuple[str, str | None]:
+    """``"preprocessing"`` -> (preprocessing, None); ``"preprocessing@prep2"`` -> (preprocessing, prep2): an entry for
+    one step of the pipeline (its node id), which wins over the entry for the stage type."""
+    stage, _, node = str(key).partition("@")
+    return stage, node or None
+
+
 def validate_stages(stages: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """``{stage: settings}`` of the stages other than training; empty entries are dropped."""
+    """``{stage: settings}`` (or ``{"stage@node_id": settings}``) of the stages other than training; empty entries are
+    dropped."""
     if not isinstance(stages, dict):
         raise RecipeError("stages must map a stage to its settings")
     out: dict[str, dict[str, Any]] = {}
@@ -116,7 +127,10 @@ def validate_stages(stages: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if not isinstance(settings, dict):
             raise RecipeError(f"The settings of stage {stage!r} must be a mapping")
         if settings:
-            out[str(stage)] = validate_stage_settings(str(stage), settings)
+            name, node = split_stage_key(str(stage))
+            if "@" in str(stage) and (node is None or not NODE_KEY.match(node)):
+                raise RecipeError(f"{stage!r}: the step id after @ must be letters, digits, _ . or -")
+            out[str(stage)] = validate_stage_settings(name, settings)
     return out
 
 

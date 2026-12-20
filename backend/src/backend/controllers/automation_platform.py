@@ -82,6 +82,25 @@ class AutomationPlatform:
         step = await deployments.step(project_id, deployment_id)
         return await monitoring.drift(str(step["job_id"]), since)
 
+    async def model_status(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        from backend.core.features.monitoring.store import get_monitoring_store
+        from backend.core.features.registry.model_files import model_uri_of
+        from backend.core.features.registry.store import get_registry_store
+        from backend.core.features.rollouts import get_rollout_store
+        from backend.dependencies import ship
+
+        run_store = self.orchestrator.run_store
+        if run_store is None:
+            raise RuntimeError("the run store did not start")
+        deployments = ship.get_deployments(
+            run_store, get_registry_store(), get_monitoring_store(), get_rollout_store()
+        )
+        step = await deployments.step(project_id, deployment_id)
+        uri = model_uri_of(step)
+        if not uri:
+            raise LookupError(f"Deployment {deployment_id} has no model to check")
+        return await self.orchestrator.artifact_status(uri, project_id)
+
     async def pipelines(self, project_id: str) -> dict[str, str]:
         return {d["id"]: d["name"] for d in await get_workspace_store().list_definitions(project_id)}
 

@@ -50,6 +50,24 @@ TRIGGERS = [
         [_PIPELINE, {"key": "max_runs", "label": "Runs at most", "type": "number", "default": 3}],
     ),
     _spec(
+        "dependency_changed",
+        "Model inputs changed",
+        "Fires when an input of the model a deployment serves (its dataset, tokenizer or normalization) changed since "
+        "the model was made: 'Invalid' only when the change is breaking, 'Stale' for any change. It fires once for "
+        "each set of changed inputs. Pair it with Run pipeline to retrain on the recipe's current revision.",
+        [
+            {"key": "deployment_id", "label": "Deployment", "type": "text", "required": True},
+            {
+                "key": "level",
+                "label": "At least",
+                "type": "select",
+                "default": "invalid",
+                "options": [{"value": "stale", "label": "Stale"}, {"value": "invalid", "label": "Invalid"}],
+            },
+            _CRON,
+        ],
+    ),
+    _spec(
         "drift",
         "Deployment drift",
         "Fires when a deployment's input or prediction drift reaches the level since the last check (the drift the "

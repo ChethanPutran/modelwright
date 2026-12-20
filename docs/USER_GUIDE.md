@@ -50,7 +50,9 @@ Saved pipelines → **Details** (or the command palette, *Pipelines*) opens one 
 
 A sweep can run a saved pipeline: pick it in **New sweep** (optional). Each trial then runs that pipeline at the revision the sweep started on; the training step that names the sweep's recipe takes the trial's values in place of the recipe's for those settings, and every other step runs as saved. Settings a step takes from its recipe show as locked in the canvas inspector.
 
-A recipe can also hold settings for other stages (the **Other stages** panel on the recipe screen). A step of that stage that names the recipe takes them when the pipeline runs, so one recipe configures preprocessing, training and evaluation together; the recipe check reports a step whose stage the recipe holds nothing for.
+A recipe can also hold settings for other stages (the **Other stages** panel on the recipe screen). A step of that stage that names the recipe takes them when the pipeline runs, so one recipe configures preprocessing, training and evaluation together; the recipe check reports a step whose stage the recipe holds nothing for. Give a step id when adding an entry to set one step only; it wins over the entry for the whole stage type.
+
+An automation can watch a deployment's model: **Model inputs changed** fires when its dataset, tokenizer or normalization changed since it was made (at *Invalid* only for breaking changes, at *Stale* for any change), once for each set of changed inputs. Pair it with **Run pipeline** to retrain.
 
 A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
 

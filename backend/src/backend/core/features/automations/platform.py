@@ -21,6 +21,12 @@ class Platform(Protocol):
         raises ``LookupError`` for a deployment of another project or one that does not exist."""
         ...
 
+    async def model_status(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        """Whether the model a deployment serves still matches its inputs: ``{status, changes}`` as
+        ``GET /pipelines/lineage/status`` answers (``current``, ``stale``, ``invalid`` or ``unknown``); raises
+        ``LookupError`` for a deployment of another project or one that does not exist."""
+        ...
+
     async def pipelines(self, project_id: str) -> dict[str, str]:
         """Saved pipeline id -> name."""
         ...

@@ -176,7 +176,7 @@ class RecipeController:
             stages: dict[str, Any] = {}
             for stage, held in (current.get("stages") or {}).items():
                 try:
-                    accepted = {f["key"] for f in recipes.stage_fields(stage)}
+                    accepted = {f["key"] for f in recipes.stage_fields(recipes.split_stage_key(stage)[0])}
                 except RecipeError:
                     continue  # the stage is gone: its settings go with it
                 if kept_stage := {k: v for k, v in held.items() if k in accepted}:
@@ -217,7 +217,8 @@ class RecipeController:
         return config
 
     def resolve_stage(
-        self, config: dict[str, Any], project_id: str, has_upstream: bool, stage_type: str = recipes.TRAINING_STAGE
+        self, config: dict[str, Any], project_id: str, has_upstream: bool, stage_type: str = recipes.TRAINING_STAGE,
+        node_id: str = "",
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         """A canvas training step's config with its recipe applied (D22 §4.3), and the binding to record on the run.
 
@@ -239,7 +240,9 @@ class RecipeController:
         except recipes.RecipeNotFoundError as exc:
             raise RecipeError(f"Unknown recipe {recipe_id!r}") from exc
         if stage_type != recipes.TRAINING_STAGE:
-            held = (record.get("stages") or {}).get(stage_type)
+            entries = record.get("stages") or {}
+            # The entry for the stage type, then the one for this step (``stage@node_id``): the step's own wins.
+            held = {**(entries.get(stage_type) or {}), **(entries.get(f"{stage_type}@{node_id}") or {} if node_id else {})}
             if not held:
                 return config, None
             overrides = config.get("recipe_overrides")
@@ -279,6 +282,7 @@ class RecipeController:
                     "type": "evaluation",
                     "config": {
                         **((record.get("stages") or {}).get("evaluation") or {}),
+                        **((record.get("stages") or {}).get(f"evaluation@{EVALUATE_NODE_ID}") or {}),
                         **({"dataset_path": dataset_path} if dataset_path else {}),
                     },
                 }

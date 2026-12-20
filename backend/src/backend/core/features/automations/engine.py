@@ -65,6 +65,8 @@ class Engine:
             return await self._target_missed(automation, trigger["config"], since, now)
         if trigger["type"] == "drift":
             return await self._drifting(automation, trigger["config"], since)
+        if trigger["type"] == "dependency_changed":
+            return await self._inputs_changed(automation, trigger["config"])
         if trigger["type"] == "dataset_change":
             return await self._new_version(automation, trigger["config"])
         return None
@@ -112,6 +114,22 @@ class Engine:
         if worst is None:
             return None
         return Firing(f"Drift {worst['status']} on {worst['input']} (score {worst['score']:.2f})")
+
+    async def _inputs_changed(self, automation: dict[str, Any], config: dict[str, Any]) -> Firing | None:
+        """The served model's inputs changed at or above the level, and not already reported for this set of inputs."""
+        wanted = {"invalid"} if config.get("level", "invalid") == "invalid" else {"stale", "invalid"}
+        try:
+            found = await self.platform.model_status(automation["project_id"], config["deployment_id"])
+        except LookupError:
+            return None  # the deployment is gone, or is not this project's
+        if found["status"] not in wanted:
+            return None
+        names = sorted(str(c["input"]).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] for c in found["changes"])
+        summary = f"Model inputs changed ({found['status']}): {', '.join(names) or 'an input'}"
+        last = await self.store.runs(automation["id"], 1)
+        if last and last[0]["trigger_summary"] == summary:
+            return None  # reported already; it fires again when a different set of inputs changes
+        return Firing(summary)
 
     async def _new_version(self, automation: dict[str, Any], config: dict[str, Any]) -> Firing | None:
         datasets = await self.platform.datasets(automation["project_id"])

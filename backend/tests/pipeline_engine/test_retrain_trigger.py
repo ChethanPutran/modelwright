@@ -117,3 +117,66 @@ async def test_the_drift_trigger_fires_at_the_chosen_level(level: str, statuses:
 @pytest.mark.asyncio
 async def test_drift_of_a_deployment_that_is_gone_does_not_fire() -> None:
     assert await Engine(_Store(), _DriftPlatform(None, missing=True)).check(_drift_automation(), NOW) is None  # type: ignore[arg-type]
+
+
+class _ModelStatusPlatform:
+    def __init__(self, status: str, inputs: list[str] | None = None, missing: bool = False) -> None:
+        self.status, self.inputs, self.missing = status, inputs or ["/var/data/corpus.jsonl"], missing
+
+    async def model_status(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        if self.missing:
+            raise LookupError(deployment_id)
+        return {"status": self.status, "changes": [{"input": i, "status": self.status} for i in self.inputs]}
+
+
+class _LastRunStore:
+    def __init__(self, last_summary: str | None = None) -> None:
+        self.last = last_summary
+
+    async def runs(self, automation_id: str, limit: int, before: Any = None) -> list[dict[str, Any]]:
+        return [{"trigger_summary": self.last}] if self.last else []
+
+
+def _watching(level: str = "invalid") -> dict[str, Any]:
+    return {
+        "id": "a3",
+        "project_id": "p",
+        "created_at": NOW - timedelta(hours=1),
+        "last_checked_at": None,
+        "trigger": {"type": "dependency_changed", "config": {"deployment_id": "dep1", "level": level}},
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("level", "status", "fires"),
+    [
+        ("invalid", "invalid", True),
+        ("invalid", "stale", False),  # a compatible change does not retrain at the 'invalid' level
+        ("stale", "stale", True),
+        ("stale", "current", False),
+        ("stale", "unknown", False),
+    ],
+)
+async def test_the_inputs_changed_trigger_fires_at_the_chosen_level(level: str, status: str, fires: bool) -> None:
+    firing = await Engine(_LastRunStore(), _ModelStatusPlatform(status)).check(_watching(level), NOW)  # type: ignore[arg-type]
+    assert (firing is not None) is fires
+    if fires:
+        assert "corpus.jsonl" in firing.summary and status in firing.summary
+
+
+@pytest.mark.asyncio
+async def test_the_inputs_changed_trigger_fires_once_for_each_set_of_changed_inputs() -> None:
+    platform = _ModelStatusPlatform("invalid")
+    first = await Engine(_LastRunStore(), platform).check(_watching(), NOW)  # type: ignore[arg-type]
+    assert first is not None
+    assert await Engine(_LastRunStore(first.summary), platform).check(_watching(), NOW) is None  # type: ignore[arg-type]
+    other = _ModelStatusPlatform("invalid", ["/var/data/corpus.jsonl", "/var/tok/tokenizer.json"])
+    again = await Engine(_LastRunStore(first.summary), other).check(_watching(), NOW)  # type: ignore[arg-type]
+    assert again is not None and "tokenizer.json" in again.summary
+
+
+@pytest.mark.asyncio
+async def test_the_inputs_changed_trigger_ignores_a_deployment_that_is_gone() -> None:
+    gone = _ModelStatusPlatform("invalid", missing=True)
+    assert await Engine(_LastRunStore(), gone).check(_watching(), NOW) is None  # type: ignore[arg-type]
