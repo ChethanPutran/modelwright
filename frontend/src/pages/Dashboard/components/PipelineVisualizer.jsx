@@ -158,9 +158,9 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
 
   const handleConnect = useCallback((c) => onConnect?.(c.source, c.target), [onConnect]);
   // Select an arrow and press Delete: the owner decides (the canvas never drops it by itself), so a refused removal leaves it.
-  const handleBeforeDelete = useCallback(async ({ edges: gone }) => {
+  // React Flow 11 has no onBeforeDelete; edges here come from props (no onEdgesChange), so onEdgesDelete only reports.
+  const handleEdgesDelete = useCallback((gone) => {
     gone.forEach((e) => onDisconnect?.(e.source, e.target));
-    return false;
   }, [onDisconnect]);
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);
 
@@ -192,7 +192,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         zoomOnScroll={false}
         nodesConnectable={Boolean(onConnect)}
         onConnect={handleConnect}
-        onBeforeDelete={onDisconnect ? handleBeforeDelete : undefined}
+        onEdgesDelete={onDisconnect ? handleEdgesDelete : undefined}
         deleteKeyCode={onDisconnect ? ['Backspace', 'Delete'] : null}
         proOptions={{ hideAttribution: true }}
       />
