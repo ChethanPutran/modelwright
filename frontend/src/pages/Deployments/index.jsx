@@ -20,6 +20,7 @@ import { deploymentLine, deploymentTitle, replicaLine } from './format';
 import TryIt from './TryIt';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
+import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 
 // "Coming soon" targets come from the deployment stage's catalog options (disabled = planned), never from here.
 const comingSoon = (catalog) => {
@@ -148,6 +149,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
       {toolbar}
       <PageHeading title={deploymentTitle(s)} subtitle={deploymentLine(s, data.target_label)} />
       {s.status === 'failed' && s.error && <Alert severity="error">{`This deployment failed: ${s.error}`}</Alert>}
+      {s.model_uri && <ArtifactStatus uri={s.model_uri} quiet />}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '10px 12px', border: 1, borderColor: 'divider', borderRadius: '8px', fontSize: 12, flexWrap: 'wrap' }}>

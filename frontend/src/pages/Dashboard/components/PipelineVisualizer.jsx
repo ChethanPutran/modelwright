@@ -119,7 +119,7 @@ function ElbowEdge({ id, data, style }) {
 const EDGE_TYPES = { elbow: ElbowEdge };
 
 // `dots` is the theme colour of the canvas's dots (the Workspace's, or the lighter ones of the Assistant design).
-export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onConnect, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
+export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onConnect, onDisconnect, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
   const theme = useTheme();
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setEdges] = useEdgesState([]);
@@ -156,6 +156,11 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   }, [edges, byId, placed, setEdges]);
 
   const handleConnect = useCallback((c) => onConnect?.(c.source, c.target), [onConnect]);
+  // Select an arrow and press Delete: the owner decides (the canvas never drops it by itself), so a refused removal leaves it.
+  const handleBeforeDelete = useCallback(async ({ edges: gone }) => {
+    gone.forEach((e) => onDisconnect?.(e.source, e.target));
+    return false;
+  }, [onDisconnect]);
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);
 
   return (
@@ -185,6 +190,8 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         zoomOnScroll={false}
         nodesConnectable={Boolean(onConnect)}
         onConnect={handleConnect}
+        onBeforeDelete={onDisconnect ? handleBeforeDelete : undefined}
+        deleteKeyCode={onDisconnect ? ['Backspace', 'Delete'] : null}
         proOptions={{ hideAttribution: true }}
       />
     </Box>

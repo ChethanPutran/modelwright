@@ -15,3 +15,8 @@ export const getRecipeForm = (id) => apiService.request(`${recipe(id)}/form`);
 export const getRecipeCreateForm = () => apiService.request('/recipes/forms/create');
 export const createRecipe = (body) => apiService.request('/recipes', { method: 'POST', data: body });
 export const deleteRecipe = (id) => apiService.request(recipe(id), { method: 'DELETE' });
+/** The recipe checked against a saved pipeline (D22 §4.4): { ok, steps_using_recipe, problems, orphaned_settings, invalid_settings }. */
+export const checkRecipe = (id, pipelineId) => apiService.request(`${recipe(id)}/check`, { params: { pipeline_id: pipelineId } });
+/** A new revision without the settings the training stage no longer accepts. */
+export const tidyRecipe = (id) => apiService.request(`${recipe(id)}/tidy`, { method: 'POST' });
+export const listSavedPipelines = () => apiService.request('/pipelines/definitions');

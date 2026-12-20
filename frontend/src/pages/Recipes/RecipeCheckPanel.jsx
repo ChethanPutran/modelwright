@@ -1,0 +1,58 @@
+// The recipe checked against a saved pipeline (D22 §4.4): what fits, what does not, and one action to drop the
+// settings the training stage no longer accepts. A check reports; only the button changes the recipe.
+import { useState } from 'react';
+import { Alert, Box, Button, NativeSelect, Typography } from '@mui/material';
+import useApiData from '../../hooks/useApiData';
+import Can from '../../components/ui/Can.jsx';
+import { checkRecipe, listSavedPipelines, tidyRecipe } from './api';
+
+export default function RecipeCheckPanel({ recipeId, onChanged }) {
+  const pipelines = useApiData(listSavedPipelines, 'recipe-check-pipelines');
+  const [pipelineId, setPipelineId] = useState('');
+  const [version, setVersion] = useState(0);
+  const [notice, setNotice] = useState(null);
+  const report = useApiData(() => (pipelineId ? checkRecipe(recipeId, pipelineId) : null), `recipe-check|${recipeId}|${pipelineId}|${version}`);
+  const list = Array.isArray(pipelines.data) ? pipelines.data : [];
+  const r = report.data;
+
+  const tidy = async () => {
+    try {
+      const saved = await tidyRecipe(recipeId);
+      setNotice({ severity: 'success', text: `Saved as revision ${saved.revision} without the unsupported settings.` });
+      setVersion((v) => v + 1);
+      onChanged?.();
+    } catch (err) {
+      setNotice({ severity: 'error', text: err?.message || 'Could not update the recipe.' });
+    }
+  };
+
+  if (!list.length) return null;
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Check against a pipeline</Typography>
+        <NativeSelect value={pipelineId} onChange={(e) => { setPipelineId(e.target.value); setNotice(null); }} inputProps={{ 'aria-label': 'Pipeline to check against' }}>
+          <option value="">Choose a saved pipeline…</option>
+          {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </NativeSelect>
+      </Box>
+      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
+      {report.error && <Alert severity="error">{report.error}</Alert>}
+      {r && (
+        <Alert severity={r.ok ? 'success' : 'warning'}>
+          {r.ok ? `Used by ${r.steps_using_recipe.map((s) => s.name || s.node).join(', ')}; nothing to fix.` : 'This recipe does not fully fit the pipeline:'}
+          {r.problems.map((p) => <Box key={`${p.node}|${p.problem}`} sx={{ fontSize: 12 }}>{p.name || p.node ? `${p.name || p.node}: ` : ''}{p.problem}</Box>)}
+          {r.orphaned_settings.length > 0 && (
+            <Box sx={{ fontSize: 12 }}>The training stage no longer accepts: {r.orphaned_settings.join(', ')}.</Box>
+          )}
+          {r.invalid_settings && <Box sx={{ fontSize: 12 }}>{r.invalid_settings}</Box>}
+        </Alert>
+      )}
+      {r?.orphaned_settings.length > 0 && (
+        <Can action="write" what="update a recipe">
+          <Button variant="outlined" size="small" sx={{ alignSelf: 'flex-start' }} onClick={tidy}>Remove unsupported settings</Button>
+        </Can>
+      )}
+    </Box>
+  );
+}
