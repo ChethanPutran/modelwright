@@ -507,6 +507,21 @@ export const BuilderTab = ({
     notify(fresh.jobId ? `${from.name} now feeds ${to.name} (${plan.field.label})` : `${to.name}: ${fresh.error}`, fresh.jobId ? 'success' : 'error');
   }, [isRunning, saved, definition, pipeline, edges, setPipeline, notify]);
 
+  // Removing an arrow: a saved pipeline drops the edge; in a local pipeline the arrow is the target's input, so say where to clear it.
+  const disconnectSteps = useCallback((source, target) => {
+    if (isRunning) {
+      notify('Wait for the run to finish before changing the pipeline.', 'warning');
+      return;
+    }
+    if (!saved) {
+      notify('This arrow is the input of the step it points to. Clear that input in the step\'s settings to remove it.', 'info');
+      return;
+    }
+    setDefinition((d) => ({ ...d, document: { ...d.document, edges: d.document.edges.filter((e) => !(e.source === source && e.target === target)) } }));
+    setDefinitionDirty(true);
+    notify('Arrow removed. Save the pipeline to keep it.', 'success');
+  }, [isRunning, saved, notify]);
+
   /* ------------------ Single-stage execution ----------------- */
 
   /**
@@ -741,7 +756,7 @@ export const BuilderTab = ({
           </Box>
         ) : (
           <>
-            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onConnect={connectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }} />
+            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
                 <Typography sx={{ fontSize: 11, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>

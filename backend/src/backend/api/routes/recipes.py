@@ -80,6 +80,17 @@ async def check_recipe(recipe_id: str, pipeline_id: str, request: Request) -> di
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.post("/{recipe_id}/tidy", response_model=Recipe)
+async def tidy_recipe(recipe_id: str, request: Request) -> dict[str, Any]:
+    """Save a new revision without the settings the training stage no longer accepts (D22 §4.4)."""
+    try:
+        return await get_recipe_controller().tidy(recipe_id, current_project(request))
+    except RecipeNotFoundError as exc:
+        raise _not_found(recipe_id) from exc
+    except RecipeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.put("/{recipe_id}", response_model=Recipe)
 async def save_recipe(recipe_id: str, body: RecipeWrite, request: Request) -> dict[str, Any]:
     """Save from the form (settings) or the YAML tab (yaml); changed settings or bindings make a new revision."""

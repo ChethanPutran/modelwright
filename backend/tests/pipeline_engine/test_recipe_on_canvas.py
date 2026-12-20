@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -136,3 +137,13 @@ async def test_a_run_without_a_recipe_is_unchanged(recipes: RecipeController) ->
         document, user_id="u", priority=JobPriority.NORMAL, project_id=PROJECT
     )
     assert orchestrator.calls[0]["definition"] == document and orchestrator.calls[0]["origin"] == {}
+
+
+def test_tidy_drops_settings_the_stage_no_longer_accepts_in_a_new_revision(recipes: RecipeController) -> None:
+    record = recipes.store.create("r", {"num_epochs": 2, "retired_setting": 1}, {"model_name": "distilgpt2"}, PROJECT)
+    tidied = asyncio.run(recipes.tidy(record["id"], PROJECT))
+    assert tidied["revision"] == record["revision"] + 1
+    assert tidied["settings"] == {"num_epochs": 2}
+    assert tidied["model_name"] == "distilgpt2"  # bindings are kept
+    again = asyncio.run(recipes.tidy(record["id"], PROJECT))
+    assert again["revision"] == tidied["revision"]  # nothing to drop: no new revision

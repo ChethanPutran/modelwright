@@ -154,6 +154,25 @@ class RecipeController:
         saved = await get_workspace_store().get_definition(project_id, pipeline_id)
         return check_recipe(record, saved["document"], saved["revision"])
 
+    async def tidy(self, recipe_id: str, project_id: str) -> dict[str, Any]:
+        """Save a new revision without the settings the training stage no longer accepts (D22 §4.4 "update"). It keeps
+        every other setting and the bindings; nothing is saved when nothing is orphaned."""
+
+        def work() -> dict[str, Any]:
+            current = self.store.get(recipe_id, project_id)
+            keep = recipes.setting_keys()
+            settings = dict(current.get("settings") or {})
+            kept = {k: v for k, v in settings.items() if k in keep}
+            if kept == settings:
+                return self.view(current)
+            record = self.store.save(
+                recipe_id, project_id, str(current["name"]), recipes.validate_settings(kept),
+                {k: current.get(k) for k in recipes.BINDING_FIELDS},  # as stored: tidying never rebinds
+            )
+            return self.view(record)
+
+        return await asyncio.to_thread(work)
+
     async def delete(self, recipe_id: str, project_id: str) -> dict[str, Any]:
         return await asyncio.to_thread(self.store.delete, recipe_id, project_id)
 

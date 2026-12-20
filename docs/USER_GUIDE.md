@@ -41,7 +41,8 @@ Each step card has a dot on its left edge (input) and one on its right (output).
 left dot of another to draw an arrow: the second step then reads the first step's output. If the arrow is not allowed, the
 canvas says why: a step cannot feed itself, an arrow cannot be repeated or close a loop, the output must be a kind the other
 step accepts (for example a model for Deploy, data for Preprocess), and nothing changes while a run is active. In a saved
-pipeline the arrow is kept when you save.
+pipeline the arrow is kept when you save. To remove an arrow in a saved pipeline, click it and press Delete; in an unsaved
+pipeline the arrow is the step's input, so clear that input in the step's settings.
 
 ## Dataset statistics
 

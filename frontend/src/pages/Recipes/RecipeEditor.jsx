@@ -11,6 +11,7 @@ import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { estimateRecipe, getRecipe, getRecipeForm, runRecipe, saveRecipe } from './api';
 import EstimatePanel from './EstimatePanel';
+import RecipeCheckPanel from './RecipeCheckPanel';
 import RecipeForm from './RecipeForm';
 import Can from '../../components/ui/Can.jsx';
 
@@ -78,6 +79,7 @@ export default function RecipeEditor({ recipeId }) {
           <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
         </Box>
       )}
+      <RecipeCheckPanel recipeId={recipeId} onChanged={recipe.reload} />
       <EstimatePanel
         estimate={estimate.data}
         loading={estimate.loading}
