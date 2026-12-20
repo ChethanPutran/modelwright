@@ -9,7 +9,9 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from backend.core.platform.database.base import create_engine
 
 
 def aware(value: datetime) -> datetime:
@@ -22,7 +24,7 @@ class SqlStore:
 
     def __init__(self, url: str) -> None:
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session: async_sessionmaker[AsyncSession] = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = False
         self._lock = asyncio.Lock()

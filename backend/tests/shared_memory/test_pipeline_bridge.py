@@ -32,7 +32,7 @@ from backend.common.job_models import (
 from backend.core.engines.runs.models import NodeConfig, Pipeline, PipelineEdge, PipelineNode
 from backend.core.pipeline.engine.executor import NodeJobProxy, PipelineExecutor
 from backend.core.pipeline.engine.handlers import base_handler
-from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
+from backend.core.pipeline.engine.handlers.base_handler import BaseHandler, StepStopped
 from backend.core.pipeline.engine.orchestration.models import TaskState
 from backend.core.pipeline.engine.orchestration.pipeline_bridge import (
     NODE_TASK_NAME,
@@ -365,6 +365,51 @@ async def test_cancelling_the_pipeline_cancels_the_remote_task(redis_db, monkeyp
         tasks = await dispatcher.store.list_tasks()
         assert len(tasks) == 1
         assert tasks[0].state == TaskState.CANCELLED
+    finally:
+        await dispatcher.stop()
+        await _stop_worker(worker, worker_task)
+
+
+class TickingHandler(BaseHandler):
+    """A step that never reads its stop request (like preprocessing): it only reports progress from its thread."""
+
+    def __init__(self):
+        self.ended = threading.Event()
+        self.stopped = False
+        self.finished = False
+
+    async def execute(self, job):
+        def work(report):
+            try:
+                for i in range(200):  # up to ~10 s
+                    time.sleep(0.05)
+                    report(i / 2, "tick")
+                self.finished = True
+            except StepStopped:
+                self.stopped = True
+            finally:
+                self.ended.set()
+
+        await self._run_with_progress(job, work, min_interval=0.0)
+        return {}
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_step_stops_on_the_worker_instead_of_running_to_the_end(redis_db, monkeypatch):
+    """ISS-0214: cancelling the task cancelled only the await; the step's thread ran on."""
+    monkeypatch.setattr(base_handler, "manager", RedisProgressPublisher(redis_db))
+    ticking = TickingHandler()
+    worker, worker_task = await _start_worker({"model_training": ticking}, "w1", lease_seconds=3)
+    dispatcher = SharedMemoryNodeDispatcher(redis_url=redis_db, poll_interval_seconds=0.1)
+    await dispatcher.start()
+    try:
+        pending = asyncio.create_task(dispatcher.dispatch("model_training", _proxy_job()))
+        await asyncio.sleep(0.5)
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        assert await asyncio.to_thread(ticking.ended.wait, 6), "the step's thread kept running after the cancel"
+        assert ticking.stopped and not ticking.finished
     finally:
         await dispatcher.stop()
         await _stop_worker(worker, worker_task)

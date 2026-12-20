@@ -19,10 +19,11 @@ from typing import Any, Literal
 
 from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint, delete, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.platform.config import settings
+from backend.core.platform.database.base import create_engine
 from backend.core.tenancy.secrets.crypto import Sealed, seal, unseal
 
 logger = logging.getLogger(__name__)
@@ -156,7 +157,7 @@ class SecretStore:
 
     def __init__(self, url: str) -> None:
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = False
         self._lock = asyncio.Lock()

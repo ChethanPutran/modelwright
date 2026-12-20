@@ -147,10 +147,10 @@ class RerunRequest(Contract):
         "resume_from": {"node_id": "train", "checkpoint_id": "ck_e2"},
         "reuse_completed_steps": True,
     }
-    overrides: dict[str, dict[str, Any]] = Field(description="node_id → settings patch")
-    deterministic: bool = Field(description="default false")
+    overrides: dict[str, dict[str, Any]] = Field(default_factory=dict, description="node_id → settings patch")
+    deterministic: bool = Field(False, description="pin the recorded seeds; default false")
     resume_from: RerunRequestResumeFrom | None = Field(None)
-    reuse_completed_steps: bool = Field(description="default true")
+    reuse_completed_steps: bool = Field(True, description="keep the steps that finished; default true")
 
 
 class RerunRequestResumeFrom(Contract):

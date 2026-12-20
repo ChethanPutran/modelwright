@@ -13,11 +13,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, case, delete, func, select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.core.features.monitoring import histogram
-from backend.core.platform.database.base import Base
+from backend.core.platform.database.base import Base, create_engine
 
 RULE_PREFIX = "rl_"
 ALERT_PREFIX = "al_"
@@ -129,7 +129,7 @@ class MonitoringStore:
     """Async store of the monitoring tables (one engine on the run-store database)."""
 
     def __init__(self, url: str) -> None:
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = False
         self._lock = asyncio.Lock()

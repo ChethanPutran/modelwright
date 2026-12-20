@@ -11,6 +11,7 @@ from backend.core.engines.runs.models import Pipeline
 from backend.core.pipeline.engine.config import PipelineConfig
 from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+from backend.core.pipeline.engine.rerun import REUSED_KEY, STAGE_NODE_TYPES
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
@@ -94,14 +95,18 @@ class PipelineController(BaseController):
         priority: JobPriority,
         project_id: str = DEFAULT_PROJECT,
         pipeline_id: str | None = None,
+        rerun_of: str | None = None,
+        deterministic: bool = False,
     ) -> dict[str, Any]:
-        """Execute a pipeline definition supplied by the API client; ``pipeline_id`` names the saved pipeline."""
+        """Execute a pipeline definition supplied by the API client; ``pipeline_id`` names the saved pipeline,
+        ``rerun_of`` the run this one repeats."""
         if not pipeline_json:
             return await self.execute_pipeline(user_id=user_id or "system", priority=priority)
 
         pipeline = self._pipeline_from_definition(pipeline_json)
         result = await self.orchestrator._execute_pipeline(
-            pipeline, user_id=user_id, priority=priority, project_id=project_id, pipeline_id=pipeline_id
+            pipeline, user_id=user_id, priority=priority, project_id=project_id, pipeline_id=pipeline_id,
+            definition=pipeline_json, rerun_of=rerun_of, deterministic=deterministic,
         )
         return {
             "execution_id": str(result.get("execution_id")),
@@ -135,21 +140,11 @@ class PipelineController(BaseController):
 
     def _frontend_node_type(self, stage_type: str) -> str:
         """Map UI stage identifiers to backend node types."""
-        return {
-            "data_collection": NodeType.DATA_INGESTION.value,
-            "preprocessing": NodeType.DATA_PROCESSING.value,
-            "tokenization": NodeType.TOKENIZATION.value,
-            "featurize": NodeType.FEATURIZE.value,
-            "training": NodeType.MODEL_TRAINING.value,
-            "finetuning": NodeType.MODEL_FINETUNING.value,
-            "evaluation": NodeType.MODEL_EVALUATION.value,
-            "optimization": NodeType.OPTIMIZATION.value,
-            "deployment": NodeType.MODEL_DEPLOYMENT.value,
-            "batch_inference": NodeType.BATCH_INFERENCE.value,
-            "model_graph": NodeType.MODEL_GRAPH.value,
-        }.get(stage_type, stage_type)
+        return STAGE_NODE_TYPES.get(stage_type, stage_type)
 
     def _job_from_node(self, node: dict[str, Any]) -> BaseJob | None:
+        if (node.get("metadata") or {}).get(REUSED_KEY):
+            return None  # a step re-used from an earlier run does not run again (ISS-0256)
         job_id = node.get("job_id") or node.get("jobId")
         if not job_id:
             # A run started from a document (no job made by the stage's own route): make the same typed job (ISS-0191).

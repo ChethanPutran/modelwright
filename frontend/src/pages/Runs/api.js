@@ -44,6 +44,9 @@ export const promoteCheckpoint = (id, checkpointId, body) =>
 /** Re-run the pipeline with settings overrides, from a checkpoint, or deterministically (RerunRequest). */
 export const rerun = (id, body) => apiService.request(`${run(id)}/rerun`, { method: 'POST', data: body });
 
+/** Delete a finished run, its records and the files only it made (409 while it runs). */
+export const deleteRun = (id) => apiService.request(run(id), { method: 'DELETE' });
+
 /** Download a stored artifact (a file, or a folder as a zip). */
 export async function downloadArtifact(uri, name) {
   const blob = await apiService.request('/pipelines/artifacts/download', { params: { uri }, responseType: 'blob' });

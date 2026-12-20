@@ -57,7 +57,30 @@ def _to_uuid(value: Any) -> UUID:
     return UUID(str(value))
 
 
+ACTIVE_STATUSES = ("running", "paused", "created", "pending")
+
+
+class RunNotActiveError(ValueError):
+    """A pause, resume or stop was asked of a run that has ended."""
+
+
+class RunStillActiveError(ValueError):
+    """A run that is still running cannot be deleted."""
+
+
 RUN_SAVE_INTERVAL = 2.0  # seconds between run-store saves of a running execution
+
+
+def _definition_of(document: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The submitted pipeline document as a re-run needs it: steps (id, name, type, settings) and edges, no job ids."""
+    if not document:
+        return None
+    nodes = [
+        {"id": n["id"], "name": n.get("name"), "type": n.get("type"), "config": n.get("config") or {}}
+        for n in document.get("nodes") or []
+        if isinstance(n, dict) and n.get("id")
+    ]
+    return {"nodes": nodes, "edges": document.get("edges") or []}
 
 
 async def _run_environment() -> dict[str, Any] | None:
@@ -102,6 +125,9 @@ class ExecutionContext:
         self.project_id: str = DEFAULT_PROJECT  # the project the run belongs to (ISS-0045)
         self.run_number: int | None = None  # per-project run number ("Run #12"), set when the run starts
         self.environment: dict[str, Any] | None = None  # RunEnvironment of the process that started the run (ISS-0093)
+        self.definition: dict[str, Any] | None = None  # the pipeline document the run was started with (ISS-0256)
+        self.rerun_of: str | None = None  # the run this one repeats (ISS-0256)
+        self.deterministic: bool = False  # a re-run with the recorded seeds pinned
 
 
 class PipelineOrchestrator:
@@ -676,6 +702,9 @@ class PipelineOrchestrator:
             "error": ctx.error,
             "control": controls.get(execution_key(ctx.execution_id)),
             "environment": ctx.environment,
+            "definition": ctx.definition,
+            "rerun_of": ctx.rerun_of,
+            "deterministic": ctx.deterministic,
             "steps": [self._node_summary(ctx, node) for node in ctx.pipeline.nodes.values()],
         }
 
@@ -863,6 +892,9 @@ class PipelineOrchestrator:
         priority: JobPriority = JobPriority.NORMAL,
         project_id: str = DEFAULT_PROJECT,
         pipeline_id: str | None = None,
+        definition: dict[str, Any] | None = None,
+        rerun_of: str | None = None,
+        deterministic: bool = False,
     ) -> dict[str, Any]:
         optimization_result = self.pipeline_optimizer.optimize(pipeline)
         pipeline = optimization_result.pipeline
@@ -889,6 +921,9 @@ class PipelineOrchestrator:
         execution_context.generated_code_path = generated_code["path"]
         execution_context.project_id = project_id
         execution_context.pipeline_id = pipeline_id
+        execution_context.definition = _definition_of(definition)
+        execution_context.rerun_of = rerun_of
+        execution_context.deterministic = deterministic
         execution_context.run_number = await self._next_run_number(project_id)
         execution_context.environment = await _run_environment()
         for node in pipeline.nodes.values():  # the run's jobs belong to its project (ISS-0046)
@@ -1058,9 +1093,10 @@ class PipelineOrchestrator:
             return {"execution_id": str(execution_id), "action": action, "applied": ok}
         ctx = self.active_executions.get(execution_id)
         if ctx is None:
+            await self._raise_not_active(execution_id, action)
             raise KeyError(f"Execution {execution_id} not found")
         if ctx.status not in ("running", "paused", "created", "pending"):
-            raise ValueError(f"Execution is {ctx.status}; nothing to {action}")
+            raise RunNotActiveError(f"Execution is {ctx.status}; nothing to {action}")
         state = controls.apply(execution_key(execution_id), action)
         # Running steps that support it pause themselves; reflect that now.
         await self._emit_execution_update({
@@ -1070,6 +1106,33 @@ class PipelineOrchestrator:
             "level": "warning" if action == "pause" else "info",
         })
         return {"execution_id": str(execution_id), "action": action, "state": state}
+
+    async def _raise_not_active(self, execution_id: UUID, action: str) -> None:
+        """A run that is only in the run store (finished, or interrupted by a restart) is not 'not found' (ISS-0257)."""
+        stored = await self.execution_snapshot(str(execution_id))
+        if stored is not None:
+            raise RunNotActiveError(f"Execution is {stored.get('status') or 'finished'}; nothing to {action}")
+
+    async def delete_execution(self, execution_id: UUID) -> dict[str, Any]:
+        """Remove a finished run and its records; returns its snapshot. Raises ``RunNotActiveError`` while it runs
+        and ``KeyError`` for an unknown run (ISS-0257)."""
+        ctx = self.active_executions.get(execution_id)
+        if ctx is not None and ctx.status in ACTIVE_STATUSES:
+            raise RunStillActiveError(f"Execution is {ctx.status}; stop it before deleting it")
+        snapshot = await self.execution_snapshot(str(execution_id))
+        if snapshot is None:
+            raise KeyError(f"Execution {execution_id} not found")
+        if ctx is None and snapshot.get("status") in ACTIVE_STATUSES and self.run_store is not None:
+            logger.info("Deleting run %s that was left %s by a restart", execution_id, snapshot.get("status"))
+        if self.run_store is not None:
+            await self.run_store.delete(str(execution_id))
+        self.active_executions.pop(execution_id, None)
+        self._run_saved_at.pop(str(execution_id), None)
+        for job_id in [j for j, job in self._jobs.items() if getattr(job, "execution_id", None) == execution_id]:
+            self._jobs.pop(job_id, None)
+        controls.clear_prefix(execution_key(execution_id))
+        await self.state_manager.cleanup_checkpoints(execution_id)
+        return snapshot
 
     def _graceful(self, node: PipelineNode) -> bool:
         """Whether stop asks the step to end itself (data collection keeps what it has; handlers with
@@ -1093,6 +1156,8 @@ class PipelineOrchestrator:
         pipeline continues). Other steps: stop cancels a running step;
         pause holds a step that has not started yet.
         """
+        if execution_id not in self.active_executions:
+            await self._raise_not_active(execution_id, action)
         _ctx, node = self._find_node(execution_id, node_id)
         status = node.status.value if hasattr(node.status, "value") else str(node.status)
         if status in ("completed", "failed", "cancelled", "skipped"):
