@@ -28,7 +28,7 @@ No other backend package.
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.text`, `features.checkpoints`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.training`, `pipeline.engine`
 
 ### Settings read
 

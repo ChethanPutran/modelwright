@@ -51,7 +51,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.training`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 

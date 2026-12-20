@@ -48,6 +48,7 @@ None.
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
+- `backend/tests/pipeline_engine/test_pipeline_revisions.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`
 
