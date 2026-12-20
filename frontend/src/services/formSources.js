@@ -5,7 +5,7 @@ import { apiService } from './api';
 const list = (data) => (Array.isArray(data) ? data : []);
 
 export const FORM_SOURCES = {
-  datasets: async () => list(await apiService.listDatasets()).map((d) => ({ value: d.id, label: d.name || d.id })),
+  datasets: async () => list(await apiService.listDatasets()).map((d) => ({ value: d.id, label: [d.name || d.id, d.kind_short_label || d.kind, d.version].filter(Boolean).join(' · ') })),
   recipes: async () => list(await apiService.request('/recipes')).map((r) => ({ value: r.id, label: r.name || r.id })),
   pipelines: async () => list(await apiService.request('/pipelines/definitions')).map((p) => ({ value: p.id, label: p.name || p.id })),
   model_graphs: async () => list(await apiService.listModelGraphs()).map((g) => ({ value: g.id, label: g.name || g.id })),
