@@ -193,6 +193,18 @@ def test_an_unreachable_server_and_a_timeout_are_readable() -> None:
         asyncio.run(_client(slow).chat({"model": "m", "messages": []}))
 
 
+def test_a_connection_that_times_out_is_not_reported_as_a_slow_answer() -> None:
+    """A firewall or another Docker network drops the connection: that is "could not be reached", not "too slow"."""
+
+    def dropped(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("no answer to the connection")
+
+    with pytest.raises(AssistantUnavailableError, match="connection timed out") as raised:
+        asyncio.run(_client(dropped).chat({"model": "m", "messages": []}))
+    assert "could not be reached" in str(raised.value) and "ASSISTANT_BASE_URL" in str(raised.value)
+    assert "did not answer in time" not in str(raised.value)
+
+
 def test_an_answer_that_is_not_json_is_unavailable() -> None:
     client = _client(lambda request: httpx.Response(200, text="<html>proxy</html>"))
     with pytest.raises(AssistantUnavailableError, match="did not answer with JSON"):
