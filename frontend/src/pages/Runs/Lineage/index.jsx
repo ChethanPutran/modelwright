@@ -14,6 +14,7 @@ import usePlannedAction from '../../../hooks/usePlannedAction';
 import { formatStamp } from '../../../utils/format';
 import { compareRuns, downloadAuditBundle, getLineage, getRecord, listArtifacts, rerun } from '../api';
 import { lineageChain, producingRun } from './chain';
+import ArtifactStatus from './ArtifactStatus';
 import LineageChain from './LineageChain';
 import Can from '../../../components/ui/Can.jsx';
 
@@ -85,6 +86,7 @@ export default function Lineage() {
       {graph.error && <Alert severity="error">{graph.error}</Alert>}
       {!models.loading && !uri && <Alert severity="info">No trained model yet. Lineage appears here once a run stores a model.</Alert>}
 
+      {uri && <ArtifactStatus uri={uri} />}
       {uri && (
         <Panel variant="card" headerSx={cardHeadSx} title="Lineage" actions={<Box component="span" sx={lab}>newest on the left · click a step to open it</Box>}>
           <LineageChain items={chain} onOpen={open} />

@@ -27,7 +27,7 @@ Model registry: registered models, versions, stages and model cards (d21 Models)
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.bundles`, `features.checkpoints`, `features.deployment`, `features.evaluation`, `features.inference`, `features.monitoring`, `features.rollouts`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.bundles`, `features.checkpoints`, `features.deployment`, `features.evaluation`, `features.inference`, `features.monitoring`, `features.rollouts`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -39,6 +39,7 @@ None.
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/registry/test_source_step.py`
 - `backend/tests/registry/test_versions_by_uri.py`
 - `backend/tests/seed/test_demo_seed.py`

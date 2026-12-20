@@ -24,6 +24,7 @@ from backend.api.schemas.recipes import (
 from backend.controllers import create_forms
 from backend.controllers.recipe_controller import get_recipe_controller
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
+from backend.core.features.workspace.store import DefinitionNotFoundError
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 
@@ -65,6 +66,18 @@ async def get_recipe(recipe_id: str, request: Request) -> dict[str, Any]:
         return await get_recipe_controller().get(recipe_id, current_project(request))
     except RecipeNotFoundError as exc:
         raise _not_found(recipe_id) from exc
+
+
+@router.get("/{recipe_id}/check")
+async def check_recipe(recipe_id: str, pipeline_id: str, request: Request) -> dict[str, Any]:
+    """The recipe checked against a saved pipeline: steps that use it, steps that cannot, training steps without a
+    recipe, and settings the training stage no longer accepts (D22 §4.4). It reports and changes nothing."""
+    try:
+        return await get_recipe_controller().check(recipe_id, current_project(request), pipeline_id)
+    except RecipeNotFoundError as exc:
+        raise _not_found(recipe_id) from exc
+    except DefinitionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.put("/{recipe_id}", response_model=Recipe)

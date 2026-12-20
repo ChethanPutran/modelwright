@@ -40,6 +40,7 @@ class JobType(Enum):
     BATCH_INFERENCE = "batch_inference"
     MODEL_GRAPH = "model_graph"
     DATA_PIPELINE = "data_pipeline"
+    RELEASE = "release"
     # Data jobs started from the data screens, not the builder (ISS-0200): one-step runs on the orchestrator.
     DATASET_IMPORT = "dataset_import"
     LABELING_SUGGESTIONS = "labeling_suggestions"
@@ -89,6 +90,7 @@ class NodeType(Enum):
     BATCH_INFERENCE = "batch_inference"
     MODEL_GRAPH = "model_graph"
     DATA_PIPELINE = "data_pipeline"
+    RELEASE = "release"
     DATASET_IMPORT = "dataset_import"
     LABELING_SUGGESTIONS = "labeling_suggestions"
     LABELING_DATASET_VERSION = "labeling_dataset_version"
@@ -118,6 +120,7 @@ class ExecutionEvent(Enum):
     NODE_STARTED = "node_started"
     NODE_COMPLETED = "node_completed"
     NODE_FAILED = "node_failed"
+    NODE_SKIPPED = "node_skipped"
     NODE_RETRYING = "node_retrying"
     PIPELINE_STARTED = "pipeline_started"
     PIPELINE_COMPLETED = "pipeline_completed"

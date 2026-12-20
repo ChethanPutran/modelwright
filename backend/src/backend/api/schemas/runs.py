@@ -285,6 +285,7 @@ class RunStep(Contract):
         "memory_reserved_gb": None,
         "config_hash": None,
         "fingerprint": None,
+        "signals": None,
     }
     node_id: str
     name: str
@@ -310,6 +311,9 @@ class RunStep(Contract):
         None,
         description="sha256 of step type + config_hash + input content hashes + code version; null until the inputs"
         " are hashed",
+    )
+    signals: dict[str, Any] | None = Field(
+        None, description="how the step ended, for gates and automations: target_met, stop_reason (D22 §4.6)"
     )
 
 

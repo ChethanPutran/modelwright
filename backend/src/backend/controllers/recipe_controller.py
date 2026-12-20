@@ -145,6 +145,15 @@ class RecipeController:
 
         return await asyncio.to_thread(work)
 
+    async def check(self, recipe_id: str, project_id: str, pipeline_id: str) -> dict[str, Any]:
+        """The recipe checked against a saved pipeline (D22 §4.4); DefinitionNotFoundError for an unknown pipeline."""
+        from backend.core.features.training.recipe_check import check_recipe
+        from backend.core.features.workspace.store import get_workspace_store
+
+        record = await self.get(recipe_id, project_id)
+        saved = await get_workspace_store().get_definition(project_id, pipeline_id)
+        return check_recipe(record, saved["document"], saved["revision"])
+
     async def delete(self, recipe_id: str, project_id: str) -> dict[str, Any]:
         return await asyncio.to_thread(self.store.delete, recipe_id, project_id)
 

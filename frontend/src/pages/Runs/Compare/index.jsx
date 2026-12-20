@@ -13,6 +13,7 @@ import useApiData from '../../../hooks/useApiData';
 import { saveBlob } from '../../../utils/download';
 import { getMetrics, listRuns } from '../api';
 import { minutesSeconds, runSeconds, trainingStep } from '../RunsView/runText';
+import RunDiffPanel from './RunDiffPanel';
 import SettingsDiff from './SettingsDiff';
 
 const COLORS = ['primary.main', 'orange.main', 'secondary.main', 'success.main', 'info.main'];
@@ -169,6 +170,7 @@ export default function Compare() {
         </Panel>
       </Box>
 
+      {chosen.length === 2 && <RunDiffPanel a={chosen[0].execution_id} b={chosen[1].execution_id} />}
       <SettingsDiff title={onlyDiff ? 'Setting (differences only)' : 'Setting'} columns={columns} rows={rows} />
       {chosen.length > 1 && same.length > 0 && (
         <Box sx={{ fontSize: 12, color: 'text.secondary' }}>

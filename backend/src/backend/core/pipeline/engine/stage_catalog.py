@@ -18,7 +18,7 @@ some earlier stage of the pipeline must produce before the builder lets this sta
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import BaseModel
 
@@ -274,6 +274,7 @@ def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
 
     modalities = [MODALITIES.get(n) for n in MODALITIES]
+    text = {"modality": ["text"]}
     ts = {"modality": ["timeseries"]}  # each featurizer's fields show only for its modality
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
@@ -291,9 +292,18 @@ def _featurize() -> dict[str, Any]:
                 "select",
                 default=_default(C, "modality"),
                 options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities],
-                helperText="Text is featurized by the Tokenization step",
+                helperText="Text fits a tokenizer on the train split, like the Tokenization step",
             ),
             _field("dataset_path", "Input Data", "artifact", accept=["raw_data", "clean_data"], helperText=UPSTREAM_DATA),
+            _field(
+                "tokenizer_type", "Tokenizer", "select", default=_default(C, "tokenizer_type"), showWhen=text,
+                options=[_opt("bpe", "BPE"), _opt("wordpiece", "WordPiece"), _opt("unigram", "Unigram")],
+                helperText=C.model_fields["tokenizer_type"].description,
+            ),
+            _field(
+                "vocab_size", "Vocabulary size", "number", min=100, max=200000, default=_default(C, "vocab_size"),
+                showWhen=text,
+            ),
             _field(
                 "target_column", "Column to predict", "text", placeholder="empty = the last numeric column", showWhen=ts
             ),
@@ -365,6 +375,9 @@ def _featurize() -> dict[str, Any]:
             ),
         ],
         "advancedFields": [
+            _field("min_frequency", "Minimum pair frequency", "number", min=1, default=_default(C, "min_frequency"), showWhen=text),
+            _field("lowercase", "Lowercase", "boolean", default=_default(C, "lowercase"), showWhen=text),
+            _field("text_field", "Text field", "text", default="", placeholder="content or text", showWhen=text),
             _field("stride", "Stride", "number", min=1, max=4096, default=_default(C, "stride"), showWhen=ts),
             _field("flip", "Random horizontal flip", "boolean", default=_default(C, "flip"), showWhen=image),
             _field(
@@ -502,7 +515,12 @@ def _training() -> dict[str, Any]:
             _field(
                 "recipe",
                 "Recipe",
-                "text",
+                "select",
+                optionsUrl="/recipes",
+                optionsValue="id",
+                optionsLabel="name",
+                allowEmpty=True,
+                emptyLabel="None: the settings on this step",
                 placeholder="rc_… (empty = the settings on this step)",
                 helperText="Its settings, model and dataset are applied when the run starts and replace the values here",
             ),
@@ -720,6 +738,54 @@ def _model_graph() -> dict[str, Any]:
     }
 
 
+def _data_pipeline() -> dict[str, Any]:
+    return {
+        "id": "data_pipeline",
+        "name": "Data Pipeline",
+        "color": "#0891b2",
+        "produces": [{"kind": "clean_data", "key": "output_path", "label": "Dataset version"}],
+        "requires": [],
+        "fields": [
+            _field(
+                "pipeline_id",
+                "Data pipeline",
+                "select",
+                required=True,
+                optionsUrl="/data-pipelines",
+                optionsValue="id",
+                optionsLabel="name",
+                helperText="Built into a new dataset version when the run reaches this step: its latest saved revision, "
+                "recorded on the run. Edit the steps on the Data pipelines screen",
+            ),
+        ],
+        "advancedFields": [],
+    }
+
+
+def _release() -> dict[str, Any]:
+    from backend.core.engines.ml.serving.release_config import ReleaseConfig as C
+
+    return {
+        "id": "release",
+        "name": "Release",
+        "color": "#16a34a",
+        "produces": [{"kind": "model", "key": "released_model", "label": "Registered model version"}],
+        "requires": ["model"],
+        "fields": [
+            _field("model_name", "Registered model name", "text", required=True, default="",
+                   helperText=C.model_fields["model_name"].description),
+            _field("stage", "Start in stage", "select", default=_default(C, "stage"),
+                   options=[_opt("", "No stage"), _opt("staging", "Staging"), _opt("production", "Production")],
+                   helperText=C.model_fields["stage"].description),
+        ],
+        "advancedFields": [
+            _field("task", "Task of a new model", "select", default=_default(C, "task"),
+                   options=[_opt(k, k.replace("_", " ").capitalize()) for k in get_args(C.model_fields["task"].annotation)]),
+            _field("description", "Version note", "text", default=""),
+        ],
+    }
+
+
 def _batch_inference() -> dict[str, Any]:
     from backend.core.engines.ml.inference.config import BatchInferenceConfig as C
 
@@ -919,6 +985,7 @@ BUILDERS = [
     _preprocessing,
     _tokenization,
     _featurize,
+    _data_pipeline,
     _model_graph,
     _training,
     _finetuning,
@@ -926,11 +993,22 @@ BUILDERS = [
     _optimization,
     _deployment,
     _batch_inference,
+    _release,
 ]
 
 
+RUN_IF_FIELD = _field(
+    "run_if", "Run only if", "text", default="",
+    helperText="Skip this step unless an earlier step's output says so, e.g. train.target_met or "
+    "train.metrics.eval_loss <= 2. A skipped step is recorded as skipped, not failed",
+)
+
+
 def stage_catalog() -> list[dict[str, Any]]:
-    return [build() for build in BUILDERS]
+    stages = [build() for build in BUILDERS]
+    for stage in stages:  # every stage can be gated (D22 §4.7)
+        stage["advancedFields"] = [*stage.get("advancedFields", []), dict(RUN_IF_FIELD)]
+    return stages
 
 
 # The builder's stage palette: groups of rows, each a stage of the catalog or a planned one (shown, not addable).
@@ -940,6 +1018,7 @@ PALETTE: list[dict[str, Any]] = [
         "label": "Data",
         "items": [
             {"label": "Dataset", "stage": None, "note": COMING_SOON},
+            {"label": "Data pipeline", "stage": "data_pipeline"},
             {"label": "Collect from web", "stage": "data_collection"},
             {"label": "Preprocess", "stage": "preprocessing"},
             {"label": "Featurize", "stage": "featurize"},
@@ -963,6 +1042,7 @@ PALETTE: list[dict[str, Any]] = [
             {"label": "Evaluate", "stage": "evaluation"},
             {"label": "Optimize", "stage": "optimization"},
             {"label": "Batch inference", "stage": "batch_inference"},
+            {"label": "Release", "stage": "release"},
             {"label": "Deploy", "stage": "deployment"},
         ],
     },

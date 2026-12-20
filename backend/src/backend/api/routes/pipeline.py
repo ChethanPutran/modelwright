@@ -599,6 +599,18 @@ async def get_lineage_impact(
     return await controller.orchestrator.impact(uri, current_project(http_request), depth)
 
 
+@router.get("/lineage/status")
+async def get_artifact_status(
+    http_request: HttpRequest,
+    uri: str = Query(..., min_length=1, max_length=4096, description="An artifact path, e.g. a model"),
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> dict[str, Any]:
+    """Whether an artifact still matches what it was made from: ``current``, ``stale`` (an input changed, in a way
+    that still works), ``invalid`` (an input changed in a breaking way: a removed column, a changed vocabulary) or
+    ``unknown``; ``changes`` names each changed input and why. Only inputs a run of the project recorded are hashed."""
+    return await controller.orchestrator.artifact_status(uri, current_project(http_request))
+
+
 @router.get("/statistics", response_model=StatisticsResponse)
 async def get_pipeline_statistics(
     user_id: str | None = Query(None, description="Filter by user ID"),

@@ -19,6 +19,8 @@ export const STAGE_TYPES = {
   DEPLOYMENT: "deployment",
   BATCH_INFERENCE: "batch_inference",
   MODEL_GRAPH: "model_graph",
+  DATA_PIPELINE: "data_pipeline",
+  RELEASE: "release",
 };
 
 const bind = (fn) => fn.bind(apiService);
@@ -38,6 +40,10 @@ const STAGE_API = {
   },
   // Runs only inside a pipeline (POST /pipelines/execute): there is no standalone start or status route.
   [STAGE_TYPES.FEATURIZE]: {},
+  // Runs only inside a pipeline too: it builds a saved data pipeline into a dataset version.
+  [STAGE_TYPES.DATA_PIPELINE]: {},
+  // Registers the model of the step before it; runs only inside a pipeline.
+  [STAGE_TYPES.RELEASE]: {},
   [STAGE_TYPES.TRAINING]: {
     startApi: bind(apiService.createTrainingJob),
     statusApi: bind(apiService.getTrainingStatus),
@@ -94,10 +100,12 @@ const withOptionsUrl = (field) => {
     fetch_endpoint: async () => {
       const data = await apiService.request(field.optionsUrl);
       const items = Array.isArray(data) ? data : [];
-      return items.map((item) => ({
+      const options = items.map((item) => ({
         value: item[valueKey],
         label: item[labelKey] ?? String(item[valueKey]),
       }));
+      // A field that may stay empty (`allowEmpty`) lists "None" first.
+      return field.allowEmpty ? [{ value: "", label: field.emptyLabel || "None" }, ...options] : options;
     },
   };
 };

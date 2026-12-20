@@ -30,6 +30,11 @@ export async function downloadLogs(id, nodeId) {
   saveBlob(blob, `run-${String(id).slice(0, 8)}${nodeId ? `-${nodeId}` : ''}.log`);
 }
 
+/** Whether an artifact still matches what it was made from: { status, changes: [{ input, status, result, reasons }] }. */
+export const getArtifactStatus = (uri) => apiService.request('/pipelines/lineage/status', { params: { uri } });
+/** Two runs step by step: which settings changed first (GET /pipelines/executions/{id}/diff?other=). */
+export const getRunDiff = (id, other) => apiService.request(`${run(id)}/diff`, { params: { other } });
+
 /** One run's snapshot with its number, starter and previous run (planned RunDetail). */
 export const getRun = (id) => apiService.request(run(id));
 /** Chart points: { metrics: { node_id: { metric: [[step, value], ...] } } }. */

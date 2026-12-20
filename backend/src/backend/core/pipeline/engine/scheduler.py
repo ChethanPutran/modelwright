@@ -32,6 +32,7 @@ class PriorityScheduler(SchedulingStrategy):
             "batch_inference": 5,
             "model_graph": 1,
             "data_pipeline": 2,
+            "release": 5,
             "labeling_dataset_version": 2,
             "dataset_import": 3,
             "labeling_suggestions": 4,
@@ -61,6 +62,7 @@ DEFAULT_MEMORY_GB = {
     "batch_inference": 1.0,
     "model_graph": 0.25,
     "data_pipeline": 1.0,
+    "release": 0.25,
     "dataset_import": 0.5,  # streams files to disk; images are written one at a time
     "labeling_suggestions": 1.0,  # a small Model Studio classifier scoring batches of 64 items
     "labeling_dataset_version": 0.5,  # copies files or rewrites one table

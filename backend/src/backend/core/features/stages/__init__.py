@@ -27,6 +27,7 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
     from backend.core.features.stages.model_graph import ModelGraphHandler
     from backend.core.features.stages.optimization import OptimizationHandler
     from backend.core.features.stages.preprocessing import PreprocessingHandler
+    from backend.core.features.stages.release import ReleaseHandler
     from backend.core.features.stages.tokenization import TokenizationHandler
     from backend.core.features.stages.training import TrainingHandler
 
@@ -43,6 +44,7 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         NodeType.BATCH_INFERENCE.value: BatchInferenceHandler(),
         NodeType.MODEL_GRAPH.value: ModelGraphHandler(),
         NodeType.DATA_PIPELINE.value: DataPipelineHandler(),
+        NodeType.RELEASE.value: ReleaseHandler(),
         # Internal data jobs (ISS-0200): started from the data screens, not in the builder's catalog.
         NodeType.DATASET_IMPORT.value: DatasetImportHandler(),
         NodeType.LABELING_SUGGESTIONS.value: LabelingSuggestionsHandler(),

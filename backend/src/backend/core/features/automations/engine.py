@@ -61,6 +61,8 @@ class Engine:
             return Firing(f"Scheduled · {cron.describe(schedule)}" if schedule else "Scheduled")
         if trigger["type"] == "run_completed":
             return await self._run_ended(automation["project_id"], trigger["config"], since, now)
+        if trigger["type"] == "target_not_met":
+            return await self._target_missed(automation, trigger["config"], since, now)
         if trigger["type"] == "dataset_change":
             return await self._new_version(automation, trigger["config"])
         return None
@@ -76,6 +78,25 @@ class Engine:
             if (wanted == "any" and run.get("status") in FINISHED) or run.get("status") == wanted:
                 number = run.get("run_number")
                 return Firing(f"Run #{number} {run.get('status')}" if number else f"A run {run.get('status')}")
+        return None
+
+    async def _target_missed(
+        self, automation: dict[str, Any], config: dict[str, Any], since: datetime, now: datetime
+    ) -> Firing | None:
+        """A run of the pipeline finished since the last check and its training step ended without its target
+        (``signals.target_met`` is false); stops once the automation has run ``max_runs`` times (the retrain budget)."""
+        budget = int(config.get("max_runs", 3))
+        if len(await self.store.runs(automation["id"], budget)) >= budget:
+            return None
+        for run in await self.platform.runs(automation["project_id"]):
+            ended = _time(run.get("ended_at"))
+            if run.get("pipeline_id") != config["pipeline_id"] or ended is None or not since < ended <= now:
+                continue
+            if run.get("status") != "completed":
+                continue
+            if any((s.get("signals") or {}).get("target_met") is False for s in run.get("steps") or []):
+                number = run.get("run_number")
+                return Firing(f"Run #{number} missed its target" if number else "A run missed its target")
         return None
 
     async def _new_version(self, automation: dict[str, Any], config: dict[str, Any]) -> Firing | None:

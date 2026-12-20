@@ -60,6 +60,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `dag_validator.py`: Validation of a pipeline graph: cycle detection, edge checks and topological execution order.
 - `executor.py`: Pipeline executor: runs a pipeline's nodes in dependency order with scheduling, retries, pause and stop.
 - `fingerprints.py`: Hashes that say what a run and each of its steps were made of (D22 §5).
+- `gates.py`: ``run_if`` gates: a step that runs only when an upstream step's output says so (D22 §4.7).
 - `job_builder.py`: Typed jobs for pipeline steps that arrive as plain settings (ISS-0191).
 - `job_view.py`: The compact, JSON-safe view of a job used by the Jobs list and stored in the run store's ``jobs`` table.
 - `lineage_status.py`: Which artifacts are out of date (D22 §6.5): an edge records the content hash its input had when the step ran, and that is compared with what the input is now.
@@ -131,6 +132,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_artifacts_tab.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`
 - `backend/tests/pipeline_engine/test_job_cancel_routes.py`
 - `backend/tests/pipeline_engine/test_job_history.py`
@@ -143,6 +145,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_project_templates.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
 - `backend/tests/pipeline_engine/test_queued_job_count.py`
+- `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_resource_blocking.py`
 - `backend/tests/pipeline_engine/test_resource_estimate.py`
 - `backend/tests/pipeline_engine/test_retry_resource_failure.py`
@@ -150,6 +153,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_run_controls.py`
 - `backend/tests/pipeline_engine/test_run_diff.py`
 - `backend/tests/pipeline_engine/test_run_fingerprints.py`
+- `backend/tests/pipeline_engine/test_run_if_gates.py`
 - `backend/tests/pipeline_engine/test_run_insights_step_types.py`
 - `backend/tests/pipeline_engine/test_run_list_fields.py`
 - `backend/tests/pipeline_engine/test_run_logs.py`
@@ -158,6 +162,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_stage_palette.py`
 - `backend/tests/pipeline_engine/test_state_storage_url.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
+- `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`

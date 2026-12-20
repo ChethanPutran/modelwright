@@ -25,6 +25,7 @@ from backend.core.engines.ml.modalities.text.preprocessing_config import Preproc
 from backend.core.engines.ml.modalities.text.tokenization_config import TokenizationConfig
 from backend.core.engines.ml.optimization.config import OptimizationConfig
 from backend.core.engines.ml.serving.config import DeploymentConfig
+from backend.core.engines.ml.serving.release_config import ReleaseConfig
 from backend.core.engines.ml.training.config import TrainingConfig
 from backend.core.engines.ml.training.finetuning_config import FinetuningConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
@@ -79,6 +80,7 @@ BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "deployment": _single(JobFactory.create_deployment_job, "deployment_config", DeploymentConfig),
     "batch_inference": _single(JobFactory.create_batch_inference_job, "batch_inference_config", BatchInferenceConfig),
     "model_graph": _single(JobFactory.create_model_graph_job, "model_graph_config", ModelGraphStageConfig),
+    "release": _single(JobFactory.create_release_job, "release_config", ReleaseConfig),
     "data_pipeline": _single(JobFactory.create_data_pipeline_job, "data_pipeline_config", DataPipelineBuildConfig),
 }
 

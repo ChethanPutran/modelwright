@@ -39,11 +39,12 @@ Training should report metrics, artifact paths, and failures in a structured sha
 
 - `__init__.py`: (no module docstring)
 - `estimate.py`: Formula estimate of a training recipe (d21 "TrainingRecipe" estimate panel): parameters, peak memory and its breakdown, steps, the learning-rate curve, and which machines it fits on.
+- `recipe_check.py`: Check a recipe against a saved pipeline (D22 §4.4). A check reports; it never rewrites or blocks.
 - `recipes.py`: Training recipes: saved training configurations with revisions (d21 "TrainingRecipe").
 
 ### Used by other packages (its public interface)
 
-`estimate`, `recipes`, `recipes.RecipeError`, `recipes.RecipeNotFoundError`, `recipes.RecipeStore`
+`estimate`, `recipe_check.check_recipe`, `recipes`, `recipes.RecipeError`, `recipes.RecipeNotFoundError`, `recipes.RecipeStore`
 
 ### Depends on
 
@@ -63,6 +64,7 @@ None.
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
+- `backend/tests/pipeline_engine/test_recipe_check.py`
 - `backend/tests/pipeline_engine/test_recipe_on_canvas.py`
 - `backend/tests/sweeps/test_sweeps.py`
 

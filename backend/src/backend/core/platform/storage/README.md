@@ -41,6 +41,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_lineage_status.py`
+- `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
 - `backend/tests/storage/test_sizes.py`

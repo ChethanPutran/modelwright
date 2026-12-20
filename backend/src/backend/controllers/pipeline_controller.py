@@ -9,6 +9,8 @@ from backend.common.enums import JobPriority, NodeType
 from backend.common.job_models import BaseJob, JobFactory
 from backend.controllers.base_controller import BaseController
 from backend.core.engines.runs.models import Pipeline
+from backend.core.features.data_pipelines import DocumentError
+from backend.core.features.workspace.store import DefinitionNotFoundError
 from backend.core.pipeline.engine.config import PipelineConfig
 from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
@@ -107,6 +109,7 @@ class PipelineController(BaseController):
             return await self.execute_pipeline(user_id=user_id or "system", priority=priority)
 
         pipeline_json, recipe_binding = await self._with_recipes(pipeline_json, project_id)
+        pipeline_json = await self._with_data_pipelines(pipeline_json, project_id)
         pipeline = self._pipeline_from_definition(pipeline_json)
         result = await self.orchestrator._execute_pipeline(
             pipeline, user_id=user_id, priority=priority, project_id=project_id, pipeline_id=pipeline_id,
@@ -155,6 +158,38 @@ class PipelineController(BaseController):
             resolved_nodes.append({k: v for k, v in {**node, "config": resolved}.items() if k not in ("job_id", "jobId")})
         return {**pipeline_json, "nodes": resolved_nodes}, binding
 
+    async def _with_data_pipelines(self, pipeline_json: dict[str, Any], project_id: str) -> dict[str, Any]:
+        """The document with every data-pipeline step filled from the saved data pipeline it names (D22 §7.1): its
+        latest revision and document go into the step's settings, so the run record holds the revision it built.
+        A job the Builder made for the step is dropped; it is rebuilt from the resolved settings."""
+        nodes = pipeline_json.get("nodes") or []
+        if not any(isinstance(n, dict) and n.get("type") == "data_pipeline" for n in nodes):
+            return pipeline_json
+        from backend.dependencies.data_pipelines import get_data_pipeline_service
+
+        service = get_data_pipeline_service()
+        resolved_nodes = []
+        for node in nodes:
+            config = node.get("config") if isinstance(node, dict) else None
+            if not isinstance(config, dict) or node.get("type") != "data_pipeline":
+                resolved_nodes.append(node)
+                continue
+            if not config.get("pipeline_id"):
+                raise ValueError(f"Step {node.get('name') or node.get('id')!r} needs a data pipeline")
+            try:
+                build = await service.build_config(project_id, str(config["pipeline_id"]))
+            except (DefinitionNotFoundError, DocumentError) as exc:
+                raise ValueError(f"Step {node.get('name') or node.get('id')!r}: {exc}") from exc
+            merged = {**config, **build.model_dump(exclude={"results"})}
+            resolved_nodes.append({k: v for k, v in {**node, "config": merged}.items() if k not in ("job_id", "jobId")})
+        return {**pipeline_json, "nodes": resolved_nodes}
+
+    @staticmethod
+    def _gate_of(node: dict[str, Any]) -> dict[str, str]:
+        """The step's ``run_if`` (D22 §4.7), set on the step or in its settings, as node metadata."""
+        gate = node.get("run_if") or (node.get("config") or {}).get("run_if")
+        return {"run_if": str(gate).strip()} if gate and str(gate).strip() else {}
+
     def _pipeline_from_definition(self, pipeline_json: dict[str, Any]) -> Pipeline:
         return Pipeline.from_dict({
             "name": pipeline_json.get("name", "Ad hoc Pipeline"),
@@ -165,7 +200,7 @@ class PipelineController(BaseController):
                     "name": node.get("name", node["id"]),
                     "type": self._frontend_node_type(node.get("type", "custom")),
                     "config": {"parameters": node.get("config", {})},
-                    "metadata": node.get("metadata", {}),
+                    "metadata": {**node.get("metadata", {}), **self._gate_of(node)},
                     "job": self._job_from_node(node),
                 }
                 for node in pipeline_json.get("nodes", [])

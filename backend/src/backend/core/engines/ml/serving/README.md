@@ -18,13 +18,14 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `config.py`: Deployment stage settings (the source of defaults and limits) and the targets that are listed but not built.
 - `deploy.py`: Build and run the Docker image of a stored model; the HTTP servers it contains are the templates in `server_text.py` (language models) and `server_graph.py` (graph models). Neutral: nothing here knows the modality.
 - `metrics.py`: The metrics and traffic-split module copied into every model server image as ``server_metrics.py``.
+- `release_config.py`: Release stage settings: publish a model as a registered version when the run reaches the step (D22 §4.7).
 - `server_graph.py`: Server and Dockerfile templates for Model Studio graph models (tabular, image).
 - `server_text.py`: Server and Dockerfile templates for Hugging Face language models (text modality).
 - `cloud/`: Managed cloud deployment targets (SageMaker, Azure ML, Vertex AI, Hugging Face Inference Endpoints) behind one interface (``base.CloudTarget``); ``registry`` lists them with their availability.
 
 ### Used by other packages (its public interface)
 
-`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.PLANNED_TARGETS`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`
+`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.PLANNED_TARGETS`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`
 
 ### Depends on
 
@@ -32,7 +33,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `features.deployment`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `features.deployment`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

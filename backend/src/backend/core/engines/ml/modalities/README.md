@@ -55,6 +55,7 @@ None.
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 

@@ -58,6 +58,12 @@ class FakeRecipes:
         settings = {"num_epochs": 3, "learning_rate": 0.001, "batch_size": 8}
         return {"id": "rc_a", "revision": self.revision, "settings": settings, "dataset_id": "ds_1"}
 
+    def recipe_at(self, recipe_id: str, project_id: str, revision: int) -> dict[str, Any]:
+        found = self.recipe(recipe_id, project_id)
+        if revision > self.revision:
+            raise ValueError(f"no revision {revision}")
+        return {**found, "revision": revision}  # every revision keeps its own settings
+
     def validate(self, settings: dict[str, Any]) -> dict[str, Any]:
         if float(settings.get("learning_rate", 0)) > 1:
             raise ValueError("learning_rate must be <= 1")
@@ -156,7 +162,7 @@ def test_pause_resume_and_stop_reach_the_trials_runs(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
-def test_a_recipe_saved_again_fails_the_sweep_and_train_best_refuses(tmp_path: Path) -> None:
+def test_a_recipe_saved_again_does_not_change_the_sweep_and_train_best_refuses(tmp_path: Path) -> None:
     async def scenario() -> None:
         service, runs, recipes = _service(tmp_path)
         sweep = await service.create("default", _body(parallel_trials=1), "u1", "Ada")
@@ -164,7 +170,7 @@ def test_a_recipe_saved_again_fails_the_sweep_and_train_best_refuses(tmp_path: P
         runs.set("run-1", "completed", [0.5])
         recipes.revision = 2
         await service.runner(sweep["id"]).tick()
-        assert (await service.get("default", sweep["id"]))["status"] == "failed"
+        assert (await service.get("default", sweep["id"]))["status"] != "failed"  # trials stay on revision 1
         with pytest.raises(SweepStateError, match="revision"):
             await service.train_best("default", sweep["id"], "u1")
         await service.shutdown()
@@ -278,6 +284,9 @@ def test_a_sweep_is_renamed_in_any_state(client: TestClient) -> None:
     assert client.get("/api/v1/sweeps").json()[0]["name"] == "second pass"
     assert client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": " "}).status_code == 400
     assert client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": "x" * 300}).status_code == 422
-    assert client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": "y"}, headers={"X-Project-Id": "p_other"}).status_code == 404
+    assert (
+        client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": "y"}, headers={"X-Project-Id": "p_other"}).status_code
+        == 404
+    )
     assert client.patch("/api/v1/sweeps/sw_nope", json={"name": "y"}).status_code == 404
     assert [f["key"] for f in client.get("/api/v1/sweeps/forms/rename").json()["fields"]] == ["name"]
