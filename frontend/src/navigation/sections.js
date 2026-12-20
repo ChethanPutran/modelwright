@@ -21,7 +21,7 @@ export const SECTIONS = [
   {
     label: 'Build',
     items: [
-      { id: 'builder', label: 'Pipeline Canvas', icon: 'canvas', path: '/dashboard', tab: 'builder' },
+      { id: 'builder', label: 'Pipeline Canvas', icon: 'canvas', path: '/pipelines' },
       { id: 'studio', label: 'Model Studio', icon: 'studio', path: '/studio/models' },
       { id: 'components', label: 'Components', icon: 'components', path: '/studio/components' },
       { id: 'templates', label: 'Templates', icon: 'templates', path: '/templates' },
@@ -58,11 +58,13 @@ export const OTHER_PAGES = [
   { id: 'welcome', label: 'Welcome', path: '/welcome', item: null },
   // The new-model wizard and the import sheet open over Model Studio.
   { id: 'new-model', label: 'New model', path: '/new', item: 'studio' },
+  { id: 'unsaved-model', label: 'Unsaved model', path: '/studio/models/new', item: 'studio' },
   { id: 'import-model', label: 'Import model', path: '/studio/import', item: 'studio' },
   { id: 'history', label: 'History', path: '/dashboard', tab: 'history', item: 'runs' },
   { id: 'jobs', label: 'Active Jobs', path: '/dashboard', tab: 'jobs', item: 'runs' },
   { id: 'logs', label: 'Logs', path: '/dashboard', tab: 'logs', item: 'runs' },
-  { id: 'pipelines', label: 'Pipelines', path: '/pipelines', item: 'runs' },
+  // The pipelines list is the Pipeline Canvas row; the builder's own (unsaved) canvas is a tab of the dashboard.
+  { id: 'scratch-canvas', label: 'Pipeline Canvas', path: '/dashboard', tab: 'builder', item: 'builder' },
   { id: 'lineage', label: 'Lineage', path: '/lineage', item: 'models' },
   { id: 'federated', label: 'Federated', path: '/federated', item: 'recipes' },
   { id: 'bundles', label: 'Bundles', path: '/bundles', item: 'overview' },
@@ -138,6 +140,34 @@ const DETAIL_SCREENS = [
 ];
 
 const detailScreen = (pathname) => DETAIL_SCREENS.find((d) => d.pattern.test(pathname));
+
+// The list a detail screen was opened from, for its "back" link in the toolbar (a screen's own <PageHeading back> wins).
+// Each entry: the address pattern (captures are ids, kept as in the URL) and the list's address and name.
+const BACK_LINKS = [
+  { pattern: /^\/models\/([^/]+)\/versions\/[^/]+\/(?:export|card)\/?$/, to: (m) => `/models/${m[1]}`, label: 'Model' },
+  { pattern: /^\/models\/[^/]+\/?$/, to: () => '/models', label: 'Models' },
+  { pattern: /^\/evaluation\/[^/]+\/?$/, to: () => '/evaluation', label: 'Evaluation' },
+  { pattern: /^\/deployments\/([^/]+)\/(?:monitoring|rollouts(?:\/[^/]+)?)\/?$/, to: (m) => `/deployments/${m[1]}`, label: 'Deployment' },
+  { pattern: /^\/deployments\/[^/]+\/?$/, to: () => '/deployments', label: 'Deployments' },
+  { pattern: /^\/datasets\/[^/]+\/?$/, to: () => '/datasets', label: 'Datasets' },
+  { pattern: /^\/labeling\/[^/]+\/?$/, to: () => '/labeling', label: 'Labeling' },
+  { pattern: /^\/recipes\/[^/]+\/?$/, to: () => '/recipes', label: 'Recipes' },
+  { pattern: /^\/pipelines\/([^/]+)\/overview\/?$/, to: (m) => `/pipelines/${m[1]}`, label: 'Canvas' },
+  { pattern: /^\/pipelines\/[^/]+\/?$/, to: () => '/pipelines', label: 'Pipelines' },
+  { pattern: /^\/sweeps\/[^/]+\/?$/, to: () => '/sweeps', label: 'Sweeps' },
+  { pattern: /^\/studio\/models\/[^/]+\/?$/, to: () => '/studio/models', label: 'Models' },
+  { pattern: /^\/data-pipelines\/[^/]+\/?$/, to: () => '/data-pipelines', label: 'Data pipelines' },
+  { pattern: /^\/runs\/[^/]+\/(?:checkpoints|failure)\/?$/, to: () => '/dashboard?tab=runs', label: 'Runs' },
+];
+
+/** The "back" link of a detail screen ({ to, label }), or null on a list or top-level screen. */
+export function backLink(pathname) {
+  for (const b of BACK_LINKS) {
+    const m = pathname.match(b.pattern);
+    if (m) return { to: b.to(m), label: b.label };
+  }
+  return null;
+}
 
 /** The toolbar title for a location: the active item's label, else the app name. */
 export function pageTitle(pathname, search, storedTab = 0) {

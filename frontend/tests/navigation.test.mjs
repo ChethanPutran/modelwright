@@ -77,3 +77,15 @@ test('detail screens have their own title and the designs\' active row', () => {
   assert.equal(activeItemId('/deployments', ''), 'deployments');
   assert.equal(activeItemId('/recipes/rc_1', ''), 'recipes');
 });
+
+test('detail screens link back to the list they were opened from', async () => {
+  const { backLink } = await import('../src/navigation/sections.js');
+  assert.deepEqual(backLink('/recipes/r1'), { to: '/recipes', label: 'Recipes' });
+  assert.deepEqual(backLink('/pipelines/p1'), { to: '/pipelines', label: 'Pipelines' });
+  assert.deepEqual(backLink('/pipelines/p1/overview'), { to: '/pipelines/p1', label: 'Canvas' });
+  assert.deepEqual(backLink('/studio/models/g1'), { to: '/studio/models', label: 'Models' });
+  assert.deepEqual(backLink('/models/m/versions/2/card'), { to: '/models/m', label: 'Model' });
+  assert.deepEqual(backLink('/deployments/d/rollouts/r'), { to: '/deployments/d', label: 'Deployment' });
+  assert.equal(backLink('/recipes'), null);
+  assert.equal(backLink('/studio/models'), null);
+});

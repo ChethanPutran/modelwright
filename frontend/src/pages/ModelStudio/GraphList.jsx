@@ -1,0 +1,100 @@
+// The project's model graphs (/studio/models), like the data pipelines list: a row opens the graph in Model Studio
+// (/studio/models/:graphId); New model, Rename… and Delete… act in place. /studio/models/new is an unsaved working copy.
+import { useState } from 'react';
+import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Add as AddIcon } from '@mui/icons-material';
+import { useNavigate } from 'react-router-dom';
+import { Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
+import Can from '../../components/ui/Can.jsx';
+import useApiData from '../../hooks/useApiData';
+import { apiService } from '../../services/api';
+import { formatAgo } from '../../utils/format';
+import { runAction } from '../../utils/plannedAction';
+
+export default function ModelGraphs() {
+  const navigate = useNavigate();
+  const list = useApiData(() => apiService.listModelGraphs(), 'model-graphs|list');
+  const [notice, setNotice] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const items = Array.isArray(list.data) ? list.data : [];
+  const open = (id) => navigate(`/studio/models/${encodeURIComponent(id)}`);
+
+  // A new model starts from the first starter graph, as the studio's own new working copy does.
+  const create = async () => {
+    const name = await confirm({ title: 'New model', input: { label: 'Name' }, confirmLabel: 'Create' });
+    if (!name) return;
+    const outcome = await runAction(async () => {
+      const templates = await apiService.getModelTemplates();
+      const starter = templates.filter((t) => t.package)[1] || templates.find((t) => t.package);
+      if (!starter) throw new Error('There is no starter graph to create a model from');
+      return apiService.createModelGraph({ ...structuredClone(starter.package), name });
+    });
+    if (outcome.data) open(outcome.data.id);
+    else setNotice(outcome);
+  };
+  const rename = async (g) => {
+    const name = await confirm({ title: `Rename ${g.name}`, input: { label: 'Name', value: g.name }, confirmLabel: 'Rename' });
+    if (!name || name === g.name) return;
+    setNotice(await runAction(async () => {
+      const full = await apiService.getModelGraph(g.id);
+      return apiService.saveModelGraph(g.id, { ...full.package, name }, full.revision);
+    }, `Renamed to ${name}.`));
+    list.reload();
+  };
+  const remove = async (g) => {
+    const ok = await confirm({
+      title: `Delete ${g.name}?`,
+      message: 'The graph and its revisions are deleted. Recipes bound to it keep their settings but lose the graph.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    setNotice(await runAction(() => apiService.deleteModelGraph(g.id), `Deleted ${g.name}.`));
+    list.reload();
+  };
+  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1200 }}>
+      <ToolbarActions>
+        <Can action="write" what="create a model graph"><Button variant="contained" startIcon={<AddIcon />} onClick={create}>New model</Button></Can>
+      </ToolbarActions>
+      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
+      {list.error && <Alert severity="error">{list.error}</Alert>}
+      <Panel title="Models" bodySx={{ px: 0, pb: 0.5 }}>
+        {list.loading && <LinearProgress />}
+        {!list.loading && items.length === 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+            No model graphs yet. Create one, or start from a template in the studio.
+          </Typography>
+        ) : (
+          <Table size="small" aria-label="Model graphs">
+            <TableHead>
+              <TableRow>
+                <TableCell>Name</TableCell>
+                <TableCell align="right">Revisions</TableCell>
+                <TableCell>Updated</TableCell>
+                <TableCell />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {items.map((g) => (
+                <TableRow key={g.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(g.id)}>
+                  <TableCell sx={{ fontWeight: 600 }}>{g.name}</TableCell>
+                  <TableCell align="right">{g.revision_count}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatAgo(g.updated_at)}</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
+                      <Can action="write" what="rename a model graph"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${g.name}`} onClick={stop(() => rename(g))}>Rename…</Button></Can>
+                      <Can action="write" what="delete a model graph"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))}>Delete…</Button></Can>
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Panel>
+      {confirmDialog}
+    </Box>
+  );
+}

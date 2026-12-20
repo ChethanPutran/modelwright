@@ -38,7 +38,7 @@ import { apiService } from '../../services/api';
 import { STAGE_DEFINITIONS } from '../../constants/pipelineStages';
 import { DASHBOARD_TABS, tabFromSearch, withTab } from '../../navigation/sections';
 import { StatusDot, ToolbarActions } from '../../components/ui';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 
 const isPlainObject = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
@@ -56,12 +56,16 @@ const Dashboard = () => {
     'dashboard.tab', 0, (v) => Number.isInteger(v) && v >= 0 && v < DASHBOARD_TABS.length
   );
   const [searchParams, setSearchParams] = useSearchParams();
-  const urlTab = tabFromSearch(searchParams);
+  // /pipelines/:pipelineId shows that saved pipeline on the canvas (the builder tab); other tabs live under /dashboard.
+  const { pipelineId: routePipelineId } = useParams();
+  const navigate = useNavigate();
+  const urlTab = routePipelineId ? 0 : tabFromSearch(searchParams);
   const currentTab = urlTab >= 0 ? urlTab : storedTab;
   const setCurrentTab = useCallback((index) => {
     setStoredTab(index);
-    setSearchParams((prev) => withTab(prev, index), { replace: true });
-  }, [setStoredTab, setSearchParams]);
+    if (routePipelineId) navigate({ pathname: '/dashboard', search: `?${withTab('', index)}` });
+    else setSearchParams((prev) => withTab(prev, index), { replace: true });
+  }, [setStoredTab, setSearchParams, routePipelineId, navigate]);
   useEffect(() => {
     if (urlTab < 0) {
       setSearchParams((prev) => withTab(prev, storedTab), { replace: true });
@@ -283,15 +287,19 @@ const Dashboard = () => {
       notify(`Copying "${definition.name}" into the builder…`, 'info');
       const rehydrated = await rehydrateJobs(stages);
       setPipeline(rehydrated);
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('pipeline');
-        return next;
-      }, { replace: true });
+      if (routePipelineId) {
+        navigate('/dashboard?tab=builder', { replace: true });
+      } else {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('pipeline');
+          return next;
+        }, { replace: true });
+      }
       const skipped = (definition?.document?.nodes || []).length - known.length;
       notify(`Copied into the builder${skipped ? ` (${skipped} step${skipped > 1 ? 's' : ''} without a builder stage left out)` : ''}: press Run to start it`, 'success');
     },
-    [notify, setPipeline, setSearchParams]
+    [notify, setPipeline, setSearchParams, routePipelineId, navigate]
   );
 
   // After a refresh (or backend restart) make sure every stage's job still
@@ -343,7 +351,8 @@ const Dashboard = () => {
           runStage={execution.runStage}
           executionId={execution.executionId}
           executionLogs={execution.executionLogs}
-          definitionId={searchParams.get('pipeline')}
+          definitionId={routePipelineId || searchParams.get('pipeline')}
+          pathRoute={Boolean(routePipelineId)}
           onCloseDefinition={handleCopyDefinition}
           onOpenRuns={() => setCurrentTab(1)}
         />
