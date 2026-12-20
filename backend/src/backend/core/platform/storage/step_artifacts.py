@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from backend.core.platform.storage.artifact_store import ArtifactStore, LocalArtifactStore, get_artifact_store
 from backend.core.platform.storage.content_hash import content_sha256
+from backend.core.platform.storage.contracts import contract_of
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,9 @@ class InputHash(BaseModel):
     kind: str = Field(description="artifact kind of the input field, e.g. 'data', 'model', 'tokenizer'")
     path: str = Field(description="the input's path as the step was given it (before a download from the store)")
     sha256: str = Field(description="hex sha256 of the file, or of the folder's sorted relative paths and file hashes")
+    contract: dict[str, Any] | None = Field(
+        default=None, description="what a consumer depends on (D22 §6.2): columns, classes or vocabulary; None if unread"
+    )
 
 
 def _listed_inputs(job: Any) -> dict[str, str]:
@@ -92,7 +96,7 @@ def _listed_inputs(job: Any) -> dict[str, str]:
     return {str(f): str(k) for f, k in fields.items()} if isinstance(fields, dict) else {}
 
 
-def hash_inputs(job: Any, given_paths: dict[str, Any] | None = None) -> dict[str, dict[str, str]]:
+def hash_inputs(job: Any, given_paths: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """Hash the job's listed inputs that exist on this machine; {field path: InputHash dict}. ``given_paths`` are the
     field values before ``materialize_inputs`` replaced them, recorded instead of the download location. A hub model
     name or a path that cannot be read is left out (logged), so hashing never fails a step."""
@@ -100,7 +104,7 @@ def hash_inputs(job: Any, given_paths: dict[str, Any] | None = None) -> dict[str
     fields = _listed_inputs(job)
     if not isinstance(meta, dict) or not fields:
         return {}
-    hashes: dict[str, dict[str, str]] = {}
+    hashes: dict[str, dict[str, Any]] = {}
     for field, kind in fields.items():
         value = _get(job, field)
         if not isinstance(value, str) or not value:
@@ -113,7 +117,8 @@ def hash_inputs(job: Any, given_paths: dict[str, Any] | None = None) -> dict[str
             continue
         if digest is not None:
             path = given if isinstance(given, str) and given else value
-            hashes[field] = InputHash(kind=kind, path=path, sha256=digest).model_dump()
+            contract = contract_of(Path(value).expanduser(), kind)
+            hashes[field] = InputHash(kind=kind, path=path, sha256=digest, contract=contract).model_dump(exclude_none=True)
     if hashes:
         meta["input_hashes"] = hashes
         logger.info("Hashed step inputs: %s", {f: h["sha256"][:12] for f, h in hashes.items()})

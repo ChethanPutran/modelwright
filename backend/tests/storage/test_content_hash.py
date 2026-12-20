@@ -99,6 +99,7 @@ def test_resolver_lists_input_fields_and_the_hook_hashes_them(tmp_path: Path, mo
 
     result = asyncio.run(step_artifacts.with_artifacts(handler)(prep))
     expected = {"kind": "data", "path": str(raw), "sha256": hashlib.sha256(raw.read_bytes()).hexdigest()}
+    expected["contract"] = {"type": "table", "columns": [{"name": "text", "dtype": "text"}]}
     assert result["input_hashes"] == {"config.input_path": expected}
     assert prep.metadata["input_hashes"] == result["input_hashes"]  # kept on the job for a step that fails
 

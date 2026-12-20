@@ -129,6 +129,7 @@ class LineageEdge(Base):
     relation: Mapped[str] = mapped_column(String(32))
     src_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the input's content when the step ran
     step_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)  # D22 §5
+    src_contract: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)  # D22 §6.2
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -284,6 +285,18 @@ def step_lineage(step: dict[str, Any]) -> list[tuple[str, str, str, str, str]]:
         for dst_kind, dst in outputs
         if src != dst
     ]
+
+
+def step_input_contracts(step: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """{input uri: contract} of the wired inputs of a step snapshot whose contract was read when it ran."""
+    hashes = step.get("input_hashes") or {}
+    found: dict[str, dict[str, Any]] = {}
+    for field, uri in (step.get("resolved_inputs") or {}).items():
+        entry = hashes.get(field) if isinstance(hashes, dict) else None
+        contract = entry.get("contract") if isinstance(entry, dict) else None
+        if isinstance(uri, str) and uri and isinstance(contract, dict):
+            found[uri] = contract
+    return found
 
 
 def step_input_hashes(step: dict[str, Any]) -> dict[str, str]:
@@ -517,6 +530,7 @@ class RunStore:
                     )
             if step.get("status") == "completed":
                 src_hashes = step_input_hashes(step)
+                src_contracts = step_input_contracts(step)
                 for src_kind, src, dst_kind, dst, relation in step_lineage(step):
                     session.add(
                         LineageEdge(
@@ -528,6 +542,7 @@ class RunStore:
                             dst_uri=dst,
                             relation=relation,
                             src_sha256=src_hashes.get(src),
+                            src_contract=src_contracts.get(src),
                             step_fingerprint=step.get("fingerprint"),
                             created_at=now,
                         )
@@ -915,6 +930,7 @@ class RunStore:
                             "relation": edge.relation,
                             "relation_label": RELATION_LABELS.get(edge.relation, edge.relation.replace("_", " ")),
                             "src_sha256": edge.src_sha256,
+                            "src_contract": edge.src_contract,
                             "fingerprint": edge.step_fingerprint,
                             "execution_id": edge.execution_id,
                             "node_id": edge.node_id,
