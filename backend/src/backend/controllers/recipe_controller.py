@@ -154,9 +154,9 @@ class RecipeController:
             recipes.recipe_form, record.get("settings") or {}, bool(record.get("model_graph_id"))
         )
 
-    def pipeline_json(self, record: dict[str, Any], evaluate: bool) -> dict[str, Any]:
-        """A training pipeline from the recipe's current revision: a training step, and an evaluation of its model on
-        the same dataset when ``evaluate``."""
+    def config_of(self, record: dict[str, Any]) -> dict[str, Any]:
+        """The training step's settings of a recipe revision: its settings with its model and dataset bindings. The one
+        place a recipe becomes a step's configuration (recipe Run, sweeps and a canvas stage that names a recipe)."""
         config: dict[str, Any] = dict(record.get("settings") or {})
         if record.get("model_graph_id"):
             config["model_graph"] = record["model_graph_id"]
@@ -165,10 +165,40 @@ class RecipeController:
                 config["graph_revision"] = record["graph_revision"]
         if record.get("model_name"):
             config["model_name"] = record["model_name"]
-        dataset_path = None
         if record.get("dataset_id"):
-            dataset_path = self._dataset(record["dataset_id"], record["project_id"])["path"]
-            config["dataset_path"] = dataset_path
+            config["dataset_path"] = self._dataset(record["dataset_id"], record["project_id"])["path"]
+        return config
+
+    def resolve_stage(
+        self, config: dict[str, Any], project_id: str, has_upstream: bool
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """A canvas training step's config with its recipe applied (D22 §4.3), and the binding to record on the run.
+
+        ``config["recipe"]`` names the recipe and ``config["recipe_revision"]`` is "latest" or a revision number; both
+        are looked up now, at run start. The recipe's settings and bindings replace the step's own values for the keys
+        it holds, except that a dataset wired from an upstream step (``has_upstream``) wins over the recipe's bound
+        dataset. The resolved revision is written back so a re-run of the stored document repeats it exactly.
+        Raises ``RecipeError`` for an unknown recipe or revision.
+        """
+        recipe_id = str(config.get("recipe") or "").strip()
+        if not recipe_id:
+            return config, None
+        requested = str(config.get("recipe_revision") or "latest").strip() or "latest"
+        try:
+            record = self.store.get_revision(recipe_id, project_id, requested)
+        except recipes.RecipeNotFoundError as exc:
+            raise RecipeError(f"Unknown recipe {recipe_id!r}") from exc
+        from_recipe = self.config_of(record)
+        if has_upstream and not config.get("dataset_path"):
+            from_recipe.pop("dataset_path", None)
+        resolved = {**config, **from_recipe, "recipe": recipe_id, "recipe_revision": str(record["revision"])}
+        return resolved, {"id": recipe_id, "revision": int(record["revision"]), "requested": requested}
+
+    def pipeline_json(self, record: dict[str, Any], evaluate: bool) -> dict[str, Any]:
+        """A training pipeline from the recipe's current revision: a training step, and an evaluation of its model on
+        the same dataset when ``evaluate``."""
+        config = self.config_of(record)
+        dataset_path = config.get("dataset_path")
         nodes = [{"id": TRAIN_NODE_ID, "name": "Train", "type": "training", "config": config}]
         edges = []
         if evaluate:

@@ -499,6 +499,20 @@ def _training() -> dict[str, Any]:
                 accept=["clean_data", "raw_data"],
                 helperText=UPSTREAM_DATA + " (custom graphs: a CSV / Parquet / JSONL file or an image folder)",
             ),
+            _field(
+                "recipe",
+                "Recipe",
+                "text",
+                placeholder="rc_… (empty = the settings on this step)",
+                helperText="Its settings, model and dataset are applied when the run starts and replace the values here",
+            ),
+            _field(
+                "recipe_revision",
+                "Recipe revision",
+                "text",
+                default=_default(C, "recipe_revision"),
+                helperText="latest, or a revision number to pin",
+            ),
         ],
         "advancedFields": [
             _field("max_steps", "Max steps (0 = use epochs)", "number", min=0, default=_default(C, "max_steps")),

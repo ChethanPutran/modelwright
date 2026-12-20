@@ -130,6 +130,10 @@ class TrainingConfig(BaseModel):
         default="cross_entropy",
         description="Loss function for training",
     )
+    recipe: str = Field(
+        default="", description="Id of a training recipe; its settings, model and dataset are applied at run start"
+    )
+    recipe_revision: str = Field(default="latest", description="'latest', or the recipe revision number to pin")
     optimizer: Literal["adamw", "sgd", "adafactor"] = Field(default="adamw", description="adamw | sgd (momentum 0.9) | adafactor (LM only)")
     batch_size: int = Field(default=8, ge=1, le=128, description="Batch size for training")
     learning_rate: float = Field(
