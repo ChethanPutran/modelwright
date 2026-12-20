@@ -112,3 +112,23 @@ async def test_stored_edges_carry_the_input_hash_and_the_step_fingerprint(tmp_pa
     (data / "x.txt").write_text("two and more")  # the dataset is rebuilt with other content
     changed = lineage_status.with_status(graph, lineage_status.current_hashes({str(data)}))
     assert {n["uri"]: n["status"] for n in changed["nodes"]}[str(tmp_path / "m1")] == "stale"
+
+
+@pytest.mark.asyncio
+async def test_the_impact_view_hashes_only_paths_a_run_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+
+    hashed: list[set[str]] = []
+    real = lineage_status.current_hashes
+    monkeypatch.setattr(lineage_status, "current_hashes", lambda uris: hashed.append(set(uris)) or real(uris))
+    store = RunStore(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+    await store.start()
+    orchestrator = PipelineOrchestrator.__new__(PipelineOrchestrator)
+    orchestrator.run_store = store
+    orchestrator.active_executions = {}
+    secret = tmp_path / "not_in_any_run.txt"
+    secret.write_text("x")
+    result = await orchestrator.impact(str(secret), "default")
+    assert result["edges"] == [] and hashed == [set()]

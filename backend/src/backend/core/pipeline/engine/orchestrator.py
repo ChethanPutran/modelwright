@@ -1291,7 +1291,7 @@ class PipelineOrchestrator:
     async def impact(self, uri: str, project_id: str | None = None, depth: int = 20) -> dict[str, Any]:
         """What was made from ``uri`` and whether each artifact is still up to date with its inputs (D22 §6.5)."""
         graph = await self.lineage(uri, project_id, "down", depth)
-        sources = {e["src"] for e in graph["edges"]} | {uri}
+        sources = {e["src"] for e in graph["edges"]}  # only paths a run of the project recorded, never the caller's uri
         now = await asyncio.to_thread(lineage_status.current_hashes, sources)
         return lineage_status.with_status(graph, now)
 
