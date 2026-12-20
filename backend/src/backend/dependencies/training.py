@@ -9,7 +9,11 @@ from __future__ import annotations
 from typing import Any
 
 from backend.controllers.recipe_controller import get_recipe_controller
-from backend.controllers.sweep_adapters import OrchestratorTrialLauncher, RecipeControllerSource
+from backend.controllers.sweep_adapters import (
+    OrchestratorTrialLauncher,
+    RecipeControllerSource,
+    WorkspacePipelineSource,
+)
 from backend.core.features.checkpoints.service import CheckpointService
 from backend.core.features.checkpoints.store import get_project_settings_store
 from backend.core.features.sweeps import SweepService, get_sweep_store
@@ -43,6 +47,7 @@ def get_sweep_service() -> SweepService:
             OrchestratorTrialLauncher(get_orchestrator()),
             RecipeControllerSource(get_recipe_controller()),
             notify=notify_sweep_ended,
+            pipelines=WorkspacePipelineSource(),
         )
     return _sweeps
 

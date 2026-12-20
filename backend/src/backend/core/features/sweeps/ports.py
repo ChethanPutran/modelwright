@@ -49,6 +49,22 @@ class RecipeSource(Protocol):
         ...
 
 
+class PipelineSource(Protocol):
+    """Reads a saved pipeline and lays one trial over its training step (D22 §4.5)."""
+
+    async def check(self, pipeline_id: str, project_id: str, recipe_id: str) -> int:
+        """The pipeline's current revision; raises ``SweepError``-like ``ValueError`` when it is unknown or has no
+        training step that names the recipe."""
+        ...
+
+    async def trial_pipeline(
+        self, pipeline_id: str, revision: int, project_id: str, recipe: dict[str, Any], params: dict[str, Any], name: str
+    ) -> dict[str, Any]:
+        """The pipeline at ``revision`` as a runnable ``pipeline_json``: the step that names the recipe pins this recipe
+        revision and carries ``params`` as overrides; every other step runs as saved."""
+        ...
+
+
 # Called once when a sweep ends by itself: (sweep, "completed" | "failed", one line about how it went). Stopping a sweep
 # does not call it. The platform's implementation stores a notification for the person who started the sweep.
 SweepNotify = Callable[[dict[str, Any], str, str], Awaitable[None]]

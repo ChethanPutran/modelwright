@@ -34,6 +34,7 @@ import numpy as np
 
 from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices
 from backend.core.engines.ml.modalities.image import loader_transform
+from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.targets import stop_reason, target_met
@@ -74,6 +75,7 @@ class GraphTrainingParams:
     validation_split: float = 0.2
     seed: int = 42
     device: str = "auto"
+    normalization_path: str = ""  # feature statistics fitted by a Featurize step (empty = fit on the train split here)
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
 
 
@@ -194,6 +196,23 @@ def _metrics(task: str, logits: Any, targets: Any) -> dict[str, float]:
     }
 
 
+def _feature_statistics(x: Any, train_idx: Any, spec: Any, normalization_path: str) -> tuple[Any, Any]:
+    """Mean and standard deviation of the feature columns: read from a Featurize step's file when one is given (its
+    columns must be this table's), else fitted on the train split."""
+    if normalization_path:
+        stats = read_normalization(Path(normalization_path))
+        if stats["features"] != list(spec.features):
+            raise GraphTrainingError(
+                "The fitted normalization was made for other feature columns "
+                f"({', '.join(stats['features'][:6])}); run Featurize on this table"
+            )
+        return np.asarray(stats["mean"], dtype=np.float32), np.asarray(stats["std"], dtype=np.float32)
+    mean = x[train_idx].mean(axis=0)
+    std = x[train_idx].std(axis=0)
+    std[std == 0] = 1.0
+    return mean, std
+
+
 def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Train the graph; returns paths, metrics and history. Honours pause and stop through ``hooks.control``."""
     import torch
@@ -221,9 +240,7 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     val_idx, train_idx = split_indices(len(x), params.validation_split, params.seed)
     n_val = len(val_idx)
     if spec.kind == "tabular":
-        mean = x[train_idx].mean(axis=0)
-        std = x[train_idx].std(axis=0)
-        std[std == 0] = 1.0
+        mean, std = _feature_statistics(x, train_idx, spec, params.normalization_path)
         x = (x - mean) / std
         spec.mean, spec.std = mean.tolist(), std.tolist()
     batch_transform: loader_transform.LoaderTransform | None = None

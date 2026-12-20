@@ -29,7 +29,7 @@ from backend.core.platform.storage.contracts import contract_of
 logger = logging.getLogger(__name__)
 
 # Result keys that name files a step wrote (endpoint and routes are not files).
-FILE_OUTPUTS = ("output_path", "model_path", "report_path", "checkpoint", "tokenizer_path")
+FILE_OUTPUTS = ("output_path", "model_path", "report_path", "checkpoint", "tokenizer_path", "normalization_path")
 
 
 def _get(job: Any, path: str) -> Any:

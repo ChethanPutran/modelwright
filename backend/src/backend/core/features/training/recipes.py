@@ -32,6 +32,7 @@ RECIPE_ID_PATTERN = re.compile(r"^rc_[0-9a-f]{12}$")
 # ("recipe" and "recipe_revision" are the stage's reference to a recipe, never a setting stored in one.)
 BINDING_KEYS = {
     "model_graph", "graph_revision", "graph_artifact", "model_name", "dataset_path", "recipe", "recipe_revision",
+    "normalization_path",
 }
 MAX_REVISIONS_KEPT = 100
 

@@ -116,6 +116,8 @@ class Sweep(Contract):
     id: str
     name: str
     recipe_id: str
+    pipeline_id: str | None = Field(None, description="the saved pipeline each trial runs, if any")
+    pipeline_revision: int | None = Field(None)
     status: Literal["pending", "running", "paused", "completed", "stopped", "failed"]
     strategy: Literal["grid", "random", "bayesian"]
     objective: SweepObjective
@@ -161,6 +163,9 @@ class SweepCreate(Contract):
     }
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     recipe_id: str
+    pipeline_id: str | None = Field(
+        None, description="a saved pipeline whose training step runs each trial; omit to run the recipe alone"
+    )
     strategy: Literal["grid", "random", "bayesian"]
     objective: SweepCreateObjective
     max_trials: int

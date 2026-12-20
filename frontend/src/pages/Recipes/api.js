@@ -20,3 +20,5 @@ export const checkRecipe = (id, pipelineId) => apiService.request(`${recipe(id)}
 /** A new revision without the settings the training stage no longer accepts. */
 export const tidyRecipe = (id) => apiService.request(`${recipe(id)}/tidy`, { method: 'POST' });
 export const listSavedPipelines = () => apiService.request('/pipelines/definitions');
+/** The saved pipelines with a step that names the recipe: [{ id, name, revision }]. */
+export const listRecipePipelines = (id) => apiService.request(`${recipe(id)}/pipelines`);

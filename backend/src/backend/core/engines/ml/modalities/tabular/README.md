@@ -14,11 +14,12 @@ Tabular modality: numeric feature columns and one target column (CSV, Parquet, J
 
 - `__init__.py`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `data.py`: Read a table into feature and target arrays.
+- `featurize.py`: The featurize stage for tabular data: feature statistics fitted on the train split only (D22 §6.3).
 - `modality.py`: The tabular modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 
 ### Used by other packages (its public interface)
 
-`data.TABULAR_SUFFIXES`, `data.read_table`
+`data.TABULAR_SUFFIXES`, `data.read_table`, `featurize.read_normalization`
 
 ### Depends on
 

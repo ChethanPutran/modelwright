@@ -118,3 +118,12 @@ def build_overview(
         "automations": automations_of(saved["id"], automations),
         "artifacts": artifacts_of(own_runs[0] if own_runs else None),
     }
+
+
+def pipelines_using(recipe_id: str, definitions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The saved pipelines with a step that names the recipe: ``{id, name, revision}``."""
+    return [
+        {"id": d["id"], "name": d["name"], "revision": d["revision"]}
+        for d in definitions
+        if any(r["id"] == recipe_id for r in recipes_of(d["document"], []))
+    ]

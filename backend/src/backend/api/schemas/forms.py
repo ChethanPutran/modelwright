@@ -41,7 +41,7 @@ class FormField(Contract):
     default: Any = None
     required: bool = False
     help: str | None = None
-    source: Literal["datasets", "recipes", "model_graphs", "model_artifacts", "secrets"] | None = Field(
+    source: Literal["datasets", "recipes", "pipelines", "model_graphs", "model_artifacts", "secrets"] | None = Field(
         default=None, description="the project's objects to choose from, listed by the screen"
     )
     min: float | None = None

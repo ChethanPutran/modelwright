@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.routes import sweeps as sweep_routes
 from backend.core.features.sweeps import SweepService, SweepStateError, SweepStore
-from backend.core.features.sweeps.models import SweepNotFoundError
+from backend.core.features.sweeps.models import SweepError, SweepNotFoundError
 from backend.core.features.training.recipes import RecipeNotFoundError
 from backend.dependencies import training as training_deps
 
@@ -290,3 +290,42 @@ def test_a_sweep_is_renamed_in_any_state(client: TestClient) -> None:
     )
     assert client.patch("/api/v1/sweeps/sw_nope", json={"name": "y"}).status_code == 404
     assert [f["key"] for f in client.get("/api/v1/sweeps/forms/rename").json()["fields"]] == ["name"]
+
+
+class FakePipelines:
+    """Saved pipelines for sweeps: one pipeline at revision 3 whose training step names the recipe."""
+
+    def __init__(self) -> None:
+        self.laid: list[tuple[str, int, dict[str, Any]]] = []
+
+    async def check(self, pipeline_id: str, project_id: str, recipe_id: str) -> int:
+        if pipeline_id != "pl_1":
+            raise SweepError(f"No saved pipeline {pipeline_id!r}")
+        return 3
+
+    async def trial_pipeline(
+        self, pipeline_id: str, revision: int, project_id: str, recipe: dict[str, Any], params: dict[str, Any], name: str
+    ) -> dict[str, Any]:
+        self.laid.append((pipeline_id, revision, params))
+        return {"name": name, "nodes": [], "origin": {"pipeline_id": pipeline_id, "pipeline_revision": revision}}
+
+
+def test_a_sweep_over_a_saved_pipeline_runs_that_pipeline_at_its_revision(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        runs, recipes, pipelines = FakeRuns(), FakeRecipes(), FakePipelines()
+        store = SweepStore(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+        service = SweepService(store, runs, recipes, poll_seconds=3600, pipelines=pipelines)
+        sweep = await service.create("default", _body(pipeline_id="pl_1"), "u1", "Ada")
+        assert (sweep["pipeline_id"], sweep["pipeline_revision"]) == ("pl_1", 3)
+        await service.runner(sweep["id"]).tick()
+        assert [p[:2] for p in pipelines.laid] == [("pl_1", 3), ("pl_1", 3)]
+        assert pipelines.laid[0][2] == {"batch_size": 8, "learning_rate": 0.001}
+        # Each trial is a run of the saved pipeline and still records which sweep trial it was.
+        assert runs.started[0]["origin"] == {
+            "pipeline_id": "pl_1", "pipeline_revision": 3, "sweep": {"id": sweep["id"], "trial": 1},
+        }
+        with pytest.raises(SweepError, match="No saved pipeline"):
+            await service.create("default", _body(pipeline_id="pl_gone"), "u1", "Ada")
+        await service.shutdown()
+
+    asyncio.run(scenario())

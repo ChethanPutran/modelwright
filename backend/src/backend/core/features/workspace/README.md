@@ -27,7 +27,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Used by other packages (its public interface)
 
-`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
+`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `pipeline_page.pipelines_using`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
 
 ### Depends on
 

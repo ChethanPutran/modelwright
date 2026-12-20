@@ -275,6 +275,7 @@ def _featurize() -> dict[str, Any]:
 
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     text = {"modality": ["text"]}
+    tabular = {"modality": ["tabular"]}
     ts = {"modality": ["timeseries"]}  # each featurizer's fields show only for its modality
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
@@ -283,7 +284,10 @@ def _featurize() -> dict[str, Any]:
         "id": "featurize",
         "name": "Featurize",
         "color": "#0d9488",
-        "produces": [{"kind": "clean_data", "key": "output_path", "label": "Featurized Data"}],
+        "produces": [
+            {"kind": "clean_data", "key": "output_path", "label": "Featurized Data"},
+            {"kind": "normalization", "key": "normalization_path", "label": "Feature statistics"},
+        ],
         "requires": ["raw_data"],
         "fields": [
             _field(
@@ -306,6 +310,15 @@ def _featurize() -> dict[str, Any]:
             ),
             _field(
                 "target_column", "Column to predict", "text", placeholder="empty = the last numeric column", showWhen=ts
+            ),
+            _field(
+                "target_column", "Target column", "text", placeholder="empty = the last column", showWhen=tabular,
+                helperText="Left out of the statistics",
+            ),
+            _field(
+                "validation_split", "Held-out share", "number", min=0, max=0.9, step=0.05,
+                default=_default(C, "validation_split"), showWhen=tabular,
+                helperText=C.model_fields["validation_split"].description,
             ),
             _field(
                 "time_column", "Time column", "text", placeholder="empty = rows are already in time order", showWhen=ts
@@ -454,6 +467,14 @@ def _training() -> dict[str, Any]:
                 accept=["model_graph"],
                 showWhen=graph,
                 helperText="A pinned revision from an upstream Model Graph step; when set it wins over the graph below",
+            ),
+            _field(
+                "normalization_path",
+                "Fitted feature statistics",
+                "artifact",
+                accept=["normalization"],
+                showWhen=graph,
+                helperText="From a Featurize step on tabular data; empty fits them on the train split here",
             ),
             _field(
                 "model_graph",

@@ -40,6 +40,8 @@ class SweepRow(Base):
     name: Mapped[str] = mapped_column(String(255))
     recipe_id: Mapped[str] = mapped_column(String(32), index=True)
     recipe_revision: Mapped[int] = mapped_column(Integer)
+    pipeline_id: Mapped[str | None] = mapped_column(String(32), nullable=True)  # a saved pipeline to run (D22 §4.5)
+    pipeline_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(16))
     strategy: Mapped[str] = mapped_column(String(16))
     objective: Mapped[dict[str, Any]] = mapped_column(JSON)

@@ -48,6 +48,10 @@ pipeline the arrow is the step's input, so clear that input in the step's settin
 
 Saved pipelines → **Details** (or the command palette, *Pipelines*) opens one page for a pipeline: its revisions, the recipes its steps name and the revision each pins, its runs with the revision and recipe each used, the sweeps of those recipes, the automations that start or watch it, and the files its newest run wrote with their status.
 
+A sweep can run a saved pipeline: pick it in **New sweep** (optional). Each trial then runs that pipeline at the revision the sweep started on; the training step that names the sweep's recipe takes the trial's values in place of the recipe's for those settings, and every other step runs as saved. Settings a step takes from its recipe show as locked in the canvas inspector.
+
+A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
+
 ## Dataset statistics
 
 Open **Datasets**, pick a dataset and choose **Statistics**. What you see depends on the kind of data:

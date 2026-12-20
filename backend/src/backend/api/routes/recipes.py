@@ -68,6 +68,20 @@ async def get_recipe(recipe_id: str, request: Request) -> dict[str, Any]:
         raise _not_found(recipe_id) from exc
 
 
+@router.get("/{recipe_id}/pipelines")
+async def recipe_pipelines(recipe_id: str, request: Request) -> list[dict[str, Any]]:
+    """The saved pipelines with a step that names this recipe, for the link from a recipe or sweep to its pipeline."""
+    from backend.core.features.workspace.pipeline_page import pipelines_using
+    from backend.core.features.workspace.store import get_workspace_store
+
+    project_id = current_project(request)
+    try:
+        await get_recipe_controller().get(recipe_id, project_id)
+    except RecipeNotFoundError as exc:
+        raise _not_found(recipe_id) from exc
+    return pipelines_using(recipe_id, await get_workspace_store().list_definitions(project_id))
+
+
 @router.get("/{recipe_id}/check")
 async def check_recipe(recipe_id: str, pipeline_id: str, request: Request) -> dict[str, Any]:
     """The recipe checked against a saved pipeline: steps that use it, steps that cannot, training steps without a
