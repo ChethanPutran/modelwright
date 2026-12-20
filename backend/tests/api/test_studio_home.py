@@ -226,6 +226,9 @@ def test_sample_project_creates_project_dataset_graph_and_pipeline(client: TestC
     assert dataset["kind"] == "table"
     [graph] = client.get(f"{API}/model-graphs", headers=headers).json()
     assert graph["name"] == "house_prices-model"
+    # The eight feature columns are the model's input; the price (the target) is not one of them
+    package = client.get(f"{API}/model-graphs/{graph['id']}", headers=headers).json()["package"]
+    assert package["definitions"]["Model"]["inputs"][0]["type"]["shape"] == ["B", 8]
     second = client.post(f"{API}/sample-projects/house_prices/instantiate").json()
     assert second["project"]["name"] == "House prices (sample) 2"
     assert client.post(f"{API}/sample-projects/nope/instantiate").status_code == 404

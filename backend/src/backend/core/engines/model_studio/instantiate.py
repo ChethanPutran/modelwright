@@ -51,8 +51,9 @@ def _csv_file(path: Path) -> Path | None:
     return next(iter(sorted(path.rglob("*.csv"))), None)
 
 
-def _table_facts(path: Path) -> dict[str, Any]:
-    """Classes of the label column and the numeric feature columns of a CSV (first rows only)."""
+def _table_facts(path: Path, target: str | None = None) -> dict[str, Any]:
+    """Classes of the label column and the numeric feature columns of a CSV (first rows only); the ``target`` column
+    (a regression target) is not a feature."""
     file = _csv_file(path)
     if file is None:
         return {}
@@ -70,7 +71,7 @@ def _table_facts(path: Path) -> dict[str, Any]:
             for column in columns:
                 if numeric[column] and not _is_number(row.get(column)):
                     numeric[column] = False
-    features = [c for c in columns if numeric[c] and c != label]
+    features = [c for c in columns if numeric[c] and c != label and c != target]
     return {"classes": len(values) if label is not None else None, "features": len(features), "label": label}
 
 
@@ -128,8 +129,9 @@ def _is_number(value: str | None) -> bool:
     return True
 
 
-def dataset_facts(meta: dict[str, Any]) -> dict[str, Any]:
-    """What the template can be sized from: ``classes`` and ``features`` (None when unknown)."""
+def dataset_facts(meta: dict[str, Any], target: str | None = None) -> dict[str, Any]:
+    """What the template can be sized from: ``classes`` and ``features`` (None when unknown); ``target`` names the
+    column to predict, which is not an input feature."""
     path = Path(str(meta.get("path") or ""))
     if not path.exists():
         return {"classes": None, "features": None}
@@ -139,7 +141,7 @@ def dataset_facts(meta: dict[str, Any]) -> dict[str, Any]:
             "features": None,
         }
     if meta.get("kind") in ("table", "time_series"):
-        facts = _table_facts(path)
+        facts = _table_facts(path, target)
         return {"classes": facts.get("classes"), "features": facts.get("features")}
     return {"classes": None, "features": None}
 
@@ -160,8 +162,10 @@ def instantiate(
     num_classes: int | None,
     name: str | None,
     size: str | None = None,
+    target: str | None = None,
 ) -> dict[str, Any]:
-    """InstantiatedModel: the template's package sized for ``dataset``, with the validator summary and diagnostics."""
+    """InstantiatedModel: the template's package sized for ``dataset``, with the validator summary and diagnostics.
+    ``target`` is the column to predict (left out of the input features)."""
     template = get_template(template_id)
     if template is None:
         raise TemplateNotFoundError(f"No template {template_id!r}; see GET /model-studio/templates")
@@ -176,7 +180,7 @@ def instantiate(
         package["name"] = name[:100]
     sub = package["submodels"].get("model") or next(iter(package["submodels"].values()))
     definition = package["definitions"][sub["definition"]]
-    facts = dataset_facts(dataset)
+    facts = dataset_facts(dataset, target)
     notes: list[dict[str, Any]] = []
     head = _head(definition)
     width = 1 if task_id == "regression" else num_classes or facts["classes"]
