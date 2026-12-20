@@ -158,17 +158,11 @@ class ExportFormatCatalog(Contract):
 class ExportRequest(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "format": "onnx",
-        "options": {
-            "opset": 17,
-            "dynamic_batch": True,
-            "dynamic_image_size": False,
-            "verify": True,
-            "verify_samples": 32,
-            "tolerance": 0.0001,
-            "precision": "float32",
-        },
+        "options": {},
         "artifact_name": "retina-classifier-v3.onnx",
     }
     format: str = Field(description="ExportFormat.id with status 'supported'")
-    options: dict[str, Any] = Field(description="values for the format's fields, validated by the backend config model")
+    options: dict[str, Any] = Field(
+        default_factory=dict, description="values for the format's fields, validated by the backend config model"
+    )
     artifact_name: str | None = Field(None, description="default '<model>-v<version>.<ext>'")

@@ -44,6 +44,10 @@ class BatchJobNotFoundError(LookupError):
     """No batch inference job with that id in the project."""
 
 
+class BatchJobActiveError(ValueError):
+    """The job is still running or queued: stop it before deleting it."""
+
+
 def predictions_path(step: dict[str, Any]) -> Path:
     """Where the step writes predictions: its recorded output, its setting, or the handler's default folder."""
     recorded = (step.get("outputs") or {}).get("output_path")
@@ -148,7 +152,9 @@ class BatchJobs:
         self.registry = registry
 
     async def _steps(self, project_id: str, job_id: str | None = None) -> list[dict[str, Any]]:
-        steps = await self.run_store.steps([BATCH_STEP], project_id, job_id=job_id, limit=JOB_SCAN_LIMIT)
+        steps = await self.run_store.steps(
+            [BATCH_STEP], project_id, job_id=job_id, limit=JOB_SCAN_LIMIT, include_removed=False
+        )
         return [s for s in steps if s.get("job_id")]
 
     async def _step(self, project_id: str, job_id: str) -> dict[str, Any]:
@@ -156,6 +162,18 @@ class BatchJobs:
         if not steps:
             raise BatchJobNotFoundError(f"Batch inference job {job_id} not found")
         return steps[0]
+
+    async def delete(self, project_id: str, job_id: str, live: dict[str, Any] | None) -> None:
+        """Remove a finished job from the list (its run stays in the history, its predictions on disk); idempotent
+        for a removed job, refused while the job is queued or running (ISS-0266)."""
+        steps = await self.run_store.steps([BATCH_STEP], project_id, job_id=job_id, limit=1)
+        if not steps or not steps[0].get("job_id"):
+            raise BatchJobNotFoundError(f"Batch inference job {job_id} not found")
+        if await self.run_store.is_job_removed(job_id):
+            return
+        if _status(steps[0], live) in ("pending", "running", "paused"):
+            raise BatchJobActiveError("The job is still running; stop its run first, then delete it")
+        await self.run_store.mark_job_removed(job_id, project_id, BATCH_STEP)
 
     async def list_jobs(
         self, project_id: str, offset: int, limit: int, live: dict[str, dict[str, Any]]

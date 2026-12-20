@@ -11,8 +11,8 @@ export const listDeployments = () => apiService.request('/deployment/deployments
 export const getDeployment = (id) => apiService.request(dep(id));
 export const restartDeployment = (id) => apiService.request(`${dep(id)}/restart`, { method: 'POST' });
 export const tryDeployment = (id, data) => apiService.request(`${dep(id)}/predict`, { method: 'POST', data });
-// Deletes a cloud endpoint, or stops and removes the Docker containers.
-export const removeDeployment = (id) => apiService.request(dep(id), { method: 'DELETE' });
+// Removes the deployment: a cloud endpoint is deleted, Docker containers (and, asked, the images) are removed, a failed one is dismissed.
+export const removeDeployment = (id, removeImage = false) => apiService.request(dep(id), { method: 'DELETE', params: { remove_image: removeImage } });
 // Upgrade in place for rollouts (a new routing token, the image rebuilt, replicas recreated one at a time; ISS-0165).
 export const upgradeDeployment = (id) => apiService.request(`${dep(id)}/routing-token`, { method: 'POST' });
 export const getStageCatalog = () => apiService.getStageCatalog();

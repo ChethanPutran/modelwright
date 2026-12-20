@@ -26,7 +26,7 @@ from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
 from backend.core.features.deployment.deployer import get_deployer
 from backend.core.features.deployment.model_http import ModelAnswer, ModelServerUnreachableError, request_url
 from backend.core.features.registry.model_files import DEPLOYMENT_STEP, describe_model, model_uri_of
-from backend.core.features.registry.store import RegistryStore
+from backend.core.features.registry.store import RegistryNotFoundError, RegistryStore
 from backend.core.pipeline.engine.run_store import RunStore
 
 logger = logging.getLogger(__name__)
@@ -123,13 +123,17 @@ def _status(step: dict[str, Any], containers: list[dict[str, Any]] | None, desir
 
 TrafficLookup = Callable[[str], Awaitable[dict[str, Any] | None]]
 RolloutLookup = Callable[[str], Awaitable[str | None]]
+CompletedRolloutLookup = Callable[[str], Awaitable[dict[str, Any] | None]]
+EndRollout = Callable[[str], Awaitable[None]]
 
 
 class Deployments:
     """The project's deployments, their health, restart and the 'Try it' proxy.
 
-    ``traffic`` (deployment id -> last 24 hours' traffic or None) and ``active_rollout`` (deployment id -> rollout id
-    or None) are given by the dependency layer, so this module does not import the subsystems built on it."""
+    ``traffic`` (deployment id -> last 24 hours' traffic or None), ``active_rollout`` (deployment id -> rollout id
+    or None), ``completed_rollout`` (deployment id -> its newest completed rollout or None) and ``end_rollout``
+    (deployment id -> ends its active rollout) are given by the dependency layer, so this module does not import the
+    subsystems built on it."""
 
     def __init__(
         self,
@@ -138,15 +142,21 @@ class Deployments:
         traffic: TrafficLookup | None = None,
         active_rollout: RolloutLookup | None = None,
         cloud: CloudEndpoints | None = None,
+        completed_rollout: CompletedRolloutLookup | None = None,
+        end_rollout: EndRollout | None = None,
     ) -> None:
         self.run_store = run_store
         self.registry = registry
         self.traffic = traffic
         self.active_rollout = active_rollout
         self.cloud = cloud or CloudEndpoints()
+        self.completed_rollout = completed_rollout
+        self.end_rollout = end_rollout
 
     async def _steps(self, project_id: str | None) -> list[dict[str, Any]]:
-        steps = await self.run_store.steps([DEPLOYMENT_STEP], project_id, limit=DEPLOYMENT_SCAN_LIMIT)
+        steps = await self.run_store.steps(
+            [DEPLOYMENT_STEP], project_id, limit=DEPLOYMENT_SCAN_LIMIT, include_removed=False
+        )
         return [s for s in steps if s.get("job_id")]
 
     async def steps(self, project_id: str | None = None) -> list[dict[str, Any]]:
@@ -162,6 +172,19 @@ class Deployments:
         model_uri = model_uri_of(step)
         versions = await self.registry.versions_by_uri(project_id, model_uri) if model_uri else []
         return (versions[0]["model_name"], versions[0]["version"]) if versions else (None, None)
+
+    async def current_version(self, project_id: str, step: dict[str, Any]) -> tuple[str | None, int | None, str | None]:
+        """(model name, version, model uri) the deployment serves now: the candidate of its newest completed rollout
+        (the step's own model is what its replicas were built from), else what ``served_version`` finds (ISS-0263)."""
+        done = await self.completed_rollout(str(step["job_id"])) if self.completed_rollout else None
+        if done is not None:
+            try:
+                row = await self.registry.get_version(project_id, done["model_name"], done["candidate_version"])
+                return done["model_name"], int(done["candidate_version"]), row["model_uri"]
+            except RegistryNotFoundError as exc:  # the version was deleted from the registry since
+                logger.info("Completed rollout of %s names a missing version: %s", step["job_id"], exc)
+        name, version = await self.served_version(project_id, step)
+        return name, version, model_uri_of(step)
 
     async def containers(self) -> dict[str, list[dict[str, Any]]] | None:
         """Model containers by deployment id (replicas and candidates); None when Docker cannot be asked."""
@@ -185,17 +208,17 @@ class Deployments:
         desired = int((step.get("settings") or {}).get("replicas") or 1)
         mine = containers.get(deployment_id, []) if containers is not None else None
         status, ready = _status(step, mine, desired)
-        model_uri = model_uri_of(step)
-        versions = await self.registry.versions_by_uri(project_id, model_uri) if model_uri else []
+        model_name, model_version, model_uri = await self.current_version(project_id, step)
         started = [_parse(c.get("started_at")) for c in mine or [] if c.get("status") == "running"]
         started_at = min((s for s in started if s), default=None) or _parse(step.get("ended_at"))
         running = status in ("healthy", "degraded")
         target = _target(step)
         return {
             "deployment_id": deployment_id,
-            "model_name": versions[0]["model_name"] if versions else None,
-            "model_version": versions[0]["version"] if versions else None,
+            "model_name": model_name,
+            "model_version": model_version,
             "model_uri": model_uri,
+            "error": step.get("error") if status == "failed" else None,
             "target": target,
             "target_short_label": TARGET_LABELS[target][0],
             "status": status,
@@ -362,20 +385,56 @@ class Deployments:
             "path": f"{summary['target']} endpoint status",
         }
 
-    async def delete(self, project_id: str, deployment_id: str) -> dict[str, Any]:
-        """Delete a cloud endpoint, or stop and remove a Docker deployment's containers."""
-        step = await self._step(project_id, deployment_id)
+    async def delete(self, project_id: str, deployment_id: str, remove_image: bool = False) -> dict[str, Any]:
+        """Remove a deployment (ISS-0262): end its active rollout, delete its cloud endpoint or stop and remove its
+        Docker containers (and, when asked, its model images), then drop it from the list. A failed deployment is
+        dismissed the same way; one still starting is refused. Removing a removed deployment answers the same."""
+        try:
+            step = await self._step(project_id, deployment_id)
+        except DeploymentNotFoundError:
+            gone = await self._removed_step(project_id, deployment_id)
+            if gone is None:
+                raise
+            return self._removal(gone, [])
         target = _target(step)
+        if step.get("status") in ("pending", "running", "retrying"):
+            raise DeploymentRequestError("The deployment is still starting; stop its run first, then remove it")
+        job_id = str(step["job_id"])
+        if self.end_rollout is not None:
+            await self.end_rollout(job_id)
+        removed: list[str] = []
+        cloud_answer: dict[str, Any] = {}
+        failed = step.get("status") != "completed"
         if is_cloud_target(target):
-            return await self.cloud.delete(project_id, step)
-        if target == "kubernetes":
-            raise DeploymentRequestError("Delete a Kubernetes deployment with kubectl delete -f <its manifest>")
-        removed: dict[str, Any] = await asyncio.to_thread(get_deployer().remove, str(step["job_id"]), False)
+            if not failed:
+                cloud_answer = await self.cloud.delete(project_id, step)
+        elif target == "kubernetes":
+            if not failed:
+                raise DeploymentRequestError("Delete a Kubernetes deployment with kubectl delete -f <its manifest>")
+        else:
+            try:
+                result: dict[str, Any] = await asyncio.to_thread(get_deployer().remove, job_id, remove_image)
+                removed = result.get("removed_containers") or []
+            except DeploymentError as exc:
+                if not failed:
+                    raise
+                logger.warning("Dismissing failed deployment %s without Docker: %s", job_id, exc)
+        await self.run_store.mark_job_removed(job_id, project_id, DEPLOYMENT_STEP)
+        _LAST_TRY.pop(job_id, None)
+        return cloud_answer or self._removal(step, removed)
+
+    async def _removed_step(self, project_id: str, deployment_id: str) -> dict[str, Any] | None:
+        """The step of an already removed deployment of the project, or None."""
+        steps = await self.run_store.steps([DEPLOYMENT_STEP], project_id, job_id=deployment_id)
+        return steps[0] if steps and await self.run_store.is_job_removed(deployment_id) else None
+
+    @staticmethod
+    def _removal(step: dict[str, Any], removed: list[str]) -> dict[str, Any]:
         return {
             "deployment_id": str(step["job_id"]),
-            "target": target,
+            "target": _target(step),
             "deleted": True,
-            "removed_containers": removed.get("removed_containers") or [],
+            "removed_containers": removed,
         }
 
     async def restart(self, project_id: str, deployment_id: str) -> dict[str, Any]:

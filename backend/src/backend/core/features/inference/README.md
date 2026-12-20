@@ -17,7 +17,7 @@ Batch inference: run a stored model over a dataset and write its predictions.
 
 ### Used by other packages (its public interface)
 
-`jobs.BatchJobNotFoundError`, `jobs.BatchJobs`
+`jobs.BatchJobActiveError`, `jobs.BatchJobNotFoundError`, `jobs.BatchJobs`
 
 ### Depends on
 

@@ -121,6 +121,8 @@ def start_candidate(
 
 def stop_candidate(deployment_id: str, version: int | None = None) -> dict[str, Any]:
     """Remove the deployment's candidate containers (of one version, or all)."""
+    import docker.errors
+
     client = _client()
     removed = []
     for container in client.containers.list(all=True, filters={"label": f"{LABEL}={deployment_id}"}):
@@ -131,4 +133,10 @@ def stop_candidate(deployment_id: str, version: int | None = None) -> dict[str, 
             continue
         container.remove(force=True)
         removed.append(container.name)
+    if version is not None and removed:  # the candidate's image goes with it (ISS-0267)
+        short = deployment_id.replace("-", "")[:12]
+        try:
+            client.images.remove(f"llm-platform/model-{short}:v{version}")
+        except docker.errors.DockerException as exc:  # best effort: still used by another container, or gone
+            logger.info("Candidate image of %s v%s not removed: %s", deployment_id, version, exc)
     return {"deployment_id": deployment_id, "removed_containers": removed}

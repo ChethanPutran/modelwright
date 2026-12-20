@@ -21,9 +21,9 @@ from backend.api.schemas.batch_inference import (
 )
 from backend.controllers.batch_inference_controller import BatchInferenceController
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
-from backend.core.features.inference.jobs import BatchJobNotFoundError, BatchJobs
+from backend.core.features.inference.jobs import BatchJobActiveError, BatchJobNotFoundError, BatchJobs
 from backend.core.pipeline.engine.control import controls, step_scope
-from backend.core.tenancy.identity.auth import current_project
+from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import get_batch_jobs, page_offset
 
@@ -46,10 +46,17 @@ class StartBatchInferenceRequest(BaseModel):
 @router.post("/add", response_model=JobCreationResponse)
 async def create_batch_inference_job(
     request: StartBatchInferenceRequest,
+    http_request: Request,
     controller: BatchInferenceController = Depends(get_batch_inference_controller),
 ) -> JobCreationResponse:
+    principal = current_principal(http_request)
     try:
-        result = await controller.add_job(config=request.config, tags=request.tags, auto_execute=request.auto_execute)
+        result = await controller.add_job(
+            config=request.config,
+            tags=request.tags,
+            user_id=principal.user_id or principal.subject,
+            auto_execute=request.auto_execute,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return JobCreationResponse(**result)
@@ -72,7 +79,7 @@ async def get_batch_inference_status(
     controller: BatchInferenceController = Depends(get_batch_inference_controller),
 ) -> JobStatusResponse:
     status = await controller.get_job_status(job_id)
-    if not status or status.get("error"):
+    if not status:
         raise HTTPException(status_code=404, detail="Job not found")
     return JobStatusResponse(**status)
 
@@ -112,6 +119,22 @@ async def list_batch_jobs(
         current_project(http_request), page_offset(cursor), limit, _live_jobs(orchestrator)
     )
     return {"items": items, "next_cursor": str(following) if following is not None else None}
+
+
+@router.delete("/jobs/{job_id}", status_code=204)
+async def delete_batch_job(
+    job_id: str,
+    http_request: Request,
+    jobs: BatchJobs = Depends(get_batch_jobs),
+    orchestrator: Any = Depends(get_orchestrator),
+) -> None:
+    """Remove a finished batch job from the list (its run stays in Pipeline Runs); a running job answers 409."""
+    try:
+        await jobs.delete(current_project(http_request), job_id, _live_jobs(orchestrator).get(job_id))
+    except BatchJobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except BatchJobActiveError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/jobs/{job_id}/summary", response_model=BatchInferenceSummary)

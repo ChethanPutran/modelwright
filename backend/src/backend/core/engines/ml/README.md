@@ -46,6 +46,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 ### Tests
 
 - `backend/tests/api/test_ship_monitoring.py`
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`

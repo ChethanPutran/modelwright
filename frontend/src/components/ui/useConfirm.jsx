@@ -26,6 +26,7 @@ export default function useConfirm() {
       confirmLabel={request.confirmLabel}
       destructive={request.destructive}
       input={request.input}
+      checkbox={request.checkbox}
       onConfirm={settle}
       onCancel={() => settle(request.input ? null : false)}
     />

@@ -14,8 +14,9 @@ import { MONO_STACK } from '../../components/Theme';
 import { TONE_COLOR, statusLabel, statusTone } from '../../components/ui/status';
 import { useApiData } from '../../hooks/useApiData';
 import { errorText } from '../../utils/plannedAction';
+import useConfirm from '../../components/ui/useConfirm';
 import { saveBlob } from '../../utils/download';
-import { controlJob, downloadArtifact, getBatchSummary, listBatchJobs, listPredictions } from './api';
+import { controlJob, deleteBatchJob, downloadArtifact, getBatchSummary, listBatchJobs, listPredictions } from './api';
 import NewBatchJobDialog from './NewBatchJobDialog';
 
 const POLL_MS = 3000;
@@ -83,8 +84,9 @@ const Predictions = ({ rows, summary }) => {
   );
 };
 
-function JobDetail({ jobId, onChanged }) {
+function JobDetail({ jobId, onChanged, onDeleted }) {
   const navigate = useNavigate();
+  const [confirm, confirmDialog] = useConfirm();
   const [notice, setNotice] = useState(null);
   const summaryLoader = useCallback(() => getBatchSummary(jobId), [jobId]);
   const rowsLoader = useCallback(() => listPredictions(jobId, { limit: 7 }), [jobId]);
@@ -100,6 +102,20 @@ function JobDetail({ jobId, onChanged }) {
       await controlJob(jobId, action);
       summary.reload();
       onChanged();
+    } catch (err) {
+      setNotice(errorText(err));
+    }
+  };
+  const remove = async () => {
+    const ok = await confirm({
+      title: 'Delete this batch job?',
+      message: 'It is removed from the list. The run stays in Pipeline Runs and the predictions file stays on disk.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteBatchJob(jobId);
+      onDeleted();
     } catch (err) {
       setNotice(errorText(err));
     }
@@ -121,6 +137,10 @@ function JobDetail({ jobId, onChanged }) {
           <Button variant="outlined" sx={{ color: 'error.main' }} onClick={() => act('stop')}>Stop</Button>
         </>
       )}
+      {s && !running && s.status !== 'paused' && s.status !== 'pending' && (
+        <Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Delete…</Button>
+      )}
+      {confirmDialog}
     </ToolbarActions>
   );
   if (summary.error) return <>{toolbar}<Alert severity="error">{summary.error}</Alert></>;
@@ -228,7 +248,8 @@ export default function BatchInference() {
         empty="No batch jobs yet. Start one with New batch job…"
       />
       {list.error && <Alert severity="error">{list.error}</Alert>}
-      {selected && <JobDetail key={selected} jobId={selected} onChanged={list.reload} />}
+      {selected && <JobDetail key={selected} jobId={selected} onChanged={list.reload}
+                                onDeleted={() => { setParams((p) => { const next = new URLSearchParams(p); next.delete('job'); return next; }); list.reload(); }} />}
       <NewBatchJobDialog open={creating} onClose={() => setCreating(false)}
                          onCreated={(id) => { setCreating(false); list.reload(); select(id); }} />
     </Box>

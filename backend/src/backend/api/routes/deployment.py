@@ -27,7 +27,7 @@ from backend.controllers.deployment_controller import DeploymentController
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, CloudCredentialsError
 from backend.core.engines.ml.serving.deploy import DeploymentError
 from backend.core.features.deployment.deployments import DeploymentNotFoundError, DeploymentRequestError, Deployments
-from backend.core.tenancy.identity.auth import current_project
+from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 from backend.dependencies.controller import get_deployment_controller
 from backend.dependencies.ship import get_deployments
@@ -36,9 +36,16 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/deployment", tags=["deployment"])
 
+def _caller(http_request: Request) -> str:
+    """Who started the job: the authenticated user, else the token or the anonymous caller."""
+    principal = current_principal(http_request)
+    return principal.user_id or principal.subject
+
+
 @router.post("/add", response_model=JobCreationResponse)
 async def create_deployment_job(
     request: StartDeploymentRequest,
+    http_request: Request,
     controller: DeploymentController = Depends(get_deployment_controller)
 ) -> JobCreationResponse:
     """Create a deployment job"""
@@ -49,7 +56,7 @@ async def create_deployment_job(
             serving_framework=request.config.serving_framework,
             deployment_target=request.config.deployment_target,
             config=request.config,
-            user_id="system",  # In real implementation, get from auth context
+            user_id=_caller(http_request),
             tags=request.tags,
             auto_execute=request.auto_execute,
         )
@@ -318,10 +325,15 @@ async def try_deployment(
 
 @router.delete("/deployments/{deployment_id}", response_model=DeploymentDeleteResponse)
 async def delete_deployment(
-    deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
+    deployment_id: str,
+    http_request: Request,
+    remove_image: bool = Query(False, description="Also delete the deployment's model images"),
+    deployments: Deployments = Depends(get_deployments),
 ) -> dict[str, Any]:
-    """Delete a deployment's cloud endpoint, or stop and remove its Docker containers (not Kubernetes)."""
+    """Remove a deployment: its cloud endpoint or Docker containers (and, with ``remove_image``, its images) go, an
+    active rollout ends, a failed deployment is dismissed and the registry version is free to delete. Removing it
+    again answers the same; Kubernetes deployments are removed with kubectl."""
     try:
-        return await deployments.delete(current_project(http_request), deployment_id)
+        return await deployments.delete(current_project(http_request), deployment_id, remove_image)
     except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError, CloudConfigError) as exc:
         raise _deployment_error(exc) from exc
