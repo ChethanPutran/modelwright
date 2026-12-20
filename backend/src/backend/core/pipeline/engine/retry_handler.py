@@ -3,6 +3,7 @@
 import asyncio
 import inspect
 import logging
+import sys
 from collections.abc import Callable
 from typing import Any, TypeVar
 
@@ -11,6 +12,39 @@ from .base import BaseRetryStrategy, RetryStrategy
 logger = logging.getLogger(__name__)
 
 T = TypeVar('T')
+
+# Failures a retry cannot fix, and that a retry in the same process makes worse: after a CUDA error the CUDA context
+# of the process is unusable (the retry then fails with "illegal memory access" and hides the real cause), and
+# after an out-of-memory the same step asks for the same memory again.
+_RESOURCE_ERROR_NAMES = frozenset({"OutOfMemoryError", "MemoryError", "AcceleratorError"})
+_RESOURCE_ERROR_MARKERS = ("CUDA out of memory", "CUDA error", "CUBLAS_STATUS_ALLOC_FAILED", "CUDNN_STATUS_")
+_MAX_CAUSE_DEPTH = 8
+
+
+def is_resource_failure(exception: BaseException) -> bool:
+    """True for a GPU/host out-of-memory or CUDA error, looking through ``__cause__``/``__context__`` chains."""
+    seen = 0
+    current: BaseException | None = exception
+    while current is not None and seen < _MAX_CAUSE_DEPTH:
+        if type(current).__name__ in _RESOURCE_ERROR_NAMES:
+            return True
+        if any(marker in str(current) for marker in _RESOURCE_ERROR_MARKERS):
+            return True
+        current = current.__cause__ or current.__context__
+        seen += 1
+    return False
+
+
+def _release_gpu_cache() -> None:
+    """Give cached GPU blocks back after a failure (only when torch is already loaded in this process)."""
+    torch = sys.modules.get("torch")
+    if torch is None:
+        return
+    try:
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:  # the context may be unusable after a CUDA error; the original failure is what matters
+        logger.warning("Could not release the GPU cache after a resource failure", exc_info=True)
 
 class FixedRetryStrategy(BaseRetryStrategy):
     """Fixed delay between retries"""
@@ -92,6 +126,11 @@ class RetryHandler:
             except Exception as e:
                 last_exception = e
                 
+                if is_resource_failure(e):
+                    _release_gpu_cache()
+                    logger.error("Not retrying %s after a memory/CUDA failure: %s", func.__name__, e)
+                    raise
+
                 # Check if exception is retryable
                 if not self._is_retryable_exception(e, retryable_exceptions):
                     logger.error(f"Non-retryable exception: {e}")
