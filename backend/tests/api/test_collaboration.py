@@ -340,3 +340,12 @@ def test_mentionable_handle_drops_spaces_and_still_resolves() -> None:
     member = {"user_id": "u1", "name": "Li Wei", "email": None, "role": "developer"}
     assert mentions.handle(member) == "LiWei"
     assert mentions.resolve("hi @LiWei", [member]) == [member]
+
+
+def test_the_project_list_carries_run_statistics_for_the_projects_screen(world: dict[str, Any]) -> None:
+    listed = world["client"].get("/api/v1/projects", headers=_as(world, "dana")).json()
+    project = next(p for p in listed if p["id"] == world["pid"])
+
+    # No run yet: the counts are zero and there is no last run (the screen shows a dash for it)
+    assert project["stats"]["runs"] == 0 and project["stats"]["artifacts"] == 0
+    assert project["stats"]["last_run"] is None
