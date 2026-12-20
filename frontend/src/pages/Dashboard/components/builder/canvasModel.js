@@ -184,7 +184,11 @@ export function inspectorFields(def, settings) {
   const picked = spec
     ? spec.fields.map((f) => ({ ...all.find((x) => x.key === f.key), label: f.label, as: f.as })).filter((f) => f.key)
     : (def.fields || []).filter((f) => f.type !== 'artifact').map((f) => ({ ...f, as: f.type === 'boolean' ? 'toggle' : 'control' }));
-  const shown = picked.filter((f) => fieldShown(f, values));
+  // Any step can take its settings from a recipe (an advanced field of every stage): the inspector always offers it.
+  const recipeFields = (def.advancedFields || [])
+    .filter((f) => (f.key === 'recipe' || f.key === 'recipe_revision') && !picked.some((p) => p.key === f.key))
+    .map((f) => ({ ...f, as: 'control' }));
+  const shown = [...picked, ...recipeFields].filter((f) => fieldShown(f, values));
   return {
     title: spec?.title || 'Settings',
     values,

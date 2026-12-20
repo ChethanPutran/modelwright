@@ -94,6 +94,7 @@ export const StageBuilderPanel = ({
   onCancel,
   isRunning,
   notify,
+  registerJob = true,   // false for a saved pipeline: its document is run as saved, no job is made here
 }) => {
   const selectedType = type;
   const [currentConfig, setCurrentConfig] = useState(() => (initialConfig ? { ...initialConfig } : {}));
@@ -188,7 +189,7 @@ export const StageBuilderPanel = ({
     /* 5. Create job, add stage */
     setLoading(true);
     try {
-      const creator = JOB_CREATORS[selectedType];
+      const creator = registerJob ? JOB_CREATORS[selectedType] : null;
       const jobResult = creator ? await creator(mergedConfig) : null;
 
       onAdd({
