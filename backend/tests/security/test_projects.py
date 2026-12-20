@@ -37,6 +37,8 @@ GRAPH = (get_template("mlp_regressor") or {})["package"]
 class FakeOrchestrator:
     """Two runs in two projects; what the pipeline routes need."""
 
+    run_store = None  # the project list counts artifacts through it; none here
+
     runs = {
         "00000000-0000-0000-0000-00000000000a": "default",
         "00000000-0000-0000-0000-00000000000b": "p_other",
