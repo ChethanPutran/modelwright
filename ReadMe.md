@@ -142,16 +142,29 @@ modular system with:
 
 ## Quick Start
 
+On a fresh clone, pick one of two routes. Both end with the same demo project.
+
+| Route | You need | Start it |
+|---|---|---|
+| **Docker** (whole stack) | Docker with the compose plugin | [Full stack with Docker](#full-stack-with-docker) |
+| **Local** (development) | Python 3.12 with uv, Node, Redis | [Backend](#backend-port-8000) and [Frontend](#frontend-port-3000) |
+
+Then [load the demo project](#load-the-demo-project) and open http://localhost:3000.
+
 ### Prerequisites
 - **Python 3.12+** with [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`)
 - **Node.js 24+** and npm
+- A **Redis** server on `localhost:6379` for the local route (`docker run -d -p 6379:6379 redis:7-alpine`); the Docker route starts its own
 - (Optional) Docker + Docker Compose for the full stack
 
 ### Backend (port 8000)
 
 ```bash
+cp backend/.env.example backend/.env   # placeholders only; never commit real values
 ./scripts/start_backend.sh
 ```
+
+For CUDA PyTorch use `TORCH_EXTRA=cu ./scripts/start_backend.sh`.
 
 The script creates the uv virtualenv (`uv sync`), sets `PYTHONPATH`, creates
 `data/` and `models/cache/` directories, and runs Uvicorn with reload:
@@ -201,6 +214,31 @@ docker compose up --build --scale worker=3    # more pipeline workers
 This starts the frontend (nginx, which proxies `/api` and `/ws` to the backend), the backend API, the shared-memory
 coordinator and pipeline workers, Redis, the deploy runner (the only service with the Docker socket) and an S3 object
 store for step outputs. Runtime output (data, models, logs) is written to `./var`.
+
+The ports are bound to `127.0.0.1` because the API has no login unless you set `API_TOKENS` (see Configuration). To use
+a stack on another machine, tunnel instead of opening the ports: `ssh -L 3000:127.0.0.1:3000 user@host`. To seed it, run
+`docker compose exec backend python -m backend.seed` (see below).
+
+### Load the demo project
+
+An empty install has no data. The seed creates a **Demo project** with real (tiny, CPU) runs, a model registry with
+versions and cards, evaluation reports, lineage, a data pipeline, labeling, automations, people and tokens.
+
+```bash
+cd backend && .venv/bin/python -m backend.seed                  # local route
+docker compose exec backend python -m backend.seed              # Docker route
+docker compose exec backend python -m backend.seed --deploy     # also trains and deploys a model container (needs Docker)
+```
+
+It takes about a minute, is safe to run twice (a second run only adds what is missing), and never touches your other
+projects. Pick **Demo project** in the project switcher afterwards. See `docs/USER_GUIDE.md` and `docs/DEPLOYMENT.md`
+for seeding the Compose stack and for the worker and object-store modes.
+
+### Next steps
+
+- Backend tests: `cd backend && .venv/bin/python -m pytest tests -q`. Frontend: `cd frontend && npm test`.
+- Once per clone, enable the commit and lint hooks: `git config core.hooksPath .githooks`.
+- Add packages with `uv add --no-sync <pkg>` then `uv sync --extra cpu`; never `pip install` into the venv.
 
 ---
 
