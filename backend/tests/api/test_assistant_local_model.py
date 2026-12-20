@@ -35,12 +35,20 @@ def call(id_: str, name: str, arguments: Any) -> dict[str, Any]:
 class FakeLocal:
     """Stands in for ``OpenAICompatClient``: answers ``chat`` from a script and records every request."""
 
-    def __init__(self, script: list[dict[str, Any]]) -> None:
+    def __init__(self, script: list[dict[str, Any]], followups: list[str] | None = None) -> None:
         self.script = list(script)
+        self.followups = ["Which stage next?"] if followups is None else followups
         self.requests: list[dict[str, Any]] = []
+
+    @property
+    def main_requests(self) -> list[dict[str, Any]]:
+        """The requests of the reply itself, without the extra one that asks for follow-up suggestions."""
+        return [r for r in self.requests if not isinstance(r["tool_choice"], dict)]
 
     async def chat(self, params: dict[str, Any]) -> dict[str, Any]:
         self.requests.append({**params, "messages": [dict(m) for m in params["messages"]]})
+        if isinstance(params["tool_choice"], dict):  # the forced suggest_followups call
+            return completion(None, [call("f1", "suggest_followups", {"suggestions": self.followups})])
         return self.script.pop(0)
 
 
@@ -80,7 +88,7 @@ def test_a_plain_answer_sends_the_system_prompt_and_the_tools_in_the_chat_format
     request = client.requests[0]
     assert request["model"] == "qwen" and request["tool_choice"] == "auto"
     assert request["max_tokens"] == llm.LOCAL_MAX_TOKENS
-    assert request["messages"][0] == {"role": "system", "content": llm.SYSTEM_PROMPT}
+    assert request["messages"][0] == {"role": "system", "content": llm.SYSTEM_PROMPT + llm.LOCAL_PROMPT_ADDENDUM}
     assert request["messages"][1] == {"role": "user", "content": "which datasets do I have?"}
     names = {t["function"]["name"] for t in request["tools"]}
     assert {"list_datasets", "propose_steps"} <= names
@@ -93,7 +101,7 @@ def test_a_tool_call_runs_the_tool_and_its_result_goes_back_as_a_tool_message() 
     )
     answer, _ = _ask(client)
     assert answer == "You have the fundus dataset."
-    second = client.requests[1]["messages"]
+    second = client.main_requests[1]["messages"]
     assert second[-2]["role"] == "assistant" and second[-2]["tool_calls"][0]["id"] == "c1"
     assert second[-1]["role"] == "tool" and second[-1]["tool_call_id"] == "c1"
     assert "fundus" in second[-1]["content"] and not second[-1]["content"].startswith("Error:")
@@ -140,6 +148,77 @@ def test_a_model_that_never_stops_calling_tools_ends_after_the_round_limit() -> 
 def test_an_answer_without_choices_is_unavailable_not_a_crash() -> None:
     with pytest.raises(AssistantUnavailableError, match="unexpected format"):
         _ask(FakeLocal([{"object": "error"}]))
+
+
+# --- follow-up suggestions (the chips under an answer) -----------------------------------------------------------------
+
+
+def _ask_with(client: FakeLocal) -> tuple[str, Toolbox]:
+    toolbox = _toolbox()
+    messages = [{"role": "user", "content": "why did it fail?"}]
+    return asyncio.run(llm.reply_openai(client, "qwen", messages, toolbox)), toolbox
+
+
+def test_the_system_prompt_for_a_local_model_tells_it_to_use_the_tool_for_follow_ups() -> None:
+    client = FakeLocal([completion("It ran out of memory.")])
+    _ask_with(client)
+    system = client.requests[0]["messages"][0]["content"]
+    assert system.startswith(llm.SYSTEM_PROMPT) and "Never write follow-up suggestions" in system
+
+
+def test_an_answer_without_suggestions_gets_them_from_one_forced_tool_call() -> None:
+    client = FakeLocal([completion("It ran out of memory.")], followups=["Lower the batch size?", "Show the run"])
+    answer, toolbox = _ask_with(client)
+    assert answer == "It ran out of memory." and toolbox.suggestions == ["Lower the batch size?", "Show the run"]
+    extra = client.requests[-1]
+    assert extra["tool_choice"] == {"type": "function", "function": {"name": "suggest_followups"}}
+    assert [t["function"]["name"] for t in extra["tools"]] == ["suggest_followups"]
+    assert extra["messages"][-2] == {"role": "assistant", "content": "It ran out of memory."}
+    assert extra["messages"][-1] == {"role": "user", "content": llm.FOLLOWUPS_REQUEST}
+    assert extra["max_tokens"] == llm.FOLLOWUPS_MAX_TOKENS
+
+
+def test_no_extra_call_when_the_model_already_suggested_follow_ups() -> None:
+    client = FakeLocal(
+        [
+            completion(None, [call("c1", "suggest_followups", {"suggestions": ["Next?"]})]),
+            completion("Done."),
+        ]
+    )
+    _, toolbox = _ask_with(client)
+    assert toolbox.suggestions == ["Next?"] and len(client.requests) == 2
+    assert all(not isinstance(r["tool_choice"], dict) for r in client.requests)
+
+
+def test_a_cut_off_or_empty_answer_does_not_ask_for_suggestions() -> None:
+    cut = FakeLocal([completion("Partial", finish="length")])
+    _ask_with(cut)
+    assert len(cut.requests) == 1
+    empty = FakeLocal([completion("")])
+    _ask_with(empty)
+    assert len(empty.requests) == 1
+
+
+def test_a_failed_suggestion_call_does_not_fail_the_reply() -> None:
+    class Failing(FakeLocal):
+        async def chat(self, params: dict[str, Any]) -> dict[str, Any]:
+            if isinstance(params["tool_choice"], dict):
+                raise AssistantUnavailableError("The local model server answered with an error (500)")
+            return await super().chat(params)
+
+    answer, toolbox = _ask_with(Failing([completion("It ran out of memory.")]))
+    assert answer == "It ran out of memory." and toolbox.suggestions == []
+
+
+def test_a_model_that_answers_the_forced_call_with_text_leaves_the_chips_empty() -> None:
+    class Rambling(FakeLocal):
+        async def chat(self, params: dict[str, Any]) -> dict[str, Any]:
+            if isinstance(params["tool_choice"], dict):
+                return completion("Sure! Here are some ideas.")
+            return await super().chat(params)
+
+    answer, toolbox = _ask_with(Rambling([completion("It ran out of memory.")]))
+    assert answer == "It ran out of memory." and toolbox.suggestions == []
 
 
 # --- the client -----------------------------------------------------------------------------------------------------
@@ -247,7 +326,8 @@ def test_a_message_is_answered_by_the_local_model_and_stored(tmp_path: Path) -> 
     assert reply["text"] == "You have fundus." and reply["role"] == "assistant"
     assert [m["role"] for m in stored["messages"]] == ["user", "assistant"]
     assert stored["messages"][0]["text"] == "what data?"  # the canvas wrapper is not stored
-    assert len(local.requests) == 2
+    assert len(local.main_requests) == 2 and len(local.requests) == 3  # two rounds, then the follow-ups
+    assert stored["messages"][1]["suggestions"] == ["Which stage next?"]
 
 
 def test_the_dependency_builds_a_local_service_from_the_settings(monkeypatch: pytest.MonkeyPatch) -> None:
