@@ -17,12 +17,13 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 - `__init__.py`: Object storage for step outputs (d16).
 - `artifact_store.py`: Artifact store (d16 §4, §8 step 3): step outputs in S3-compatible object storage (MinIO locally).
 - `content_hash.py`: Content hashes of step inputs (ISS-0093): sha256 of a file, or of a folder's relative paths and file hashes.
+- `contracts.py`: Artifact contracts (D22 §6.2): what a consumer of a dataset or tokenizer depends on, read from the files.
 - `sizes.py`: Disk size of a stored file or folder.
 - `step_artifacts.py`: Move step inputs and outputs through the artifact store around each handler (d16 §8 step 3).
 
 ### Used by other packages (its public interface)
 
-`content_hash.content_sha256`, `sizes.folder_size`, `step_artifacts.with_artifacts`
+`content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.with_artifacts`
 
 ### Depends on
 
@@ -38,6 +39,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Tests
 
+- `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_lineage_status.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`

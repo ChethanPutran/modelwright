@@ -2,25 +2,30 @@
 that is compared with what the input is now.
 
 - ``current``: every recorded input hash still matches, all the way up.
-- ``stale``: an input changed since this artifact was made, or one of its inputs is itself stale.
+- ``stale``: an input changed since this artifact was made (its contract still holds, or none was recorded), or one of
+  its inputs is itself stale or invalid.
+- ``invalid``: an input it was made from changed in a way that breaks it (a column removed, the vocabulary changed;
+  ``contracts.compare``). Only the direct dependant is invalid; what was made from it is ``stale``.
 - ``unknown``: an input was not hashed when the step ran, or is not on this machine now.
 
-``stale`` says *something changed*, not whether the artifact still works; telling breaking from compatible changes
-needs the artifact contracts of phase 4. Pure functions over a lineage graph and a ``{uri: sha256 | None}`` map, so
-they can be tested without files.
+Pure functions over a lineage graph, a ``{uri: sha256 | None}`` map and a way to read a contract now, so they can be
+tested without files.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from backend.core.platform.storage.content_hash import content_sha256
+from backend.core.platform.storage.contracts import BREAKING, compare, contract_of
 
 logger = logging.getLogger(__name__)
 
-CURRENT, STALE, UNKNOWN = "current", "stale", "unknown"
+CURRENT, UNKNOWN, STALE, INVALID = "current", "unknown", "stale", "invalid"
+_ORDER = {CURRENT: 0, UNKNOWN: 1, STALE: 2, INVALID: 3}
 
 
 def classify(recorded: str | None, now: str | None) -> str:
@@ -41,26 +46,47 @@ def current_hashes(uris: set[str]) -> dict[str, str | None]:
     return found
 
 
-def with_status(graph: dict[str, Any], now: dict[str, str | None]) -> dict[str, Any]:
+def contract_now(uri: str, kind: str | None) -> dict[str, Any] | None:
+    """The contract the local artifact at ``uri`` has now (None if unreadable or not a local path)."""
+    if not kind or not uri.startswith(("/", "~", ".", "var")):
+        return None
+    return contract_of(Path(uri).expanduser(), kind)
+
+
+def with_status(
+    graph: dict[str, Any],
+    now: dict[str, str | None],
+    read_contract: Callable[[str, str | None], dict[str, Any] | None] | None = None,
+) -> dict[str, Any]:
     """The lineage graph (direction ``down`` from ``graph["uri"]``) with a ``status`` on every edge and node.
 
-    An edge's status compares the hash it recorded for its source with ``now``. A node is ``stale`` when any edge
-    into it is stale or comes from a stale node, ``unknown`` when none is stale but one is unknown, else ``current``.
-    ``changed`` on a node lists the inputs whose content differs from what the artifact was made from.
+    An edge's status compares the hash it recorded for its source with ``now``. When they differ and a contract was
+    recorded, the contract now (``read_contract(uri, kind)``) is compared with it: a breaking change makes the edge
+    ``invalid``, any other change ``stale``; the comparison is the edge's ``change``. A node takes the worst status of
+    the edges into it, and an artifact made from a stale or invalid one is ``stale``. ``changed_inputs`` lists the inputs
+    whose content differs from what the artifact was made from.
     """
-    edges = [dict(e, status=classify(e.get("src_sha256"), now.get(e["src"]))) for e in graph.get("edges", [])]
+    kinds = {n["uri"]: n.get("kind") for n in graph.get("nodes", [])}
+    edges = []
+    for e in graph.get("edges", []):
+        status = classify(e.get("src_sha256"), now.get(e["src"]))
+        change = None
+        if status == STALE and read_contract is not None and e.get("src_contract"):
+            change = compare(e["src_contract"], read_contract(e["src"], kinds.get(e["src"])))
+            if change["result"] == BREAKING:
+                status = INVALID
+        edges.append({**e, "status": status, **({"change": change} if change else {})})
     node_status: dict[str, str] = {}
     changed: dict[str, set[str]] = {}
     for _ in range(len(edges) + 1):  # fixpoint over the chain of derived artifacts; a lineage graph has no cycles
         before = dict(node_status)
         for edge in edges:
             dst, src = edge["dst"], edge["src"]
-            inherited = STALE if node_status.get(src) == STALE else None
-            level = inherited or edge["status"]
+            inherited = node_status.get(src) in (STALE, INVALID)
+            level = max(edge["status"], STALE if inherited else CURRENT, key=_ORDER.__getitem__)
             current = node_status.get(dst, CURRENT)
-            order = {CURRENT: 0, UNKNOWN: 1, STALE: 2}
-            node_status[dst] = level if order[level] > order[current] else current
-            if edge["status"] == STALE:
+            node_status[dst] = level if _ORDER[level] > _ORDER[current] else current
+            if edge["status"] in (STALE, INVALID):
                 changed.setdefault(dst, set()).add(src)
             elif inherited:
                 changed.setdefault(dst, set()).update(changed.get(src, {src}))

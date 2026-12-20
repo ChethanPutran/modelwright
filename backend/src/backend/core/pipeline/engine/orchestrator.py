@@ -1293,7 +1293,7 @@ class PipelineOrchestrator:
         graph = await self.lineage(uri, project_id, "down", depth)
         sources = {e["src"] for e in graph["edges"]}  # only paths a run of the project recorded, never the caller's uri
         now = await asyncio.to_thread(lineage_status.current_hashes, sources)
-        return lineage_status.with_status(graph, now)
+        return await asyncio.to_thread(lineage_status.with_status, graph, now, lineage_status.contract_now)
 
     async def artifact_uri(self, uri: str, project_id: str | None = None) -> str | None:
         """The stored URI of an output a run of ``project_id`` recorded (``None`` if there is none)."""
