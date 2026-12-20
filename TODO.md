@@ -12,7 +12,7 @@ Rules:
 
 ## Owner actions (repository settings, not code)
 - [ ] Rotate every credential in `backend/.env` (ISS-0014).
-- [ ] Turn on GitHub private vulnerability reporting (Settings → Code security). `SECURITY.md` and the conduct
+- [x] Turn on GitHub private vulnerability reporting (Settings → Code security), enabled 2026-12-20. `SECURITY.md` and the conduct
   reporting rely on it.
 - [ ] Branch ruleset on `main`: require these checks: `commits`, `pr-title`, `pr-body`, `ruff`, `tests` (backend),
   `lint-build` (frontend) and `build` (docker). Allow squash merges only. Leave `mypy` advisory until its baseline is stable
