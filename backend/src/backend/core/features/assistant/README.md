@@ -1,7 +1,7 @@
 # `core.features.assistant`
 
 Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts
-pipeline steps, answered by Claude (Anthropic Python SDK) with read-only tools over the caller's project.
+pipeline steps, answered by Claude (Anthropic Python SDK) or a local OpenAI-compatible model such as vLLM, with read-only tools over the caller's project.
 
 Modules: ``store`` (conversation and message tables), ``platform`` (what the assistant reads from the rest of the
 platform), ``tools`` (the tool definitions and their read-only execution, proposal checks against the stage catalog),
@@ -18,16 +18,16 @@ applies them on the canvas; the assistant never writes, runs or deploys anything
 
 ### Files
 
-- `__init__.py`: Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts pipeline steps, answered by Claude (Anthropic Python SDK) with read-only tools over the caller's project.
-- `llm.py`: The Claude side of the assistant: the client (Anthropic Python SDK, imported lazily), the system prompt and the tool-use loop of one reply.
+- `__init__.py`: Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts pipeline steps, answered by Claude (Anthropic Python SDK) or a local OpenAI-compatible model such as vLLM, with read-only tools over the caller's project.
+- `llm.py`: The model side of the assistant: the clients, the system prompt and the tool-use loop of one reply.
 - `platform.py`: What the assistant reads from the rest of the platform, as a small read-only protocol (``controllers/assistant_platform.py`` implements it over the orchestrator, the dataset store, the Model Studio graph store and pipeline validation; tests pass a fake). Every method is scoped to the caller's project and none writes.
-- `service.py`: The assistant's operations behind the API: start a conversation, read one, send a message (the Claude reply with its proposals, evidence and suggestions) and record what the user did with a proposal.
+- `service.py`: The assistant's operations behind the API: start a conversation, read one, send a message (the model's reply with its proposals, evidence and suggestions) and record what the user did with a proposal.
 - `store.py`: The ``assistant_conversations`` and ``assistant_messages`` tables (Alembic revision 0020).
 - `tools.py`: The assistant's tools: read-only views of the caller's project (stage catalog, runs, datasets, the canvas, a model graph) and two that only shape the reply (a draft proposal, follow-up chips). No tool writes, runs or deploys anything; proposals are data the user applies on the canvas after accepting them.
 
 ### Used by other packages (its public interface)
 
-`AssistantNotConfiguredError`, `AssistantService`, `AssistantUnavailableError`, `ConversationNotFoundError`, `ProposalNotFoundError`, `get_assistant_store`, `llm.anthropic_client`, `reset_assistant_store`
+`AssistantNotConfiguredError`, `AssistantService`, `AssistantUnavailableError`, `ConversationNotFoundError`, `ProposalNotFoundError`, `get_assistant_store`, `llm.anthropic_client`, `llm.openai_client_factory`, `reset_assistant_store`
 
 ### Depends on
 
@@ -44,5 +44,6 @@ None.
 ### Tests
 
 - `backend/tests/api/test_assistant.py`
+- `backend/tests/api/test_assistant_local_model.py`
 
 <!-- module-facts:end -->
