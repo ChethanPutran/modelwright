@@ -163,6 +163,9 @@ class TrainingConfig(BaseModel):
     graph_artifact: str = Field(
         default="", description="Pinned graph from an upstream Model Graph step (mg_...@sha256:...); wins over model_graph"
     )
+    normalization_path: str = Field(
+        default="", description="Fitted feature statistics from a Featurize step (tabular graphs); empty = fitted on the train split here"
+    )
     graph_task: str = Field(default="auto", description="auto | classification | regression | gan")
     target_column: str = Field(default="", description="Label column for CSV/Parquet data (empty = last column)")
     weight_decay: float = Field(default=0.01, ge=0, le=1, description="AdamW weight decay")

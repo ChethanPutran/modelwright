@@ -147,3 +147,44 @@ def test_tidy_drops_settings_the_stage_no_longer_accepts_in_a_new_revision(recip
     assert tidied["model_name"] == "distilgpt2"  # bindings are kept
     again = asyncio.run(recipes.tidy(record["id"], PROJECT))
     assert again["revision"] == tidied["revision"]  # nothing to drop: no new revision
+
+
+def test_a_sweep_trials_overrides_beat_the_recipe_for_their_keys(recipes: RecipeController) -> None:
+    record = _make(recipes, num_epochs=2, learning_rate=0.001)
+    config = {"recipe": record["id"], "recipe_revision": "1", "recipe_overrides": {"learning_rate": 0.1}}
+    resolved, binding = recipes.resolve_stage(config, PROJECT, has_upstream=False)
+    assert resolved["learning_rate"] == 0.1 and resolved["num_epochs"] == 2
+    assert "recipe_overrides" not in resolved and binding == {"id": record["id"], "revision": 1, "requested": "1"}
+
+
+def test_a_trial_of_a_saved_pipeline_pins_the_recipe_and_leaves_other_steps_alone() -> None:
+    from backend.controllers import sweep_adapters
+
+    document = {
+        "nodes": [
+            {"id": "p", "type": "preprocessing", "name": "Prep", "settings": {"x": 1}},
+            {"id": "t", "type": "training", "name": "Train", "settings": {"recipe": "rc1"}},
+        ],
+        "edges": [{"source": "p", "target": "t"}],
+    }
+
+    class Store:
+        async def get_revision(self, project: str, pipeline: str, revision: int) -> dict[str, Any]:
+            return {"revision": revision, "document": document}
+
+    import backend.controllers.sweep_adapters as module
+
+    original = module.get_workspace_store
+    module.get_workspace_store = lambda: Store()  # type: ignore[assignment]
+    try:
+        out = asyncio.run(
+            sweep_adapters.WorkspacePipelineSource().trial_pipeline(
+                "pl1", 3, PROJECT, {"id": "rc1", "revision": 2}, {"learning_rate": 0.1}, "trial 1"
+            )
+        )
+    finally:
+        module.get_workspace_store = original  # type: ignore[assignment]
+    by_id = {n["id"]: n for n in out["nodes"]}
+    assert by_id["t"]["config"] == {"recipe": "rc1", "recipe_revision": "2", "recipe_overrides": {"learning_rate": 0.1}}
+    assert by_id["p"]["config"] == {"x": 1}
+    assert out["origin"] == {"pipeline_id": "pl1", "pipeline_revision": 3}

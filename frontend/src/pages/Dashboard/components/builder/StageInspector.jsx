@@ -4,6 +4,8 @@
 import { useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { SegmentedControl } from '../../../../components/ui';
+import useApiData from '../../../../hooks/useApiData';
+import { getRecipe } from '../../../Recipes/api';
 import { fieldLabelSx } from '../../../../components/ui/compactStyles';
 import { inspectorFields, inspectorStatus, resourcesText, settingText } from './canvasModel';
 
@@ -20,17 +22,17 @@ const CONTROL_SX = {
 
 const CARD_SX = { display: 'flex', justifyContent: 'space-between', p: '6px 8px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '6px' };
 
-function Control({ field, value, onChange, id }) {
+function Control({ field, value, onChange, id, locked }) {
   if ((field.type === 'select' || field.type === 'multiselect') && field.as !== 'input') {
     return (
-      <Box component="select" id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}>
+      <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}>
         {(field.options || []).map((o) => <option key={String(o.value)} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </Box>
     );
   }
   const numeric = field.type === 'number' || field.type === 'slider';
   return (
-    <Box component="input" id={id} value={settingText(value)} sx={{ ...CONTROL_SX, p: '0 6px', boxSizing: 'content-box' }}
+    <Box component="input" id={id} disabled={locked} value={settingText(value)} sx={{ ...CONTROL_SX, p: '0 6px', boxSizing: 'content-box' }}
       onChange={(e) => {
         const raw = e.target.value;
         onChange(numeric && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : raw);
@@ -38,12 +40,12 @@ function Control({ field, value, onChange, id }) {
   );
 }
 
-function Toggle({ field, value, onChange, id }) {
+function Toggle({ field, value, onChange, id, locked }) {
   const on = typeof value === 'number' ? value > 0 : Boolean(value);
   const label = field.label.replace('{value}', settingText(value));
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-      <input id={id} type="checkbox" checked={on}
+      <input id={id} type="checkbox" checked={on} disabled={locked}
         onChange={(e) => onChange(typeof value === 'number' ? (e.target.checked ? field.default || 1 : 0) : e.target.checked)} />
       <label htmlFor={id}>{label}</label>
     </Box>
@@ -69,6 +71,11 @@ export default function StageInspector({ node, def, wired = [], resources, onSel
   const [section, setSection] = useState('settings');
   const { title, values, controls, toggles } = inspectorFields(def, node?.settings);
   const status = inspectorStatus(node?.run);
+  // A step that names a recipe takes the settings the recipe holds from it at run start (D22 §4.1), so they are shown
+  // locked here: change them in the recipe, or save a new revision of it.
+  const recipeId = node?.settings?.recipe || '';
+  const recipe = useApiData(() => (recipeId ? getRecipe(recipeId) : null), `inspector-recipe|${recipeId}`);
+  const owned = new Set(recipeId && recipe.data ? Object.keys(recipe.data.settings || {}) : []);
   const set = (key) => (v) => onChange?.({ ...(node?.settings || {}), [key]: v });
 
   return (
@@ -100,14 +107,19 @@ export default function StageInspector({ node, def, wired = [], resources, onSel
                   {controls.map((f) => (
                     <Box key={f.key} sx={{ display: 'contents' }}>
                       <label htmlFor={`insp-${f.key}`}>{f.label}</label>
-                      <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} />
+                      <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />
                     </Box>
                   ))}
                 </Box>
               )}
               {toggles.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {toggles.map((f) => <Toggle key={f.key} id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} />)}
+                  {toggles.map((f) => <Toggle key={f.key} id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />)}
+                </Box>
+              )}
+              {recipe.data && [...controls, ...toggles].some((f) => owned.has(f.key)) && (
+                <Box sx={{ color: 'text.secondary' }}>
+                  {`Locked settings come from the recipe "${recipe.data.name}" (revision ${node.settings.recipe_revision && node.settings.recipe_revision !== 'latest' ? node.settings.recipe_revision : `${recipe.data.revision}, the latest`}). Change them in the recipe.`}
                 </Box>
               )}
               {actions}

@@ -75,6 +75,8 @@ def sweep_view(
         "id": sweep["id"],
         "name": sweep["name"],
         "recipe_id": sweep["recipe_id"],
+        "pipeline_id": sweep.get("pipeline_id"),
+        "pipeline_revision": sweep.get("pipeline_revision"),
         "status": sweep["status"],
         "strategy": sweep["strategy"],
         "objective": objective_view(sweep["objective"]),

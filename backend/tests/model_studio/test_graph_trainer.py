@@ -353,3 +353,38 @@ def test_a_graph_run_stops_when_its_validation_target_is_met(tmp_path: Path) -> 
     miss = run("miss", target_metric="val_accuracy", target_op=">=", target_value=1.01)
     assert miss["target_met"] is False and miss["stop_reason"] == "budget_exhausted" and miss["epochs"] == 10
     assert run("none")["stop_reason"] == "completed"
+
+
+def test_a_featurize_step_fits_statistics_on_the_train_split_and_the_trainer_reads_them(tmp_path: Path) -> None:
+    """D22 §6.3: tabular normalisation is a fitted featurizer; training uses its file instead of fitting its own."""
+    import json
+
+    from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
+
+    featurize = MODALITIES.get("tabular").featurize
+    assert featurize is not None
+    csv = _classification_csv(tmp_path / "data.csv")
+    fitted = featurize(str(csv), tmp_path / "stats", FeaturizeConfig(modality="tabular", target_column="label"))
+    stats = json.loads(Path(fitted["normalization_path"]).read_text())
+    assert fitted["output_path"] == str(csv) and stats["fit_on"] == "train" and stats["rows_held_out"] > 0
+    assert len(stats["mean"]) == len(stats["features"]) == len(stats["std"])
+
+    def train(out: str) -> dict[str, Any]:
+        package = _package("mlp_regressor")
+        _node(package, "head")["params"]["out_features"] = 2
+        return train_graph(
+            GraphTrainingParams(
+                package=package, dataset_path=str(csv), output_dir=str(tmp_path / out), target_column="label",
+                num_epochs=1, normalization_path=fitted["normalization_path"],
+            )
+        )
+
+    train("m")
+    spec = json.loads((tmp_path / "m" / "spec.json").read_text())
+    assert spec["mean"] == pytest.approx(stats["mean"], rel=1e-5)  # the model carries the featurizer's numbers
+
+    stats["features"] = ["other"]
+    Path(fitted["normalization_path"]).write_text(json.dumps(stats))
+    with pytest.raises(GraphTrainingError, match="other feature columns"):
+        train("m2")

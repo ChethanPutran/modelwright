@@ -61,6 +61,13 @@ def sweep_form() -> CreateForm:
             FormField(key="name", label="Name", type="text", required=True),
             FormField(key="recipe_id", label="Recipe", type="select", source="recipes", required=True),
             FormField(
+                key="pipeline_id",
+                label="Pipeline (optional)",
+                type="select",
+                source="pipelines",
+                help="Run each trial as a saved pipeline whose training step names the recipe; empty runs the recipe alone",
+            ),
+            FormField(
                 key="strategy",
                 label="Strategy",
                 type="select",

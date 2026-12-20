@@ -21,7 +21,7 @@ from backend.core.features.sweeps.models import (
     SweepStatus,
     TrialStatus,
 )
-from backend.core.features.sweeps.ports import RecipeSource, SweepNotify, TrialLauncher
+from backend.core.features.sweeps.ports import PipelineSource, RecipeSource, SweepNotify, TrialLauncher
 from backend.core.features.sweeps.runner import POLL_SECONDS, SweepRunner
 from backend.core.features.sweeps.store import SweepStore
 from backend.core.features.sweeps.views import best_trial, sweep_view, trial_view
@@ -45,8 +45,10 @@ class SweepService:
         recipes: RecipeSource,
         poll_seconds: float = POLL_SECONDS,
         notify: SweepNotify | None = None,
+        pipelines: PipelineSource | None = None,
     ) -> None:
         self.notify = notify
+        self.pipelines = pipelines
         self.store = store
         self.launcher = launcher
         self.recipes = recipes
@@ -62,7 +64,8 @@ class SweepService:
     def runner(self, sweep_id: str) -> SweepRunner:
         """The runner of one sweep (tests tick it directly)."""
         return SweepRunner(
-            sweep_id, self.store, self.launcher, self.recipes, self._lock(sweep_id), self.poll_seconds, self.notify
+            sweep_id, self.store, self.launcher, self.recipes, self._lock(sweep_id), self.poll_seconds, self.notify,
+            self.pipelines,
         )
 
     def _start_runner(self, sweep_id: str) -> None:
@@ -134,6 +137,12 @@ class SweepService:
             raise SweepError(f"parallel_trials must be between 1 and {MAX_PARALLEL_TRIALS}")
         if int(body["pruner"]["warmup_epochs"]) < 0:
             raise SweepError("warmup_epochs cannot be negative")
+        pipeline_id = body.get("pipeline_id") or None
+        pipeline_revision: int | None = None
+        if pipeline_id:
+            if self.pipelines is None:
+                raise SweepError("Sweeping a saved pipeline is not available here")
+            pipeline_revision = await self.pipelines.check(str(pipeline_id), project_id, recipe["id"])
         search_space = await asyncio.to_thread(self._validate_space, body, recipe.get("settings") or {})
         max_trials = int(body["max_trials"])
         if body["strategy"] == Strategy.GRID:
@@ -144,6 +153,8 @@ class SweepService:
                 "name": str(body["name"]),
                 "recipe_id": recipe["id"],
                 "recipe_revision": int(recipe.get("revision") or 0),
+                "pipeline_id": pipeline_id,
+                "pipeline_revision": pipeline_revision,
                 "strategy": str(body["strategy"]),
                 "objective": {"metric": body["objective"]["metric"], "direction": body["objective"]["direction"]},
                 "search_space": search_space,

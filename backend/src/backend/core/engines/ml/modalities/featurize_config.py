@@ -9,6 +9,10 @@ class FeaturizeConfig(BaseModel):
     )
     dataset_path: str = Field(default="", description="Raw data: a file or folder, or an upstream step's output")
     output_path: str = Field(default="", description="Output folder (empty = under the data folder)")
+    # Tabular (modality "tabular"): statistics of the feature columns are fitted on the train split only.
+    validation_split: float = Field(
+        default=0.2, ge=0, lt=1, description="Share of rows held out; the statistics never see them (same rule as training)"
+    )
     # Text (modality "text"): fits a tokenizer on the train split (the same engine as the Tokenization step).
     tokenizer_type: str = Field(default="bpe", description="Tokenizer to fit on the train split (bpe, wordpiece, unigram)")
     vocab_size: int = Field(default=8000, ge=100, le=200000, description="Vocabulary size of the tokenizer")
@@ -17,7 +21,7 @@ class FeaturizeConfig(BaseModel):
     text_field: str = Field(default="", description="Field holding the text (default: content/text)")
     # Time series (modality "timeseries"); a new featurizer adds its fields below, and the catalog shows them with
     # showWhen {"modality": [...]}.
-    target_column: str = Field(default="", description="Column to predict (empty = the last numeric column)")
+    target_column: str = Field(default="", description="Column to predict (empty = the last numeric column; tabular: the last column)")
     time_column: str = Field(
         default="", description="Column that orders the rows (empty = rows are already in time order)"
     )

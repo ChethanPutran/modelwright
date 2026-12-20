@@ -23,7 +23,7 @@ from typing import Any
 
 from backend.core.features.sweeps import pruner, space
 from backend.core.features.sweeps.models import LIVE_TRIAL, Parameter, Strategy, SweepStatus, TrialStatus
-from backend.core.features.sweeps.ports import RecipeSource, SweepNotify, TrialLauncher
+from backend.core.features.sweeps.ports import PipelineSource, RecipeSource, SweepNotify, TrialLauncher
 from backend.core.features.sweeps.store import SweepStore
 from backend.core.pipeline.engine.run_insights import run_status, training_step
 
@@ -50,8 +50,10 @@ class SweepRunner:
         lock: asyncio.Lock,
         poll_seconds: float = POLL_SECONDS,
         notify: SweepNotify | None = None,
+        pipelines: PipelineSource | None = None,
     ) -> None:
         self.notify = notify
+        self.pipelines = pipelines
         self.sweep_id = sweep_id
         self.store = store
         self.launcher = launcher
@@ -222,9 +224,14 @@ class SweepRunner:
         epochs = int(settings.get("num_epochs") or 1)
         trial = await self.store.add_trial(self.sweep_id, number, params, epochs)
         try:
-            pipeline = await asyncio.to_thread(
-                self.recipes.pipeline, recipe, self.recipes.validate(settings), trial_pipeline_name(sweep, number)
-            )
+            name = trial_pipeline_name(sweep, number)
+            if sweep.get("pipeline_id") and self.pipelines is not None:
+                self.recipes.validate(settings)
+                pipeline = await self.pipelines.trial_pipeline(
+                    str(sweep["pipeline_id"]), int(sweep["pipeline_revision"]), sweep["project_id"], recipe, params, name
+                )
+            else:
+                pipeline = await asyncio.to_thread(self.recipes.pipeline, recipe, self.recipes.validate(settings), name)
             pipeline["origin"] = {**(pipeline.get("origin") or {}), "sweep": {"id": self.sweep_id, "trial": number}}
             execution_id = await self.launcher.start(pipeline, sweep["project_id"], sweep["created_by_id"])
         except (LookupError, ValueError, RuntimeError) as exc:  # bad settings, unknown dataset, refused run

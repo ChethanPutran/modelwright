@@ -219,7 +219,14 @@ class RecipeController:
         from_recipe = self.config_of(record)
         if has_upstream and not config.get("dataset_path"):
             from_recipe.pop("dataset_path", None)
-        resolved = {**config, **from_recipe, "recipe": recipe_id, "recipe_revision": str(record["revision"])}
+        overrides = config.get("recipe_overrides")  # a sweep trial's values: they beat the recipe for those keys
+        resolved = {
+            **{k: v for k, v in config.items() if k != "recipe_overrides"},
+            **from_recipe,
+            **(overrides if isinstance(overrides, dict) else {}),
+            "recipe": recipe_id,
+            "recipe_revision": str(record["revision"]),
+        }
         return resolved, {"id": recipe_id, "revision": int(record["revision"]), "requested": requested}
 
     def pipeline_json(self, record: dict[str, Any], evaluate: bool) -> dict[str, Any]:

@@ -81,8 +81,8 @@ async def test_featurize_handler_writes_windows_and_reports_them(
     assert Path(result["output_path"]).is_file() and result["dataset_path"] == result["output_path"]
     assert job.status.value == "completed" and "windows of 8 steps" in result["summary"]
 
-    bad = FeaturizeJob(config=FeaturizeConfig(modality="tabular", dataset_path=str(tmp_path / "s.csv")))
-    with pytest.raises(ValueError, match="does not support featurize"):
+    bad = FeaturizeJob(config=FeaturizeConfig(modality="tabular", dataset_path=str(tmp_path)))  # a folder, not a table
+    with pytest.raises(ValueError, match="reads one table file"):
         await FeaturizeHandler().execute(bad)
 
 

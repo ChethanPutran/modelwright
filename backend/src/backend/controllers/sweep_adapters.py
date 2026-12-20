@@ -10,7 +10,10 @@ from uuid import UUID
 from backend.common.enums import JobPriority
 from backend.controllers.pipeline_controller import PipelineController
 from backend.controllers.recipe_controller import RecipeController
+from backend.core.features.sweeps.models import SweepError
 from backend.core.features.training import recipes
+from backend.core.features.workspace import definitions
+from backend.core.features.workspace.store import DefinitionNotFoundError, get_workspace_store
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +27,13 @@ class OrchestratorTrialLauncher:
         self.orchestrator = orchestrator
 
     async def start(self, pipeline_json: dict[str, Any], project_id: str, user_id: str | None) -> str:
+        origin = pipeline_json.get("origin") or {}
         result = await PipelineController(self.orchestrator).execute_pipeline_definition(
-            pipeline_json=pipeline_json, user_id=user_id, priority=JobPriority.NORMAL, project_id=project_id
+            pipeline_json=pipeline_json,
+            user_id=user_id,
+            priority=JobPriority.NORMAL,
+            project_id=project_id,
+            pipeline_id=origin.get("pipeline_id"),  # a trial of a saved pipeline is a run of it
         )
         return str(result["execution_id"])
 
@@ -75,3 +83,48 @@ class RecipeControllerSource:
         if field is None or key in recipes.BINDING_KEYS:
             return None
         return str(field.get("label") or key)
+
+
+def _names_recipe(node: dict[str, Any], recipe_id: str) -> bool:
+    settings = node.get("settings")
+    return node.get("type") == "training" and isinstance(settings, dict) and settings.get("recipe") == recipe_id
+
+
+class WorkspacePipelineSource:
+    """Saved pipelines for sweeps: a trial is the pipeline with its training step's recipe pinned and the trial's
+    parameters overlaid as overrides (D22 §4.5)."""
+
+    async def check(self, pipeline_id: str, project_id: str, recipe_id: str) -> int:
+        try:
+            saved = await get_workspace_store().get_definition(project_id, pipeline_id)
+        except DefinitionNotFoundError as exc:
+            raise SweepError(str(exc)) from exc
+        if not any(_names_recipe(n, recipe_id) for n in saved["document"].get("nodes") or [] if isinstance(n, dict)):
+            raise SweepError("No training step of that pipeline uses the sweep's recipe; name the recipe on the step")
+        return int(saved["revision"])
+
+    async def trial_pipeline(
+        self, pipeline_id: str, revision: int, project_id: str, recipe: dict[str, Any], params: dict[str, Any], name: str
+    ) -> dict[str, Any]:
+        try:
+            saved = await get_workspace_store().get_revision(project_id, pipeline_id, revision)
+        except DefinitionNotFoundError as exc:
+            raise LookupError(str(exc)) from exc
+        document = {
+            **saved["document"],
+            "nodes": [
+                {
+                    **n,
+                    "settings": {
+                        **(n.get("settings") or {}),
+                        "recipe_revision": str(recipe["revision"]),
+                        "recipe_overrides": dict(params),
+                    },
+                }
+                if isinstance(n, dict) and _names_recipe(n, recipe["id"])
+                else n
+                for n in saved["document"].get("nodes") or []
+            ],
+        }
+        pipeline = definitions.pipeline_json(name, document)
+        return {**pipeline, "origin": {"pipeline_id": pipeline_id, "pipeline_revision": revision}}
