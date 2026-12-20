@@ -17,7 +17,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 - `__init__.py`: Modality- and task-neutral ML runtime, serving and (next) the modality/task/backend registries.
 - `backends.py`: The backend registry: how a model is built and trained.
-- `registry.py`: A small named registry shared by the modality, task and backend axes (docs/architecture/modality-generalization.md).
+- `registry.py`: (no module docstring)
 - `evaluation/`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
 - `inference/`: Batch inference: a stored model over a dataset, written to predictions.jsonl.
 - `modalities/`: Per-modality adapters and the modality registry.

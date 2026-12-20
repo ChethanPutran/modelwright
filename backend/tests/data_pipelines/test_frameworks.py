@@ -8,10 +8,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.data_pipelines.test_engine import context, edges, node
 
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import DocumentError, engine, frameworks, graph, step_catalog
+from backend.core.features.data_pipelines.context import make_context
+from backend.core.features.data_pipelines.rows import RunContext
 from backend.core.platform.config import settings
 
 ROWS = [
@@ -38,6 +39,18 @@ CHAINS: dict[str, list[tuple[str, dict[str, Any]]]] = {
     "to_integer": [("convert_type", {"column": "age", "to": "integer"})],
     "to_text": [("convert_type", {"column": "score", "to": "text"})],
 }
+
+
+def node(node_id: str, step: str, **settings_: Any) -> dict[str, Any]:
+    return {"id": node_id, "step": step, "title": node_id, "settings": settings_, "position": {"x": 0, "y": 0}}
+
+
+def edges(*pairs: tuple[str, str]) -> list[dict[str, str]]:
+    return [{"source": s, "target": t} for s, t in pairs]
+
+
+def context(store: DatasetStore) -> RunContext:
+    return make_context("default", store, lambda: None, None)
 
 
 @pytest.fixture
