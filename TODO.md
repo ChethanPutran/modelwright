@@ -48,6 +48,8 @@ Rules:
 - [x] A rotation-policy field on the secret add and edit forms (ISS-0320).
 - [x] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
 
+- [ ] Versioning and connections (D22, ISS-0359), in phases: (1) run record with pipeline revision, recipe binding, per-step config hashes and fingerprints; (2) a recipe configures pipeline nodes and the canvas stage takes a recipe through one resolution function; (3) versioned lineage and a dependency view; (4) artifact contracts and breaking / compatible / unchanged classification; (5) `stop_when`, `run_if` gates and a Release step; (6) retrain controller and Automations triggers. Decide first: default recipe-revision binding (D22 §4.2).
+
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The
   `docker` workflow only builds today; publishing needs `packages: write` and a tagging scheme. `publish.yml`
