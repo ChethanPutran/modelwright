@@ -4,6 +4,7 @@ import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Fo
 import useApiData from '../../../hooks/useApiData';
 import { formatBytes } from '../../../utils/format';
 import { getRetention } from '../api';
+import Can from '../../../components/ui/Can.jsx';
 
 export default function RetentionDialog({ metrics, onClose, onSave }) {
   const current = useApiData(getRetention);
@@ -32,7 +33,7 @@ export default function RetentionDialog({ metrics, onClose, onSave }) {
       )}
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!policy} onClick={() => onSave(policy)}>Save</Button>
+        <Can action="deploy" what="change the retention policy"><Button variant="contained" disabled={!policy} onClick={() => onSave(policy)}>Save</Button></Can>
       </DialogActions>
     </Dialog>
   );

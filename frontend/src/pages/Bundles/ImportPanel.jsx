@@ -7,6 +7,7 @@ import { StatusDot, statusLabel } from '../../components/ui';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { applyImport, uploadImport } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 // Presentation only: tone of an item's import status.
 const TONE = { new: 'completed', identical: 'skipped', exists_other_version: 'paused', name_clash: 'failed' };
@@ -42,7 +43,7 @@ export default function ImportPanel({ onCancel }) {
         <input ref={input} type="file" accept=".mwbundle" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
         {!preview && (
           <Box sx={{ border: 1, borderStyle: 'dashed', borderColor: 'divider', borderRadius: 2, p: 3, textAlign: 'center' }}>
-            <Button variant="outlined" startIcon={<CloudUpload />} onClick={() => input.current?.click()}>Choose a .mwbundle file</Button>
+            <Can action="write" what="import a bundle"><Button variant="outlined" startIcon={<CloudUpload />} onClick={() => input.current?.click()}>Choose a .mwbundle file</Button></Can>
           </Box>
         )}
         {preview && (
@@ -85,7 +86,7 @@ export default function ImportPanel({ onCancel }) {
       </Box>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', px: 2.5, py: 1.5, borderTop: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
         <Button variant="outlined" onClick={onCancel}>Cancel</Button>
-        <Button variant="contained" disabled={!preview || !preview.signature_valid || !preview.hashes_valid} onClick={apply}>Import</Button>
+        <Can action="write" what="import a bundle"><Button variant="contained" disabled={!preview || !preview.signature_valid || !preview.hashes_valid} onClick={apply}>Import</Button></Can>
       </Box>
     </>
   );

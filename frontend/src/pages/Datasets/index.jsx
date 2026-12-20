@@ -17,6 +17,7 @@ import { getDataset, getDetails, getQuality, getStatistics, getVersionDiff, getV
 import { builderTarget } from './builderTarget';
 import DatasetStatistics from './DatasetStatistics';
 import VersionsTab from './Explorer/VersionsTab';
+import Can from '../../components/ui/Can.jsx';
 
 const ACCEPT = '.csv,.parquet,.jsonl,.json,.txt,.zip';
 const VIEWS = [
@@ -145,10 +146,10 @@ export default function Datasets() {
         width={270}
         inline
         actions={(
-          <Button variant="outlined" disabled={progress !== null} onClick={() => input.current?.click()}
+          <Can action="write" what="import a dataset"><Button variant="outlined" disabled={progress !== null} onClick={() => input.current?.click()}
                   sx={{ height: 26, minHeight: 26, px: '10px', fontSize: 12 }}>
             Import…
-          </Button>
+          </Button></Can>
         )}
         items={datasets.map((d) => ({
           id: d.id,
@@ -194,7 +195,7 @@ export default function Datasets() {
           )}
         >
           <SegmentedControl variant="pill" ariaLabel="Section" value={view} onChange={setView} options={VIEWS} sx={viewSx} />
-          <Button variant="outlined" onClick={removeVersion} sx={{ color: 'error.main', flexShrink: 0 }}>Delete…</Button>
+          <Can action="write" what="delete a dataset version"><Button variant="outlined" onClick={removeVersion} sx={{ color: 'error.main', flexShrink: 0 }}>Delete…</Button></Can>
           <Button variant="contained" onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
         </PageHeading>
       )}

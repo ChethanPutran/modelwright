@@ -3,6 +3,7 @@
 import { Button, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { StatusDot, compactTableSx, smallButtonSx, statusLabel } from '../../components/ui';
 import { formatTime } from '../../utils/format';
+import Can from '../../components/ui/Can.jsx';
 
 // Presentation only: the tone of a registration state.
 const TONE = { pending: 'queued', active: 'healthy', expired: 'cancelled', revoked: 'failed' };
@@ -36,10 +37,10 @@ export default function RegistrationsTable({ registrations, onRevoke }) {
             <TableCell>{r.used_at ? formatTime(r.used_at) : '—'}</TableCell>
             <TableCell align="right">
               {REVOCABLE.has(r.state) && (
-                <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }}
+                <Can action="write" platform what="revoke a machine"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }}
                         aria-label={`Revoke ${r.machine_id || r.id}`} onClick={() => onRevoke(r)}>
                   Revoke…
-                </Button>
+                </Button></Can>
               )}
             </TableCell>
           </TableRow>

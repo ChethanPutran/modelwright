@@ -7,12 +7,15 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.schemas.capabilities import Capabilities
 from backend.api.schemas.invites import Invite, InviteRequest
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth, oidc
 from backend.core.tenancy.identity.store import (
+    ACTION_ROLE,
     MAX_TOKEN_DAYS,
     ROLE_DESCRIPTIONS,
     ROLE_LABELS,
@@ -24,6 +27,7 @@ from backend.core.tenancy.identity.store import (
     Role,
     get_identity_store,
 )
+from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +78,32 @@ async def sign_in_config() -> dict[str, Any]:
 @router.get("/me")
 async def me(principal: Principal = Depends(auth.current_principal)) -> dict[str, Any]:
     return {**principal.to_dict(), "auth_enabled": auth.auth_enabled()}
+
+
+@router.get("/capabilities", response_model=Capabilities)
+async def capabilities(request: Request, principal: Principal = Depends(auth.current_principal)) -> Capabilities:
+    """What the caller may do in the project named by ``X-Project-Id``; the UI disables what the server would refuse.
+
+    Derived from the same role table the middleware enforces (``ACTION_ROLE``), so the two cannot drift."""
+    project_id = request.headers.get("x-project-id", "").strip() or DEFAULT_PROJECT
+    try:
+        project_role = await get_identity_store().project_role(principal, project_id)
+    except SQLAlchemyError as exc:
+        logger.error("Identity store unavailable, answering 503: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="The database is busy or unavailable"
+        ) from exc
+    acting = principal.acting_as(project_role) if project_role else None
+    return Capabilities(
+        auth_enabled=auth.auth_enabled(),
+        project_id=project_id,
+        platform_role=principal.role,
+        project_role=project_role,
+        allowed={action: bool(acting and acting.can(action)) for action in ACTION_ROLE},
+        platform_allowed={action: principal.can(action) for action in ACTION_ROLE},
+        required_role=dict(ACTION_ROLE),
+        role_labels=dict(ROLE_LABELS),
+    )
 
 
 @router.get("/tokens")
@@ -201,7 +231,9 @@ async def delete_user(
     except IdentityError as exc:
         raise _bad_request(exc) from exc
     logger.info("User %s deleted by %s", user_id, principal.subject)
-    annotate(request, resource_id=user_id, resource_label=removed["name"], summary=f"{removed['name']} · {removed['role']}")
+    annotate(
+        request, resource_id=user_id, resource_label=removed["name"], summary=f"{removed['name']} · {removed['role']}"
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -237,7 +269,12 @@ async def create_invite(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except IdentityError as exc:
         raise _bad_request(exc) from exc
-    annotate(request, resource_id=invite["id"], resource_label=invite["email"], summary=f"{invite['email']} · {invite['role']}")
+    annotate(
+        request,
+        resource_id=invite["id"],
+        resource_label=invite["email"],
+        summary=f"{invite['email']} · {invite['role']}",
+    )
     logger.info("Invite %s (%s) created by %s", invite["id"], invite["role"], principal.subject)
     return Invite.model_validate({**invite, "accept_url": _accept_url(request, token)})
 

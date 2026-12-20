@@ -12,6 +12,7 @@ import { formatBytes } from '../../utils/format';
 import { keyLabel } from '../../utils/metricFormat';
 import { getExportFormats, startExport } from './api';
 import Models from './index';
+import Can from '../../components/ui/Can.jsx';
 
 // The status mark and colour of a format row.
 const MARK = {
@@ -192,7 +193,7 @@ function ExportDialog({ name, version, data, onClose }) {
         </Box>
         <Box sx={{ flexGrow: 1 }} />
         <Button variant="outlined" onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!canExport} onClick={run}>Export</Button>
+        <Can action="write" what="export a model"><Button variant="contained" disabled={!canExport} onClick={run}>Export</Button></Can>
       </Box>
     </Box>
   );

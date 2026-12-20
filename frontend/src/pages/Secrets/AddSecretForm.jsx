@@ -5,6 +5,7 @@ import { Panel } from '../../components/ui';
 import { compactInputSx, fieldLabelSx } from '../../components/ui/compactStyles';
 import { MONO_STACK } from '../../components/Theme';
 import SecretAccessFields from './SecretAccessFields';
+import Can from '../../components/ui/Can.jsx';
 
 const NAME = /^[A-Z][A-Z0-9_]*$/;
 
@@ -47,7 +48,7 @@ export default function AddSecretForm({ stages, runs, onAdd, nameRef }) {
       <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Values are injected into runs at start and never shown again.</Typography>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         <Button variant="outlined" onClick={() => setForm(empty)}>Cancel</Button>
-        <Button variant="contained" onClick={submit}>Add</Button>
+        <Can action="deploy" what="add a secret"><Button variant="contained" onClick={submit}>Add</Button></Can>
       </Box>
     </Panel>
   );

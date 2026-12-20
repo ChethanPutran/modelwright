@@ -19,6 +19,7 @@ import {
 import { deploymentLine, deploymentTitle, replicaLine } from './format';
 import TryIt from './TryIt';
 import { codeSx } from './codeSx';
+import Can from '../../components/ui/Can.jsx';
 
 // "Coming soon" targets come from the deployment stage's catalog options (disabled = planned), never from here.
 const comingSoon = (catalog) => {
@@ -127,9 +128,9 @@ function DeploymentDetail({ deploymentId, onChanged }) {
     <>
       <ToolbarActions>
         <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
-        {data?.summary?.target === 'docker' && <Button variant="outlined" onClick={upgrade}>Upgrade…</Button>}
-        <Button variant="outlined" onClick={restart}>Restart</Button>
-        <Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Remove…</Button>
+        {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><Button variant="outlined" onClick={upgrade}>Upgrade…</Button></Can>}
+        <Can action="deploy" what="restart a deployment"><Button variant="outlined" onClick={restart}>Restart</Button></Can>
+        <Can action="deploy" what="remove a deployment"><Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Remove…</Button></Can>
       </ToolbarActions>
       {confirmDialog}
     </>

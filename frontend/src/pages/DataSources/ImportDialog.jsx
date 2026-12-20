@@ -11,6 +11,7 @@ import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { formatBytes } from '../../utils/format';
 import { getHubDetails, listDatasets, listSecrets, startImport } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 // The stage a Hub import reads its token as (HubImportRequest.token_secret: the secret must allow data_collection).
 const TOKEN_STAGE = 'data_collection';
@@ -88,7 +89,7 @@ export default function ImportDialog({ providerId, item, onClose }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
-        <Button variant="contained" disabled={!d || action.busy || (!form.target && !form.name)} onClick={submit}>Import</Button>
+        <Can action="write" what="import a dataset"><Button variant="contained" disabled={!d || action.busy || (!form.target && !form.name)} onClick={submit}>Import</Button></Can>
       </DialogActions>
     </Dialog>
   );

@@ -19,6 +19,7 @@ import RunChart from './RunChart';
 import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
+import Can from '../../../components/ui/Can.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -142,10 +143,10 @@ export default function RunsView({ onOpenInBuilder }) {
         >
           {ACTIVE.has(run.status) && (
             <>
-              <Button variant="outlined" disabled={busy} onClick={() => control(run.status === 'paused' ? 'resume' : 'pause')}>
+              <Can action="write" what="control a run"><Button variant="outlined" disabled={busy} onClick={() => control(run.status === 'paused' ? 'resume' : 'pause')}>
                 {run.status === 'paused' ? 'Resume' : 'Pause'}
-              </Button>
-              <Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={() => control('stop')}>Stop</Button>
+              </Button></Can>
+              <Can action="write" what="stop a run"><Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={() => control('stop')}>Stop</Button></Can>
             </>
           )}
           {run.status === 'failed' && (
@@ -154,7 +155,7 @@ export default function RunsView({ onOpenInBuilder }) {
           <DiscussionButton target={{ kind: 'run', id: run.execution_id }} label={`Run #${run.run_number ?? ''} · ${run.pipeline_name}`} />
           <Button variant="outlined" onClick={() => onOpenInBuilder?.(run)}>Open in Canvas</Button>
           {!ACTIVE.has(run.status) && (
-            <Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={remove}>Delete</Button>
+            <Can action="write" what="delete a run"><Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={remove}>Delete</Button></Can>
           )}
         </PageHeading>
       )}

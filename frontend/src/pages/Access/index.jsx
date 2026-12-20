@@ -12,6 +12,7 @@ import { setToken } from '../../services/auth.js';
 import { NewTokenDialog, NewTokenShown, TokenTable } from './tokens';
 import { DEFAULT_PROJECT, getProjectId, setProjectId } from '../../services/project.js';
 import { useConfirm } from '../../components/ui';
+import Can from '../../components/ui/Can.jsx';
 
 const errText = (err) => (typeof err?.detail === 'string' ? err.detail : err?.message || 'Request failed');
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
@@ -60,18 +61,18 @@ function Users({ users, roles, me, onChange, onError }) {
                   {sso ? (
                     <Tooltip title="Set by the identity provider at each sign-in"><span>{u.role}</span></Tooltip>
                   ) : (
-                    <TextField select size="small" value={u.role} disabled={self} variant="standard"
+                    <Can action="admin" platform what="change a role"><TextField select size="small" value={u.role} disabled={self} variant="standard"
                       inputProps={{ 'aria-label': `Role of ${u.name}` }}
                       onChange={(e) => update(u, { role: e.target.value })}>
                       {roles.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-                    </TextField>
+                    </TextField></Can>
                   )}
                 </TableCell>
                 <TableCell>{fmtDate(u.last_seen_at)}</TableCell>
                 <TableCell>
-                  <Switch size="small" checked={!u.disabled} disabled={self}
+                  <Can action="admin" platform what="enable or disable a user"><Switch size="small" checked={!u.disabled} disabled={self}
                     inputProps={{ 'aria-label': `Enable ${u.name}` }}
-                    onChange={(e) => update(u, { disabled: !e.target.checked })} />
+                    onChange={(e) => update(u, { disabled: !e.target.checked })} /></Can>
                 </TableCell>
               </TableRow>
             );
@@ -85,7 +86,7 @@ function Users({ users, roles, me, onChange, onError }) {
           onChange={(e) => setDraft({ ...draft, role: e.target.value })}>
           {roles.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
         </TextField>
-        <Button variant="outlined" onClick={add} disabled={!draft.name.trim()}>Add user</Button>
+        <Can action="admin" platform what="add a user"><Button variant="outlined" onClick={add} disabled={!draft.name.trim()}>Add user</Button></Can>
       </Stack>
     </>
   );
@@ -170,14 +171,14 @@ function Projects({ roles, canCreate, onError }) {
       {canCreate && (
         <Stack direction="row" spacing={1} sx={{ mb: members ? 3 : 0 }}>
           <TextField size="small" label="New project" value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <Button variant="outlined" onClick={create} disabled={!draft.trim()}>Create</Button>
+          <Can action="write" platform what="create a project"><Button variant="outlined" onClick={create} disabled={!draft.trim()}>Create</Button></Can>
         </Stack>
       )}
       {members && (
         <>
           <Stack direction="row" alignItems="center" sx={{ mb: 1 }}>
             <Typography variant="subtitle1" sx={{ flex: 1 }}>Members of {currentName}</Typography>
-            <Button size="small" color="error"
+            <Can action="admin" what="delete a project"><Button size="small" color="error"
               onClick={act(async () => {
                 const ok = await confirm({
                   title: `Delete ${currentName}?`, message: 'Only an empty project can be deleted.', confirmLabel: 'Delete', destructive: true,
@@ -188,7 +189,7 @@ function Projects({ roles, canCreate, onError }) {
                 window.location.reload();
               })}>
               Delete project
-            </Button>
+            </Button></Can>
           </Stack>
           <Table size="small">
             <TableBody>
@@ -196,19 +197,19 @@ function Projects({ roles, canCreate, onError }) {
                 <TableRow key={m.user_id}>
                   <TableCell>{m.name}{m.email ? ` (${m.email})` : ''}</TableCell>
                   <TableCell>
-                    <TextField select size="small" variant="standard" value={m.role}
+                    <Can action="admin" what="change a project role"><TextField select size="small" variant="standard" value={m.role}
                       inputProps={{ 'aria-label': `Project role of ${m.name}` }}
                       onChange={(e) => act(() => apiService.setProjectMember(current, m.user_id, e.target.value))()}>
                       {roles.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-                    </TextField>
+                    </TextField></Can>
                   </TableCell>
                   <TableCell align="right">
-                    <Tooltip title="Remove from project">
+                    <Can action="admin" what="remove a project member"><Tooltip title="Remove from project">
                       <IconButton size="small" aria-label={`Remove ${m.name}`}
                         onClick={act(() => apiService.removeProjectMember(current, m.user_id))}>
                         <DeleteOutline fontSize="small" />
                       </IconButton>
-                    </Tooltip>
+                    </Tooltip></Can>
                   </TableCell>
                 </TableRow>
               ))}
@@ -223,11 +224,11 @@ function Projects({ roles, canCreate, onError }) {
               onChange={(e) => setAdding({ ...adding, role: e.target.value })}>
               {roles.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
             </TextField>
-            <Button variant="outlined" disabled={!adding.user_id}
+            <Can action="admin" what="add a project member"><Button variant="outlined" disabled={!adding.user_id}
               onClick={act(async () => {
                 await apiService.setProjectMember(current, adding.user_id, adding.role);
                 setAdding({ user_id: '', role: 'developer' });
-              })}>Add</Button>
+              })}>Add</Button></Can>
           </Stack>
         </>
       )}

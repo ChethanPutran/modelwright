@@ -13,6 +13,7 @@ import { readPersistentState, writePersistentState } from '../../hooks/usePersis
 import { runAction } from '../../utils/plannedAction';
 import { rehydrateJobs } from '../../utils/rehydrateJobs';
 import { listTemplates, instantiateTemplate } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 // Card header tints, by position; unavailable templates are grey (presentation only).
 const TINTS = ['#5E9BF0', '#6FBF8E', '#B08AD9', '#9C7BD0', '#F0A85E', '#7FB7C9'];
@@ -79,7 +80,7 @@ function TemplateDetail({ template, onUse, onPreview, busy }) {
       {template.estimate && (<><Section>Estimated cost</Section><span>{template.estimate}</span></>)}
       {template.disabled && template.disabled_reason && <Alert severity="info">{template.disabled_reason}</Alert>}
       <Box sx={{ display: 'flex', gap: 1, pt: '3px' }}>
-        <Button variant="contained" onClick={onUse} disabled={busy || template.disabled} sx={{ px: '14px' }}>Use Template</Button>
+        <Can action="write" what="create from a template"><Button variant="contained" onClick={onUse} disabled={busy || template.disabled} sx={{ px: '14px' }}>Use Template</Button></Can>
         <Button variant="outlined" onClick={onPreview} disabled={busy || template.disabled}>Open Preview</Button>
       </Box>
     </InspectorPane>

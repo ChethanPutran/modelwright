@@ -15,6 +15,7 @@ import { runAction, errorText, PLANNED_ACTION_TEXT } from '../../utils/plannedAc
 import { saveBlob } from '../../utils/download';
 import { keyLabel } from '../../utils/metricFormat';
 import { getModelCard, modelCardPdf, saveModelCard } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 
@@ -68,7 +69,7 @@ function Editor({ card, onCancel, onSaved }) {
       )}
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         <Button onClick={onCancel}>Cancel</Button>
-        <Button variant="contained" onClick={save}>Save</Button>
+        <Can action="write" what="save the model card"><Button variant="contained" onClick={save}>Save</Button></Can>
       </Box>
     </Box>
   );
@@ -103,7 +104,7 @@ export default function ModelCard() {
             <Dot color={TONE_COLOR[stateTone(card.stage)]} />{statusLabel(card.stage)}
           </Box>
         )}
-        <Button variant="outlined" disabled={!card || editing} onClick={() => setEditing(true)}>Edit</Button>
+        <Can action="write" what="edit the model card"><Button variant="outlined" disabled={!card || editing} onClick={() => setEditing(true)}>Edit</Button></Can>
         <Button variant="outlined" onClick={exportPdf}>Export PDF</Button>
         <Button variant="contained" onClick={share}>Share…</Button>
       </ToolbarActions>

@@ -15,6 +15,7 @@ import { formatLastSeen, formatShortDate } from '../../utils/format';
 import { createSecret, deleteSecret, loadSecrets, rotateSecret, updateSecret } from './api';
 import AddSecretForm from './AddSecretForm';
 import { EditSecretDialog, RotateSecretDialog } from './SecretDialogs';
+import Can from '../../components/ui/Can.jsx';
 
 const DUE = { due_soon: 'warning.main', overdue: 'error.main' };
 const daysSince = (iso) => Math.round((Date.now() - new Date(iso).getTime()) / 86400000);
@@ -48,7 +49,7 @@ export default function Secrets() {
         title="Secrets"
         subtitle={`Encrypted at rest · ${secrets.length} ${secrets.length === 1 ? 'secret' : 'secrets'} in ${projectName}`}
       >
-        <Button variant="contained" onClick={() => nameRef.current?.focus()}>Add Secret…</Button>
+        <Can action="deploy" what="add a secret"><Button variant="contained" onClick={() => nameRef.current?.focus()}>Add Secret…</Button></Can>
       </PageHeading>
 
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
@@ -58,7 +59,7 @@ export default function Secrets() {
           key={s.name}
           tone="warning"
           mark="▲"
-          action={<Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => setRotating(s)}>Rotate…</Button>}
+          action={<Can action="deploy" what="rotate a secret"><Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => setRotating(s)}>Rotate…</Button></Can>}
         >
           <b>{s.rotation_state === 'overdue' ? 'Rotation overdue:' : 'Rotate soon:'}</b>
           {` ${s.name} was last rotated ${daysSince(s.rotated_at)} days ago (policy: every ${s.rotation_policy_days} days).`}

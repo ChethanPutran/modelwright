@@ -62,6 +62,7 @@ import { createStudioStore } from './store.js';
 import { projectStorageKey } from '../../services/project.js';
 import { DesignIcon, InspectorPane, PageHeading, SegmentedControl } from '../../components/ui';
 import { formatBytes, formatCount } from '../../utils/format';
+import Can from '../../components/ui/Can.jsx';
 
 // The unsaved draft belongs to the current project (switching projects reloads the app).
 const DOC_KEY = STORAGE_PREFIX + projectStorageKey('modelStudio.doc');
@@ -927,7 +928,7 @@ function Studio({ graphId }) {
           </Box>
         )}
         {mode === 'graph' && !collaborating && doc.dirty && (
-          <Button variant="outlined" onClick={save} disabled={saving}>Save</Button>
+          <Can action="write" what="save a model"><Button variant="outlined" onClick={save} disabled={saving}>Save</Button></Can>
         )}
         {mode === 'graph' && !collaborating && errorCount === 0 && (
           <Button variant="outlined" onClick={runDryRun} disabled={dryRunState.running || !report?.valid}>Dry run</Button>
@@ -938,14 +939,14 @@ function Studio({ graphId }) {
         {mode === 'graph' && !collaborating && (
           <Tooltip title={!isMain ? 'Switch to the model to train it' : report?.valid ? 'Save and add a training step for this graph in the pipeline builder' : `Fix the ${plural(errorCount, 'error')} first`}>
             <span>
-              <Button
+              <Can action="write" what="add a training step"><Button
                 variant="contained"
                 onClick={train}
                 disabled={saving || !isMain || !report?.valid}
                 sx={{ px: '14px', '&.Mui-disabled': { bgcolor: 'primary.main', color: 'primary.contrastText', opacity: 0.45 } }}
               >
                 {errorCount > 0 ? 'Train' : 'Use in Pipeline'}
-              </Button>
+              </Button></Can>
             </span>
           </Tooltip>
         )}
@@ -957,7 +958,7 @@ function Studio({ graphId }) {
         {menuItem('New from template…', () => openDialog('templates'))}
         {menuItem('Open…', () => openDialog('saved'))}
         {menuItem('Import…', () => navigate(doc.graphId ? `/studio/import?graph=${encodeURIComponent(doc.graphId)}` : '/studio/import'))}
-        {menuItem(saving ? 'Saving…' : 'Save', save, saving)}
+        <Can action="write" what="save a model">{menuItem(saving ? 'Saving…' : 'Save', save, saving)}</Can>
         <Divider />
         {VIEWS.map((v) => menuItem(v.label, () => setFullView(v.key), v.needsGraph && !doc.graphId))}
         {menuItem('Problems', () => setPanel('problems'))}

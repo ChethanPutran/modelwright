@@ -15,6 +15,7 @@ import { formatStamp } from '../../../utils/format';
 import { compareRuns, downloadAuditBundle, getLineage, getRecord, listArtifacts, rerun } from '../api';
 import { lineageChain, producingRun } from './chain';
 import LineageChain from './LineageChain';
+import Can from '../../../components/ui/Can.jsx';
 
 const INPUT_LABEL = {
   model_graph: 'Model graph', recipe: 'Recipe', dataset: 'Dataset', container_image: 'Container image',
@@ -72,12 +73,12 @@ export default function Lineage() {
         <Button variant="outlined" disabled={!runId || action.busy} onClick={() => action.run(() => downloadAuditBundle(runId), null)}>
           Export Audit Bundle…
         </Button>
-        <Button
+        <Can action="write" what="re-run a run"><Button
           variant="contained" disabled={!runId || action.busy} sx={{ px: '14px', fontWeight: 600, whiteSpace: 'nowrap' }}
           onClick={() => action.run(() => rerun(runId, { overrides: {}, deterministic: true, resume_from: null, reuse_completed_steps: false }), 'Deterministic re-run started.')}
         >
           Re-run with Determinism
-        </Button>
+        </Button></Can>
       </PageHeading>
       <ActionNotice notice={action.notice} onClose={action.clear} />
       {(models.loading || graph.loading) && <LinearProgress />}

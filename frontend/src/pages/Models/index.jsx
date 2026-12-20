@@ -22,6 +22,7 @@ import {
 import VersionTable from './VersionTable';
 import DiscussionButton from '../../components/collaboration/DiscussionButton';
 import LineageChain from './LineageChain';
+import Can from '../../components/ui/Can.jsx';
 
 const STAGE_ACTIONS = [
   { stage: 'production', label: 'Promote to production' },
@@ -159,12 +160,14 @@ function ModelDetail({ name, onDeleted }) {
         <Button variant="outlined" onClick={(e) => setMenu(e.currentTarget)}>
           {newest ? `Promote v${newest}…` : 'Promote…'}
         </Button>
-        <Button variant="contained" sx={{ px: '14px' }} disabled={!uri} onClick={deploy}>Deploy…</Button>
+        <Can action="deploy" what="deploy a model"><Button variant="contained" sx={{ px: '14px' }} disabled={!uri} onClick={deploy}>Deploy…</Button></Can>
       </ToolbarActions>
       {/* Promote…: the stage of the newest version, then the version's other pages (export, card, report). */}
       <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
         {STAGE_ACTIONS.map((a) => (
-          <MenuItem key={a.stage} disabled={!newest || latestStage === a.stage} onClick={() => setStage(a.stage)}>{a.label}</MenuItem>
+          <Can key={a.stage} action="write" what="change a model's stage">
+            <MenuItem disabled={!newest || latestStage === a.stage} onClick={() => setStage(a.stage)}>{a.label}</MenuItem>
+          </Can>
         ))}
         <Divider />
         <MenuItem disabled={!version} onClick={() => navigate(`${versionPath}/export`)}>Export…</MenuItem>
@@ -173,9 +176,9 @@ function ModelDetail({ name, onDeleted }) {
           <MenuItem onClick={() => navigate(`/evaluation/${detail.data.evaluation_report_id}`)}>Evaluation report</MenuItem>
         )}
         <Divider />
-        <MenuItem onClick={() => { setMenu(null); setAddingVersion(true); }}>Add version…</MenuItem>
-        {version && <MenuItem sx={{ color: 'error.main' }} onClick={removeVersion}>{`Delete v${version.version}…`}</MenuItem>}
-        <MenuItem sx={{ color: 'error.main' }} onClick={removeModel}>Delete model…</MenuItem>
+        <Can action="write" what="add a model version"><MenuItem onClick={() => { setMenu(null); setAddingVersion(true); }}>Add version…</MenuItem></Can>
+        {version && <Can action="write" what="delete a model version"><MenuItem sx={{ color: 'error.main' }} onClick={removeVersion}>{`Delete v${version.version}…`}</MenuItem></Can>}
+        <Can action="write" what="delete a model"><MenuItem sx={{ color: 'error.main' }} onClick={removeModel}>Delete model…</MenuItem></Can>
       </Menu>
       {addingVersion && (
         <FormDialog title={`Add a version to ${name}`} submitLabel="Add Version" loadForm={getVersionForm}
@@ -232,7 +235,7 @@ export default function Models() {
       onDone={(created) => { setRegistering(false); list.reload(); navigate(`/models/${encodeURIComponent(created.name)}`); }} />
   );
   const registerButton = (
-    <Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => setRegistering(true)}>Register…</Button>
+    <Can action="write" what="register a model"><Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => setRegistering(true)}>Register…</Button></Can>
   );
 
   if (list.data && models.length === 0 && !modelName) {

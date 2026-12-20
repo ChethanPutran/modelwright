@@ -265,6 +265,16 @@ Model: organisation → projects → resources (datasets, graphs, runs, models, 
 
 Recommendation: start with **RBAC in code with a single `authorize(principal, action, resource)` function** used by every route and by the scheduler; keep it behind an interface so OpenFGA or Cerbos can replace it when cross-project sharing arrives. Every query is project-scoped at the repository layer to prevent IDOR. **Straightforward** first step; **Substantial engineering** for fine-grained sharing.
 
+### 9.3 The UI follows the role (ISS-0231, ISS-0272)
+
+`GET /auth/capabilities` returns, for the project in `X-Project-Id`, the caller's project and platform roles and, per action
+(`read`, `write`, `run`, `deploy`, `admin`), whether it is allowed, built from the same `ACTION_ROLE` table the middleware
+checks (`auth.action_for` maps each route to one of these actions), so the UI keeps no role table. `usePermissions()`
+reads it; `<Can action="write" what="delete a run">` shows its child as is when allowed and otherwise disabled, with a tooltip
+naming the role ("Viewers cannot delete a run. It needs the Editor role or above."). `platform` selects the platform role for
+the workspace-wide screens (Team, Access, Compute). With authentication off, or while the answer is loading, nothing is
+disabled; the server still refuses what the role does not allow. A new write control goes inside a `<Can>`.
+
 ## 10. Plugin trust levels
 
 Plugins (d18) contain code. Trust levels decide where that code may run:

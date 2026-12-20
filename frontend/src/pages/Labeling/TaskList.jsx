@@ -10,6 +10,7 @@ import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { createTask, deleteTask, getTaskCreateForm, getTaskEditForm, listTasks, updateTask } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 export default function TaskList() {
   const navigate = useNavigate();
@@ -37,7 +38,7 @@ export default function TaskList() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1280 }}>
       <ToolbarActions>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Labeling Task…</Button>
+        <Can action="write" what="create a labeling task"><Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Labeling Task…</Button></Can>
       </ToolbarActions>
       {tasks.loading && <LinearProgress />}
       {tasks.error && <Alert severity="error">{tasks.error}</Alert>}
@@ -70,10 +71,10 @@ export default function TaskList() {
                   <TableCell align="right">{t.disagreements}</TableCell>
                   <TableCell>{formatTime(t.created_at)}</TableCell>
                   <TableCell align="right">
-                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Edit ${t.name}`}
-                      onClick={(e) => { e.stopPropagation(); setEditing(t); }}>Edit…</Button>
-                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${t.name}`}
-                      onClick={(e) => remove(e, t)}>Delete…</Button>
+                    <Can action="write" what="edit a labeling task"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Edit ${t.name}`}
+                      onClick={(e) => { e.stopPropagation(); setEditing(t); }}>Edit…</Button></Can>
+                    <Can action="write" what="delete a labeling task"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${t.name}`}
+                      onClick={(e) => remove(e, t)}>Delete…</Button></Can>
                   </TableCell>
                 </TableRow>
               ))}

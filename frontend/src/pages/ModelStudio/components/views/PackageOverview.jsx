@@ -13,6 +13,7 @@ import { typeText } from './graphView.js';
 import { formatCount, plural, useLoad } from './viewUtils.js';
 import { getDatasets, getStages, validatePackage } from '../../api.js';
 import { apiService } from '../../../../services/api.jsx';
+import Can from '../../../../components/ui/Can.jsx';
 
 const TRAINING_STAGE = 'training';
 const CARD_W = 260;
@@ -135,7 +136,7 @@ export default function PackageOverview({ onClose, pkg, catalog, onOpenDefinitio
               {contractsOk ? 'Contracts OK' : errors ? plural(errors, 'error') : 'Contracts differ'}
             </Box>
           )}
-          {onTrain && <Button variant="contained" onClick={onTrain} disabled={!allValid} sx={{ px: '14px' }}>Train</Button>}
+          {onTrain && <Can action="write" what="add a training step"><Button variant="contained" onClick={onTrain} disabled={!allValid} sx={{ px: '14px' }}>Train</Button></Can>}
         </>
       }
     >

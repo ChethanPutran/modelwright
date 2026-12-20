@@ -17,6 +17,7 @@ import DisagreementsDialog from './DisagreementsDialog';
 import ImageStage from './ImageStage';
 import SaveVersionDialog from './SaveVersionDialog';
 import SidePanel from './SidePanel';
+import Can from '../../components/ui/Can.jsx';
 
 const QUEUE_ORDER = { uncertainty: 'queue ordered by model uncertainty', random: 'queue in random order', sequential: 'queue in dataset order' };
 const QUEUE_STATE = { labelled: 'Labelled', current: 'Current item', pending: 'Next', skipped: 'Skipped' };
@@ -81,8 +82,8 @@ export default function Workspace({ taskId }) {
           </Box>
           {`${t.labelled.toLocaleString()} / ${t.total.toLocaleString()} labelled`}
         </Box>
-        <Button variant="outlined" disabled={action.busy || !itemId} onClick={skip}>Skip</Button>
-        <Button variant="contained" disabled={action.busy || !label} onClick={submit} sx={{ px: '14px', whiteSpace: 'nowrap', flexShrink: 0 }}>Submit ↵</Button>
+        <Can action="write" what="label items"><Button variant="outlined" disabled={action.busy || !itemId} onClick={skip}>Skip</Button></Can>
+        <Can action="write" what="label items"><Button variant="contained" disabled={action.busy || !label} onClick={submit} sx={{ px: '14px', whiteSpace: 'nowrap', flexShrink: 0 }}>Submit ↵</Button></Can>
       </PageHeading>
       <ActionNotice notice={action.notice} onClose={action.clear} />
       {item.error && <Alert severity="warning">{item.error}</Alert>}

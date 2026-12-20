@@ -1,6 +1,7 @@
 // The automations of the project in the list pane: an enable switch, the name and the backend's status line.
 import { Box, Button, ButtonBase, Typography } from '@mui/material';
 import ListPane from '../../components/ui/ListPane';
+import Can from '../../components/ui/Can.jsx';
 
 // AutomationSummary.status → mark and colour of its status line (presentation only).
 const STATUS_LOOK = {
@@ -34,7 +35,7 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
     <ListPane
       title="Automations"
       width={290}
-      actions={<Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>+ New</Button>}
+      actions={<Can action="write" what="create an automation"><Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>+ New</Button></Can>}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         {automations.length === 0 && (

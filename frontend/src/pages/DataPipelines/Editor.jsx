@@ -11,6 +11,7 @@ import * as api from './api';
 import DataGraph from './DataGraph.jsx';
 import StepInspector from './StepInspector.jsx';
 import PreviewPane from './PreviewPane.jsx';
+import Can from '../../components/ui/Can.jsx';
 
 // DataPreviewRequest.sample_rows: the contract's default.
 const SAMPLE_ROWS = 200;
@@ -121,9 +122,9 @@ export default function DataPipelineEditor() {
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading title={pipeline?.name || 'Data pipeline'} subtitle={pipeline ? subtitle : undefined}>
         <SegmentedControl variant="pill" ariaLabel="View" value={view} options={VIEWS} onChange={setView} />
-        {dirty && <Button variant="outlined" onClick={save} disabled={busy}>Save</Button>}
-        <Button variant="outlined" onClick={runPreview} disabled={busy || !node}>{`Preview ${SAMPLE_ROWS} rows`}</Button>
-        <Button variant="contained" onClick={build} disabled={busy || !pipeline}>Build Dataset</Button>
+        {dirty && <Can action="write" what="save a data pipeline"><Button variant="outlined" onClick={save} disabled={busy}>Save</Button></Can>}
+        <Can action="write" what="preview a data pipeline"><Button variant="outlined" onClick={runPreview} disabled={busy || !node}>{`Preview ${SAMPLE_ROWS} rows`}</Button></Can>
+        <Can action="write" what="build a dataset"><Button variant="contained" onClick={build} disabled={busy || !pipeline}>Build Dataset</Button></Can>
       </PageHeading>
 
       {!pipeline && !notice && <LinearProgress />}

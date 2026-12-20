@@ -18,6 +18,7 @@ import useConfirm from '../../components/ui/useConfirm';
 import { saveBlob } from '../../utils/download';
 import { controlJob, deleteBatchJob, downloadArtifact, getBatchSummary, listBatchJobs, listPredictions } from './api';
 import NewBatchJobDialog from './NewBatchJobDialog';
+import Can from '../../components/ui/Can.jsx';
 
 const POLL_MS = 3000;
 const LIVE = ['running', 'paused', 'pending'];
@@ -133,12 +134,12 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
     <ToolbarActions>
       {s && (running || s.status === 'paused') && (
         <>
-          <Button variant="outlined" onClick={() => act(running ? 'pause' : 'resume')}>{running ? 'Pause' : 'Resume'}</Button>
-          <Button variant="outlined" sx={{ color: 'error.main' }} onClick={() => act('stop')}>Stop</Button>
+          <Can action="write" what="control a batch job"><Button variant="outlined" onClick={() => act(running ? 'pause' : 'resume')}>{running ? 'Pause' : 'Resume'}</Button></Can>
+          <Can action="write" what="control a batch job"><Button variant="outlined" sx={{ color: 'error.main' }} onClick={() => act('stop')}>Stop</Button></Can>
         </>
       )}
       {s && !running && s.status !== 'paused' && s.status !== 'pending' && (
-        <Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Delete…</Button>
+        <Can action="write" what="delete a batch job"><Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Delete…</Button></Can>
       )}
       {confirmDialog}
     </ToolbarActions>
@@ -234,9 +235,9 @@ export default function BatchInference() {
         wrapPrimary
         loading={list.loading}
         actions={(
-          <Button variant="outlined" sx={{ height: 24, minHeight: 24, fontSize: 12, px: '8px' }} onClick={() => setCreating(true)}>
+          <Can action="write" what="start a batch job"><Button variant="outlined" sx={{ height: 24, minHeight: 24, fontSize: 12, px: '8px' }} onClick={() => setCreating(true)}>
             New batch job…
-          </Button>
+          </Button></Can>
         )}
         items={jobs.map((j) => ({
           id: j.job_id,

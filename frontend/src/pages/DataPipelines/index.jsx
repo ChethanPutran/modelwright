@@ -8,6 +8,7 @@ import { Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../componen
 import { errorText, runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipelines, saveDataPipeline } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 export default function DataPipelines() {
   const navigate = useNavigate();
@@ -52,7 +53,7 @@ export default function DataPipelines() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1200 }}>
       <ToolbarActions>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={create}>New data pipeline</Button>
+        <Can action="write" what="create a data pipeline"><Button variant="contained" startIcon={<AddIcon />} onClick={create}>New data pipeline</Button></Can>
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {state.error && <Alert severity="error">{state.error}</Alert>}
@@ -82,8 +83,8 @@ export default function DataPipelines() {
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime(p.updated_at)}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
-                      <Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}>Rename…</Button>
-                      <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}>Delete…</Button>
+                      <Can action="write" what="rename a data pipeline"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}>Rename…</Button></Can>
+                      <Can action="write" what="delete a data pipeline"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}>Delete…</Button></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

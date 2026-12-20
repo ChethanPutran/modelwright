@@ -10,6 +10,7 @@ import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { createSweep, deleteSweep, getSweepCreateForm, getSweepRenameForm, listSweeps, renameSweep } from './api';
 import { STRATEGY, objectiveText, sweepBody } from './format';
+import Can from '../../components/ui/Can.jsx';
 
 const ENDED = ['completed', 'stopped', 'failed'];
 
@@ -36,7 +37,7 @@ export default function SweepList() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1280 }}>
       <ToolbarActions>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Sweep…</Button>
+        <Can action="write" what="create a sweep"><Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Sweep…</Button></Can>
       </ToolbarActions>
       {sweeps.loading && <LinearProgress />}
       {sweeps.error && <Alert severity="error">{sweeps.error}</Alert>}
@@ -67,11 +68,11 @@ export default function SweepList() {
                   <TableCell align="right">{s.best ? `${objectiveText(s.best.value)} ${s.objective.label}` : '—'}</TableCell>
                   <TableCell>{formatTime(s.created_at)}</TableCell>
                   <TableCell align="right">
-                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Rename ${s.name}`}
-                      onClick={(e) => { e.stopPropagation(); setRenaming(s); }}>Rename…</Button>
+                    <Can action="write" what="rename a sweep"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Rename ${s.name}`}
+                      onClick={(e) => { e.stopPropagation(); setRenaming(s); }}>Rename…</Button></Can>
                     {ENDED.includes(s.status) && (
-                      <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${s.name}`}
-                        onClick={(e) => remove(e, s)}>Delete…</Button>
+                      <Can action="write" what="delete a sweep"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${s.name}`}
+                        onClick={(e) => remove(e, s)}>Delete…</Button></Can>
                     )}
                   </TableCell>
                 </TableRow>

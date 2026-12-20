@@ -14,6 +14,7 @@ import { createConnection, deleteConnection, getConnectionForm, getConnections, 
 import ImportDialog from './ImportDialog';
 import ResultCard from './ResultCard';
 import SourcesPane from './SourcesPane';
+import Can from '../../components/ui/Can.jsx';
 
 const TYPE_LABEL = { datasets: 'Datasets', models: 'Models' };
 const field = { height: 26, border: 1, borderColor: 'line.frame', borderRadius: '5px', fontSize: 12, bgcolor: 'background.paper', boxSizing: 'border-box' };
@@ -101,10 +102,10 @@ export default function DataSources() {
       <ListPane
         title="Sources"
         actions={(
-          <Button variant="outlined" sx={{ height: 24, minHeight: 24, fontSize: 12, fontWeight: 400 }}
+          <Can action="write" what="add a connection"><Button variant="outlined" sx={{ height: 24, minHeight: 24, fontSize: 12, fontWeight: 400 }}
                   onClick={() => setConnecting('new')}>
             Add Connection…
-          </Button>
+          </Button></Can>
         )}
       >
         {providers.error && <Alert severity="error">{providers.error}</Alert>}

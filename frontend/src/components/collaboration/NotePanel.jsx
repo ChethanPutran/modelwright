@@ -6,6 +6,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { formatFeedTime } from '../../utils/format';
 import { getNote, putNote } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 export default function NotePanel({ target, emptyText = 'No notes yet.', readOnly = false }) {
   const key = `note:${target.kind}:${target.id}`;
@@ -33,7 +34,7 @@ export default function NotePanel({ target, emptyText = 'No notes yet.', readOnl
             {n?.markdown || emptyText}
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {!readOnly && <Button size="small" variant="outlined" disabled={!n} onClick={() => setDraft(n.markdown)}>{n?.markdown ? 'Edit' : 'Write a note'}</Button>}
+            {!readOnly && <Can action="write" what="edit notes"><Button size="small" variant="outlined" disabled={!n} onClick={() => setDraft(n.markdown)}>{n?.markdown ? 'Edit' : 'Write a note'}</Button></Can>}
             {n?.updated_at && (
               <Typography variant="caption">{`Saved ${formatFeedTime(n.updated_at)}${n.updated_by ? ` by ${n.updated_by.name}` : ''}`}</Typography>
             )}
@@ -44,7 +45,7 @@ export default function NotePanel({ target, emptyText = 'No notes yet.', readOnl
           <TextField multiline minRows={6} maxRows={20} value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder="Markdown" inputProps={{ 'aria-label': 'Note', maxLength: 20000 }} />
           <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button size="small" variant="contained" disabled={busy} onClick={save}>Save note</Button>
+            <Can action="write" what="edit notes"><Button size="small" variant="contained" disabled={busy} onClick={save}>Save note</Button></Can>
             <Button size="small" onClick={() => { setDraft(null); setNotice(null); }}>Cancel</Button>
           </Box>
         </>

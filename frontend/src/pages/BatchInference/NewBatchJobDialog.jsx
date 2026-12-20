@@ -6,6 +6,7 @@ import { catalogDefaults } from '../../components/ui/catalogFields';
 import { useApiData } from '../../hooks/useApiData';
 import { errorText } from '../../utils/plannedAction';
 import { createBatchJob, getStageCatalog, listArtifacts } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 function Form({ stage, artifacts, onCreated, onClose }) {
   const fields = [...(stage.fields || []), ...(stage.advancedFields || [])];
@@ -31,7 +32,7 @@ function Form({ stage, artifacts, onCreated, onClose }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={busy || !values.model_path || !values.dataset_path} onClick={start}>Start</Button>
+        <Can action="write" what="start a batch job"><Button variant="contained" disabled={busy || !values.model_path || !values.dataset_path} onClick={start}>Start</Button></Can>
       </DialogActions>
     </>
   );

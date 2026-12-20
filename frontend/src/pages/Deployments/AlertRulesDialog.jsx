@@ -9,6 +9,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { keyLabel } from '../../utils/metricFormat';
 import { getAlertRules, saveAlertRules } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 function RulesEditor({ deploymentId, initial, onClose }) {
   const [rules, setRules] = useState(initial);
@@ -55,7 +56,7 @@ function RulesEditor({ deploymentId, initial, onClose }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
-        <Button variant="contained" onClick={save}>Save</Button>
+        <Can action="deploy" what="change alert rules"><Button variant="contained" onClick={save}>Save</Button></Can>
       </DialogActions>
     </>
   );

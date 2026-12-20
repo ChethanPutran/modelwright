@@ -1,5 +1,6 @@
 import { Paper, Box, Typography, IconButton } from '@mui/material';
 import { Info as InfoIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import Can from '../../../components/ui/Can.jsx';
 
 export const HistoryItem = ({ item, onLoad, onDelete, onViewDetails }) => (
   <Paper
@@ -22,9 +23,9 @@ export const HistoryItem = ({ item, onLoad, onDelete, onViewDetails }) => (
       <IconButton size="small" onClick={(e) => { e.stopPropagation(); onViewDetails(item); }}>
         <InfoIcon fontSize="small" />
       </IconButton>
-      <IconButton size="small" onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}>
+      <Can action="write" what="delete a history entry"><IconButton size="small" onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}>
         <DeleteIcon fontSize="small" />
-      </IconButton>
+      </IconButton></Can>
     </Box>
   </Paper>
 );

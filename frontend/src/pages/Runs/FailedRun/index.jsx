@@ -13,6 +13,7 @@ import usePlannedAction from '../../../hooks/usePlannedAction';
 import { formatDuration, formatStamp } from '../../../utils/format';
 import { getFailure, getResources, rerun } from '../api';
 import { secondsBetween } from '../time';
+import Can from '../../../components/ui/Can.jsx';
 
 // The button of each fix action (the contract's SuggestedFix.action values).
 const FIX_BUTTON = { rerun: 'Retry', edit_recipe: 'Edit Recipe', open_checkpoints: 'Open Checkpoints' };
@@ -73,7 +74,7 @@ export default function FailedRun() {
       >
         <Button variant="outlined" component={RouterLink} to="/dashboard?tab=logs">Open Full Logs</Button>
         <Button variant="outlined" disabled={!f} onClick={() => navigator.clipboard?.writeText(`${f.error_type}: ${f.message}`)}>Copy Error</Button>
-        {primary && <Button variant="contained" disabled={action.busy} onClick={() => applyFix(primary)}>{primary.button_label || primary.title}</Button>}
+        {primary && <Can action="write" what="apply a fix"><Button variant="contained" disabled={action.busy} onClick={() => applyFix(primary)}>{primary.button_label || primary.title}</Button></Can>}
       </PageHeading>
       <ActionNotice notice={action.notice} onClose={action.clear} />
       {failure.loading && <LinearProgress />}
@@ -137,9 +138,9 @@ export default function FailedRun() {
                       <Box component="span" sx={{ fontWeight: 600 }}>{fix.title}</Box>
                       <Box component="span" sx={lab}>{fix.description}</Box>
                     </Box>
-                    <Button variant="outlined" disabled={action.busy} onClick={() => applyFix(fix)} sx={{ height: 26, minHeight: 26, fontSize: 12 }}>
+                    <Can action="write" what="apply a fix"><Button variant="outlined" disabled={action.busy} onClick={() => applyFix(fix)} sx={{ height: 26, minHeight: 26, fontSize: 12 }}>
                       {FIX_BUTTON[fix.action] || fix.action}
-                    </Button>
+                    </Button></Can>
                   </Box>
                 ))}
               </Panel>

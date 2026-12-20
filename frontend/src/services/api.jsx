@@ -934,6 +934,10 @@ class APIService {
     return this.request('/workspace/empty-states');
   }
 
+  // What the caller may do in the open project (ISS-0231); see services/permissions.js.
+  getCapabilities() {
+    return this.request('/auth/capabilities');
+  }
   getMe() {
     return this.request('/auth/me');
   }
