@@ -12,6 +12,10 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.core.features.automations import get_automation_store
+from backend.core.features.collaboration import derived
+from backend.core.features.collaboration.store import get_collaboration_store
+from backend.core.features.monitoring.store import get_monitoring_store
+from backend.core.features.rollouts.store import get_rollout_store
 from backend.core.features.workspace import empty_states, notifications, onboarding, overview, search, sidebar
 from backend.core.features.workspace.store import get_workspace_store
 from backend.core.platform.config import settings
@@ -24,6 +28,7 @@ logger = logging.getLogger(__name__)
 # Runs read for the overview, activity, notifications and search (newest first).
 RUN_SCAN = 500
 AUTOMATION_RUN_SCAN = 100  # automation runs read for notifications
+DEPLOYMENT_SCAN = 100  # deployment alerts and finished rollouts read for notifications
 # Run outputs whose size is added up for the overview's storage tile.
 ARTIFACT_SIZE_SCAN = 1000
 
@@ -173,7 +178,10 @@ class WorkspaceController:
         project, runs, datasets = await asyncio.gather(
             get_identity_store().project(project_id), self.runs(project_id), self.datasets(project_id)
         )
-        return overview.page(overview.activity(project, runs, datasets), limit, cursor)
+        comments = await get_collaboration_store().list_comments(project_id)
+        events = overview.activity(project, runs, datasets) + overview.comment_events(comments)
+        events.sort(key=lambda e: (e["created_at"], e["id"]), reverse=True)
+        return overview.page(events, limit, cursor)
 
     async def notifications(self, principal: Principal, project_id: str) -> list[dict[str, Any]]:
         runs, reads = await asyncio.gather(
@@ -183,6 +191,15 @@ class WorkspaceController:
         automated = await get_automation_store().notified_runs(project_id, AUTOMATION_RUN_SCAN)
         found = notifications.from_runs(runs, project_id, reads)
         found += notifications.from_automation_runs(automated, project_id, reads)
+        # Same reason: one store after the other.
+        alerts = await get_monitoring_store().project_alerts(project_id, DEPLOYMENT_SCAN)
+        rollouts = await get_rollout_store().ended(project_id, DEPLOYMENT_SCAN)
+        stored = await get_collaboration_store().notifications_for(
+            project_id, [i for i in (principal.user_id, principal.subject) if i]
+        )
+        found += derived.from_alerts(alerts, project_id, reads)
+        found += derived.from_rollouts(rollouts, project_id, reads)
+        found += derived.from_stored(stored, reads)
         found.sort(key=lambda n: (n["created_at"], n["id"]), reverse=True)
         return found
 

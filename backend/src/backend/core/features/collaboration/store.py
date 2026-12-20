@@ -1,0 +1,349 @@
+"""Comments, notes and stored notifications in the run-store database (Alembic revision 0022).
+
+Every query filters by ``project_id``. Comments are soft-deleted (the text is dropped, the row stays so replies keep
+their thread); notes carry a revision for optimistic concurrency.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import JSON, DateTime, Integer, String, Text, select
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class CommentNotFoundError(LookupError):
+    """No such comment in the project."""
+
+
+class NoteConflictError(ValueError):
+    """The note was saved from an older revision than the stored one."""
+
+
+class _Base(DeclarativeBase):
+    pass
+
+
+class CommentRow(_Base):
+    __tablename__ = "comments"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(64))
+    target_kind: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[str] = mapped_column(String(255))
+    target_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    parent_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    author_id: Mapped[str] = mapped_column(String(255))
+    author_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    text: Mapped[str] = mapped_column(Text)
+    mentions: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resolved_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NoteRow(_Base):
+    __tablename__ = "notes"
+
+    project_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    target_kind: Mapped[str] = mapped_column(String(24), primary_key=True)
+    target_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    markdown: Mapped[str] = mapped_column(Text)
+    revision: Mapped[int] = mapped_column(Integer)
+    updated_by_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    updated_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class NotificationRow(_Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(255), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    category: Mapped[str] = mapped_column(String(16))
+    severity: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(255))
+    text: Mapped[str] = mapped_column(Text)
+    actor_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    actor_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    target_kind: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[str] = mapped_column(String(255))
+    target_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    """SQLite returns naive datetimes; everything here is UTC."""
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _comment(row: CommentRow) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "project_id": row.project_id,
+        "target_kind": row.target_kind,
+        "target_id": row.target_id,
+        "target_label": row.target_label,
+        "parent_id": row.parent_id,
+        "author_id": row.author_id,
+        "author_name": row.author_name,
+        "text": "" if row.deleted_at else row.text,
+        "mentions": [] if row.deleted_at else list(row.mentions or []),
+        "created_at": _aware(row.created_at),
+        "edited_at": _aware(row.edited_at),
+        "resolved_by_id": row.resolved_by_id,
+        "resolved_by_name": row.resolved_by_name,
+        "resolved_at": _aware(row.resolved_at),
+        "deleted": row.deleted_at is not None,
+    }
+
+
+def _note(row: NoteRow | None) -> dict[str, Any]:
+    if row is None:
+        return {"markdown": "", "updated_by_id": None, "updated_by_name": None, "updated_at": None, "revision": 0}
+    return {
+        "markdown": row.markdown,
+        "updated_by_id": row.updated_by_id,
+        "updated_by_name": row.updated_by_name,
+        "updated_at": _aware(row.updated_at),
+        "revision": row.revision,
+    }
+
+
+def _notification(row: NotificationRow) -> dict[str, Any]:
+    return {
+        "id": f"n_{row.id}",
+        "kind": row.kind,
+        "category": row.category,
+        "severity": row.severity,
+        "title": row.title,
+        "text": row.text,
+        "actor_id": row.actor_id,
+        "actor_name": row.actor_name,
+        "target": {"kind": row.target_kind, "id": row.target_id, "label": row.target_label or row.target_id},
+        "project_id": row.project_id,
+        "created_at": _aware(row.created_at),
+    }
+
+
+class CollaborationStore:
+    """Async store of comments, notes and notifications; the schema is migrated on first use."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._session = async_sessionmaker(self._engine, expire_on_commit=False)
+        self._ready = False
+        self._lock = asyncio.Lock()
+
+    async def ready(self) -> None:
+        if self._ready:
+            return
+        async with self._lock:
+            if not self._ready:
+                from backend.core.platform.database.base import migrate_engine
+
+                await migrate_engine(self._engine)
+                self._ready = True
+
+    async def close(self) -> None:
+        await self._engine.dispose()
+
+    # --- comments --------------------------------------------------------------------------------------------------
+
+    async def add_comment(
+        self,
+        project_id: str,
+        target: dict[str, str | None],
+        author: tuple[str, str | None],
+        text: str,
+        mentions: list[dict[str, Any]],
+        parent_id: str | None,
+    ) -> dict[str, Any]:
+        await self.ready()
+        row = CommentRow(
+            id=uuid.uuid4().hex[:16],
+            project_id=project_id,
+            target_kind=str(target["kind"]),
+            target_id=str(target["id"]),
+            target_label=target.get("label"),
+            parent_id=parent_id,
+            author_id=author[0],
+            author_name=author[1],
+            text=text,
+            mentions=mentions,
+            created_at=datetime.now(UTC),
+        )
+        async with self._session() as session, session.begin():
+            session.add(row)
+        return _comment(row)
+
+    async def get_comment(self, project_id: str, comment_id: str) -> dict[str, Any]:
+        await self.ready()
+        async with self._session() as session:
+            row = await session.get(CommentRow, comment_id)
+        if row is None or row.project_id != project_id:
+            raise CommentNotFoundError(f"No comment {comment_id!r} in this project")
+        return _comment(row)
+
+    async def list_comments(
+        self, project_id: str, target_kind: str | None = None, target_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """The project's comments (all of one target when given), oldest first, deleted ones included."""
+        await self.ready()
+        query = select(CommentRow).where(CommentRow.project_id == project_id)
+        if target_kind:
+            query = query.where(CommentRow.target_kind == target_kind)
+        if target_id:
+            query = query.where(CommentRow.target_id == target_id)
+        async with self._session() as session:
+            rows = (await session.execute(query.order_by(CommentRow.created_at, CommentRow.id))).scalars()
+            return [_comment(r) for r in rows]
+
+    async def update_comment(
+        self,
+        project_id: str,
+        comment_id: str,
+        text: str | None,
+        mentions: list[dict[str, Any]] | None,
+        resolved: tuple[bool, str, str | None] | None,
+    ) -> dict[str, Any]:
+        """Change the text (stamps ``edited_at``) and/or resolve; ``resolved`` is (flag, user id, user name)."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await session.get(CommentRow, comment_id)
+            if row is None or row.project_id != project_id or row.deleted_at is not None:
+                raise CommentNotFoundError(f"No comment {comment_id!r} in this project")
+            now = datetime.now(UTC)
+            if text is not None and text != row.text:
+                row.text, row.mentions, row.edited_at = text, mentions or [], now
+            if resolved is not None:
+                flag, user_id, user_name = resolved
+                row.resolved_by_id, row.resolved_by_name, row.resolved_at = (
+                    (user_id, user_name, now) if flag else (None, None, None)
+                )
+        return _comment(row)
+
+    async def delete_comment(self, project_id: str, comment_id: str) -> None:
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await session.get(CommentRow, comment_id)
+            if row is None or row.project_id != project_id or row.deleted_at is not None:
+                raise CommentNotFoundError(f"No comment {comment_id!r} in this project")
+            row.deleted_at = datetime.now(UTC)
+
+    # --- notes -----------------------------------------------------------------------------------------------------
+
+    async def get_note(self, project_id: str, kind: str, target_id: str) -> dict[str, Any]:
+        await self.ready()
+        async with self._session() as session:
+            return _note(await session.get(NoteRow, (project_id, kind, target_id)))
+
+    async def put_note(
+        self,
+        project_id: str,
+        kind: str,
+        target_id: str,
+        markdown: str,
+        base_revision: int | None,
+        author: tuple[str, str | None],
+    ) -> dict[str, Any]:
+        """Replace the note; ``base_revision`` (when given) must be the stored one, else ``NoteConflictError``."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await session.get(NoteRow, (project_id, kind, target_id))
+            current = row.revision if row else 0
+            if base_revision is not None and base_revision != current:
+                raise NoteConflictError(f"The note is at revision {current}, not {base_revision}")
+            now = datetime.now(UTC)
+            if row is None:
+                row = NoteRow(project_id=project_id, target_kind=kind, target_id=target_id)
+                session.add(row)
+            row.markdown, row.revision, row.updated_by_id, row.updated_by_name, row.updated_at = (
+                markdown,
+                current + 1,
+                author[0],
+                author[1],
+                now,
+            )
+        return _note(row)
+
+    async def notes_of_project(self, project_id: str) -> list[dict[str, Any]]:
+        """Every note of the project with its target (for bundles)."""
+        await self.ready()
+        async with self._session() as session:
+            rows = (await session.execute(select(NoteRow).where(NoteRow.project_id == project_id))).scalars()
+            return [{"target_kind": r.target_kind, "target_id": r.target_id, **_note(r)} for r in rows]
+
+    # --- stored notifications --------------------------------------------------------------------------------------
+
+    async def add_notifications(self, project_id: str, user_ids: list[str], item: dict[str, Any]) -> None:
+        """One notification per user; ``item`` has kind, category, severity, title, text, actor and target."""
+        if not user_ids:
+            return
+        await self.ready()
+        now = datetime.now(UTC)
+        actor = item.get("actor") or (None, None)
+        target = item["target"]
+        async with self._session() as session, session.begin():
+            for user_id in dict.fromkeys(user_ids):
+                session.add(
+                    NotificationRow(
+                        id=uuid.uuid4().hex[:16],
+                        project_id=project_id,
+                        user_id=user_id,
+                        kind=item["kind"],
+                        category=item["category"],
+                        severity=item["severity"],
+                        title=item["title"][:255],
+                        text=item["text"],
+                        actor_id=actor[0],
+                        actor_name=actor[1],
+                        target_kind=target["kind"],
+                        target_id=target["id"],
+                        target_label=target.get("label"),
+                        created_at=now,
+                    )
+                )
+
+    async def notifications_for(self, project_id: str, user_ids: list[str]) -> list[dict[str, Any]]:
+        """Stored notifications of the project addressed to any of ``user_ids`` (the caller's id and subject)."""
+        await self.ready()
+        async with self._session() as session:
+            rows = await session.execute(
+                select(NotificationRow).where(
+                    NotificationRow.project_id == project_id, NotificationRow.user_id.in_(user_ids)
+                )
+            )
+            return [_notification(r) for r in rows.scalars()]
+
+
+_store: CollaborationStore | None = None
+
+
+def get_collaboration_store() -> CollaborationStore:
+    global _store
+    if _store is None:
+        from backend.core.platform.database.base import default_url
+
+        _store = CollaborationStore(default_url())
+    return _store
+
+
+async def reset_collaboration_store() -> None:
+    """Tests: drop the cached store so the next call reads the settings again."""
+    global _store
+    if _store is not None:
+        await _store.close()
+    _store = None

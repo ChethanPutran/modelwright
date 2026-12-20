@@ -26,7 +26,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Used by other packages (its public interface)
 
-`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `runs.last_run`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.RevisionConflictError`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
+`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.RevisionConflictError`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
 
 ### Depends on
 
@@ -34,7 +34,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.automations`, `features.data_pipelines`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.automations`, `features.collaboration`, `features.data_pipelines`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -42,6 +42,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`

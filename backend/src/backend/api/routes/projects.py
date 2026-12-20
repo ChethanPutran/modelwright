@@ -13,6 +13,8 @@ from pydantic import BaseModel, Field
 
 from backend.api.schemas.projects import ProjectCandidate, ProjectDetail, ProjectOverview
 from backend.controllers.workspace_controller import WorkspaceController
+from backend.core.features.collaboration import service
+from backend.core.features.collaboration.store import get_collaboration_store
 from backend.core.features.workspace.store import get_workspace_store
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
@@ -32,6 +34,7 @@ class CreateProjectRequest(BaseModel):
 class UpdateProjectRequest(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=255)
     description: str | None = Field(None, max_length=2000)
+    notes: str | None = Field(None, max_length=20000, description="markdown; any writer of the project may save it")
 
 
 class MemberRequest(BaseModel):
@@ -111,7 +114,9 @@ async def get_project(project_id: str, principal: Principal = Depends(auth.curre
     if project is None or role is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such project")
     members = await WorkspaceController.members(project_id)
-    return ProjectDetail.model_validate({**project, "role": role, "member_count": len(members), "notes": None})
+    note = await get_collaboration_store().get_note(project_id, "project", project_id)
+    notes = note["markdown"] if note["revision"] else None
+    return ProjectDetail.model_validate({**project, "role": role, "member_count": len(members), "notes": notes})
 
 
 @router.get("/{project_id}/overview", response_model=ProjectOverview)
@@ -127,14 +132,33 @@ async def get_project_overview(
 
 @router.patch("/{project_id}")
 async def update_project(
-    project_id: str, body: UpdateProjectRequest, principal: Principal = Depends(auth.current_principal)
+    project_id: str,
+    body: UpdateProjectRequest,
+    request: Request,
+    principal: Principal = Depends(auth.current_principal),
 ) -> dict[str, Any]:
-    """Rename a project or change its description (project admins)."""
-    await _require_project_role(principal, project_id, "admin")
+    """Rename a project or change its description (project admins); save its notes (any writer, ISS-0277)."""
+    changes_project = body.name is not None or body.description is not None
+    role = await get_identity_store().project_role(principal, project_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such project")
+    if changes_project:
+        await _require_project_role(principal, project_id, "admin")
+    elif not principal.acting_as(role).can("write"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Needs the developer role in this project")
+    project = await get_identity_store().project(project_id) or {"id": project_id}
     try:
-        return await get_identity_store().update_project(project_id, body.name, body.description)
+        if changes_project:
+            project = await get_identity_store().update_project(project_id, body.name, body.description)
     except IdentityError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    store = get_collaboration_store()
+    if body.notes is not None:
+        await store.put_note(project_id, "project", project_id, body.notes, None, service.author_of(principal))
+        if not changes_project:
+            annotate(request, action="note_saved", resource_id=project_id, resource_label="project notes")
+    note = await store.get_note(project_id, "project", project_id)
+    return {**project, "notes": note["markdown"] if note["revision"] else None}
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -195,6 +219,22 @@ async def set_member(
     except IdentityError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     logger.info("Project %s: %s is now %s (by %s)", project_id, user_id, body.role, principal.subject)
+    if user_id != principal.user_id:
+        project = await get_identity_store().project(project_id)
+        project_name = project["name"] if project else project_id
+        await get_collaboration_store().add_notifications(
+            project_id,
+            [user_id],
+            {
+                "kind": "added_to_project",
+                "category": "info",
+                "severity": "info",
+                "title": f"You were added to {project_name}",
+                "text": f"{principal.name} made you {body.role} of {project_name}",
+                "actor": service.author_of(principal),
+                "target": {"kind": "project", "id": project_id, "label": project_name},
+            },
+        )
     user = await get_identity_store().user(user_id)
     name = user["name"] if user else user_id
     annotate(request, resource_label=name, summary=f"{name} · {body.role}")

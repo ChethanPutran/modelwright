@@ -98,6 +98,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/data_jobs_harness.py`
 - `backend/tests/api/studio_app.py`
 - `backend/tests/api/test_bundle_imports.py`
+- `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
 - `backend/tests/api/test_create_forms.py`

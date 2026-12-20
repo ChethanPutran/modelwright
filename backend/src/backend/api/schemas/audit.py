@@ -47,6 +47,12 @@ class AuditActionOption(Contract):
         "machine_revoked",
         "assistant_conversation_started",
         "assistant_proposal_decided",
+        "comment_added",
+        "comment_edited",
+        "comment_resolved",
+        "comment_deleted",
+        "note_saved",
+        "project_updated",
         "resource_deleted",
     ]
     label: str = Field(description="text of the action chip")
@@ -189,6 +195,8 @@ class AuditResourceTypeOption(Contract):
         "recipe",
         "sweep",
         "labeling_task",
+        "comment",
+        "note",
     ]
     label: str
 

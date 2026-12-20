@@ -14,6 +14,7 @@ L4 features: built on runs and artifacts; may import every layer below.
 | [`automations/`](automations/README.md) | Pipeline engine | Automations (d21 "Automations", ISS-0109): rules that fire on a trigger (a schedule, a finished run, a new dataset version), check conditions and run actions (start a saved pipeline, promote its model if better, notify). |
 | [`bundles/`](bundles/README.md) | Serving and release | Project bundles (d21 "Bundle"): export a project's graphs, datasets and run records as a signed archive. |
 | [`checkpoints/`](checkpoints/README.md) | ML and training | Training checkpoints: the project's retention policy, pruning a step's checkpoints by it, and promoting a checkpoint to a model version. |
+| [`collaboration/`](collaboration/README.md) | Serving and release | Collaboration (ISS-0277, ISS-0230): comment threads and markdown notes on project objects, mentions, and the stored notifications that follow from them. |
 | [`data_pipelines/`](data_pipelines/README.md) | Data | Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a source into a new dataset version. |
 | [`data_sources/`](data_sources/README.md) | Data | Data sources (d21 "DataSources", D22 §3.2): the provider catalog, the project's storage connections with a live status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``). |
 | [`deployment/`](deployment/README.md) | Serving and release | This module packages trained or optimized models for serving and tracks deployment metadata. |

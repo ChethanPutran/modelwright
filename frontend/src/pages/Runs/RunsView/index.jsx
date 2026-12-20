@@ -9,6 +9,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ProjectEmptyScreen from '../../../components/ProjectEmptyScreen';
 import { MasterList, SegmentedControl, StatTile, designTileSx, useConfirm } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
+import DiscussionButton from '../../../components/collaboration/DiscussionButton';
 import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { apiService } from '../../../services/api';
@@ -150,6 +151,7 @@ export default function RunsView({ onOpenInBuilder }) {
           {run.status === 'failed' && (
             <Button variant="outlined" component={RouterLink} to={`/runs/${encodeURIComponent(run.execution_id)}/failure`}>Why It Failed</Button>
           )}
+          <DiscussionButton target={{ kind: 'run', id: run.execution_id }} label={`Run #${run.run_number ?? ''} · ${run.pipeline_name}`} />
           <Button variant="outlined" onClick={() => onOpenInBuilder?.(run)}>Open in Canvas</Button>
           {!ACTIVE.has(run.status) && (
             <Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={remove}>Delete</Button>

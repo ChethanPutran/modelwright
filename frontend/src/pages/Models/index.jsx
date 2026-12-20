@@ -20,6 +20,7 @@ import {
   getModelVersion, getVersionForm, listModels, updateModelVersion,
 } from './api';
 import VersionTable from './VersionTable';
+import DiscussionButton from '../../components/collaboration/DiscussionButton';
 import LineageChain from './LineageChain';
 
 const STAGE_ACTIONS = [
@@ -153,6 +154,7 @@ function ModelDetail({ name, onDeleted }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, lineHeight: 'normal' }}>
       {confirmDialog}
       <ToolbarActions>
+        {version && <DiscussionButton target={{ kind: 'model_version', id: `${name}:${version.version}` }} label={`${name} v${version.version}`} />}
         <Button variant="outlined" disabled={!uri} onClick={download}>Download</Button>
         <Button variant="outlined" onClick={(e) => setMenu(e.currentTarget)}>
           {newest ? `Promote v${newest}…` : 'Promote…'}

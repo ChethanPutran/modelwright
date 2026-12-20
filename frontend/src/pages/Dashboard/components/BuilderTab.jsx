@@ -680,6 +680,7 @@ export const BuilderTab = ({
       {confirmDialog}
       <BuilderToolbar
         title={saved ? definition.name : 'Pipeline Canvas'}
+        discussion={saved ? { target: { kind: 'pipeline', id: definition.id }, label: `Pipeline ${definition.name}` } : null}
         subtitle={saved ? `Pipeline · edited ${formatAgo(definition.updated_at, now)}` : `${pipeline.length} step${pipeline.length === 1 ? '' : 's'} · not saved`}
         view={saved ? view : null}
         onView={setView}

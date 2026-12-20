@@ -15,6 +15,8 @@ import { formatBytes, formatFeedTime, formatSpan } from '../../utils/format';
 import { formatMetric } from '../../utils/metricFormat';
 import { getOverview, getProject, listActivity } from './api';
 import RunMetricChart from './RunMetricChart';
+import CommentsPanel from '../../components/collaboration/CommentsPanel';
+import NotePanel from '../../components/collaboration/NotePanel';
 import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
 
 const VIEWS = [{ id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'notes', label: 'Notes' }];
@@ -127,11 +129,14 @@ export default function Overview() {
 
       {view === 'activity' && <Panel title="Activity" {...CARD} bodySx={{ ...CARD.bodySx, display: 'flex', flexDirection: 'column', gap: '10px' }}><ActivityFeed items={feed} /></Panel>}
       {view === 'notes' && (
-        <Panel title="Notes" {...CARD}>
-          <Typography variant="body2" color={p?.notes ? 'text.primary' : 'text.secondary'} sx={{ whiteSpace: 'pre-wrap' }}>
-            {p?.notes || 'No notes for this project yet.'}
-          </Typography>
-        </Panel>
+        <>
+          <Panel title="Notes" {...CARD}>
+            <NotePanel target={{ kind: 'project', id: projectId }} readOnly={p?.role === 'viewer'} emptyText="No notes for this project yet." />
+          </Panel>
+          <Panel title="Comments" {...CARD}>
+            <CommentsPanel target={{ kind: 'project', id: projectId }} />
+          </Panel>
+        </>
       )}
 
       {view === 'overview' && o && (

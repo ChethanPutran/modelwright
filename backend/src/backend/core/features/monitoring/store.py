@@ -398,6 +398,21 @@ class MonitoringStore:
         result: tuple[list[dict[str, Any]], bool] = await self._run(work)
         return result
 
+    async def project_alerts(self, project_id: str, limit: int) -> list[dict[str, Any]]:
+        """The project's newest alerts across deployments (for notifications), each with its ``deployment_id``."""
+
+        async def work(session: AsyncSession) -> list[dict[str, Any]]:
+            query = (
+                select(DeploymentAlertRow)
+                .where(DeploymentAlertRow.project_id == project_id)
+                .order_by(DeploymentAlertRow.started_at.desc())
+                .limit(limit)
+            )
+            return [{**_alert_view(r), "deployment_id": r.deployment_id} for r in (await session.execute(query)).scalars()]
+
+        result: list[dict[str, Any]] = await self._run(work)
+        return result
+
     async def count_open(self, deployment_id: str) -> int:
         """Number of open alerts of a deployment."""
 

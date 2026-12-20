@@ -5,7 +5,12 @@ import { test } from 'node:test';
 const { emptyStatePath, objectPath, pagePath } = await import('../src/navigation/objectRoutes.js');
 
 test('object references open their screen, unknown kinds open nothing', () => {
-  assert.equal(objectPath({ kind: 'run', id: 'e1' }), '/dashboard?tab=runs');
+  assert.equal(objectPath({ kind: 'run', id: 'e1' }), '/dashboard?tab=runs&run=e1');
+  assert.equal(objectPath({ kind: 'dataset', id: 'd1' }), '/datasets/d1');
+  assert.equal(objectPath({ kind: 'pipeline', id: 'pl_1' }), '/dashboard?tab=builder&pipeline=pl_1');
+  assert.equal(objectPath({ kind: 'deployment', id: 'dep1' }), '/deployments/dep1');
+  assert.equal(objectPath({ kind: 'project', id: 'p_1' }), '/overview');
+  assert.equal(objectPath({ kind: 'model_version', id: 'retina:3' }), '/models/retina?version=3');
   assert.equal(objectPath({ kind: 'model_graph', id: 'mg 1' }), '/studio/models/mg%201');
   assert.equal(objectPath({ kind: 'comment', id: 'c1' }), null);
   assert.equal(objectPath(null), null);
