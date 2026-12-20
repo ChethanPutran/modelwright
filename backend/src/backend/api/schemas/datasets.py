@@ -177,6 +177,7 @@ class DatasetSummary(Contract):
     item_count: int | None = Field(None, description="images or rows")
     class_count: int | None = Field(None)
     class_noun: str = Field("classes", description="what the classes are called ('5 grades')")
+    target: TargetSetting | None = Field(None, description="the column to predict, once set on a table")
     current_version: str | None = Field(None, description="version id, e.g. 'v3'")
     produced_by: DatasetProducer | None = Field(None, description="null for uploads")
     used_by_runs: int | None = Field(None, description="runs that read any version of it, from lineage")
@@ -265,3 +266,212 @@ class ImageStats(Contract):
     min_width: int
     min_height: int
     channels: str = Field(description="e.g. 'RGB', 'mixed'")
+
+
+# ---------------------------------------------------------------- profile (statistics of tables, time series, text)
+
+
+class TargetSetting(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"column": "churned", "task": "auto"}
+    column: str | None = Field(None, description="the column to predict; null clears the setting")
+    task: Literal["auto", "classification", "regression"] = Field(
+        "auto", description="auto picks classification for categories and few whole numbers, else regression"
+    )
+
+
+class NumericSummary(Contract):
+    min: float | None = None
+    max: float | None = None
+    mean: float | None = None
+    median: float | None = None
+    std: float | None = None
+    q1: float | None = None
+    q3: float | None = None
+    skew: float | None = None
+    zeros: int = 0
+    negatives: int = 0
+    outliers: int = Field(0, description="values beyond 1.5 x IQR from the quartiles")
+    histogram: list[HistogramBinsItem] = Field(default_factory=list)
+
+
+class CategoryValue(Contract):
+    value: str
+    count: int
+    share: float
+
+
+class CategorySummary(Contract):
+    top_values: list[CategoryValue]
+    rare_values: int = Field(description="values that occur once")
+
+
+class ColumnProfile(Contract):
+    name: str
+    kind: Literal["numeric", "boolean", "datetime", "categorical", "id", "text"]
+    dtype: str
+    missing: int
+    missing_share: float
+    distinct: int
+    numeric: NumericSummary | None = None
+    categories: CategorySummary | None = None
+
+
+class CorrelationPair(Contract):
+    a: str
+    b: str
+    value: float
+
+
+class Correlations(Contract):
+    columns: list[str] = Field(description="the columns of the matrix (at most 12)")
+    matrix: list[list[float | None]]
+    top_pairs: list[CorrelationPair] = Field(description="the most correlated pairs among at most 30 numeric columns")
+    high_pairs: int = Field(description="pairs with |r| >= 0.95")
+
+
+class Stationarity(Contract):
+    statistic: float
+    lags: int
+    critical_5pct: float
+    stationary: bool = Field(description="the unit root is rejected at 5% (augmented Dickey-Fuller, with a constant)")
+
+
+class SeriesProfile(Contract):
+    name: str
+    missing: int
+    trend_per_step: float | None = None
+    trend_strength: float | None = Field(None, description="share of the variance a straight line explains")
+    seasonal_period: int | None = Field(None, description="steps; the natural period with the strongest autocorrelation")
+    seasonal_strength: float | None = Field(None, description="autocorrelation of the detrended series at that period")
+    stationarity: Stationarity | None = None
+    anomalies: int = Field(0, description="points more than 4 robust deviations from a rolling median")
+
+
+class TimeSeriesProfile(Contract):
+    time_column: str
+    start: str
+    end: str
+    points: int
+    unparseable: int
+    is_sorted: bool
+    duplicate_timestamps: int
+    median_step_seconds: float | None = None
+    irregular_share: float | None = Field(None, description="share of steps that differ from the median step")
+    gaps: int = Field(description="steps longer than 1.5 x the median step")
+    missing_intervals: int
+    largest_gap_seconds: float | None = None
+    largest_gap_after: str | None = Field(None, description="the timestamp before the largest gap")
+    series: list[SeriesProfile]
+
+
+class TargetBaseline(Contract):
+    metric: Literal["accuracy", "r2"]
+    score: float | None
+    reference: float | None
+    reference_label: str
+    rows: int
+    split: Literal["random", "chronological"]
+
+
+class FeatureImportance(Contract):
+    feature: str
+    importance: float
+
+
+class LeakageSuspect(Contract):
+    feature: str
+    score: float
+    metric: Literal["accuracy", "r2"]
+
+
+class TargetProfile(Contract):
+    column: str
+    task: Literal["classification", "regression"]
+    missing: int
+    classes: list[ClassCount]
+    imbalance_ratio: float | None = None
+    numeric: NumericSummary | None = None
+    warnings: list[str]
+    baseline: TargetBaseline | None = None
+    importance: list[FeatureImportance]
+    leakage: list[LeakageSuspect]
+
+
+class TableProfile(Contract):
+    rows: int
+    rows_total: int | None = Field(None, description="null when only the first rows were read")
+    sampled: bool
+    columns: list[ColumnProfile]
+    duplicate_rows: int
+    constant_columns: list[str]
+    correlations: Correlations
+    time_series: TimeSeriesProfile | None = None
+    target: TargetProfile | None = Field(None, description="only when a target column is set")
+    warnings: list[str]
+
+
+class LengthSummary(Contract):
+    min: int | None = None
+    median: float | None = None
+    mean: float | None = None
+    p95: float | None = None
+    max: int | None = None
+    histogram: list[HistogramBinsItem] = Field(default_factory=list)
+
+
+class TokenEstimate(Contract):
+    total: int
+    per_record: LengthSummary
+    records_over: dict[str, int] = Field(description="records longer than each context length (tokens)")
+    note: str
+
+
+class TextField(Contract):
+    name: str
+    records: int
+
+
+class ScriptShare(Contract):
+    script: str
+    share: float
+
+
+class Term(Contract):
+    term: str
+    count: int
+
+
+class Vocabulary(Contract):
+    size: int
+    words: int
+    type_token_ratio: float
+    top_terms: list[Term]
+
+
+class TextProfile(Contract):
+    records: int
+    sampled: bool
+    text_field: str
+    fields: list[TextField]
+    missing_text: int
+    empty: int
+    characters: LengthSummary
+    words: LengthSummary
+    estimated_tokens: TokenEstimate
+    distinct: int
+    duplicates: int
+    near_duplicates: int = Field(description="distinct texts almost identical to an earlier one (MinHash, 0.8)")
+    near_duplicates_sampled: bool
+    non_ascii_share: float
+    scripts: list[ScriptShare]
+    language_guess: str | None = Field(None, description="a stop-word guess for Latin script; else the script's name")
+    vocabulary: Vocabulary
+    warnings: list[str]
+
+
+class DatasetProfile(Contract):
+    kind: Literal["table", "time_series", "text"]
+    version: str
+    target_setting: TargetSetting | None = Field(None, description="the target column set on this version, if any")
+    table: TableProfile | None = Field(None, description="tables and time series")
+    text: TextProfile | None = Field(None, description="text data")

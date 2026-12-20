@@ -869,6 +869,8 @@ Overview of one dataset version: size, class balance, splits, quality checks, im
 
 **Implemented (2026-12-19):** `GET /datasets/{id}`, `/statistics`, `/quality`, `/quality/{check_id}/items` and `/versions` are real (`api/routes/datasets.py`, `core/engines/datasets/explorer.py`). Versions are the uploads of the same file name in a project; limits in ISS-0095.
 
+**Implemented (2026-12-20):** `GET /datasets/{id}/profile?version=` and `PUT /datasets/{id}/target?version=` (`core/engines/datasets/profile.py`). The profile is `DatasetProfile` (`api/schemas/datasets.py`): `table` for tables and time series (columns with type, gaps, numeric and category summaries; duplicate and constant columns; correlations; for a time series its range, step, gaps and per-series trend, seasonality, ADF stationarity and anomalies; with a target its class balance or distribution, a baseline score, feature importance and leakage suspects) or `text` for text data (field, lengths, token estimate, exact and near-duplicates, scripts and language guess, vocabulary). The target is `{column, task: auto|classification|regression}`, kept in the version's `meta.json`; `/statistics` then returns the target's classes (or its histogram) and `/quality` adds the profile checks (missing values, constant columns, correlated columns, outliers, time gaps, duplicate and unsorted timestamps, target leakage; duplicate texts, near-duplicates and over-long text records). Images keep their own statistics and answer the profile route with 404. Setting a target needs the `write` action. Limits: ISS-0095, ISS-0357.
+
 **Uses today**
 
 | Endpoint | What the screen uses |

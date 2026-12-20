@@ -9,7 +9,7 @@ import DiscussionButton from '../../../components/collaboration/DiscussionButton
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import useApiData from '../../../hooks/useApiData';
 import { setBuilderPrefill } from '../../../utils/builderPrefill';
-import { getDataset, getQuality, getStatistics, getVersionDiff, getVersions, listDatasets } from '../api';
+import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions, listDatasets } from '../api';
 import { builderTarget } from '../builderTarget';
 import QualityTab from './QualityTab';
 import SamplesTab from './SamplesTab';
@@ -46,6 +46,9 @@ export default function DatasetExplorer() {
   const stats = useApiData(loadStats);
   const loadQuality = useCallback(() => (version ? getQuality(datasetId, version) : Promise.resolve(null)), [datasetId, version]);
   const quality = useApiData(loadQuality);
+  const loadProfile = useCallback(() => (version ? getProfile(datasetId, version) : Promise.resolve(null)), [datasetId, version]);
+  const profile = useApiData(loadProfile);
+  const targetChanged = () => { profile.reload(); stats.reload(); quality.reload(); summary.reload(); };
   const parent = selectedVersion?.parent_version;
   const loadDiff = useCallback(
     () => (version && parent ? getVersionDiff(datasetId, version, parent) : Promise.resolve(null)),
@@ -101,7 +104,7 @@ export default function DatasetExplorer() {
       {summary.error && <Alert severity="error">{summary.error}</Alert>}
 
       {tab === 'statistics' && (
-        <StatisticsTab stats={stats.data} quality={quality.data} versions={versionList} version={version} diff={diff.data} unit={unit}
+        <StatisticsTab stats={stats.data} quality={quality.data} profile={profile.data} profileLoading={profile.loading} profileError={profile.error} datasetId={datasetId} onTargetChange={targetChanged} versions={versionList} version={version} diff={diff.data} unit={unit}
                        classNoun={(summary.data?.class_noun || 'classes').replace(/sses$/, 'ss').replace(/s$/, '')} />
       )}
       {tab === 'samples' && (

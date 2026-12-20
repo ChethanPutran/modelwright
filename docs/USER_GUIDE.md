@@ -35,6 +35,18 @@ server must listen on an address the Docker network can reach (`--host 0.0.0.0` 
 `127.0.0.1`); keep it off the public network with a firewall. Small models follow the tools less reliably than Claude:
 the assistant only proposes drafts, and you still accept each step on the canvas.
 
+## Dataset statistics
+
+Open **Datasets**, pick a dataset and choose **Statistics**. What you see depends on the kind of data:
+
+- **Tables and time series (CSV, Parquet):** an overview (rows, columns, duplicate rows, gaps), a type for every column (number, category, yes/no, time, ID, text), missing values, minimum, maximum, mean and outliers per number column, the most common values of a category column, and a correlation grid. A time series (a CSV whose first column is named `timestamp`, `time`, `datetime`, `ts` or `date`) also shows its time range, step, gaps and duplicate or unsorted times, and for each series its trend, seasonality, whether it is stationary (augmented Dickey-Fuller test at 5%) and how many anomalies it has.
+- **Text (JSONL, JSON, TXT):** the text field, record lengths, an estimate of the tokens (characters divided by four; the real count depends on the tokenizer), how many records are over common context lengths, exact and near-duplicate texts, the script and a language guess, and the most common words.
+- **Images:** class balance, image sizes and brightness.
+
+**Target column.** On a table or time series, pick the column a model should predict under *Target column* and press **Save** (it needs the developer role). Classification targets then show their class balance, with a warning when one class is five times larger than another; regression targets show their distribution. Either way you get a baseline score from a small random forest on held-out rows (the most recent rows for a time series), the features that matter most, and a warning for any column that predicts the target almost perfectly on its own, which usually means it is derived from the target. The setting belongs to that version of the dataset; **Clear** removes it.
+
+The profile reads at most the first 200,000 rows or 100,000 records and says so when it did.
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:

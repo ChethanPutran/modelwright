@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.datasets import profile as profiler
 from backend.core.engines.datasets.store import IMAGE_SUFFIXES, DatasetError, DatasetStore
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,8 @@ IMAGE_SAMPLE_LIMIT = 2000
 HISTOGRAM_BINS = 16
 BRIGHTNESS_MAX = 255
 BRIGHTNESS_SIDE_PX = 64  # images are shrunk to this before their mean pixel value is taken
-IMBALANCE_WARNING_RATIO = 5.0
+IMBALANCE_WARNING_RATIO = profiler.IMBALANCE_WARNING_RATIO
+LONG_RECORD_TOKENS = 2048  # a text record longer than this (estimated) is flagged as too long for most contexts
 MAX_THUMB_PX = 1024
 TEXT_RECORD_SUFFIXES = {".jsonl", ".txt"}
 TABLE_RECORD_SUFFIXES = {".csv"}
@@ -200,6 +202,8 @@ def _created(meta: dict[str, Any]) -> str:
 def summary(versions: list[dict[str, Any]], meta: dict[str, Any]) -> dict[str, Any]:
     """``DatasetSummary`` of one upload, with its family's current (newest) version."""
     classes = {c for _, c in _images(meta) if c}
+    target = meta.get("target")
+    target_classes = _profile_statistics(meta)[0] if target else []
     return {
         "id": meta["id"],
         "name": meta["name"],
@@ -211,7 +215,8 @@ def summary(versions: list[dict[str, Any]], meta: dict[str, Any]) -> dict[str, A
         "project_id": meta["project_id"],
         "modality": MODALITY.get(str(meta.get("kind")), "other"),
         "item_count": item_count(meta),
-        "class_count": len(classes) if meta.get("kind") == "image_folder" else None,
+        "class_count": len(classes) if meta.get("kind") == "image_folder" else (len(target_classes) or None),
+        "target": target,
         "class_noun": "classes",
         "current_version": versions[0].get("version") if versions else meta.get("version"),
         "produced_by": meta.get("produced_by"),  # set by a data-pipeline build; None for uploads
@@ -296,9 +301,42 @@ def _image_stats(files: list[Path]) -> tuple[dict[str, Any] | None, list[dict[st
     return stats, histograms
 
 
+def _profile_of(meta: dict[str, Any]) -> dict[str, Any] | None:
+    """The profile of a table, time series or text version; None for other kinds and for data that cannot be read
+    (logged: the statistics then show what they can)."""
+    try:
+        return profiler.profile(meta)
+    except profiler.ProfileError as exc:
+        logger.warning("Dataset %s cannot be profiled: %s", meta.get("id"), exc)
+        return None
+
+
+def _profile_statistics(
+    meta: dict[str, Any],
+) -> tuple[list[dict[str, Any]], float | None, list[str], list[dict[str, Any]]]:
+    """Classes, imbalance, warnings and histograms of a table (from its target column) or a text dataset (record
+    lengths)."""
+    result = _profile_of(meta)
+    if result is None:
+        return [], None, [], []
+    if result["text"] is not None:
+        lengths = result["text"]["characters"]
+        bins = lengths.get("histogram", [])
+        hist = [{"id": "record_length", "title": "Record length", "unit": "chars", "note": "characters per record", "bins": bins}]
+        return [], None, list(result["text"]["warnings"]), hist if bins else []
+    target = result["table"]["target"]
+    if target is None:
+        return [], None, list(result["table"]["warnings"]), []
+    hist = []
+    if target["numeric"] and target["numeric"]["histogram"]:
+        hist = [{"id": "target", "title": f"Target: {target['column']}", "unit": "", "note": "distribution of the target", "bins": target["numeric"]["histogram"]}]
+    return target["classes"], target["imbalance_ratio"], list(target["warnings"]), hist
+
+
 def dataset_statistics(meta: dict[str, Any]) -> dict[str, Any]:
-    """``DatasetStatistics`` of one version: class balance and image statistics of an image folder; other kinds
-    have no classes (labels are not read from tables yet, ISS-0095)."""
+    """``DatasetStatistics`` of one version: class balance and image statistics of an image folder; for a table with a
+    target column the target's class balance or distribution, for text the record lengths (the full profile is
+    ``profiler.profile``)."""
     images = _images(meta)
     counts = Counter(c for _, c in images if c)
     total = sum(counts.values())
@@ -309,6 +347,8 @@ def dataset_statistics(meta: dict[str, Any]) -> dict[str, Any]:
         top, top_count = counts.most_common(1)[0]
         warnings.append(f'Imbalanced: "{top}" is {top_count / total:.0%}. Consider class weights or resampling.')
     image, histograms = _image_stats([f for f, _ in images]) if images else (None, [])
+    if not images:
+        classes, ratio, warnings, histograms = _profile_statistics(meta)
     return {
         "version": meta.get("version") or "v1",
         "state": "ready",
@@ -402,15 +442,57 @@ def quality_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
             ),
         ]
     records = _records(Path(meta["path"]))
-    if not records:
+    checks: list[dict[str, Any]] = []
+    if records:
+        counts = Counter(r for r in records if r.strip())
+        duplicates = sum(c - 1 for c in counts.values() if c > 1)
+        empty = sum(1 for r in records if not r.strip())
+        checks = [
+            _check("duplicate_records", "Duplicate records", "identical record lines", duplicates, "duplicates", False),
+            _check("empty_records", "Empty records", "blank record lines", empty, "empty records", False),
+        ]
+    return checks + _profile_checks(meta)
+
+
+def _profile_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
+    """Checks read off the profile: missing values, constant columns, correlated columns, outliers, time gaps,
+    target leakage; near-duplicate and over-long text records."""
+    result = _profile_of(meta)
+    if result is None:
         return []
-    counts = Counter(r for r in records if r.strip())
-    duplicates = sum(c - 1 for c in counts.values() if c > 1)
-    empty = sum(1 for r in records if not r.strip())
-    return [
-        _check("duplicate_records", "Duplicate records", "identical record lines", duplicates, "duplicates", False),
-        _check("empty_records", "Empty records", "blank record lines", empty, "empty records", False),
+    if result["text"] is not None:
+        text = result["text"]
+        return [
+            _check("duplicate_texts", "Duplicate texts", "identical text field", text["duplicates"], "duplicate texts", False),
+            _check("near_duplicates", "Near-duplicates", "MinHash over word 3-grams, similarity >= 0.8", text["near_duplicates"], "near-duplicates", False),
+            _check("long_records", "Long records", f"estimated tokens > {LONG_RECORD_TOKENS}", text["estimated_tokens"]["records_over"][str(LONG_RECORD_TOKENS)], f"records over {LONG_RECORD_TOKENS} tokens", False),
+        ]
+    table = result["table"]
+    columns = table["columns"]
+    with_missing = sum(1 for c in columns if c["missing"])
+    with_outliers = sum(
+        1
+        for c in columns
+        if c["numeric"] and c["numeric"]["outliers"] > profiler.OUTLIER_SHARE_WARNING * max(1, table["rows"] - c["missing"])
+    )
+    checks = [
+        _check("missing_values", "Missing values", "empty cells per column", with_missing, "columns with missing values", False),
+        _check("constant_columns", "Constant columns", "one distinct value", len(table["constant_columns"]), "constant columns", False),
+        _check("high_correlation", "Correlated columns", "|r| >= 0.95 between numeric columns", table["correlations"]["high_pairs"], "highly correlated column pairs", False),
+        _check("outliers", "Outliers", "beyond 1.5 x IQR in over 1% of a column", with_outliers, "columns with outliers", False),
     ]
+    series = table["time_series"]
+    if series:
+        checks += [
+            _check("time_gaps", "Time gaps", "steps longer than 1.5 x the median step", series["gaps"], "time gaps", False),
+            _check("duplicate_timestamps", "Duplicate timestamps", "the same time twice", series["duplicate_timestamps"], "duplicate timestamps", False),
+            _check("unsorted_time", "Unsorted time", "timestamps out of order", 0 if series["is_sorted"] else 1, "unsorted time column", False),
+        ]
+    if table["target"]:
+        checks.append(
+            _check("target_leakage", "Possible target leakage", "one column alone predicts the target (score >= 0.99)", len(table["target"]["leakage"]), "columns that may leak the target", False)
+        )
+    return checks
 
 
 def check_items(meta: dict[str, Any], check_id: str) -> list[dict[str, Any]]:

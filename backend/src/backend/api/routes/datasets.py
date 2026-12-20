@@ -10,16 +10,19 @@ from pydantic import BaseModel, Field, model_validator
 
 from backend.api.schemas.base import Page
 from backend.api.schemas.datasets import (
+    DatasetProfile,
     DatasetQualityCheck,
     DatasetSampleRef,
     DatasetStatistics,
     DatasetSummary,
     DatasetVersion,
     DatasetVersionDiff,
+    TargetSetting,
 )
 from backend.controllers import dataset_readers
 from backend.controllers.dataset_controller import DatasetController
 from backend.core.engines.datasets.explorer import SampleNotFoundError
+from backend.core.engines.datasets.profile import ProfileError
 from backend.core.engines.datasets.store import KIND_LABELS, KIND_SHORT_LABELS, DatasetError, DatasetTooLargeError
 from backend.core.tenancy.identity.auth import current_project
 
@@ -154,6 +157,42 @@ async def get_dataset_statistics(
         return await controller.statistics(dataset_id, current_project(request), version)
     except DatasetError as exc:
         raise _missing(exc) from exc
+
+
+@router.get("/{dataset_id}/profile", response_model=DatasetProfile)
+async def get_dataset_profile(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """What a table, time series or text version holds: column types, missing values, distributions, correlations,
+    time structure or text lengths, and with a target column its balance, baseline score and leakage suspects."""
+    try:
+        return await controller.profile(dataset_id, current_project(request), version)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    except ProfileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.put("/{dataset_id}/target", response_model=TargetSetting)
+async def set_dataset_target(
+    dataset_id: str,
+    body: TargetSetting,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> TargetSetting:
+    """Choose the column a model should predict (``column: null`` clears it). Statistics then show its class balance or
+    distribution, a baseline score, feature importance and leakage suspects."""
+    try:
+        saved = await controller.set_target(dataset_id, current_project(request), version, body.column, body.task)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    except ProfileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return TargetSetting(**saved) if saved else TargetSetting(column=None, task="auto")
 
 
 @router.get("/{dataset_id}/quality", response_model=list[DatasetQualityCheck])

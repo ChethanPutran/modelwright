@@ -25,3 +25,8 @@ export const getSamples = (id, { version, label, cursor } = {}) =>
 /** Files and first records (existing endpoint). */
 export const getDetails = (id) => apiService.request(`${ds(id)}/details`);
 
+/** Column types, gaps, distributions, correlations, time structure or text lengths of a table, time series or text version. */
+export const getProfile = (id, version) => apiService.request(`${ds(id)}/profile`, { params: { version } });
+/** Choose the column to predict ({ column: null } clears it); statistics then show its balance, baseline and leakage. */
+export const setTarget = (id, version, { column, task = 'auto' }) =>
+  apiService.request(`${ds(id)}/target`, { method: 'PUT', params: { version }, data: { column, task } });

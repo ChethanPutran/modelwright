@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Panel, cardHeadSx } from '../../../components/ui';
 import CheckList from '../../../components/ui/CheckList';
 import DistributionBars from '../../../components/ui/DistributionBars';
+import ProfilePanels from '../ProfilePanels';
 import VersionStrip from './VersionStrip';
 import { checkRows } from './quality';
 
@@ -11,7 +12,7 @@ const num = (v) => Number(v).toLocaleString();
 const lab = { fontSize: 11, color: 'text.secondary' };
 const note = (text) => <Box component="span" sx={lab}>{text}</Box>;
 
-export default function StatisticsTab({ stats, quality, versions, version, diff, unit, classNoun = 'class' }) {
+export default function StatisticsTab({ stats, quality, profile, profileLoading, profileError, datasetId, onTargetChange, versions, version, diff, unit, classNoun = 'class' }) {
   if (!stats) return null;
   if (stats.state === 'computing') return <Alert severity="info">The statistics of this version are being computed.</Alert>;
   if (stats.state === 'failed') return <Alert severity="error">{stats.error || 'The statistics could not be computed.'}</Alert>;
@@ -52,6 +53,7 @@ export default function StatisticsTab({ stats, quality, versions, version, diff,
           })}
         </Box>
       )}
+      <ProfilePanels profile={profile} loading={profileLoading} error={profileError} datasetId={datasetId} version={version} onTargetChange={onTargetChange} />
       {versions?.length > 0 && (
         <Panel
           variant="card"

@@ -5,7 +5,9 @@ This module holds the dataset configuration model and the store for uploaded dat
 ## Key Files
 
 - `config.py`: Dataset configuration fields such as path, type, task, batch size, and worker count.
-- `store.py`: Uploaded datasets (streamed, size-capped, safe unzip) behind the `/datasets` API.
+- `store.py`: Uploaded datasets (streamed, size-capped, safe unzip) behind the `/datasets` API; keeps a version's target column in its `meta.json`.
+- `explorer.py`: What the Datasets and Dataset Explorer screens show of a version: items, classes, image statistics, quality checks, samples and diffs.
+- `profile.py`: Statistics of tables, time series and text (column types, gaps, distributions, correlations, time structure, text lengths and duplicates) and, with a target column, class balance, a baseline score, feature importance and leakage suspects. Cached per (dataset, file, target).
 
 ## Responsibilities
 
@@ -35,11 +37,12 @@ The current implementation is intentionally lightweight in places. When adding p
 - `data_job_configs.py`: Configs of the data jobs started from the data screens (ISS-0200): a Hub import, scoring a labeling task's items with its suggestion model, and saving a labeling task's labels as a new dataset version.
 - `explorer.py`: What the Datasets and Dataset Explorer screens show of an uploaded dataset (d21 "Datasets", "DatasetExplorer").
 - `pipeline_build_config.py`: Config of a data-pipeline build job: one saved revision of a data pipeline, in its project (stage config).
+- `profile.py`: Statistics of an uploaded dataset that need no model and no task: what a table, a time series or a text corpus holds.
 - `store.py`: Uploaded datasets under ``DATA_STORAGE_PATH/uploads/<id>/``.
 
 ### Used by other packages (its public interface)
 
-`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`
+`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`
 
 ### Depends on
 
@@ -61,6 +64,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_dataset_explorer.py`
+- `backend/tests/api/test_dataset_profile_routes.py`
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
@@ -69,6 +73,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_dataset_profile.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/data_uploads/test_parquet_item_count.py`
 - `backend/tests/security/test_projects.py`
