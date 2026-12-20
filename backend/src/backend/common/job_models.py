@@ -14,6 +14,7 @@ from backend.core.engines.datasets.data_job_configs import (
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
+from backend.core.engines.ml.serving.release_config import ReleaseConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
 
 from ..config.config_provider import (
@@ -202,6 +203,14 @@ class DataPipelineJob(BaseJob):
     max_retries: int = Field(0)  # a build is not retried: a failure is in the data or the graph
 
 
+class ReleaseJob(BaseJob):
+    """Publish a model as a registered version (core/features/stages/release.py)."""
+
+    job_type: JobType = JobType.RELEASE
+    config: ReleaseConfig = Field(default_factory=ReleaseConfig)
+    max_retries: int = Field(0)  # a second attempt could register the same model twice
+
+
 class DatasetImportJob(BaseJob):
     """A Hub import (core/features/data_sources), started from the Data sources screen (ISS-0200)."""
 
@@ -252,6 +261,7 @@ PRIORITY_MAP = {
     JobType.BATCH_INFERENCE: JobPriority.NORMAL,
     JobType.MODEL_GRAPH: JobPriority.HIGH,
     JobType.DATA_PIPELINE: JobPriority.HIGH,
+    JobType.RELEASE: JobPriority.NORMAL,
     JobType.DATASET_IMPORT: JobPriority.NORMAL,
     JobType.LABELING_SUGGESTIONS: JobPriority.NORMAL,
     JobType.LABELING_DATASET_VERSION: JobPriority.HIGH,
@@ -276,6 +286,7 @@ _RESOURCE_MAP: dict[JobType, dict[str, Any]] = {
     JobType.BATCH_INFERENCE: {"cpu": 4, "memory": "8GB"},
     JobType.MODEL_GRAPH: {"cpu": 1, "memory": "1GB"},
     JobType.DATA_PIPELINE: {"cpu": 2, "memory": "2GB"},
+    JobType.RELEASE: {"cpu": 1, "memory": "1GB"},
     JobType.DATASET_IMPORT: {"cpu": 1, "memory": "1GB"},
     JobType.LABELING_SUGGESTIONS: {"cpu": 2, "memory": "2GB"},
     JobType.LABELING_DATASET_VERSION: {"cpu": 1, "memory": "1GB"},
@@ -467,6 +478,12 @@ class JobFactory:
             config=data_pipeline_config,
             priority=PRIORITY_MAP.get(JobType.DATA_PIPELINE, JobPriority.NORMAL),
             **kwargs,
+        )
+
+    @staticmethod
+    def create_release_job(release_config: ReleaseConfig, **kwargs: Any) -> ReleaseJob:
+        return ReleaseJob(
+            config=release_config, priority=PRIORITY_MAP.get(JobType.RELEASE, JobPriority.NORMAL), **kwargs
         )
 
     @staticmethod

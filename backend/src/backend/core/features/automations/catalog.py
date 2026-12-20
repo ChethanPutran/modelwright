@@ -42,6 +42,14 @@ TRIGGERS = [
         ],
     ),
     _spec(
+        "target_not_met",
+        "Training target missed",
+        "Fires when a run of a pipeline ends without its training step reaching its target (stop_when). Pair it "
+        "with Run pipeline on the same pipeline: each run takes the recipe's current revision. It stops after the "
+        "budget of runs.",
+        [_PIPELINE, {"key": "max_runs", "label": "Runs at most", "type": "number", "default": 3}],
+    ),
+    _spec(
         "dataset_change",
         "New dataset version",
         "Fires when a newer version of a dataset is uploaded with at least this many new rows or files.",

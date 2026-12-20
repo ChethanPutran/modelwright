@@ -40,6 +40,7 @@ NODE_OUTPUTS: dict[str, dict[str, str]] = {
     "batch_inference": {"predictions": "output_path"},
     "model_graph": {"model_graph": "model_graph"},
     "data_pipeline": {"data": "output_path", "clean_data": "output_path"},
+    "release": {"model": "released_model"},
 }
 
 # Builder output names (pipelineStages.js `produces[].kind`) -> generic kind.
@@ -61,6 +62,7 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "evaluation": [("config.model_path", "model", True), ("config.dataset_path", "data", True)],
     "deployment": [("config.model_path", "model", True)],
     "batch_inference": [("config.model_path", "model", True), ("config.dataset_path", "data", True)],
+    "release": [("config.model_path", "model", True)],
 }
 
 # Kept for callers that still import it (pipelineStages.js produces keys).
@@ -227,10 +229,12 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
         elif current:
             check_input_path(str(current), path)
             continue  # literal path or model name
+        source_id = ref.stage_id if ref and ref.stage_id in pipeline.nodes else None
         if value is None:
             for anc in ancestors:
                 value = _output_of(pipeline.nodes[anc], kind)
                 if value:
+                    source_id = anc
                     break
         if value is None:
             if required:
@@ -240,6 +244,8 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
             continue
         _set(job, path, value)
         resolved[path] = value
+        if source_id and isinstance(getattr(job, "metadata", None), dict):  # which step made it (a release links to it)
+            job.metadata.setdefault("input_nodes", {})[path] = source_id
         stored = _stored_uri(pipeline, ref.stage_id if ref else None, ancestors, value)
         meta = getattr(job, "metadata", None)
         if stored and isinstance(meta, dict):  # a worker without the file downloads it from the store (d16 §8)

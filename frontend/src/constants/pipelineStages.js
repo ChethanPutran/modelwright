@@ -20,6 +20,7 @@ export const STAGE_TYPES = {
   BATCH_INFERENCE: "batch_inference",
   MODEL_GRAPH: "model_graph",
   DATA_PIPELINE: "data_pipeline",
+  RELEASE: "release",
 };
 
 const bind = (fn) => fn.bind(apiService);
@@ -41,6 +42,8 @@ const STAGE_API = {
   [STAGE_TYPES.FEATURIZE]: {},
   // Runs only inside a pipeline too: it builds a saved data pipeline into a dataset version.
   [STAGE_TYPES.DATA_PIPELINE]: {},
+  // Registers the model of the step before it; runs only inside a pipeline.
+  [STAGE_TYPES.RELEASE]: {},
   [STAGE_TYPES.TRAINING]: {
     startApi: bind(apiService.createTrainingJob),
     statusApi: bind(apiService.getTrainingStatus),

@@ -744,6 +744,30 @@ def _data_pipeline() -> dict[str, Any]:
     }
 
 
+def _release() -> dict[str, Any]:
+    from backend.core.engines.ml.serving.release_config import ReleaseConfig as C
+
+    return {
+        "id": "release",
+        "name": "Release",
+        "color": "#16a34a",
+        "produces": [{"kind": "model", "key": "released_model", "label": "Registered model version"}],
+        "requires": ["model"],
+        "fields": [
+            _field("model_name", "Registered model name", "text", required=True, default="",
+                   helperText=C.model_fields["model_name"].description),
+            _field("stage", "Start in stage", "select", default=_default(C, "stage"),
+                   options=[_opt("", "No stage"), _opt("staging", "Staging"), _opt("production", "Production")],
+                   helperText=C.model_fields["stage"].description),
+        ],
+        "advancedFields": [
+            _field("task", "Task of a new model", "select", default=_default(C, "task"),
+                   options=[_opt(k, k.replace("_", " ").capitalize()) for k in C.model_fields["task"].annotation.__args__]),
+            _field("description", "Version note", "text", default=""),
+        ],
+    }
+
+
 def _batch_inference() -> dict[str, Any]:
     from backend.core.engines.ml.inference.config import BatchInferenceConfig as C
 
@@ -951,11 +975,22 @@ BUILDERS = [
     _optimization,
     _deployment,
     _batch_inference,
+    _release,
 ]
 
 
+RUN_IF_FIELD = _field(
+    "run_if", "Run only if", "text", default="",
+    helperText="Skip this step unless an earlier step's output says so, e.g. train.target_met or "
+    "train.metrics.eval_loss <= 2. A skipped step is recorded as skipped, not failed",
+)
+
+
 def stage_catalog() -> list[dict[str, Any]]:
-    return [build() for build in BUILDERS]
+    stages = [build() for build in BUILDERS]
+    for stage in stages:  # every stage can be gated (D22 §4.7)
+        stage["advancedFields"] = [*stage.get("advancedFields", []), dict(RUN_IF_FIELD)]
+    return stages
 
 
 # The builder's stage palette: groups of rows, each a stage of the catalog or a planned one (shown, not addable).
@@ -989,6 +1024,7 @@ PALETTE: list[dict[str, Any]] = [
             {"label": "Evaluate", "stage": "evaluation"},
             {"label": "Optimize", "stage": "optimization"},
             {"label": "Batch inference", "stage": "batch_inference"},
+            {"label": "Release", "stage": "release"},
             {"label": "Deploy", "stage": "deployment"},
         ],
     },

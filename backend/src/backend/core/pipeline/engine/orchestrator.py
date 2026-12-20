@@ -63,6 +63,8 @@ ACTIVE_STATUSES = ("running", "paused", "created", "pending")
 
 
 MODEL_CONSUMERS = ("evaluation", "batch_inference", "deployment")
+# Result keys a step reports about how it ended, kept on the run record for gates and automations (D22 §4.6).
+SIGNAL_KEYS = ("target_met", "stop_reason")
 
 
 class InvalidInputError(ValueError):
@@ -822,6 +824,7 @@ class PipelineOrchestrator:
             "input_hashes": output.get("input_hashes") or meta.get("input_hashes"),
             "metric_series": meta.get(METRIC_SERIES_KEY) or [],
             "stats": output["stats"] if isinstance(output.get("stats"), dict) else None,
+            "signals": {k: output[k] for k in SIGNAL_KEYS if k in output} or None,
             "node_id": node.id,
             "name": node.name,
             "type": node.type.value,

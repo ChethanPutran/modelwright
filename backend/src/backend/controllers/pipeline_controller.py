@@ -184,6 +184,12 @@ class PipelineController(BaseController):
             resolved_nodes.append({k: v for k, v in {**node, "config": merged}.items() if k not in ("job_id", "jobId")})
         return {**pipeline_json, "nodes": resolved_nodes}
 
+    @staticmethod
+    def _gate_of(node: dict[str, Any]) -> dict[str, str]:
+        """The step's ``run_if`` (D22 §4.7), set on the step or in its settings, as node metadata."""
+        gate = node.get("run_if") or (node.get("config") or {}).get("run_if")
+        return {"run_if": str(gate).strip()} if gate and str(gate).strip() else {}
+
     def _pipeline_from_definition(self, pipeline_json: dict[str, Any]) -> Pipeline:
         return Pipeline.from_dict({
             "name": pipeline_json.get("name", "Ad hoc Pipeline"),
@@ -194,7 +200,7 @@ class PipelineController(BaseController):
                     "name": node.get("name", node["id"]),
                     "type": self._frontend_node_type(node.get("type", "custom")),
                     "config": {"parameters": node.get("config", {})},
-                    "metadata": {**node.get("metadata", {}), **({"run_if": node["run_if"]} if node.get("run_if") else {})},
+                    "metadata": {**node.get("metadata", {}), **self._gate_of(node)},
                     "job": self._job_from_node(node),
                 }
                 for node in pipeline_json.get("nodes", [])

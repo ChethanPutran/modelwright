@@ -11,5 +11,6 @@ export const NODE_TO_STAGE = {
   batch_inference: 'batch_inference',
   model_graph: 'model_graph',
   data_pipeline: 'data_pipeline',
+  release: 'release',
 };
 
