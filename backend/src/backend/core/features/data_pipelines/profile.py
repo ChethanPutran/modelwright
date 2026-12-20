@@ -21,7 +21,7 @@ MAX_CODES = 10
 MIN_CLASSES = 2  # one label cannot be imbalanced
 
 
-def _dtype(values: list[Any]) -> str:
+def dtype_of(values: list[Any]) -> str:
     present = [v for v in values if v is not None]
     if present and all(isinstance(v, bool) for v in present):
         return "bool"
@@ -68,7 +68,7 @@ def schema(rows: list[Row], sizes: Counter[tuple[int, int]]) -> list[dict[str, A
     for name in columns(rows):
         values = [row.fields.get(name) for row in rows]
         role = "label" if name == LABEL_COLUMN else ("input" if not images and name != "split" else "other")
-        out.append({"name": name, "role": role, "dtype": _dtype(values), "shape": []})
+        out.append({"name": name, "role": role, "dtype": dtype_of(values), "shape": []})
     return out
 
 

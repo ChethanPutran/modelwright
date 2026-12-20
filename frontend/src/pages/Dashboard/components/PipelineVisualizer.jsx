@@ -39,10 +39,11 @@ const dotSx = (side) => ({
   ...(side === 'right' ? { right: -7, left: 'auto' } : { left: -7, right: 'auto' }),
 });
 
-function ConnectDots() {
+// A step with nothing to take in (`hasInput` false) or nothing to hand on (`hasOutput` false) gets no dot on that side.
+function ConnectDots({ hasInput, hasOutput }) {
   return [
-    <Handle key="c-in" id="c-in" type="target" position={Position.Left} style={dotSx('left')} isConnectableStart={false} />,
-    <Handle key="c-out" id="c-out" type="source" position={Position.Right} style={dotSx('right')} isConnectableEnd={false} />,
+    hasInput && <Handle key="c-in" id="c-in" type="target" position={Position.Left} style={dotSx('left')} isConnectableStart={false} />,
+    hasOutput && <Handle key="c-out" id="c-out" type="source" position={Position.Right} style={dotSx('right')} isConnectableEnd={false} />,
   ];
 }
 
@@ -79,7 +80,7 @@ function StageNode({ data }) {
         </>
       )}
       <Handles h={33} />
-      {connectable && <ConnectDots />}
+      {connectable && <ConnectDots hasInput={node.hasInput !== false} hasOutput={node.hasOutput !== false} />}
     </Box>
   );
 }
@@ -119,7 +120,7 @@ function ElbowEdge({ id, data, style }) {
 const EDGE_TYPES = { elbow: ElbowEdge };
 
 // `dots` is the theme colour of the canvas's dots (the Workspace's, or the lighter ones of the Assistant design).
-export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onConnect, onDisconnect, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
+export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onPaneClick, onConnect, onDisconnect, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
   const theme = useTheme();
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setEdges] = useEdgesState([]);
@@ -184,6 +185,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
         onNodeClick={handleNodeClick}
+        onPaneClick={onPaneClick}
         defaultViewport={{ x: origin.x, y: origin.y, zoom: 1 }}
         minZoom={0.3}
         maxZoom={2}

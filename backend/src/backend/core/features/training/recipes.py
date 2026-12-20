@@ -149,6 +149,10 @@ def stage_form(stage: str, settings: dict[str, Any]) -> list[dict[str, Any]]:
                 "label": str(field.get("label", field["key"])),
                 "control": CONTROLS.get(str(field.get("type")), "text"),
                 "options": [_option(o) for o in options] if options else None,
+                "options_url": field.get("optionsUrl") if not options else None,
+                "columns": field.get("columns"),
+                "options_value": field.get("optionsValue"),
+                "options_label": field.get("optionsLabel"),
                 "switch_key": None,
                 "prefix": None,
                 "suffix": None,
@@ -398,7 +402,15 @@ FORM_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Checkpoints", ("checkpoint_steps", "save_total_limit", "resume_from")),
     ("Scratch model size", ("n_layer", "n_head", "n_embd")),
 )
-CONTROLS = {"select": "select", "number": "number", "text": "text", "boolean": "switch", "checkbox": "switch"}
+CONTROLS = {
+    "select": "select",
+    "number": "number",
+    "slider": "number",
+    "text": "text",
+    "boolean": "switch",
+    "checkbox": "switch",
+    "multiselect": "multiselect",
+}
 
 
 def _option(option: Any) -> dict[str, Any]:
@@ -443,6 +455,7 @@ def recipe_form(settings: dict[str, Any], graph_bound: bool = False) -> list[dic
                     "label": str(field.get("label", key)),
                     "control": CONTROLS.get(str(field.get("type")), "text"),
                     "options": [_option(o) for o in options] if options else None,
+                    "columns": field.get("columns"),
                     "switch_key": None,
                     "prefix": None,
                     "suffix": None,

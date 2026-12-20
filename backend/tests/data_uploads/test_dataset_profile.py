@@ -348,3 +348,26 @@ def test_simultaneous_requests_for_one_profile_compute_it_once(tmp_path: Path, m
         thread.join()
 
     assert len(calls) == 1 and len(results) == 4 and all(r is results[0] for r in results)
+
+
+def test_a_parquet_table_with_list_and_array_columns_still_profiles(tmp_path: Path) -> None:
+    """Hugging Face datasets bring list columns (token ids, embeddings); their cells cannot be hashed (unhashable
+    type: 'numpy.ndarray'), so they are read as JSON text."""
+    frame = pd.DataFrame(
+        {
+            "text": ["a", "b", "c", "d"],
+            "label": [0, 1, 0, 1],
+            "embedding": [np.array([1.0, 2.0])] * 4,
+            "tags": [["x", "y"], ["z"], [], ["x", "y"]],
+            "meta": [{"k": 1}, {"k": 2}, None, {"k": 1}],
+        }
+    )
+    frame.to_parquet(tmp_path / "train.parquet")
+    meta = {"id": "d1", "kind": "table", "path": str(tmp_path), "version": "v1"}
+
+    columns = _columns(profiler.profile(meta))
+
+    assert set(columns) == {"text", "label", "embedding", "tags", "meta"}
+    assert columns["embedding"]["distinct"] == 1 and columns["tags"]["distinct"] == 3
+    assert [c["name"] for c in profiler.column_samples(meta)["columns"]] == list(frame.columns)
+    assert profiler.column_samples(meta)["columns"][3]["values"][0] == '["x", "y"]'

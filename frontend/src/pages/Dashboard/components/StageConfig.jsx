@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   Card, CardContent, Typography, TextField, Select, MenuItem,
   FormControl, InputLabel, FormControlLabel, Switch,
-  Box, IconButton, Chip, Divider, CircularProgress, Slider,
+  Box, IconButton, Chip, Divider, CircularProgress, Slider, Autocomplete,
   FormHelperText, InputAdornment,          
 } from '@mui/material';
 import { Settings } from '@mui/icons-material';
@@ -58,7 +58,7 @@ const collectDescendants = (allFields, rootKey) => {
 /* StageConfig                                                        */
 /* ------------------------------------------------------------------ */
 
-const StageConfig = ({ stage, onConfigChange, config = {}, errors = {} , artifacts = [], }) => {
+const StageConfig = ({ stage, onConfigChange, config = {}, errors = {} , artifacts = [], inputColumns = { columns: [], message: null }, datasets = [] }) => {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [asyncOptions, setAsyncOptions] = useState({});
   const [loadingFields, setLoadingFields] = useState({});
@@ -282,6 +282,7 @@ const currentOutputName = (kind) =>
             disabled={isDisabled}
             accept={field.accept || []}
             artifacts={artifacts}
+            datasets={datasets}
             helperText={helperText}
             error={!!fieldError}
             required={field.required}
@@ -408,6 +409,29 @@ const currentOutputName = (kind) =>
       );
     }
 
+    // A column setting offers the columns of the data input when they are known; typing a name still works.
+    if (field.columns && inputColumns.columns.length) {
+      const names = inputColumns.columns.map((c) => c.name);
+      const byName = Object.fromEntries(inputColumns.columns.map((c) => [c.name, c]));
+      return (
+        <Box key={field.key} sx={{ mb: 2 }}>
+          <Autocomplete
+            freeSolo options={names} value={String(value ?? '')} inputValue={String(value ?? '')}
+            onInputChange={(_, v) => handleChange(field.key, v)}
+            renderOption={(props, n) => {
+              const { key, ...rest } = props;
+              const c = byName[n];
+              return <li key={key} {...rest}>{c ? `${c.name} · ${c.dtype}${c.missing ? ` · ${c.missing} missing` : ''}` : n}</li>;
+            }}
+            renderInput={(params) => (
+              <TextField {...params} label={field.label} placeholder={field.placeholder}
+                helperText={field.helperText || 'Columns of the dataset this step reads'} />
+            )}
+          />
+        </Box>
+      );
+    }
+
     return (
       <Box key={field.key} sx={{ mb: 2 }}>
         <TextField
@@ -420,7 +444,7 @@ const currentOutputName = (kind) =>
           placeholder={field.placeholder}
           required={field.required}
           error={!!fieldError}
-          helperText={helperText}
+          helperText={helperText || (field.columns ? inputColumns.message : '') || undefined}
           inputProps={{ min: field.min, max: field.max, step: field.step }}
           onChange={(e) => {
             const raw = e.target.value;

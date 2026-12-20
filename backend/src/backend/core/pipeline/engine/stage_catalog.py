@@ -309,11 +309,12 @@ def _featurize() -> dict[str, Any]:
                 showWhen=text,
             ),
             _field(
-                "target_column", "Column to predict", "text", placeholder="empty = the last numeric column", showWhen=ts
+                "target_column", "Column to predict", "text", placeholder="empty = the last numeric column", showWhen=ts,
+                columns="one",
             ),
             _field(
                 "target_column", "Target column", "text", placeholder="empty = the last column", showWhen=tabular,
-                helperText="Left out of the statistics",
+                helperText="Left out of the statistics", columns="one",
             ),
             _field(
                 "validation_split", "Held-out share", "number", min=0, max=0.9, step=0.05,
@@ -321,7 +322,8 @@ def _featurize() -> dict[str, Any]:
                 helperText=C.model_fields["validation_split"].description,
             ),
             _field(
-                "time_column", "Time column", "text", placeholder="empty = rows are already in time order", showWhen=ts
+                "time_column", "Time column", "text", placeholder="empty = rows are already in time order", showWhen=ts,
+                columns="one",
             ),
             _field(
                 "window_size", "Window (steps)", "number", min=2, max=4096, default=_default(C, "window_size"), showWhen=ts
@@ -505,6 +507,7 @@ def _training() -> dict[str, Any]:
                 "Target column",
                 "text",
                 showWhen=graph,
+                columns="one",
                 placeholder="empty = last column (CSV / Parquet); image folders use sub-folder names",
             ),
             _field(

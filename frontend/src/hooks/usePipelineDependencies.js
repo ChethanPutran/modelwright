@@ -19,7 +19,7 @@ export const usePipelineDependencies = (pipeline) => {
   );
 
   const canAdd = useCallback(
-    (stageType) => canAddStage(stageType, pipeline),
+    (stageType, config) => canAddStage(stageType, pipeline, config),
     [pipeline]
   );
 

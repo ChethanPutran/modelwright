@@ -12,6 +12,7 @@ import DataGraph from './DataGraph.jsx';
 import StepInspector from './StepInspector.jsx';
 import PreviewPane from './PreviewPane.jsx';
 import StepPalette from './StepPalette.jsx';
+import ColumnField from './ColumnFields.jsx';
 import Can from '../../components/ui/Can.jsx';
 
 // DataPreviewRequest.sample_rows: the contract's default.
@@ -42,6 +43,19 @@ function StepsTable({ pipeline, specs, onSelect }) {
   );
 }
 
+const framework0 = (document) => document.framework || DEFAULT_FRAMEWORK;
+// What decides the columns reaching a node: the steps upstream of it (their settings and wiring) and the framework.
+function upstreamOf(document, nodeId) {
+  const edges = document.edges || [];
+  const found = new Set();
+  const stack = [nodeId];
+  while (stack.length) {
+    const cur = stack.pop();
+    edges.filter((e) => e.target === cur && !found.has(e.source)).forEach((e) => { found.add(e.source); stack.push(e.source); });
+  }
+  return [(document.nodes || []).filter((n) => found.has(n.id)).map((n) => [n.id, n.step, n.settings]), edges];
+}
+
 export default function DataPipelineEditor() {
   const { id } = useParams();
   const [specs, setSpecs] = useState([]);
@@ -56,6 +70,7 @@ export default function DataPipelineEditor() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [inputColumns, setInputColumns] = useState({ key: null, columns: [], message: null });
 
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +102,30 @@ export default function DataPipelineEditor() {
   const node = nodes.find((n) => n.id === selectedId) || null;
   const spec = node ? specs.find((s) => s.id === node.step) : null;
   const stats = { ...(pipeline?.node_stats || {}), ...(preview?.node_stats || {}) };
+
+  // The columns reaching the selected step: asked again (after a short pause) when a step upstream of it changes.
+  const wantsColumns = Boolean(spec?.fields?.some((f) => f.columns));
+  const document = pipeline?.document;
+  const columnsKey = wantsColumns && document ? JSON.stringify([node.id, framework0(document), upstreamOf(document, node.id)]) : null;
+  useEffect(() => {
+    if (!columnsKey) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api.listInputColumns(document, node.id)
+        .then((r) => { if (!cancelled) setInputColumns({ key: columnsKey, columns: r.columns || [], message: r.message }); })
+        .catch((e) => { if (!cancelled) setInputColumns({ key: columnsKey, columns: [], message: errorText(e) }); });
+    }, 500);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // `document` and `node` are read through columnsKey: only an upstream change should ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columnsKey]);
+  const fresh = inputColumns.key === columnsKey;
+  const renderField = wantsColumns
+    ? (field, value, onChange) => (field.columns ? (
+      <ColumnField field={field} value={value} onChange={onChange} columns={fresh ? inputColumns.columns : []}
+        message={fresh ? inputColumns.message : 'Looking up the columns…'} />
+    ) : null)
+    : null;
 
   const framework = pipeline?.document?.framework || DEFAULT_FRAMEWORK;
   const edit = (patch) => {
@@ -195,7 +234,7 @@ export default function DataPipelineEditor() {
             </Box>
           )}
           {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} />}
-          <StepInspector node={node} spec={spec} stats={stats[node?.id]} diagnostics={diagnostics} onChange={changeNode} optionsFor={optionsFor}
+          <StepInspector node={node} spec={spec} stats={stats[node?.id]} diagnostics={diagnostics} onChange={changeNode} optionsFor={optionsFor} renderField={renderField}
             framework={framework} frameworks={frameworks} onRemove={node ? () => remove([node.id], []) : null} />
         </>
       )}

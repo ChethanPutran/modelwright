@@ -28,7 +28,7 @@ OPERATOR_LABELS = {
 
 
 class FilterSettings(StepSettings):
-    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text"})
+    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text", "columns": "one"})
     operator: Operator = Field(
         default="equals",
         json_schema_extra={
@@ -98,7 +98,7 @@ def pandas_filter(node_id: str, s: FilterSettings, df: Any, ctx: RunContext) -> 
 
 
 class SelectSettings(StepSettings):
-    columns: str = Field(default="", json_schema_extra={"label": "Columns (comma-separated)", "type": "text"})
+    columns: str = Field(default="", json_schema_extra={"label": "Columns", "type": "text", "columns": "many"})
     mode: Literal["keep", "drop"] = Field(
         default="keep",
         json_schema_extra={"label": "Mode", "type": "select", "options": [opt("keep", "Keep"), opt("drop", "Drop")]},
@@ -136,7 +136,7 @@ class DedupeSettings(StepSettings):
     columns: str = Field(
         default="",
         description="Rows with equal values in these columns are duplicates; empty = all columns",
-        json_schema_extra={"label": "Columns (comma-separated)", "type": "text"},
+        json_schema_extra={"label": "Columns", "type": "text", "columns": "many"},
     )
 
 

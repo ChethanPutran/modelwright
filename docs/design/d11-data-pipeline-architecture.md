@@ -316,6 +316,10 @@ Storage (D22 §3.3, Alembic 0015): a data pipeline is a saved pipeline document 
 optimistic concurrency (`base_revision`, 409) are one code path. `data_previews` caches a preview's result and files
 folder (`var/temp/previews/<id>`) for 24 hours; a new revision drops the old revision's previews.
 
+Column pickers (ISS-0361): `POST /data-pipelines/columns` takes the document as edited and a node id, runs the graph on
+`COLUMN_SAMPLE_ROWS` rows up to each of the node's inputs in the preview process, and returns the merged columns. A step
+settings field marked `columns` (`one`, `many`, `renames`) is drawn by the editor as a picker of those columns.
+
 Execution: a preview runs in a child process (`preview_worker.py`, started with `spawn`) on a fixed random sample
 (default 200 source rows, at most 1000) with a 60 s limit checked between rows; the API kills the process when it runs
 15 s past that (a step stuck in one decode), and answers 422. A step error comes back as an error diagnostic and is not

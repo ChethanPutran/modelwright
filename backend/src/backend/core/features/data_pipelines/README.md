@@ -20,6 +20,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 - `__init__.py`: Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a source into a new dataset version.
 - `build.py`: A build: the whole data graph on every row, written as a new version of the output dataset.
+- `columns.py`: The columns that reach one step: what its settings form offers when it asks for a column name.
 - `config.py`: Limits of data-pipeline previews and the config of a build job (the single source of these numbers).
 - `context.py`: The ``RunContext`` of a preview or build in one project: dataset ids and literal paths a source may read, and the checkpoint (a time limit for previews; pause and stop for builds).
 - `engine.py`: Runs a data graph up to one step: each step upstream of it, in order, on the rows its inputs produced.
@@ -54,6 +55,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 ### Tests
 
 - `backend/tests/api/test_data_pipelines.py`
+- `backend/tests/data_pipelines/test_columns.py`
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`

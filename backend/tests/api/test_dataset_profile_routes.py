@@ -184,3 +184,23 @@ def test_the_summary_carries_the_target_setting(client: TestClient) -> None:
     summary: dict[str, Any] = client.get(f"{BASE}/{dataset_id}").json()
     assert summary["target"] == {"column": "tenure", "task": "regression"}
     assert summary["class_count"] is None  # a regression target has no classes
+
+
+def test_the_columns_route_lists_a_tables_columns_for_a_picker(client: TestClient) -> None:
+    dataset_id = _upload(client, "churn.csv", _churn_csv())
+
+    body = client.get(f"{BASE}/{dataset_id}/columns").json()
+
+    assert [c["name"] for c in body["columns"]] == ["tenure", "tickets", "plan", "churned"]
+    plan = next(c for c in body["columns"] if c["name"] == "plan")
+    assert sorted(plan["values"]) == ["basic", "pro"] and plan["missing"] == 0
+    assert body["message"] is None
+
+
+def test_the_columns_route_explains_a_dataset_without_columns_and_stays_in_the_project(client: TestClient) -> None:
+    text_id = _upload(client, "notes.txt", b"one\ntwo\n")
+
+    body = client.get(f"{BASE}/{text_id}/columns").json()
+
+    assert body["columns"] == [] and "table or time series" in body["message"]
+    assert client.get(f"{BASE}/{text_id}/columns", headers={"X-Project-Id": "other"}).status_code == 404

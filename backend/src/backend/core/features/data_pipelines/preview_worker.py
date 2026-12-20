@@ -54,6 +54,7 @@ class PreviewJob:
     preview_id: str
     now: datetime
     settings: dict[str, Any]
+    columns_only: bool = False  # answer with the columns reaching ``node_id`` instead of a preview
 
 
 def _child(conn: Connection, job: PreviewJob) -> None:
@@ -68,7 +69,12 @@ def _child(conn: Connection, job: PreviewJob) -> None:
     try:
         datasets = DatasetStore(Path(job.datasets_root), job.datasets_max_bytes)
         ctx = make_context(job.project_id, datasets, deadline_checkpoint(PREVIEW_TIME_LIMIT_SECONDS), job.sample_rows)
-        result = build_preview(job.document, job.node_id, ctx, Path(job.files_dir), job.preview_id, job.now)
+        if job.columns_only:
+            from backend.core.features.data_pipelines.columns import input_columns
+
+            result = input_columns(job.document, job.node_id, ctx)
+        else:
+            result = build_preview(job.document, job.node_id, ctx, Path(job.files_dir), job.preview_id, job.now)
         conn.send(("ok", result))
     except Exception as exc:  # the process boundary: every error goes back to the parent
         logger.exception("Preview %s failed", job.preview_id)

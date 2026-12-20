@@ -99,6 +99,11 @@ class DatasetController:
             raise DatasetError(f"A {meta['kind']} dataset has no profile; images have statistics and quality checks")
         return {**result, "target_setting": meta.get("target")}
 
+    async def columns(self, dataset_id: str, project_id: str, version: str | None) -> dict[str, Any]:
+        """The columns of a table or time series version for a column picker; ProfileError when it cannot be read."""
+        meta = await self._version(dataset_id, project_id, version)
+        return await run_in_threadpool(profiler.column_samples, meta)
+
     async def set_target(
         self, dataset_id: str, project_id: str, version: str | None, column: str | None, task: str
     ) -> dict[str, Any] | None:

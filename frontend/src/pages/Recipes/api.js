@@ -27,3 +27,6 @@ export const getStageForm = (stage, settings) =>
   apiService.request(`/recipes/stage-forms/${encodeURIComponent(stage)}`, { params: { settings: JSON.stringify(settings || {}) } });
 /** The stage catalog: { stages: [{ id, name, ... }] }. */
 export const getStages = () => apiService.getStageCatalog();
+/** Columns of the dataset a recipe is bound to (name, type, missing, common values), for settings that name a column. */
+export const getDatasetColumns = (id, version) =>
+  apiService.request(`/datasets/${encodeURIComponent(id)}/columns`, { params: version ? { version } : undefined });

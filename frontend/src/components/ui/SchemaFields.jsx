@@ -223,15 +223,19 @@ function Field({ field, value, onChange, optionsFor, disabled, variant, valueLab
   );
 }
 
-export default function SchemaFields({ fields, values, onChange, optionsFor, disabled, variant = 'standard', valueLabels }) {
+// `renderField(field, value, onChange)` may draw a field itself (returning a node) or leave it to the form (null).
+export default function SchemaFields({ fields, values, onChange, optionsFor, disabled, variant = 'standard', valueLabels, renderField }) {
   if (!fields?.length) return null;
   return (
     <Stack spacing={{ compact: 1, inspector: '12px' }[variant] ?? 1.5}>
-      {fields.filter((f) => applies(f, values)).map((f) => (
-        <Field key={f.key} field={f} value={values?.[f.key]} optionsFor={optionsFor} disabled={disabled}
-               variant={variant} valueLabel={valueLabels?.[f.key]}
-               onChange={(v) => onChange({ ...(values || {}), [f.key]: v })} />
-      ))}
+      {fields.filter((f) => applies(f, values)).map((f) => {
+        const change = (v) => onChange({ ...(values || {}), [f.key]: v });
+        const custom = renderField ? renderField(f, values?.[f.key], change) : null;
+        return custom ? <Box key={f.key}>{custom}</Box> : (
+          <Field key={f.key} field={f} value={values?.[f.key]} optionsFor={optionsFor} disabled={disabled}
+                 variant={variant} valueLabel={valueLabels?.[f.key]} onChange={change} />
+        );
+      })}
     </Stack>
   );
 }

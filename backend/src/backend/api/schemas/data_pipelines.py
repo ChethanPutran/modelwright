@@ -379,6 +379,26 @@ class DataPreviewRequest(Contract):
     sample_rows: int = Field(DEFAULT_SAMPLE_ROWS, ge=1, le=MAX_SAMPLE_ROWS, description="source rows to sample")
 
 
+class DataColumn(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "age", "dtype": "float64", "missing": 3, "values": ["22", "38"]}
+    name: str
+    dtype: str
+    missing: int = Field(description="rows of the sample with no value")
+    values: list[str] = Field(description="the most common values of the sample")
+
+
+class DataColumnsRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"document": DataPipelineDocument.EXAMPLE, "node_id": "fill"}
+    document: DataPipelineDocument = Field(description="the document as edited, saved or not")
+    node_id: str = Field(description="the step whose input columns are wanted")
+
+
+class DataInputColumns(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"columns": [DataColumn.EXAMPLE], "message": None}
+    columns: list[DataColumn]
+    message: str | None = Field(None, description="why there are no columns (no input yet, or an earlier step failed)")
+
+
 class DataSample(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "s2",
@@ -462,7 +482,10 @@ class DatasetField(Contract):
 
 
 for _model in (
+    DataColumn,
+    DataColumnsRequest,
     DataColumnStats,
+    DataInputColumns,
     DataFramework,
     DataNodeStats,
     DataPipeline,

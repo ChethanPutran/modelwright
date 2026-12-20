@@ -118,6 +118,31 @@ def _files(path: Path, suffixes: set[str]) -> list[Path]:
     )
 
 
+def flatten_nested(frame: pd.DataFrame) -> pd.DataFrame:
+    """A copy whose list, array and dict cells (a Parquet list column, as Hugging Face datasets have) are JSON text:
+    those cells cannot be hashed, so counting distinct values or duplicate rows would fail on them."""
+    out = frame
+    for name in frame.columns:
+        series = frame[name]
+        if series.dtype != object:
+            continue
+        present = series.dropna()
+        if not len(present) or not isinstance(present.iloc[0], (list, tuple, dict, np.ndarray)):
+            continue
+        if out is frame:
+            out = frame.copy()
+        out[name] = series.map(
+            lambda v: (
+                v if v is None or (isinstance(v, float) and math.isnan(v)) else json.dumps(v, default=_json_default)
+            )
+        )
+    return out
+
+
+def _json_default(value: Any) -> Any:
+    return value.tolist() if isinstance(value, (np.ndarray, np.generic)) else str(value)
+
+
 def load_table(path: Path) -> tuple[pd.DataFrame, int | None]:
     """The first CSV or Parquet file under ``path`` as a frame (at most ``MAX_PROFILE_ROWS`` rows) and its row count
     when all rows were read (None when it was cut)."""
@@ -132,7 +157,7 @@ def load_table(path: Path) -> tuple[pd.DataFrame, int | None]:
             handle = pq.ParquetFile(file)
             total = int(handle.metadata.num_rows)
             frame = next(handle.iter_batches(batch_size=MAX_PROFILE_ROWS), None)
-            return (frame.to_pandas() if frame is not None else pd.DataFrame()), (
+            return flatten_nested(frame.to_pandas() if frame is not None else pd.DataFrame()), (
                 total if total <= MAX_PROFILE_ROWS else None
             )
         frame = pd.read_csv(file, nrows=MAX_PROFILE_ROWS + 1)
@@ -816,6 +841,40 @@ def profile(meta: dict[str, Any]) -> dict[str, Any] | None:
             while len(_cache) > CACHE_SIZE:
                 _cache.popitem(last=False)
     return result
+
+
+COLUMN_SAMPLE_ROWS = 100
+COLUMN_SAMPLE_VALUES = 8
+
+
+def column_samples(meta: dict[str, Any]) -> dict[str, Any]:
+    """The columns of a table or time series dataset for a column picker: name, type, missing count and the most
+    common values of the first ``COLUMN_SAMPLE_ROWS`` rows; ``message`` says why other kinds list none. Reads only
+    those rows, so it is cheap on a large file (ProfileError when the file cannot be read)."""
+    if meta.get("kind") not in {"table", "time_series"}:
+        return {"columns": [], "message": "Only a table or time series dataset has columns to choose from"}
+    files = _files(Path(meta["path"]), TABLE_SUFFIXES)
+    if not files:
+        raise ProfileError("The dataset has no CSV or Parquet file")
+    try:
+        if files[0].suffix.lower() == ".parquet":
+            import pyarrow.parquet as pq
+
+            batch = next(pq.ParquetFile(files[0]).iter_batches(batch_size=COLUMN_SAMPLE_ROWS), None)
+            frame = flatten_nested(batch.to_pandas() if batch is not None else pd.DataFrame())
+        else:
+            frame = pd.read_csv(files[0], nrows=COLUMN_SAMPLE_ROWS)
+    except (OSError, ValueError, pd.errors.ParserError) as exc:
+        raise ProfileError(f"{files[0].name} cannot be read as a table: {exc}") from exc
+    columns = []
+    for name in frame.columns:
+        series = frame[name]
+        present = series.dropna()
+        common = [str(v) for v in present.astype(str).value_counts().head(COLUMN_SAMPLE_VALUES).index]
+        columns.append(
+            {"name": str(name), "dtype": str(series.dtype), "missing": int(series.isna().sum()), "values": common}
+        )
+    return {"columns": columns, "message": None}
 
 
 def columns_of(meta: dict[str, Any]) -> dict[str, str]:

@@ -167,3 +167,26 @@ def test_a_build_starts_a_job_on_the_saved_revision(env: Any, tmp_path: Path) ->
     no_output = _create(client, {"nodes": [node("src", "image_folder", dataset_id=dataset_id)], "edges": []})["id"]
     assert client.post(f"/api/v1/data-pipelines/{no_output}/builds").status_code == 400
     assert client.post(f"/api/v1/data-pipelines/{pid}/builds", headers={"X-Project-Id": "other"}).status_code == 404
+
+
+def test_input_columns_of_an_unsaved_document(env: Any, tmp_path: Path) -> None:
+    client, datasets, _ = env
+    dataset_id = upload_folder(datasets, image_folder(tmp_path / "pets"))
+    document = image_document(dataset_id)
+    target = document["nodes"][1]["id"]
+    response = client.post("/api/v1/data-pipelines/columns", json={"document": document, "node_id": target})
+    assert response.status_code == 200, response.text
+    assert "label" in [c["name"] for c in response.json()["columns"]]
+    bad = client.post("/api/v1/data-pipelines/columns", json={"document": document, "node_id": "nope"})
+    assert bad.status_code == 400
+
+
+def test_output_columns_of_a_saved_pipeline(env: Any, tmp_path: Path) -> None:
+    client, datasets, _ = env
+    dataset_id = upload_folder(datasets, image_folder(tmp_path / "pets"))
+    pid = _create(client, image_document(dataset_id))["id"]
+    response = client.get(f"/api/v1/data-pipelines/{pid}/output-columns")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert "label" in [c["name"] for c in body["columns"]]
+    assert client.get("/api/v1/data-pipelines/nope/output-columns").status_code == 404

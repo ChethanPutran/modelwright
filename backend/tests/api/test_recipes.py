@@ -16,6 +16,7 @@ from backend.api.routes import recipes as recipe_routes
 from backend.controllers import recipe_controller
 from backend.controllers.dataset_controller import DatasetController
 from backend.core.engines.datasets.store import DatasetStore
+from backend.core.features.training import recipes
 from backend.core.features.training.recipes import RecipeStore
 from backend.dependencies import controller as controller_deps
 
@@ -30,7 +31,13 @@ class RecordingOrchestrator:
         self.origins: list[dict[str, Any] | None] = []
 
     async def _execute_pipeline(
-        self, pipeline: Any, user_id: Any, priority: Any, project_id: str, pipeline_id: str | None = None, **_run_info: Any
+        self,
+        pipeline: Any,
+        user_id: Any,
+        priority: Any,
+        project_id: str,
+        pipeline_id: str | None = None,
+        **_run_info: Any,
     ) -> dict[str, Any]:
         self.pipelines.append((pipeline, project_id))
         self.origins.append(_run_info.get("origin"))
@@ -93,21 +100,29 @@ def test_a_recipe_is_saved_with_revisions_yaml_and_its_dataset(client: TestClien
     assert edited.json()["revision"] == 2 and edited.json()["settings"] == {"learning_rate": 0.002}
     assert edited.json()["sha256"] != recipe["sha256"]
     listed = client.get("/api/v1/recipes").json()
-    assert [r["id"] for r in listed] == [recipe["id"]] and listed[0]["dataset_name"] == "corpus.jsonl"  # names, ISS-0258
+    assert [r["id"] for r in listed] == [recipe["id"]] and listed[0][
+        "dataset_name"
+    ] == "corpus.jsonl"  # names, ISS-0258
 
 
 def test_a_recipe_holds_settings_for_other_stages_and_the_editor_lists_their_fields(client: TestClient) -> None:
     dataset_id = _dataset(client)
-    created = _create(client, settings={"num_epochs": 2}, dataset_id=dataset_id, stages={"preprocessing": {"validation_split": 0.1}})
+    created = _create(
+        client, settings={"num_epochs": 2}, dataset_id=dataset_id, stages={"preprocessing": {"validation_split": 0.1}}
+    )
     assert created.status_code == 201, created.text
     recipe = created.json()
     assert recipe["stages"] == {"preprocessing": {"validation_split": 0.1}}
     path = f"/api/v1/recipes/{recipe['id']}"
     kept = client.put(path, json={"name": "x", "dataset_id": dataset_id, "settings": {"num_epochs": 2}}).json()
     assert kept["stages"] == recipe["stages"] and kept["revision"] == 1  # a write without stages keeps them
-    changed = client.put(path, json={"name": "x", "dataset_id": dataset_id, "stages": {"preprocessing": {"validation_split": 0.2}}}).json()
+    changed = client.put(
+        path, json={"name": "x", "dataset_id": dataset_id, "stages": {"preprocessing": {"validation_split": 0.2}}}
+    ).json()
     assert changed["revision"] == 2 and changed["stages"]["preprocessing"]["validation_split"] == 0.2
-    bad = client.put(path, json={"name": "x", "dataset_id": dataset_id, "stages": {"preprocessing": {"validation_split": 5}}})
+    bad = client.put(
+        path, json={"name": "x", "dataset_id": dataset_id, "stages": {"preprocessing": {"validation_split": 5}}}
+    )
     assert bad.status_code == 400 and "outside" in bad.text
     form = client.get("/api/v1/recipes/stage-forms/preprocessing").json()
     assert "validation_split" in {f["key"] for f in form[0]["fields"]}
@@ -319,3 +334,24 @@ def test_the_form_carries_the_stage_defaults_and_a_graph_recipe_defaults_to_the_
     text = rows()
     assert text["batch_size"]["default"] is not None and text["model_type"]["default"] != "graph"
     assert rows(graph_bound=True)["model_type"]["default"] == "graph"
+
+
+def test_a_stage_form_describes_api_fed_selects_and_multiselects(client: TestClient) -> None:
+    pipeline = {
+        f["key"]: f for s in client.get("/api/v1/recipes/stage-forms/data_pipeline").json() for f in s["fields"]
+    }
+    assert pipeline["pipeline_id"]["control"] == "select" and pipeline["pipeline_id"]["options"] is None
+    assert pipeline["pipeline_id"]["options_url"] == "/data-pipelines"
+    assert (pipeline["pipeline_id"]["options_value"], pipeline["pipeline_id"]["options_label"]) == ("id", "name")
+    collection = {
+        f["key"]: f for s in client.get("/api/v1/recipes/stage-forms/data_collection").json() for f in s["fields"]
+    }
+    assert collection["sources"]["control"] == "multiselect" and collection["sources"]["options"]
+    split = {f["key"]: f for s in client.get("/api/v1/recipes/stage-forms/preprocessing").json() for f in s["fields"]}
+    assert split["validation_split"]["control"] == "number"
+
+
+def test_the_target_column_of_a_graph_recipe_is_marked_for_column_suggestions() -> None:
+    rows = {f["key"]: f for section in recipes.recipe_form({}, graph_bound=True) for f in section["fields"]}
+    assert rows["target_column"]["columns"] == "one"
+    assert rows["learning_rate"]["columns"] is None
