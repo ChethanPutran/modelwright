@@ -187,6 +187,20 @@ def test_saved_pipeline_round_trip_with_revisions_and_conflicts(client: TestClie
     assert client.delete(path).status_code == 404
 
 
+def test_the_pipeline_page_lists_revisions_and_its_nodes(client: TestClient) -> None:
+    saved = client.post("/api/v1/pipelines/definitions", json={"name": "retina", "document": DOCUMENT}).json()
+    path = f"/api/v1/pipelines/definitions/{saved['id']}"
+    document = {**DOCUMENT, "nodes": DOCUMENT["nodes"][:1], "edges": []}
+    client.put(path, json={"name": "retina v2", "document": document, "base_revision": 1})
+    page = client.get(f"{path}/overview")
+    assert page.status_code == 200, page.text
+    body = page.json()
+    assert (body["id"], body["revision"], [n["id"] for n in body["nodes"]]) == (saved["id"], 2, ["prep"])
+    assert [r["revision"] for r in body["revisions"]] == [2, 1]
+    assert body["recipes"] == [] and body["automations"] == [] and body["artifacts"] == []
+    assert client.get("/api/v1/pipelines/definitions/pl_missing/overview").status_code == 404
+
+
 def test_saved_pipeline_rejects_unknown_stages_bad_edges_and_blank_names(client: TestClient) -> None:
     url = "/api/v1/pipelines/definitions"
     bad_type = {"nodes": [{**DOCUMENT["nodes"][0], "type": "teleport"}], "edges": []}

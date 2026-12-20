@@ -1,6 +1,7 @@
 // The project's saved pipelines (GET /pipelines/definitions), opened from the canvas toolbar: Open loads one on the
 // canvas (?pipeline=<id>), Rename… saves it under a new name, Delete… removes it (its runs are kept).
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Table, TableBody, TableCell, TableHead,
   TableRow, Typography,
@@ -73,6 +74,7 @@ export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onR
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                       <Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Open ${d.name}`}
                         disabled={d.id === currentId} onClick={() => onOpen(d.id)}>Open</Button>
+                      <Button size="small" variant="outlined" sx={smallButtonSx} component={RouterLink} to={`/pipelines/${encodeURIComponent(d.id)}`} aria-label={`Details of ${d.name}`}>Details</Button>
                       <Can action="write" what="rename a pipeline"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${d.name}`} onClick={() => rename(d)}>Rename…</Button></Can>
                       <Can action="write" what="delete a pipeline"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${d.name}`}
                         onClick={() => remove(d)}>Delete…</Button></Can>

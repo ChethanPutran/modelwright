@@ -42,6 +42,7 @@ from backend.controllers.pipeline_controller import PipelineController
 from backend.core.engines.datasets.store import DatasetError
 from backend.core.features.workspace import definitions
 from backend.core.features.workspace.people import actor_of
+from backend.core.features.workspace.pipeline_page import build_overview
 from backend.core.features.workspace.runs import last_run
 from backend.core.features.workspace.store import DefinitionNotFoundError, RevisionConflictError, get_workspace_store
 from backend.core.pipeline.engine import artifact_views
@@ -831,6 +832,29 @@ async def list_definitions(http_request: HttpRequest) -> list[PipelineDefinition
         )
         for d in saved
     ]
+
+
+@router.get("/definitions/{pipeline_id}/overview")
+async def definition_overview(pipeline_id: str, http_request: HttpRequest) -> dict[str, Any]:
+    """Everything that belongs to one saved pipeline: revisions, recipes, runs, sweeps, automations and the artifacts of
+    its newest run (D22 §7.2)."""
+    from backend.controllers.recipe_controller import get_recipe_controller
+    from backend.core.features.automations.store import get_automation_store
+    from backend.core.features.sweeps.store import get_sweep_store
+    from backend.dependencies.controller import get_orchestrator
+
+    project_id = current_project(http_request)
+    store = get_workspace_store()
+    try:
+        saved = await store.get_definition(project_id, pipeline_id)
+    except DefinitionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    revisions = await store.list_revisions(project_id, pipeline_id)
+    runs = await get_orchestrator().list_executions_with_history(limit=DEFINITION_RUN_SCAN, project_id=project_id)
+    recipes = await get_recipe_controller().list_recipes(project_id)
+    sweeps = await get_sweep_store().for_project(project_id)
+    automations = await get_automation_store().list_automations(project_id)
+    return build_overview(saved, revisions, runs, recipes, sweeps, automations)
 
 
 @router.post("/definitions", response_model=PipelineDefinition, status_code=201)
