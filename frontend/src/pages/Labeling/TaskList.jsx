@@ -1,6 +1,6 @@
 // The project's labeling tasks; opening one goes to its labeling workspace. New Labeling Task… creates one from the
 // backend's form; Delete… removes one with its items and annotations.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
@@ -9,12 +9,17 @@ import MeterRow from '../../components/ui/MeterRow';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
-import { createTask, deleteTask, getTaskCreateForm, listTasks } from './api';
+import { createTask, deleteTask, getTaskCreateForm, getTaskEditForm, listTasks, updateTask } from './api';
 
 export default function TaskList() {
   const navigate = useNavigate();
   const tasks = useApiData(listTasks);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const editInitial = useMemo(
+    () => (editing ? { name: editing.name, task_label: editing.task_label, classes: editing.classes.map((c) => c.name) } : undefined),
+    [editing],
+  );
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   const open = (id) => navigate(`/labeling/${encodeURIComponent(id)}`);
@@ -65,6 +70,8 @@ export default function TaskList() {
                   <TableCell align="right">{t.disagreements}</TableCell>
                   <TableCell>{formatTime(t.created_at)}</TableCell>
                   <TableCell align="right">
+                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Edit ${t.name}`}
+                      onClick={(e) => { e.stopPropagation(); setEditing(t); }}>Edit…</Button>
                     <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${t.name}`}
                       onClick={(e) => remove(e, t)}>Delete…</Button>
                   </TableCell>
@@ -77,6 +84,11 @@ export default function TaskList() {
       {creating && (
         <FormDialog title="New labeling task" loadForm={getTaskCreateForm} onSubmit={createTask}
           onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+      )}
+      {editing && (
+        <FormDialog title={`Edit ${editing.name}`} submitLabel="Save" loadForm={getTaskEditForm} initial={editInitial}
+          onSubmit={(body) => updateTask(editing.id, body)}
+          onClose={() => setEditing(null)} onDone={() => { setEditing(null); setNotice({ severity: 'success', text: 'Task saved.' }); tasks.reload(); }} />
       )}
       {confirmDialog}
     </Box>

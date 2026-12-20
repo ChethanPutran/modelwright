@@ -107,6 +107,15 @@ class LabelingStore:
         async with self._session() as session:
             return await self._task(session, project_id, task_id)
 
+    async def update_task(self, project_id: str, task_id: str, values: dict[str, Any]) -> LabelingTaskRow:
+        """Set ``name``, ``task_label`` and/or ``classes`` of a task; returns the task."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await self._task(session, project_id, task_id)
+            for key, value in values.items():
+                setattr(row, key, value)
+        return row
+
     async def delete_task(self, project_id: str, task_id: str) -> LabelingTaskRow:
         """Delete a task with its items, annotations and skips (children explicitly: SQLite does not enforce the
         cascades by default). Returns the deleted task."""

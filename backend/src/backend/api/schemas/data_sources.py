@@ -163,6 +163,7 @@ class StorageConnection(Contract):
         "status": "connected",
         "detail": None,
         "status_note": "read only",
+        "secret_name": "RETINA_S3_KEYS",
     }
     id: str
     provider_id: str = Field(description="e.g. 's3', 'local'")
@@ -171,6 +172,30 @@ class StorageConnection(Contract):
     status: Literal["connected", "error"]
     detail: str | None = Field(None, description="error text")
     status_note: str | None = Field(None, description="What follows 'Connected ·' ('read only', 'local folder')")
+    secret_name: str | None = Field(None, description="The project secret holding the credentials (its value is never returned)")
+
+
+class StorageConnectionCreate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "provider_id": "s3",
+        "uri": "s3://retina-raw/fundus",
+        "access": "read_only",
+        "secret_name": "RETINA_S3_KEYS",
+    }
+    provider_id: str = Field(description="a storage provider of GET /data-sources/providers ('s3', 'local')")
+    uri: str = Field(min_length=1, max_length=1000, description="'s3://bucket/prefix' or an absolute folder")
+    access: Literal["read_only", "read_write"] = "read_only"
+    secret_name: str | None = Field(
+        None, max_length=128, description="S3 only: a project secret 'ACCESS_KEY_ID:SECRET_ACCESS_KEY' (by name)"
+    )
+
+
+class StorageConnectionUpdate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"access": "read_write"}
+    provider_id: str | None = None
+    uri: str | None = Field(None, min_length=1, max_length=1000)
+    access: Literal["read_only", "read_write"] | None = None
+    secret_name: str | None = Field(None, max_length=128, description="null removes the secret")
 
 
 def _provider(pid: str, name: str, badge: str, color: str, kind: str, status: str) -> dict[str, Any]:
@@ -214,6 +239,7 @@ STORAGE_CONNECTIONS_EXAMPLE = [
         "status": "connected",
         "detail": None,
         "status_note": "read only",
+        "secret_name": "RETINA_S3_KEYS",
     },
     {
         "id": "sc_2b8f6c1a0e9d4a57",
@@ -223,6 +249,7 @@ STORAGE_CONNECTIONS_EXAMPLE = [
         "status": "connected",
         "detail": None,
         "status_note": "local folder",
+        "secret_name": None,
     },
 ]
 

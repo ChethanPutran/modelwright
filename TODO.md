@@ -36,6 +36,14 @@ Rules:
   tests/seed/test_demo_deploy.py`): not run in `feat/full-demo-seed`, whose `--deploy` path changed only in how it
   reuses the registered model and the running app.
 
+## Data, labeling and admin follow-ups (branch `worktree-agent-ae296eb144d8a5a6e`)
+- [x] Storage connections create, edit and delete; labeling task and sweep edit; dataset delete blocked by readers;
+  Parquet preview and columns; automation reference checks; user delete and Team disable; Rotate in the secret dialog;
+  settings backup and reset with the runtime overrides; Hub models without `model_type` (ISS-0148, ISS-0243 to ISS-0247,
+  ISS-0271, ISS-0273 to ISS-0275).
+- [ ] A rotation-policy field on the secret add and edit forms (ISS-0320).
+- [ ] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
+
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The
   `docker` workflow only builds today; publishing needs `packages: write` and a tagging scheme. `publish.yml`

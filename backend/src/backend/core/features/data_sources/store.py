@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from backend.core.features.data_sources.models import DatasetImportRow, DataSourceError, StorageConnectionRow
@@ -80,6 +80,35 @@ class DataSourceStore:
         async with self._session() as session, session.begin():
             session.add(row)
         return row
+
+    async def connection(self, project_id: str, connection_id: str) -> StorageConnectionRow | None:
+        await self.ready()
+        async with self._session() as session:
+            row = await session.get(StorageConnectionRow, connection_id)
+        return row if row is not None and row.project_id == project_id else None
+
+    async def update_connection(
+        self, project_id: str, connection_id: str, values: dict[str, str | None]
+    ) -> StorageConnectionRow | None:
+        """Change ``provider_id``, ``uri``, ``access`` or ``secret_name`` of a connection; None when there is none."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await session.get(StorageConnectionRow, connection_id)
+            if row is None or row.project_id != project_id:
+                return None
+            for key, value in values.items():
+                setattr(row, key, value)
+        return row
+
+    async def delete_connection(self, project_id: str, connection_id: str) -> bool:
+        await self.ready()
+        async with self._session() as session, session.begin():
+            result = await session.execute(
+                delete(StorageConnectionRow).where(
+                    StorageConnectionRow.id == connection_id, StorageConnectionRow.project_id == project_id
+                )
+            )
+        return bool(result.rowcount)
 
     # ---------------------------------------------------------------- imports
 

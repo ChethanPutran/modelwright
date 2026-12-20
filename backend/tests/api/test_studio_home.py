@@ -284,6 +284,24 @@ def test_automation_crud_with_revisions_and_project_isolation(client: TestClient
     assert client.get(path).status_code == 404
 
 
+def test_an_automation_must_name_a_pipeline_and_dataset_that_exist(client: TestClient) -> None:
+    """ISS-0271: the references are looked up in the project when the automation is saved, not when it fires."""
+    ghost = {**WRITE, "actions": [{"type": "run_pipeline", "config": {"pipeline_id": "pl_nope"}}]}
+    refused = client.post(f"{API}/automations", json=ghost)
+    assert refused.status_code == 400 and "pipeline that does not exist" in refused.json()["detail"]
+    assert "pl_nope" in refused.json()["detail"] and client.get(f"{API}/automations").json() == []
+    condition = {**WRITE, "conditions": [{"type": "no_active_run", "config": {"pipeline_id": "pl_gone"}}]}
+    assert "condition" in client.post(f"{API}/automations", json=condition).json()["detail"]
+    trigger = {**WRITE, "trigger": {"type": "dataset_change", "config": {"dataset_id": "ds_nope", "min_new_rows": 5}}}
+    assert "dataset that does not exist" in client.post(f"{API}/automations", json=trigger).json()["detail"]
+
+    created = client.post(f"{API}/automations", json=WRITE).json()  # the known pipeline is accepted
+    path = f"{API}/automations/{created['id']}"
+    stale = client.put(path, json={**ghost, "base_revision": 1})
+    assert stale.status_code == 400 and "pl_nope" in stale.json()["detail"]
+    assert client.get(path).json()["revision"] == 1
+
+
 def test_run_now_starts_the_pipeline_and_finishes_after_it(client: TestClient) -> None:
     automation = client.post(f"{API}/automations", json=WRITE).json()
     runs_path = f"{API}/automations/{automation['id']}/runs"

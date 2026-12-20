@@ -75,6 +75,22 @@ class AutomationService:
             "actions": actions,
         }
 
+    async def _checked(self, project_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """The cleaned fields, with every pipeline and dataset they name looked up in the project (ISS-0271)."""
+        fields = self._fields(body)
+        names = await self._names(project_id)
+        known = {"pipeline_id": names["pipelines"], "dataset_id": names["datasets"]}
+        parts = [("trigger", fields["trigger"])]
+        parts += [("condition", c) for c in fields["conditions"]]
+        parts += [("action", a) for a in fields["actions"]]
+        for part, item in parts:
+            for key, options in known.items():
+                value = (item.get("config") or {}).get(key)
+                if value is not None and value not in options:
+                    noun = key.removesuffix("_id")
+                    raise AutomationError(f"The {part} names a {noun} that does not exist in this project: {value}")
+        return fields
+
     async def _names(self, project_id: str) -> dict[str, dict[str, str]]:
         datasets = await self.platform.datasets(project_id)
         return {
@@ -130,14 +146,14 @@ class AutomationService:
 
     async def create(self, project_id: str, body: dict[str, Any], actor: dict[str, Any] | None) -> dict[str, Any]:
         """Check and store a new automation; returns the Automation."""
-        return await self.view(await self.store.create(project_id, self._fields(body), RUN_AS, actor))
+        return await self.view(await self.store.create(project_id, await self._checked(project_id, body), RUN_AS, actor))
 
     async def save(self, project_id: str, automation_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """Replace an automation (``base_revision`` required); returns the Automation."""
         if body.get("base_revision") is None:
             raise AutomationError("base_revision is required: send the revision you edited")
         await self.store.get(project_id, automation_id)
-        saved = await self.store.update(project_id, automation_id, self._fields(body), body["base_revision"])
+        saved = await self.store.update(project_id, automation_id, await self._checked(project_id, body), body["base_revision"])
         return await self.view(saved)
 
     async def toggle(self, project_id: str, automation_id: str, enabled: bool) -> dict[str, Any]:

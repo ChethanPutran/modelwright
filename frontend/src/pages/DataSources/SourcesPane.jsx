@@ -6,7 +6,7 @@ const NOTE = { coming_soon: 'coming soon', plugin: 'plugin' };
 const ACCESS = { read_only: 'read only', read_write: 'read and write' };
 const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
 
-export default function SourcesPane({ providers, connections, selected, onSelect }) {
+export default function SourcesPane({ providers, connections, selected, onSelect, onEdit, onRemove }) {
   const hubs = providers.filter((p) => p.kind === 'hub');
   const storage = providers.filter((p) => p.kind === 'storage');
   const byId = Object.fromEntries(providers.map((p) => [p.id, p]));
@@ -42,7 +42,9 @@ export default function SourcesPane({ providers, connections, selected, onSelect
           <Box key={c.id} sx={{ display: 'flex', flexDirection: 'column', gap: '1px', p: '7px 10px', borderRadius: '7px' }} title={c.detail || undefined}>
             <Box sx={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: 13 }}>
               <SourceBadge code={provider?.badge || c.provider_id.slice(0, 2)} colorKey={c.provider_id} color={provider?.badge_color} />
-              <Box component="span" sx={{ flexGrow: 1 }}>{c.uri}</Box>
+              <Box component="span" sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}>{c.uri}</Box>
+              {onEdit && <ButtonBase aria-label={`Edit ${c.uri}`} onClick={() => onEdit(c)} sx={{ fontSize: 11, color: 'primary.dark' }}>Edit</ButtonBase>}
+              {onRemove && <ButtonBase aria-label={`Remove ${c.uri}`} onClick={() => onRemove(c)} sx={{ fontSize: 11, color: 'error.main' }}>Remove</ButtonBase>}
             </Box>
             <Box component="span" sx={{ fontSize: 11, color: ok ? 'success.main' : 'error.main', pl: '30px' }}>
               {`● ${ok ? `Connected · ${c.status_note || ACCESS[c.access]}` : c.detail || 'Error'}`}

@@ -1,6 +1,6 @@
 // Admins' backup and restore of the saved preferences file (var/config/settings.json, the /settings/ routes):
 // back it up, restore or delete a backup, download it as JSON, load a JSON file, or reset it to the shipped defaults.
-// Every change asks first. backend/.env and the values saved above (runtime_settings.json) are not part of it.
+// Every change asks first. Backups and Reset cover the saved runtime values above too (ISS-0273); backend/.env is not part of them.
 import { useRef, useState } from 'react';
 import { Alert, Box, Button, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Panel, smallButtonSx, useConfirm } from '../../components/ui';
@@ -85,7 +85,7 @@ export default function BackupPanel() {
       )}
     >
       <Typography sx={{ px: 2, pb: 1, fontSize: 11, color: 'text.secondary' }}>
-        The saved preferences file (config/settings.json). backend/.env and the values saved above are not included. Admins only.
+        The saved preferences file (config/settings.json) and the values saved above. backend/.env is not included. Admins only.
       </Typography>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mx: 2, mb: 1 }}>{notice.text}</Alert>}
       {backups.error && <Alert severity="error" sx={{ mx: 2, mb: 1 }}>{backups.error}</Alert>}

@@ -132,7 +132,10 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
 
     app.include_router(data_source_routes.router, prefix="/api/v1")
     with TestClient(app) as client, local_orchestrator(client, monkeypatch, datasets) as harness:
-        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret)
+        async def secret_check(project_id: str, name: str) -> bool:
+            return name in secrets
+
+        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret, secret_check)
         app.dependency_overrides[get_data_source_service] = lambda: service
         yield {
             "client": client,
@@ -368,6 +371,63 @@ def test_connections_are_checked_live(env: dict[str, Any]) -> None:
     ]
     assert listed[0]["status_note"] == "local folder" and "cannot be read" in listed[2]["detail"]
     assert env["client"].get(f"{URL}/connections", headers={"X-Project-Id": "other"}).json() == []
+
+
+def test_connections_can_be_added_edited_and_removed(env: dict[str, Any]) -> None:
+    client, folder = env["client"], env["tmp"] / "raw"
+    folder.mkdir()
+    env["secrets"]["S3_KEYS"] = "AKIA:topsecretvalue"
+
+    made = client.post(f"{URL}/connections", json={"provider_id": "local", "uri": str(folder), "access": "read_write"})
+    assert made.status_code == 201, made.text
+    assert made.json()["status"] == "connected" and made.json()["secret_name"] is None
+    cid = made.json()["id"]
+
+    s3 = client.post(
+        f"{URL}/connections", json={"provider_id": "s3", "uri": "s3://retina-raw/fundus/", "secret_name": "S3_KEYS"}
+    )
+    assert s3.status_code == 201 and s3.json()["uri"] == "s3://retina-raw/fundus" and s3.json()["secret_name"] == "S3_KEYS"
+    assert "topsecretvalue" not in s3.text and "topsecretvalue" not in client.get(f"{URL}/connections").text
+
+    changed = client.patch(f"{URL}/connections/{cid}", json={"access": "read_only"})
+    assert changed.status_code == 200 and changed.json()["access"] == "read_only" and changed.json()["uri"] == str(folder)
+    cleared = client.patch(f"{URL}/connections/{s3.json()['id']}", json={"secret_name": None})
+    assert cleared.status_code == 200 and cleared.json()["secret_name"] is None
+
+    assert client.delete(f"{URL}/connections/{cid}").status_code == 204
+    assert client.delete(f"{URL}/connections/{cid}").status_code == 404
+    assert [c["id"] for c in client.get(f"{URL}/connections").json()] == [s3.json()["id"]]
+
+
+def test_connection_requests_are_validated(env: dict[str, Any]) -> None:
+    client = env["client"]
+
+    def post(**body: Any) -> Any:
+        return client.post(f"{URL}/connections", json={"access": "read_only", **body})
+
+    assert post(provider_id="gcs", uri="gs://b").status_code == 422  # listed but not built
+    assert post(provider_id="huggingface", uri="x").status_code == 422  # a hub, not storage
+    assert post(provider_id="s3", uri="https://x").status_code == 422
+    assert post(provider_id="local", uri="relative/dir").status_code == 422
+    assert post(provider_id="local", uri="/etc").status_code == 422  # outside the folders steps may read
+    assert post(provider_id="s3", uri="s3://b", secret_name="NOPE").status_code == 422
+    assert post(provider_id="local", uri=str(env["tmp"]), secret_name="X").status_code == 422
+    assert client.post(f"{URL}/connections", json={"provider_id": "s3", "uri": "s3://b", "access": "root"}).status_code == 422
+    assert client.patch(f"{URL}/connections/sc_nope", json={"access": "read_only"}).status_code == 404
+
+    made = post(provider_id="s3", uri="s3://b")
+    other = {"X-Project-Id": "other"}
+    assert client.patch(f"{URL}/connections/{made.json()['id']}", json={"access": "read_write"}, headers=other).status_code == 404
+    assert client.delete(f"{URL}/connections/{made.json()['id']}", headers=other).status_code == 404
+    assert len(client.get(f"{URL}/connections").json()) == 1
+
+
+def test_connection_form_lists_the_built_storage_kinds(env: dict[str, Any]) -> None:
+    form = env["client"].get(f"{URL}/forms/connection").json()
+    fields = {f["key"]: f for f in form["fields"]}
+    assert [o["value"] for o in fields["provider_id"]["options"]] == ["s3", "local"]
+    assert [o["value"] for o in fields["access"]["options"]] == ["read_only", "read_write"]
+    assert fields["secret_name"]["source"] == "secrets"
 
 
 def test_s3_check_uses_head_bucket_and_reports_refusals() -> None:

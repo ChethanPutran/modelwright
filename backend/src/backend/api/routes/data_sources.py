@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from backend.api.schemas.common import JobAccepted
 from backend.api.schemas.data_sources import (
@@ -23,7 +23,11 @@ from backend.api.schemas.data_sources import (
     HubItemDetails,
     HubSearchPage,
     StorageConnection,
+    StorageConnectionCreate,
+    StorageConnectionUpdate,
 )
+from backend.api.schemas.forms import CreateForm
+from backend.controllers import create_forms
 from backend.core.engines.datasets.store import DatasetError
 from backend.core.features.data_sources import (
     DataSourceError,
@@ -32,6 +36,7 @@ from backend.core.features.data_sources import (
     HubUnreachableError,
     ProviderUnavailableError,
 )
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
 from backend.dependencies.data import get_data_source_service
@@ -66,6 +71,66 @@ async def list_connections(
 ) -> list[dict[str, Any]]:
     """The project's storage connections, each checked now."""
     return await service.connections(project_id)
+
+
+@router.get("/forms/connection", response_model=CreateForm)
+async def get_connection_form() -> CreateForm:
+    """The fields of the Add Connection and Edit Connection dialogs."""
+    return create_forms.connection_form()
+
+
+@router.post("/connections", response_model=StorageConnection, status_code=status.HTTP_201_CREATED)
+async def create_connection(
+    body: StorageConnectionCreate,
+    request: Request,
+    project_id: str = Depends(auth.current_project),
+    principal: Principal = Depends(auth.current_principal),
+    service: DataSourceService = Depends(get_data_source_service),
+) -> dict[str, Any]:
+    """Add a storage connection. Credentials are named by project secret and never returned."""
+    try:
+        created = await service.add_connection(project_id, body.model_dump(), principal.user_id or principal.subject)
+    except DataSourceError as exc:
+        raise _http_error(exc) from exc
+    annotate(
+        request, action="connection_created", resource_id=created["id"], resource_label=created["uri"], summary=created["uri"]
+    )
+    return created
+
+
+@router.patch("/connections/{connection_id}", response_model=StorageConnection)
+async def update_connection(
+    connection_id: str,
+    body: StorageConnectionUpdate,
+    request: Request,
+    project_id: str = Depends(auth.current_project),
+    service: DataSourceService = Depends(get_data_source_service),
+) -> dict[str, Any]:
+    """Change a connection's folder or bucket, access or credentials secret; the result is checked again."""
+    try:
+        updated = await service.update_connection(project_id, connection_id, body.model_dump(exclude_unset=True))
+    except DataSourceError as exc:
+        raise _http_error(exc) from exc
+    annotate(
+        request, action="connection_updated", resource_id=connection_id, resource_label=updated["uri"], summary=updated["uri"]
+    )
+    return updated
+
+
+@router.delete("/connections/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_connection(
+    connection_id: str,
+    request: Request,
+    project_id: str = Depends(auth.current_project),
+    service: DataSourceService = Depends(get_data_source_service),
+) -> Response:
+    """Forget a connection. Nothing in the bucket or folder is touched."""
+    try:
+        await service.remove_connection(project_id, connection_id)
+    except DataSourceError as exc:
+        raise _http_error(exc) from exc
+    annotate(request, action="connection_deleted", resource_id=connection_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{provider_id}/filters", response_model=list[HubFilter], responses=_example(HUB_FILTERS_EXAMPLE))

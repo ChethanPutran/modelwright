@@ -266,3 +266,15 @@ def test_a_sweep_is_deleted_with_its_trials_once_it_has_ended(client: TestClient
     assert client.delete(f"/api/v1/sweeps/{sweep_id}").status_code == 204
     assert client.get(f"/api/v1/sweeps/{sweep_id}").status_code == 404
     assert client.get("/api/v1/sweeps").json() == []
+
+
+def test_a_sweep_is_renamed_in_any_state(client: TestClient) -> None:
+    sweep_id = client.post("/api/v1/sweeps", json=_body()).json()["id"]
+    renamed = client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": "  second pass "})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "second pass"  # while it runs
+    assert client.get("/api/v1/sweeps").json()[0]["name"] == "second pass"
+    assert client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": " "}).status_code == 400
+    assert client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": "x" * 300}).status_code == 422
+    assert client.patch(f"/api/v1/sweeps/{sweep_id}", json={"name": "y"}, headers={"X-Project-Id": "p_other"}).status_code == 404
+    assert client.patch("/api/v1/sweeps/sw_nope", json={"name": "y"}).status_code == 404
+    assert [f["key"] for f in client.get("/api/v1/sweeps/forms/rename").json()["fields"]] == ["name"]

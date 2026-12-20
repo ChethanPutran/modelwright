@@ -90,10 +90,45 @@ def _records(path: Path) -> list[str]:
     return out
 
 
+def parquet_columns(file: Path) -> dict[str, str]:
+    """Column name -> Arrow type of a Parquet file's schema (read from its footer); {} when unreadable."""
+    import pyarrow.parquet as pq
+
+    try:
+        schema = pq.ParquetFile(file).schema_arrow
+    except (OSError, ValueError) as exc:  # pyarrow.ArrowInvalid is a ValueError
+        logger.warning("Could not read the Parquet schema of %s: %s", file, exc)
+        return {}
+    return {field.name: str(field.type) for field in schema}
+
+
+def parquet_head(file: Path, limit: int) -> list[dict[str, Any]]:
+    """The first ``limit`` rows of a Parquet file as plain dicts (values that are not JSON are shown as text)."""
+    import pyarrow.parquet as pq
+
+    try:
+        for batch in pq.ParquetFile(file).iter_batches(batch_size=limit):
+            return [
+                {k: v if isinstance(v, str | int | float | bool | type(None)) else str(v) for k, v in row.items()}
+                for row in batch.to_pylist()[:limit]
+            ]
+    except (OSError, ValueError) as exc:
+        logger.warning("Could not read rows of %s: %s", file, exc)
+    return []
+
+
+def columns(path: Path) -> dict[str, str]:
+    """Column name -> type of the first CSV, Parquet or JSONL table under ``path`` ({} when there is none)."""
+    return _columns(path)
+
+
 def _columns(path: Path) -> dict[str, str]:
-    """Column name -> type of the first CSV header or JSONL record ('string' for CSV, the JSON type for JSONL)."""
+    """Column name -> type of the first CSV header, Parquet schema or JSONL record ('string' for CSV, the Arrow type
+    for Parquet, the JSON type for JSONL)."""
     for file in _files(path):
         suffix = file.suffix.lower()
+        if suffix == ".parquet":
+            return parquet_columns(file)
         if suffix in TABLE_RECORD_SUFFIXES:
             with file.open(encoding="utf-8", errors="replace") as handle:
                 header = next(csv.reader(handle), [])

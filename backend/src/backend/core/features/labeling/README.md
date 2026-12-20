@@ -39,7 +39,7 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Imported by
 
-`api.routes`, `features.stages`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -49,5 +49,6 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_labeling.py`
+- `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 
 <!-- module-facts:end -->

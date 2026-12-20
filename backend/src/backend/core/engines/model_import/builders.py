@@ -94,6 +94,20 @@ def build_timm(model_id: str) -> BuiltModel:
     )
 
 
+def model_type_of(config: dict[str, Any]) -> str | None:
+    """The ``model_type`` of a Hub config; when it is missing (older repositories, e.g. ``prajjwal1/bert-tiny``) the
+    type of its first architecture's config class (ISS-0246). None when it cannot be told."""
+    if config.get("model_type"):
+        return str(config["model_type"])
+    transformers = importlib.import_module("transformers")
+    for name in config.get("architectures") or []:
+        found = getattr(getattr(transformers, name, None), "config_class", None)
+        found_type = getattr(found, "model_type", None)
+        if found_type:
+            return str(found_type)
+    return None
+
+
 def needs_remote_code(config: dict[str, Any]) -> bool:
     """Whether a Hub config asks for the repository's own modelling code."""
     if config.get("auto_map"):
@@ -101,19 +115,24 @@ def needs_remote_code(config: dict[str, Any]) -> bool:
     transformers = importlib.import_module("transformers")
     architectures = config.get("architectures") or []
     known = transformers.CONFIG_MAPPING
-    return config.get("model_type") not in known or any(not hasattr(transformers, a) for a in architectures)
+    return model_type_of(config) not in known or any(not hasattr(transformers, a) for a in architectures)
 
 
 def build_huggingface(model_id: str, config: dict[str, Any]) -> BuiltModel:
     """A transformers model from its ``config.json`` (on the meta device). Raises RemoteCodeError when the model
     needs its repository's own code: that code is never run on this server."""
+    if not config.get("auto_map") and model_type_of(config) is None:
+        raise ModelImportError(
+            f"{model_id}: its config.json names no model_type and no architecture this server knows, so the model "
+            "type cannot be told. Ask the repository to complete config.json."
+        )
     if needs_remote_code(config):
         raise RemoteCodeError(
             f"{model_id} needs its own modelling code (trust_remote_code). Running repository code is not supported "
             "here: it would need the sandboxed runner (ISS-0122)."
         )
     transformers = importlib.import_module("transformers")
-    config_class = transformers.CONFIG_MAPPING[config["model_type"]]
+    config_class = transformers.CONFIG_MAPPING[model_type_of(config)]
     settings = {k: v for k, v in config.items() if k not in ("model_type", "transformers_version")}
     cfg = config_class.from_dict(settings)
     architectures = config.get("architectures") or []

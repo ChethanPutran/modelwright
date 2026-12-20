@@ -287,6 +287,15 @@ class LabelingTaskCreate(Contract):
     suggestion_model: str | None = Field(None, description="model artifact uri used for suggestions and uncertainty")
 
 
+class LabelingTaskUpdate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "fundus-batch-2", "classes": ["No DR", "Mild", "Moderate", "Severe", "Proliferative", "Unsure"]}
+    name: str | None = Field(None, min_length=1, max_length=255)
+    task_label: str | None = Field(None, min_length=1, max_length=128, description="the question the labeler answers")
+    classes: list[str] | None = Field(
+        None, description="the full list; classes are append-only: existing ones keep their name and order"
+    )
+
+
 class LabelingTaskExportFormatsItem(Contract):
     value: str
     label: str

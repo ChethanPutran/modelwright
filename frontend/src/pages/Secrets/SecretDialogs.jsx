@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import SecretAccessFields from './SecretAccessFields';
 
-export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDelete }) {
+export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDelete, onRotate }) {
   const [form, setForm] = useState({ scope: secret.scope, execution_id: secret.execution_id, stages: secret.stages });
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
@@ -15,7 +15,9 @@ export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDele
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button color="error" onClick={() => onDelete(secret)} sx={{ mr: 'auto' }}>Delete</Button>
+        <Button color="error" onClick={() => onDelete(secret)}>Delete</Button>
+        {onRotate && <Button onClick={() => onRotate(secret)} sx={{ mr: 'auto' }}>Rotate…</Button>}
+        {!onRotate && <span style={{ marginRight: 'auto' }} />}
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="contained" disabled={!form.stages.length} onClick={() => onSave(secret, form)}>Save</Button>
       </DialogActions>

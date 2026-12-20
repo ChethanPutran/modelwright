@@ -5,6 +5,7 @@ Callers pass a path the run store recorded (``RunStore.artifact_uri``), never on
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import tempfile
@@ -20,7 +21,7 @@ PREVIEW_CHARS = 4000
 # Downloads are zipped on the server first; larger artifacts are refused rather than filling the temp folder.
 MAX_DOWNLOAD_BYTES = 4 * 1024**3
 # Files whose first lines make a useful preview, in order of preference.
-PREVIEW_SUFFIXES = (".jsonl", ".csv", ".tsv", ".txt", ".md", ".json")
+PREVIEW_SUFFIXES = (".jsonl", ".csv", ".tsv", ".parquet", ".txt", ".md", ".json")
 SKIPPED_DIRS = {"__pycache__", ".git", "checkpoints"}
 
 
@@ -46,7 +47,20 @@ def _preview_file(files: list[Path]) -> Path | None:
     return None
 
 
+def _parquet_preview(file: Path, root: Path) -> dict[str, Any]:
+    """First rows of a Parquet file as JSON lines, with its column list (a Hub import writes Parquet, ISS-0243)."""
+    from backend.core.engines.datasets import explorer
+
+    rows = explorer.parquet_head(file, PREVIEW_LINES + 1)
+    lines = [json.dumps(row, ensure_ascii=False)[:PREVIEW_CHARS] for row in rows[:PREVIEW_LINES]]
+    name = file.name if file == root else str(file.relative_to(root))
+    columns = [{"name": n, "type": t} for n, t in explorer.parquet_columns(file).items()]
+    return {"file": name, "lines": lines, "truncated": len(rows) > PREVIEW_LINES, "columns": columns}
+
+
 def _preview(file: Path, root: Path) -> dict[str, Any]:
+    if file.suffix.lower() == ".parquet":
+        return _parquet_preview(file, root)
     lines: list[str] = []
     used = 0
     truncated = False

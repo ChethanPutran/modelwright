@@ -1202,6 +1202,16 @@ class PipelineOrchestrator:
         controls.apply(node_key(*scope), action)
         return {"job_id": str(job_id), "action": action}
 
+    async def stop_job_if_running(self, job_id: UUID) -> bool:
+        """Stop the step that runs ``job_id`` when its run is active; False when the job is unknown or already over."""
+        job = self._jobs.get(job_id)
+        execution_id = getattr(job, "execution_id", None) if job is not None else None
+        node_id = getattr(job, "node_id", None) if job is not None else None
+        if not (execution_id and node_id and _to_uuid(execution_id) in self.active_executions):
+            return False
+        await self.control_node(_to_uuid(execution_id), node_id, "stop")
+        return True
+
     async def control_scraper(self, job_id: UUID, scraper_id: str, action: str) -> dict[str, Any]:
         """Pause/resume/stop one scraper of a data collection job."""
         job = self._jobs.get(job_id)

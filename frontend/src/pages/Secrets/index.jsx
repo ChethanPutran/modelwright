@@ -131,6 +131,7 @@ export default function Secrets() {
       {editing && (
         <EditSecretDialog
           secret={editing} stages={stages} runs={runs} onClose={() => setEditing(null)}
+          onRotate={(s) => { setEditing(null); setRotating(s); }}
           onSave={(s, form) => { setEditing(null); act(() => updateSecret(s.name, form), `${s.name} updated.`); }}
           onDelete={async (s) => {
             const ok = await confirm({ title: `Delete ${s.name}?`, message: 'Runs that need it will fail.', confirmLabel: 'Delete', destructive: true });

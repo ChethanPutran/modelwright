@@ -168,3 +168,48 @@ def test_patching_workers_resizes_the_orchestrator_pool(client: TestClient) -> N
         assert settings.PIPELINE_WORKERS == original + 2 and len(pool.workers) == original + 2
     finally:
         asyncio.run(pool.resize(original))
+
+
+def test_backup_restore_and_reset_carry_the_runtime_overrides(isolated_settings: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ISS-0273: a backup holds the saved runtime values; restore sets them again and reset clears them."""
+    from backend.controllers.settings_controller import InvalidBackupError, SettingsController
+
+    monkeypatch.setattr(settings, "BACKUP_DIR", isolated_settings / "backups")
+    monkeypatch.setattr(settings, "MAX_UPLOAD_MB", 2048)
+    orchestrator = Mock()
+
+    async def noop(_: int) -> None:
+        return None
+
+    orchestrator.resize_worker_pool = noop
+    controller = SettingsController(orchestrator)
+
+    async def scenario() -> None:
+        await controller.update_runtime_settings(runtime_settings.RuntimeSettingsUpdate(MAX_UPLOAD_MB=3000))
+        backup = (await controller.create_backup())["backup_id"]
+        await controller.update_runtime_settings(runtime_settings.RuntimeSettingsUpdate(MAX_UPLOAD_MB=4096))
+        assert settings.MAX_UPLOAD_MB == 4096
+
+        await controller.restore_backup(backup)
+        assert settings.MAX_UPLOAD_MB == 3000
+        assert runtime_settings.current_overrides(settings) == {"MAX_UPLOAD_MB": 3000}
+
+        await controller.reset_settings()
+        assert runtime_settings.current_overrides(settings) == {}
+        assert not runtime_settings.overrides_path(isolated_settings).exists()
+        assert settings.MAX_UPLOAD_MB != 3000 and settings.MAX_UPLOAD_MB != 4096  # back to backend/.env or the default
+        assert not runtime_settings.is_overridden(settings, "MAX_UPLOAD_MB")
+
+        # A backup written with an out-of-range value is refused and changes nothing.
+        broken = controller.backup_dir / "backup_bad.json"
+        broken.write_text(json.dumps({"settings": {}, "runtime_overrides": {"MAX_UPLOAD_MB": 0}}))
+        with pytest.raises(InvalidBackupError):
+            await controller.restore_backup("backup_bad")
+        # A backup from before ISS-0273 has no overrides key: the saved values stay as they are.
+        await controller.update_runtime_settings(runtime_settings.RuntimeSettingsUpdate(MAX_UPLOAD_MB=5000))
+        old = controller.backup_dir / "backup_old.json"
+        old.write_text(json.dumps({"settings": {}}))
+        await controller.restore_backup("backup_old")
+        assert settings.MAX_UPLOAD_MB == 5000
+
+    asyncio.run(scenario())

@@ -956,6 +956,10 @@ class APIService {
     return this.request(`/auth/users/${encodeURIComponent(userId)}`, { method: 'PATCH', data: body });
   }
 
+  deleteUser(userId) {
+    return this.request(`/auth/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  }
+
   // Projects (ISS-0045): runs, graphs and datasets belong to the project sent as X-Project-Id
   // `{ include: 'stats' }` asks for each project's runs, artifacts, last change and last run (ProjectStats).
   listProjects(params) {

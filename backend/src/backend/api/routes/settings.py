@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.api.schemas.settings import RuntimeSettingsPatch
-from backend.controllers.settings_controller import SettingsController
+from backend.controllers.settings_controller import InvalidBackupError, SettingsController
 from backend.core.platform.settings_catalog import SettingSection, settings_catalog
 from backend.core.tenancy.audit import events as audit_events
 from backend.core.tenancy.identity import auth
@@ -211,6 +211,8 @@ async def restore_backup(
     try:
         result = await controller.restore_backup(backup_id)
         return SettingsResponse(settings=result["settings"], message=result["message"])
+    except InvalidBackupError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:

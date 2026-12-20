@@ -87,7 +87,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Imported by
 
-`api.models`, `api.routes`, `api.websocket`, `config`, `controllers`, `features.assistant`, `features.bundles`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `features.inference`, `features.labeling`, `features.registry`, `features.samples`, `features.stages`, `features.sweeps`, `features.training`, `features.workspace`, `pipeline.compute`, `pipeline.step_resources`, `platform.database`, `dependencies`, `main`
+`api.models`, `api.routes`, `api.websocket`, `config`, `controllers`, `features.assistant`, `features.bundles`, `features.checkpoints`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.inference`, `features.labeling`, `features.registry`, `features.samples`, `features.stages`, `features.sweeps`, `features.training`, `features.workspace`, `pipeline.compute`, `pipeline.step_resources`, `platform.database`, `dependencies`, `main`
 
 ### Settings read
 
@@ -113,6 +113,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`

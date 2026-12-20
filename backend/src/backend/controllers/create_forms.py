@@ -5,10 +5,12 @@ training settings) so the screens hardcode none; the project's objects are named
 
 from __future__ import annotations
 
+from backend.api.schemas.data_sources import StorageConnectionCreate
 from backend.api.schemas.forms import CreateForm, FormField, FormOption, literal_options
 from backend.api.schemas.labeling import LabelingTaskCreate
 from backend.api.schemas.models import ModelVersionCreate
 from backend.api.schemas.sweeps import SweepCreate, SweepCreateObjective, SweepCreatePruner, SweepParameter
+from backend.core.features.data_sources import providers as data_source_providers
 from backend.core.features.registry.service import NAME_MAX_CHARS, TASK_LABELS
 from backend.core.features.sweeps.service import MAX_PARALLEL_TRIALS, MAX_TRIALS
 from backend.core.features.training import recipes
@@ -201,3 +203,61 @@ def version_form() -> CreateForm:
             FormField(key="description", label="Description", type="text"),
         ]
     )
+
+
+def connection_form() -> CreateForm:
+    storage = [
+        FormOption(value=p["id"], label=p["name"])
+        for p in data_source_providers.providers()
+        if p["kind"] == "storage" and p["status"] == "available"
+    ]
+    return CreateForm(
+        fields=[
+            FormField(key="provider_id", label="Storage", type="select", options=storage, default="s3", required=True),
+            FormField(
+                key="uri",
+                label="Location",
+                type="text",
+                required=True,
+                help="s3://bucket/prefix, or an absolute folder under the data or input folders",
+            ),
+            FormField(
+                key="access",
+                label="Access",
+                type="select",
+                options=literal_options(
+                    StorageConnectionCreate, "access", {"read_only": "Read only", "read_write": "Read and write"}
+                ),
+                default="read_only",
+                required=True,
+            ),
+            FormField(
+                key="secret_name",
+                label="Credentials secret",
+                type="select",
+                source="secrets",
+                help="S3 only: a secret holding ACCESS_KEY_ID:SECRET_ACCESS_KEY. The value is never shown.",
+            ),
+        ]
+    )
+
+
+def labeling_edit_form() -> CreateForm:
+    """Rename a task, change its question, add classes (existing classes cannot change)."""
+    return CreateForm(
+        fields=[
+            FormField(key="name", label="Name", type="text", required=True),
+            FormField(key="task_label", label="Question", type="text", required=True, help="What the labeler answers"),
+            FormField(
+                key="classes",
+                label="Classes",
+                type="tags",
+                required=True,
+                help="Add classes at the end; existing ones keep their name and order",
+            ),
+        ]
+    )
+
+
+def sweep_rename_form() -> CreateForm:
+    return CreateForm(fields=[FormField(key="name", label="Name", type="text", required=True)])

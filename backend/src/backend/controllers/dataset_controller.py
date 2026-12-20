@@ -54,6 +54,10 @@ class DatasetController:
             raise DatasetError(f"Unknown dataset {dataset_id!r}")
         return meta
 
+    async def require(self, dataset_id: str, project_id: str | None = None) -> None:
+        """DatasetError unless the dataset exists (in the project)."""
+        await self._get(dataset_id, project_id)
+
     async def details(self, dataset_id: str, project_id: str | None = None) -> dict[str, Any]:
         """The dataset's metadata with its file list and the first records of a text file (as for run artifacts)."""
         meta = await self._get(dataset_id, project_id)
