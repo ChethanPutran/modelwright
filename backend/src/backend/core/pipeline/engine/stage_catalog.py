@@ -561,6 +561,18 @@ def _training() -> dict[str, Any]:
                 helperText=C.model_fields["early_stopping_patience"].description,
             ),
             _field(
+                "target_metric", "Stop when metric reaches target", "select", default=_default(C, "target_metric"),
+                showWhen=lm, helperText=C.model_fields["target_metric"].description,
+                options=[_opt("", "No target"), _opt("eval_loss", "Eval loss"), _opt("eval_perplexity", "Eval perplexity")],
+            ),
+            _field(
+                "target_op", "Target comparison", "select", default=_default(C, "target_op"), showWhen=lm,
+                options=[_opt("<=", "at most"), _opt(">=", "at least")],
+            ),
+            _field(
+                "target_value", "Target value", "number", step=0.01, default=_default(C, "target_value"), showWhen=lm,
+            ),
+            _field(
                 "mixed_precision",
                 "Mixed precision",
                 "select",

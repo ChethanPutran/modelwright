@@ -33,7 +33,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Depends on
 
-`engines.ml.runtime`
+`engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 
@@ -56,5 +56,6 @@ None.
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
+- `backend/tests/pipeline_engine/test_training_target.py`
 
 <!-- module-facts:end -->

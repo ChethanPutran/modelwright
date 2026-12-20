@@ -90,6 +90,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                 weight_decay=c.weight_decay, warmup_ratio=c.warmup_ratio, optimizer=c.optimizer,
                 scheduler=c.scheduler, grad_clip=c.grad_clip, mixed_precision=c.mixed_precision,
                 early_stopping_patience=c.early_stopping_patience, checkpoint_steps=c.checkpoint_steps,
+                target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
                 save_total_limit=None if policy.is_active else c.save_total_limit,
                 keep_checkpoints=policy.is_active, resume_from=c.resume_from or None,
             )
@@ -231,8 +232,12 @@ def _run_note(result: dict[str, Any]) -> str:
         notes.append("resumed")
     if result.get("stopped_early"):
         notes.append("stopped, checkpoint kept" if result.get("checkpoint") else "stopped early")
+    elif result.get("target_met"):
+        notes.append("target met")
     elif result.get("early_stopped"):
         notes.append("early stopping")
+    elif result.get("stop_reason") == "budget_exhausted":
+        notes.append("target not met")
     if result.get("precision_note"):
         notes.append(str(result["precision_note"]))
     return f" ({'; '.join(notes)})" if notes else ""
