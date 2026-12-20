@@ -49,7 +49,6 @@ Rules:
 - [x] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
 
 - [x] Versioning and connections (D22, ISS-0359): phases 1 to 7 and per-stage recipes built 2026-12-20 (see D22 "Build status"). Left only: recipe settings keyed by node id, and an `invalid` dependency trigger.
-- [ ] Apache Spark as a data-pipeline framework (`frameworks.FRAMEWORKS`, listed as coming soon): add PySpark, a `run_spark` per table step over a DataFrame and a test with a local session (ISS-0358).
 
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The

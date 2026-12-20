@@ -1,21 +1,20 @@
 """The frameworks a data pipeline's table steps can run on (the document's ``framework``).
 
 ``python`` is the built-in row engine and runs every step. ``pandas`` runs the table steps that have a pandas
-implementation (``StepDef.run_pandas``) on a DataFrame; image steps and sources always use the row engine. ``spark`` is
-listed as coming soon until PySpark is a dependency.
+implementation (``StepDef.run_pandas``) on a DataFrame; image steps and sources always use the row engine. Spark is not
+offered: see ISS-0358 and d08 (Polars is the next step if pandas is too slow).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.data_pipelines.steps.base import COMING_SOON, opt
+from backend.core.features.data_pipelines.steps.base import opt
 
 DEFAULT_FRAMEWORK = "python"
 FRAMEWORKS: list[dict[str, Any]] = [
     opt("python", "Python (built in)"),
     opt("pandas", "pandas"),
-    opt("spark", "Apache Spark", COMING_SOON),
 ]
 _AVAILABLE = {f["value"] for f in FRAMEWORKS if not f.get("disabled")}
 
