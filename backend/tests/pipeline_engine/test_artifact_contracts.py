@@ -171,3 +171,59 @@ async def test_a_run_records_the_contract_and_a_changed_dataset_is_classified(tm
     _csv(data, "a,b,c,extra column\n1,x,1,1\n2,y,2,2\n3,z,3,3\n")
     wider = lineage_status.with_status(graph, lineage_status.current_hashes({str(data)}), lineage_status.contract_now)
     assert {n["uri"]: n["status"] for n in wider["nodes"]}[model] == "stale"
+
+
+@pytest.mark.asyncio
+async def test_a_step_refuses_a_model_whose_dataset_changed_in_a_breaking_way(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from backend.core.pipeline.engine.orchestrator import InvalidInputError, PipelineOrchestrator
+
+    data = _csv(tmp_path / "train.csv", "a,b\n1,x\n2,y\n")
+    model = str(tmp_path / "m1")
+    store = RunStore(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+    await store.start()
+    await store.save(
+        {
+            "execution_id": "r1",
+            "pipeline_name": "p",
+            "status": "completed",
+            "started_at": "2026-12-18T10:00:00+00:00",
+            "project_id": "default",
+            "steps": [
+                {
+                    "node_id": "train",
+                    "name": "Train",
+                    "type": "model_training",
+                    "status": "completed",
+                    "resolved_inputs": {"dataset_config.dataset_path": str(data)},
+                    "input_hashes": {
+                        "dataset_config.dataset_path": {
+                            "kind": "data",
+                            "path": str(data),
+                            "sha256": content_sha256(data),
+                            "contract": contracts.contract_of(data, "data"),
+                        }
+                    },
+                    "outputs": {"model_path": model},
+                }
+            ],
+        }
+    )
+    orchestrator = PipelineOrchestrator.__new__(PipelineOrchestrator)
+    orchestrator.run_store = store
+    orchestrator.active_executions = {}
+
+    def job(job_type: str, **meta: Any) -> Any:
+        return SimpleNamespace(
+            job_type=job_type, config=SimpleNamespace(model_path=model), metadata={"project_id": "default", **meta}
+        )
+
+    await orchestrator._check_model_input(job("evaluation"))  # unchanged: runs
+    _csv(data, "a\n1\n2\n3\n")  # column b removed
+    with pytest.raises(InvalidInputError, match="Column 'b' was removed"):
+        await orchestrator._check_model_input(job("deployment"))
+    await orchestrator._check_model_input(job("training"))  # not a model consumer
+    await orchestrator._check_model_input(job("evaluation", allow_invalid_inputs=True))  # explicit override
+    _csv(data, "a,b,c,more\n1,x,1,1\n2,y,2,2\n3,z,3,3\n")  # a column added: still allowed
+    await orchestrator._check_model_input(job("batch_inference"))

@@ -4,6 +4,7 @@
 import asyncio
 import logging
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -59,6 +60,13 @@ def _to_uuid(value: Any) -> UUID:
 
 
 ACTIVE_STATUSES = ("running", "paused", "created", "pending")
+
+
+MODEL_CONSUMERS = ("evaluation", "batch_inference", "deployment")
+
+
+class InvalidInputError(ValueError):
+    """A step would use a model that no longer matches the data or tokenizer it was built on."""
 
 
 class RunNotActiveError(ValueError):
@@ -215,12 +223,50 @@ class PipelineOrchestrator:
 
         for node_type, handler in self.handlers.items():
             self.pipeline_executor.register_node_handler(
-                node_type, with_metering(with_artifacts(with_secrets(handler.execute)))
+                node_type, self._refusing_invalid(with_metering(with_artifacts(with_secrets(handler.execute))))
             )
         for job_type, handler in worker_handler_aliases.items():
-            self.async_executor.register_handler(job_type, with_metering(with_artifacts(with_secrets(handler.execute))))
+            self.async_executor.register_handler(
+                job_type, self._refusing_invalid(with_metering(with_artifacts(with_secrets(handler.execute))))
+            )
 
         logger.info("Registered %d job handlers", len(self.handlers))
+
+    def _refusing_invalid(self, execute: Callable[[Any], Awaitable[Any]]) -> Callable[[Any], Awaitable[Any]]:
+        """``execute`` that first refuses a model whose training inputs changed in a breaking way (D22 §6.4)."""
+
+        async def run(job: Any) -> Any:
+            await self._check_model_input(job)
+            return await execute(job)
+
+        return run
+
+    async def _check_model_input(self, job: Any) -> None:
+        job_type = getattr(getattr(job, "job_type", None), "value", getattr(job, "job_type", None))
+        if job_type not in MODEL_CONSUMERS:
+            return
+        meta = getattr(job, "metadata", None) or {}
+        model = getattr(getattr(job, "config", None), "model_path", None)
+        if not model or not isinstance(meta, dict) or meta.get("allow_invalid_inputs"):
+            return
+        reasons = await self.invalid_reasons(str(model), meta.get("project_id"))
+        if reasons:
+            raise InvalidInputError(
+                f"Model '{model}' was trained on an input that has since changed in a breaking way: "
+                + "; ".join(reasons)
+                + ". Retrain it, or set allow_invalid_inputs to run anyway."
+            )
+
+    async def invalid_reasons(self, model: str, project_id: str | None = None) -> list[str]:
+        """Why a stored model is ``invalid`` (what changed under it), or an empty list when it is fine or unknown."""
+        graph = await self.lineage(model, project_id, "up", 20)
+        if not graph["edges"]:
+            return []
+        now = await asyncio.to_thread(lineage_status.current_hashes, {e["src"] for e in graph["edges"]})
+        graded = await asyncio.to_thread(lineage_status.with_status, graph, now, lineage_status.contract_now)
+        if next((n["status"] for n in graded["nodes"] if n["uri"] == model), None) != lineage_status.INVALID:
+            return []
+        return [r for e in graded["edges"] if e["status"] == lineage_status.INVALID for r in e["change"]["reasons"]]
 
     # ------------------------------------------------------------------
     # Validation
