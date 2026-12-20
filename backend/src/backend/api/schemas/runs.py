@@ -311,3 +311,59 @@ class RunStep(Contract):
         description="sha256 of step type + config_hash + input content hashes + code version; null until the inputs"
         " are hashed",
     )
+
+
+class RunDiffHeader(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "execution_id": "9a5e...",
+        "number": 11,
+        "pipeline_revision": 3,
+        "recipe_binding": {"id": "rc_0123456789ab", "revision": 7, "requested": "latest"},
+        "definition_hash": None,
+    }
+    execution_id: str
+    number: int | None = Field(None)
+    pipeline_revision: int | None = Field(None)
+    recipe_binding: RunRecipeBinding | None = Field(None)
+    definition_hash: str | None = Field(None)
+
+
+class RunDiffSetting(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"key": "learning_rate", "a": 0.001, "b": 0.0005}
+    key: str
+    a: Any = Field(None, description="the value in run A; null if A had no such setting")
+    b: Any = Field(None, description="the value in run B; null if B had no such setting")
+
+
+class RunDiffStep(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "node_id": "train",
+        "name": "Train",
+        "type": "model_training",
+        "status": "changed",
+        "changes": [{"key": "learning_rate", "a": 0.001, "b": 0.0005}],
+        "fingerprint_a": None,
+        "fingerprint_b": None,
+    }
+    node_id: str
+    name: str
+    type_: str = Field(alias="type")
+    status: Literal["same", "changed", "added", "removed", "inherited"] = Field(
+        description="changed: its own configuration differs; inherited: it is the same but an upstream step changed"
+    )
+    changes: list[RunDiffSetting] = Field(description="the settings that differ, for a changed step")
+    fingerprint_a: str | None = Field(None)
+    fingerprint_b: str | None = Field(None)
+
+
+class RunDiff(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "a": RunDiffHeader.EXAMPLE,
+        "b": RunDiffHeader.EXAMPLE,
+        "first_changed": "train",
+        "steps": [RunDiffStep.EXAMPLE],
+    }
+    a: RunDiffHeader
+    b: RunDiffHeader
+    first_changed: str | None = Field(None, description="the earliest changed, added or removed step in run order")
+    steps: list[RunDiffStep]

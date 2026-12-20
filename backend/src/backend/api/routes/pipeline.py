@@ -586,6 +586,19 @@ async def get_lineage(
     return await controller.orchestrator.lineage(uri, current_project(http_request), direction, depth)
 
 
+@router.get("/lineage/impact")
+async def get_lineage_impact(
+    http_request: HttpRequest,
+    uri: str = Query(..., min_length=1, max_length=4096, description="An artifact path, e.g. a dataset"),
+    depth: int = Query(20, ge=1, le=20),
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> dict[str, Any]:
+    """What was made from an artifact in the current project, each with a status: ``current``, ``stale`` (an input
+    changed since it was made, or one of its inputs is stale) or ``unknown`` (an input was not hashed). Hashes the
+    local files of the artifact's inputs now, so a large dataset takes a moment."""
+    return await controller.orchestrator.impact(uri, current_project(http_request), depth)
+
+
 @router.get("/statistics", response_model=StatisticsResponse)
 async def get_pipeline_statistics(
     user_id: str | None = Query(None, description="Filter by user ID"),

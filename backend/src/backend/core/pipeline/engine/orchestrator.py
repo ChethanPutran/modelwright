@@ -14,7 +14,7 @@ from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeTyp
 from backend.common.job_models import BaseJob
 from backend.core.engines.runs.models import Pipeline, PipelineNode
 from backend.core.pipeline.compute.metering import PEAK_KEY, PLACEMENT_KEY
-from backend.core.pipeline.engine import fingerprints
+from backend.core.pipeline.engine import fingerprints, lineage_status
 from backend.core.pipeline.engine.builder import PipelineBuilder
 from backend.core.pipeline.engine.code_generator import PipelineCodeGenerator
 from backend.core.pipeline.engine.connections import manager
@@ -1287,6 +1287,13 @@ class PipelineOrchestrator:
         for execution_id in list(self.active_executions):
             await self._persist_run(execution_id, force=True)
         return await self.run_store.lineage(uri, project_id, direction, depth)
+
+    async def impact(self, uri: str, project_id: str | None = None, depth: int = 20) -> dict[str, Any]:
+        """What was made from ``uri`` and whether each artifact is still up to date with its inputs (D22 §6.5)."""
+        graph = await self.lineage(uri, project_id, "down", depth)
+        sources = {e["src"] for e in graph["edges"]}  # only paths a run of the project recorded, never the caller's uri
+        now = await asyncio.to_thread(lineage_status.current_hashes, sources)
+        return lineage_status.with_status(graph, now)
 
     async def artifact_uri(self, uri: str, project_id: str | None = None) -> str | None:
         """The stored URI of an output a run of ``project_id`` recorded (``None`` if there is none)."""
