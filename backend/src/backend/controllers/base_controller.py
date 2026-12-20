@@ -4,11 +4,16 @@ import logging
 from typing import Any, ClassVar
 from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from backend.common.enums import JobPriority
 from backend.common.job_models import BaseJob
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 
 logger = logging.getLogger(__name__)
+
+# Job states that are not final: the run store may know better (``_reconcile_with_run``).
+UNSETTLED = ("pending", "queued", "retrying", "running")
 
 
 class BaseController:
@@ -32,7 +37,9 @@ class BaseController:
         res: dict[str, Any] = {
                 "job_id": str(job.job_id),
                 "status": "created",
-                "message": message
+                "message": message,
+                "tags": list(job.tags) or None,
+                "user_id": job.user_id,
             }
 
         # Register job with orchestrator
@@ -131,6 +138,10 @@ class BaseController:
             return {"error": "Failed to execute pipeline"}
         
     async def get_job_status(self, job_id: str) -> dict[str, Any] | None:
+        data = await self._live_job_status(job_id)
+        return await self._reconcile_with_run(job_id, data)
+
+    async def _live_job_status(self, job_id: str) -> dict[str, Any] | None:
         """
         Get status of a data collection job
         
@@ -168,6 +179,34 @@ class BaseController:
         except Exception as e:
             logger.error(f"Failed to get job status: {e}", exc_info=True)
             return None
+
+    async def _reconcile_with_run(self, job_id: str, data: dict[str, Any] | None) -> dict[str, Any] | None:
+        """A job that fails before its handler runs (input resolution) never leaves ``pending`` in memory, or is
+        evicted; the run store's step knows how it ended (ISS-0261)."""
+        if data is not None and str(data.get("status")) not in UNSETTLED:
+            return data
+        store = getattr(self.orchestrator, "run_store", None)
+        if store is None:
+            return data
+        try:
+            steps = await store.steps(None, None, job_id=job_id, limit=1)
+        except SQLAlchemyError as exc:
+            logger.warning("Could not read the run step of job %s: %s", job_id, exc)
+            return data
+        step = steps[0] if steps else None
+        if step is None or str(step.get("status")) not in ("failed", "cancelled"):
+            return data
+        settled = {"status": str(step["status"]), "error": step.get("error"), "message": step.get("error")}
+        if data is not None:
+            return {**data, **settled}
+        return {
+            "job_id": job_id,
+            "job_type": step.get("type"),
+            "execution_id": step.get("execution_id"),
+            "node_id": step.get("node_id"),
+            "progress": step.get("progress"),
+            **settled,
+        }
 
     async def get_execution_status(self, execution_id: str) -> dict[str, Any]:
         """

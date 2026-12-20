@@ -48,6 +48,8 @@ class DeploymentController(BaseController):
             # Create job using factory
             job = JobFactory.create_deployment_job(
                 deployment_config=config,
+                user_id=user_id,
+                tags=list(tags or []),
                 **kwargs
             )
             metadata = JobFactory.create_job_metadata(

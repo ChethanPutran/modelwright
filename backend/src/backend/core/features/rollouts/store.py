@@ -211,6 +211,25 @@ class RolloutStore:
         result: list[dict[str, Any]] = await self._run(work)
         return result
 
+    async def latest_completed(self, deployment_id: str) -> dict[str, Any] | None:
+        """The deployment's newest completed rollout, or None (the version it serves now, ISS-0263)."""
+
+        async def work(session: AsyncSession) -> dict[str, Any] | None:
+            row = (
+                await session.execute(
+                    select(RolloutRow)
+                    .where(RolloutRow.deployment_id == deployment_id, RolloutRow.status == "completed")
+                    .order_by(RolloutRow.ended_at.desc(), RolloutRow.started_at.desc())
+                    .limit(1)
+                )
+            ).scalars().first()
+            if row is None:
+                return None
+            return _view(row, (await self._stages(session, [row.id])).get(row.id, []))
+
+        result: dict[str, Any] | None = await self._run(work)
+        return result
+
     async def update(
         self, rollout_id: str, fields: dict[str, Any], stages: dict[int, dict[str, Any]] | None = None
     ) -> dict[str, Any]:

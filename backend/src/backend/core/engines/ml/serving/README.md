@@ -41,6 +41,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 ### Tests
 
 - `backend/tests/api/test_ship_monitoring.py`
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`

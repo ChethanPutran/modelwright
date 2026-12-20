@@ -35,6 +35,7 @@ from sqlalchemy import (
     case,
     delete,
     func,
+    or_,
     select,
     update,
 )
@@ -326,6 +327,18 @@ JOB_RECORD_KEYS = (
     "summary",
     "project_id",
 )
+
+
+class RemovedJob(Base):
+    """A deployment or batch job the user removed (Alembic revision 0021): its step stays in the run history, but the
+    Deployments and Batch screens, the registry and the metrics collector no longer count it (ISS-0262, ISS-0266)."""
+
+    __tablename__ = "removed_jobs"
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class RunArtifact(Base):
@@ -708,9 +721,11 @@ class RunStore:
         project_id: str | None = None,
         job_id: str | None = None,
         limit: int = 200,
+        include_removed: bool = True,
     ) -> list[dict[str, Any]]:
         """Stored steps, newest run first: the step's snapshot plus ``execution_id``, ``run_number``, ``project_id``,
-        ``pipeline_name`` and ``run_started_at`` of its run. Filters by step type, project and job id."""
+        ``pipeline_name`` and ``run_started_at`` of its run. Filters by step type, project and job id;
+        ``include_removed=False`` leaves out the steps of removed deployments (``mark_job_removed``)."""
         query = select(PipelineStep, PipelineRun).join(
             PipelineRun, PipelineRun.execution_id == PipelineStep.execution_id
         )
@@ -720,9 +735,23 @@ class RunStore:
             query = query.where(PipelineRun.project_id == project_id)
         if job_id is not None:
             query = query.where(PipelineStep.job_id == job_id)
+        if not include_removed:
+            query = query.where(
+                or_(PipelineStep.job_id.is_(None), PipelineStep.job_id.not_in(select(RemovedJob.job_id)))
+            )
         query = query.order_by(PipelineRun.started_at.desc(), PipelineStep.node_id).limit(limit)
         async with self._session() as session:
             return [_step_view(step, run) for step, run in (await session.execute(query)).all()]
+
+    async def mark_job_removed(self, job_id: str, project_id: str, kind: str) -> None:
+        """Record that the deployment or batch job (``kind``) of ``job_id`` was removed (idempotent)."""
+        async with self._session() as session, session.begin():
+            if await session.get(RemovedJob, job_id) is None:
+                session.add(RemovedJob(job_id=job_id, project_id=project_id, kind=kind, removed_at=datetime.now(UTC)))
+
+    async def is_job_removed(self, job_id: str) -> bool:
+        async with self._session() as session:
+            return await session.get(RemovedJob, job_id) is not None
 
     async def artifact_steps(self, uri: str, project_id: str | None = None) -> list[dict[str, Any]]:
         """The steps that recorded ``uri`` as an output (newest run first), in the shape ``steps`` returns."""

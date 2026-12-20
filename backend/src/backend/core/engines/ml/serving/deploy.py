@@ -476,8 +476,14 @@ def undeploy(deployment_id: str, remove_image: bool = False) -> dict[str, Any]:
         logger.debug("No rollout network to remove for %s: %s", deployment_id, exc)
     if remove_image:
         short = deployment_id.replace("-", "")[:12]
-        try:
-            client.images.remove(f"llm-platform/model-{short}:latest", force=True)
-        except docker.errors.DockerException as exc:  # best effort: the image may be gone or still in use
-            logger.warning("Could not remove the image of deployment %s: %s", deployment_id, exc)
+        try:  # the deployment's own image and its rollout candidates' (llm-platform/model-<short>:vN, ISS-0267)
+            tags = [t for image in client.images.list(name=f"llm-platform/model-{short}") for t in image.tags]
+        except docker.errors.DockerException as exc:
+            logger.warning("Could not list the images of deployment %s: %s", deployment_id, exc)
+            tags = [f"llm-platform/model-{short}:latest"]
+        for tag in tags:
+            try:
+                client.images.remove(tag, force=True)
+            except docker.errors.DockerException as exc:  # best effort: the image may be gone or still in use
+                logger.warning("Could not remove image %s of deployment %s: %s", tag, deployment_id, exc)
     return {"deployment_id": deployment_id, "removed_containers": removed}

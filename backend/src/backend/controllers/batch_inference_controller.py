@@ -25,7 +25,7 @@ class BatchInferenceController(BaseController):
         **kwargs: Any,
     ) -> dict[str, Any]:
         config = config or BatchInferenceConfig()
-        job = JobFactory.create_batch_inference_job(batch_inference_config=config, **kwargs)
+        job = JobFactory.create_batch_inference_job(batch_inference_config=config, user_id=user_id, tags=list(tags or []), **kwargs)
         metadata = JobFactory.create_job_metadata(
             name="Batch inference",
             node_type=NodeType.BATCH_INFERENCE,

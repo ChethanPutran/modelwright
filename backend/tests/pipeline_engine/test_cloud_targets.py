@@ -705,9 +705,17 @@ class FakeRunStore:
         self._steps = steps
 
     async def steps(
-        self, step_types: Any = None, project_id: Any = None, job_id: Any = None, limit: int = 200
+        self,
+        step_types: Any = None,
+        project_id: Any = None,
+        job_id: Any = None,
+        limit: int = 200,
+        include_removed: bool = True,
     ) -> list[dict[str, Any]]:
         return self._steps
+
+    async def mark_job_removed(self, job_id: str, project_id: str, kind: str) -> None:
+        self.removed = [*getattr(self, "removed", []), job_id]
 
 
 def _step(target: str) -> dict[str, Any]:

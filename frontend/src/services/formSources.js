@@ -8,10 +8,11 @@ export const FORM_SOURCES = {
   datasets: async () => list(await apiService.listDatasets()).map((d) => ({ value: d.id, label: d.name || d.id })),
   recipes: async () => list(await apiService.request('/recipes')).map((r) => ({ value: r.id, label: r.name || r.id })),
   model_graphs: async () => list(await apiService.listModelGraphs()).map((g) => ({ value: g.id, label: g.name || g.id })),
-  // Models written by the project's runs (the registry accepts no other file).
+  // Models written by the project's runs (the registry accepts no other file), one option per file.
   model_artifacts: async () => {
     const data = await apiService.request('/pipelines/artifacts', { params: { kind: 'model_path', limit: 200 } });
-    return list(data?.artifacts).map((a) => ({
+    const made = list(data?.artifacts).filter((a) => a.produced !== false);  // not the deployments and batch jobs that pass it on
+    return [...new Map(made.map((a) => [a.uri, a])).values()].map((a) => ({
       value: a.uri,
       label: `${a.step_name || a.step_type} · ${a.pipeline_name || 'run'}${a.run_number ? ` #${a.run_number}` : ''}${a.tag ? ` · ${a.tag}` : ''}`,
     }));

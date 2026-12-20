@@ -460,7 +460,21 @@ async def list_run_artifacts(
     controller: PipelineController = Depends(get_pipeline_controller),
 ) -> dict[str, Any]:
     """Outputs of the current project's stored runs with the step that produced them, newest first (ISS-0004)."""
-    return {"artifacts": await controller.orchestrator.list_artifacts(kind, limit, current_project(http_request))}
+    artifacts = await controller.orchestrator.list_artifacts(kind, limit, current_project(http_request))
+    return {"artifacts": [_with_stage_kinds(a) for a in artifacts]}
+
+
+def _with_stage_kinds(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Adds what a stage's artifact field needs to offer the output: ``stage_kinds`` (the field ``accept`` kinds it
+    satisfies, from the resolver's aliases) and ``produced`` (False when the step only passes the file through, as a
+    deployment or batch job does with its model)."""
+    from backend.core.pipeline.engine.artifact_resolver import KIND_ALIASES, NODE_OUTPUTS
+
+    category = str(artifact.get("category") or "")
+    kinds = sorted({category, *(k for k, generic in KIND_ALIASES.items() if generic == category)})
+    outputs = NODE_OUTPUTS.get(str(artifact.get("step_type") or ""))
+    produced = outputs is None or artifact.get("kind") in outputs.values()
+    return {**artifact, "stage_kinds": kinds, "produced": produced}
 
 
 async def _local_artifact(uri: str, http_request: HttpRequest, controller: PipelineController) -> str:

@@ -87,7 +87,7 @@ class RolloutService:
         step = await self.deployments.step(project_id, deployment_id)
         if step.get("status") != "completed":
             raise RolloutError("Only a running deployment can be rolled out to")
-        name, baseline = await self.deployments.served_version(project_id, step)
+        name, baseline, _ = await self.deployments.current_version(project_id, step)
         if name is None or baseline is None:
             raise RolloutError("The deployed model is not a registered model version; register it first")
         candidate = int(request["candidate_version"])

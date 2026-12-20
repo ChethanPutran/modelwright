@@ -142,7 +142,7 @@ class ResponseBase(BaseModel):
     tags: list[str] | None = Field(
         default=None, description="Optional tags for categorization"
     )
-    user_id: UUID | None = Field(
+    user_id: str | None = Field(
         default=None, description="User ID who triggered the request"
     )
     status: str = Field(

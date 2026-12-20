@@ -82,19 +82,24 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const [confirm, confirmDialog] = useConfirm();
   const remove = async () => {
     const cloud = data && data.summary.target !== 'docker';
-    const ok = await confirm({
-      title: 'Remove this deployment?',
-      message: cloud
-        ? 'Its cloud endpoint is deleted. Clients calling it stop getting answers.'
-        : 'Its containers are stopped and deleted. Clients calling the endpoint stop getting answers.',
-      confirmLabel: 'Remove', destructive: true,
+    const failed = data?.summary?.status === 'failed';
+    const answer = await confirm({
+      title: failed ? 'Dismiss this failed deployment?' : 'Remove this deployment?',
+      message: failed
+        ? 'It is removed from the list; the run that tried to start it stays in Pipeline Runs.'
+        : cloud
+          ? 'Its cloud endpoint is deleted. Clients calling it stop getting answers.'
+          : 'Its containers are stopped and deleted and an active rollout ends. Clients calling the endpoint stop getting answers.',
+      confirmLabel: failed ? 'Dismiss' : 'Remove', destructive: true,
+      checkbox: data?.summary?.target === 'docker' ? { label: 'Also delete its model images' } : undefined,
     });
-    if (!ok) return;
+    if (!answer) return;
     try {
-      const result = await removeDeployment(deploymentId);
+      const result = await removeDeployment(deploymentId, Boolean(answer.checked));
       const what = result.endpoint_name ? `the endpoint ${result.endpoint_name}` : `${result.removed_containers?.length ?? 0} containers`;
       setNotice({ severity: 'success', text: `Removed ${what}.` });
       onChanged();
+      navigate('/deployments');
     } catch (err) {
       setNotice({ severity: 'error', text: errorText(err) });
     }
@@ -141,6 +146,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, lineHeight: 'normal' }}>
       {toolbar}
       <PageHeading title={deploymentTitle(s)} subtitle={deploymentLine(s, data.target_label)} />
+      {s.status === 'failed' && s.error && <Alert severity="error">{`This deployment failed: ${s.error}`}</Alert>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '10px 12px', border: 1, borderColor: 'divider', borderRadius: '8px', fontSize: 12, flexWrap: 'wrap' }}>
@@ -202,7 +208,9 @@ export default function Deployments() {
         items={deployments.map((d) => ({
           id: d.deployment_id,
           primary: deploymentTitle(d),
-          secondary: `● ${statusLabel(d.status)} · ${replicaLine(d)}`,
+          secondary: d.status === 'failed' && d.error
+            ? `● ${statusLabel(d.status)} · ${d.error}`
+            : `● ${statusLabel(d.status)} · ${replicaLine(d)}`,
         }))}
         selectedId={selected}
         onSelect={(id) => navigate(`/deployments/${encodeURIComponent(id)}`)}

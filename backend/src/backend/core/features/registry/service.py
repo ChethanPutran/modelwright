@@ -282,7 +282,7 @@ class ModelRegistry:
         return graphs[0].removeprefix("graph:") if graphs else None
 
     async def _deployments(self, project_id: str, model_uri: str) -> list[dict[str, Any]]:
-        steps = await self.run_store.steps([DEPLOYMENT_STEP], project_id)
+        steps = await self.run_store.steps([DEPLOYMENT_STEP], project_id, include_removed=False)
         return [s for s in steps if s.get("status") == "completed" and s.get("job_id") and model_uri_of(s) == model_uri]
 
     async def _lineage(

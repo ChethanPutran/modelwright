@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from functools import partial
+from typing import Any
 
 from fastapi import Depends, HTTPException, status
 
@@ -73,6 +75,20 @@ async def _active_rollout(store: RolloutStore, deployment_id: str) -> str | None
     return active[0]["rollout_id"] if active else None
 
 
+async def _completed_rollout(store: RolloutStore, deployment_id: str) -> dict[str, Any] | None:
+    return await store.latest_completed(deployment_id)
+
+
+async def _end_rollout(store: RolloutStore, deployment_id: str) -> None:
+    """A removed deployment ends its active rollout (its candidate containers go with the deployment's)."""
+    for rollout in await store.active(deployment_id):
+        await store.update(
+            rollout["rollout_id"],
+            {"status": "rolled_back", "ended_at": datetime.now(UTC), "candidate_percent": 0},
+            {},
+        )
+
+
 def get_deployments(
     run_store: RunStore = Depends(get_run_store),
     registry: RegistryStore = Depends(get_registry),
@@ -81,7 +97,12 @@ def get_deployments(
 ) -> Deployments:
     """Deployments with their 24-hour traffic and active rollout filled in."""
     return Deployments(
-        run_store, registry, traffic=partial(traffic_24h, monitoring), active_rollout=partial(_active_rollout, rollouts)
+        run_store,
+        registry,
+        traffic=partial(traffic_24h, monitoring),
+        active_rollout=partial(_active_rollout, rollouts),
+        completed_rollout=partial(_completed_rollout, rollouts),
+        end_rollout=partial(_end_rollout, rollouts),
     )
 
 
@@ -118,7 +139,7 @@ def build_collector() -> MetricsCollector | None:
         return None
     registry = get_registry_store()
     monitoring = get_monitoring_store()
-    deployments = Deployments(run_store, registry)
+    deployments = Deployments(run_store, registry, completed_rollout=partial(_completed_rollout, get_rollout_store()))
     engine = RolloutEngine(get_rollout_store(), deployments, registry, monitoring, DockerTraffic(deployments))
     return MetricsCollector(
         deployments,

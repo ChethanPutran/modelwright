@@ -1,5 +1,5 @@
 // The fields of one stage from the stage catalog (GET /pipelines/stages) as a compact form outside the pipeline
-// builder: artifact fields pick a stored artifact (or take a typed path), numbers and text use the catalog's defaults.
+// builder: artifact fields pick a stored artifact of an accepted kind (`stage_kinds`, from /pipelines/artifacts) (or take a typed path), numbers and text use the catalog's defaults.
 import { Autocomplete, FormControlLabel, MenuItem, Stack, Switch, TextField } from '@mui/material';
 import { fieldKey, fieldLabel } from './catalogFields';
 
@@ -11,7 +11,7 @@ export default function CatalogFieldForm({ fields, values, onChange, artifacts =
         const f = { ...field, key: fieldKey(field), label: fieldLabel(field) };
         if (f.type === 'artifact') {
           const options = artifacts
-            .filter((a) => !f.accept?.length || f.accept.includes(a.kind))
+            .filter((a) => !f.accept?.length || (a.stage_kinds || [a.kind]).some((k) => f.accept.includes(k)))
             .map((a) => a.uri);
           return (
             <Autocomplete key={f.key} freeSolo size="small" options={[...new Set(options)]} value={values[f.key] || ''}

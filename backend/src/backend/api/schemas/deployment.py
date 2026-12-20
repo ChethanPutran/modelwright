@@ -106,6 +106,7 @@ class DeploymentSummary(Contract):
         "started_at": "2026-12-17T07:12:00Z",
         "uptime_seconds": 97200,
         "active_rollout_id": None,
+        "error": None,
     }
     deployment_id: str = Field(
         description="id of the deployment step (= deployment job id), shown shortened as dep-7f3a"
@@ -130,6 +131,7 @@ class DeploymentSummary(Contract):
         None, description="seconds since started_at, computed by the server (the subtitle's 'up 1 day 3 h')"
     )
     active_rollout_id: str | None = Field(None)
+    error: str | None = Field(None, description="why the deployment failed (status 'failed'), shown on the screen")
 
 
 class DeploymentTraffic(Contract):
