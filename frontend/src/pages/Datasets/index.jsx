@@ -62,7 +62,9 @@ export default function Datasets() {
   const selectedVersion = versionList.find((v) => v.version === version);
   const stats = useApiData(() => id && version && getStatistics(id, version), `stats|${id}|${version}`);
   const quality = useApiData(() => id && version && getQuality(id, version), `quality|${id}|${version}`);
-  const profile = useApiData(() => id && version && getProfile(id, version), `profile|${id}|${version}`);
+  // Only a table, time series or text dataset has a profile; images and other files have statistics and checks.
+  const profiled = ['table', 'text'].includes(summary.data?.modality);
+  const profile = useApiData(() => id && version && profiled && getProfile(id, version), `profile|${id}|${version}|${profiled}`);
   const targetChanged = () => { profile.reload(); stats.reload(); quality.reload(); summary.reload(); };
   const parent = selectedVersion?.parent_version;
   const diff = useApiData(() => id && version && parent && view === 'versions' && getVersionDiff(id, version, parent), `diff|${id}|${version}|${view}`);
@@ -213,7 +215,7 @@ export default function Datasets() {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <DatasetStatistics stats={stats.data} quality={quality.data} summary={s}
                              onOpenCheck={() => navigate(`/datasets/${encodeURIComponent(id)}?tab=quality`)} />
-          <ProfilePanels profile={profile.data} loading={profile.loading} error={profile.error} datasetId={id} version={version} onTargetChange={targetChanged} />
+          {profiled && <ProfilePanels profile={profile.data} loading={profile.loading} error={profile.error} datasetId={id} version={version} onTargetChange={targetChanged} />}
         </Box>
       )}
       {dataset && view === 'preview' && s && (

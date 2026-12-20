@@ -46,7 +46,9 @@ export default function DatasetExplorer() {
   const stats = useApiData(loadStats);
   const loadQuality = useCallback(() => (version ? getQuality(datasetId, version) : Promise.resolve(null)), [datasetId, version]);
   const quality = useApiData(loadQuality);
-  const loadProfile = useCallback(() => (version ? getProfile(datasetId, version) : Promise.resolve(null)), [datasetId, version]);
+  // Only a table, time series or text dataset has a profile; images and other files have statistics and checks.
+  const profiled = ['table', 'text'].includes(summary.data?.modality);
+  const loadProfile = useCallback(() => (version && profiled ? getProfile(datasetId, version) : Promise.resolve(null)), [datasetId, version, profiled]);
   const profile = useApiData(loadProfile);
   const targetChanged = () => { profile.reload(); stats.reload(); quality.reload(); summary.reload(); };
   const parent = selectedVersion?.parent_version;

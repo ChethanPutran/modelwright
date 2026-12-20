@@ -186,7 +186,7 @@ export default function DataPipelineEditor() {
   const save = () => act(() => api.saveDataPipeline(pipeline), (saved) => { setPipeline(saved); setDirty(false); setNotice({ severity: 'success', text: 'Saved.' }); });
   const build = () => act(() => api.buildDataset(id), (job) => setNotice({ severity: 'success', text: `Build started (job ${job.job_id}). Follow it in Active Jobs.` }));
 
-  const optionsFor = (field) => (!field.options && field.key === 'dataset_id' ? datasets.map((d) => ({ value: d.id, label: d.name })) : null);
+  const optionsFor = (field) => (!field.options && field.key === 'dataset_id' ? datasets.map((d) => ({ value: d.id, label: [d.name, d.kind_short_label || d.kind, d.version].filter(Boolean).join(' · ') })) : null);
   const diagnostics = (preview?.diagnostics || []).filter((d) => !d.node_id || d.node_id === node?.id);
   const previewNode = preview && nodes.find((n) => n.id === preview.node_id);
 
@@ -197,7 +197,7 @@ export default function DataPipelineEditor() {
         {pipeline && frameworks.length > 0 && (
           <Select size="small" value={framework} onChange={(e) => changeFramework(e.target.value)} disabled={busy}
             inputProps={{ 'aria-label': 'Framework' }} renderValue={(v) => `Framework: ${frameworks.find((f) => f.value === v)?.label || v}`}
-            sx={{ fontSize: 12, height: 30 }}>
+            sx={{ fontSize: 12, height: 30, maxWidth: 150, minWidth: 0 }}>
             {frameworks.map((f) => (
               <MenuItem key={f.value} value={f.value} disabled={f.disabled} sx={{ fontSize: 12 }}>
                 {f.label}{f.disabled && f.note ? ` (${f.note.toLowerCase()})` : ''}
@@ -206,9 +206,9 @@ export default function DataPipelineEditor() {
           </Select>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={view} options={VIEWS} onChange={setView} />
-        {dirty && <Can action="write" what="save a data pipeline"><Button variant="outlined" onClick={save} disabled={busy}>Save</Button></Can>}
-        <Can action="write" what="preview a data pipeline"><Button variant="outlined" onClick={runPreview} disabled={busy || !node}>{`Preview ${SAMPLE_ROWS} rows`}</Button></Can>
-        <Can action="write" what="build a dataset"><Button variant="contained" onClick={build} disabled={busy || !pipeline}>Build Dataset</Button></Can>
+        {dirty && <Can action="write" what="save a data pipeline"><Button variant="outlined" onClick={save} disabled={busy} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>Save</Button></Can>}
+        <Can action="write" what="preview a data pipeline"><Button variant="outlined" onClick={runPreview} disabled={busy || !node} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{`Preview ${SAMPLE_ROWS} rows`}</Button></Can>
+        <Can action="write" what="build a dataset"><Button variant="contained" onClick={build} disabled={busy || !pipeline} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>Build Dataset</Button></Can>
       </PageHeading>
 
       {!pipeline && !notice && <LinearProgress />}
