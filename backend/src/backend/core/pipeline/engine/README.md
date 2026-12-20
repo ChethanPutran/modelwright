@@ -59,6 +59,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `control.py`: Pause / resume / stop requests for running pipelines, steps and scrapers.
 - `dag_validator.py`: Validation of a pipeline graph: cycle detection, edge checks and topological execution order.
 - `executor.py`: Pipeline executor: runs a pipeline's nodes in dependency order with scheduling, retries, pause and stop.
+- `fingerprints.py`: Hashes that say what a run and each of its steps were made of (D22 §5).
 - `job_builder.py`: Typed jobs for pipeline steps that arrive as plain settings (ISS-0191).
 - `job_view.py`: The compact, JSON-safe view of a job used by the Jobs list and stored in the run store's ``jobs`` table.
 - `metric_series.py`: A bounded per-step series of training metrics, for the live loss charts in the Runs tab.
@@ -143,6 +144,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_retry_resource_failure.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`
 - `backend/tests/pipeline_engine/test_run_controls.py`
+- `backend/tests/pipeline_engine/test_run_fingerprints.py`
 - `backend/tests/pipeline_engine/test_run_insights_step_types.py`
 - `backend/tests/pipeline_engine/test_run_list_fields.py`
 - `backend/tests/pipeline_engine/test_run_logs.py`

@@ -91,6 +91,12 @@ async def rerun_run(
             pipeline_id=snapshot.get("pipeline_id"),
             rerun_of=execution_id,
             deterministic=body.deterministic,
+            # The re-run repeats the stored document, so it keeps what configured the original run.
+            origin={
+                "pipeline_revision": snapshot.get("pipeline_revision"),
+                "recipe": snapshot.get("recipe_binding"),
+                "sweep": snapshot.get("sweep_trial"),
+            },
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -102,6 +102,9 @@ def test_a_grid_sweep_runs_its_trials_prunes_and_completes(tmp_path: Path) -> No
         await tick()
         assert len(runs.started) == 2  # parallel_trials
         assert runs.started[0]["settings"]["batch_size"] == 8 and runs.started[0]["name"] == "lr x batch · trial 1"
+        # A trial's run records which sweep and trial it was (D22 §5).
+        trials = [p["origin"]["sweep"] for p in runs.started]
+        assert trials == [{"id": sweep["id"], "trial": 1}, {"id": sweep["id"], "trial": 2}]
         runs.set("run-1", "completed", [0.5, 0.7, 0.8])
         runs.set("run-2", "running", [0.6])
         await tick()

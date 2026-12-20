@@ -147,8 +147,10 @@ async def execute_pipeline(
     This endpoint creates and executes a pipeline in one step.
     """
     pipeline_json = request.config.pipeline_json
+    origin: dict[str, Any] = {}
     if request.pipeline_id:
         saved = await _definition_or_404(request.pipeline_id, http_request)
+        origin["pipeline_revision"] = saved.get("revision")
         pipeline_json = pipeline_json or definitions.pipeline_json(saved["name"], saved["document"])
     _require_deploy_role_for_deployments(pipeline_json, http_request)
     await _require_graphs_in_project(pipeline_json, http_request)
@@ -163,6 +165,7 @@ async def execute_pipeline(
             priority=request.priority,
             project_id=current_project(http_request),
             pipeline_id=request.pipeline_id,
+            origin=origin,
         )
         response = ExecutionStatusResponse(**result)
         name = str((request.config.pipeline_json or {}).get("name") or "")

@@ -89,6 +89,7 @@ class AutomationPlatform:
             priority=JobPriority.NORMAL,
             project_id=project_id,
             pipeline_id=pipeline_id,
+            origin={"pipeline_revision": saved.get("revision")},
         )
         logger.info("Automation (%s) started run %s of %s", run_as, result["execution_id"], pipeline_id)
         return str(result["execution_id"])

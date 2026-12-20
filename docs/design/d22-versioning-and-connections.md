@@ -2,7 +2,7 @@
 
 Purpose: define what is versioned (pipeline structure, per-step configuration, artifacts), how a recipe configures a whole pipeline, how artifacts declare what they depend on so a change can be classified as breaking, compatible or irrelevant, and how the recipe, data pipeline, run, model, evaluation, deployment and monitoring screens hang off the Pipeline Canvas.
 
-Status: draft, decisions taken 2026-12-20 (§4.2 binding default, §6.3 tokenization as a featurizer, §7.1 data pipeline as a canvas stage). Build starts with phase 1 (§9); nothing else is built. It extends [D16](d16-storage-and-experiments.md) (storage, lineage) and [D21](d21-screen-api-contracts.md) (screen contracts), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
+Status: draft, decisions taken 2026-12-20 (§4.2 binding default, §6.3 tokenization as a featurizer, §7.1 data pipeline as a canvas stage). Phase 1 (§5, the run record) is built (2026-12-20, ISS-0359); the other phases are not. It extends [D16](d16-storage-and-experiments.md) (storage, lineage) and [D21](d21-screen-api-contracts.md) (screen contracts), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
 
 ---
 

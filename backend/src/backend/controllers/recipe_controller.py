@@ -186,6 +186,8 @@ class RecipeController:
             "description": f"Recipe {record['id']} revision {record['revision']}",
             "nodes": nodes,
             "edges": edges,
+            # Recorded on the run (D22 §5). Recipes always run their newest revision today.
+            "origin": {"recipe": {"id": record["id"], "revision": record["revision"], "requested": "latest"}},
         }
 
     async def run(self, recipe_id: str, project_id: str, evaluate: bool, user_id: str | None) -> str:

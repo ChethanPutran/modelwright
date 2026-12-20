@@ -227,6 +227,7 @@ class SweepRunner:
             pipeline = await asyncio.to_thread(
                 self.recipes.pipeline, recipe, self.recipes.validate(settings), trial_pipeline_name(sweep, number)
             )
+            pipeline["origin"] = {**(pipeline.get("origin") or {}), "sweep": {"id": self.sweep_id, "trial": number}}
             execution_id = await self.launcher.start(pipeline, sweep["project_id"], sweep["created_by_id"])
         except (LookupError, ValueError, RuntimeError) as exc:  # bad settings, unknown dataset, refused run
             logger.error("Sweep %s could not start trial %d: %s", self.sweep_id, number, exc)
