@@ -149,7 +149,13 @@ class OpenAICompatClient:
         """The decoded answer; failures become AssistantUnavailableError with a message safe to show."""
         try:
             response = await self._http.post("/chat/completions", json=params)
-        except httpx.TimeoutException as exc:
+        except httpx.ConnectTimeout as exc:  # nothing answered the connection: a firewall or another Docker network
+            raise AssistantUnavailableError(
+                f"The local model server at {self.base_url} could not be reached: the connection timed out "
+                "(check ASSISTANT_BASE_URL; from Docker the backend container must share a network with the server "
+                "or be allowed to reach its host port)"
+            ) from exc
+        except httpx.TimeoutException as exc:  # connected, but the reply is slow
             raise AssistantUnavailableError(f"The local model at {self.base_url} did not answer in time") from exc
         except httpx.TransportError as exc:
             raise AssistantUnavailableError(
