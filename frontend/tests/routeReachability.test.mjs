@@ -39,8 +39,8 @@ const ENTRY_POINTS = {
   '/studio/import': ['pages/ModelStudio/index.jsx', "'/studio/import'"],
   '/federated': ['pages/Recipes/RecipeList.jsx', 'to="/federated"'],
   '/lineage': ['pages/Models/ModelCard.jsx', '`/lineage?uri='],
-  '/compute': ['components/Navigation.jsx', "navigate('/compute')"],
-  '/settings': ['components/Navigation.jsx', "navigate('/settings')"],
+  '/compute': ['components/SidebarFooter.jsx', "navigate('/compute')"],
+  '/settings': ['components/SidebarFooter.jsx', "navigate('/settings')"],
   '/access': ['pages/Overview/index.jsx', "navigate('/access')"],
   // The admin screens list each other in their "Workspace settings" pane (opened from the footer's Compute line).
   '/team': ['components/WorkspaceSettingsPane.jsx', 'WORKSPACE_SETTINGS'],

@@ -941,6 +941,10 @@ class APIService {
   getMe() {
     return this.request('/auth/me');
   }
+  /** Edit your own display name and/or email. */
+  updateMyProfile(body) {
+    return this.request('/auth/me', { method: 'PATCH', data: body });
+  }
   listApiTokens(allUsers = false) {
     return this.request('/auth/tokens', { params: { all_users: allUsers } });
   }

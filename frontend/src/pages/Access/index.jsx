@@ -8,7 +8,7 @@ import {
 } from '@mui/material';
 import { DeleteOutline, Logout } from '@mui/icons-material';
 import { apiService } from '../../services/api';
-import { setToken } from '../../services/auth.js';
+import { signOutUser } from '../../services/auth.js';
 import { NewTokenDialog, NewTokenShown, TokenTable } from './tokens';
 import { DEFAULT_PROJECT, getProjectId, setProjectId } from '../../services/project.js';
 import { useConfirm } from '../../components/ui';
@@ -275,18 +275,7 @@ export default function Access() {
     }
   };
 
-  const signOut = () => {
-    setToken('');
-    const endSession = config?.oidc?.end_session_endpoint;
-    if (me?.via === 'oidc' && endSession) {
-      const url = new URL(endSession);
-      url.searchParams.set('client_id', config.oidc.client_id);
-      url.searchParams.set('post_logout_redirect_uri', window.location.origin);
-      window.location.assign(url.toString());
-    } else {
-      window.location.assign('/');
-    }
-  };
+  const signOut = () => signOutUser(me, config);
 
   if (!me || !config) {
     return <Box sx={{ p: 3 }}>{message ? <Alert severity={message.severity}>{message.text}</Alert> : 'Loading…'}</Box>;
