@@ -54,6 +54,10 @@ class DatasetController:
             raise DatasetError(f"Unknown dataset {dataset_id!r}")
         return meta
 
+    async def meta(self, dataset_id: str, project_id: str | None = None) -> dict[str, Any]:
+        """The dataset's metadata; DatasetError unless it exists (in the project)."""
+        return await self._get(dataset_id, project_id)
+
     async def require(self, dataset_id: str, project_id: str | None = None) -> None:
         """DatasetError unless the dataset exists (in the project)."""
         await self._get(dataset_id, project_id)
@@ -90,9 +94,7 @@ class DatasetController:
         meta = await self._version(dataset_id, project_id, version)
         return await run_in_threadpool(explorer.quality_checks, meta)
 
-    async def quality_items(
-        self, dataset_id: str, project_id: str, check_id: str, version: str | None
-    ) -> Records:
+    async def quality_items(self, dataset_id: str, project_id: str, check_id: str, version: str | None) -> Records:
         meta = await self._version(dataset_id, project_id, version)
         return await run_in_threadpool(explorer.check_items, meta, check_id)
 
@@ -102,9 +104,7 @@ class DatasetController:
 
         return await run_in_threadpool(work)
 
-    async def samples(
-        self, dataset_id: str, project_id: str, version: str | None, label: str | None
-    ) -> Records:
+    async def samples(self, dataset_id: str, project_id: str, version: str | None, label: str | None) -> Records:
         meta = await self._version(dataset_id, project_id, version)
         return await run_in_threadpool(explorer.samples, meta, label)
 
@@ -115,9 +115,7 @@ class DatasetController:
     async def thumbnail(self, file: Path, longest_side: int) -> tuple[bytes, str]:
         return await run_in_threadpool(explorer.thumbnail, file, longest_side)
 
-    async def version_diff(
-        self, dataset_id: str, project_id: str, version: str, against: str | None
-    ) -> dict[str, Any]:
+    async def version_diff(self, dataset_id: str, project_id: str, version: str, against: str | None) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             versions = explorer.family(self.store, dataset_id, project_id)
             newer = explorer.pick_version(versions, dataset_id, version)

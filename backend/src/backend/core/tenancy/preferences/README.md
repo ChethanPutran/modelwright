@@ -26,7 +26,7 @@ keyed by the caller's subject so they follow the user across browsers.
 
 ### Imported by
 
-`controllers`, `main`
+`api.routes`, `controllers`, `main`
 
 ### Settings read
 

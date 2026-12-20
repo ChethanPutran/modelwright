@@ -172,7 +172,11 @@ def action_for(method: str, path: str) -> Action:
         return "read"  # a recipe estimate computes and stores nothing
     if path.startswith("/auth/"):
         return "read"  # the routes check ownership and the admin role themselves
-    if path.startswith("/notifications") or path.rstrip("/") == "/onboarding/dismiss":
+    if (
+        path.startswith("/notifications")
+        or path.startswith("/notification-settings")
+        or path.rstrip("/") == "/onboarding/dismiss"
+    ):
         return "read"  # one's own read marks and first-run choice change nothing anyone else sees
     if path.startswith("/settings"):
         return "admin"

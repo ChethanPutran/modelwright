@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.core.features.automations import get_automation_store
-from backend.core.features.collaboration import derived
+from backend.core.features.collaboration import derived, kinds
 from backend.core.features.collaboration.store import get_collaboration_store
 from backend.core.features.monitoring.store import get_monitoring_store
 from backend.core.features.rollouts.store import get_rollout_store
@@ -143,9 +143,7 @@ class WorkspaceController:
         output_bytes = await asyncio.to_thread(_local_size, [a["uri"] for a in outputs])
         dataset_bytes = sum(int(d.get("size_bytes") or 0) for d in datasets)
         models, production = await self._production_model(project_id)
-        return overview.project_overview(
-            runs, artifact_count, dataset_bytes + output_bytes, metric, models, production
-        )
+        return overview.project_overview(runs, artifact_count, dataset_bytes + output_bytes, metric, models, production)
 
     async def _production_model(self, project_id: str) -> tuple[dict[str, int] | None, dict[str, Any] | None]:
         """Model counts and the newest production version's card (with its first deployment), from the registry."""
@@ -200,8 +198,25 @@ class WorkspaceController:
         found += derived.from_alerts(alerts, project_id, reads)
         found += derived.from_rollouts(rollouts, project_id, reads)
         found += derived.from_stored(stored, reads)
+        found += await self._secret_rotations(project_id, principal, reads)
+        disabled = await get_preference_store().disabled_notification_kinds(principal.subject)
+        found = kinds.without_disabled(found, disabled)
         found.sort(key=lambda n: (n["created_at"], n["id"]), reverse=True)
         return found
+
+    @staticmethod
+    async def _secret_rotations(project_id: str, principal: Principal, reads: dict[str, bool]) -> list[dict[str, Any]]:
+        """Rotation reminders; only maintainers and above see them, as only they can list secrets."""
+        if not principal.can("deploy"):
+            return []
+        from backend.core.tenancy.secrets.store import get_secret_store
+
+        try:
+            secrets = await get_secret_store().list_secrets(project_id)
+        except SQLAlchemyError:
+            logger.exception("Secrets unavailable for rotation notifications")
+            return []
+        return derived.from_secret_rotations(secrets, project_id, reads)
 
     async def search(self, project_id: str, q: str, scope: str, limit: int) -> list[dict[str, Any]]:
         runs, definitions, graphs, datasets, members = await asyncio.gather(

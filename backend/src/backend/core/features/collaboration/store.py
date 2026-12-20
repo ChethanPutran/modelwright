@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import JSON, DateTime, Integer, String, Text, select
@@ -36,6 +36,7 @@ class CommentRow(_Base):
     target_kind: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[str] = mapped_column(String(255))
     target_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    anchor: Mapped[str | None] = mapped_column(String(255), nullable=True)  # a node uid on a model graph (0025)
     parent_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     author_id: Mapped[str] = mapped_column(String(255))
     author_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -95,6 +96,7 @@ def _comment(row: CommentRow) -> dict[str, Any]:
         "target_kind": row.target_kind,
         "target_id": row.target_id,
         "target_label": row.target_label,
+        "anchor": row.anchor,
         "parent_id": row.parent_id,
         "author_id": row.author_id,
         "author_name": row.author_name,
@@ -140,11 +142,12 @@ def _notification(row: NotificationRow) -> dict[str, Any]:
 class CollaborationStore:
     """Async store of comments, notes and notifications; the schema is migrated on first use."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, migrate: bool = True) -> None:
+        """``migrate=False`` for a store made inside a job on its own event loop (the schema is already migrated)."""
         self.url = url
         self._engine: AsyncEngine = create_async_engine(url, future=True)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
-        self._ready = False
+        self._ready = not migrate
         self._lock = asyncio.Lock()
 
     async def ready(self) -> None:
@@ -170,10 +173,14 @@ class CollaborationStore:
         text: str,
         mentions: list[dict[str, Any]],
         parent_id: str | None,
+        anchor: str | None = None,
+        comment_id: str | None = None,
     ) -> dict[str, Any]:
+        """Store a comment; ``anchor`` pins it inside its target (a node of a model graph)."""
         await self.ready()
         row = CommentRow(
-            id=uuid.uuid4().hex[:16],
+            id=comment_id or uuid.uuid4().hex[:16],
+            anchor=anchor,
             project_id=project_id,
             target_kind=str(target["kind"]),
             target_id=str(target["id"]),
@@ -188,6 +195,18 @@ class CollaborationStore:
         async with self._session() as session, session.begin():
             session.add(row)
         return _comment(row)
+
+    async def restore_comment(self, project_id: str, fields: dict[str, Any]) -> None:
+        """Insert a comment as it was (a bundle import): its id, author, times, resolved state and soft deletion."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            session.add(CommentRow(project_id=project_id, **fields))
+
+    async def comment_ids(self) -> set[str]:
+        """Every comment id in the database (ids are global; a bundle import needs to know which are taken)."""
+        await self.ready()
+        async with self._session() as session:
+            return set((await session.execute(select(CommentRow.id))).scalars())
 
     async def get_comment(self, project_id: str, comment_id: str) -> dict[str, Any]:
         await self.ready()
@@ -288,8 +307,13 @@ class CollaborationStore:
 
     # --- stored notifications --------------------------------------------------------------------------------------
 
-    async def add_notifications(self, project_id: str, user_ids: list[str], item: dict[str, Any]) -> None:
-        """One notification per user; ``item`` has kind, category, severity, title, text, actor and target."""
+    async def add_notifications(
+        self, project_id: str, user_ids: list[str], item: dict[str, Any], not_again_within: timedelta | None = None
+    ) -> None:
+        """One notification per user; ``item`` has kind, category, severity, title, text, actor and target.
+
+        With ``not_again_within`` a user who already has a notification of the same kind about the same target that
+        recent gets none (a condition that stays true must not notify on every check)."""
         if not user_ids:
             return
         await self.ready()
@@ -297,7 +321,21 @@ class CollaborationStore:
         actor = item.get("actor") or (None, None)
         target = item["target"]
         async with self._session() as session, session.begin():
-            for user_id in dict.fromkeys(user_ids):
+            wanted = list(dict.fromkeys(user_ids))
+            if not_again_within is not None:
+                seen = await session.execute(
+                    select(NotificationRow.user_id).where(
+                        NotificationRow.project_id == project_id,
+                        NotificationRow.user_id.in_(wanted),
+                        NotificationRow.kind == item["kind"],
+                        NotificationRow.target_kind == target["kind"],
+                        NotificationRow.target_id == target["id"],
+                        NotificationRow.created_at >= now - not_again_within,
+                    )
+                )
+                already = set(seen.scalars())
+                wanted = [u for u in wanted if u not in already]
+            for user_id in wanted:
                 session.add(
                     NotificationRow(
                         id=uuid.uuid4().hex[:16],
@@ -333,11 +371,13 @@ _store: CollaborationStore | None = None
 
 
 def get_collaboration_store() -> CollaborationStore:
+    """The store for the configured run-store database (rebuilt when that changes, as tests point it elsewhere)."""
     global _store
-    if _store is None:
-        from backend.core.platform.database.base import default_url
+    from backend.core.platform.database.base import default_url
 
-        _store = CollaborationStore(default_url())
+    url = default_url()
+    if _store is None or _store.url != url:
+        _store = CollaborationStore(url)
     return _store
 
 

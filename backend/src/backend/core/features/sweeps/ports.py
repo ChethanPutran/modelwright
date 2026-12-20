@@ -4,6 +4,7 @@ the recipe controller are wired in ``dependencies/training.py``; tests pass fake
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 
@@ -41,3 +42,8 @@ class RecipeSource(Protocol):
     def setting_label(self, key: str) -> str | None:
         """The training catalog's label of a setting; None for an unknown key."""
         ...
+
+
+# Called once when a sweep ends by itself: (sweep, "completed" | "failed", one line about how it went). Stopping a sweep
+# does not call it. The platform's implementation stores a notification for the person who started the sweep.
+SweepNotify = Callable[[dict[str, Any], str, str], Awaitable[None]]

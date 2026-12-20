@@ -28,7 +28,7 @@ FILES_DIR = "files"
 CHUNK_BYTES = 1 << 20
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
-ItemKind = Literal["model_graph", "dataset_version", "run_record"]
+ItemKind = Literal["model_graph", "dataset_version", "run_record", "comments"]
 
 
 class BundleImportError(ValueError):

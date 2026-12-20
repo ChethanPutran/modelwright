@@ -33,6 +33,7 @@ class Comment(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "c_7f1a2b",
         "target": _RUN,
+        "anchor": None,
         "parent_id": None,
         "author": _ASHA,
         "text": "@ravi val loss climbs after epoch 9, can you check the learning rate?",
@@ -48,6 +49,7 @@ class Comment(Contract):
     }
     id: str
     target: ObjectRef
+    anchor: str | None = Field(None, description="where in the target the comment is pinned: a model graph's node uid")
     parent_id: str | None = Field(None, description="set on a reply")
     author: ActorRef | None
     text: str = Field(description="markdown; empty on a deleted comment kept for its replies")

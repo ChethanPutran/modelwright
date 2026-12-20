@@ -40,6 +40,7 @@ CODE_DEFINED_CATALOGS = {
     "/api/v1/data-sources/providers",
     "/api/v1/model-studio/import-sources",
     "/api/v1/model-studio/tasks",
+    "/api/v1/notification-settings",
     "/api/v1/onboarding",
     "/api/v1/training/configs",
     "/api/v1/workspace/empty-states",

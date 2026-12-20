@@ -112,9 +112,11 @@ def preview_items(
     graphs: list[dict[str, Any]],
     datasets: list[dict[str, Any]],
     runs: dict[str, dict[str, Any] | None],
+    discussion: tuple[int, int] = (0, 0),
 ) -> list[dict[str, Any]]:
     """The BundleImportItem list. ``graphs`` are the project's graph summaries with ``revision_hashes``; ``datasets``
-    its dataset metadata (newest first, with ``version``); ``runs`` the stored run (any project) per bundled run id."""
+    its dataset metadata (newest first, with ``version``); ``runs`` the stored run (any project) per bundled run id;
+    ``discussion`` the (notes, comments) the project already has."""
     items = []
     for item in manifest.items:
         record = records[item.key]
@@ -122,6 +124,12 @@ def preview_items(
             status, existing = _graph_status(record, graphs)
         elif item.kind == "dataset_version":
             status, existing = _dataset_status(item, record, datasets)
+        elif item.kind == "comments":
+            status, existing = (
+                ("exists_other_version", f"{discussion[0]} note(s), {discussion[1]} comment(s)")
+                if any(discussion)
+                else ("new", None)
+            )
         else:
             status, existing = _run_status(record, runs.get(item.key.split(":", 1)[1]), project_id)
         label = item.label + (" (metadata only)" if item.kind == "dataset_version" and not item.data_files() else "")

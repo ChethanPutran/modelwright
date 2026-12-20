@@ -14,6 +14,7 @@ import { runAction } from '../../utils/plannedAction';
 import { formatLastSeen, formatShortDate } from '../../utils/format';
 import { createSecret, deleteSecret, loadSecrets, rotateSecret, updateSecret } from './api';
 import AddSecretForm from './AddSecretForm';
+import { policyText } from './rotation';
 import { EditSecretDialog, RotateSecretDialog } from './SecretDialogs';
 import Can from '../../components/ui/Can.jsx';
 
@@ -96,6 +97,7 @@ export default function Secrets() {
                   <TableCell>{s.created_by?.name}</TableCell>
                   <TableCell sx={{ color: DUE[s.rotation_state] || 'text.secondary' }}>
                     {`${formatShortDate(s.rotated_at)}${DUE[s.rotation_state] ? ` · ${s.rotation_state === 'overdue' ? 'overdue' : 'rotate soon'}` : ''}`}
+                    {s.rotation_policy_days ? <Box component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{policyText(s.rotation_policy_days)}</Box> : null}
                   </TableCell>
                   <TableCell>
                     <Link component="button" underline="none" color="primary.dark" sx={{ fontSize: 12, verticalAlign: 'baseline' }} onClick={() => setEditing(s)}>Edit</Link>

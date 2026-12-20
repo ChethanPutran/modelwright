@@ -56,6 +56,23 @@ REFERENCE_TTL = timedelta(minutes=10)
 
 Hook = Callable[[datetime], Awaitable[None]]
 Fetch = Callable[[dict[str, Any], str], dict[str, Any]]  # (container, API key) -> its /metrics document
+# Called when a deployment turns unhealthy: (deployment step, model name or None, what is wrong).
+UnhealthyHook = Callable[[dict[str, Any], str | None, str], Awaitable[None]]
+SCRAPE_FAILURES_UNHEALTHY = 3  # consecutive failed scrapes of a running replica that make it "not responding"
+
+
+def unhealthy_reason(step: dict[str, Any], containers: list[dict[str, Any]], not_responding: list[str]) -> str | None:
+    """Why a Docker deployment's replicas are not all well, or None. ``containers`` are the deployment's (candidates
+    of a rollout are not replicas); ``not_responding`` names running replicas that stopped answering scrapes."""
+    desired = int((step.get("settings") or {}).get("replicas") or 1)
+    running = [c for c in containers if c.get("role") != CANDIDATE_ROLE and c.get("status") == "running"]
+    if not running:
+        return f"No replica is running (0 of {desired})"
+    if len(running) < desired:
+        return f"Only {len(running)} of {desired} replicas are running"
+    if not_responding:
+        return f"{', '.join(sorted(not_responding))} did not answer metrics scrapes"
+    return None
 
 
 def minute_of(moment: datetime) -> datetime:
@@ -74,7 +91,11 @@ class MetricsCollector:
         fetch: Fetch = fetch_metrics,
         interval_seconds: float = INTERVAL_SECONDS,
         after_tick: list[Hook] | None = None,
+        on_unhealthy: UnhealthyHook | None = None,
     ) -> None:
+        self.on_unhealthy = on_unhealthy
+        self._unhealthy: set[str] = set()
+        self._scrape_failures: dict[str, int] = {}
         self.deployments = deployments
         self.reports = reports
         self.store = store
@@ -123,6 +144,8 @@ class MetricsCollector:
                 continue
             restarted = await self._collect_deployment(step, mine, now, live)
             await self._watch(step, now, restarted)
+            if not is_kubernetes(step):
+                await self._check_health(step, mine)
         self.tracker.keep_only(live)
         for hook in self.after_tick:
             try:
@@ -162,7 +185,9 @@ class MetricsCollector:
                 snapshot = await asyncio.to_thread(self.fetch, container, key)
             except ScrapeError as exc:
                 logger.debug("No metrics from %s: %s", name, exc)
+                self._scrape_failures[name] = self._scrape_failures.get(name, 0) + 1
                 continue
+            self._scrape_failures.pop(name, None)
             replica = container.get("role") != CANDIDATE_ROLE
             if replica and isinstance(snapshot.get("input_sample"), list):
                 window.set_sample(name, snapshot["input_sample"])
@@ -190,6 +215,27 @@ class MetricsCollector:
             )
         return restarted
 
+    async def _check_health(self, step: dict[str, Any], containers: list[dict[str, Any]]) -> None:
+        """Tell the deployment's people once when it turns unhealthy (and again only after it recovered)."""
+        deployment_id = str(step["job_id"])
+        silent = [
+            str(c["container"])
+            for c in containers
+            if self._scrape_failures.get(str(c["container"]), 0) >= SCRAPE_FAILURES_UNHEALTHY
+            and c.get("status") == "running"
+            and c.get("role") != CANDIDATE_ROLE
+        ]
+        reason = unhealthy_reason(step, containers, silent)
+        if reason is None:
+            self._unhealthy.discard(deployment_id)
+            return
+        if deployment_id in self._unhealthy or self.on_unhealthy is None:
+            return
+        self._unhealthy.add(deployment_id)
+        name, _ = await self.deployments.served_version(str(step["project_id"]), step)
+        logger.warning("Deployment %s is unhealthy: %s", deployment_id, reason)
+        await self.on_unhealthy(step, name, reason)
+
     async def _watch(self, step: dict[str, Any], now: datetime, restarted: list[str]) -> None:
         """Drift (every few minutes) and alert rules of one deployment."""
         deployment_id, project_id = str(step["job_id"]), str(step["project_id"])
@@ -201,7 +247,9 @@ class MetricsCollector:
             inputs_ref = await self.input_reference(model_uri, now)
             window = self._inputs.get(deployment_id)
             if inputs_ref is not None and window is not None:
-                measured = bool(await drift.measure_inputs(self.store, deployment_id, inputs_ref, window, now)) or measured
+                measured = (
+                    bool(await drift.measure_inputs(self.store, deployment_id, inputs_ref, window, now)) or measured
+                )
             if measured:
                 self._drift_measured[deployment_id] = now
         await alerts.evaluate(self.store, project_id, deployment_id, now, restarted)

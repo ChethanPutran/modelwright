@@ -20,8 +20,10 @@ from backend.api.schemas.bundles import (
     BundleImportPreview,
 )
 from backend.api.schemas.common import JobAccepted
+from backend.controllers.workspace_controller import WorkspaceController
 from backend.core.features.bundles import imports
 from backend.core.features.bundles.archive import BundleImportError
+from backend.core.features.bundles.discussion import export_payload
 from backend.core.features.bundles.import_store import BundleImportNotFoundError, ImportStore
 from backend.core.features.bundles.service import (
     BundleError,
@@ -32,6 +34,7 @@ from backend.core.features.bundles.service import (
     exports,
     preview,
 )
+from backend.core.features.collaboration.store import get_collaboration_store
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
@@ -54,7 +57,8 @@ async def _sources(project_id: str) -> list[BundleSource]:
     runs: list[dict[str, Any]] = await get_orchestrator().list_executions_with_history(
         limit=MAX_RUN_RECORDS, project_id=project_id
     )
-    return collect(project_id, runs)
+    discussion = await export_payload(get_collaboration_store(), project_id)
+    return collect(project_id, runs, discussion)
 
 
 def _not_found(exc: BundleError) -> HTTPException:
@@ -131,7 +135,9 @@ async def start_import(
 ) -> BundleImportPreview:
     """Upload a bundle: its signature and hashes are checked and each item is compared with the project."""
     try:
-        preview = await imports.create_import(store, run_store, file, project_id, _author(principal)["id"])
+        collab = get_collaboration_store()
+        existing = (len(await collab.notes_of_project(project_id)), len(await collab.list_comments(project_id)))
+        preview = await imports.create_import(store, run_store, file, project_id, _author(principal)["id"], existing)
     except BundleImportError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return BundleImportPreview.model_validate(preview)
@@ -162,7 +168,8 @@ async def apply_import(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=f"Bundle import {import_id} is already applying"
         )
-    imports.jobs.start(record, dict(body.resolutions), rename_to, _author(principal), job_id)
+    members = {str(m["user_id"]): str(m["name"]) for m in await WorkspaceController.members(project_id)}
+    imports.jobs.start(record, dict(body.resolutions), rename_to, _author(principal), job_id, members)
     annotate(
         request,
         resource_label=f"from {record['source_project_name']}",

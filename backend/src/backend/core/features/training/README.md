@@ -62,6 +62,7 @@ None.
 - `backend/tests/api/test_create_forms.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
+- `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/sweeps/test_sweeps.py`
 
 <!-- module-facts:end -->

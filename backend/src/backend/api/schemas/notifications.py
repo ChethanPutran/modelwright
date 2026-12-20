@@ -70,6 +70,11 @@ class Notification(Contract):
         "mention",
         "automation_finished",
         "automation_failed",
+        "deployment_unhealthy",
+        "sweep_failed",
+        "import_finished",
+        "import_failed",
+        "secret_rotation_due",
     ]
     category: Literal["mention", "alert", "info"] = Field(description="drives the filter chips")
     severity: Literal["success", "warning", "error", "info"]
@@ -109,6 +114,32 @@ class ObjectRef(Contract):
         "automation",
         "comment",
         "project",
+        "secret",
     ]
     id: str
     label: str
+
+
+class NotificationKindSetting(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "kind": "deployment_unhealthy",
+        "group": "Deployments",
+        "label": "Deployment unhealthy",
+        "description": "A deployment loses replicas or stops responding",
+        "enabled": True,
+    }
+    kind: str
+    group: str = Field(description="heading on the settings screen")
+    label: str
+    description: str
+    enabled: bool
+
+
+class NotificationSettings(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"kinds": [NotificationKindSetting.EXAMPLE]}
+    kinds: list[NotificationKindSetting] = Field(description="every kind the platform sends, in display order")
+
+
+class NotificationSettingsUpdate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"kinds": {"run_finished": False, "deployment_unhealthy": True}}
+    kinds: dict[str, bool] = Field(description="kind -> receive it; kinds not listed keep their setting")

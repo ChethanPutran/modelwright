@@ -66,7 +66,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 def test_preview_lists_the_projects_items_with_dataset_options(client: TestClient) -> None:
     preview = client.get("/api/v1/bundles/export-preview").json()
     groups = {g["kind"]: g for g in preview["groups"]}
-    assert set(groups) == {"model_graph", "dataset_version", "run_record"}
+    assert set(groups) == {"model_graph", "dataset_version", "run_record", "comments"}
     assert [i["id"] for i in groups["model_graph"]["items"]] == ["mg_0123456789ab"]  # not the other project's
     dataset = groups["dataset_version"]["items"][0]
     assert dataset["label"] == "reviews.csv@v1" and dataset["option"] == "metadata_only"

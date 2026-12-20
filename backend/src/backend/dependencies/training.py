@@ -6,6 +6,8 @@ The sweep service is one per process (it owns the runner tasks); it is rebuilt w
 
 from __future__ import annotations
 
+from typing import Any
+
 from backend.controllers.recipe_controller import get_recipe_controller
 from backend.controllers.sweep_adapters import OrchestratorTrialLauncher, RecipeControllerSource
 from backend.core.features.checkpoints.service import CheckpointService
@@ -16,6 +18,19 @@ from backend.core.pipeline.step_resources import StepResourceStore, get_step_res
 _sweeps: SweepService | None = None
 
 
+async def notify_sweep_ended(sweep: dict[str, Any], outcome: str, text: str) -> None:
+    """A sweep ended by itself: tell the person who started it (ISS-0293)."""
+    from backend.core.features.collaboration import events
+    from backend.core.features.collaboration.store import get_collaboration_store
+
+    await events.deliver(
+        get_collaboration_store(),
+        sweep["project_id"],
+        [sweep["created_by_id"]],
+        events.sweep_ended(sweep, outcome == "failed", text),
+    )
+
+
 def get_sweep_service() -> SweepService:
     """The process's sweep service over the orchestrator and the recipe store."""
     global _sweeps
@@ -24,7 +39,10 @@ def get_sweep_service() -> SweepService:
     store = get_sweep_store()
     if _sweeps is None or _sweeps.store is not store:
         _sweeps = SweepService(
-            store, OrchestratorTrialLauncher(get_orchestrator()), RecipeControllerSource(get_recipe_controller())
+            store,
+            OrchestratorTrialLauncher(get_orchestrator()),
+            RecipeControllerSource(get_recipe_controller()),
+            notify=notify_sweep_ended,
         )
     return _sweeps
 

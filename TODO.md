@@ -41,8 +41,8 @@ Rules:
   Parquet preview and columns; automation reference checks; user delete and Team disable; Rotate in the secret dialog;
   settings backup and reset with the runtime overrides; Hub models without `model_type` (ISS-0148, ISS-0243 to ISS-0247,
   ISS-0271, ISS-0273 to ISS-0275).
-- [ ] A rotation-policy field on the secret add and edit forms (ISS-0320).
-- [ ] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
+- [x] A rotation-policy field on the secret add and edit forms (ISS-0320).
+- [x] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
 
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The

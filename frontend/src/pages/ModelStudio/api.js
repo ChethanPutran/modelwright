@@ -42,6 +42,10 @@ export const listComments = (graphId, status = 'open') => req(`${graph(graphId)}
 export const addComment = (graphId, data) => req(`${graph(graphId)}/comments`, { method: 'POST', data });
 export const replyComment = (graphId, commentId, text) =>
   req(`${graph(graphId)}/comments/${encodeURIComponent(commentId)}/replies`, { method: 'POST', data: { text } });
+// A graph thread and its replies are comments of the project's comment store: edit and delete use those routes.
+export const editComment = (commentId, text) =>
+  req(`/comments/${encodeURIComponent(commentId)}`, { method: 'PATCH', data: { text } });
+export const deleteComment = (commentId) => req(`/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' });
 export const resolveComment = (graphId, commentId, resolved) =>
   req(`${graph(graphId)}/comments/${encodeURIComponent(commentId)}`, { method: 'PATCH', data: { resolved } });
 

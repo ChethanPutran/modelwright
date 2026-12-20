@@ -23,7 +23,7 @@ from typing import Any
 
 from backend.core.features.sweeps import pruner, space
 from backend.core.features.sweeps.models import LIVE_TRIAL, Parameter, Strategy, SweepStatus, TrialStatus
-from backend.core.features.sweeps.ports import RecipeSource, TrialLauncher
+from backend.core.features.sweeps.ports import RecipeSource, SweepNotify, TrialLauncher
 from backend.core.features.sweeps.store import SweepStore
 from backend.core.pipeline.engine.run_insights import run_status, training_step
 
@@ -49,7 +49,9 @@ class SweepRunner:
         recipes: RecipeSource,
         lock: asyncio.Lock,
         poll_seconds: float = POLL_SECONDS,
+        notify: SweepNotify | None = None,
     ) -> None:
+        self.notify = notify
         self.sweep_id = sweep_id
         self.store = store
         self.launcher = launcher
@@ -67,6 +69,7 @@ class SweepRunner:
         except Exception:
             logger.exception("Sweep %s failed", self.sweep_id)
             await self.store.set_status(self.sweep_id, SweepStatus.FAILED, ended=True)
+            await self._announce("failed", "the sweep stopped on an unexpected error; see the server log")
 
     async def tick(self) -> bool:
         """One round; False once the sweep has ended."""
@@ -141,6 +144,10 @@ class SweepRunner:
             final = SweepStatus.COMPLETED if completed else SweepStatus.FAILED
             await self.store.set_status(self.sweep_id, final, ended=True)
             logger.info("Sweep %s %s after %d trials", self.sweep_id, final, len(trials))
+            if final == SweepStatus.COMPLETED:
+                await self._announce("completed", f"{completed} of {len(trials)} trials completed")
+            else:
+                await self._announce("failed", f"none of {len(trials)} trials completed")
             return True
         return False
 
@@ -203,6 +210,12 @@ class SweepRunner:
                 )
         await self.store.set_status(self.sweep_id, SweepStatus.FAILED, ended=True)
         logger.error("Sweep %s failed: %s", self.sweep_id, reason)
+        await self._announce("failed", reason)
+
+    async def _announce(self, outcome: str, text: str) -> None:
+        """Tell whoever started the sweep how it ended (a failed notification is logged by the notifier)."""
+        if self.notify is not None:
+            await self.notify(await self.store.get(self.sweep_id, None), outcome, text)
 
     async def _start(
         self, sweep: dict[str, Any], recipe: dict[str, Any], number: int, params: dict[str, Any]

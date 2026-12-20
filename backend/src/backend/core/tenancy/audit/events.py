@@ -142,6 +142,10 @@ RULES: tuple[AuditRule, ...] = (
     _rule("PATCH", f"/comments/{_ID}", "comment_edited", "comment"),
     _rule("DELETE", f"/comments/{_ID}", "comment_deleted", "comment"),
     _rule("PUT", "/notes/[^/]+/(?P<id>.+)", "note_saved", "note"),
+    _rule("PUT", "/notification-settings", "settings_changed", "setting"),
+    _rule("POST", f"/model-graphs/{_ID}/comments", "comment_added", "comment"),
+    _rule("POST", f"/model-graphs/{_ID}/comments/[^/]+/replies", "comment_added", "comment"),
+    _rule("PATCH", f"/model-graphs/{_ID}/comments/[^/]+", "comment_resolved", "comment"),
     _rule("PATCH", f"/projects/{_ID}", "project_updated", "project"),
     _rule("POST", "/bundles/exports", "bundle_exported", "bundle"),
     _rule("POST", f"/bundles/imports/{_ID}/apply", "bundle_imported", "bundle"),
@@ -149,9 +153,7 @@ RULES: tuple[AuditRule, ...] = (
     _rule("PATCH", "/settings/runtime", "settings_changed", "setting"),
     _rule("DELETE", f"/compute/machines/registrations/{_ID}", "machine_revoked", "machine"),
     _rule("POST", "/assistant/conversations", "assistant_conversation_started", "assistant"),
-    _rule(
-        "PATCH", f"/assistant/conversations/[^/]+/proposals/{_ID}", "assistant_proposal_decided", "assistant"
-    ),
+    _rule("PATCH", f"/assistant/conversations/[^/]+/proposals/{_ID}", "assistant_proposal_decided", "assistant"),
 )
 
 

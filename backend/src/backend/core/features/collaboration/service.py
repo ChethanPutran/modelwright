@@ -50,6 +50,7 @@ def view(comment: dict[str, Any], replies: int, principal: Principal) -> dict[st
             "id": comment["target_id"],
             "label": comment["target_label"] or comment["target_id"],
         },
+        "anchor": comment["anchor"],
         "parent_id": comment["parent_id"],
         "author": actor_ref(comment["author_id"], comment["author_name"]),
         "text": comment["text"],
@@ -97,6 +98,7 @@ async def create(
     target: dict[str, str | None],
     text: str,
     parent_id: str | None,
+    anchor: str | None = None,
 ) -> dict[str, Any]:
     """Add a comment or a reply; mentioned members (and the parent's author on a reply) are notified."""
     text = text.strip()
@@ -110,9 +112,10 @@ async def create(
         if parent["parent_id"] or parent["deleted"]:
             raise CommentInvalidError("Reply to a live top-level comment")
         target = {"kind": parent["target_kind"], "id": parent["target_id"], "label": parent["target_label"]}
+        anchor = parent["anchor"]
     mentioned = [user_ref(m) for m in mentions.resolve(text, members)]
     author = author_of(principal)
-    created = await store.add_comment(project_id, target, author, text, mentioned, parent_id)
+    created = await store.add_comment(project_id, target, author, text, mentioned, parent_id, anchor)
     me = {principal.user_id, principal.subject}
     summary = text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS] + "..."
     where = {"kind": target["kind"], "id": target["id"], "label": target["label"] or target["id"]}
