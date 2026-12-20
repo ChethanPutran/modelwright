@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.schemas.projects import ProjectCandidate, ProjectDetail, ProjectOverview
 from backend.controllers.workspace_controller import WorkspaceController
@@ -51,8 +52,17 @@ async def _require_project_role(principal: Principal, project_id: str, needed: R
 
 @router.get("")
 async def list_projects(principal: Principal = Depends(auth.current_principal)) -> list[dict[str, Any]]:
-    """The projects the caller can open, each with the role they have there."""
-    return await get_identity_store().projects_for(principal)
+    """The projects the caller can open, each with the role they have there and its run and artifact counts."""
+    from backend.api.routes.workspace import get_workspace_controller
+
+    projects = await get_identity_store().projects_for(principal)
+    controller = get_workspace_controller()
+    for project in projects:
+        try:
+            project["stats"] = await controller.project_stats(project["id"])
+        except (SQLAlchemyError, OSError) as exc:  # a project whose history cannot be read still lists, without counts
+            logger.warning("Run statistics of project %s unavailable: %s", project["id"], exc)
+    return projects
 
 
 @router.get("/templates", response_model=list[ProjectTemplate])

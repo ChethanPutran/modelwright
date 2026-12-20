@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 # Runs read for the overview, activity, notifications and search (newest first).
 RUN_SCAN = 500
+PROJECT_STATS_RUN_SCAN = 500  # runs counted for a project's row on the Projects screen
 AUTOMATION_RUN_SCAN = 100  # automation runs read for notifications
 DEPLOYMENT_SCAN = 100  # deployment alerts and finished rollouts read for notifications
 # Run outputs whose size is added up for the overview's storage tile.
@@ -91,6 +92,26 @@ class WorkspaceController:
             for u in await store.list_users()
             if not u["disabled"]
         ]
+
+    async def project_stats(self, project_id: str) -> dict[str, Any]:
+        """What the Projects screen lists beside a project: its newest run, run and artifact counts and when it last
+        changed (null values when nothing ran)."""
+        runs, artifacts = await asyncio.gather(self.runs(project_id, PROJECT_STATS_RUN_SCAN), self._count("count_artifacts", project_id))
+        newest = runs[0] if runs else None
+        last_run = None
+        if newest:
+            steps = newest.get("steps") or []
+            failed = next((st for st in steps if st.get("status") == "failed"), None)
+            running = next((st for st in steps if st.get("status") == "running"), None)
+            progress = newest.get("progress")
+            last_run = {
+                "status": str(newest.get("status") or ""),
+                "current_step": (running or {}).get("name"),
+                "failed_step": (failed or {}).get("name"),
+                "progress": float(progress) if isinstance(progress, int | float) else None,
+            }
+        modified = newest and (newest.get("ended_at") or newest.get("started_at"))
+        return {"last_run": last_run, "runs": len(runs), "artifacts": artifacts, "modified_at": modified}
 
     async def _count(self, name: str, project_id: str) -> int:
         store = self._orchestrator().run_store
