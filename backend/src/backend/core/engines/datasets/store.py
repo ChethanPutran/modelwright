@@ -304,6 +304,19 @@ class DatasetStore:
             meta["version"] = f"v{count[key]}"
         return sorted(out, key=lambda m: m.get("created_at", 0), reverse=True)
 
+    def set_target(self, dataset_id: str, target: dict[str, str] | None) -> dict[str, Any]:
+        """Keep (or, with None, clear) the column a model should predict in the dataset's metadata."""
+        meta_file = self._dir(dataset_id) / META_FILE
+        meta: dict[str, Any] = json.loads(meta_file.read_text(encoding="utf-8"))
+        if target is None:
+            meta.pop("target", None)
+        else:
+            meta["target"] = target
+        tmp = meta_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        tmp.replace(meta_file)  # a reader never sees a half-written file
+        return meta
+
     def find_by_path(self, path: str) -> dict[str, Any] | None:
         """The dataset (with its ``version``) whose folder holds ``path``, or None for a path outside the store."""
         try:

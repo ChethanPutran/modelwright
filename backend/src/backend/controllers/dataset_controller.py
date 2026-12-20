@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from starlette.concurrency import run_in_threadpool
 
 from backend.core.engines.datasets import explorer
+from backend.core.engines.datasets import profile as profiler
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
 from backend.core.pipeline.engine.artifact_files import describe
 from backend.core.platform.config import settings
@@ -89,6 +90,38 @@ class DatasetController:
     async def statistics(self, dataset_id: str, project_id: str, version: str | None) -> dict[str, Any]:
         meta = await self._version(dataset_id, project_id, version)
         return await run_in_threadpool(explorer.dataset_statistics, meta)
+
+    async def profile(self, dataset_id: str, project_id: str, version: str | None) -> dict[str, Any]:
+        """The profile of a table, time series or text version; ProfileError when its data cannot be read."""
+        meta = await self._version(dataset_id, project_id, version)
+        result = await run_in_threadpool(profiler.profile, meta)
+        if result is None:
+            raise DatasetError(f"A {meta['kind']} dataset has no profile; images have statistics and quality checks")
+        return {**result, "target_setting": meta.get("target")}
+
+    async def set_target(
+        self, dataset_id: str, project_id: str, version: str | None, column: str | None, task: str
+    ) -> dict[str, Any] | None:
+        """Set (or with ``column=None`` clear) the column to predict on a table or time series version. DatasetError
+        for another kind of dataset, ProfileError for an unknown column or a non-numeric regression target."""
+        meta = await self._version(dataset_id, project_id, version)
+        if column is None:
+            await run_in_threadpool(self.store.set_target, meta["id"], None)
+            return None
+        if meta.get("kind") not in ("table", "time_series"):
+            raise DatasetError("A target column can only be set on a table or time series dataset")
+
+        def check_and_save() -> dict[str, str]:
+            kinds = profiler.columns_of(meta)
+            if column not in kinds:
+                raise profiler.ProfileError(f"The dataset has no column {column!r}")
+            if task == "regression" and kinds[column] not in ("numeric", "boolean"):
+                raise profiler.ProfileError(f"{column!r} is not numeric, so it cannot be a regression target")
+            setting = {"column": column, "task": task}
+            self.store.set_target(meta["id"], setting)
+            return setting
+
+        return await run_in_threadpool(check_and_save)
 
     async def quality(self, dataset_id: str, project_id: str, version: str | None) -> Records:
         meta = await self._version(dataset_id, project_id, version)

@@ -13,9 +13,10 @@ import useApiData from '../../hooks/useApiData';
 import { apiService } from '../../services/api';
 import { setBuilderPrefill } from '../../utils/builderPrefill';
 import { formatBytes } from '../../utils/format';
-import { getDataset, getDetails, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
+import { getDataset, getDetails, getProfile, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
 import { builderTarget } from './builderTarget';
 import DatasetStatistics from './DatasetStatistics';
+import ProfilePanels from './ProfilePanels';
 import VersionsTab from './Explorer/VersionsTab';
 import Can from '../../components/ui/Can.jsx';
 
@@ -59,6 +60,8 @@ export default function Datasets() {
   const selectedVersion = versionList.find((v) => v.version === version);
   const stats = useApiData(() => id && version && getStatistics(id, version), `stats|${id}|${version}`);
   const quality = useApiData(() => id && version && getQuality(id, version), `quality|${id}|${version}`);
+  const profile = useApiData(() => id && version && getProfile(id, version), `profile|${id}|${version}`);
+  const targetChanged = () => { profile.reload(); stats.reload(); quality.reload(); summary.reload(); };
   const parent = selectedVersion?.parent_version;
   const diff = useApiData(() => id && version && parent && view === 'versions' && getVersionDiff(id, version, parent), `diff|${id}|${version}|${view}`);
   const details = useApiData(() => id && view === 'preview' && getDetails(id), `details|${id}|${view}`);
@@ -205,8 +208,11 @@ export default function Datasets() {
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
       {list.error && <Alert severity="error">{`Could not list datasets: ${list.error}`}</Alert>}
       {dataset && view === 'statistics' && (
-        <DatasetStatistics stats={stats.data} quality={quality.data} summary={s}
-                           onOpenCheck={() => navigate(`/datasets/${encodeURIComponent(id)}?tab=quality`)} />
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <DatasetStatistics stats={stats.data} quality={quality.data} summary={s}
+                             onOpenCheck={() => navigate(`/datasets/${encodeURIComponent(id)}?tab=quality`)} />
+          <ProfilePanels profile={profile.data} loading={profile.loading} error={profile.error} datasetId={id} version={version} onTargetChange={targetChanged} />
+        </Box>
       )}
       {dataset && view === 'preview' && (details.error ? <Alert severity="warning">{details.error}</Alert> : details.data && <FileDetails details={details.data} />)}
       {dataset && view === 'versions' && (
