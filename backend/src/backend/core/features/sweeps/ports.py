@@ -31,6 +31,11 @@ class RecipeSource(Protocol):
         """The stored recipe; raises ``RecipeNotFoundError``."""
         ...
 
+    def recipe_at(self, recipe_id: str, project_id: str, revision: int) -> dict[str, Any]:
+        """The recipe as it was at ``revision``; raises ``RecipeNotFoundError`` or ``RecipeError`` (a revision saved
+        before revisions were kept in full cannot be read)."""
+        ...
+
     def validate(self, settings: dict[str, Any]) -> dict[str, Any]:
         """Settings checked against the training stage; raises ``RecipeError``."""
         ...

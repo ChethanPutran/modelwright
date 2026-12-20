@@ -184,19 +184,17 @@ class SweepRunner:
             running += 1
 
     async def _recipe(self, sweep: dict[str, Any]) -> dict[str, Any] | None:
-        """The sweep's recipe at the revision it was created on. Recipes keep only their newest settings, so when the
-        recipe was deleted or saved again, the trials would no longer be comparable: the sweep fails."""
+        """The sweep's recipe at the revision it was created on. Recipes keep every revision in full (D22 §4.5), so a
+        recipe saved again after the sweep started does not change its trials; one deleted, or a revision saved before
+        revisions were kept in full, fails the sweep."""
         try:
-            recipe = await asyncio.to_thread(self.recipes.recipe, sweep["recipe_id"], sweep["project_id"])
+            return await asyncio.to_thread(
+                self.recipes.recipe_at, sweep["recipe_id"], sweep["project_id"], int(sweep["recipe_revision"])
+            )
         except LookupError:
             reason = "its recipe was deleted"
-        else:
-            if int(recipe.get("revision") or 0) == int(sweep["recipe_revision"]):
-                return recipe
-            reason = (
-                f"its recipe was saved as revision {recipe.get('revision')}; the sweep is over revision "
-                f"{sweep['recipe_revision']}"
-            )
+        except ValueError as exc:
+            reason = f"revision {sweep['recipe_revision']} of its recipe can no longer be read ({exc})"
         await self._fail(await self.store.trials(self.sweep_id), reason)
         return None
 

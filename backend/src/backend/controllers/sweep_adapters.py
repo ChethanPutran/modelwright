@@ -56,12 +56,19 @@ class RecipeControllerSource:
     def recipe(self, recipe_id: str, project_id: str) -> dict[str, Any]:
         return self.controller.store.get(recipe_id, project_id)
 
+    def recipe_at(self, recipe_id: str, project_id: str, revision: int) -> dict[str, Any]:
+        return self.controller.store.get_revision(recipe_id, project_id, revision)
+
     def validate(self, settings: dict[str, Any]) -> dict[str, Any]:
         return recipes.validate_settings(settings)
 
     def pipeline(self, recipe: dict[str, Any], settings: dict[str, Any], name: str) -> dict[str, Any]:
         pipeline = self.controller.pipeline_json({**recipe, "settings": settings}, evaluate=False)
-        return {**pipeline, "name": name}
+        # A sweep's trials are unattended runs: the recipe revision is pinned, not "latest" (D22 §4.2).
+        origin = {**(pipeline.get("origin") or {})}
+        if isinstance(origin.get("recipe"), dict):
+            origin["recipe"] = {**origin["recipe"], "requested": "pinned"}
+        return {**pipeline, "name": name, "origin": origin}
 
     def setting_label(self, key: str) -> str | None:
         field = next((f for f in recipes.training_fields() if f["key"] == key), None)
