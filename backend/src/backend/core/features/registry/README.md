@@ -27,7 +27,7 @@ Model registry: registered models, versions, stages and model cards (d21 Models)
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.checkpoints`, `features.deployment`, `features.evaluation`, `features.inference`, `features.monitoring`, `features.rollouts`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.bundles`, `features.checkpoints`, `features.deployment`, `features.evaluation`, `features.inference`, `features.monitoring`, `features.rollouts`, `dependencies`, `main`, `seed`
 
 ### Settings read
 

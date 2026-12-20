@@ -15,6 +15,7 @@ Project bundles (d21 "Bundle"): export a project's graphs, datasets and run reco
 - `__init__.py`: Project bundles (d21 "Bundle"): export a project's graphs, datasets and run records as a signed archive.
 - `archive.py`: Reading an uploaded ``.mwbundle`` safely: structure, signature and file hashes, records, and unpacking files.
 - `compare.py`: How each item of an uploaded bundle relates to what the target project already has (the import preview).
+- `discussion.py`: Notes and comments in a bundle (ISS-0290): one item, ``comments:project``, holding every note and comment of the project, and the import that replays it.
 - `import_store.py`: Uploaded bundle imports (D22 §3.6, table ``bundle_imports``, migration 0018).
 - `importer.py`: Applying a previewed bundle import: each item with its resolution (``keep``, ``replace`` or ``rename``).
 - `imports.py`: Bundle import (d21 "Bundle", ISS-0085): upload and preview, then apply as a job.
@@ -22,11 +23,11 @@ Project bundles (d21 "Bundle"): export a project's graphs, datasets and run reco
 
 ### Used by other packages (its public interface)
 
-`archive.BundleImportError`, `import_store.BundleImportNotFoundError`, `import_store.ImportStore`, `import_store.get_import_store`, `import_store.reset_import_store`, `imports`, `service.BundleError`, `service.BundleNotReadyError`, `service.BundleSource`, `service.choose`, `service.collect`, `service.exports`, `service.preview`
+`archive.BundleImportError`, `discussion.export_payload`, `import_store.BundleImportNotFoundError`, `import_store.ImportStore`, `import_store.get_import_store`, `import_store.reset_import_store`, `imports`, `service.BundleError`, `service.BundleNotReadyError`, `service.BundleSource`, `service.choose`, `service.collect`, `service.exports`, `service.preview`
 
 ### Depends on
 
-`engines.datasets`, `engines.model_studio`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.secrets`
+`engines.datasets`, `engines.model_studio`, `features.collaboration`, `features.registry`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.secrets`
 
 ### Imported by
 
@@ -38,6 +39,7 @@ Project bundles (d21 "Bundle"): export a project's graphs, datasets and run reco
 
 ### Tests
 
+- `backend/tests/api/test_bundle_discussion.py`
 - `backend/tests/api/test_bundle_imports.py`
 - `backend/tests/api/test_bundle_path_guard.py`
 - `backend/tests/api/test_bundles.py`

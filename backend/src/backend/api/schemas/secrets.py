@@ -22,6 +22,7 @@ class Secret(Contract):
         "created_at": "2026-06-23T09:00:00Z",
         "rotated_at": "2026-06-23T09:00:00Z",
         "rotation_policy_days": 180,
+        "own_rotation_policy": True,
         "rotation_due_at": "2026-12-20T09:00:00Z",
         "rotation_state": "due_soon",
     }
@@ -33,7 +34,10 @@ class Secret(Contract):
     created_by: UserRef
     created_at: datetime
     rotated_at: datetime
-    rotation_policy_days: int | None = Field(None, description="None = no policy")
+    rotation_policy_days: int | None = Field(
+        None, description="days between rotations: the secret's own, else the project default; None = no policy"
+    )
+    own_rotation_policy: bool = Field(False, description="true when rotation_policy_days was set on this secret")
     rotation_due_at: datetime | None = Field(None)
     rotation_state: Literal["ok", "due_soon", "overdue", "no_policy"]
 
@@ -45,12 +49,16 @@ class SecretCreate(Contract):
         "scope": "project",
         "execution_id": None,
         "stages": ["data_collection"],
+        "rotation_policy_days": 90,
     }
     name: str = Field(description="upper-case env-style name")
     value: str = Field(description="write-only")
     scope: Literal["project", "run"] = Field(description="default project")
     execution_id: str | None = Field(None, description="required when scope is run")
     stages: list[str] = Field(description="at least one stage id")
+    rotation_policy_days: int | None = Field(
+        None, ge=1, le=3650, description="rotate every this many days; null follows the project default"
+    )
 
 
 class SecretRotate(Contract):
@@ -63,6 +71,9 @@ class SecretUpdate(Contract):
     scope: Literal["project", "run"] | None = Field(None)
     execution_id: str | None = Field(None)
     stages: list[str] | None = Field(None)
+    rotation_policy_days: int | None = Field(
+        None, ge=1, le=3650, description="send to set it; send null to return to the project default"
+    )
 
 
 class SecretUseEvent(Contract):

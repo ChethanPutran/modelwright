@@ -72,6 +72,10 @@ async def _scope_label(scope: str, execution_id: str | None, project_id: str) ->
     return f"Run #{number} only" if number else f"Run {execution_id[:8]} only"
 
 
+def _policy_text(secret: dict[str, Any]) -> str:
+    return f"{secret['rotation_policy_days']} days" if secret["own_rotation_policy"] else "project default"
+
+
 def _http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, SecretNotFoundError):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -115,10 +119,18 @@ async def create_secret(
             label,
             body.stages,
             (principal.user_id or principal.subject, principal.name),
+            body.rotation_policy_days,
         )
     except (SecretError, SecretKeyError) as exc:
         raise _http_error(exc) from exc
-    annotate(request, context={"scope": label, "stages": ", ".join(body.stages)})
+    annotate(
+        request,
+        context={
+            "scope": label,
+            "stages": ", ".join(body.stages),
+            "rotation policy": f"{body.rotation_policy_days} days" if body.rotation_policy_days else "project default",
+        },
+    )
     logger.info("Secret %s created in project %s by %s", body.name, project_id, principal.subject)
     return Secret.model_validate(secret)
 
@@ -148,14 +160,20 @@ async def update_secret(
     project_id: str = Depends(auth.current_project),
     principal: Principal = Depends(auth.current_principal),
 ) -> Secret:
-    """Change the scope or the stages that may read it (not the value)."""
+    """Change the scope, the stages that may read it or the rotation policy (not the value)."""
     _maintainer(principal)
     if body.stages is not None:
         _check_stages(body.stages)
     label = await _scope_label(body.scope, body.execution_id, project_id) if body.scope else None
     try:
         before, after = await get_secret_store().update(
-            project_id, name, body.scope, body.execution_id, label, body.stages
+            project_id,
+            name,
+            body.scope,
+            body.execution_id,
+            label,
+            body.stages,
+            (body.rotation_policy_days,) if "rotation_policy_days" in body.model_fields_set else None,
         )
     except SecretError as exc:
         raise _http_error(exc) from exc
@@ -164,6 +182,10 @@ async def update_secret(
         changes["scope"] = (before["scope_label"], after["scope_label"])
     if before["stages"] != after["stages"]:
         changes["stages"] = (", ".join(before["stages"]), ", ".join(after["stages"]))
+    if before["own_rotation_policy"] != after["own_rotation_policy"] or (
+        after["own_rotation_policy"] and before["rotation_policy_days"] != after["rotation_policy_days"]
+    ):
+        changes["rotation policy"] = (_policy_text(before), _policy_text(after))
     annotate(request, resource_label=name, changes=changes)
     return Secret.model_validate(after)
 

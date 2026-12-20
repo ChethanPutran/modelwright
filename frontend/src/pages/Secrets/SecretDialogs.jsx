@@ -1,17 +1,22 @@
 // "Edit" (scope, stages, delete) and "Rotate…" (a new value) dialogs for one secret.
 import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import RotationField from './RotationField';
+import { rotationDays, rotationValid } from './rotation';
 import SecretAccessFields from './SecretAccessFields';
 import Can from '../../components/ui/Can.jsx';
 
 export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDelete, onRotate }) {
   const [form, setForm] = useState({ scope: secret.scope, execution_id: secret.execution_id, stages: secret.stages });
+  // The policy field shows the secret's own policy; empty means the project default (sent as null).
+  const [rotation, setRotation] = useState(secret.own_rotation_policy ? String(secret.rotation_policy_days) : '');
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle sx={{ fontFamily: 'monospace' }}>{secret.name}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <SecretAccessFields value={form} onChange={setForm} stages={stages} runs={runs} />
+          <RotationField value={rotation} onChange={setRotation} />
           <Typography variant="caption" color="text.secondary">To change the value, rotate the secret.</Typography>
         </Stack>
       </DialogContent>
@@ -20,7 +25,7 @@ export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDele
         {onRotate && <Can action="deploy" what="rotate a secret"><Button onClick={() => onRotate(secret)} sx={{ mr: 'auto' }}>Rotate…</Button></Can>}
         {!onRotate && <span style={{ marginRight: 'auto' }} />}
         <Button onClick={onClose}>Cancel</Button>
-        <Can action="deploy" what="change a secret"><Button variant="contained" disabled={!form.stages.length} onClick={() => onSave(secret, form)}>Save</Button></Can>
+        <Can action="deploy" what="change a secret"><Button variant="contained" disabled={!form.stages.length || !rotationValid(rotation)} onClick={() => onSave(secret, { ...form, rotation_policy_days: rotationDays(rotation) })}>Save</Button></Can>
       </DialogActions>
     </Dialog>
   );

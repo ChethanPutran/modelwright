@@ -28,7 +28,6 @@ from backend.api.schemas.inspections import AttentionMap, Inspection, Inspection
 from backend.api.schemas.model_studio import GraphDiff, GraphRun, ModalityTasks
 from backend.controllers.model_studio_controller import WORKING_COPY, ModelStudioController
 from backend.core.engines.model_studio.codegen import CodegenError
-from backend.core.engines.model_studio.comments import CommentNotFoundError
 from backend.core.engines.model_studio.config import GraphTarget
 from backend.core.engines.model_studio.custom_components import (
     CustomCodeDisabledError,
@@ -42,7 +41,9 @@ from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import GraphConflictError, GraphNotFoundError
 from backend.core.engines.model_studio.templates import TemplateChoice
 from backend.core.engines.model_studio.wizard import modality_tasks
+from backend.core.features.collaboration.store import CommentNotFoundError
 from backend.core.pipeline.engine.run_store import RunStore
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 
 logger = logging.getLogger(__name__)
@@ -371,12 +372,15 @@ async def graph_runs(
 @graphs_router.get("/{graph_id}/comments", response_model=GraphCommentList)
 async def list_comments(
     graph_id: str,
+    request: Request,
     status: Literal["open", "resolved", "all"] = Query("open", description="threads to list"),
     controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
-    """Comment threads on the graph, latest activity first, with the open and resolved counts (CoEditing)."""
+    """Comment threads on the graph, latest activity first, with the open and resolved counts (CoEditing). They are
+    comments of the project's comment store: ``GET /comments?target_kind=model_graph`` lists them too, and
+    ``PATCH``/``DELETE /comments/{id}`` edit and delete them."""
     try:
-        return await controller.list_comments(graph_id, status)
+        return await controller.list_comments(graph_id, status, current_principal(request), current_project(request))
     except GraphNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -390,9 +394,11 @@ async def add_comment(
 ) -> dict[str, Any]:
     """Start a thread pinned to a node uid of the working copy."""
     try:
-        return await controller.add_comment(
-            graph_id, body.node_uid, body.text, _author(request), current_project(request)
+        created = await controller.add_comment(
+            graph_id, body.node_uid, body.text, current_principal(request), current_project(request)
         )
+        annotate(request, resource_id=created["id"], resource_label=created["node_label"], summary=body.text[:80])
+        return created
     except GraphNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -408,7 +414,11 @@ async def reply_comment(
     controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
     try:
-        return await controller.reply_comment(graph_id, comment_id, body.text, _author(request), current_project(request))
+        created = await controller.reply_comment(
+            graph_id, comment_id, body.text, current_principal(request), current_project(request)
+        )
+        annotate(request, resource_id=created["id"], resource_label="reply", summary=body.text[:80])
+        return created
     except (GraphNotFoundError, CommentNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -425,7 +435,11 @@ async def resolve_comment(
 ) -> dict[str, Any]:
     """Resolve or reopen a thread (records who resolved it and when)."""
     try:
-        return await controller.resolve_comment(graph_id, comment_id, body.resolved, _author(request))
+        resolved = await controller.resolve_comment(
+            graph_id, comment_id, body.resolved, current_principal(request), current_project(request)
+        )
+        annotate(request, resource_id=comment_id, resource_label=resolved["node_label"])
+        return resolved
     except (GraphNotFoundError, CommentNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -437,7 +451,7 @@ async def live_room(
     """The live room snapshot. There is no live editing room yet (ISS-0121): the caller is the only participant and
     no live changes are reported; a WebSocket upgrade is not served."""
     try:
-        return await controller.live_room(graph_id, _author(request))
+        return await controller.live_room(graph_id, _author(request), current_project(request))
     except GraphNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

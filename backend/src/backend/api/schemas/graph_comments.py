@@ -65,6 +65,8 @@ class GraphComment(Contract):
     text: str
     mentions: list[str]
     created_at: datetime
+    edited_at: datetime | None = Field(None, description="set when the text was edited (PATCH /comments/{id})")
+    can_edit: bool = Field(False, description="the caller may edit and delete it: its author or a project admin")
     resolved: bool
     resolved_by: UserRef | None = Field(None)
     resolved_at: datetime | None = Field(None)
@@ -221,6 +223,8 @@ class GraphCommentReply(Contract):
     text: str
     mentions: list[str] = Field(description="user ids")
     created_at: datetime
+    edited_at: datetime | None = Field(None)
+    can_edit: bool = Field(False)
 
 
 class GraphReplyInput(Contract):

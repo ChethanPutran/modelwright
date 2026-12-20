@@ -8,12 +8,13 @@ import InitialsAvatar from '../../../../components/ui/InitialsAvatar';
 import { MONO_STACK } from '../../../../components/Theme';
 import { formatTime } from '../../../../utils/format';
 import { errorText } from './viewUtils.js';
-import { addComment, getRevisions, replyComment, resolveComment } from '../../api.js';
+import { addComment, deleteComment, editComment, getRevisions, listComments, replyComment, resolveComment } from '../../api.js';
 import { useLoad } from './viewUtils.js';
 import Can from '../../../../components/ui/Can.jsx';
 
 const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
 const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
+const LINK = { all: 'unset', cursor: 'pointer', fontSize: 11, color: 'text.secondary', '&:hover': { textDecoration: 'underline' } };
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 
 /** A thread's number on a pin (rounded except the bottom-left corner, like a speech bubble). */
@@ -57,6 +58,7 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
   const [reply, setReply] = useState('');
   const [showResolved, setShowResolved] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [editing, setEditing] = useState(null); // { id, text } while a message is being edited
   const revisions = useLoad(() => getRevisions(graphId), view === 'history' ? graphId : null);
 
   const data = comments.data;
@@ -86,6 +88,14 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
     if (current) {
       write(() => replyComment(graphId, current.id, text), (r) => { replace({ ...current, replies: [...(current.replies || []), r] }); setReply(''); });
     }
+  };
+
+  /** Save an edit or delete a message, then reload the threads (the server owns numbers, labels and who may edit). */
+  const change = (call) =>
+    write(call, () => listComments(graphId).then((fresh) => { comments.setData(fresh); setEditing(null); }));
+  const saveEdit = () => {
+    const text = editing?.text.trim();
+    if (text) change(() => editComment(editing.id, text));
   };
 
   if (view === 'history') {
@@ -126,7 +136,27 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
                 <Avatar person={m.author} />
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
                   <span><b>{m.author?.name || 'Unknown'}</b> <Box component="span" sx={{ ...LAB, lineHeight: 'inherit' }}>{clock(m.created_at)}</Box></span>
-                  <Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>{m.text}</Box>
+                  {editing?.id === m.id ? (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <InputBase
+                        multiline autoFocus value={editing.text} inputProps={{ 'aria-label': 'Edit comment' }}
+                        onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
+                        sx={{ border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', py: '4px', fontSize: 12, bgcolor: 'background.paper' }}
+                      />
+                      <Box sx={{ display: 'flex', gap: '6px' }}>
+                        <Button variant="contained" onClick={saveEdit} disabled={!editing.text.trim()} sx={{ minHeight: 22, height: 22, fontSize: 11, px: '10px' }}>Save</Button>
+                        <Button variant="outlined" onClick={() => setEditing(null)} sx={{ minHeight: 22, height: 22, fontSize: 11, px: '10px' }}>Cancel</Button>
+                      </Box>
+                    </Box>
+                  ) : (
+                    <Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>{m.text}{m.edited_at ? <Box component="span" sx={{ ...LAB, lineHeight: 'inherit' }}>{' (edited)'}</Box> : null}</Box>
+                  )}
+                  {m.can_edit && editing?.id !== m.id && (
+                    <Box sx={{ display: 'flex', gap: '10px' }}>
+                      <Box component="button" type="button" onClick={() => setEditing({ id: m.id, text: m.text })} sx={LINK}>Edit</Box>
+                      <Box component="button" type="button" onClick={() => change(() => deleteComment(m.id))} sx={LINK}>Delete</Box>
+                    </Box>
+                  )}
                 </Box>
               </Box>
             ))}

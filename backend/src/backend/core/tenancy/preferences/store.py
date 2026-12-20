@@ -13,6 +13,8 @@ from backend.core.platform.sql_store import SqlStore, aware, default_url
 
 logger = logging.getLogger(__name__)
 
+NOTIFICATIONS_KEY = "notifications"
+
 
 class _Base(DeclarativeBase):
     pass
@@ -54,6 +56,27 @@ class PreferenceStore(SqlStore):
             dismissed = aware(row.onboarding_dismissed_at)
         logger.info("Onboarding dismissed by %s", subject)
         return dismissed
+
+    async def disabled_notification_kinds(self, subject: str) -> list[str]:
+        """The notification kinds the user turned off (none by default)."""
+        await self.ready()
+        async with self._session() as session:
+            row = await session.get(UserPreferenceRow, subject)
+        return list(((row.preferences if row else None) or {}).get(NOTIFICATIONS_KEY, {}).get("disabled", []))
+
+    async def set_disabled_notification_kinds(self, subject: str, kinds: list[str]) -> list[str]:
+        """Replace the user's turned-off kinds; returns them sorted and without duplicates."""
+        await self.ready()
+        now = datetime.now(UTC)
+        kept = sorted(set(kinds))
+        async with self._session() as session, session.begin():
+            row = await session.get(UserPreferenceRow, subject)
+            if row is None:
+                row = UserPreferenceRow(subject=subject, preferences={}, updated_at=now)
+                session.add(row)
+            row.preferences = {**(row.preferences or {}), NOTIFICATIONS_KEY: {"disabled": kept}}
+            row.updated_at = now
+        return kept
 
 
 _store: PreferenceStore | None = None

@@ -36,7 +36,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.secrets`
 
 ### Imported by
 
@@ -53,6 +53,7 @@ No other backend package.
 - `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
+- `backend/tests/api/test_notification_settings_and_events.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`

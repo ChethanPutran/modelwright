@@ -85,6 +85,26 @@ async def _finish_import(import_id: str, status: str, result: dict[str, Any]) ->
         logger.exception("Could not record the end (%s) of Hub import %s", status, import_id)
 
 
+async def _notify_import(job: Any, ref: str, ok: bool, text: str, result: dict[str, Any]) -> None:
+    """Tell the person who started a Hub import how it ended (ISS-0293). Never raises: the job's own outcome stands."""
+    from backend.core.features.collaboration import events
+    from backend.core.features.collaboration.store import CollaborationStore
+    from backend.core.platform.database.base import default_url
+
+    user_id = getattr(job, "user_id", None)
+    project_id = str(job.metadata.get("project_id") or "")
+    if not user_id or not project_id:
+        return
+    dataset = (str(result["dataset_id"]), str(job.config.name)) if ok and result.get("dataset_id") else None
+    store = CollaborationStore(default_url(), migrate=False)
+    try:
+        await events.deliver(
+            store, project_id, [str(user_id)], events.import_ended(ref, project_id, not ok, text, dataset)
+        )
+    finally:
+        await store.close()
+
+
 class DataJobHandler(BaseHandler[J]):
     """Shared by the data job handlers: stop is cooperative, so it also ends work on a shared-memory worker."""
 
@@ -126,7 +146,7 @@ class DatasetImportHandler(DataJobHandler[DatasetImportJob]):
 
     async def execute(self, job: DatasetImportJob) -> dict[str, Any]:
         config = job.config
-        status, result = "failed", {}
+        status, result, error = "failed", {}, ""
         try:
             result = await self._run_work(
                 job,
@@ -138,9 +158,16 @@ class DatasetImportHandler(DataJobHandler[DatasetImportJob]):
         except (JobStopped, asyncio.CancelledError):
             status = "cancelled"
             raise
+        except Exception as exc:
+            error = str(exc) or type(exc).__name__
+            raise
         finally:
             if config.import_id:
                 await _finish_import(config.import_id, status, result)
+            if status != "cancelled":
+                await _notify_import(
+                    job, config.ref, status == "completed", error or str(result.get("summary") or ""), result
+                )
 
 
 class LabelingSuggestionsHandler(DataJobHandler[LabelingSuggestionsJob]):

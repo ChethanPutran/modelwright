@@ -11,6 +11,7 @@ name_clash             skip                         graph: new revision of the c
                                                     dataset and run: refused (not the same thing)
 =====================  ===========================  ============================================  =================
 
+Notes and comments are one item (``comments``): see ``discussion``; ``rename`` does not apply to it.
 A dataset carried as metadata only has no files, so it cannot be imported (the item is skipped with that reason).
 An item that fails is reported and the others still apply. Blocking file work: run from the import job's thread.
 """
@@ -26,6 +27,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from backend.core.engines.model_studio.mgir import ModelPackage
+from backend.core.features.bundles import discussion
 from backend.core.features.bundles.archive import ManifestItem, extract_files
 from backend.core.features.bundles.service import dataset_store, graph_store
 from backend.core.pipeline.engine.run_store import RunStore
@@ -52,6 +54,8 @@ class ApplyTarget:
     work_dir: Path
     run_store: RunStore
     notes: list[str] = field(default_factory=list)
+    members: dict[str, str] = field(default_factory=dict)  # the project's people, id -> name
+    id_map: dict[tuple[str, str], str] = field(default_factory=dict)  # (kind, bundled id) -> id in this project
 
 
 def default_new_name(kind: str, record: dict[str, Any]) -> str:
@@ -74,18 +78,23 @@ def _graph(
             f"{item.label}: the bundled graph is not a valid model package ({exc.error_count()} error(s))"
         ) from exc
     store = graph_store()
-    if resolution == "rename":
-        store.create(package.model_copy(update={"name": name}), target.project_id, target.author)
-        return "imported"
-    if status == "new":
-        store.create(package, target.project_id, target.author)
-        return "imported"
-    if resolution == "keep" or status == "identical":
-        return "skipped"
     graphs = store.list(target.project_id)
     existing = next((g for g in graphs if g["id"] == record.get("id")), None) or next(
         (g for g in graphs if g["name"] == record.get("name")), None
     )
+    bundled_id = str(record.get("id"))
+    if resolution == "rename":
+        created = store.create(package.model_copy(update={"name": name}), target.project_id, target.author)
+        target.id_map[("model_graph", bundled_id)] = created["id"]
+        return "imported"
+    if status == "new":
+        created = store.create(package, target.project_id, target.author)
+        target.id_map[("model_graph", bundled_id)] = created["id"]
+        return "imported"
+    if existing is not None:
+        target.id_map[("model_graph", bundled_id)] = existing["id"]
+    if resolution == "keep" or status == "identical":
+        return "skipped"
     if existing is None:
         raise ImportItemError(f"{item.label}: the graph to replace is no longer in the project")
     store.save(existing["id"], package.model_copy(update={"name": existing["name"]}), target.author)
@@ -109,9 +118,11 @@ def _dataset(
     source = extract_files(target.bundle_path, item, scratch)
     if source is None:  # data_files() was checked above
         return "skipped"
-    dataset_store().adopt(
+    adopted = dataset_store().adopt(
         name if resolution == "rename" else str(record.get("name") or name), source, target.project_id
     )
+    if adopted.get("id"):
+        target.id_map[("dataset", str(record.get("id")))] = str(adopted["id"])
     return "imported"
 
 
@@ -130,6 +141,7 @@ async def _run(
     if resolution == "rename":
         snapshot["execution_id"] = str(uuid.uuid4())
         snapshot["pipeline_name"] = name
+        target.id_map[("run", str(record.get("execution_id")))] = snapshot["execution_id"]
     if resolution == "rename" or status == "new":
         snapshot["run_number"] = await store.max_run_number(target.project_id) + 1
     else:
@@ -137,6 +149,23 @@ async def _run(
         snapshot["run_number"] = (existing or {}).get("run_number")
     await store.save(snapshot)
     return "imported"
+
+
+async def _discussion(
+    item: ManifestItem, record: dict[str, Any], resolution: Resolution, target: ApplyTarget
+) -> Outcome:
+    if resolution == "rename":
+        raise ImportItemError(f"{item.label}: notes and comments have no name to change; choose keep or replace")
+    count = await discussion.apply(
+        record,
+        resolution == "replace",
+        target.project_id,
+        target.members,
+        target.run_store,
+        target.id_map,
+        target.notes,
+    )
+    return "imported" if count else "skipped"
 
 
 async def apply_item(
@@ -149,6 +178,8 @@ async def apply_item(
 ) -> Outcome:
     """Apply one item; raises ImportItemError when the resolution cannot be honoured."""
     name = (new_name or "").strip() or default_new_name(item.kind, record)
+    if item.kind == "comments":
+        return await _discussion(item, record, resolution, target)
     if item.kind == "model_graph":
         return _graph(item, record, status, resolution, name, target)
     if item.kind == "dataset_version":

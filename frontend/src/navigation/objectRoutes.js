@@ -15,6 +15,7 @@ const OBJECT_ROUTES = {
   artifact: () => '/dashboard?tab=artifacts',
   automation: () => '/automations',
   data_pipeline: (id) => `/data-pipelines/${enc(id)}`,
+  secret: () => '/secrets',
 };
 
 /** The app path that opens an ObjectRef, or null when the app has no screen for that kind yet. */

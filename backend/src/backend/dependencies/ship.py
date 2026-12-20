@@ -129,6 +129,23 @@ def get_rollouts(
     return RolloutService(store, engine, deployments, registry, monitoring, traffic)
 
 
+async def notify_deployment_unhealthy(step: dict[str, Any], model_name: str | None, reason: str) -> None:
+    """A deployment turned unhealthy: tell its creator and the project's maintainers and admins (ISS-0293)."""
+    from backend.core.features.collaboration import events
+    from backend.core.features.collaboration.store import get_collaboration_store
+
+    project_id, deployment_id = str(step["project_id"]), str(step["job_id"])
+    name = model_name or deployment_id[:8]
+    people = await events.stewards(project_id, step.get("user_id"))
+    await events.deliver(
+        get_collaboration_store(),
+        project_id,
+        people,
+        events.deployment_unhealthy(deployment_id, name, reason),
+        not_again_within=events.UNHEALTHY_REPEAT,
+    )
+
+
 def build_collector() -> MetricsCollector | None:
     """The metrics collector with the rollout controller as its hook (``main.py``); None without a run store."""
     from backend.core.platform.config import settings
@@ -147,6 +164,7 @@ def build_collector() -> MetricsCollector | None:
         monitoring,
         interval_seconds=settings.MONITORING_INTERVAL_SECONDS,
         after_tick=[RolloutController(engine).tick],
+        on_unhealthy=notify_deployment_unhealthy,
     )
 
 

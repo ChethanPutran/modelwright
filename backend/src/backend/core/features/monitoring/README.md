@@ -47,6 +47,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_collaboration.py`
+- `backend/tests/api/test_notification_settings_and_events.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/monitoring/test_monitoring_units.py`

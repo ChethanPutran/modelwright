@@ -46,6 +46,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_notification_settings_and_events.py`
 - `backend/tests/sweeps/test_space_and_pruner.py`
 - `backend/tests/sweeps/test_sweeps.py`
 

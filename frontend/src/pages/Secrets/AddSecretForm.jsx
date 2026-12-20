@@ -4,6 +4,8 @@ import { Box, Button, TextField, Typography } from '@mui/material';
 import { Panel } from '../../components/ui';
 import { compactInputSx, fieldLabelSx } from '../../components/ui/compactStyles';
 import { MONO_STACK } from '../../components/Theme';
+import RotationField from './RotationField';
+import { rotationDays, rotationValid } from './rotation';
 import SecretAccessFields from './SecretAccessFields';
 import Can from '../../components/ui/Can.jsx';
 
@@ -18,14 +20,15 @@ const Field = ({ label, id, children }) => (
 
 export default function AddSecretForm({ stages, runs, onAdd, nameRef }) {
   // New secrets may be read by the first stage until the user picks others.
-  const empty = { name: '', value: '', scope: 'project', execution_id: null, stages: stages.length ? [stages[0].id] : [] };
+  const empty = { name: '', value: '', scope: 'project', execution_id: null, stages: stages.length ? [stages[0].id] : [], rotation: '' };
   const [form, setForm] = useState(empty);
   const nameOk = NAME.test(form.name);
-  const ready = nameOk && form.value && form.stages.length && (form.scope === 'project' || form.execution_id);
+  const ready = nameOk && form.value && form.stages.length && (form.scope === 'project' || form.execution_id) && rotationValid(form.rotation);
   const submit = async () => {
     // The button stays enabled, as the design draws it; an incomplete form sends the user back to the name.
     if (!ready) { nameRef?.current?.focus(); return; }
-    if (await onAdd(form)) setForm(empty);
+    const { rotation, ...body } = form;
+    if (await onAdd({ ...body, rotation_policy_days: rotationDays(rotation) })) setForm(empty);
   };
   return (
     <Panel variant="card" title="Add secret">
@@ -45,6 +48,7 @@ export default function AddSecretForm({ stages, runs, onAdd, nameRef }) {
         />
       </Field>
       <SecretAccessFields value={form} onChange={setForm} stages={stages} runs={runs} compact />
+      <RotationField compact value={form.rotation} onChange={(rotation) => setForm({ ...form, rotation })} />
       <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Values are injected into runs at start and never shown again.</Typography>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         <Button variant="outlined" onClick={() => setForm(empty)}>Cancel</Button>

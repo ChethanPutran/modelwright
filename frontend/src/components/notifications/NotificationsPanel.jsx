@@ -12,7 +12,7 @@ import NotificationItem from './NotificationItem.jsx';
 
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 
-export default function NotificationsPanel({ counts, onClose, onChanged }) {
+export default function NotificationsPanel({ counts, onClose, onChanged, onSettings }) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState({ items: [], next: null, loading: true, error: null });
@@ -63,7 +63,7 @@ export default function NotificationsPanel({ counts, onClose, onChanged }) {
         <Link component="button" underline="none" sx={{ fontSize: 12, lineHeight: 'normal', color: 'primary.dark' }} onClick={readAll}>Mark all as read</Link>
         <Tooltip title="Notification settings">
           <IconButton size="small" aria-label="Notification settings" sx={{ width: 24, height: 24, color: 'text.secondary' }}
-            onClick={() => { onClose(); navigate('/settings'); }}>
+            onClick={() => { onClose(); onSettings(); }}>
             <DesignIcon name="gear" size={15} />
           </IconButton>
         </Tooltip>

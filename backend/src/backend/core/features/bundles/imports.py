@@ -103,7 +103,11 @@ def _existing(project_id: str, manifest: Manifest) -> tuple[list[dict[str, Any]]
 
 
 def _preview(
-    path: Path, checked: archive.CheckedBundle, project_id: str, runs: dict[str, dict[str, Any] | None]
+    path: Path,
+    checked: archive.CheckedBundle,
+    project_id: str,
+    runs: dict[str, dict[str, Any] | None],
+    discussion: tuple[int, int],
 ) -> dict[str, Any]:
     records = archive.read_records(path, checked.manifest)
     graphs, datasets = _existing(project_id, checked.manifest)
@@ -111,7 +115,7 @@ def _preview(
         "source_project_name": checked.manifest.project.name,
         "signature_valid": checked.signature_valid,
         "hashes_valid": checked.hashes_valid,
-        "items": compare.preview_items(checked.manifest, records, project_id, graphs, datasets, runs),
+        "items": compare.preview_items(checked.manifest, records, project_id, graphs, datasets, runs, discussion),
     }
 
 
@@ -124,7 +128,12 @@ async def purge_expired(store: ImportStore) -> int:
 
 
 async def create_import(
-    store: ImportStore, run_store: RunStore, upload: Upload, project_id: str, created_by_id: str
+    store: ImportStore,
+    run_store: RunStore,
+    upload: Upload,
+    project_id: str,
+    created_by_id: str,
+    discussion: tuple[int, int] = (0, 0),
 ) -> dict[str, Any]:
     """Receive, check and preview an uploaded bundle; returns the BundleImportPreview shape. BundleImportError when
     the upload is not a readable bundle (nothing is kept then)."""
@@ -138,7 +147,7 @@ async def create_import(
         checked = await asyncio.to_thread(archive.check, path, max_bundle_bytes())
         ids = [i.key.split(":", 1)[1] for i in checked.manifest.items if i.kind == "run_record"]
         runs = {execution_id: await run_store.get(execution_id) for execution_id in ids}
-        preview = await asyncio.to_thread(_preview, path, checked, project_id, runs)
+        preview = await asyncio.to_thread(_preview, path, checked, project_id, runs, discussion)
     except (BundleImportError, OSError, DatasetError) as exc:
         shutil.rmtree(folder, ignore_errors=True)
         if isinstance(exc, BundleImportError):
@@ -202,9 +211,13 @@ class ImportJobs:
         rename_to: dict[str, str],
         author: dict[str, str],
         job_id: str,
+        members: dict[str, str] | None = None,
     ) -> None:
-        """Apply in the background; ``job_id`` was claimed on the import (ImportStore.claim)."""
-        self._jobs[job_id] = self._pool.submit(asyncio.run, self._apply(record, resolutions, rename_to, author, job_id))
+        """Apply in the background; ``job_id`` was claimed on the import (ImportStore.claim). ``members`` are the
+        project's people (id -> name), who keep the authorship of imported comments."""
+        self._jobs[job_id] = self._pool.submit(
+            asyncio.run, self._apply(record, resolutions, rename_to, author, job_id, members or {})
+        )
 
     def wait(self, job_id: str) -> None:
         """Tests: wait for an apply to finish."""
@@ -219,6 +232,7 @@ class ImportJobs:
         rename_to: dict[str, str],
         author: dict[str, str],
         job_id: str,
+        members: dict[str, str],
     ) -> None:
         url = default_url()
         run_store, store = RunStore(url), ImportStore(url)
@@ -246,7 +260,9 @@ class ImportJobs:
             manifest = checked.manifest
             records = await asyncio.to_thread(archive.read_records, bundle, manifest)
             statuses = {item["key"]: item for item in record["items"]}
-            target = ApplyTarget(record["project_id"], author, bundle, bundle.parent / WORK_DIR, run_store)
+            target = ApplyTarget(
+                record["project_id"], author, bundle, bundle.parent / WORK_DIR, run_store, members=members
+            )
             for index, item in enumerate(manifest.items, start=1):
                 preview = statuses[item.key]
                 resolution = resolutions.get(item.key) or preview["default_resolution"]

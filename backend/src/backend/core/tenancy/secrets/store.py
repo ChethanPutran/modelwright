@@ -76,6 +76,8 @@ class SecretRow(_Base):
     created_by_name: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     rotated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Days between rotations for this secret; None follows the project default (SECRET_ROTATION_DAYS). Migration 0024.
+    rotation_policy_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class SecretUseRow(_Base):
@@ -100,8 +102,17 @@ def check_name(name: str) -> None:
         raise SecretError(f"Secret names are upper case, digits and underscores, starting with a letter: {name!r}")
 
 
-def _rotation(rotated_at: datetime) -> dict[str, Any]:
-    days = settings.SECRET_ROTATION_DAYS
+MAX_ROTATION_DAYS = 3650
+
+
+def check_rotation_days(days: int | None) -> None:
+    if days is not None and not 1 <= days <= MAX_ROTATION_DAYS:
+        raise SecretError(f"A rotation policy is 1 to {MAX_ROTATION_DAYS} days")
+
+
+def _rotation(rotated_at: datetime, policy_days: int | None = None) -> dict[str, Any]:
+    """Rotation state under the secret's own policy, else the project default; none of either means no policy."""
+    days = policy_days or settings.SECRET_ROTATION_DAYS
     if not days:
         return {"rotation_policy_days": None, "rotation_due_at": None, "rotation_state": "no_policy"}
     due = rotated_at + timedelta(days=days)
@@ -122,7 +133,8 @@ def secret_view(row: SecretRow) -> dict[str, Any]:
         "created_by": {"id": row.created_by_id, "name": row.created_by_name, "kind": "user"},
         "created_at": _aware(row.created_at),
         "rotated_at": rotated,
-        **_rotation(rotated),
+        **_rotation(rotated, row.rotation_policy_days),
+        "own_rotation_policy": row.rotation_policy_days is not None,
     }
 
 
@@ -213,9 +225,11 @@ class SecretStore:
         scope_label: str,
         stages: list[str],
         created_by: tuple[str, str],
+        rotation_policy_days: int | None = None,
     ) -> dict[str, Any]:
         """Store a new secret; ``created_by`` is (user id, name). Raises SecretExistsError if the name is taken."""
         check_name(name)
+        check_rotation_days(rotation_policy_days)
         await self.ready()
         sealed = seal(project_id, name, value)
         now = datetime.now(UTC)
@@ -234,6 +248,7 @@ class SecretStore:
             created_by_name=created_by[1],
             created_at=now,
             rotated_at=now,
+            rotation_policy_days=rotation_policy_days,
         )
         try:
             async with self._session() as session, session.begin():
@@ -250,8 +265,12 @@ class SecretStore:
         execution_id: str | None,
         scope_label: str | None,
         stages: list[str] | None,
+        rotation: tuple[int | None] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Change scope or stages (never the value); returns the secret before and after."""
+        """Change scope, stages or rotation policy (never the value); returns the secret before and after.
+        ``rotation`` is ``(days,)`` to set the policy (``(None,)`` returns to the project default), None to leave it."""
+        if rotation is not None:
+            check_rotation_days(rotation[0])
         await self.ready()
         async with self._session() as session, session.begin():
             row = await self._row(session, project_id, name)
@@ -261,6 +280,8 @@ class SecretStore:
                 row.scope_label = scope_label or row.scope_label
             if stages is not None:
                 row.stages = stages
+            if rotation is not None:
+                row.rotation_policy_days = rotation[0]
         return before, secret_view(row)
 
     async def rotate(self, project_id: str, name: str, value: str) -> dict[str, Any]:

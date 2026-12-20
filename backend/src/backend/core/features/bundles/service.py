@@ -33,11 +33,17 @@ BUNDLE_FORMAT = "modelwright.bundle/1"
 SUFFIX = ".mwbundle"
 EXPORT_ID = re.compile(r"^bx_[0-9a-f]{6,32}$")
 SIGNING_CONTEXT = b"modelwright-bundle-signing"
-GROUP_LABELS = {"model_graph": "Model graphs", "dataset_version": "Dataset versions", "run_record": "Run records"}
+GROUP_LABELS = {
+    "model_graph": "Model graphs",
+    "dataset_version": "Dataset versions",
+    "run_record": "Run records",
+    "comments": "Notes and comments",
+}
+WHOLE_GROUPS = ("comments",)  # exported as one piece: no per-item choice
 DATASET_OPTIONS = [{"id": "full", "label": "Full data"}, {"id": "metadata_only", "label": "Metadata only"}]
 EXCLUDED = [
     "Secrets are never included",
-    "Training recipes, models and comments are not bundled yet: the platform has no separate store for them",
+    "Training recipes and models are not bundled yet: the platform has no separate store for them",
 ]
 BUILD_THREADS = 2
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
@@ -81,8 +87,11 @@ def dataset_store() -> DatasetStore:
     return DatasetStore(Path(settings.DATA_STORAGE_PATH) / "uploads", settings.MAX_UPLOAD_MB * 2**20)
 
 
-def collect(project_id: str, runs: list[dict[str, Any]]) -> list[BundleSource]:
-    """Everything the project has that a bundle can carry; ``runs`` are the project's stored run snapshots."""
+def collect(
+    project_id: str, runs: list[dict[str, Any]], discussion: dict[str, Any] | None = None
+) -> list[BundleSource]:
+    """Everything the project has that a bundle can carry; ``runs`` are the project's stored run snapshots and
+    ``discussion`` its notes and comments (``discussion.export_payload``)."""
     sources: list[BundleSource] = []
     graphs = graph_store()
     for summary in graphs.list(project_id):
@@ -134,6 +143,17 @@ def collect(project_id: str, runs: list[dict[str, Any]]) -> list[BundleSource]:
                 payload=run,
             )
         )
+    if discussion and (discussion["notes"] or discussion["comments"]):
+        sources.append(
+            BundleSource(
+                key="comments:project",
+                kind="comments",
+                id="project",
+                label=f"{len(discussion['notes'])} note(s), {len(discussion['comments'])} comment(s)",
+                size_bytes=len(json.dumps(discussion, default=str).encode()),
+                payload=discussion,
+            )
+        )
     return sources
 
 
@@ -167,8 +187,16 @@ def preview(project_id: str, project_name: str, sources: list[BundleSource]) -> 
             if s.kind == kind
         ]
         size = sum(int(i["size_bytes"]) for i in items)
+        whole = kind in WHOLE_GROUPS
         groups.append(
-            {"kind": kind, "label": label, "count": len(items), "size_bytes": size, "included": True, "items": items}
+            {
+                "kind": kind,
+                "label": label,
+                "count": None if whole else len(items),
+                "size_bytes": size,
+                "included": True,
+                "items": [] if whole else items,
+            }
         )
     return {
         "project_id": project_id,

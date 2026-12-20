@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Box, ButtonBase, Popover, Tooltip } from '@mui/material';
 import { DesignIcon } from '../ui';
 import { getCounts } from './api';
+import NotificationSettingsDialog from './NotificationSettingsDialog.jsx';
 import NotificationsPanel from './NotificationsPanel.jsx';
 
 const REFRESH_MS = 60_000;
@@ -18,6 +19,7 @@ export default function NotificationsButton() {
   const [anchor, setAnchor] = useState(null);
   const [position, setPosition] = useState(null);
   const [counts, setCounts] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const refresh = useCallback(() => {
     getCounts().then(setCounts).catch(() => {});
@@ -63,8 +65,9 @@ export default function NotificationsButton() {
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{ paper: { sx: { width: 380, boxSizing: 'content-box', borderRadius: '12px', border: 1, borderColor: 'line.frame', boxShadow: '0 24px 60px rgba(0,0,0,0.22)' } } }}
       >
-        {anchor && <NotificationsPanel counts={counts} onClose={() => setAnchor(null)} onChanged={refresh} />}
+        {anchor && <NotificationsPanel counts={counts} onClose={() => setAnchor(null)} onChanged={refresh} onSettings={() => setSettingsOpen(true)} />}
       </Popover>
+      {settingsOpen && <NotificationSettingsDialog onClose={() => setSettingsOpen(false)} onChanged={refresh} />}
     </>
   );
 }

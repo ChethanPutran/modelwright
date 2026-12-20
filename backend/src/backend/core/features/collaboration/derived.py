@@ -1,11 +1,14 @@
-"""Notifications read from other tables: deployment alerts and finished rollouts.
+"""Notifications read from other tables: deployment alerts, finished rollouts and secrets due for rotation.
 
-Like run notifications they are derived (id ``n_alert_<id>`` / ``n_rollout_<id>``) and only the read mark is stored.
+Like run notifications they are derived (id ``n_alert_<id>`` / ``n_rollout_<id>`` / ``n_secret_<name>_<time>_<state>``) and only the read mark is stored.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
+
+from backend.core.tenancy.secrets.store import DUE_SOON_DAYS
 
 PREFIX = "n_"
 TEXT_CHARS = 200
@@ -64,6 +67,39 @@ def from_rollouts(rollouts: list[dict[str, Any]], project_id: str, reads: dict[s
                 "project_id": project_id,
                 "read": reads.get(nid, False),
                 "created_at": rollout["ended_at"],
+            }
+        )
+    return out
+
+
+def from_secret_rotations(
+    secrets: list[dict[str, Any]], project_id: str, reads: dict[str, bool]
+) -> list[dict[str, Any]]:
+    """A reminder per secret that is due soon or overdue, at the time it fell due (or the policy's due date).
+
+    The id holds the rotation time and the state, so rotating the secret ends the reminder, and a secret that goes
+    from "due soon" to "overdue" is a new, unread notification."""
+    out = []
+    for secret in secrets:
+        state = secret["rotation_state"]
+        if state not in ("due_soon", "overdue"):
+            continue
+        stamp = int(secret["rotated_at"].timestamp())
+        nid = f"{PREFIX}secret_{secret['name']}_{stamp}_{state}"
+        overdue = state == "overdue"
+        out.append(
+            {
+                "id": nid,
+                "kind": "secret_rotation_due",
+                "category": "alert",
+                "severity": "error" if overdue else "warning",
+                "title": f"Rotate {secret['name']}" + (" (overdue)" if overdue else " soon"),
+                "text": f"Last rotated {secret['rotated_at']:%Y-%m-%d}; policy is every {secret['rotation_policy_days']} days",
+                "actor": None,
+                "target": {"kind": "secret", "id": secret["name"], "label": secret["name"]},
+                "project_id": project_id,
+                "read": reads.get(nid, False),
+                "created_at": secret["rotation_due_at"] - (timedelta(0) if overdue else timedelta(days=DUE_SOON_DAYS)),
             }
         )
     return out

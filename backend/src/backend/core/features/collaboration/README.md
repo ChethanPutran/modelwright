@@ -17,22 +17,25 @@ Modules: ``store`` (tables), ``mentions`` (``@handle`` resolution), ``service`` 
 ### Files
 
 - `__init__.py`: Collaboration (ISS-0277, ISS-0230): comment threads and markdown notes on project objects, mentions, and the stored notifications that follow from them.
-- `derived.py`: Notifications read from other tables: deployment alerts and finished rollouts.
+- `derived.py`: Notifications read from other tables: deployment alerts, finished rollouts and secrets due for rotation.
+- `events.py`: Stored notifications for things that happen outside a request: a deployment turning unhealthy, a sweep or a data import ending (ISS-0293). The code that sees the event calls one of these; a failure to store a notification is logged and never breaks the job that caused it.
+- `graph_threads.py`: Model graph node comments as the Model Studio shows them (ISS-0292): numbered threads pinned to nodes.
+- `kinds.py`: The kinds of notification the platform emits, for the per-user settings (ISS-0291).
 - `mentions.py`: ``@handle`` mentions in comment text, resolved against the project's members.
 - `service.py`: The rules of comments and notes: who may change what, mentions, and the notifications a comment causes.
 - `store.py`: Comments, notes and stored notifications in the run-store database (Alembic revision 0022).
 
 ### Used by other packages (its public interface)
 
-`derived`, `service`, `store.CollaborationStore`, `store.CommentNotFoundError`, `store.NoteConflictError`, `store.get_collaboration_store`, `store.reset_collaboration_store`
+`derived`, `events`, `graph_threads`, `kinds`, `service`, `store.CollaborationStore`, `store.CommentNotFoundError`, `store.NoteConflictError`, `store.get_collaboration_store`, `store.reset_collaboration_store`
 
 ### Depends on
 
-`features.workspace`, `platform.database`, `tenancy.identity`
+`features.workspace`, `platform.database`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
-`api.routes`, `controllers`, `main`
+`api.routes`, `controllers`, `features.bundles`, `features.stages`, `dependencies`, `main`
 
 ### Settings read
 
@@ -41,5 +44,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_collaboration.py`
+- `backend/tests/api/test_graph_comments.py`
+- `backend/tests/api/test_notification_settings_and_events.py`
 
 <!-- module-facts:end -->

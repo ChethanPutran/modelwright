@@ -95,11 +95,12 @@ async def dataset_details(
 async def delete_dataset(
     dataset_id: str, request: Request, controller: DatasetController = Depends(get_dataset_controller)
 ) -> Response:
-    """Delete a dataset; refused with 409 (naming them) while a labeling task or data pipeline reads it."""
+    """Delete a dataset; refused with 409 (naming them) while a labeling task, data pipeline, saved training pipeline,
+    training recipe or automation reads it."""
     project_id = current_project(request)
     try:
-        await controller.require(dataset_id, project_id)  # 404 first for a dataset that is not here
-        readers = await dataset_readers.readers(project_id, dataset_id)
+        dataset = await controller.meta(dataset_id, project_id)  # 404 first for a dataset that is not here
+        readers = await dataset_readers.readers(project_id, dataset)
         if readers:
             raise HTTPException(status_code=409, detail=dataset_readers.refusal(readers))
         await controller.delete(dataset_id, project_id)

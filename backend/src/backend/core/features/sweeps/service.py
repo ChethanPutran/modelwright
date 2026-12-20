@@ -21,7 +21,7 @@ from backend.core.features.sweeps.models import (
     SweepStatus,
     TrialStatus,
 )
-from backend.core.features.sweeps.ports import RecipeSource, TrialLauncher
+from backend.core.features.sweeps.ports import RecipeSource, SweepNotify, TrialLauncher
 from backend.core.features.sweeps.runner import POLL_SECONDS, SweepRunner
 from backend.core.features.sweeps.store import SweepStore
 from backend.core.features.sweeps.views import best_trial, sweep_view, trial_view
@@ -39,8 +39,14 @@ class SweepService:
     """Sweeps of a project and the runner tasks of the live ones (one service per process)."""
 
     def __init__(
-        self, store: SweepStore, launcher: TrialLauncher, recipes: RecipeSource, poll_seconds: float = POLL_SECONDS
+        self,
+        store: SweepStore,
+        launcher: TrialLauncher,
+        recipes: RecipeSource,
+        poll_seconds: float = POLL_SECONDS,
+        notify: SweepNotify | None = None,
     ) -> None:
+        self.notify = notify
         self.store = store
         self.launcher = launcher
         self.recipes = recipes
@@ -55,7 +61,9 @@ class SweepService:
 
     def runner(self, sweep_id: str) -> SweepRunner:
         """The runner of one sweep (tests tick it directly)."""
-        return SweepRunner(sweep_id, self.store, self.launcher, self.recipes, self._lock(sweep_id), self.poll_seconds)
+        return SweepRunner(
+            sweep_id, self.store, self.launcher, self.recipes, self._lock(sweep_id), self.poll_seconds, self.notify
+        )
 
     def _start_runner(self, sweep_id: str) -> None:
         task = self._tasks.get(sweep_id)

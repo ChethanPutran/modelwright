@@ -115,3 +115,43 @@ def test_a_broken_parquet_file_has_no_columns_and_no_rows(tmp_path: Path) -> Non
     (tmp_path / "bad.parquet").write_bytes(b"not parquet")
     assert explorer.columns(tmp_path) == {}
     assert explorer.parquet_head(tmp_path / "bad.parquet", 3) == []
+
+
+def test_saved_pipelines_recipes_and_automations_that_name_the_dataset_block_its_delete(
+    env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ISS-0321: a training pipeline or recipe names the dataset by path, an automation trigger by id."""
+    from backend.controllers import recipe_controller
+    from backend.core.features.automations import get_automation_store, reset_automation_store
+    from backend.core.features.training.recipes import RecipeStore
+    from backend.core.features.workspace.store import TRAINING
+
+    client, tmp = env["client"], env["tmp"]
+    asyncio.run(reset_automation_store())
+    monkeypatch.setattr(recipe_controller, "_controller", recipe_controller.RecipeController(RecipeStore(tmp / "rc")))
+    portal = client.portal
+    assert portal is not None
+    meta, other = _csv(env), _csv(env, "other.csv")
+    pipeline = {"nodes": [{"id": "t", "settings": {"dataset_config": {"dataset_path": meta["path"] + "/part-1.csv"}}}]}
+    portal.call(get_workspace_store().create_definition, "default", "train people", pipeline, None, TRAINING)
+    recipe_controller.get_recipe_controller().store.create("people recipe", {}, {"dataset_id": meta["id"]}, "default")
+    fields = {
+        "name": "retrain on new people",
+        "enabled": True,
+        "trigger": {"type": "dataset_change", "config": {"dataset_id": meta["id"], "min_new_rows": 1}},
+        "conditions": [],
+        "actions": [],
+    }
+    portal.call(get_automation_store().create, "default", fields, "local", None)
+
+    detail = client.delete(f"{URL}/{meta['id']}").json()["detail"]
+    for named in (
+        "saved training pipeline 'train people'",
+        "training recipe 'people recipe'",
+        "automation 'retrain on new people'",
+    ):
+        assert named in detail
+    assert Path(meta["path"]).exists()
+    # An unrelated dataset (another folder, same parent) is not caught by the path match, and nothing reads it.
+    assert client.delete(f"{URL}/{other['id']}").status_code == 204
+    asyncio.run(reset_automation_store())

@@ -12,6 +12,7 @@ test('object references open their screen, unknown kinds open nothing', () => {
   assert.equal(objectPath({ kind: 'project', id: 'p_1' }), '/overview');
   assert.equal(objectPath({ kind: 'model_version', id: 'retina:3' }), '/models/retina?version=3');
   assert.equal(objectPath({ kind: 'model_graph', id: 'mg 1' }), '/studio/models/mg%201');
+  assert.equal(objectPath({ kind: 'secret', id: 'HF_TOKEN' }), '/secrets');
   assert.equal(objectPath({ kind: 'comment', id: 'c1' }), null);
   assert.equal(objectPath(null), null);
 });
