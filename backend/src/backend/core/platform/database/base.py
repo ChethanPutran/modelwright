@@ -11,7 +11,7 @@ import asyncio
 import logging
 import weakref
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from sqlalchemy import Connection, event, inspect
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -70,12 +70,39 @@ def migrate(connection: Connection) -> None:
 _MIGRATION_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
 
 
+def _lock_database_file(engine: AsyncEngine) -> IO[str] | None:
+    """Take an exclusive lock shared by every process using the same SQLite file; ``None`` when there is nothing to lock.
+
+    The first start of a stack opens one empty database from several processes (API, coordinator, workers) at once;
+    without this lock they each run the migrations and the loser fails with "table ... already exists" (ISS-0286). The
+    lock is a file next to the database (``<db>.migrate.lock``) that is held until the returned handle is closed. A
+    server database (Postgres) and platforms without ``fcntl`` are not locked here. Blocks until the lock is free.
+    """
+    path = engine.url.database if engine.url.get_backend_name() == "sqlite" else None
+    if not path or path == ":memory:":
+        return None
+    try:
+        import fcntl
+    except ImportError:  # not POSIX
+        logger.warning("No cross-process migration lock on this platform (no fcntl)")
+        return None
+    handle = Path(f"{path}.migrate.lock").open("a")
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    return handle
+
+
 async def migrate_engine(engine: AsyncEngine) -> None:
-    """``migrate`` on ``engine``, one store at a time in this process."""
+    """``migrate`` on ``engine``, one store at a time in this process and one process at a time per SQLite file."""
     loop = asyncio.get_running_loop()
     lock = _MIGRATION_LOCKS.setdefault(loop, asyncio.Lock())
-    async with lock, engine.begin() as conn:
-        await conn.run_sync(migrate)
+    async with lock:
+        handle = await asyncio.to_thread(_lock_database_file, engine)  # may wait for another process
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(migrate)
+        finally:
+            if handle is not None:
+                handle.close()
 
 
 def default_url() -> str:

@@ -40,10 +40,13 @@ def _view(run: dict[str, Any]) -> dict[str, Any]:
 
 
 def _model_path(run: dict[str, Any]) -> str | None:
-    """The model the run produced: the last training, fine-tuning or optimization step's ``model_path``."""
+    """The model the run produced: the last training, fine-tuning or optimization step's ``model_path``.
+
+    The folder the step wrote wins over its copy in the artifact store (``artifacts``, ARTIFACT_STORE=s3): the
+    registry reads a version's model from the folder (ISS-0352)."""
     found = None
     for step in run.get("steps") or []:
-        outputs = {**(step.get("outputs") or {}), **(step.get("artifacts") or {})}
+        outputs = {**(step.get("artifacts") or {}), **(step.get("outputs") or {})}
         if step.get("job_type", step.get("type")) in MODEL_STEPS and outputs.get("model_path"):
             found = str(outputs["model_path"])
     return found
