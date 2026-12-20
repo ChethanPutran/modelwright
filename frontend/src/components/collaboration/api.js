@@ -13,3 +13,6 @@ const notePath = (target) => `/notes/${encodeURIComponent(target.kind)}/${encode
 export const getNote = (target) => apiService.request(notePath(target));
 export const putNote = (target, markdown, baseRevision) =>
   apiService.request(notePath(target), { method: 'PUT', data: { markdown, base_revision: baseRevision } });
+
+/** The people a comment of the current project can mention: [{ user_id, name, email, role, handle }]. */
+export const listMentionable = () => apiService.request('/comments/mentionable');

@@ -319,3 +319,24 @@ def test_stopped_runs_and_deployment_alerts_notify(world: dict[str, Any]) -> Non
     alerts = _notes_of(world, "vic", "alerts")
     assert {n["kind"] for n in alerts} == {"run_stopped", "run_interrupted", "deployment_alert"}
     assert run_notifications.counts(alerts)["alerts_unread"] == 3
+
+
+def test_mentionable_lists_the_members_and_every_handle_notifies_that_person(world: dict[str, Any]) -> None:
+    response = world["client"].get("/api/v1/comments/mentionable", headers=_as(world, "dana"))
+    assert response.status_code == 200, response.text
+    listed = response.json()
+    names = [m["name"] for m in listed]
+    assert names == sorted(names)
+    assert "zed" not in names  # not a member of the project
+    assert {"dana", "ravi", "vic"} <= set(names)
+    ravi = next(m for m in listed if m["name"] == "ravi")
+    assert ravi["handle"] == "ravi" and ravi["user_id"] == world["people"]["ravi"][0]
+    _comment(world, "dana", f"@{ravi['handle']} please look at this")
+    mentions_tab = _notes_of(world, "ravi", "mentions")
+    assert len(mentions_tab) == 1 and mentions_tab[0]["kind"] == "mention"
+
+
+def test_mentionable_handle_drops_spaces_and_still_resolves() -> None:
+    member = {"user_id": "u1", "name": "Li Wei", "email": None, "role": "developer"}
+    assert mentions.handle(member) == "LiWei"
+    assert mentions.resolve("hi @LiWei", [member]) == [member]

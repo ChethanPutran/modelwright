@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.controllers.workspace_controller import WorkspaceController
-from backend.core.features.collaboration import service
+from backend.core.features.collaboration import mentions, service
 from backend.core.features.collaboration.store import CollaborationStore, get_collaboration_store
 from backend.core.features.registry.store import RegistryError, get_registry_store
 from backend.core.features.workspace.runs import run_label
@@ -73,6 +73,20 @@ class CollaborationController:
                 threads[-1].append(item)
         threads.sort(key=lambda t: t[0]["created_at"], reverse=True)
         return [item for thread in threads for item in thread]
+
+    async def mentionable(self, project_id: str) -> list[dict[str, Any]]:
+        """Who ``@handle`` can name in this project, with the handle the autocomplete inserts."""
+        members = await WorkspaceController.members(project_id)
+        return [
+            {
+                "user_id": m["user_id"],
+                "name": m["name"],
+                "email": m.get("email"),
+                "role": m["role"],
+                "handle": mentions.handle(m),
+            }
+            for m in sorted(members, key=lambda m: str(m["name"]).lower())
+        ]
 
     async def create_comment(
         self,

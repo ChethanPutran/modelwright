@@ -64,6 +64,16 @@ class Comment(Contract):
     can_edit: bool = Field(False, description="the caller is the author or a project admin")
 
 
+class Mentionable(Contract):
+    """A person a comment can mention with ``@handle``: the project's members (everyone enabled in the default project)."""
+
+    user_id: str
+    name: str
+    email: str | None = None
+    role: str
+    handle: str = Field(..., description="Inserted after the @; always resolves to this person")
+
+
 class CommentCreate(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {"target": _RUN, "text": "@ravi please check the learning rate"}
     target: TargetRef | None = Field(None, description="omit on a reply: it follows the parent")
