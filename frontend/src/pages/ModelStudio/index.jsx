@@ -20,7 +20,9 @@ import CodeView from './components/views/CodeView.jsx';
 import ValidationPanel from './components/views/ValidationPanel.jsx';
 import CommentsPanel from './components/views/CommentsPanel.jsx';
 import { plural, useLoad } from './components/views/viewUtils.js';
-import { getLiveRoom, listComments } from './api.js';
+import { listComments } from './api.js';
+import { useLiveRoom } from './useLiveRoom.js';
+import { mergeComment } from './liveOps.js';
 import { LiveCursors, LiveNotices, LiveStatus } from './components/views/LivePresence.jsx';
 import { nodePresence } from './components/views/livePresence.js';
 import { ComponentNode, GraphInputNode, GraphOutputNode, ShapeEdge, SubgraphFrameNode } from './components/StudioNodes.jsx';
@@ -174,8 +176,34 @@ function Studio({ graphId }) {
   const theme = useTheme();
   // Collaborating (the Comments or History tab): the live room's presence is drawn on the canvas and in the toolbar.
   const collaborating = mode === 'graph' && (panel === 'comments' || panel === 'history');
-  const live = useLoad(() => getLiveRoom(doc.graphId), collaborating && doc?.graphId ? doc.graphId : null);
-  const presence = useMemo(() => (collaborating ? nodePresence(live.data, theme) : {}), [collaborating, live.data, theme]);
+  const [toast, setToast] = useState(null);
+  // The live room of a stored graph (ISS-0121): others' edits arrive as operations, presence as frames.
+  const setComments = comments.setData;
+  const onLiveEvent = useCallback(
+    (frame) => {
+      if (frame.type === 'comment') setComments((data) => mergeComment(data, frame.event, frame.comment));
+      else if (frame.type === 'rejected') setToast({ severity: 'warning', text: `Your change was not applied: ${frame.reason}` });
+      else if (frame.type === 'conflict') {
+        setToast({ severity: 'info', text: `${frame.winner?.name || 'Someone'} changed ${frame.setting || 'this node'} of ${frame.node_uid} at the same time; the latest change is kept` });
+      }
+    },
+    [setComments],
+  );
+  const liveRoom = useLiveRoom(useStudioStore, doc?.graphId || null, Boolean(doc?.graphId), onLiveEvent);
+  const live = { data: liveRoom.room };
+  // Co-editors' cursors, node tags and changes are drawn whenever someone else is in the room.
+  const withOthers = (liveRoom.room?.participants || []).some((p) => !p.you);
+  const showPresence = collaborating || withOthers;
+  const presence = useMemo(() => (showPresence ? nodePresence(liveRoom.room, theme) : {}), [showPresence, liveRoom.room, theme]);
+  const { sendSelect, sendCursor, connected: liveConnected } = liveRoom;
+  // The node this person has selected is tagged with their name on the others' canvases.
+  const selectedUid = useMemo(() => {
+    const n = definition?.nodes?.find((x) => x.id === selection);
+    return n ? n.uid || n.id : null;
+  }, [definition, selection]);
+  useEffect(() => {
+    if (liveConnected) sendSelect(selectedUid);
+  }, [liveConnected, selectedUid, sendSelect]);
   // The palette and the side panel change the canvas's size: show the graph again for the new size.
   const reviewingPanel = panel !== 'inspector';
   useEffect(() => {
@@ -191,7 +219,6 @@ function Studio({ graphId }) {
   }, [panel]);
   const [dialog, setDialog] = useState(null);
   const [saved, setSaved] = useState({ items: [], loading: false, error: null });
-  const [toast, setToast] = useState(null);
   const [saving, setSaving] = useState(false);
 
   // The edited definition is part of the key: switching definitions re-validates.
@@ -855,6 +882,8 @@ function Studio({ graphId }) {
         multiSelectionKeyCode={['Control', 'Meta']}
         deleteKeyCode={['Delete', 'Backspace']}
         onInit={() => setTimeout(showGraph, 50)}
+        onMouseMove={(e) => sendCursor(flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }))}
+        onMouseLeave={() => sendCursor(null)}
         minZoom={0.1}
         proOptions={{ hideAttribution: true }}
       >
@@ -871,10 +900,10 @@ function Studio({ graphId }) {
             <span>Edges show tensor shapes</span>
           </Box>
         )}
-        {collaborating && <LiveCursors room={live.data} />}
+        {showPresence && <LiveCursors room={live.data} />}
         <Background variant={BackgroundVariant.Dots} gap={18} size={2} color={theme.palette.graph.dot} bgColor={theme.palette.background.canvas} />
       </ReactFlow>
-      {collaborating && (
+      {showPresence && (
         <LiveNotices
           room={live.data}
           onFollow={(user) => {

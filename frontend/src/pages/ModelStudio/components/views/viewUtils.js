@@ -28,7 +28,8 @@ export function useLoad(fn, key) {
     data: current ? state.data : null,
     error: current ? state.error : null,
     loading: key !== null && !current,
-    setData: (data) => setState((s) => ({ ...s, data })),
+    // `data` or an updater `(current) => next` (a live comment frame merges into the latest list).
+    setData: (data) => setState((s) => ({ ...s, data: typeof data === 'function' ? data(s.data) : data })),
   };
 }
 

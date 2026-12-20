@@ -87,6 +87,9 @@ class LiveParticipant(Contract):
         "editing": True,
         "cursor": LiveCursor.EXAMPLE,
     }
+    connection_id: str | None = Field(
+        None, description="NEW, the live connection (one person may have several tabs open); null for a GET caller"
+    )
     user: GraphParticipant
     you: bool = Field(description="this connection's own entry (no cursor or tag is drawn for it)")
     node_uid: str | None = Field(None, description="uid of the node the person has selected, if any")
@@ -121,6 +124,7 @@ class LiveRoom(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "graph_id": "mg_2c44c63c91e7",
         "revision_number": 42,
+        "version": 317,
         "synced": True,
         "validated_by_server": True,
         "participants": [
@@ -138,10 +142,53 @@ class LiveRoom(Contract):
     }
     graph_id: str
     revision_number: int = Field(description="revision the room's working copy is based on")
+    version: int = Field(0, description="NEW, the room's operation counter: send it as base_version with an edit")
     synced: bool = Field(description="every local change has been accepted by the server")
     validated_by_server: bool = Field(description="the working copy was validated by the server after the last change")
     participants: list[LiveParticipant] = Field(description="everyone in the room, this connection included")
     recent_changes: list[LiveChange] = Field(description="the latest changes by others, newest first")
+
+
+class LiveOpsFrame(Contract):
+    """Client -> server on ``WS /model-graphs/{id}/live`` (token as the ``llm-platform.bearer`` subprotocol, project
+    as the ``project`` query parameter). Other client frames: ``{"type": "cursor", "cursor": {x, y} | null}``,
+    ``{"type": "select", "node_uid", "editing"}``, ``{"type": "ping"}`` and ``{"type": "sync"}`` (send the room again).
+    Operations are defined in ``core/engines/model_studio/live_ops.py``."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "type": "ops",
+        "base_version": 317,
+        "client_op_id": "c_18",
+        "ops": [{"op": "set_param", "node": "block_e410", "param": "heads", "value": 12}],
+    }
+    type: str = Field(description="'ops'")
+    base_version: int = Field(description="room version the edit was made on")
+    client_op_id: str | None = Field(None, description="echoed in the ops (acknowledgement) or rejected frame")
+    ops: list[dict[str, Any]] = Field(description="GraphOps: set_param, set_node, remove_node, add_edge, ...")
+
+
+class LiveServerFrame(Contract):
+    """Server -> client frames: ``room`` first (snapshot, package and version), then ``ops`` (an accepted batch, to
+    everyone including its author), ``presence``, ``comment`` (a thread written over REST), ``rejected`` (to the
+    author: ``stale``, ``invalid`` or ``structure``), ``conflict`` (to both authors when a later batch overwrote a
+    field), ``pong`` and ``error``."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "type": "ops",
+        "version": 318,
+        "connection_id": "lc_5b1d0e2a9f3c",
+        "client_op_id": "c_18",
+        "author": _ASHA,
+        "ops": [{"op": "set_param", "node": "block_e410", "param": "heads", "value": 12}],
+        "changes": [LiveChange.EXAMPLE],
+    }
+    type: str = Field(description="room, ops, presence, comment, rejected, conflict, pong or error")
+    version: int | None = Field(None, description="room version after the frame")
+    connection_id: str | None = Field(None, description="the connection the frame is about")
+    client_op_id: str | None = Field(None)
+    author: GraphParticipant | None = Field(None)
+    ops: list[dict[str, Any]] | None = Field(None)
+    changes: list[LiveChange] | None = Field(None)
 
 
 class GraphCommentList(Contract):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
 
 from backend.api.schemas.common import JobAccepted
@@ -44,7 +44,13 @@ from backend.core.engines.model_studio.wizard import modality_tasks
 from backend.core.features.collaboration.store import CommentNotFoundError
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.tenancy.audit.events import annotate
-from backend.core.tenancy.identity.auth import current_principal, current_project
+from backend.core.tenancy.identity.auth import (
+    action_for,
+    current_principal,
+    current_project,
+    require_websocket_token,
+    websocket_subprotocol,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -448,8 +454,8 @@ async def resolve_comment(
 async def live_room(
     graph_id: str, request: Request, controller: ModelStudioController = Depends(get_model_studio_controller)
 ) -> dict[str, Any]:
-    """The live room snapshot. There is no live editing room yet (ISS-0121): the caller is the only participant and
-    no live changes are reported; a WebSocket upgrade is not served."""
+    """The live room snapshot: everyone in this process's room of the graph (the caller listed as ``you``), their
+    cursors and selections, and the latest changes by others. The room itself is the WebSocket on the same path."""
     try:
         return await controller.live_room(graph_id, _author(request), current_project(request))
     except GraphNotFoundError as exc:
@@ -548,3 +554,52 @@ async def export_graph_project(
     return Response(
         content=data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'}
     )
+
+
+# The live editing room (d21 CoEditing, ISS-0121). A separate router: the graphs router's project check reads the HTTP
+# request, and a WebSocket carries its token and project in the handshake instead (require_websocket_token).
+live_router = APIRouter(prefix="/model-graphs", tags=["model-studio"])
+
+
+@live_router.websocket("/{graph_id}/live")
+async def live_socket(
+    websocket: WebSocket,
+    graph_id: str,
+    _auth: None = Depends(require_websocket_token),
+    controller: ModelStudioController = Depends(get_model_studio_controller),
+) -> None:
+    """Join the graph's live room: presence, cursors, selections and edits as operations (see LiveOpsFrame and
+    LiveServerFrame). Needs the role that edits the graph (the same action as PUT /model-graphs/{id}) in the graph's
+    project."""
+    principal = websocket.state.principal
+    action = action_for("PUT", f"/model-graphs/{graph_id}")
+    if not principal.can(action):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason=f"Your role does not allow this ({action})")
+        return
+    try:
+        project_id = await controller.graph_project(graph_id)
+    except GraphNotFoundError:
+        project_id = None
+    if project_id is None or project_id != websocket.state.project_id:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason=f"Model graph '{graph_id}' not found")
+        return
+    await websocket.accept(subprotocol=websocket_subprotocol(websocket))
+
+    async def send(frame: dict[str, Any]) -> None:
+        await websocket.send_json(frame)
+
+    user = {"id": principal.user_id or principal.subject, "name": principal.name}
+    hub = controller.live
+    connection_id = await hub.join(graph_id, project_id, user, send)
+    try:
+        while True:
+            try:
+                frame = await websocket.receive_json()
+            except ValueError:
+                await send({"type": "error", "message": "Frames are JSON objects"})
+                continue
+            await hub.handle(connection_id, frame)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await hub.leave(connection_id)

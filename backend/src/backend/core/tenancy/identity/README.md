@@ -25,7 +25,7 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 
 ### Used by other packages (its public interface)
 
-`auth`, `auth.TokenAuthMiddleware`, `auth.auth_enabled`, `auth.current_principal`, `auth.current_project`, `auth.require`, `auth.require_websocket_token`, `auth.websocket_subprotocol`, `oidc`, `store.ACTION_ROLE`, `store.ANONYMOUS`, `store.Action`, `store.IdentityError`, `store.IdentityNotFoundError`, `store.IdentityStore`, `store.InviteConflictError`, `store.MAX_TOKEN_DAYS`, `store.Principal`, `store.ROLES`, `store.ROLE_DESCRIPTIONS`, `store.ROLE_LABELS`, `store.Role`, `store.get_identity_store`, `store.reset_identity_store`
+`auth`, `auth.TokenAuthMiddleware`, `auth.action_for`, `auth.auth_enabled`, `auth.current_principal`, `auth.current_project`, `auth.require`, `auth.require_websocket_token`, `auth.websocket_subprotocol`, `oidc`, `store.ACTION_ROLE`, `store.ANONYMOUS`, `store.Action`, `store.IdentityError`, `store.IdentityNotFoundError`, `store.IdentityStore`, `store.InviteConflictError`, `store.MAX_TOKEN_DAYS`, `store.Principal`, `store.ROLES`, `store.ROLE_DESCRIPTIONS`, `store.ROLE_LABELS`, `store.Role`, `store.get_identity_store`, `store.reset_identity_store`
 
 ### Depends on
 

@@ -7,6 +7,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from pydantic_core import to_jsonable_python
+
 from backend.controllers.workspace_controller import WorkspaceController
 from backend.core.engines.model_studio import custom_components as custom
 from backend.core.engines.model_studio.codegen import CodegenError, generate
@@ -30,6 +32,7 @@ from backend.core.engines.model_studio.inspector import (
     attention_map,
     run_inspection,
 )
+from backend.core.engines.model_studio.live import LiveHub, RedisBus
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.targets import check_target
@@ -52,9 +55,27 @@ WORKING_COPY = "working"  # the GraphDiff head that means the saved working copy
 class ModelStudioController:
     def __init__(self, store: ModelGraphStore | None = None) -> None:
         self.store = store or ModelGraphStore(settings.MODEL_STORAGE_PATH / "graphs")
+        self._live: LiveHub | None = None
         self.custom_store = custom.CustomComponentStore(settings.MODEL_STORAGE_PATH / "components")
         self.dataset_store: Any = None  # the uploads store, made on first use (its constructor creates the folder)
         self._inspection_tasks: dict[str, asyncio.Task[None]] = {}
+
+    @property
+    def live(self) -> LiveHub:
+        """The live co-editing rooms of this process (ISS-0121); Redis pub/sub joins processes in shared_memory mode."""
+        if self._live is None or self._live.store is not self.store:
+            bus = RedisBus(settings.REDIS_URL) if settings.ORCHESTRATION_BACKEND == "shared_memory" else None
+            self._live = LiveHub(self.store, self._colour_slots, initials, bus)
+        return self._live
+
+    async def _colour_slots(self, graph_id: str, project_id: str) -> dict[str, int]:
+        """Presence colour of everyone who commented on the graph: the same slot their comment pins use."""
+        return graph_threads.colours(await self._graph_comments(graph_id, project_id))
+
+    async def close_live(self) -> None:
+        if self._live is not None:
+            await self._live.close()
+            self._live = None
 
     @staticmethod
     def components() -> dict[str, Any]:
@@ -187,7 +208,10 @@ class ModelStudioController:
         author: dict[str, str] | None = None,
         base_revision: str | None = None,
     ) -> dict[str, Any]:
-        return await asyncio.to_thread(self.store.save, graph_id, package, author, base_revision)
+        result = await asyncio.to_thread(self.store.save, graph_id, package, author, base_revision)
+        if self._live is not None and author is not None:
+            await self._live.saved(graph_id, package.model_copy(update={"id": graph_id}).model_dump(mode="json"), author)
+        return result
 
     async def delete_graph(self, graph_id: str) -> None:
         await asyncio.to_thread(self.store.delete, graph_id)
@@ -458,7 +482,9 @@ class ModelStudioController:
             )
         except collaboration.CommentInvalidError as exc:
             raise ValueError(str(exc)) from exc
-        return await self._thread(graph_id, project_id, principal, created["id"])
+        thread = await self._thread(graph_id, project_id, principal, created["id"])
+        await self._push_comment(graph_id, "added", thread)
+        return thread
 
     async def reply_comment(
         self, graph_id: str, comment_id: str, text: str, principal: Principal, project_id: str
@@ -473,6 +499,7 @@ class ModelStudioController:
             raise ValueError(str(exc)) from exc
         comments = await self._graph_comments(graph_id, project_id)
         stored = next(c for c in comments if c["id"] == created["id"])
+        await self._push_comment(graph_id, "replied", await self._thread(graph_id, project_id, principal, comment_id))
         return graph_threads.reply_view(stored, graph_threads.colours(comments), principal)
 
     async def resolve_comment(
@@ -480,18 +507,24 @@ class ModelStudioController:
     ) -> dict[str, Any]:
         await self._thread(graph_id, project_id, principal, comment_id)
         await collaboration.update(get_collaboration_store(), principal, project_id, [], comment_id, None, resolved)
-        return await self._thread(graph_id, project_id, principal, comment_id)
+        thread = await self._thread(graph_id, project_id, principal, comment_id)
+        await self._push_comment(graph_id, "resolved" if resolved else "reopened", thread)
+        return thread
+
+    async def _push_comment(self, graph_id: str, event: str, thread: dict[str, Any]) -> None:
+        """Comment writes reach every open studio of the graph through its live room (ISS-0121)."""
+        if self._live is not None:
+            await self._live.push_comment(graph_id, event, to_jsonable_python(thread))
 
     async def _live_room(self, graph_id: str, you: dict[str, str], project_id: str) -> dict[str, Any]:
-        """The room snapshot as far as the server knows it: there is no live room yet (ISS-0121), so the only
-        participant is the caller, nothing is pending on the server (edits are saved with PUT) and no change by
-        someone else has arrived live."""
+        """The room as this process knows it; without an open room the caller is alone and nothing changed live."""
         revisions = await asyncio.to_thread(self.store.revisions, graph_id)
         slots = graph_threads.colours(await self._graph_comments(graph_id, project_id))
         person = {**you, "initials": initials(you["name"]), "color": slots.get(you["id"], len(slots))}
         return {
             "graph_id": graph_id,
             "revision_number": revisions[0]["number"] if revisions else 0,
+            "version": 0,
             "synced": True,
             "validated_by_server": False,
             "participants": [{"user": person, "you": True, "node_uid": None, "editing": False, "cursor": None}],
@@ -499,6 +532,11 @@ class ModelStudioController:
         }
 
     async def live_room(self, graph_id: str, you: dict[str, str], project_id: str) -> dict[str, Any]:
+        if self._live is not None:
+            await self._live.refresh_slots(graph_id)
+            room = self._live.snapshot(graph_id, you)
+            if room is not None:
+                return room
         return await self._live_room(graph_id, you, project_id)
 
     async def revision_code(self, graph_id: str, digest: str | None) -> dict[str, Any]:

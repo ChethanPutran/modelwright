@@ -690,13 +690,38 @@ Several people edit one graph live with presence, server-validated changes, comm
 project check answers 404 elsewhere). Author and resolver come from the principal (the local user without auth);
 mentions match `@name` against the graph's commenters and, with auth on, the project's members; text is 1..4000
 characters; a thread must be pinned to a node of the working copy (422 otherwise); `node_label` is the node's current
-label. Presence colour slots are per graph, in order of first appearance. **`GET /live` is a plain GET snapshot, not a
-WebSocket:** there is no live room, so the caller is the only participant, `recent_changes` is empty, `synced` is true
-(the server holds no unsaved edits; edits are saved with PUT) and `validated_by_server` is false (ISS-0121).
+label. Presence colour slots are per graph, in order of first appearance (a co-editor without comments takes the first
+free slot in the room).
+
+**Live room (implemented, 2026-12-19, ISS-0121).** `WS /model-graphs/{graph_id}/live` (`live_router` in
+`api/routes/model_studio.py`, rooms in `core/engines/model_studio/live.py`, operations in `live_ops.py`). The token is
+the `llm-platform.bearer` subprotocol and the project the `project` query parameter, as for `/ws/*`; the caller needs
+the role of `action_for("PUT", "/model-graphs/{id}")` (developer) and the graph must be in that project, else the
+handshake is closed with 1008. Frames (contracts `LiveOpsFrame`, `LiveServerFrame` in `api/schemas/graph_comments.py`):
+
+- server: `room` first (`LiveRoom` with the new `version`, the working copy as `package`, the `connection_id`), then
+  `ops` (an accepted batch with its `version`, author and `changes`, to everyone, the author's copy being the
+  acknowledgement), `presence` (participants, each with its `connection_id`), `comment` (`event` added, replied,
+  resolved or reopened, and the thread, after a REST write), `rejected` (`stale`, `invalid` or `structure`, to the
+  author), `conflict` (to both authors), `pong`, `error`;
+- client: `ops` (`base_version`, `client_op_id`, GraphOps), `cursor`, `select` (`node_uid`, `editing`), `ping`, `sync`.
+
+GraphOps: `set_param`, `set_node`, `remove_node`, `add_edge`, `remove_edge`, `set_layout`, `replace_package` (nodes
+found by uid, else id; `definition` defaults to the main one). The server applies a batch to its copy, validates the
+MGIR schema and refuses a batch that adds a breaking structure error (cycle, missing endpoint, two edges into one
+input, duplicate id, unknown component, recursion); unconnected ports only add diagnostics. A batch based on an older
+version is rebased (last writer wins per node field, both authors get a `conflict` frame); a stale `replace_package`
+or a base older than the room's log (`live_log_size`; the limits are in `ModelStudioConfig`) is refused and the
+client resyncs. The working copy is written per batch and saved as a
+revision after `live_save_seconds` of quiet and when the room empties. A PUT while the room is open reaches it as a
+`replace_package` batch. In `shared_memory` mode the processes share rooms over the Redis channel
+`model-studio:live`; a Lua script increments the graph's version and publishes in one step, so every process
+applies batches in the same order. `GET /live` returns this process's room as seen by the caller (participants,
+cursors, others' `recent_changes`), or the caller alone when nobody has the graph open. Known limits: ISS-0203.
 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
-| `GET /model-graphs/{graph_id}/live` | WebSocket: live editing room (ops, presence, server validation, conflicts, saves) | LiveServerMessage (frames) (101) | New core/engines/model_studio/live.py room per graph: the server is the authority, applies GraphOps to the working copy in order, runs validator.analyze, rejects ops that break structure (not ones that only add diagnostics), last write wins per (node uid, param) and both authors get a conflict frame. Saves via ModelGraphStore.save (debounced) so revisions keep working. local mode: in-process hub; shared_memory: Redis pub/sub channel per graph. Auth: token in the first frame or query (WebSockets carry no headers from browsers) plus project check like _graph_in_project. |
+| `GET /model-graphs/{graph_id}/live` | WebSocket: live editing room (ops, presence, server validation, conflicts, saves) | LiveServerFrame (frames) (101) | Implemented (see above). Planned as: core/engines/model_studio/live.py room per graph: the server is the authority, applies GraphOps to the working copy in order, runs validator.analyze, rejects ops that break structure (not ones that only add diagnostics), last write wins per (node uid, param) and both authors get a conflict frame. Saves via ModelGraphStore.save (debounced) so revisions keep working. local mode: in-process hub; shared_memory: Redis pub/sub channel per graph. Auth: token in the first frame or query (WebSockets carry no headers from browsers) plus project check like _graph_in_project. |
 | `GET /model-graphs/{graph_id}/comments` | Comment threads on a graph | list[GraphComment] | New comments.json per graph in ModelGraphStore (Postgres later, ISS-0004). Small list per graph. |
 | `POST /model-graphs/{graph_id}/comments` | Start a thread pinned to a node uid | GraphComment (201) | Author from the principal; mentions parsed from @name against project members; broadcast a comment frame to the live room. |
 | `POST /model-graphs/{graph_id}/comments/{comment_id}/replies` | Reply to a thread | GraphCommentReply (201) | Same as above. |
@@ -704,7 +729,7 @@ WebSocket:** there is no live room, so the caller is the only participant, `rece
 
 **Open questions**
 
-- d10 plans Yjs (CRDT) for co-editing. This contract uses server-ordered JSON GraphOps (simpler, server validates each batch). Confirm JSON ops over Yjs.
+- d10 plans Yjs (CRDT) for co-editing. This contract uses server-ordered JSON GraphOps (simpler, server validates each batch). Built with JSON ops (ISS-0121); Yjs stays open if offline editing is wanted.
 - Node uids: MGIR Node.uid exists but templates set uid = id. Must every node get a stable uid on creation for comments to follow moves/renames?
 - Mentions: should a mention create a notification (Notifications screen, other group)?
 - Without auth (local mode) there is no user identity; show a single anonymous user and hide presence?

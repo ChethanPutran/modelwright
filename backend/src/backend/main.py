@@ -162,6 +162,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await background
 
     await shutdown_sweep_service()
+    await model_studio_routes.get_model_studio_controller().close_live()  # save live rooms' pending revisions
     for task_name in ("utilization_sampler", "metrics_collector"):
         task = getattr(app.state, task_name, None)
     for name in ("utilization_sampler", "automation_scheduler"):
@@ -267,6 +268,7 @@ app.include_router(sample_projects_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(automations_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(assistant_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(model_studio_routes.graphs_router, prefix=settings.API_V1_PREFIX)
+app.include_router(model_studio_routes.live_router, prefix=settings.API_V1_PREFIX)
 # Planned contracts for the proposed screens (docs/design/d21): documented in /docs, answer 501. Last, so real routes win.
 app.include_router(planned_routes.router, prefix=settings.API_V1_PREFIX)
 # Live updates for the UI: /ws/client/{id}, /ws/executions/{id}, /ws/jobs/{id}

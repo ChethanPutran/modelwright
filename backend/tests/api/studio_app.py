@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request, Response, WebSocket
 
 from backend.api.routes import collaboration
 from backend.api.routes import model_studio as routes
@@ -23,6 +23,7 @@ from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.platform.config import settings
+from backend.core.tenancy.identity.auth import require_websocket_token
 from backend.core.tenancy.identity.store import Principal
 
 
@@ -68,6 +69,21 @@ def studio_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     app.include_router(routes.graphs_router, prefix="/api/v1")
     app.include_router(collaboration.router, prefix="/api/v1")  # the generic /comments the graph threads live in
     monkeypatch.setattr(settings, "RUN_STORE_URL", run_store_url(tmp_path))  # comments are stored in the run-store db
+    app.include_router(routes.live_router, prefix="/api/v1")
+
+    async def socket_caller(websocket: WebSocket) -> None:
+        """WebSockets: the caller from X-User (role from X-Role), the project from ?project= as the real check."""
+        user = websocket.headers.get("x-user", "asha")
+        websocket.state.principal = Principal(
+            subject=f"user:{user}",
+            name=user.capitalize(),
+            role=websocket.headers.get("x-role", "admin"),  # type: ignore[arg-type]
+            via="token",
+            user_id=f"u_{user}",
+        )
+        websocket.state.project_id = websocket.query_params.get("project") or "default"
+
+    app.dependency_overrides[require_websocket_token] = socket_caller
     seed_runs(tmp_path, [])  # creates the schema
     store = RunStore(run_store_url(tmp_path))
     app.dependency_overrides[routes.get_run_store] = lambda: store

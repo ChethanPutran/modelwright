@@ -120,6 +120,11 @@ class ModelGraphStore:
         self._write(path / "meta.json", meta)
         return {**self._summary(meta), "new_revision": created}
 
+    def save_working(self, graph_id: str, package: dict[str, Any]) -> None:
+        """Write the working copy only (live co-editing between its debounced revisions, ISS-0121)."""
+        path = self._dir(graph_id)
+        self._write(path / "working.json", {**package, "id": graph_id})
+
     def get(self, graph_id: str) -> dict[str, Any]:
         path = self._dir(graph_id)
         meta = json.loads((path / "meta.json").read_text())
