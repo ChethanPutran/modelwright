@@ -39,6 +39,10 @@ class DataJobsController(BaseController):
         logger.info("Data job %s (%s) started in project %s", job.job_id, job.job_type.value, project_id)
         return {"job_id": str(job.job_id), "execution_id": started.get("execution_id")}
 
+    async def stop_data_job(self, job_id: str) -> bool:
+        """Stop a data job that is still running; False when it is not (finished, unknown)."""
+        return await self.orchestrator.stop_job_if_running(UUID(job_id))
+
     async def add_job(self, **kwargs: Any) -> dict[str, Any]:
         """``start_data_job`` with keyword arguments (the controllers' common entry point)."""
         return await self.start_data_job(**kwargs)

@@ -53,6 +53,12 @@ class AuditActionOption(Contract):
         "comment_deleted",
         "note_saved",
         "project_updated",
+        "connection_created",
+        "connection_updated",
+        "connection_deleted",
+        "user_deleted",
+        "resource_renamed",
+        "resource_updated",
         "resource_deleted",
     ]
     label: str = Field(description="text of the action chip")
@@ -197,6 +203,7 @@ class AuditResourceTypeOption(Contract):
         "labeling_task",
         "comment",
         "note",
+        "connection",
     ]
     label: str
 

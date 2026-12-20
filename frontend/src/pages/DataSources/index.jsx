@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { DesignIcon, fullBleedSx } from '../../components/ui';
+import { DesignIcon, FormDialog, fullBleedSx, useConfirm } from '../../components/ui';
 import ActionNotice from '../../components/ui/ActionNotice';
 import ListPane from '../../components/ui/ListPane';
 import PageHeading from '../../components/ui/PageHeading';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
-import { getConnections, getFilters, getProviders, searchHub } from './api';
+import { createConnection, deleteConnection, getConnectionForm, getConnections, updateConnection, getFilters, getProviders, searchHub } from './api';
 import ImportDialog from './ImportDialog';
 import ResultCard from './ResultCard';
 import SourcesPane from './SourcesPane';
@@ -27,6 +27,8 @@ export default function DataSources() {
   const provider = providerList.find((p) => p.id === picked)
     || providerList.find((p) => p.kind === 'hub' && p.status === 'available') || null;
   const action = usePlannedAction();
+  const [confirm, confirmDialog] = useConfirm();
+  const [connecting, setConnecting] = useState(null); // 'new' or the connection being edited
 
   // null until the user types: the box then shows the query the results answer.
   const [text, setText] = useState(null);
@@ -55,6 +57,20 @@ export default function DataSources() {
   );
   const [selectedRef, setSelectedRef] = useState(null);
   const [importing, setImporting] = useState(null);
+
+  const removeConnection = async (c) => {
+    const ok = await confirm({
+      title: `Remove ${c.uri}?`,
+      message: 'The connection is forgotten. Nothing in the bucket or folder is deleted, and datasets already imported stay.',
+      confirmLabel: 'Remove', destructive: true,
+    });
+    if (ok) action.run(() => deleteConnection(c.id).then(connections.reload), `Removed ${c.uri}.`);
+  };
+  const editing = connecting && connecting !== 'new' ? connecting : null;
+  const editInitial = useMemo(
+    () => (editing ? { provider_id: editing.provider_id, uri: editing.uri, access: editing.access, secret_name: editing.secret_name || '' } : undefined),
+    [editing],
+  );
 
   const items = results.data?.items || [];
   const selected = selectedRef ?? items.find((i) => !i.imported)?.ref;
@@ -86,13 +102,14 @@ export default function DataSources() {
         title="Sources"
         actions={(
           <Button variant="outlined" sx={{ height: 24, minHeight: 24, fontSize: 12, fontWeight: 400 }}
-                  onClick={() => action.run(() => Promise.reject(new Error('Storage connections are added through the API for now (ISS-0065).')), null)}>
+                  onClick={() => setConnecting('new')}>
             Add Connection…
           </Button>
         )}
       >
         {providers.error && <Alert severity="error">{providers.error}</Alert>}
-        <SourcesPane providers={providerList} connections={connections.data || []} selected={provider?.id} onSelect={setPicked} />
+        <SourcesPane providers={providerList} connections={connections.data || []} selected={provider?.id} onSelect={setPicked}
+                     onEdit={setConnecting} onRemove={removeConnection} />
       </ListPane>
       <ActionNotice notice={action.notice} onClose={action.clear} />
 
@@ -132,6 +149,17 @@ export default function DataSources() {
           ? 'Model results are listed for reference; importing a model is done from the model import screen.'
           : 'Imports run in the sandbox and become a new dataset version in this project. Remote code in dataset scripts is off by default.'}
       </Box>
+      {connecting && (
+        <FormDialog
+          title={editing ? 'Edit storage connection' : 'Add storage connection'} submitLabel={editing ? 'Save' : 'Add'}
+          loadForm={getConnectionForm}
+          initial={editInitial}
+          onSubmit={(body) => (editing ? updateConnection(editing.id, { ...body, secret_name: body.secret_name || null }) : createConnection(body))}
+          onClose={() => setConnecting(null)}
+          onDone={() => { setConnecting(null); connections.reload(); }}
+        />
+      )}
+      {confirmDialog}
       {importing && <ImportDialog providerId={provider.id} item={importing} onClose={() => setImporting(null)} />}
     </Box>
   );

@@ -334,3 +334,61 @@ def test_a_task_is_deleted_with_its_items_and_annotations(env: dict[str, Any]) -
     assert env["client"].get(URL).json() == []
     again = _create(env, _images_dataset(env)).json()  # the store is usable afterwards
     assert env["client"].get(f"{URL}/{again['id']}").json()["labelled"] == 0
+
+
+def test_a_task_can_be_renamed_and_given_more_classes(env: dict[str, Any]) -> None:
+    task = _create(env, _images_dataset(env)).json()
+    tid, client = task["id"], env["client"]
+    item = client.get(f"{URL}/{tid}/queue", params={"limit": 1}).json()["items"][0]["item_id"]
+    assert _label(env, tid, item, "cat", "asha").status_code == 201
+
+    edited = client.patch(f"{URL}/{tid}", json={"name": "pets v2", "task_label": "Which pet?", "classes": [*CLASSES, "fish"]})
+    assert edited.status_code == 200, edited.text
+    body = edited.json()
+    assert body["name"] == "pets v2" and body["task_label"] == "Which pet?" and body["labelled"] == 1
+    assert [c["name"] for c in body["classes"]] == [*CLASSES, "fish"]
+    assert [c["key"] for c in body["classes"]] == ["1", "2", "3", "4"]
+    assert client.get(f"{URL}/{tid}").json()["name"] == "pets v2"
+    assert _label(env, tid, item, "fish", "ravi").status_code == 201  # the new class can be used
+
+    only_name = client.patch(f"{URL}/{tid}", json={"name": "pets v3"}).json()
+    assert only_name["name"] == "pets v3" and len(only_name["classes"]) == 4
+
+
+def test_editing_a_task_refuses_changes_that_would_change_annotations(env: dict[str, Any]) -> None:
+    tid = _create(env, _images_dataset(env)).json()["id"]
+    client = env["client"]
+    assert client.patch(f"{URL}/{tid}", json={"classes": ["dog", "cat", "bird"]}).status_code == 422  # reordered
+    assert client.patch(f"{URL}/{tid}", json={"classes": ["cat", "dog"]}).status_code == 422  # a class removed
+    assert client.patch(f"{URL}/{tid}", json={"classes": [*CLASSES, "cat"]}).status_code == 422  # duplicate
+    assert client.patch(f"{URL}/{tid}", json={"name": "  "}).status_code == 422
+    assert client.patch(f"{URL}/lt_nope", json={"name": "x"}).status_code == 404
+    assert client.patch(f"{URL}/{tid}", json={"name": "x"}, headers={"X-Project-Id": "p_other"}).status_code == 404
+    assert [c["name"] for c in client.get(f"{URL}/{tid}").json()["classes"]] == CLASSES
+    form = client.get(f"{URL}/forms/edit").json()
+    assert [f["key"] for f in form["fields"]] == ["name", "task_label", "classes"]
+
+
+def test_deleting_a_task_stops_its_suggestions_job_first(env: dict[str, Any]) -> None:
+    from backend.core.features.labeling import LabelingService
+    from backend.core.features.labeling.service import suggestions_job_id
+    from backend.core.features.labeling.store import get_labeling_store
+
+    tid = _create(env, _images_dataset(env)).json()["id"]
+    stopped: list[str] = []
+
+    class Jobs:
+        async def stop_data_job(self, job_id: str) -> bool:
+            stopped.append(job_id)
+            return True
+
+    service = LabelingService(get_labeling_store(), env["store"], Jobs())  # type: ignore[arg-type]
+    portal = env["client"].portal
+    assert portal is not None
+    portal.call(service.delete, "default", tid)
+    assert stopped == [suggestions_job_id(tid)]
+    assert env["client"].get(f"{URL}/{tid}").status_code == 404
+    # An unknown task is a 404 before anything is stopped.
+    with pytest.raises(Exception, match="No labeling task"):
+        portal.call(service.delete, "default", "lt_nope")
+    assert stopped == [suggestions_job_id(tid)]

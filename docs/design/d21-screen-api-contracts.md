@@ -69,6 +69,11 @@ the route, and record and filter `project_id` for every new store of user resour
 - `GET /pipelines/executions/{id}/logs` ignored `node_id` (ISS-0061, fixed).
 - LM checkpoints are deleted after a completed run (`core/engines/ml/modalities/text/trainer.py`), so the Checkpoints screen needs a
   retention setting first.
+- Edits and connections (2026-12-20, ISS-0148, ISS-0245 to ISS-0247, ISS-0274): `POST/PATCH/DELETE
+  /data-sources/connections` and `GET /data-sources/forms/connection` (credentials only by project secret name, never
+  returned); `PATCH /labeling-tasks/{id}` (name, question, classes appended) with `/labeling-tasks/forms/edit`;
+  `PATCH /sweeps/{id}` (name) with `/sweeps/forms/rename`; `DELETE /auth/users/{id}` (admin; not yourself, the bootstrap
+  admin or the last admin); `DELETE /datasets/{id}` answers 409 naming the labeling tasks and data pipelines that read it.
 - Create forms and deletes (2026-12-20, ISS-0208, ISS-0209): `GET /recipes/forms/create`, `/sweeps/forms/create`,
   `/labeling-tasks/forms/create`, `/models/forms/create` and `/models/forms/version` return a `CreateForm`
   (`api/schemas/forms.py`: fields with type, options, default, required, `source` for the project's datasets, recipes,

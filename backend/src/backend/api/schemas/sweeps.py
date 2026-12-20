@@ -48,6 +48,11 @@ SWEEP_TRIALS_EXAMPLE = [
 ]
 
 
+class SweepRename(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "lr x batch (second pass)"}
+    name: str = Field(min_length=1, max_length=255)
+
+
 class Sweep(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "sw_07",

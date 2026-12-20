@@ -29,7 +29,7 @@ ACCESS_NOTES = {"read_only": "read only", "read_write": "read and write"}
 Check = tuple[str, str | None, str | None]
 
 
-def _s3_location(uri: str) -> tuple[str, str]:
+def s3_location(uri: str) -> tuple[str, str]:
     if not uri.startswith("s3://"):
         raise ValueError("An S3 connection's URI starts with s3://")
     bucket, _, prefix = uri[len("s3://") :].partition("/")
@@ -64,7 +64,7 @@ def check_s3(row: StorageConnectionRow, credentials: str | None, client: Any = N
     from botocore.exceptions import BotoCoreError, ClientError
 
     try:
-        bucket, prefix = _s3_location(row.uri)
+        bucket, prefix = s3_location(row.uri)
         client = client or _s3_client(credentials)
         client.head_bucket(Bucket=bucket)
         if prefix:
@@ -110,4 +110,5 @@ def view(row: StorageConnectionRow, status: Check) -> dict[str, Any]:
         "status": state,
         "detail": detail,
         "status_note": note,
+        "secret_name": row.secret_name,
     }

@@ -36,6 +36,10 @@ class JobStarter(Protocol):
         self, config: BaseModel, name: str, project_id: str, user_id: str | None, job_id: str | None = None
     ) -> dict[str, Any]: ...
 
+    async def stop_data_job(self, job_id: str) -> bool:
+        """Stop the job when it is still running; False when it is not."""
+        ...
+
 
 def _on_event_loop() -> bool:
     try:

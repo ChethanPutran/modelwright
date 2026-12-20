@@ -50,6 +50,12 @@ ACTION_LABELS: dict[str, str] = {
     "comment_deleted": "deleted comment",
     "note_saved": "saved note",
     "project_updated": "updated project",
+    "connection_created": "added connection",
+    "connection_updated": "edited connection",
+    "connection_deleted": "removed connection",
+    "user_deleted": "deleted user",
+    "resource_renamed": "renamed",
+    "resource_updated": "edited",
     "resource_deleted": "deleted",
 }
 
@@ -72,6 +78,7 @@ RESOURCE_TYPE_LABELS: dict[str, str] = {
     "labeling_task": "Labeling",
     "comment": "Comments",
     "note": "Notes",
+    "connection": "Storage connections",
 }
 
 OUTCOMES = ("success", "denied", "failed")
@@ -107,6 +114,12 @@ RULES: tuple[AuditRule, ...] = (
     _rule("DELETE", "/projects/(?P<project>(?P<id>[^/]+))", "project_deleted", "project"),
     _rule("PUT", f"/projects/(?P<project>[^/]+)/members/{_ID}", "member_added", "user"),
     _rule("DELETE", f"/projects/(?P<project>[^/]+)/members/{_ID}", "member_removed", "user"),
+    _rule("POST", "/data-sources/connections", "connection_created", "connection"),
+    _rule("PATCH", f"/data-sources/connections/{_ID}", "connection_updated", "connection"),
+    _rule("DELETE", f"/data-sources/connections/{_ID}", "connection_deleted", "connection"),
+    _rule("DELETE", f"/auth/users/{_ID}", "user_deleted", "user"),
+    _rule("PATCH", f"/labeling-tasks/{_ID}", "resource_updated", "labeling_task"),
+    _rule("PATCH", f"/sweeps/{_ID}", "resource_renamed", "sweep"),
     _rule("POST", "/secrets", "secret_created", "secret"),
     _rule("PATCH", f"/secrets/{_ID}", "secret_updated", "secret"),
     _rule("POST", f"/secrets/{_ID}/rotate", "secret_rotated", "secret"),

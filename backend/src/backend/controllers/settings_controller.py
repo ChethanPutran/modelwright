@@ -7,6 +7,8 @@ import os
 from datetime import UTC, datetime
 from typing import Any, cast
 
+from pydantic import ValidationError
+
 from backend.core.pipeline.engine.connections import manager
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.platform import runtime_settings
@@ -18,6 +20,10 @@ logger = logging.getLogger(__name__)
 
 STORAGE_LOCATIONS_KEY = "storage_locations"
 LEGACY_STORAGE_KEYS = ("data_path", "model_path", "temp_path")
+
+
+class InvalidBackupError(ValueError):
+    """A backup carries runtime settings outside their limits."""
 
 
 class SettingsController:
@@ -78,6 +84,16 @@ class SettingsController:
             await self.orchestrator.resize_worker_pool(settings.PIPELINE_WORKERS)
         return changes
 
+    async def _replace_runtime(self, values: dict[str, Any]) -> None:
+        """Make ``values`` the runtime overrides (what a restore or a reset sets); ValueError names a bad value."""
+        base = type(settings)()  # backend/.env and the defaults, without the saved overrides
+        try:
+            changes = await asyncio.to_thread(runtime_settings.replace_overrides, settings, values, base.model_dump())
+        except ValidationError as exc:
+            raise InvalidBackupError(f"The saved runtime settings are not valid: {exc.errors()[0]['msg']}") from exc
+        if "PIPELINE_WORKERS" in changes:
+            await self.orchestrator.resize_worker_pool(settings.PIPELINE_WORKERS)
+
     async def update_settings(self, updates: dict[str, Any]) -> dict[str, Any]:
         """Update settings"""
         try:
@@ -113,6 +129,7 @@ class SettingsController:
         try:
             self.settings = self._get_default_settings()
             self._save_settings()
+            await self._replace_runtime({})  # editable runtime values go back to backend/.env (ISS-0273)
             
             logger.info("Settings reset to defaults")
             return {"message": "Settings reset to defaults", "settings": self.settings}
@@ -125,6 +142,7 @@ class SettingsController:
         try:
             export_data = {
                 "settings": self.settings,
+                "runtime_overrides": runtime_settings.current_overrides(settings),
                 "exported_at": datetime.now(UTC).isoformat(),
                 "version": "1.0"
             }
@@ -159,6 +177,7 @@ class SettingsController:
                 "backup_id": backup_id,
                 "created_at": datetime.now(UTC).isoformat(),
                 "settings": self.settings,
+                "runtime_overrides": runtime_settings.current_overrides(settings),
                 "version": "1.0"
             }
             
@@ -230,6 +249,8 @@ class SettingsController:
                 self.settings = backup_data
             
             self._save_settings()
+            if "runtime_overrides" in backup_data:  # backups made before ISS-0273 carry none: leave the overrides alone
+                await self._replace_runtime(backup_data["runtime_overrides"])
             
             logger.info(f"Restored backup: {backup_id}")
             return {"message": "Backup restored successfully", "settings": self.settings}

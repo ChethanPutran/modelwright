@@ -28,3 +28,6 @@ export const getTaskCreateForm = () => apiService.request('/labeling-tasks/forms
 export const createTask = (body) => apiService.request('/labeling-tasks', { method: 'POST', data: body });
 /** Delete the task with its items and annotations (dataset versions saved from it are kept). */
 export const deleteTask = (id) => apiService.request(task(id), { method: 'DELETE' });
+/** The Edit Labeling Task dialog's fields, and the edit (name, question, classes appended). */
+export const getTaskEditForm = () => apiService.request('/labeling-tasks/forms/edit');
+export const updateTask = (id, body) => apiService.request(task(id), { method: 'PATCH', data: body });

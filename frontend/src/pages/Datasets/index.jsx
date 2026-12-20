@@ -101,8 +101,8 @@ export default function Datasets() {
     const ok = await confirm({
       title: `Delete ${upload.title || upload.name}${upload.version ? ` ${upload.version}` : ''}?`,
       message: others > 0
-        ? `Its files are deleted; the other ${others} ${others === 1 ? 'version stays' : 'versions stay'}. Runs that read it will fail.`
-        : 'Its files are deleted. Runs and pipelines that read this dataset will fail.',
+        ? `Its files are deleted; the other ${others} ${others === 1 ? 'version stays' : 'versions stay'}. A labeling task or data pipeline that reads it blocks the delete; saved runs that read it will fail.`
+        : 'Its files are deleted. A labeling task or data pipeline that reads it blocks the delete; saved runs that read it will fail.',
       confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;

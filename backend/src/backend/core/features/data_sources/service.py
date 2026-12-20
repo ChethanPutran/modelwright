@@ -21,7 +21,7 @@ from typing import Any, Protocol
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.data_job_configs import HubImportConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
-from backend.core.features.data_sources import connections, hub, importer, providers
+from backend.core.features.data_sources import connection_rules, connections, hub, importer, providers
 from backend.core.features.data_sources.models import DataSourceError, DataSourceNotFoundError
 from backend.core.features.data_sources.store import DataSourceStore, aware
 from backend.core.platform.job_progress import JobProgress, JobStarter
@@ -59,6 +59,17 @@ async def read_secret(project_id: str, name: str, reader: str) -> str:
     return await get_secret_store().resolve(project_id, name, connections.SECRET_STAGE, None, reader)
 
 
+async def secret_exists(project_id: str, name: str) -> bool:
+    """Whether the project has a secret called ``name`` (its value is not read)."""
+    from backend.core.tenancy.secrets.store import SecretNotFoundError, get_secret_store
+
+    try:
+        await get_secret_store().get(project_id, name)
+    except SecretNotFoundError:
+        return False
+    return True
+
+
 class DataSourceService:
     def __init__(
         self,
@@ -67,12 +78,14 @@ class DataSourceService:
         jobs: JobStarter,
         http_factory: HttpFactory = polite_http,
         secrets: SecretReader = read_secret,
+        secret_check: Callable[[str, str], Awaitable[bool]] = secret_exists,
     ) -> None:
         self.store = store
         self.datasets = datasets
         self.jobs = jobs
         self.http_factory = http_factory
         self.secrets = secrets
+        self.secret_check = secret_check
 
     @staticmethod
     def providers() -> list[dict[str, Any]]:
@@ -94,6 +107,48 @@ class DataSourceService:
         rows = await self.store.connections(project_id)
         statuses = await asyncio.gather(*(self._status(r) for r in rows))
         return [connections.view(r, s) for r, s in zip(rows, statuses, strict=True)]
+
+    async def _checked(self, project_id: str, provider_id: str, uri: str, access: str, secret: str | None) -> str:
+        connection_rules.check_provider(provider_id)
+        connection_rules.check_access(access)
+        connection_rules.check_secret_use(provider_id, secret)
+        if secret and not await self.secret_check(project_id, secret):
+            raise DataSourceError(f"No secret {secret!r} in this project; add it on the Secrets screen first")
+        return connection_rules.check_uri(provider_id, uri)
+
+    async def _viewed(self, row: Any) -> dict[str, Any]:
+        return connections.view(row, await self._status(row))
+
+    async def add_connection(self, project_id: str, body: dict[str, Any], created_by: str) -> dict[str, Any]:
+        """Record a connection (credentials by secret name only) and return it with its live status."""
+        secret = body.get("secret_name") or None
+        uri = await self._checked(project_id, body["provider_id"], body["uri"], body["access"], secret)
+        row = await self.store.add_connection(project_id, body["provider_id"], uri, body["access"], secret, created_by)
+        return await self._viewed(row)
+
+    async def update_connection(self, project_id: str, connection_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """Apply the given fields (``secret_name`` null clears it); the result is checked as a whole."""
+        row = await self.store.connection(project_id, connection_id)
+        if row is None:
+            raise DataSourceNotFoundError(f"No storage connection {connection_id!r} in this project")
+        merged = {
+            "provider_id": row.provider_id,
+            "uri": row.uri,
+            "access": row.access,
+            "secret_name": row.secret_name,
+            **changes,
+        }
+        merged["uri"] = await self._checked(
+            project_id, merged["provider_id"], merged["uri"], merged["access"], merged["secret_name"]
+        )
+        updated = await self.store.update_connection(project_id, connection_id, merged)
+        if updated is None:
+            raise DataSourceNotFoundError(f"No storage connection {connection_id!r} in this project")
+        return await self._viewed(updated)
+
+    async def remove_connection(self, project_id: str, connection_id: str) -> None:
+        if not await self.store.delete_connection(project_id, connection_id):
+            raise DataSourceNotFoundError(f"No storage connection {connection_id!r} in this project")
 
     # ---------------------------------------------------------------- hub
 

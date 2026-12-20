@@ -1,6 +1,6 @@
 // The project's sweeps; opening one shows its trials. New Sweep… starts one on a recipe from the backend's form;
 // Delete… removes an ended sweep with its trials.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { FormDialog, Panel, StatusDot, ToolbarActions, smallButtonSx, useConfirm
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
-import { createSweep, deleteSweep, getSweepCreateForm, listSweeps } from './api';
+import { createSweep, deleteSweep, getSweepCreateForm, getSweepRenameForm, listSweeps, renameSweep } from './api';
 import { STRATEGY, objectiveText, sweepBody } from './format';
 
 const ENDED = ['completed', 'stopped', 'failed'];
@@ -17,6 +17,8 @@ export default function SweepList() {
   const navigate = useNavigate();
   const sweeps = useApiData(listSweeps);
   const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState(null);
+  const renameInitial = useMemo(() => (renaming ? { name: renaming.name } : undefined), [renaming]);
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   const open = (id) => navigate(`/sweeps/${encodeURIComponent(id)}`);
@@ -65,6 +67,8 @@ export default function SweepList() {
                   <TableCell align="right">{s.best ? `${objectiveText(s.best.value)} ${s.objective.label}` : '—'}</TableCell>
                   <TableCell>{formatTime(s.created_at)}</TableCell>
                   <TableCell align="right">
+                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Rename ${s.name}`}
+                      onClick={(e) => { e.stopPropagation(); setRenaming(s); }}>Rename…</Button>
                     {ENDED.includes(s.status) && (
                       <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${s.name}`}
                         onClick={(e) => remove(e, s)}>Delete…</Button>
@@ -79,6 +83,11 @@ export default function SweepList() {
       {creating && (
         <FormDialog title="New sweep" submitLabel="Start Sweep" loadForm={getSweepCreateForm} onSubmit={createSweep} prepare={sweepBody}
           onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+      )}
+      {renaming && (
+        <FormDialog title={`Rename ${renaming.name}`} submitLabel="Rename" loadForm={getSweepRenameForm} initial={renameInitial}
+          onSubmit={(body) => renameSweep(renaming.id, body)}
+          onClose={() => setRenaming(null)} onDone={(r) => { setRenaming(null); setNotice({ severity: 'success', text: `Renamed to ${r.name}.` }); sweeps.reload(); }} />
       )}
       {confirmDialog}
     </Box>

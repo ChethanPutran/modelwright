@@ -145,6 +145,14 @@ class SweepStore(MigratedStore):
             if ended:
                 row.ended_at = datetime.now(UTC)
 
+    async def rename(self, sweep_id: str, name: str) -> None:
+        await self.ready()
+        async with self._session() as session, session.begin():
+            row = await session.get(SweepRow, sweep_id)
+            if row is None:
+                raise SweepNotFoundError(sweep_id)
+            row.name = name
+
     async def delete(self, sweep_id: str) -> None:
         """Delete a sweep and its trials (trials explicitly: SQLite does not enforce the cascade by default)."""
         await self.ready()

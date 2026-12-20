@@ -126,6 +126,22 @@ def test_models_that_need_their_own_code_are_refused_even_when_trusted(tmp_path:
         builders.build_huggingface("acme/custom", {**CONFIG, "model_type": "not_a_transformers_type"})
 
 
+def test_a_config_without_model_type_is_read_from_its_architecture(tmp_path: Path) -> None:
+    """ISS-0246: older repositories (prajjwal1/bert-tiny) name only the architecture; that is a plain BERT."""
+    from backend.core.engines.model_import import ModelImportError, builders
+
+    config = {k: v for k, v in CONFIG.items() if k != "model_type"}
+    assert builders.model_type_of(config) == "bert" and not builders.needs_remote_code(config)
+    built = builders.build_huggingface("prajjwal1/bert-tiny", config)
+    assert built is not None
+    # Nothing to infer from: say the config is incomplete, not that remote code is needed.
+    with pytest.raises(ModelImportError, match="names no model_type") as raised:
+        builders.build_huggingface("acme/bare", {"hidden_size": 8})
+    assert not isinstance(raised.value, RemoteCodeError) and "modelling code" not in str(raised.value)
+    with pytest.raises(ModelImportError, match="names no model_type"):
+        builders.build_huggingface("acme/odd", {"architectures": ["NoSuchModel"], "hidden_size": 8})
+
+
 def test_disabled_sources_and_unknown_analyses_are_refused(
     service: tuple[ModelImportService, list[dict[str, Any]]],
 ) -> None:

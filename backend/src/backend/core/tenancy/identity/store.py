@@ -84,6 +84,10 @@ class IdentityError(ValueError):
     """A request to the identity store that cannot be honoured (unknown role, user, token)."""
 
 
+class IdentityNotFoundError(IdentityError):
+    """No such user."""
+
+
 class InviteConflictError(IdentityError):
     """The email already belongs to a user or has a pending invite."""
 
@@ -351,6 +355,28 @@ class IdentityStore:
             if disabled is not None:
                 user.disabled = disabled
         return user_dict(user)
+
+    async def delete_user(self, user_id: str) -> dict[str, Any]:
+        """Remove a user with their project memberships and tokens; returns the removed user. Refused for the
+        bootstrap admin and for the last enabled admin. Audit events and run records keep the user's id and name."""
+        await self.ready()
+        async with self._session() as session, session.begin():
+            user = await session.get(User, user_id)
+            if user is None:
+                raise IdentityNotFoundError(f"No user {user_id}")
+            if user.subject == ENV_ADMIN_SUBJECT:
+                raise IdentityError("The bootstrap admin (API_TOKENS) cannot be deleted")
+            if user.role == "admin" and not user.disabled:
+                others = await session.execute(
+                    select(User.id).where(User.role == "admin", User.disabled.is_(False), User.id != user_id)
+                )
+                if others.first() is None:
+                    raise IdentityError("The last admin cannot be deleted")
+            removed = user_dict(user)
+            await session.execute(delete(ProjectMember).where(ProjectMember.user_id == user_id))
+            await session.execute(delete(ApiToken).where(ApiToken.user_id == user_id))
+            await session.delete(user)
+        return removed
 
     # --- tokens ----------------------------------------------------------------------------------------------------
 

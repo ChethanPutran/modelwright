@@ -2,7 +2,7 @@
 // existing /auth routes (the same pieces as Access); invites are planned.
 import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Typography } from '@mui/material';
-import { PageHeading, Panel, StatusDot, designPageSx, smallButtonSx } from '../../components/ui';
+import { PageHeading, Panel, StatusDot, designPageSx, smallButtonSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import { apiService } from '../../services/api';
 import { useApiData } from '../../hooks/useApiData';
@@ -20,6 +20,7 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export default function Team() {
   const { data, error, loading, reload } = useApiData(loadTeam);
   const [message, setMessage] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [inviting, setInviting] = useState(false);
   const [creatingToken, setCreatingToken] = useState(false);
   const [createdToken, setCreatedToken] = useState(null);
@@ -63,6 +64,15 @@ export default function Team() {
         <MembersTable
           users={users} roles={roles} me={me}
           onRole={(u, role) => act(() => apiService.updateUser(u.id, { role }), `${u.name} is now ${role}.`)}
+          onDisable={(u) => act(() => apiService.updateUser(u.id, { disabled: !u.disabled }), u.disabled ? `${u.name} can sign in again.` : `${u.name} is disabled; their tokens stop working.`)}
+          onDelete={async (u) => {
+            const ok = await confirm({
+              title: `Delete ${u.name}?`,
+              message: 'Their project memberships and API tokens are removed. The audit log and run history keep their name. To keep the account but block sign-in, disable it instead.',
+              confirmLabel: 'Delete', destructive: true,
+            });
+            if (ok) act(() => apiService.deleteUser(u.id), `${u.name} deleted.`);
+          }}
         />
       </Panel>
 
@@ -107,6 +117,7 @@ export default function Team() {
         onCreated={(token) => { setCreatingToken(false); setCreatedToken(token); reload(); }}
       />
       <NewTokenShown token={createdToken} onClose={() => setCreatedToken(null)} />
+      {confirmDialog}
     </Box>
   );
 }

@@ -28,6 +28,7 @@ from backend.api.schemas.labeling import (
     LabelingSaveVersionRequest,
     LabelingTask,
     LabelingTaskCreate,
+    LabelingTaskUpdate,
 )
 from backend.controllers import create_forms
 from backend.core.features.labeling import LabelingError, LabelingForbiddenError, LabelingNotFoundError, LabelingService
@@ -82,6 +83,12 @@ async def create_task(
 async def get_create_form() -> CreateForm:
     """The fields of the New Labeling Task dialog."""
     return create_forms.labeling_form()
+
+
+@router.get("/forms/edit", response_model=CreateForm)
+async def get_edit_form() -> CreateForm:
+    """The fields of the Edit Labeling Task dialog."""
+    return create_forms.labeling_edit_form()
 
 
 @router.get("/{task_id}", response_model=LabelingTask)
@@ -167,6 +174,30 @@ async def annotate(
         return await service.annotate(project_id, task_id, item_id, _user(principal), body.label, boxes)
     except LabelingError as exc:
         raise _http_error(exc) from exc
+
+
+@router.patch("/{task_id}", response_model=LabelingTask)
+async def update_task(
+    task_id: str,
+    body: LabelingTaskUpdate,
+    request: Request,
+    project_id: str = Depends(auth.current_project),
+    service: LabelingService = Depends(get_labeling_service),
+) -> dict[str, Any]:
+    """Rename a task, change its question or add classes at the end (existing classes keep their name and order)."""
+    changes = body.model_dump(exclude_unset=True)
+    try:
+        before = await service.get(project_id, task_id)
+        task = await service.update(project_id, task_id, changes)
+    except LabelingError as exc:
+        raise _http_error(exc) from exc
+    audit_events.annotate(
+        request,
+        resource_label=task["name"],
+        summary=f"labeling task edited ({', '.join(sorted(changes)) or 'nothing changed'})",
+        changes={"name": (before["name"], task["name"])} if before["name"] != task["name"] else None,
+    )
+    return task
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

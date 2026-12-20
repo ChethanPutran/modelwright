@@ -1,6 +1,6 @@
 // Workspace members: who, role (editable, except for yourself and single sign-on users), GPU hours this month against
 // the quota, and last activity. GPU hours are shown once GET /auth/users reports them (d21 TeamMember).
-import { Box, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
 import InitialsAvatar from '../../components/ui/InitialsAvatar';
 import UsageMeter from '../../components/ui/UsageMeter';
 import SelectCaret from '../../components/ui/SelectCaret';
@@ -28,7 +28,9 @@ const selectSx = {
   '& .MuiSelect-select': { py: 0, pt: '1px', pl: '9px', pr: '20px !important' },
 };
 
-export default function MembersTable({ users, roles, me, onRole }) {
+const actionSx = { minWidth: 0, minHeight: 24, height: 24, py: 0, px: 1, fontSize: 11 };
+
+export default function MembersTable({ users, roles, me, onRole, onDisable, onDelete }) {
   return (
     <Table size="small" aria-label="Members" sx={compactTableSx}>
       <TableHead>
@@ -37,6 +39,7 @@ export default function MembersTable({ users, roles, me, onRole }) {
           <TableCell>Role</TableCell>
           <TableCell sx={{ width: '28%' }}>GPU hours this month</TableCell>
           <TableCell>Last active</TableCell>
+          <TableCell />
         </TableRow>
       </TableHead>
       <TableBody>
@@ -76,6 +79,16 @@ export default function MembersTable({ users, roles, me, onRole }) {
               </TableCell>
               <TableCell><GpuHours user={u} /></TableCell>
               <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatLastSeen(u.last_seen_at) || '—'}</TableCell>
+              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                {!self && onDisable && (
+                  <Button size="small" variant="outlined" sx={{ ...actionSx, mr: 0.5 }} aria-label={`${u.disabled ? 'Enable' : 'Disable'} ${u.name}`}
+                    onClick={() => onDisable(u)}>{u.disabled ? 'Enable' : 'Disable'}</Button>
+                )}
+                {!self && onDelete && (
+                  <Button size="small" variant="outlined" sx={{ ...actionSx, color: 'error.main' }} aria-label={`Delete ${u.name}`}
+                    onClick={() => onDelete(u)}>Delete…</Button>
+                )}
+              </TableCell>
             </TableRow>
           );
         })}

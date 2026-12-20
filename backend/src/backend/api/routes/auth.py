@@ -18,6 +18,7 @@ from backend.core.tenancy.identity.store import (
     ROLE_LABELS,
     ROLES,
     IdentityError,
+    IdentityNotFoundError,
     InviteConflictError,
     Principal,
     Role,
@@ -182,6 +183,26 @@ async def update_user(
         _annotate_user_change(request, before, user)
     logger.info("User %s updated by %s: %s", user_id, principal.subject, body.model_dump(exclude_none=True))
     return user
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    user_id: str, request: Request, principal: Principal = Depends(auth.current_principal)
+) -> Response:
+    """Remove a user: their project memberships and tokens go; the audit log and run history keep their name. Not
+    yourself, the bootstrap admin or the last admin; disable a user instead to keep the account."""
+    auth.require(principal, "admin")
+    if user_id == principal.user_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Admins cannot delete themselves")
+    try:
+        removed = await get_identity_store().delete_user(user_id)
+    except IdentityNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except IdentityError as exc:
+        raise _bad_request(exc) from exc
+    logger.info("User %s deleted by %s", user_id, principal.subject)
+    annotate(request, resource_id=user_id, resource_label=removed["name"], summary=f"{removed['name']} · {removed['role']}")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 class AcceptInviteRequest(BaseModel):

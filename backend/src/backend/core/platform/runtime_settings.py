@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -116,6 +117,40 @@ def save(cfg: SettingsHolder, update: RuntimeSettingsUpdate) -> dict[str, tuple[
             changes[key] = (before, value)
         setattr(cfg, key, value)
     logger.info("Runtime settings saved: %s", ", ".join(f"{k}={v}" for k, v in update.values().items()))
+    return changes
+
+
+def current_overrides(cfg: SettingsHolder) -> dict[str, Any]:
+    """The values saved from the Settings screen (what a backup of the settings must carry)."""
+    return load_overrides(overrides_path(cfg.USER_CONFIG_PATH))
+
+
+def replace_overrides(
+    cfg: SettingsHolder, values: dict[str, Any], base: Mapping[str, Any]
+) -> dict[str, tuple[Any, Any]]:
+    """Make ``values`` the saved overrides (restore of a backup; empty = reset): keys no longer overridden go back to
+    their ``base`` value (``backend/.env`` or the default). Returns the changes as (before, after).
+
+    Raises ``pydantic.ValidationError`` when a value is outside its limits (nothing is written)."""
+    wanted = {k: v for k, v in values.items() if k in EDITABLE_KEYS}
+    checked = RuntimeSettingsUpdate.model_validate(wanted).values() if wanted else {}
+    path = overrides_path(cfg.USER_CONFIG_PATH)
+    previous = load_overrides(path)
+    if checked:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_suffix(".tmp")
+        partial.write_text(json.dumps(checked, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(partial, path)
+    else:
+        path.unlink(missing_ok=True)
+    changes: dict[str, tuple[Any, Any]] = {}
+    for key in {*previous, *checked}:
+        after = checked.get(key, base[key])
+        before = getattr(cfg, key)
+        if before != after:
+            changes[key] = (before, after)
+        setattr(cfg, key, after)
+    logger.info("Runtime settings replaced: %s", ", ".join(f"{k}={v}" for k, v in checked.items()) or "none (reset)")
     return changes
 
 

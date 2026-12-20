@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from backend.api.schemas.forms import CreateForm
 from backend.api.schemas.recipes import ExecutionAccepted
-from backend.api.schemas.sweeps import Sweep, SweepCreate, SweepTrial
+from backend.api.schemas.sweeps import Sweep, SweepCreate, SweepRename, SweepTrial
 from backend.controllers import create_forms
 from backend.core.features.sweeps import SweepError, SweepNotFoundError, SweepService, SweepStateError
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
@@ -52,6 +52,12 @@ async def get_create_form() -> CreateForm:
     return create_forms.sweep_form()
 
 
+@router.get("/forms/rename", response_model=CreateForm)
+async def get_rename_form() -> CreateForm:
+    """The field of the Rename Sweep dialog."""
+    return create_forms.sweep_rename_form()
+
+
 @router.get("/{sweep_id}", response_model=Sweep)
 async def get_sweep(
     sweep_id: str, request: Request, sweeps: SweepService = Depends(get_sweep_service)
@@ -61,6 +67,27 @@ async def get_sweep(
         return await sweeps.get(current_project(request), sweep_id)
     except SweepNotFoundError as exc:
         raise _not_found(sweep_id) from exc
+
+
+@router.patch("/{sweep_id}", response_model=Sweep)
+async def rename_sweep(
+    sweep_id: str, body: SweepRename, request: Request, sweeps: SweepService = Depends(get_sweep_service)
+) -> dict[str, Any]:
+    """Rename the sweep."""
+    try:
+        before = await sweeps.get(current_project(request), sweep_id)
+        renamed = await sweeps.rename(current_project(request), sweep_id, body.name)
+    except SweepNotFoundError as exc:
+        raise _not_found(sweep_id) from exc
+    except SweepError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    annotate(
+        request,
+        resource_label=renamed["name"],
+        summary="sweep renamed",
+        changes={"name": (before["name"], renamed["name"])},
+    )
+    return renamed
 
 
 @router.get("/{sweep_id}/trials", response_model=list[SweepTrial])

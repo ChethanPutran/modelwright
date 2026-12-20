@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,11 @@ def _check_classes(classes: list[str]) -> list[str]:
     if len(names) > len(CLASS_KEYS):
         raise LabelingError(f"A task has at most {len(CLASS_KEYS)} classes (one keyboard key each)")
     return names
+
+
+def suggestions_job_id(task_id: str) -> str:
+    """The id of a task's suggestions job: derived from the task, so deleting the task can find and stop it."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"labeling-suggestions:{task_id}"))
 
 
 def _check_boxes(boxes: list[dict[str, Any]], width: int | None, height: int | None) -> None:
@@ -116,7 +122,9 @@ class LabelingService:
         )
         if model_path:
             config = LabelingSuggestionsConfig(project_id=project_id, task_id=task_id, task_name=row.name)
-            await self.jobs.start_data_job(config, f"Suggestions for {row.name}", project_id, user[0])
+            await self.jobs.start_data_job(
+                config, f"Suggestions for {row.name}", project_id, user[0], suggestions_job_id(task_id)
+            )
         return views.task(row, len(source), [])
 
     async def _view(self, row: LabelingTaskRow) -> dict[str, Any]:
@@ -128,8 +136,40 @@ class LabelingService:
     async def get(self, project_id: str, task_id: str) -> dict[str, Any]:
         return await self._view(await self.store.get_task(project_id, task_id))
 
+    async def update(self, project_id: str, task_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """Rename a task, change its question or add classes. Classes are append-only: existing ones keep their name,
+        order and key, so no annotation changes meaning."""
+        row = await self.store.get_task(project_id, task_id)
+        values: dict[str, Any] = {}
+        if changes.get("name") is not None:
+            name = str(changes["name"]).strip()[:255]
+            if not name:
+                raise LabelingError("A task needs a name")
+            values["name"] = name
+        if changes.get("task_label") is not None:
+            question = str(changes["task_label"]).strip()[:128]
+            if not question:
+                raise LabelingError("A task needs a question")
+            values["task_label"] = question
+        if changes.get("classes") is not None:
+            names = _check_classes(list(changes["classes"]))
+            current = [c["name"] for c in row.classes]
+            if names[: len(current)] != current:
+                raise LabelingError(
+                    "Classes can only be added at the end: existing classes keep their name and order "
+                    "(annotations refer to them)"
+                )
+            values["classes"] = [{"name": n, "key": CLASS_KEYS[i]} for i, n in enumerate(names)]
+        if values:
+            row = await self.store.update_task(project_id, task_id, values)
+        return await self._view(row)
+
     async def delete(self, project_id: str, task_id: str) -> dict[str, Any]:
-        """Delete a task and its annotations; dataset versions saved from it are kept. Returns ``{id, name}``."""
+        """Delete a task and its annotations; dataset versions saved from it are kept. A suggestions job still
+        running for it is stopped first. Returns ``{id, name}``."""
+        await self.store.get_task(project_id, task_id)  # 404 before anything is stopped
+        if await self.jobs.stop_data_job(suggestions_job_id(task_id)):
+            logger.info("Stopped the suggestions job of labeling task %s before deleting it", task_id)
         row = await self.store.delete_task(project_id, task_id)
         return {"id": row.id, "name": row.name}
 

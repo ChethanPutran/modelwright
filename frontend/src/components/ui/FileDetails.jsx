@@ -15,6 +15,11 @@ export default function FileDetails({ details }) {
           {details.preview && (
             <Box sx={{ mt: 2 }}>
               <Typography variant="subtitle2">First records of {details.preview.file}</Typography>
+              {details.preview.columns?.length > 0 && (
+                <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5 }}>
+                  {`${details.preview.columns.length} columns: ${details.preview.columns.map((c) => `${c.name} (${c.type})`).join(', ')}`}
+                </Typography>
+              )}
               <Box
                 component="pre"
                 sx={{

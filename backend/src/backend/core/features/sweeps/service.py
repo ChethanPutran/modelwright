@@ -28,6 +28,7 @@ from backend.core.features.sweeps.views import best_trial, sweep_view, trial_vie
 from backend.core.pipeline.engine.run_insights import METRIC_LABELS
 
 logger = logging.getLogger(__name__)
+MAX_NAME_CHARS = 255
 
 MAX_TRIALS = 500
 MAX_PARALLEL_TRIALS = 16
@@ -166,6 +167,15 @@ class SweepService:
     async def get(self, project_id: str, sweep_id: str) -> dict[str, Any]:
         sweep = await self.store.get(sweep_id, project_id)
         return sweep_view(sweep, await self.store.trials(sweep_id), self._label)
+
+    async def rename(self, project_id: str, sweep_id: str, name: str) -> dict[str, Any]:
+        """Change the sweep's name (allowed in any state: the search itself is not touched)."""
+        name = name.strip()
+        if not name or len(name) > MAX_NAME_CHARS:
+            raise SweepError(f"A sweep name is 1 to {MAX_NAME_CHARS} characters")
+        await self.store.get(sweep_id, project_id)
+        await self.store.rename(sweep_id, name)
+        return await self.get(project_id, sweep_id)
 
     async def trials(self, project_id: str, sweep_id: str) -> list[dict[str, Any]]:
         await self.store.get(sweep_id, project_id)
