@@ -96,6 +96,24 @@ def test_a_recipe_is_saved_with_revisions_yaml_and_its_dataset(client: TestClien
     assert [r["id"] for r in listed] == [recipe["id"]] and listed[0]["dataset_name"] == "corpus.jsonl"  # names, ISS-0258
 
 
+def test_a_recipe_holds_settings_for_other_stages_and_the_editor_lists_their_fields(client: TestClient) -> None:
+    dataset_id = _dataset(client)
+    created = _create(client, settings={"num_epochs": 2}, dataset_id=dataset_id, stages={"preprocessing": {"validation_split": 0.1}})
+    assert created.status_code == 201, created.text
+    recipe = created.json()
+    assert recipe["stages"] == {"preprocessing": {"validation_split": 0.1}}
+    path = f"/api/v1/recipes/{recipe['id']}"
+    kept = client.put(path, json={"name": "x", "dataset_id": dataset_id, "settings": {"num_epochs": 2}}).json()
+    assert kept["stages"] == recipe["stages"] and kept["revision"] == 1  # a write without stages keeps them
+    changed = client.put(path, json={"name": "x", "dataset_id": dataset_id, "stages": {"preprocessing": {"validation_split": 0.2}}}).json()
+    assert changed["revision"] == 2 and changed["stages"]["preprocessing"]["validation_split"] == 0.2
+    bad = client.put(path, json={"name": "x", "dataset_id": dataset_id, "stages": {"preprocessing": {"validation_split": 5}}})
+    assert bad.status_code == 400 and "outside" in bad.text
+    form = client.get("/api/v1/recipes/stage-forms/preprocessing").json()
+    assert "validation_split" in {f["key"] for f in form[0]["fields"]}
+    assert client.get("/api/v1/recipes/stage-forms/nostage").status_code == 400
+
+
 def test_bad_settings_yaml_and_bindings_are_refused(client: TestClient) -> None:
     assert _create(client, settings={"no_such_setting": 1}).status_code == 400
     assert _create(client, settings={"learning_rate": "fast"}).status_code == 400

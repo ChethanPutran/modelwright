@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.training.recipes import RecipeError, setting_keys, validate_settings
+from backend.core.features.training.recipes import RecipeError, setting_keys, stage_fields, validate_settings
 
 
 def _settings_of(node: dict[str, Any]) -> dict[str, Any]:
@@ -25,16 +25,17 @@ def check_recipe(
     training stage no longer accepts."""
     nodes = [n for n in document.get("nodes") or [] if isinstance(n, dict)]
     named = [n for n in nodes if _settings_of(n).get("recipe") == recipe["id"]]
-    uses = [n for n in named if n.get("type") == "training"]
+    held = set((recipe.get("stages") or {}).keys())  # stages the recipe holds settings for besides training
+    uses = [n for n in named if n.get("type") == "training" or n.get("type") in held]
     incompatible = [
         {
             "node": n.get("id"),
             "name": n.get("name"),
             "type": n.get("type"),
-            "problem": "a recipe configures a training step; this step is a different type",
+            "problem": "the recipe holds no settings for this type of step",
         }
         for n in named
-        if n.get("type") != "training"
+        if n.get("type") != "training" and n.get("type") not in held
     ]
     unbound = [
         {
@@ -52,6 +53,16 @@ def check_recipe(
         validate_settings({k: v for k, v in settings.items() if k not in orphaned})
     except RecipeError as exc:
         invalid = str(exc)
+    orphaned_stages: dict[str, list[str]] = {}
+    for stage, held_settings in (recipe.get("stages") or {}).items():
+        try:
+            accepted = {f["key"] for f in stage_fields(stage)}
+        except RecipeError:
+            orphaned_stages[stage] = sorted(held_settings)  # the stage itself is gone
+            continue
+        gone = sorted(set(held_settings) - accepted)
+        if gone:
+            orphaned_stages[stage] = gone
     problems = [*incompatible, *unbound]
     if not uses:
         problems.insert(0, {"node": None, "name": None, "problem": "no training step of this pipeline uses the recipe"})
@@ -59,9 +70,10 @@ def check_recipe(
         "recipe_id": recipe["id"],
         "recipe_revision": recipe.get("revision"),
         "pipeline_revision": pipeline_revision,
-        "ok": not problems and not orphaned and invalid is None,
+        "ok": not problems and not orphaned and not orphaned_stages and invalid is None,
         "steps_using_recipe": [{"node": n.get("id"), "name": n.get("name")} for n in uses],
         "problems": problems,
         "orphaned_settings": orphaned,
+        "orphaned_stage_settings": orphaned_stages,
         "invalid_settings": invalid,
     }

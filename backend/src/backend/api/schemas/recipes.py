@@ -72,6 +72,7 @@ class Recipe(Contract):
     dataset_name: str | None = Field(None, description="Display name of the bound dataset")
     dataset_version: str | None = Field(None)
     settings: dict[str, Any] = Field(description="keys are training stage catalog field keys")
+    stages: dict[str, dict[str, Any]] = Field(default_factory=dict, description="settings of the other stages by stage id")
     yaml: str
     edits_since_last_run: int
     last_execution_id: str | None = Field(None)
@@ -158,6 +159,10 @@ class RecipeWrite(Contract):
     dataset_id: str | None = Field(None)
     dataset_version: str | None = Field(None)
     settings: dict[str, Any] | None = Field(None)
+    stages: dict[str, dict[str, Any]] | None = Field(
+        None,
+        description="settings of the other stages by stage id (preprocessing, evaluation, ...); omit to keep the stored ones",
+    )
     yaml: str | None = Field(None, description="exactly one of settings / yaml")
 
 

@@ -28,7 +28,7 @@ def test_changes_to_the_pipeline_are_reported_not_applied() -> None:
     report = check_recipe(RECIPE, doc)
     assert report["ok"] is False
     texts = {p["node"]: p["problem"] for p in report["problems"]}
-    assert "different type" in texts["e"] and "no recipe" in texts["t2"]
+    assert "holds no settings for this type" in texts["e"] and "no recipe" in texts["t2"]
     assert RECIPE["settings"] == {"learning_rate": 0.001, "num_epochs": 2}  # untouched
 
 
