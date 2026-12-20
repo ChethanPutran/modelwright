@@ -65,8 +65,10 @@ export const getMissingRequirements = (stageType, pipeline = []) => {
 };
 
 /** { ok: boolean, missing: string[] } */
-export const canAddStage = (stageType, pipeline = []) => {
-  const missing = getMissingRequirements(stageType, pipeline);
+// `config` is the settings of the stage being added: an input it already names (an uploaded dataset) supplies a kind.
+export const canAddStage = (stageType, pipeline = [], config = null) => {
+  const missing = getMissingRequirements(stageType, pipeline)
+    .filter((kind) => !(config && suppliedByConfig({ type: stageType, config }, kind)));
   return { ok: missing.length === 0, missing };
 };
 

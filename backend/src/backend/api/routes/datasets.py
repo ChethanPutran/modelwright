@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
 from backend.api.schemas.base import Page
+from backend.api.schemas.data_pipelines import DataInputColumns
 from backend.api.schemas.datasets import (
     DatasetProfile,
     DatasetQualityCheck,
@@ -170,6 +171,23 @@ async def get_dataset_profile(
     time structure or text lengths, and with a target column its balance, baseline score and leakage suspects."""
     try:
         return await controller.profile(dataset_id, current_project(request), version)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    except ProfileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{dataset_id}/columns", response_model=DataInputColumns)
+async def get_dataset_columns(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """The columns of a table or time series version (name, type, missing, common values), for a stage's column
+    pickers; a light read of the first rows, unlike the profile."""
+    try:
+        return await controller.columns(dataset_id, current_project(request), version)
     except DatasetError as exc:
         raise _missing(exc) from exc
     except ProfileError as exc:

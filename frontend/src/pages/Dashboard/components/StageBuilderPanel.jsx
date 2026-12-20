@@ -13,6 +13,9 @@ import {
   mergeStageDefaults,
 } from '../../../utils/stageConfig';
 import { usePipelineDependencies } from '../../../hooks/usePipelineDependencies';
+import useApiData from '../../../hooks/useApiData';
+import { apiService } from '../../../services/api';
+import { dataPipelineIdOf, uploadedDatasetOf } from '../../../utils/dataInput';
 
 
 
@@ -101,6 +104,24 @@ export const StageBuilderPanel = ({
 
   const stageDef = STAGE_DEFINITIONS.find((s) => s.id === selectedType);
 
+  // Column settings (target, time) choose from the columns of the data the step reads: an uploaded dataset picked
+  // here (GET /datasets/{id}/columns), or the dataset a Data pipeline step writes (GET /data-pipelines/{id}/output-columns).
+  const uploaded = useApiData(() => apiService.listDatasets(), 'stage-form-datasets');
+  const datasets = useMemo(
+    () => (Array.isArray(uploaded.data) ? uploaded.data.filter((d) => d.kind !== 'folder' && d.kind !== 'file') : []),
+    [uploaded.data],
+  );
+  const sourcePipelineId = dataPipelineIdOf(pipeline, currentConfig);
+  const sourceDataset = uploadedDatasetOf(datasets, currentConfig);
+  const columnsUrl = sourcePipelineId
+    ? `/data-pipelines/${encodeURIComponent(sourcePipelineId)}/output-columns`
+    : sourceDataset ? `/datasets/${encodeURIComponent(sourceDataset.id)}/columns` : null;
+  const sourceColumns = useApiData(() => (columnsUrl ? apiService.request(columnsUrl) : null), columnsUrl ? `stage-columns|${columnsUrl}` : null);
+  const inputColumns = {
+    columns: columnsUrl ? sourceColumns.data?.columns || [] : [],
+    message: columnsUrl ? sourceColumns.data?.message || sourceColumns.error : null,
+  };
+
   const artifacts = useMemo(
     () => getAvailableArtifacts(pipeline),
     [pipeline]
@@ -113,7 +134,7 @@ export const StageBuilderPanel = ({
     }
 
     /* 1. Prerequisite-stage gate */
-    const gate = canAdd(selectedType);
+    const gate = canAdd(selectedType, currentConfig);
     if (!gate.ok) {
       notify(
         `Cannot add ${stageDef.name}. Needs ${describeMissing(gate.missing)}.`,
@@ -206,7 +227,7 @@ export const StageBuilderPanel = ({
   ]);
 
   if (!stageDef) return null;
-  const gate = canAdd(selectedType);
+  const gate = canAdd(selectedType, currentConfig);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -221,6 +242,8 @@ export const StageBuilderPanel = ({
         config={currentConfig}
         errors={validationErrors}
         artifacts={artifacts}
+        inputColumns={inputColumns}
+        datasets={datasets}
         onConfigChange={(next) => setCurrentConfig(next)}
       />
       <Button

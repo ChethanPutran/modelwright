@@ -11,6 +11,7 @@ export const ArtifactSelect = ({
   disabled,
   accept = [],
   artifacts = [],
+  datasets = [],
   helperText = '',
   error = false,
   required = false,
@@ -36,6 +37,8 @@ export const ArtifactSelect = ({
   }, [compatible]);
 
   const selected = compatible.find((a) => a.value === value);
+  // An uploaded dataset is chosen by its server path, which a stage reads as it reads any literal path.
+  const chosenDataset = datasets.find((d) => d.path === value);
 
   return (
     <FormControl fullWidth error={error} disabled={disabled} sx={{ mb: 2 }}>
@@ -50,6 +53,14 @@ export const ArtifactSelect = ({
               <Typography component="span" color="text.disabled" variant="body2">
                 — select an upstream output —
               </Typography>
+            );
+          }
+          if (chosenDataset) {
+            return (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip size="small" label="Dataset" />
+                <span>{chosenDataset.name}</span>
+              </Box>
             );
           }
           if (!selected) {
@@ -68,7 +79,7 @@ export const ArtifactSelect = ({
           );
         }}
       >
-        {groups.length === 0 && (
+        {groups.length === 0 && datasets.length === 0 && (
           <MenuItem disabled value="">
             <em>
               No upstream stage produces{' '}
@@ -92,6 +103,18 @@ export const ArtifactSelect = ({
             </MenuItem>
           )),
         ])}
+
+        {datasets.length > 0 && [
+          <ListSubheader key="hdr-datasets" disableSticky>Uploaded datasets</ListSubheader>,
+          ...datasets.map((d) => (
+            <MenuItem key={d.id} value={d.path}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 2 }}>
+                <span>{d.name}</span>
+                <Typography component="span" color="text.secondary" variant="caption">{d.kind}</Typography>
+              </Box>
+            </MenuItem>
+          )),
+        ]}
       </Select>
       {helperText ? <FormHelperText>{helperText}</FormHelperText> : null}
     </FormControl>
