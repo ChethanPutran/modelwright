@@ -18,3 +18,5 @@ PREVIEW_FILE_MAX_SIDE = 512
 THUMBNAIL_SIZE = (92, 70)
 # A label whose count is below this share of the largest label's is reported as rare.
 RARE_CLASS_SHARE = 0.2
+# Source rows read to list the columns a step can choose from (only their names and a few values are used).
+COLUMN_SAMPLE_ROWS = 100

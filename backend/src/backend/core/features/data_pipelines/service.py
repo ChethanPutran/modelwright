@@ -20,7 +20,7 @@ from typing import Any
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import graph
-from backend.core.features.data_pipelines.config import PREVIEW_TTL_SECONDS
+from backend.core.features.data_pipelines.config import COLUMN_SAMPLE_ROWS, PREVIEW_TTL_SECONDS
 from backend.core.features.data_pipelines.preview import recorded_files
 from backend.core.features.data_pipelines.preview_worker import PREVIEW_SETTINGS, PreviewJob, run_preview
 from backend.core.features.data_pipelines.store import PreviewStore
@@ -182,6 +182,35 @@ class DataPipelineService:
             }
         )
         return result
+
+    async def input_columns(self, project_id: str, document: dict[str, Any], node_id: str) -> dict[str, Any]:
+        """``DataInputColumns``: the columns reaching ``node_id`` in ``document`` (the editor's, saved or not), found by
+        running its upstream steps on ``COLUMN_SAMPLE_ROWS`` rows in the preview process."""
+        from backend.core.platform.config import settings
+
+        graph.check_document(document)
+        job = PreviewJob(
+            document=document,
+            node_id=node_id,
+            project_id=project_id,
+            sample_rows=COLUMN_SAMPLE_ROWS,
+            datasets_root=str(self.datasets.root),
+            datasets_max_bytes=self.datasets.max_bytes,
+            files_dir="",
+            preview_id="columns",
+            now=datetime.now(UTC),
+            settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
+            columns_only=True,
+        )
+        return await asyncio.to_thread(run_preview, job)
+
+    async def output_columns(self, project_id: str, pipeline_id: str) -> dict[str, Any]:
+        """``DataInputColumns`` of the dataset a saved pipeline writes: the columns reaching its 'Write dataset' step."""
+        saved = await self.definitions.get_definition(project_id, pipeline_id, kind=DATA)
+        output = graph.output_node(saved["document"])
+        if output is None:
+            return {"columns": [], "message": "This data pipeline has no 'Write dataset' step yet"}
+        return await self.input_columns(project_id, saved["document"], str(output["id"]))
 
     async def preview_file(self, project_id: str, pipeline_id: str, preview_id: str, file_name: str) -> Path:
         """The path of a file the preview recorded; anything else is PreviewNotFoundError."""

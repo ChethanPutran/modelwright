@@ -14,7 +14,9 @@ from fastapi.responses import FileResponse
 
 from backend.api.schemas.common import JobAccepted
 from backend.api.schemas.data_pipelines import (
+    DataColumnsRequest,
     DataFramework,
+    DataInputColumns,
     DataPipeline,
     DataPipelineSummary,
     DataPipelineWrite,
@@ -69,6 +71,19 @@ async def list_steps() -> list[DataStepSpec]:
 async def list_frameworks() -> list[DataFramework]:
     """What a pipeline's table steps can run on (a pipeline's ``document.framework``); unbuilt ones are disabled."""
     return [DataFramework.model_validate(item) for item in FRAMEWORKS]
+
+
+@router.post("/columns", response_model=DataInputColumns)
+async def input_columns(
+    body: DataColumnsRequest, request: Request, service: DataPipelineService = Depends(get_data_pipeline_service)
+) -> DataInputColumns:
+    """The columns that reach a step (from the graph as edited), for the column pickers of its settings."""
+    document = body.document.model_dump(mode="json", by_alias=True)
+    try:
+        result = await service.input_columns(current_project(request), document, body.node_id)
+    except (DocumentError, PreviewTimeout) as exc:
+        raise _http_error(exc) from exc
+    return DataInputColumns.model_validate(result)
 
 
 @router.get("", response_model=list[DataPipelineSummary])
@@ -139,6 +154,18 @@ async def delete_data_pipeline(
     except DefinitionNotFoundError as exc:
         raise _http_error(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{data_pipeline_id}/output-columns", response_model=DataInputColumns)
+async def get_output_columns(
+    data_pipeline_id: str, request: Request, service: DataPipelineService = Depends(get_data_pipeline_service)
+) -> DataInputColumns:
+    """The columns of the dataset the saved pipeline writes (for a later stage's target-column picker)."""
+    try:
+        result = await service.output_columns(current_project(request), data_pipeline_id)
+    except (DefinitionNotFoundError, DocumentError, PreviewTimeout) as exc:
+        raise _http_error(exc) from exc
+    return DataInputColumns.model_validate(result)
 
 
 @router.get("/{data_pipeline_id}/yaml", response_model=PipelineCode)

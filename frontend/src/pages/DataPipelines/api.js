@@ -14,6 +14,9 @@ export const saveDataPipeline = (p) =>
   apiService.request(path(p.id), { method: 'PUT', data: { name: p.name, document: p.document, base_revision: p.revision } });
 export const runPreview = (id, nodeId, sampleRows) =>
   apiService.request(`${path(id)}/previews`, { method: 'POST', data: { node_id: nodeId, sample_rows: sampleRows } });
+/** Columns reaching a step, from the document as edited (saved or not). */
+export const listInputColumns = (document, nodeId) =>
+  apiService.request('/data-pipelines/columns', { method: 'POST', data: { document, node_id: nodeId } });
 export const deleteDataPipeline = (id) => apiService.request(path(id), { method: 'DELETE' });
 export const buildDataset = (id) => apiService.request(`${path(id)}/builds`, { method: 'POST' });
 

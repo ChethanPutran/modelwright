@@ -27,7 +27,7 @@ function Header({ node, spec }) {
   );
 }
 
-export default function StepInspector({ node, spec, stats, diagnostics, onChange, optionsFor, framework, frameworks, onRemove }) {
+export default function StepInspector({ node, spec, stats, diagnostics, onChange, optionsFor, renderField, framework, frameworks, onRemove }) {
   const label = (frameworks || []).find((f) => f.value === framework)?.label || framework;
   const onFramework = spec?.frameworks?.includes(framework);
   const num = (v) => (typeof v === 'number' ? v.toLocaleString() : '—');
@@ -37,7 +37,7 @@ export default function StepInspector({ node, spec, stats, diagnostics, onChange
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Select a step on the graph.</Typography>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px', lineHeight: 'normal' }}>
-          <SchemaFields variant="inspector" fields={spec?.fields} values={node.settings} optionsFor={optionsFor}
+          <SchemaFields variant="inspector" fields={spec?.fields} values={node.settings} optionsFor={optionsFor} renderField={renderField}
             onChange={(settings) => onChange({ ...node, settings })} />
           {spec?.category !== 'source' && framework && (
             <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>

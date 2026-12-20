@@ -35,7 +35,7 @@ class DropMissingSettings(StepSettings):
     columns: str = Field(
         default="",
         description="Rows with an empty value in any of these columns are dropped; empty = all columns",
-        json_schema_extra={"label": "Columns (comma-separated)", "type": "text"},
+        json_schema_extra={"label": "Columns", "type": "text", "columns": "many"},
     )
 
 
@@ -60,7 +60,7 @@ def pandas_drop_missing(node_id: str, s: DropMissingSettings, df: Any, ctx: RunC
 
 # --- fill missing values ----------------------------------------------------------------------------------------------
 class FillMissingSettings(StepSettings):
-    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text"})
+    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text", "columns": "one"})
     strategy: Literal["value", "mean", "median", "most_frequent"] = Field(
         default="value",
         json_schema_extra={
@@ -122,7 +122,7 @@ class RenameSettings(StepSettings):
     mapping: str = Field(
         default="",
         description="old:new pairs, comma-separated, e.g. 'Age:age, Sex:sex'",
-        json_schema_extra={"label": "Renames", "type": "text"},
+        json_schema_extra={"label": "Renames", "type": "text", "columns": "renames"},
     )
 
 
@@ -154,7 +154,7 @@ def pandas_rename(node_id: str, s: RenameSettings, df: Any, ctx: RunContext) -> 
 
 # --- sort rows --------------------------------------------------------------------------------------------------------
 class SortSettings(StepSettings):
-    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text"})
+    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text", "columns": "one"})
     descending: bool = Field(default=False, json_schema_extra={"label": "Descending", "type": "boolean"})
 
 
@@ -188,7 +188,7 @@ def pandas_sort(node_id: str, s: SortSettings, df: Any, ctx: RunContext) -> Any:
 
 # --- change a column's type -------------------------------------------------------------------------------------------
 class CastSettings(StepSettings):
-    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text"})
+    column: str = Field(default="", json_schema_extra={"label": "Column", "type": "text", "columns": "one"})
     to: Literal["number", "integer", "text"] = Field(
         default="number",
         json_schema_extra={
