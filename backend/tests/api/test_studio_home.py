@@ -263,6 +263,7 @@ def test_automation_crud_with_revisions_and_project_isolation(client: TestClient
         "dataset_change",
         "target_not_met",
         "drift",
+        "dependency_changed",
     }
     created = client.post(f"{API}/automations", json=WRITE)
     assert created.status_code == 201, created.text

@@ -76,7 +76,7 @@ async def get_stage_form(stage: str, settings: str = "") -> list[dict[str, Any]]
 
     try:
         current = json.loads(settings) if settings else {}
-        return recipes.stage_form(stage, current if isinstance(current, dict) else {})
+        return recipes.stage_form(recipes.split_stage_key(stage)[0], current if isinstance(current, dict) else {})
     except (ValueError, RecipeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

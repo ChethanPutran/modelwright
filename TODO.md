@@ -48,7 +48,7 @@ Rules:
 - [x] A rotation-policy field on the secret add and edit forms (ISS-0320).
 - [x] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
 
-- [x] Versioning and connections (D22, ISS-0359): phases 1 to 7 and per-stage recipes built 2026-12-20 (see D22 "Build status"). Left only: recipe settings keyed by node id, and an `invalid` dependency trigger.
+- [x] Versioning and connections (D22, ISS-0359): phases 1 to 7 and per-stage recipes built 2026-12-20 (see D22 "Build status"). Nothing left (recipe entries per step and the `dependency_changed` trigger were built last).
 
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The

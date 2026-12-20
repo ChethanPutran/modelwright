@@ -152,7 +152,8 @@ class PipelineController(BaseController):
                 resolved_nodes.append(node)
                 continue
             resolved, used = await asyncio.to_thread(
-                recipes.resolve_stage, config, project_id, str(node.get("id")) in targets, str(node.get("type"))
+                recipes.resolve_stage, config, project_id, str(node.get("id")) in targets, str(node.get("type")),
+                str(node.get("id") or ""),
             )
             binding = binding or used  # a run records one recipe binding: the first step that took one
             resolved_nodes.append({k: v for k, v in {**node, "config": resolved}.items() if k not in ("job_id", "jobId")})

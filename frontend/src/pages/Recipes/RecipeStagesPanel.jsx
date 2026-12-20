@@ -2,7 +2,7 @@
 // fields. A step of that type that names this recipe takes these values at run start. `stages` is the edited map
 // ({ stage: settings }); an entry added here is saved with the recipe.
 import { useState } from 'react';
-import { Box, Button, LinearProgress, NativeSelect, Typography } from '@mui/material';
+import { Box, Button, InputBase, LinearProgress, NativeSelect, Typography } from '@mui/material';
 import useApiData from '../../hooks/useApiData';
 import Can from '../../components/ui/Can.jsx';
 import { getStageForm, getStages } from './api';
@@ -25,15 +25,21 @@ function StageForm({ stage, name, settings, onChange, onRemove }) {
 export default function RecipeStagesPanel({ stages, onChange }) {
   const catalog = useApiData(getStages, 'recipe-stages|catalog');
   const [adding, setAdding] = useState('');
+  const [stepId, setStepId] = useState('');
   const all = Array.isArray(catalog.data?.stages) ? catalog.data.stages : [];
-  const nameOf = (id) => all.find((s) => s.id === id)?.name || id;
+  // An entry is for a stage type ("preprocessing") or for one step of the pipeline ("preprocessing@prep2"), which wins.
+  const nameOf = (key) => {
+    const [id, step] = key.split('@');
+    return `${all.find((s) => s.id === id)?.name || id}${step ? ` · step ${step}` : ' · every step of this type'}`;
+  };
   const held = Object.keys(stages);
-  const choices = all.filter((s) => s.id !== 'training' && !held.includes(s.id));
+  const key = adding && (stepId.trim() ? `${adding}@${stepId.trim()}` : adding);
+  const choices = all.filter((s) => s.id !== 'training');
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Other stages</Typography>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-        A step of that type that names this recipe takes these settings when the pipeline runs.
+        A step of that type that names this recipe takes these settings when the pipeline runs. Give a step id to set one step only; it wins over the entry for the whole type.
       </Typography>
       {held.map((id) => (
         <StageForm key={id} stage={id} name={nameOf(id)} settings={stages[id]}
@@ -46,7 +52,9 @@ export default function RecipeStagesPanel({ stages, onChange }) {
             <option value="">Add settings for a stage…</option>
             {choices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </NativeSelect>
-          <Button size="small" variant="outlined" disabled={!adding} onClick={() => { onChange({ ...stages, [adding]: {} }); setAdding(''); }}>Add</Button>
+          <InputBase value={stepId} onChange={(e) => setStepId(e.target.value)} placeholder="step id (optional)" inputProps={{ 'aria-label': 'Step id' }}
+            sx={{ fontSize: 12, border: 1, borderColor: 'line.frame', borderRadius: '5px', px: 1, height: 26 }} />
+          <Button size="small" variant="outlined" disabled={!adding || held.includes(key)} onClick={() => { onChange({ ...stages, [key]: {} }); setAdding(''); setStepId(''); }}>Add</Button>
         </Box>
       </Can>
     </Box>

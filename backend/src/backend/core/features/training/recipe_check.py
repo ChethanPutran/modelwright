@@ -9,7 +9,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.training.recipes import RecipeError, setting_keys, stage_fields, validate_settings
+from backend.core.features.training.recipes import (
+    RecipeError,
+    setting_keys,
+    split_stage_key,
+    stage_fields,
+    validate_settings,
+)
 
 
 def _settings_of(node: dict[str, Any]) -> dict[str, Any]:
@@ -25,7 +31,9 @@ def check_recipe(
     training stage no longer accepts."""
     nodes = [n for n in document.get("nodes") or [] if isinstance(n, dict)]
     named = [n for n in nodes if _settings_of(n).get("recipe") == recipe["id"]]
-    held = set((recipe.get("stages") or {}).keys())  # stages the recipe holds settings for besides training
+    entries = recipe.get("stages") or {}
+    ids = {n.get("id") for n in nodes}
+    held = {split_stage_key(k)[0] for k in entries}  # stages the recipe holds settings for besides training
     uses = [n for n in named if n.get("type") == "training" or n.get("type") in held]
     incompatible = [
         {
@@ -54,16 +62,20 @@ def check_recipe(
     except RecipeError as exc:
         invalid = str(exc)
     orphaned_stages: dict[str, list[str]] = {}
-    for stage, held_settings in (recipe.get("stages") or {}).items():
+    missing_nodes = []
+    for stage, held_settings in entries.items():
+        name, node = split_stage_key(stage)
+        if node is not None and node not in ids:
+            missing_nodes.append({"node": node, "name": None, "problem": f"the recipe has settings for step {node!r}, which this pipeline does not have"})
         try:
-            accepted = {f["key"] for f in stage_fields(stage)}
+            accepted = {f["key"] for f in stage_fields(name)}
         except RecipeError:
             orphaned_stages[stage] = sorted(held_settings)  # the stage itself is gone
             continue
         gone = sorted(set(held_settings) - accepted)
         if gone:
             orphaned_stages[stage] = gone
-    problems = [*incompatible, *unbound]
+    problems = [*incompatible, *unbound, *missing_nodes]
     if not uses:
         problems.insert(0, {"node": None, "name": None, "problem": "no training step of this pipeline uses the recipe"})
     return {
