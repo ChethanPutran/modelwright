@@ -23,7 +23,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Used by other packages (its public interface)
 
-`STEPS`, `StepDef`, `StepResult`, `base.COMING_SOON`, `base.opt`, `output.OutputSettings`, `step_catalog`
+`STEPS`, `StepDef`, `StepResult`, `base.opt`, `output.OutputSettings`, `step_catalog`
 
 ### Depends on
 

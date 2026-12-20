@@ -1,4 +1,4 @@
-"""Data pipeline frameworks: the pandas engine gives the same rows as the built-in one; Spark is not available yet."""
+"""Data pipeline frameworks: the pandas engine gives the same rows as the built-in one; Spark is not offered (ISS-0358)."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def test_a_cast_that_loses_values_warns(store: DatasetStore, table: Path) -> Non
 
 def test_framework_is_validated_and_kept_in_the_yaml(table: Path) -> None:
     graph.check_document(document(table, CHAINS["rename"], "pandas"))
-    with pytest.raises(DocumentError, match="Apache Spark cannot be used yet"):
+    with pytest.raises(DocumentError, match="Unknown framework 'spark'"):
         graph.check_document(document(table, CHAINS["rename"], "spark"))
     with pytest.raises(DocumentError, match="Unknown framework"):
         graph.check_document(document(table, CHAINS["rename"], "dask"))
