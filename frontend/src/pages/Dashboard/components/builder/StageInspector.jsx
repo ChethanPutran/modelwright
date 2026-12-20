@@ -22,11 +22,19 @@ const CONTROL_SX = {
 
 const CARD_SX = { display: 'flex', justifyContent: 'space-between', p: '6px 8px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '6px' };
 
+// A select whose choices come from the API (the catalog's `optionsUrl`, which the stage definitions turn into
+// `fetch_endpoint`) is loaded here; one with fixed `options` needs no request.
 function Control({ field, value, onChange, id, locked }) {
+  const dynamic = !field.options?.length && typeof field.fetch_endpoint === 'function';
+  const loaded = useApiData(() => (dynamic ? field.fetch_endpoint() : null), dynamic ? `inspector-options|${field.key}` : null);
   if ((field.type === 'select' || field.type === 'multiselect') && field.as !== 'input') {
+    const options = dynamic ? (Array.isArray(loaded.data) ? loaded.data : []) : field.options || [];
     return (
       <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}>
-        {(field.options || []).map((o) => <option key={String(o.value)} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+        {dynamic && !options.some((o) => o.value === '') && (
+          <option value="">{loaded.loading ? 'Loading…' : loaded.error ? 'Could not load' : options.length ? 'Choose…' : 'None available'}</option>
+        )}
+        {options.map((o) => <option key={String(o.value)} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </Box>
     );
   }

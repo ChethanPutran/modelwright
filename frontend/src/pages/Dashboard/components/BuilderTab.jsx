@@ -87,6 +87,8 @@ export const BuilderTab = ({
   onOpenRuns,
 }) => {
   const [selectedId, setSelectedId] = useState(null);
+  // The running stage that was deselected by a click on the background: it is not followed again until another runs.
+  const [dismissedRunId, setDismissedRunId] = useState(null);
   const [pendingRemoval, setPendingRemoval] = useState(null);
   const [view, setView] = useState('canvas');
   const [dockTab, setDockTab] = useState('log');
@@ -288,12 +290,15 @@ export const BuilderTab = ({
     return placeNodes(raw.map((n) => ({
       ...n,
       typeName: defOf(n.type)?.name,
+      // The connection dots: a step takes input from others only through an artifact field, and hands on what it produces.
+      hasInput: defOf(n.type) ? [...(defOf(n.type).fields || []), ...(defOf(n.type).advancedFields || [])].some((f) => f.type === 'artifact') : true,
+      hasOutput: defOf(n.type) ? (defOf(n.type).produces || []).length > 0 : true,
       problem: cycleIds.has(n.id) ? 'cycle' : brokenIds.has(n.id) ? 'broken' : null,
     })), edges);
   }, [saved, definition, pipeline, edges, cycle, brokenRefs]);
 
   const runningId = nodes.find((n) => n.run?.status === 'running')?.id || null;
-  const effectiveSelected = nodes.some((n) => n.id === selectedId) ? selectedId : runningId;
+  const effectiveSelected = nodes.some((n) => n.id === selectedId) ? selectedId : runningId !== dismissedRunId ? runningId : null;
   const selected = nodes.find((n) => n.id === effectiveSelected) || null;
   const nameOf = (id) => nodes.find((n) => n.id === id)?.name || id;
   const wired = selected
@@ -756,7 +761,8 @@ export const BuilderTab = ({
           </Box>
         ) : (
           <>
-            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }} />
+            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
+              onPaneClick={() => { setSelectedId(null); setDismissedRunId(runningId); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
                 <Typography sx={{ fontSize: 11, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>
@@ -771,6 +777,8 @@ export const BuilderTab = ({
         <BuilderDock tab={dockTab} onTab={setDockTab} logLines={logLines} problems={problems} liveLabel={liveLabel} onOpenRuns={onOpenRuns} />
       </Box>
 
+      {/* No step selected (a click on the canvas background) and nothing being added: the inspector is not shown. */}
+      {(selected || adding) && (
       <StageInspector
         node={inspectorNode}
         def={selected ? defOf(selected.type) : null}
@@ -793,6 +801,7 @@ export const BuilderTab = ({
           />
         )}
       </StageInspector>
+      )}
 
       {/* Removal confirmation dialog */}
       <Dialog open={!!pendingRemoval} onClose={cancelRemove} maxWidth="sm" fullWidth>
