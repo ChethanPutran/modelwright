@@ -1,5 +1,5 @@
 """Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts
-pipeline steps, answered by Claude (Anthropic Python SDK) with read-only tools over the caller's project.
+pipeline steps, answered by Claude (Anthropic Python SDK) or a local OpenAI-compatible model such as vLLM, with read-only tools over the caller's project.
 
 Modules: ``store`` (conversation and message tables), ``platform`` (what the assistant reads from the rest of the
 platform), ``tools`` (the tool definitions and their read-only execution, proposal checks against the stage catalog),

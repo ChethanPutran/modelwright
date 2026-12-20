@@ -786,6 +786,12 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   logged). Adaptive thinking, effort `medium`, server-side refusal fallbacks on (`fallbacks: "default"`). Without a key,
   `POST .../messages` answers **503** "The assistant is not configured" and stores nothing; a Claude API failure or a
   timeout answers **502** and stores nothing.
+- Local model: `ASSISTANT_PROVIDER=openai` sends the same system prompt and tools to an OpenAI-compatible server
+  (`ASSISTANT_BASE_URL`, e.g. vLLM; `ASSISTANT_MODEL` is the name it serves; `ASSISTANT_API_KEY` only if it needs one) over
+  `POST {base}/chat/completions` (httpx, no extra package; `llm.OpenAICompatClient`, `llm.reply_openai`). No thinking,
+  effort, cache or fallback options are sent; `<think>` blocks are removed from the answer. Not configured means no base
+  URL (503 names `ASSISTANT_BASE_URL`); an unreachable server, a rejected key, an unknown model, a server without tool
+  calling, a timeout answer **502** with a readable message and store nothing.
 - Model Studio gets the assistant too (context kind `model_graph`): the Assistant view in Studio's More… menu is the real
   panel (no `ComingSoon`); its proposals are shown and can be discarded, applying stays on the Pipeline Canvas.
 - No streaming: one 201 response per message, as the contract says (ISS-0216).

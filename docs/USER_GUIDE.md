@@ -15,6 +15,26 @@ and press **Save**. A value out of range is refused, with the reason under the f
 Saved values are kept in `var/config/runtime_settings.json` and override `backend/.env`; delete that file (and restart)
 to go back to the `.env` values. Every change is recorded in the audit log.
 
+## Assistant on a local model
+
+The chat assistant answers with Claude (`ANTHROPIC_API_KEY`) or with a model you run yourself behind an
+OpenAI-compatible API, such as vLLM. For a local model set, in `backend/.env` (or the shell / root `.env` for Docker
+Compose, which passes them to the backend):
+
+```
+ASSISTANT_PROVIDER=openai
+ASSISTANT_BASE_URL=http://localhost:8001/v1     # Compose: http://host.docker.internal:8001/v1
+ASSISTANT_MODEL=<the name the server serves>    # see GET <base url>/models
+ASSISTANT_API_KEY=                              # only if the server was started with --api-key
+```
+
+and restart the API. The assistant needs **tool calls**, so start vLLM with them on, for example
+`vllm serve <model> --port 8001 --enable-auto-tool-choice --tool-call-parser hermes` (the parser depends on the model;
+see the vLLM docs). Without them the assistant answers "The local model server cannot use tools". From Compose the
+server must listen on an address the Docker network can reach (`--host 0.0.0.0` or the `docker0` address, not only
+`127.0.0.1`); keep it off the public network with a firewall. Small models follow the tools less reliably than Claude:
+the assistant only proposes drafts, and you still accept each step on the canvas.
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:

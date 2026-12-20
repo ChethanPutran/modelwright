@@ -162,6 +162,12 @@ class Settings(BaseSettings):
     # Assistant (d21 "Assistant"): the Claude API key of the platform's chat assistant (backend/.env only; never logged).
     # Empty = the assistant answers 503 "not configured". The model and the time one reply may take.
     ANTHROPIC_API_KEY: SecretStr = SecretStr("")
+    # ASSISTANT_PROVIDER "openai" talks to any OpenAI-compatible server (vLLM, llama.cpp, Ollama) at ASSISTANT_BASE_URL
+    # (e.g. http://host.docker.internal:8001/v1); ASSISTANT_MODEL is then the name the server serves, and
+    # ASSISTANT_API_KEY is only needed when the server was started with a key.
+    ASSISTANT_PROVIDER: Literal["anthropic", "openai"] = "anthropic"
+    ASSISTANT_BASE_URL: str = ""
+    ASSISTANT_API_KEY: SecretStr = SecretStr("")
     ASSISTANT_MODEL: str = "claude-opus-5-5"
     ASSISTANT_TIMEOUT_SECONDS: int = Field(default=120, ge=10, le=900)
     # Deployment monitoring (d21 Monitoring): how often the API scrapes every model container's /metrics into the

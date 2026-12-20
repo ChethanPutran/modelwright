@@ -1,4 +1,4 @@
-"""The assistant's operations behind the API: start a conversation, read one, send a message (the Claude reply with
+"""The assistant's operations behind the API: start a conversation, read one, send a message (the model's reply with
 its proposals, evidence and suggestions) and record what the user did with a proposal."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ DEFAULT_PIPELINE_NAME = "Pipeline Canvas"
 
 
 class AssistantService:
-    """Conversations of one store, answered by Claude over a read-only view of the platform."""
+    """Conversations of one store, answered by Claude or a local model over a read-only view of the platform."""
 
     def __init__(
         self,
@@ -31,6 +31,9 @@ class AssistantService:
         model: str,
         timeout_seconds: float,
         client_factory: llm.ClientFactory = llm.anthropic_client,
+        *,
+        provider: str = "anthropic",
+        base_url: str = "",
     ) -> None:
         self.store = store
         self.platform = platform
@@ -38,16 +41,25 @@ class AssistantService:
         self.model = model
         self.timeout_seconds = timeout_seconds
         self._client_factory = client_factory
+        self.provider = provider
+        self.base_url = base_url
         self._client: Any = None
 
     @property
+    def local(self) -> bool:
+        """Whether a local OpenAI-compatible server answers (``ASSISTANT_PROVIDER=openai``), not Claude."""
+        return self.provider == "openai"
+
+    @property
     def configured(self) -> bool:
-        return bool(self._api_key)
+        return bool(self.base_url) if self.local else bool(self._api_key)
 
     def _llm(self) -> Any:
-        if not self._api_key:
+        if not self.configured:
             raise llm.AssistantNotConfiguredError(
-                "The assistant is not configured: set ANTHROPIC_API_KEY in backend/.env and restart the API"
+                "The assistant is not configured: set ASSISTANT_BASE_URL in backend/.env and restart the API"
+                if self.local
+                else "The assistant is not configured: set ANTHROPIC_API_KEY in backend/.env and restart the API"
             )
         if self._client is None:
             self._client = self._client_factory(self._api_key, float(self.timeout_seconds))
@@ -69,14 +81,15 @@ class AssistantService:
     async def send(
         self, project_id: str, conversation_id: str, text: str, context: dict[str, Any], focus_step: str | None
     ) -> dict[str, Any]:
-        """Store the user message and Claude's reply; returns the reply. Nothing is stored when Claude fails."""
+        """Store the user message and the model's reply; returns the reply. Nothing is stored when the model fails."""
         client = self._llm()  # not configured: fail before anything is stored
         conversation = await self.store.get(project_id, conversation_id)
         toolbox = Toolbox(self.platform, project_id, context)
         messages = _history(conversation["messages"])
         messages.append({"role": "user", "content": _user_turn(text, context, focus_step)})
         try:
-            answer = await asyncio.wait_for(llm.reply(client, self.model, messages, toolbox), self.timeout_seconds)
+            reply = llm.reply_openai if self.local else llm.reply
+            answer = await asyncio.wait_for(reply(client, self.model, messages, toolbox), self.timeout_seconds)
         except TimeoutError as exc:
             raise llm.AssistantUnavailableError(
                 f"The assistant took longer than {self.timeout_seconds:g} s; try a narrower question"

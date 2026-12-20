@@ -1,5 +1,8 @@
-"""The Claude side of the assistant: the client (Anthropic Python SDK, imported lazily), the system prompt and the
-tool-use loop of one reply.
+"""The model side of the assistant: the clients, the system prompt and the tool-use loop of one reply.
+
+Two providers: Claude (Anthropic Python SDK, imported lazily) and any server that speaks the OpenAI chat API with tool
+calls, such as a local vLLM (``OpenAICompatClient`` over httpx, ``reply_openai``). Both loops give the model the same
+tools and system prompt.
 
 The loop is the SDK's documented manual loop: send the conversation with the tools, run every ``tool_use`` block of
 the answer through the ``Toolbox`` (read-only), send all results back in one user message, and stop when the model
@@ -9,15 +12,21 @@ answers without tools. Thinking is adaptive (the model's default); server-side r
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from collections.abc import Callable
+from http import HTTPStatus
 from typing import Any
+
+import httpx
 
 from backend.core.features.assistant.tools import TOOLS, Toolbox
 
 logger = logging.getLogger(__name__)
 
 MAX_TOKENS = 16_000
+LOCAL_MAX_TOKENS = 4_096  # a local server's context is small; prompt plus this must fit it
 MAX_TOOL_ROUNDS = 8
 EFFORT = "medium"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -44,7 +53,7 @@ ClientFactory = Callable[[str, float], Any]
 
 
 class AssistantNotConfiguredError(RuntimeError):
-    """No Claude API key is set (ANTHROPIC_API_KEY)."""
+    """No Claude API key (ANTHROPIC_API_KEY) or local model URL (ASSISTANT_BASE_URL) is set."""
 
 
 class AssistantUnavailableError(RuntimeError):
@@ -117,5 +126,130 @@ async def reply(client: Any, model: str, messages: list[dict[str, Any]], toolbox
             content, is_error = await toolbox.run(block.name, block.input)
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
         messages.append({"role": "user", "content": results})
+    logger.info("Assistant reply stopped after %d tool rounds", MAX_TOOL_ROUNDS)
+    return ROUNDS_TEXT
+
+
+# --- a local model behind the OpenAI chat API (vLLM and others) ---------------------------------------------------
+
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+class OpenAICompatClient:
+    """The one call the loop needs from an OpenAI-compatible server: ``POST {base_url}/chat/completions``."""
+
+    def __init__(
+        self, base_url: str, api_key: str, timeout: float, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self.base_url = base_url.rstrip("/")
+        self._http = httpx.AsyncClient(base_url=self.base_url, headers=headers, timeout=timeout, transport=transport)
+
+    async def chat(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The decoded answer; failures become AssistantUnavailableError with a message safe to show."""
+        try:
+            response = await self._http.post("/chat/completions", json=params)
+        except httpx.TimeoutException as exc:
+            raise AssistantUnavailableError(f"The local model at {self.base_url} did not answer in time") from exc
+        except httpx.TransportError as exc:
+            raise AssistantUnavailableError(
+                f"The local model server at {self.base_url} could not be reached (check ASSISTANT_BASE_URL)"
+            ) from exc
+        if response.status_code >= HTTPStatus.BAD_REQUEST:
+            raise AssistantUnavailableError(_openai_error(response, params.get("model")))
+        try:
+            return dict(response.json())
+        except ValueError as exc:
+            raise AssistantUnavailableError(f"The local model at {self.base_url} did not answer with JSON") from exc
+
+
+def _openai_error(response: httpx.Response, model: Any) -> str:
+    """A readable message for an error answer; the server's own text is added (it never holds our key)."""
+    status = response.status_code
+    try:
+        detail = str((response.json().get("error") or {}).get("message") or response.json().get("message") or "")
+    except (ValueError, AttributeError):
+        detail = response.text
+    detail = detail.strip()[:300]
+    if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+        return "The local model server rejected the key (check ASSISTANT_API_KEY)"
+    if status == HTTPStatus.NOT_FOUND:
+        return f"The local model server has no model {model!r} (set ASSISTANT_MODEL to a name from its /v1/models)"
+    if status == HTTPStatus.TOO_MANY_REQUESTS:
+        return "The local model server is busy; try again in a minute"
+    if status == HTTPStatus.BAD_REQUEST and "tool" in detail.lower():
+        return (
+            f"The local model server cannot use tools: {detail} "
+            "(vLLM needs --enable-auto-tool-choice and a --tool-call-parser)"
+        )
+    logger.warning("Local model server answered %s: %s", status, detail)
+    suffix = f": {detail}" if detail else ""
+    return f"The local model server answered with an error ({status}){suffix}"
+
+
+def openai_client_factory(base_url: str) -> ClientFactory:
+    """A ``ClientFactory`` for the server at ``base_url`` (the API key argument may be empty)."""
+
+    def make(api_key: str, timeout: float) -> OpenAICompatClient:
+        return OpenAICompatClient(base_url, api_key, timeout)
+
+    return make
+
+
+def _function_tools() -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "function",
+            "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]},
+        }
+        for t in TOOLS
+    ]
+
+
+def _arguments(call: dict[str, Any]) -> dict[str, Any]:
+    """The tool call's arguments; text that is not a JSON object becomes empty and the tool answers "invalid input"."""
+    raw = (call.get("function") or {}).get("arguments")
+    if isinstance(raw, dict):
+        return raw
+    try:
+        value = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], toolbox: Toolbox) -> str:
+    """``reply`` for an OpenAI-compatible server: the same tools and loop, in the chat-completions format."""
+    params: dict[str, Any] = {
+        "model": model,
+        "max_tokens": LOCAL_MAX_TOKENS,
+        "tools": _function_tools(),
+        "tool_choice": "auto",
+    }
+    chat = [{"role": "system", "content": SYSTEM_PROMPT}, *messages]
+    for _ in range(MAX_TOOL_ROUNDS):
+        response = await client.chat({**params, "messages": chat})
+        try:
+            choice = response["choices"][0]
+            message = choice["message"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise AssistantUnavailableError("The local model server answered in an unexpected format") from exc
+        finish = choice.get("finish_reason")
+        calls = message.get("tool_calls") or []
+        content = message.get("content") or ""
+        if not calls:
+            if finish == "content_filter":
+                return REFUSAL_TEXT
+            text = _THINK.sub("", content).strip()
+            if finish == "length":
+                text = (text + "\n\n(The answer was cut off.)").strip()
+            return text or "I have nothing to add."
+        chat.append({"role": "assistant", "content": content, "tool_calls": calls})
+        for call in calls:
+            name = str((call.get("function") or {}).get("name") or "")
+            result, is_error = await toolbox.run(name, _arguments(call))
+            chat.append(
+                {"role": "tool", "tool_call_id": call.get("id"), "content": f"Error: {result}" if is_error else result}
+            )
     logger.info("Assistant reply stopped after %d tool rounds", MAX_TOOL_ROUNDS)
     return ROUNDS_TEXT

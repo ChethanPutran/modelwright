@@ -296,10 +296,28 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                 ),
                 SettingGroup(
                     title="Assistant",
-                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API).",
+                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API or a local model).",
                     fields=[
+                        f(
+                            "ASSISTANT_PROVIDER",
+                            "Provider",
+                            "choice",
+                            "A local server must answer the OpenAI chat API with tool calls (vLLM: "
+                            "--enable-auto-tool-choice and a --tool-call-parser).",
+                            [
+                                SettingOption(value="anthropic", label="Claude (Anthropic API)"),
+                                SettingOption(value="openai", label="Local model (OpenAI-compatible, e.g. vLLM)"),
+                            ],
+                        ),
                         f("ANTHROPIC_API_KEY", "Claude API key", "secret", "Empty means the assistant is off."),
-                        f("ASSISTANT_MODEL", "Model", "text"),
+                        f(
+                            "ASSISTANT_BASE_URL",
+                            "Local model URL",
+                            "text",
+                            "For a local model, e.g. http://host.docker.internal:8001/v1. Empty means the assistant is off.",
+                        ),
+                        f("ASSISTANT_API_KEY", "Local model key", "secret", "Only if the server was started with a key."),
+                        f("ASSISTANT_MODEL", "Model", "text", "For a local model: the name the server serves."),
                         f("ASSISTANT_TIMEOUT_SECONDS", "Reply timeout (seconds)", "number"),
                     ],
                 ),
