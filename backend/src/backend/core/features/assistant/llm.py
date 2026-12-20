@@ -134,6 +134,16 @@ async def reply(client: Any, model: str, messages: list[dict[str, Any]], toolbox
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
+# Added to the system prompt of a local model: smaller models write the follow-up list into the answer instead of
+# calling the tool, which leaves the UI's suggestion chips empty.
+LOCAL_PROMPT_ADDENDUM = (
+    "\n\nWhen you have finished answering, call suggest_followups with two or three short questions the user may "
+    "want to ask next. Never write follow-up suggestions or a 'Suggest followups' list in your answer text: they go "
+    "only through the tool."
+)
+FOLLOWUPS_REQUEST = "Suggest two or three short follow-up questions the user could ask next."
+FOLLOWUPS_MAX_TOKENS = 300
+
 
 class OpenAICompatClient:
     """The one call the loop needs from an OpenAI-compatible server: ``POST {base_url}/chat/completions``."""
@@ -218,6 +228,26 @@ def _arguments(call: dict[str, Any]) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+async def _force_followups(client: Any, model: str, chat: list[dict[str, Any]], answer: str, toolbox: Toolbox) -> None:
+    """One extra call that must answer with ``suggest_followups`` (a named tool choice, so the arguments are valid
+    JSON). The chips are optional: when the server or the model cannot do it, the reply is still returned."""
+    tool = [t for t in _function_tools() if t["function"]["name"] == "suggest_followups"]
+    params = {
+        "model": model,
+        "max_tokens": FOLLOWUPS_MAX_TOKENS,
+        "tools": tool,
+        "tool_choice": {"type": "function", "function": {"name": "suggest_followups"}},
+        "messages": [*chat, {"role": "assistant", "content": answer}, {"role": "user", "content": FOLLOWUPS_REQUEST}],
+    }
+    try:
+        response = await client.chat(params)
+        call = response["choices"][0]["message"]["tool_calls"][0]
+    except (AssistantUnavailableError, KeyError, IndexError, TypeError) as exc:
+        logger.info("No follow-up suggestions from the local model: %s", exc)
+        return
+    await toolbox.run("suggest_followups", _arguments(call))
+
+
 async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], toolbox: Toolbox) -> str:
     """``reply`` for an OpenAI-compatible server: the same tools and loop, in the chat-completions format."""
     params: dict[str, Any] = {
@@ -226,7 +256,7 @@ async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], 
         "tools": _function_tools(),
         "tool_choice": "auto",
     }
-    chat = [{"role": "system", "content": SYSTEM_PROMPT}, *messages]
+    chat = [{"role": "system", "content": SYSTEM_PROMPT + LOCAL_PROMPT_ADDENDUM}, *messages]
     for _ in range(MAX_TOOL_ROUNDS):
         response = await client.chat({**params, "messages": chat})
         try:
@@ -243,6 +273,8 @@ async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], 
             text = _THINK.sub("", content).strip()
             if finish == "length":
                 text = (text + "\n\n(The answer was cut off.)").strip()
+            elif text and not toolbox.suggestions:
+                await _force_followups(client, model, chat, text, toolbox)
             return text or "I have nothing to add."
         chat.append({"role": "assistant", "content": content, "tool_calls": calls})
         for call in calls:
