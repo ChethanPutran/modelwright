@@ -14,6 +14,7 @@ export default function RecipeCheckPanel({ recipeId, onChanged }) {
   const report = useApiData(() => (pipelineId ? checkRecipe(recipeId, pipelineId) : null), `recipe-check|${recipeId}|${pipelineId}|${version}`);
   const list = Array.isArray(pipelines.data) ? pipelines.data : [];
   const r = report.data;
+  const stageGone = Object.entries(r?.orphaned_stage_settings || {});
 
   const tidy = async () => {
     try {
@@ -45,10 +46,11 @@ export default function RecipeCheckPanel({ recipeId, onChanged }) {
           {r.orphaned_settings.length > 0 && (
             <Box sx={{ fontSize: 12 }}>The training stage no longer accepts: {r.orphaned_settings.join(', ')}.</Box>
           )}
+          {stageGone.map(([stage, keys]) => <Box key={stage} sx={{ fontSize: 12 }}>The {stage} stage no longer accepts: {keys.join(', ')}.</Box>)}
           {r.invalid_settings && <Box sx={{ fontSize: 12 }}>{r.invalid_settings}</Box>}
         </Alert>
       )}
-      {r?.orphaned_settings.length > 0 && (
+      {(r?.orphaned_settings.length > 0 || stageGone.length > 0) && (
         <Can action="write" what="update a recipe">
           <Button variant="outlined" size="small" sx={{ alignSelf: 'flex-start' }} onClick={tidy}>Remove unsupported settings</Button>
         </Can>

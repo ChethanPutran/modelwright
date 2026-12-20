@@ -22,3 +22,8 @@ export const tidyRecipe = (id) => apiService.request(`${recipe(id)}/tidy`, { met
 export const listSavedPipelines = () => apiService.request('/pipelines/definitions');
 /** The saved pipelines with a step that names the recipe: [{ id, name, revision }]. */
 export const listRecipePipelines = (id) => apiService.request(`${recipe(id)}/pipelines`);
+/** One stage's settings as editor sections (GET /recipes/stage-forms/{stage}), for the stages a recipe holds besides training. */
+export const getStageForm = (stage, settings) =>
+  apiService.request(`/recipes/stage-forms/${encodeURIComponent(stage)}`, { params: { settings: JSON.stringify(settings || {}) } });
+/** The stage catalog: { stages: [{ id, name, ... }] }. */
+export const getStages = () => apiService.getStageCatalog();

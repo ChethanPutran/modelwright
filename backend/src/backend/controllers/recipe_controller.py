@@ -81,6 +81,13 @@ class RecipeController:
             return recipes.validate_settings(dict(body["settings"]))
         return dict(current or {})
 
+    @staticmethod
+    def _stages(body: dict[str, Any]) -> dict[str, Any] | None:
+        """The write's per-stage settings, validated; ``None`` when the write does not carry them (keep the stored)."""
+        if body.get("stages") is None:
+            return None
+        return recipes.validate_stages(dict(body["stages"]))
+
     # ------------------------------------------------------------ views
 
     def view(self, record: dict[str, Any]) -> dict[str, Any]:
@@ -111,6 +118,7 @@ class RecipeController:
             "dataset_name": dataset_name,
             "dataset_version": record.get("dataset_version"),
             "settings": record.get("settings") or {},
+            "stages": record.get("stages") or {},
             "yaml": recipes.settings_yaml(record.get("settings") or {}),
             "edits_since_last_run": recipes.edits_since_last_run(record),
             "last_execution_id": runs[-1]["execution_id"] if runs else None,
@@ -129,7 +137,9 @@ class RecipeController:
     async def create(self, body: dict[str, Any], project_id: str) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             settings = self._settings(body, None)
-            record = self.store.create(str(body["name"]), settings, self._bindings(body, project_id), project_id)
+            record = self.store.create(
+                str(body["name"]), settings, self._bindings(body, project_id), project_id, self._stages(body) or {}
+            )
             return self.view(record)
 
         return await asyncio.to_thread(work)
@@ -139,7 +149,7 @@ class RecipeController:
             current = self.store.get(recipe_id, project_id)
             settings = self._settings(body, current.get("settings"))
             record = self.store.save(
-                recipe_id, project_id, str(body["name"]), settings, self._bindings(body, project_id)
+                recipe_id, project_id, str(body["name"]), settings, self._bindings(body, project_id), self._stages(body)
             )
             return self.view(record)
 
@@ -163,11 +173,20 @@ class RecipeController:
             keep = recipes.setting_keys()
             settings = dict(current.get("settings") or {})
             kept = {k: v for k, v in settings.items() if k in keep}
-            if kept == settings:
+            stages: dict[str, Any] = {}
+            for stage, held in (current.get("stages") or {}).items():
+                try:
+                    accepted = {f["key"] for f in recipes.stage_fields(stage)}
+                except RecipeError:
+                    continue  # the stage is gone: its settings go with it
+                if kept_stage := {k: v for k, v in held.items() if k in accepted}:
+                    stages[stage] = kept_stage
+            if kept == settings and stages == (current.get("stages") or {}):
                 return self.view(current)
             record = self.store.save(
                 recipe_id, project_id, str(current["name"]), recipes.validate_settings(kept),
                 {k: current.get(k) for k in recipes.BINDING_FIELDS},  # as stored: tidying never rebinds
+                stages,
             )
             return self.view(record)
 
@@ -198,7 +217,7 @@ class RecipeController:
         return config
 
     def resolve_stage(
-        self, config: dict[str, Any], project_id: str, has_upstream: bool
+        self, config: dict[str, Any], project_id: str, has_upstream: bool, stage_type: str = recipes.TRAINING_STAGE
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         """A canvas training step's config with its recipe applied (D22 §4.3), and the binding to record on the run.
 
@@ -207,6 +226,9 @@ class RecipeController:
         it holds, except that a dataset wired from an upstream step (``has_upstream``) wins over the recipe's bound
         dataset. The resolved revision is written back so a re-run of the stored document repeats it exactly.
         Raises ``RecipeError`` for an unknown recipe or revision.
+
+        Any other stage (``stage_type``) takes the recipe's settings for that stage (``stages[stage_type]``, D22 §4.1)
+        the same way, without bindings; a recipe with none for the stage leaves the step as it is and records no binding.
         """
         recipe_id = str(config.get("recipe") or "").strip()
         if not recipe_id:
@@ -216,6 +238,19 @@ class RecipeController:
             record = self.store.get_revision(recipe_id, project_id, requested)
         except recipes.RecipeNotFoundError as exc:
             raise RecipeError(f"Unknown recipe {recipe_id!r}") from exc
+        if stage_type != recipes.TRAINING_STAGE:
+            held = (record.get("stages") or {}).get(stage_type)
+            if not held:
+                return config, None
+            overrides = config.get("recipe_overrides")
+            resolved = {
+                **{k: v for k, v in config.items() if k != "recipe_overrides"},
+                **held,
+                **(overrides if isinstance(overrides, dict) else {}),
+                "recipe": recipe_id,
+                "recipe_revision": str(record["revision"]),
+            }
+            return resolved, {"id": recipe_id, "revision": int(record["revision"]), "requested": requested}
         from_recipe = self.config_of(record)
         if has_upstream and not config.get("dataset_path"):
             from_recipe.pop("dataset_path", None)
@@ -242,7 +277,10 @@ class RecipeController:
                     "id": EVALUATE_NODE_ID,
                     "name": "Evaluate",
                     "type": "evaluation",
-                    "config": {"dataset_path": dataset_path} if dataset_path else {},
+                    "config": {
+                        **((record.get("stages") or {}).get("evaluation") or {}),
+                        **({"dataset_path": dataset_path} if dataset_path else {}),
+                    },
                 }
             )
             edges.append({"source": TRAIN_NODE_ID, "target": EVALUATE_NODE_ID})

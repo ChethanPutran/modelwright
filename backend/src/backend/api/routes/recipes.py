@@ -23,6 +23,7 @@ from backend.api.schemas.recipes import (
 )
 from backend.controllers import create_forms
 from backend.controllers.recipe_controller import get_recipe_controller
+from backend.core.features.training import recipes
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
 from backend.core.features.workspace.store import DefinitionNotFoundError
 from backend.core.tenancy.audit.events import annotate
@@ -66,6 +67,18 @@ async def get_recipe(recipe_id: str, request: Request) -> dict[str, Any]:
         return await get_recipe_controller().get(recipe_id, current_project(request))
     except RecipeNotFoundError as exc:
         raise _not_found(recipe_id) from exc
+
+
+@router.get("/stage-forms/{stage}", response_model=list[RecipeFormSection])
+async def get_stage_form(stage: str, settings: str = "") -> list[dict[str, Any]]:
+    """The editor's section for another stage's settings (D22 §4.1), from that stage's catalog fields."""
+    import json
+
+    try:
+        current = json.loads(settings) if settings else {}
+        return recipes.stage_form(stage, current if isinstance(current, dict) else {})
+    except (ValueError, RecipeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/{recipe_id}/pipelines")

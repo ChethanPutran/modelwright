@@ -148,13 +148,13 @@ class PipelineController(BaseController):
         resolved_nodes = []
         for node in nodes:
             config = node.get("config") if isinstance(node, dict) else None
-            if not isinstance(config, dict) or not config.get("recipe") or node.get("type") != "training":
+            if not isinstance(config, dict) or not config.get("recipe"):
                 resolved_nodes.append(node)
                 continue
             resolved, used = await asyncio.to_thread(
-                recipes.resolve_stage, config, project_id, str(node.get("id")) in targets
+                recipes.resolve_stage, config, project_id, str(node.get("id")) in targets, str(node.get("type"))
             )
-            binding = binding or used  # a run records one recipe binding: the first training step's
+            binding = binding or used  # a run records one recipe binding: the first step that took one
             resolved_nodes.append({k: v for k, v in {**node, "config": resolved}.items() if k not in ("job_id", "jobId")})
         return {**pipeline_json, "nodes": resolved_nodes}, binding
 

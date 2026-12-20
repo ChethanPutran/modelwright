@@ -13,6 +13,7 @@ import { estimateRecipe, getRecipe, getRecipeForm, runRecipe, saveRecipe } from 
 import EstimatePanel from './EstimatePanel';
 import UsedByPipelines from './UsedByPipelines';
 import RecipeCheckPanel from './RecipeCheckPanel';
+import RecipeStagesPanel from './RecipeStagesPanel';
 import RecipeForm from './RecipeForm';
 import Can from '../../components/ui/Can.jsx';
 
@@ -27,6 +28,8 @@ export default function RecipeEditor({ recipeId }) {
   const [view, setView] = useState('form');
   const [edits, setEdits] = useState(null);
   const [yamlEdit, setYamlEdit] = useState(null);
+  const [stageEdits, setStageEdits] = useState(null);
+  const stages = stageEdits ?? (r?.stages || {});
   const settings = edits ?? (r?.settings || {});
   // The estimate follows unsaved form values; null asks for the saved revision.
   const estimate = useApiData(() => estimateRecipe(recipeId, edits), `est|${recipeId}|${JSON.stringify(edits)}`);
@@ -35,9 +38,9 @@ export default function RecipeEditor({ recipeId }) {
   const bindings = r ? Object.fromEntries(BINDINGS.map((k) => [k, r[k] ?? null])) : {};
 
   const save = async () => {
-    const body = view === 'yaml' && yamlEdit !== null ? { ...bindings, settings: null, yaml: yamlEdit } : { ...bindings, settings, yaml: null };
+    const body = view === 'yaml' && yamlEdit !== null ? { ...bindings, settings: null, yaml: yamlEdit, stages } : { ...bindings, settings, yaml: null, stages };
     const saved = await action.run(() => saveRecipe(recipeId, body), (res) => `Saved as revision ${res.revision}.`);
-    if (saved) { setEdits(null); setYamlEdit(null); recipe.reload(); }
+    if (saved) { setEdits(null); setYamlEdit(null); setStageEdits(null); recipe.reload(); }
   };
   const run = async () => {
     const accepted = await action.run(() => runRecipe(recipeId, { compute_target_id: null, evaluate: true }), 'Run started.');
@@ -81,6 +84,7 @@ export default function RecipeEditor({ recipeId }) {
           <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
         </Box>
       )}
+      <RecipeStagesPanel stages={stages} onChange={setStageEdits} />
       <RecipeCheckPanel recipeId={recipeId} onChanged={recipe.reload} />
       <EstimatePanel
         estimate={estimate.data}

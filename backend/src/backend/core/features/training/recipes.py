@@ -57,6 +57,95 @@ def training_fields() -> list[dict[str, Any]]:
     return [*stage.get("fields", []), *stage.get("advancedFields", [])]
 
 
+# Keys of a stage that name the recipe or gate the step: structure of the pipeline, never a recipe's setting.
+NON_SETTINGS = {"recipe", "recipe_revision", "run_if"}
+TRAINING_STAGE = "training"
+
+
+def stage_fields(stage: str) -> list[dict[str, Any]]:
+    """The settings of a stage's catalog fields (basic, then advanced), without inputs wired from other steps and the
+    keys that are the pipeline's own (``NON_SETTINGS``). ``RecipeError`` for a stage the catalog does not have."""
+    from backend.core.pipeline.engine.stage_catalog import stage_catalog
+
+    found = next((s for s in stage_catalog() if s["id"] == stage), None)
+    if found is None:
+        raise RecipeError(f"Unknown stage {stage!r}")
+    fields = [*found.get("fields", []), *found.get("advancedFields", [])]
+    return [f for f in fields if f.get("type") != "artifact" and f["key"] not in NON_SETTINGS]
+
+
+def validate_stage_settings(stage: str, settings: dict[str, Any]) -> dict[str, Any]:
+    """Another stage's settings checked against its catalog fields: known keys, a listed option for a select, a number
+    inside the field's limits, a boolean for a switch. The catalog (from each stage's config model) stays the one place
+    that defines them."""
+    if stage == TRAINING_STAGE:
+        raise RecipeError("The training stage's settings are the recipe's own settings, not an entry of stages")
+    fields = {f["key"]: f for f in stage_fields(stage)}
+    unknown = sorted(set(settings) - set(fields))
+    if unknown:
+        raise RecipeError(f"Unknown {stage} setting(s): {', '.join(unknown)}")
+    problems = []
+    for key, value in settings.items():
+        field = fields[key]
+        kind = field.get("type")
+        if kind == "select" and field.get("options"):
+            allowed = [o.get("value") if isinstance(o, dict) else o for o in field["options"]]
+            enabled = [o.get("value") for o in field["options"] if isinstance(o, dict) and not o.get("disabled")]
+            if value not in (enabled or allowed):
+                problems.append(f"{key}: {value!r} is not one of {', '.join(map(str, enabled or allowed))}")
+        elif kind in ("number", "slider"):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                problems.append(f"{key}: must be a number")
+            elif (field.get("min") is not None and value < field["min"]) or (
+                field.get("max") is not None and value > field["max"]
+            ):
+                problems.append(f"{key}: {value} is outside {field.get('min')} to {field.get('max')}")
+        elif kind in ("boolean", "checkbox") and not isinstance(value, bool):
+            problems.append(f"{key}: must be true or false")
+    if problems:
+        raise RecipeError(f"Invalid {stage} settings: {'; '.join(problems)}")
+    return dict(settings)
+
+
+def validate_stages(stages: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """``{stage: settings}`` of the stages other than training; empty entries are dropped."""
+    if not isinstance(stages, dict):
+        raise RecipeError("stages must map a stage to its settings")
+    out: dict[str, dict[str, Any]] = {}
+    for stage, settings in stages.items():
+        if not isinstance(settings, dict):
+            raise RecipeError(f"The settings of stage {stage!r} must be a mapping")
+        if settings:
+            out[str(stage)] = validate_stage_settings(str(stage), settings)
+    return out
+
+
+def stage_form(stage: str, settings: dict[str, Any]) -> list[dict[str, Any]]:
+    """A stage's settings as one editor section from the catalog, keeping the fields that apply (``showWhen``)."""
+    fields = stage_fields(stage)
+    defaults = {f["key"]: f.get("default") for f in fields}
+    rows = []
+    for field in fields:
+        if not _applies(field, settings, defaults):
+            continue
+        options = field.get("options")
+        rows.append(
+            {
+                "key": field["key"],
+                "label": str(field.get("label", field["key"])),
+                "control": CONTROLS.get(str(field.get("type")), "text"),
+                "options": [_option(o) for o in options] if options else None,
+                "switch_key": None,
+                "prefix": None,
+                "suffix": None,
+                "width": None,
+                "decimals": None,
+                "default": defaults.get(field["key"]),
+            }
+        )
+    return [{"title": "Settings", "fields": rows, "full_width": False, "chart": None}] if rows else []
+
+
 def setting_keys() -> set[str]:
     return {f["key"] for f in training_fields()} - BINDING_KEYS
 
@@ -90,8 +179,13 @@ def settings_yaml(settings: dict[str, Any]) -> str:
     return str(yaml.safe_dump(settings, sort_keys=False, allow_unicode=True))
 
 
-def content_hash(settings: dict[str, Any], bindings: dict[str, Any]) -> str:
-    canonical = json.dumps({"settings": settings, "bindings": bindings}, sort_keys=True, default=str)
+def content_hash(settings: dict[str, Any], bindings: dict[str, Any], stages: dict[str, Any] | None = None) -> str:
+    """The recipe's content hash. ``stages`` joins the hash only when it holds something, so a recipe saved before
+    per-stage settings existed keeps the hash it has."""
+    content: dict[str, Any] = {"settings": settings, "bindings": bindings}
+    if stages:
+        content["stages"] = stages
+    canonical = json.dumps(content, sort_keys=True, default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -99,10 +193,16 @@ BINDING_FIELDS = ("model_graph_id", "graph_revision", "model_name", "dataset_id"
 
 
 def _revision_entry(
-    revision: int, digest: str, saved_at: str, settings: dict[str, Any], bindings: dict[str, Any]
+    revision: int,
+    digest: str,
+    saved_at: str,
+    settings: dict[str, Any],
+    bindings: dict[str, Any],
+    stages: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """A revision as stored: its hash and, so a pipeline can pin it later (D22 §4.2), its full content."""
     return {
+        **({"stages": stages} if stages else {}),
         "revision": revision,
         "sha256": digest,
         "saved_at": saved_at,
@@ -167,6 +267,7 @@ class RecipeStore:
             "revision": number,
             "sha256": entry["sha256"],
             "settings": entry["settings"],
+            "stages": entry.get("stages") or {},
             **{k: bindings.get(k) for k in BINDING_FIELDS},
         }
 
@@ -183,9 +284,16 @@ class RecipeStore:
                 out.append(record)
         return sorted(out, key=lambda r: str(r.get("updated_at", "")), reverse=True)
 
-    def create(self, name: str, settings: dict[str, Any], bindings: dict[str, Any], project_id: str) -> dict[str, Any]:
+    def create(
+        self,
+        name: str,
+        settings: dict[str, Any],
+        bindings: dict[str, Any],
+        project_id: str,
+        stages: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         now = _now()
-        digest = content_hash(settings, bindings)
+        digest = content_hash(settings, bindings, stages)
         record = {
             "id": f"rc_{uuid.uuid4().hex[:12]}",
             "project_id": project_id,
@@ -193,8 +301,9 @@ class RecipeStore:
             "revision": 1,
             "sha256": digest,
             "settings": settings,
+            "stages": stages or {},
             **{k: bindings.get(k) for k in BINDING_FIELDS},
-            "revisions": [_revision_entry(1, digest, now, settings, bindings)],
+            "revisions": [_revision_entry(1, digest, now, settings, bindings, stages)],
             "runs": [],
             "created_at": now,
             "updated_at": now,
@@ -203,22 +312,31 @@ class RecipeStore:
         return record
 
     def save(
-        self, recipe_id: str, project_id: str, name: str, settings: dict[str, Any], bindings: dict[str, Any]
+        self,
+        recipe_id: str,
+        project_id: str,
+        name: str,
+        settings: dict[str, Any],
+        bindings: dict[str, Any],
+        stages: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Store new settings and bindings; a new revision when either changed."""
+        """Store new settings, bindings and per-stage settings (``None`` keeps the stored ones); a new revision when
+        any of them changed."""
         with self._lock:
             record = self.get(recipe_id, project_id)
-            digest = content_hash(settings, bindings)
+            stages = record.get("stages") or {} if stages is None else stages
+            digest = content_hash(settings, bindings, stages)
             now = _now()
             record["name"] = name
             if digest != record.get("sha256"):
                 record["revision"] = int(record.get("revision", 0)) + 1
                 record["sha256"] = digest
                 record["settings"] = settings
+                record["stages"] = stages
                 record.update({k: bindings.get(k) for k in BINDING_FIELDS})
                 revisions = [
                     *record.get("revisions", []),
-                    _revision_entry(record["revision"], digest, now, settings, bindings),
+                    _revision_entry(record["revision"], digest, now, settings, bindings, stages),
                 ]
                 record["revisions"] = revisions[-MAX_REVISIONS_KEPT:]
             record["updated_at"] = now

@@ -1034,8 +1034,13 @@ RUN_IF_FIELD = _field(
 
 def stage_catalog() -> list[dict[str, Any]]:
     stages = [build() for build in BUILDERS]
+    training = next((s for s in stages if s["id"] == "training"), None)
+    recipe_fields = [  # any stage can take its settings from a recipe's entry for that stage (D22 §4.1)
+        dict(f) for f in (training or {}).get("fields", []) if f["key"] in ("recipe", "recipe_revision")
+    ]
     for stage in stages:  # every stage can be gated (D22 §4.7)
-        stage["advancedFields"] = [*stage.get("advancedFields", []), dict(RUN_IF_FIELD)]
+        extra = recipe_fields if stage["id"] != "training" else []
+        stage["advancedFields"] = [*stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD)]
     return stages
 
 

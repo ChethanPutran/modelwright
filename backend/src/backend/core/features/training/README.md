@@ -66,6 +66,7 @@ None.
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/pipeline_engine/test_recipe_check.py`
 - `backend/tests/pipeline_engine/test_recipe_on_canvas.py`
+- `backend/tests/pipeline_engine/test_recipe_stages.py`
 - `backend/tests/sweeps/test_sweeps.py`
 
 <!-- module-facts:end -->

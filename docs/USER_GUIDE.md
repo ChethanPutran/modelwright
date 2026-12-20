@@ -50,6 +50,8 @@ Saved pipelines → **Details** (or the command palette, *Pipelines*) opens one 
 
 A sweep can run a saved pipeline: pick it in **New sweep** (optional). Each trial then runs that pipeline at the revision the sweep started on; the training step that names the sweep's recipe takes the trial's values in place of the recipe's for those settings, and every other step runs as saved. Settings a step takes from its recipe show as locked in the canvas inspector.
 
+A recipe can also hold settings for other stages (the **Other stages** panel on the recipe screen). A step of that stage that names the recipe takes them when the pipeline runs, so one recipe configures preprocessing, training and evaluation together; the recipe check reports a step whose stage the recipe holds nothing for.
+
 A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
 
 ## Dataset statistics
