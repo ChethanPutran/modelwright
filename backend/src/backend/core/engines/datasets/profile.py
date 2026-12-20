@@ -881,3 +881,33 @@ def columns_of(meta: dict[str, Any]) -> dict[str, str]:
     """Column name -> kind (numeric, categorical, ...) of a table dataset; used to check a target column."""
     frame, _ = load_table(Path(meta["path"]))
     return _column_profiles(frame)[1]
+
+
+ROW_PREVIEW_LIMIT = 500
+
+
+def table_rows(meta: dict[str, Any], limit: int = 200) -> dict[str, Any]:
+    """The first ``limit`` rows (at most ``ROW_PREVIEW_LIMIT``) of a table or time series dataset as JSON-safe values,
+    for the explorer's table view; ``message`` says why another kind has none (ProfileError when unreadable)."""
+    if meta.get("kind") not in {"table", "time_series"}:
+        return {"columns": [], "rows": [], "message": "Only a table or time series dataset has rows to show"}
+    limit = max(1, min(limit, ROW_PREVIEW_LIMIT))
+    files = _files(Path(meta["path"]), TABLE_SUFFIXES)
+    if not files:
+        raise ProfileError("The dataset has no CSV or Parquet file")
+    try:
+        if files[0].suffix.lower() == ".parquet":
+            import pyarrow.parquet as pq
+
+            batch = next(pq.ParquetFile(files[0]).iter_batches(batch_size=limit), None)
+            frame = flatten_nested(batch.to_pandas() if batch is not None else pd.DataFrame())
+        else:
+            frame = pd.read_csv(files[0], nrows=limit)
+    except (OSError, ValueError, pd.errors.ParserError) as exc:
+        raise ProfileError(f"{files[0].name} cannot be read as a table: {exc}") from exc
+    frame = frame.head(limit)
+    columns = [{"name": str(c), "dtype": str(frame[c].dtype)} for c in frame.columns]
+    cells = frame.astype(object).where(frame.notna(), None)
+    rows = [[v.item() if hasattr(v, "item") else (str(v) if not isinstance(v, (str, int, float, bool, type(None))) else v)
+             for v in row] for row in cells.itertuples(index=False, name=None)]
+    return {"columns": columns, "rows": rows, "message": None}

@@ -108,7 +108,7 @@ export default function DatasetExplorer() {
                        classNoun={(summary.data?.class_noun || 'classes').replace(/sses$/, 'ss').replace(/s$/, '')} />
       )}
       {tab === 'samples' && (
-        <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isImage={summary.data?.modality === 'image'} />
+        <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isImage={summary.data?.modality === 'image'} modality={summary.data?.modality} />
       )}
       {tab === 'quality' && <QualityTab datasetId={datasetId} version={version} quality={quality.data} />}
       {tab === 'versions' && (

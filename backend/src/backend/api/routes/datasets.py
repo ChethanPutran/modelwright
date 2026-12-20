@@ -13,6 +13,7 @@ from backend.api.schemas.data_pipelines import DataInputColumns
 from backend.api.schemas.datasets import (
     DatasetProfile,
     DatasetQualityCheck,
+    DatasetRows,
     DatasetSampleRef,
     DatasetStatistics,
     DatasetSummary,
@@ -188,6 +189,23 @@ async def get_dataset_columns(
     pickers; a light read of the first rows, unlike the profile."""
     try:
         return await controller.columns(dataset_id, current_project(request), version)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    except ProfileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{dataset_id}/rows", response_model=DatasetRows)
+async def get_dataset_rows(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    limit: int = Query(200, ge=1, le=500, description="how many of the first rows"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """The first rows of a table or time series version, for the explorer's sortable table view."""
+    try:
+        return await controller.rows(dataset_id, current_project(request), version, limit)
     except DatasetError as exc:
         raise _missing(exc) from exc
     except ProfileError as exc:

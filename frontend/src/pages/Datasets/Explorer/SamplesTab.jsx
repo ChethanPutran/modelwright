@@ -1,12 +1,20 @@
 // The samples of a version, filterable by label, paged; text and table data fall back to the first records.
 import { useCallback, useState } from 'react';
-import { Box, Button, Chip, LinearProgress, Typography } from '@mui/material';
+import { Box, Button, Chip, LinearProgress, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { FileDetails, Panel } from '../../../components/ui';
 import useApiData from '../../../hooks/useApiData';
 import { getDetails, getSamples } from '../api';
 import SampleGrid from './SampleGrid';
+import SampleList from './SampleList';
+import RecordCards from './RecordCards';
+import TableView from './TableView';
+import { FORMATS } from './formats';
 
-export default function SamplesTab({ datasetId, version, classes, isImage }) {
+
+export default function SamplesTab({ datasetId, version, classes, isImage, modality }) {
+  const formats = FORMATS[modality] || [];
+  const [chosen, setChosen] = useState(null);
+  const format = formats.some(([id]) => id === chosen) ? chosen : formats[0]?.[0] || 'raw';
   const [label, setLabel] = useState('');
   const [more, setMore] = useState({ key: null, items: [], cursor: null });
   const key = `${version}|${label}`;
@@ -34,14 +42,27 @@ export default function SamplesTab({ datasetId, version, classes, isImage }) {
           ))}
         </Box>
       )}
-      <Panel title="Samples">
-        {samples.loading && <LinearProgress />}
-        {samples.error && <Typography color="error" variant="body2">{samples.error}</Typography>}
-        {items.length > 0 ? <SampleGrid items={items} /> : !samples.loading && <Typography variant="body2" color="text.secondary">No samples.</Typography>}
-        {nextCursor && <Button size="small" sx={{ mt: 1 }} onClick={loadMore}>Show more</Button>}
-      </Panel>
-      {!isImage && details.data && (
-        <Panel title="First records"><FileDetails details={details.data} /></Panel>
+      {formats.length > 0 && (
+        <ToggleButtonGroup size="small" exclusive value={format} onChange={(_, v) => v && setChosen(v)} aria-label="Preview format" sx={{ alignSelf: 'flex-start' }}>
+          {formats.map(([id, name]) => <ToggleButton key={id} value={id} sx={{ px: 1.5, textTransform: 'none' }}>{name}</ToggleButton>)}
+        </ToggleButtonGroup>
+      )}
+      {isImage ? (
+        <Panel title="Samples">
+          {samples.loading && <LinearProgress />}
+          {samples.error && <Typography color="error" variant="body2">{samples.error}</Typography>}
+          {items.length > 0
+            ? (format === 'list' ? <SampleList items={items} /> : <SampleGrid items={items} />)
+            : !samples.loading && <Typography variant="body2" color="text.secondary">No samples.</Typography>}
+          {nextCursor && <Button size="small" sx={{ mt: 1 }} onClick={loadMore}>Show more</Button>}
+        </Panel>
+      ) : (
+        <>
+          {items.length > 0 && <Panel title="Samples"><SampleGrid items={items} /></Panel>}
+          {format === 'table' && <Panel title="Rows"><TableView datasetId={datasetId} version={version} /></Panel>}
+          {format === 'records' && details.data?.preview && <Panel title="Records"><RecordCards lines={details.data.preview.lines} /></Panel>}
+          {format !== 'table' && format !== 'records' && details.data && <Panel title="First records"><FileDetails details={details.data} /></Panel>}
+        </>
       )}
     </Box>
   );
