@@ -1,7 +1,7 @@
 // The sampled preview at one step (POST /data-pipelines/{id}/previews, or the pipeline's cached latest_preview): the
 // before/after samples, the schema and the column statistics, in a band under the graph (DataPipeline design).
 import { useState } from 'react';
-import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Alert, Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
 import { previewFileUrl } from './api';
 
@@ -11,6 +11,15 @@ function Sample({ pipelineId, previewId, sample }) {
   const file = sample.after_file || sample.before_file;
   const image = sample.thumbnail_url || (file ? previewFileUrl(pipelineId, previewId, file) : null);
   const values = Object.entries(sample.fields || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  if (!image && values) {
+    // A row of a table: its first few values as text (the thumbnail tile has nothing to draw).
+    const shown = Object.entries(sample.fields || {}).slice(0, 4);
+    return (
+      <Box title={values} sx={{ width: 190, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 11, lineHeight: 1.45, color: 'text.secondary', overflow: 'hidden' }}>
+        {shown.map(([k, v]) => <Box key={k} noWrap sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}><b>{k}</b> {String(v ?? '—')}</Box>)}
+      </Box>
+    );
+  }
   return (
     <Box title={values || undefined} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
       <Box
@@ -31,7 +40,7 @@ const statText = (s) => {
   return ['min', 'max', 'mean'].filter((k) => typeof s[k] === 'number').map((k) => `${k} ${s[k]}`).join(' · ');
 };
 
-export default function PreviewPane({ pipelineId, preview, nodeTitle }) {
+export default function PreviewPane({ pipelineId, preview, nodeTitle, problems = [] }) {
   const [view, setView] = useState('samples');
   return (
     <Box component="section" aria-label="Preview" sx={{ borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal' }}>
@@ -43,6 +52,11 @@ export default function PreviewPane({ pipelineId, preview, nodeTitle }) {
         <Box sx={{ flexGrow: 1 }} />
         <SegmentedControl variant="pill" ariaLabel="Preview view" value={view} options={VIEWS} onChange={setView} />
       </Box>
+      {problems.map((d, i) => (
+        <Alert key={`${d.node_id}-${i}`} severity={d.severity === 'error' ? 'error' : 'warning'} sx={{ py: 0 }}>
+          {d.title ? `${d.title}: ${d.message}` : d.message}
+        </Alert>
+      ))}
       {view === 'samples' && (
         <Box sx={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           {preview.samples.map((s) => <Sample key={s.id} pipelineId={pipelineId} previewId={preview.preview_id} sample={s} />)}
