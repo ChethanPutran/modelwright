@@ -9,6 +9,7 @@ from typing import Literal
 
 TargetOp = Literal["<=", ">="]
 LM_METRICS = ("eval_loss", "eval_perplexity")
+GRAPH_METRICS = ("val_loss", "val_accuracy")  # per epoch, on the validation split (classification has accuracy)
 
 
 def target_met(metrics: dict[str, float], metric: str, op: str, value: float) -> bool:

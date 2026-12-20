@@ -36,6 +36,7 @@ from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_da
 from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training.targets import stop_reason, target_met
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.shapes import INTEGRAL
@@ -67,6 +68,9 @@ class GraphTrainingParams:
     scheduler: str = "cosine"  # cosine | linear | constant
     grad_clip: float = 1.0
     early_stopping_patience: int = 3
+    target_metric: str = ""  # val_loss | val_accuracy: stop once it reaches target_value (empty = no target)
+    target_op: str = "<="
+    target_value: float = 0.0
     validation_split: float = 0.2
     seed: int = 42
     device: str = "auto"
@@ -333,6 +337,7 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     step = 0
     start_epoch = 1
     early_stopped = False
+    target_hit = False
     revision = content_hash(package)
     out_dir = Path(params.output_dir)
     checkpoint_path = out_dir / CHECKPOINT_FILE
@@ -440,6 +445,14 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         save_checkpoint(epoch, history)
         if step >= total_steps:
             break
+        if params.target_metric and target_met(record, params.target_metric, params.target_op, params.target_value):
+            target_hit = True
+            hooks.report(
+                5 + 90 * step / total_steps,
+                f"Target met: {params.target_metric} {params.target_op} {params.target_value}",
+                {},
+            )
+            break
         if params.early_stopping_patience and since_best >= params.early_stopping_patience:
             early_stopped = True
             hooks.report(
@@ -486,6 +499,10 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         "history": history,
         "stopped_early": stopped,
         "early_stopped": early_stopped,
+        "target_met": target_hit,
+        "stop_reason": stop_reason(
+            stopped=stopped, target_hit=target_hit, early_stopped=early_stopped, has_target=bool(params.target_metric)
+        ),
         "train_samples": len(train_idx),
         "validation_samples": int(n_val),
         "seconds": round(time.time() - started - paused_seconds, 2),

@@ -580,15 +580,17 @@ def _training() -> dict[str, Any]:
             ),
             _field(
                 "target_metric", "Stop when metric reaches target", "select", default=_default(C, "target_metric"),
-                showWhen=lm, helperText=C.model_fields["target_metric"].description,
-                options=[_opt("", "No target"), _opt("eval_loss", "Eval loss"), _opt("eval_perplexity", "Eval perplexity")],
+                helperText=C.model_fields["target_metric"].description,
+                options=[_opt("", "No target"), _opt("eval_loss", "Eval loss (language model)"),
+                         _opt("eval_perplexity", "Eval perplexity (language model)"),
+                         _opt("val_loss", "Validation loss (graph)"), _opt("val_accuracy", "Validation accuracy (graph)")],
             ),
             _field(
-                "target_op", "Target comparison", "select", default=_default(C, "target_op"), showWhen=lm,
+                "target_op", "Target comparison", "select", default=_default(C, "target_op"),
                 options=[_opt("<=", "at most"), _opt(">=", "at least")],
             ),
             _field(
-                "target_value", "Target value", "number", step=0.01, default=_default(C, "target_value"), showWhen=lm,
+                "target_value", "Target value", "number", step=0.01, default=_default(C, "target_value"),
             ),
             _field(
                 "mixed_precision",

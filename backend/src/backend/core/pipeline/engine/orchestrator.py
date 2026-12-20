@@ -1544,6 +1544,7 @@ class PipelineOrchestrator:
             self.node_dispatcher = load_named(SHARED_MEMORY_DISPATCHER)()
             await self.node_dispatcher.start()
             self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
+            self.pipeline_executor.set_preflight(self._check_model_input)  # workers have no run history to check
             logger.info("Pipeline nodes will run on shared-memory (Redis) workers")
         await self.async_executor.start()
         try:
@@ -1563,6 +1564,7 @@ class PipelineOrchestrator:
             self.run_store = None
         if self.node_dispatcher is not None:
             self.pipeline_executor.set_node_dispatcher(None)
+            self.pipeline_executor.set_preflight(None)
             await self.node_dispatcher.stop()
             self.node_dispatcher = None
         logger.info("Pipeline orchestrator stopped")

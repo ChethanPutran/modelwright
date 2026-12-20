@@ -147,6 +147,7 @@ class PipelineExecutor:
         # Optional remote executor (e.g. shared-memory Redis workers). When
         # set, nodes are dispatched to it instead of running in-process.
         self._node_dispatcher: Any = None
+        self._preflight: Callable[[Any], Any] | None = None
 
     # ------------------------------------------------------------------
     # Event registration (unchanged)
@@ -216,6 +217,12 @@ class PipelineExecutor:
         return the handler's result. Pass ``None`` to run nodes in-process.
         """
         self._node_dispatcher = dispatcher
+        return self
+
+    def set_preflight(self, check: Callable[[Any], Any] | None) -> "PipelineExecutor":
+        """A check awaited before a step is handed to the remote dispatcher (a local handler wraps its own check): it
+        raises to refuse the step, e.g. a model whose inputs changed in a breaking way (D22 §6.4)."""
+        self._preflight = check
         return self
 
     def register_node_handler(self, node_type: str, handler: Callable[..., Any]) -> "PipelineExecutor":
@@ -697,6 +704,8 @@ class PipelineExecutor:
     async def _invoke_handler(self, node_type: str, handler: Callable[..., Any], job: Any) -> Any:
         """Run a node's handler in-process, or hand it to the remote dispatcher."""
         if self._node_dispatcher is not None:
+            if self._preflight is not None:
+                await self._preflight(job)
             return await self._node_dispatcher.dispatch(node_type, job)
         if inspect.iscoroutinefunction(handler):
             return await handler(job)
