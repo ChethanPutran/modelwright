@@ -46,6 +46,7 @@ from backend.core.features.workspace.runs import last_run
 from backend.core.features.workspace.store import DefinitionNotFoundError, RevisionConflictError, get_workspace_store
 from backend.core.pipeline.engine import artifact_views
 from backend.core.pipeline.engine import templates as pipeline_templates
+from backend.core.pipeline.engine.orchestrator import RunNotActiveError
 from backend.core.pipeline.engine.run_store import LOG_LEVELS, RunStore
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project, require
@@ -306,22 +307,6 @@ async def get_execution_status(
     if "error" in status:
         raise HTTPException(status_code=404, detail=status["error"])
     return ExecutionStatusResponse(**status)
-
-
-@router.delete("/executions/{execution_id}", response_model=ExecutionStatusResponse)
-async def cancel_execution(
-    execution_id: str,
-    controller: PipelineController = Depends(get_pipeline_controller)
-) -> ExecutionStatusResponse:
-    """
-    Cancel a running execution
-    
-    Cancels an active pipeline execution.
-    """
-    result = await controller.cancel_execution(execution_id)
-    if not result:
-        raise HTTPException(status_code=400, detail="Execution cannot be cancelled or not found")
-    return ExecutionStatusResponse(**result)
 
 
 @router.get("/executions")
@@ -681,6 +666,8 @@ async def validate_pipeline(
 # ---------------------------------------------------------------- controls
 
 def _control_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, RunNotActiveError):
+        return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, KeyError):
         return HTTPException(status_code=404, detail=str(exc).strip("'\""))
     return HTTPException(status_code=400, detail=str(exc))

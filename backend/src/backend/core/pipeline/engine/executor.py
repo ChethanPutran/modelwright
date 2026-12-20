@@ -13,6 +13,7 @@ from backend.common.enums import ExecutionEvent, ExecutionStatus, NodeStatus
 from backend.core.engines.runs.models import Pipeline, PipelineNode, ResourceAvailability, SchedulingContext
 from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
+from backend.core.pipeline.engine.rerun import REUSED_KEY
 
 from .control import PAUSED, STOPPED, controls, execution_key, node_key
 from .retry_handler import RetryHandler
@@ -255,6 +256,16 @@ class PipelineExecutor:
             failed_nodes: list[str] = []
             running_nodes: list[str] = []
             node_results: dict[str, Any] = {}
+
+            for node_id, node in pipeline.nodes.items():  # steps re-used from an earlier run (ISS-0256)
+                reused = node.metadata.get(REUSED_KEY)
+                if isinstance(reused, dict):
+                    output = {**(reused.get("outputs") or {}), "summary": reused.get("summary"),
+                              "artifacts": reused.get("artifacts") or {}, "reused_from": reused.get("execution_id")}
+                    node.status = NodeStatus.COMPLETED
+                    node.metadata["output"] = output
+                    completed_nodes.append(node_id)
+                    node_results[node_id] = output
 
             total_nodes = len(pipeline.nodes)
             blocked_since: float | None = None

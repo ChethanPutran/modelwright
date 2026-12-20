@@ -29,7 +29,7 @@ class RecordingOrchestrator:
         self.pipelines: list[tuple[Any, str]] = []
 
     async def _execute_pipeline(
-        self, pipeline: Any, user_id: Any, priority: Any, project_id: str, pipeline_id: str | None = None
+        self, pipeline: Any, user_id: Any, priority: Any, project_id: str, pipeline_id: str | None = None, **_run_info: Any
     ) -> dict[str, Any]:
         self.pipelines.append((pipeline, project_id))
         return {"execution_id": EXECUTION, "pipeline_id": pipeline.id, "status": "started"}

@@ -7,12 +7,12 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ProjectEmptyScreen from '../../../components/ProjectEmptyScreen';
-import { MasterList, SegmentedControl, StatTile, designTileSx } from '../../../components/ui';
+import { MasterList, SegmentedControl, StatTile, designTileSx, useConfirm } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { apiService } from '../../../services/api';
-import { getMetrics, getRun, listRuns } from '../api';
+import { deleteRun, getMetrics, getRun, listRuns } from '../api';
 import { utcDate } from '../time';
 import RunChart from './RunChart';
 import StepTable from './StepTable';
@@ -54,6 +54,8 @@ export default function RunsView({ onOpenInBuilder }) {
   const metrics = useApiData(() => chosenId && getMetrics(chosenId), `metrics|${chosenId}`);
   const me = useApiData(() => apiService.getMe(), 'me');
   const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const d = detail.data;
   const step = trainingStep(run?.steps);
@@ -68,6 +70,27 @@ export default function RunsView({ onOpenInBuilder }) {
   const control = (action) => {
     setBusy(true);
     apiService.controlExecution(chosenId, action).finally(() => { setBusy(false); runs.reload(); });
+  };
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Delete run #${run.run_number ?? ''} · ${run.pipeline_name}?`,
+      message: 'Its steps, logs, metrics and lineage are deleted, with the files only this run made. Models registered from it are kept.',
+      confirmLabel: 'Delete Run',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await deleteRun(run.execution_id);
+      setParams((p) => { const n = new URLSearchParams(p); n.delete('run'); return n; }, { replace: true });
+    } catch (e) {
+      setDeleteError(e.message || 'The run could not be deleted');
+    } finally {
+      setBusy(false);
+      runs.reload();
+    }
   };
 
   if (runs.data && runs.data.length === 0) {
@@ -128,10 +151,15 @@ export default function RunsView({ onOpenInBuilder }) {
             <Button variant="outlined" component={RouterLink} to={`/runs/${encodeURIComponent(run.execution_id)}/failure`}>Why It Failed</Button>
           )}
           <Button variant="outlined" onClick={() => onOpenInBuilder?.(run)}>Open in Canvas</Button>
+          {!ACTIVE.has(run.status) && (
+            <Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={remove}>Delete</Button>
+          )}
         </PageHeading>
       )}
       {(runs.loading || detail.loading) && <LinearProgress />}
       {runs.error && <Alert severity="error">{runs.error}</Alert>}
+      {deleteError && <Alert severity="error" onClose={() => setDeleteError(null)}>{deleteError}</Alert>}
+      {confirmDialog}
       {run && (
         <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>

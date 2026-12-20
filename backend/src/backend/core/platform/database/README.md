@@ -17,7 +17,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 
 ### Used by other packages (its public interface)
 
-`base.Base`, `base.default_url`, `base.migrate_engine`
+`base.Base`, `base.create_engine`, `base.default_url`, `base.migrate_engine`
 
 ### Depends on
 
@@ -34,6 +34,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 ### Tests
 
 - `backend/tests/pipeline_engine/test_lineage.py`
+- `backend/tests/pipeline_engine/test_run_actions.py`
 - `backend/tests/pipeline_engine/test_run_store_tables.py`
 
 <!-- module-facts:end -->

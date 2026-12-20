@@ -441,6 +441,26 @@ class RedisProgressPublisher:
         })
 
 
+def _stop_thread_of(job: Any, thread: asyncio.Future[Any], key: str) -> None:
+    """The task was cancelled while the step's thread runs: a thread cannot be killed, so ask it to stop. The stop
+    request is recorded in this worker (the API clears its own copy when the run ends, which a worker must not
+    miss) and kept until the thread has ended (ISS-0214)."""
+    from backend.core.pipeline.engine.control import controls, node_key, step_scope
+
+    execution_id, node_id = step_scope(getattr(job, "execution_id", None), getattr(job, "node_id", None), job.job_id)
+    scope = node_key(execution_id, node_id)
+    controls.apply(scope, "stop")
+
+    def acknowledged(_done: asyncio.Future[Any]) -> None:
+        if not _done.cancelled():
+            _done.exception()  # read, so a step that failed after the cancel is not reported as never retrieved
+        _running_jobs.pop(key, None)
+        controls.clear_prefix(scope)
+        logger.info("Cancelled step %s ended on this worker", scope)
+
+    thread.add_done_callback(acknowledged)
+
+
 def _run_handler_in_own_loop(execute: Callable[[Any], Any], job: Any) -> Any:
     """Run a (possibly async) handler to completion in the calling thread."""
     output = execute(job)
@@ -478,12 +498,17 @@ def make_node_task_handler(
         execute = with_metering(with_artifacts(with_secrets(getattr(handler, "execute", handler))), machine_id, worker_id)
         key = str(getattr(job, "job_id", ""))
         _running_jobs[key] = job
+        thread = asyncio.ensure_future(asyncio.to_thread(_run_handler_in_own_loop, execute, job))
         try:
-            result = await asyncio.to_thread(_run_handler_in_own_loop, execute, job)
+            result = await asyncio.shield(thread)  # a cancelled task must not orphan the thread (ISS-0214)
+        except asyncio.CancelledError:
+            _stop_thread_of(job, thread, key)
+            raise
         except Exception as exc:  # boundary: the failure goes back to the API with what the step recorded
             raise NodeTaskError(str(exc), {"job": serialize_job(job)}) from exc
         finally:
-            _running_jobs.pop(key, None)
+            if thread.done():
+                _running_jobs.pop(key, None)
         return {"result": to_json_safe(result), "job": serialize_job(job)}
 
     return run_node

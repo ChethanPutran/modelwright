@@ -15,10 +15,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, DateTime, Integer, String, func, select
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.features.workspace.people import actor_ref
+from backend.core.platform.database.base import create_engine
 
 TRAINING = "training"
 DATA = "data"
@@ -85,7 +86,7 @@ class WorkspaceStore:
 
     def __init__(self, url: str) -> None:
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = False
         self._lock = asyncio.Lock()

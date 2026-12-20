@@ -40,10 +40,10 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.core.platform.database.base import Base, migrate_engine
+from backend.core.platform.database.base import Base, create_engine, migrate_engine
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
@@ -367,7 +367,7 @@ class RunStore:
 
     def __init__(self, url: str) -> None:
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
 
     async def start(self) -> int:

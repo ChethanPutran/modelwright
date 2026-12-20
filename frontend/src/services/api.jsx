@@ -688,9 +688,7 @@ class APIService {
   }
 
   cancelExecution(executionId) {
-    return this.request(`/pipelines/executions/${executionId}`, {
-      method: 'DELETE'
-    });
+    return this.request(`/pipelines/executions/${executionId}/stop`, { method: 'POST' });
   }
 
   // Stage catalog: fields, options and defaults for every pipeline stage.

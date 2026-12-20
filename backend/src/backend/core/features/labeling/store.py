@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from backend.core.features.labeling.items import SourceItem
 from backend.core.features.labeling.models import (
@@ -24,6 +24,7 @@ from backend.core.features.labeling.models import (
     LabelingSkipRow,
     LabelingTaskRow,
 )
+from backend.core.platform.database.base import create_engine
 
 TASK_PREFIX, ANNOTATION_PREFIX = "lt_", "an_"
 
@@ -44,7 +45,7 @@ class LabelingStore:
         """``migrate=False``: the schema is known to be current (a data job's own store, ISS-0200), so it is not
         checked again (Alembic is not safe to run twice at once in one process)."""
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = not migrate
         self._lock = asyncio.Lock()

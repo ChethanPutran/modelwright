@@ -92,9 +92,10 @@ async def get_run_record(
     """What the run was made from, with the reproducibility checks the platform can make."""
     snapshot = await _run(execution_id, current_project(http_request), controller)
     store = get_dataset_controller().store
+    history = await _history(current_project(http_request), controller)
 
     def build() -> dict[str, Any]:
-        return run_insights.run_record(snapshot, store.find_by_path, os.path.exists)
+        return run_insights.run_record(snapshot, store.find_by_path, os.path.exists, history)
 
     return await asyncio.to_thread(build)
 

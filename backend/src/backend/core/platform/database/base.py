@@ -11,9 +11,10 @@ import asyncio
 import logging
 import weakref
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import Connection, inspect
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy import Connection, event, inspect
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,29 @@ LEGACY_REVISION = "0001"  # what the pre-migration create_all() produced
 
 class Base(DeclarativeBase):
     pass
+
+
+SQLITE_BUSY_TIMEOUT_SECONDS = 30
+
+
+def _sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
+    """WAL lets readers run while a writer writes; the busy timeout makes a writer wait for the lock instead of failing
+    at once with ``database is locked`` (ISS-0221)."""
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_SECONDS * 1000}")
+    finally:
+        cursor.close()
+
+
+def create_engine(url: str) -> AsyncEngine:
+    """The async engine every store uses; SQLite engines get WAL and a busy timeout."""
+    if not url.startswith("sqlite"):
+        return create_async_engine(url, future=True)
+    engine = create_async_engine(url, future=True, connect_args={"timeout": SQLITE_BUSY_TIMEOUT_SECONDS})
+    event.listen(engine.sync_engine, "connect", _sqlite_pragmas)
+    return engine
 
 
 def migrate(connection: Connection) -> None:

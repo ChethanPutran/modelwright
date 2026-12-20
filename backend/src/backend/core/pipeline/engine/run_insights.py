@@ -289,7 +289,7 @@ def failure_analysis(snapshot: dict[str, Any], step: dict[str, Any], log_lines: 
     chart point, and the run's step strip. No cause is guessed and no machine snapshot exists (ISS-0092)."""
     error = str(step.get("error") or snapshot.get("error") or "The step failed without an error message")
     first_line = error.strip().splitlines()[0] if error.strip() else error
-    fixes = []
+    fixes: list[dict[str, Any]] = []
     if (step.get("outputs") or {}).get("checkpoint"):
         fixes.append(
             {
@@ -301,6 +301,17 @@ def failure_analysis(snapshot: dict[str, Any], step: dict[str, Any], log_lines: 
                 "primary": False,
             }
         )
+    fixes.append(  # a plain retry always exists: steps that finished are reused (ISS-0256)
+        {
+            "id": "retry",
+            "title": "Retry the run",
+            "description": "Start a new run; steps that finished are reused and the failed step runs again.",
+            "action": "rerun",
+            "rerun": {"overrides": {}, "deterministic": False, "resume_from": None, "reuse_completed_steps": True},
+            "primary": True,
+            "button_label": "Retry",
+        }
+    )
     return {
         "node_id": str(step.get("node_id") or ""),
         "error_type": error_type(error, log_lines),
@@ -438,6 +449,7 @@ def run_record(
     snapshot: dict[str, Any],
     dataset_of: Callable[[str], dict[str, Any] | None],
     path_exists: Callable[[str], bool],
+    history: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """``RunRecord`` with the checks the platform can make: inputs pinned by content hash, inputs and outputs still on
     disk, seed recorded. Software and hardware come from the run's environment record; determinism flags are not
@@ -483,14 +495,19 @@ def run_record(
         "run_number": int(snapshot.get("run_number") or 0),
         "inputs": inputs,
         "seeds": [{"name": "global", "label": "global", "value": str(seed)}] if seed is not None else [],
-        "deterministic": None,
+        "deterministic": snapshot.get("deterministic") if snapshot.get("rerun_of") else None,
         "cudnn_benchmark": None,
         "hardware": _hardware(environment),
         "software": _software(environment),
         "started_by": None,
         "started_at": snapshot.get("started_at"),
         "checks": checks,
-        "reruns": [],  # re-runs are not implemented
+        "reruns": [  # runs started by POST .../rerun of this one, newest first (ISS-0256)
+            {"execution_id": str(r["execution_id"]), "run_number": int(r.get("run_number") or 0),
+             "started_at": r.get("started_at")}
+            for r in history or []
+            if r.get("rerun_of") == snapshot.get("execution_id") and r.get("started_at")
+        ],
     }
 
 

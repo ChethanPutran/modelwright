@@ -106,6 +106,7 @@ RULES: tuple[AuditRule, ...] = (
     _rule("POST", "/datasets/upload", "dataset_imported", "dataset"),
     _rule("DELETE", f"/datasets/{_ID}", "dataset_deleted", "dataset"),
     _rule("POST", "/pipelines/execute", "run_started", "run"),
+    _rule("POST", f"/pipelines/executions/{_ID}/rerun", "run_started", "run"),
     _rule("POST", f"/pipelines/executions/{_ID}/stop", "run_stopped", "run"),
     _rule("DELETE", f"/pipelines/executions/{_ID}", "run_deleted", "run"),
     _rule("POST", f"/deployment/execute/{_ID}", "deployment_created", "deployment"),

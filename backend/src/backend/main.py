@@ -45,6 +45,7 @@ from backend.api.routes import monitoring as monitoring_routes
 from backend.api.routes import projects as projects_routes
 from backend.api.routes import recipes as recipes_routes
 from backend.api.routes import rollouts as rollouts_routes
+from backend.api.routes import run_actions as run_actions_routes
 from backend.api.routes import runs as runs_routes
 from backend.api.routes import sample_projects as sample_projects_routes
 from backend.api.routes import sdk as sdk_routes
@@ -233,6 +234,7 @@ app.include_router(deployment.router, prefix=settings.API_V1_PREFIX)
 app.include_router(evaluation_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(batch_inference_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(model_graph_step_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(run_actions_routes.router, prefix=settings.API_V1_PREFIX)  # before pipeline: its {action} route
 app.include_router(pipeline.router, prefix=settings.API_V1_PREFIX)
 app.include_router(runs_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(recipes_routes.router, prefix=settings.API_V1_PREFIX)
@@ -280,6 +282,17 @@ async def platform_exception_handler(request: Request, exc: PlatformException) -
             "code": exc.code,
             "timestamp": datetime.now().isoformat()
         }
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def store_exception_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    """A store that is busy ('database is locked') or down answers 503, never a 500 or a false 403 (ISS-0221)."""
+    logger.error("Store error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "The database is busy or unavailable; try again in a moment"},
+        headers={"Retry-After": "2"},
     )
 
 

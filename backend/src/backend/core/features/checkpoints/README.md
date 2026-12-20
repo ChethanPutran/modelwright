@@ -26,7 +26,7 @@ cycle.
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.promote_checkpoint`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`
+`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`
 
 ### Depends on
 

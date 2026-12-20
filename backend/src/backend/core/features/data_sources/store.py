@@ -8,9 +8,10 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from backend.core.features.data_sources.models import DatasetImportRow, DataSourceError, StorageConnectionRow
+from backend.core.platform.database.base import create_engine
 
 CONNECTION_PREFIX, IMPORT_PREFIX = "sc_", "di_"
 RUNNING, FAILED = "running", "failed"
@@ -29,7 +30,7 @@ class DataSourceStore:
         """``migrate=False``: the schema is known to be current (a data job's own store, ISS-0200), so it is not
         checked again (Alembic is not safe to run twice at once in one process)."""
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = not migrate
         self._lock = asyncio.Lock()

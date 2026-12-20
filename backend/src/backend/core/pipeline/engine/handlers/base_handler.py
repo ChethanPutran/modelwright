@@ -23,6 +23,13 @@ _MILESTONE_STEP = 10
 stage_reporter: Callable[..., Awaitable[None]] | None = None
 
 
+POLLS_CONTROL_KEY = "polls_control"  # job.metadata: the handler reads its own stop request (see _control_for)
+
+
+class StepStopped(RuntimeError):
+    """Raised from a progress report when the user stopped a step that does not poll for it itself."""
+
+
 class ProgressSink(Protocol):
     """Where handlers send live updates: the WebSocket manager in the API, a Redis publisher in remote workers."""
 
@@ -95,6 +102,8 @@ class BaseHandler[T: BaseJob](ABC):
         from backend.core.pipeline.engine.control import controls, step_scope
 
         scope = step_scope(getattr(job, "execution_id", None), getattr(job, "node_id", None), job.job_id)
+        if isinstance(getattr(job, "metadata", None), dict):
+            job.metadata[POLLS_CONTROL_KEY] = True  # this step ends itself on a stop; its progress reports need not
         return lambda: controls.node_state(*scope)
 
     async def _run_with_progress(self, job: T, work: Callable[..., Any], *args: Any,
@@ -110,10 +119,17 @@ class BaseHandler[T: BaseJob](ABC):
     def _reporter(self, job: T, min_interval: float = 1.0) -> Callable[..., None]:
         """``report(progress, message, metrics=None)`` for ``job``, callable from the event loop or a worker thread;
         messages are forwarded at most every ``min_interval`` seconds (milestones always). Make it on the loop."""
+        from backend.core.pipeline.engine.control import STOPPED, controls, step_scope
+
         loop = asyncio.get_running_loop()
         last = {"t": 0.0, "p": -1.0}
+        scope = step_scope(getattr(job, "execution_id", None), getattr(job, "node_id", None), job.job_id)
 
         def report(progress: float | None, message: str, metrics: dict[str, Any] | None = None) -> None:
+            # A step that never looks at its stop request still ends at its next progress report (ISS-0214): a step
+            # cancelled on a shared-memory worker keeps its thread, and only this makes the thread end.
+            if not job.metadata.get(POLLS_CONTROL_KEY) and controls.node_state(*scope) == STOPPED:
+                raise StepStopped(f"Step stopped by the user ({message})")
             point = metric_point(metrics)
             if point is not None:  # recorded even when the message below is throttled
                 append_point(job.metadata.setdefault(METRIC_SERIES_KEY, []), point)

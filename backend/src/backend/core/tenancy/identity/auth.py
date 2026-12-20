@@ -265,9 +265,15 @@ class TokenAuthMiddleware:
         if not unscoped:
             try:
                 role = await get_identity_store().project_role(principal, project_id)
-            except SQLAlchemyError as exc:
-                logger.error("Identity store unavailable, refusing the request: %s", exc)
-                role = None
+            except SQLAlchemyError as exc:  # a busy or unreachable store is not a missing membership (ISS-0221)
+                logger.error("Identity store unavailable, answering 503: %s", exc)
+                response = JSONResponse(
+                    {"detail": "The database is busy or unavailable; try again in a moment"},
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    headers={"Retry-After": "2"},
+                )
+                await response(scope, receive, send)
+                return
             if role is None:
                 response = JSONResponse(
                     {"detail": f"Project {project_id!r} does not exist or you are not a member"},
