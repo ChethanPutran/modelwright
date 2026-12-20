@@ -18,11 +18,12 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 - `output.py`: The output step: names the dataset a build writes and its format. Planning it checks the settings against its input; ``core/features/data_pipelines/writer.py`` writes the files during a build.
 - `sources.py`: Source steps: an image folder or a table file, from an uploaded dataset or a folder steps may read.
 - `split.py`: The split step: train / validation / test, stratified by a label column, reproducible by its seed.
+- `table_clean.py`: Table cleaning steps: drop or fill missing values, rename columns, sort rows, change a column's type.
 - `table_steps.py`: Table transform steps: filter rows, select columns, remove duplicate rows. They act on every row's ``fields``, so they also work on the values of image rows (file, label, split).
 
 ### Used by other packages (its public interface)
 
-`STEPS`, `StepDef`, `StepResult`, `output.OutputSettings`, `step_catalog`
+`STEPS`, `StepDef`, `StepResult`, `base.COMING_SOON`, `base.opt`, `output.OutputSettings`, `step_catalog`
 
 ### Depends on
 

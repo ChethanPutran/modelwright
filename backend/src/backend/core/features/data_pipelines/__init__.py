@@ -11,6 +11,7 @@
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.features.data_pipelines.build import build_dataset
 from backend.core.features.data_pipelines.config import DEFAULT_SAMPLE_ROWS, MAX_SAMPLE_ROWS
+from backend.core.features.data_pipelines.frameworks import FRAMEWORKS
 from backend.core.features.data_pipelines.graph import DocumentError
 from backend.core.features.data_pipelines.rows import PreviewTimeout, RunStopped, StepError
 from backend.core.features.data_pipelines.service import DataPipelineService, PreviewNotFoundError
@@ -19,6 +20,7 @@ from backend.core.features.data_pipelines.store import PreviewStore, get_preview
 
 __all__ = [
     "DEFAULT_SAMPLE_ROWS",
+    "FRAMEWORKS",
     "MAX_SAMPLE_ROWS",
     "DataPipelineBuildConfig",
     "DataPipelineService",

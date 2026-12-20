@@ -23,7 +23,9 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `config.py`: Limits of data-pipeline previews and the config of a build job (the single source of these numbers).
 - `context.py`: The ``RunContext`` of a preview or build in one project: dataset ids and literal paths a source may read, and the checkpoint (a time limit for previews; pause and stop for builds).
 - `engine.py`: Runs a data graph up to one step: each step upstream of it, in order, on the rows its inputs produced.
+- `frameworks.py`: The frameworks a data pipeline's table steps can run on (the document's ``framework``).
 - `graph.py`: The data-pipeline document: checks, order, how a step's inputs are merged, node summaries and the YAML view.
+- `pandas_bridge.py`: Rows <-> pandas DataFrames, so a table step can run on pandas without changing what flows between steps.
 - `preview.py`: A preview: the graph run on a sample up to one step, as before/after samples, schema, statistics and diagnostics.
 - `preview_worker.py`: Runs a data-pipeline preview in a child process with a hard time limit (ISS-0159).
 - `profile.py`: What the rows at one step look like: their schema, column statistics and the warnings worth showing.
@@ -35,7 +37,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Used by other packages (its public interface)
 
-`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `PreviewNotFoundError`, `PreviewTimeout`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `get_preview_store`, `step_catalog`
+`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `FRAMEWORKS`, `PreviewNotFoundError`, `PreviewTimeout`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `get_preview_store`, `step_catalog`
 
 ### Depends on
 
@@ -53,6 +55,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/data_pipelines/test_engine.py`
+- `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 
 <!-- module-facts:end -->

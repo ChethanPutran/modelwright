@@ -48,6 +48,8 @@ Rules:
 - [x] A rotation-policy field on the secret add and edit forms (ISS-0320).
 - [x] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
 
+- [ ] Apache Spark as a data-pipeline framework (`frameworks.FRAMEWORKS`, listed as coming soon): add PySpark, a `run_spark` per table step over a DataFrame and a test with a local session (ISS-0358).
+
 ## CI/CD
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The
   `docker` workflow only builds today; publishing needs `packages: write` and a tagging scheme. `publish.yml`

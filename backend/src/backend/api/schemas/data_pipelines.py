@@ -310,7 +310,10 @@ class DataPipeline(Contract):
 
 
 class DataPipelineDocument(Contract):
-    EXAMPLE: ClassVar[dict[str, Any]] = {"nodes": [], "edges": []}
+    EXAMPLE: ClassVar[dict[str, Any]] = {"framework": "python", "nodes": [], "edges": []}
+    framework: str = Field(
+        "python", description="what the table steps run on: a value of GET /data-pipelines/frameworks (python, pandas)"
+    )
     nodes: list[DataPipelineNode]
     edges: list[PipelineDocEdge]
 
@@ -394,6 +397,14 @@ class DataSample(Contract):
     fields_: dict[str, Any] = Field(description="non-media values", alias="fields")
 
 
+class DataFramework(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"value": "pandas", "label": "pandas"}
+    value: str
+    label: str
+    disabled: bool = False
+    note: str | None = Field(None, description="why a disabled framework is disabled")
+
+
 class DataStepSpec(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "augment",
@@ -437,6 +448,9 @@ class DataStepSpec(Contract):
         alias="fields",
     )
     disabled: bool
+    frameworks: list[str] = Field(
+        ["python"], description="the document frameworks this step runs on; 'python' is the built-in row engine"
+    )
 
 
 class DatasetField(Contract):
@@ -449,6 +463,7 @@ class DatasetField(Contract):
 
 for _model in (
     DataColumnStats,
+    DataFramework,
     DataNodeStats,
     DataPipeline,
     DataPipelineDocument,

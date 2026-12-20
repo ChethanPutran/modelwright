@@ -293,6 +293,7 @@ The first slice of the data graph backs the DataPipeline screen (d21 "DataPipeli
 
 | Module | Responsibility |
 |---|---|
+| `frameworks.py`, `pandas_bridge.py` | The document's `framework` (`python` default, `pandas`; `spark` listed as coming soon; `GET /data-pipelines/frameworks`). With `pandas`, `engine._execute` runs a table step's `run_pandas` on a DataFrame built from the rows (positional index, so image refs follow their rows); steps without one, and sources, use the row engine. |
 | `steps/` | The step catalog: one `StepDef` per step with a pydantic settings model (defaults, limits, form labels), its run function and the one-line summary shown under its title. `GET /data-pipelines/steps` is generated from it; steps without a run function are listed disabled ("Coming soon"). |
 | `graph.py` | Document checks (known and available steps, valid settings, edges between nodes, no cycle, at most one output), run order, how several inputs merge, node summaries and the YAML view. |
 | `rows.py`, `engine.py` | Rows (id, values, an image reference with a list of planned operations) and the run of every step up to one node. Resize, crop and augment only record operations; pixels are decoded once, when a preview shows a sample or a build writes the file. |

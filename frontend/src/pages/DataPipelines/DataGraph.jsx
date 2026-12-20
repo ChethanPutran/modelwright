@@ -1,13 +1,17 @@
-// The data pipeline's graph, read-only: step cards at their saved positions on the dotted canvas, joined by curves,
-// each with the backend's one-line summary and the rows it produced in the last preview or build (node_stats).
-// Clicking a card selects the step. Sizes, colours and the legend are the DataPipeline design's.
-import { Box, Typography } from '@mui/material';
+// The data pipeline's graph, editable: step cards on a dotted canvas that you drag to move, connect by dragging from a
+// step's right port to another's left port, and delete with the Delete key. Steps are dragged in from the palette.
+// Each card shows the backend's one-line summary and the rows it produced in the last preview or build (node_stats).
+// The document is owned by the screen: this component reports edits through the on* props.
+import { useCallback, useMemo, useState } from 'react';
+import { Background, BackgroundVariant, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import LegendItem from '../../components/ui/LegendItem.jsx';
 import { categoryColor, CATEGORY_COLOR } from './categories';
+import { STEP_DRAG_TYPE } from './StepPalette.jsx';
 
 const W = 140;
-const MID = 38; // y of the ports, from the card's top
 
 const rowsText = (stats) => {
   if (!stats) return '';
@@ -16,28 +20,25 @@ const rowsText = (stats) => {
 };
 
 const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const PORT = { width: 8, height: 8, border: '1.5px solid', borderColor: 'primary.main', bgcolor: 'background.paper' };
 
-function StepCard({ node, spec, stats, selected, onSelect }) {
+function StepCard({ data, selected }) {
+  const { node, spec, stats } = data;
   const delta = stats?.delta;
   return (
     <Box
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      onClick={() => onSelect(node.id)}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(node.id); }}
       sx={{
-        position: 'absolute', left: node.position?.x || 0, top: node.position?.y || 0, width: W, cursor: 'pointer',
-        borderRadius: '10px', bgcolor: 'background.paper', overflow: 'hidden', fontSize: 12, lineHeight: 'normal',
+        width: W, borderRadius: '10px', bgcolor: 'background.paper', overflow: 'visible', fontSize: 12, lineHeight: 'normal',
         boxShadow: '0 1px 3px rgba(0,0,0,0.08)', border: selected ? '2px solid' : '1px solid',
         borderColor: selected ? 'primary.main' : 'control', boxSizing: 'content-box',
       }}
     >
+      {spec?.category !== 'source' && <Handle type="target" position={Position.Left} style={{ width: 8, height: 8 }} aria-label="Input" />}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', p: '7px 10px', borderBottom: 1, borderColor: 'graph.softLine' }}>
         <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: categoryColor(spec?.category), flexShrink: 0 }} />
         <Box component="span" sx={{ fontWeight: 600 }}>{node.title}</Box>
       </Box>
-      <Box sx={{ p: '6px 10px', color: 'text.secondary', lineHeight: 1.4 }}>{node.summary || spec?.name || node.step}</Box>
+      <Box sx={{ p: '6px 10px', color: 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{node.summary || spec?.name || node.step}</Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', p: '4px 10px 7px', fontSize: 11 }}>
         <Box component="span" sx={{ color: 'text.secondary' }}>{rowsText(stats)}</Box>
         {typeof delta === 'number' && delta !== 0 && (
@@ -46,45 +47,80 @@ function StepCard({ node, spec, stats, selected, onSelect }) {
           </Box>
         )}
       </Box>
+      {spec?.category !== 'output' && <Handle type="source" position={Position.Right} style={{ width: 8, height: 8 }} aria-label="Output" />}
     </Box>
   );
 }
 
-export default function DataGraph({ document, specs, stats, selectedId, onSelect }) {
-  const nodes = document?.nodes || [];
-  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
-  const specOf = (n) => specs.find((s) => s.id === n.step);
-  const width = Math.max(...nodes.map((n) => (n.position?.x || 0) + W + 40), 0);
-  const height = Math.max(...nodes.map((n) => (n.position?.y || 0) + 140), 0);
-  const categories = [...new Set(specs.map((s) => s.category))];
+const nodeTypes = { step: StepCard };
+
+function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove, onConnect, onRemove, readOnly }) {
+  const flow = useReactFlow();
+  const toFlowNodes = useCallback(() => (document?.nodes || []).map((n) => ({
+    id: n.id, type: 'step', position: { x: n.position?.x || 0, y: n.position?.y || 0 }, selected: n.id === selectedId,
+    data: { node: n, spec: specs.find((s) => s.id === n.step), stats: stats?.[n.id] },
+  })), [document, specs, stats, selectedId]);
+  // Local copy so dragging is smooth; the document gets the position when the drag stops.
+  const source = toFlowNodes();
+  const [nodes, setNodes] = useState(source);
+  const key = JSON.stringify(source.map((n) => [n.id, n.position, n.selected, n.data]));
+  const [syncedKey, setSyncedKey] = useState(key);
+  if (key !== syncedKey) { // the document changed: take it, keeping the measured sizes xyflow already has
+    setSyncedKey(key);
+    setNodes((cur) => source.map((n) => ({ ...n, measured: cur.find((c) => c.id === n.id)?.measured })));
+  }
+  const edges = useMemo(() => (document?.edges || []).map((e) => ({ id: `${e.source}->${e.target}`, source: e.source, target: e.target })), [document]);
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    const step = e.dataTransfer.getData(STEP_DRAG_TYPE);
+    if (step) onAddAt(step, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+  };
 
   return (
-    <Box sx={{
-      flexGrow: 1, position: 'relative', minHeight: 470, overflow: 'hidden', bgcolor: 'background.canvas',
-      backgroundImage: (t) => `radial-gradient(${t.palette.graph.diffDot} 1px, transparent 1px)`, backgroundSize: '18px 18px',
-    }}
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      nodesDraggable={!readOnly}
+      nodesConnectable={!readOnly}
+      elementsSelectable
+      onNodesChange={(changes) => setNodes((cur) => applyNodeChanges(changes.filter((c) => c.type !== 'remove'), cur))}
+      onNodeClick={(_, n) => onSelect(n.id)}
+      onPaneClick={() => onSelect(null)}
+      onNodeDragStop={(_, n) => onMove(n.id, n.position)}
+      onConnect={(c) => onConnect(c.source, c.target)}
+      onNodesDelete={(deleted) => onRemove(deleted.map((n) => n.id), [])}
+      onEdgesDelete={(deleted) => onRemove([], deleted.map((e) => [e.source, e.target]))}
+      deleteKeyCode={readOnly ? null : ['Delete', 'Backspace']}
+      onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+      onDrop={onDrop}
+      fitView
+      fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
+      minZoom={0.2}
+      proOptions={{ hideAttribution: true }}
     >
-      <Box sx={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
-        <Box sx={{ position: 'relative', width, height }}>
-          <svg width={width} height={height} style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
-            {(document?.edges || []).map((e) => {
-              const a = byId[e.source];
-              const b = byId[e.target];
-              if (!a || !b) return null;
-              const x1 = (a.position?.x || 0) + W; const y1 = (a.position?.y || 0) + MID;
-              const x2 = b.position?.x || 0; const y2 = (b.position?.y || 0) + MID;
-              const m = (x1 + x2) / 2;
-              return <Box component="path" key={`${e.source}-${e.target}`} d={`M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`} fill="none" sx={{ stroke: (t) => t.palette.home.faint }} strokeWidth="1.6" />;
-            })}
-          </svg>
-          {nodes.map((n) => (
-            <StepCard key={n.id} node={n} spec={specOf(n)} stats={stats?.[n.id]} selected={n.id === selectedId} onSelect={onSelect} />
-          ))}
+      <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+    </ReactFlow>
+  );
+}
+
+export default function DataGraph({ specs, readOnly = false, ...props }) {
+  const categories = [...new Set(specs.map((s) => s.category))];
+  const empty = !(props.document?.nodes || []).length;
+  return (
+    <Box sx={{ flexGrow: 1, position: 'relative', minHeight: 470, minWidth: 0, bgcolor: 'background.canvas' }} data-testid="data-graph">
+      <ReactFlowProvider>
+        <Canvas specs={specs} readOnly={readOnly} {...props} />
+      </ReactFlowProvider>
+      {empty && (
+        <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', color: 'text.secondary', fontSize: 13 }}>
+          Drag a step from the palette to start (begin with a source).
         </Box>
-      </Box>
+      )}
       {categories.length > 0 && (
         <Box sx={{
-          position: 'absolute', left: 14, bottom: 12, display: 'flex', gap: '12px', fontSize: 11, lineHeight: 'normal',
+          position: 'absolute', left: 14, bottom: 12, display: 'flex', gap: '12px', fontSize: 11, lineHeight: 'normal', zIndex: 5,
           bgcolor: (t) => alpha(t.palette.background.paper, 0.9), p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
         }}
         >

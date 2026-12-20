@@ -1,7 +1,7 @@
 // One data pipeline (redesign screen "DataPipeline"): its graph (or the steps as a list, or the YAML), the selected
 // step's settings and output, a sampled before/after preview at that step, and Build Dataset.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { Alert, Box, Button, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import { useParams } from 'react-router-dom';
 import { PageHeading, fullBleedSx } from '../../components/ui';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
@@ -11,10 +11,12 @@ import * as api from './api';
 import DataGraph from './DataGraph.jsx';
 import StepInspector from './StepInspector.jsx';
 import PreviewPane from './PreviewPane.jsx';
+import StepPalette from './StepPalette.jsx';
 import Can from '../../components/ui/Can.jsx';
 
 // DataPreviewRequest.sample_rows: the contract's default.
 const SAMPLE_ROWS = 200;
+const DEFAULT_FRAMEWORK = 'python';
 const VIEWS = [{ id: 'graph', label: 'Graph' }, { id: 'steps', label: 'Steps' }, { id: 'yaml', label: 'YAML' }];
 
 function StepsTable({ pipeline, specs, onSelect }) {
@@ -46,6 +48,7 @@ export default function DataPipelineEditor() {
   const [pipeline, setPipeline] = useState(null);
   const [summary, setSummary] = useState(null);
   const [datasets, setDatasets] = useState([]);
+  const [frameworks, setFrameworks] = useState([]);
   const [view, setView] = useState('graph');
   const [yaml, setYaml] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -66,6 +69,7 @@ export default function DataPipelineEditor() {
       // Open on the step of the cached preview, else the last step.
       setSelectedId((cur) => cur ?? p?.latest_preview?.node_id ?? p?.document?.nodes?.[p.document.nodes.length - 1]?.id ?? null);
     }).catch((e) => !cancelled && setNotice({ severity: 'error', text: errorText(e) }));
+    api.listFrameworks().then((f) => { if (!cancelled) setFrameworks(Array.isArray(f) ? f : []); }).catch(() => {});
     api.listDataPipelines().then((list) => { if (!cancelled) setSummary((list || []).find((p) => p.id === id) || null); }).catch(() => {});
     api.listDatasets().then((d) => { if (!cancelled) setDatasets(Array.isArray(d) ? d : []); }).catch(() => {});
     return () => { cancelled = true; };
@@ -84,9 +88,39 @@ export default function DataPipelineEditor() {
   const spec = node ? specs.find((s) => s.id === node.step) : null;
   const stats = { ...(pipeline?.node_stats || {}), ...(preview?.node_stats || {}) };
 
-  const changeNode = (next) => {
-    setPipeline({ ...pipeline, document: { ...pipeline.document, nodes: nodes.map((n) => (n.id === next.id ? next : n)) } });
+  const framework = pipeline?.document?.framework || DEFAULT_FRAMEWORK;
+  const edit = (patch) => {
+    setPipeline((cur) => ({ ...cur, document: { ...cur.document, ...patch(cur.document) } }));
     setDirty(true);
+  };
+  const changeNode = (next) => edit((d) => ({ nodes: d.nodes.map((n) => (n.id === next.id ? next : n)) }));
+  const changeFramework = (value) => edit(() => ({ framework: value }));
+
+  // Palette and canvas edits: add a step (dropped at a position, or placed in the next free slot), move, connect, remove.
+  const addStep = (stepId, position) => {
+    const step = specs.find((s) => s.id === stepId);
+    if (!step || step.disabled) return;
+    let n = 1;
+    while (nodes.some((x) => x.id === `${stepId}-${n}`)) n += 1;
+    const id = `${stepId}-${n}`;
+    const defaults = Object.fromEntries((step.fields || []).filter((f) => f.default !== undefined).map((f) => [f.key, f.default]));
+    const slot = { x: 40 + 190 * (nodes.length % 4), y: 40 + 130 * Math.floor(nodes.length / 4) };
+    const added = { id, step: stepId, title: step.name, summary: null, settings: defaults, position: position || slot };
+    edit((d) => ({ nodes: [...d.nodes, added] }));
+    setSelectedId(id);
+  };
+  const moveNode = (id, position) => edit((d) => ({ nodes: d.nodes.map((x) => (x.id === id ? { ...x, position } : x)) }));
+  const connect = (source, target) => {
+    if (source === target || (pipeline.document.edges || []).some((e) => e.source === source && e.target === target)) return;
+    edit((d) => ({ edges: [...(d.edges || []), { source, target }] }));
+  };
+  const remove = (nodeIds, edgePairs) => {
+    edit((d) => ({
+      nodes: d.nodes.filter((x) => !nodeIds.includes(x.id)),
+      edges: (d.edges || []).filter((e) => !nodeIds.includes(e.source) && !nodeIds.includes(e.target)
+        && !edgePairs.some(([s, t]) => s === e.source && t === e.target)),
+    }));
+    if (nodeIds.includes(selectedId)) setSelectedId(null);
   };
 
   const runPreview = async () => {
@@ -121,6 +155,17 @@ export default function DataPipelineEditor() {
   return (
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading title={pipeline?.name || 'Data pipeline'} subtitle={pipeline ? subtitle : undefined}>
+        {pipeline && frameworks.length > 0 && (
+          <Select size="small" value={framework} onChange={(e) => changeFramework(e.target.value)} disabled={busy}
+            inputProps={{ 'aria-label': 'Framework' }} renderValue={(v) => `Framework: ${frameworks.find((f) => f.value === v)?.label || v}`}
+            sx={{ fontSize: 12, height: 30 }}>
+            {frameworks.map((f) => (
+              <MenuItem key={f.value} value={f.value} disabled={f.disabled} sx={{ fontSize: 12 }}>
+                {f.label}{f.disabled && f.note ? ` (${f.note.toLowerCase()})` : ''}
+              </MenuItem>
+            ))}
+          </Select>
+        )}
         <SegmentedControl variant="pill" ariaLabel="View" value={view} options={VIEWS} onChange={setView} />
         {dirty && <Can action="write" what="save a data pipeline"><Button variant="outlined" onClick={save} disabled={busy}>Save</Button></Can>}
         <Can action="write" what="preview a data pipeline"><Button variant="outlined" onClick={runPreview} disabled={busy || !node}>{`Preview ${SAMPLE_ROWS} rows`}</Button></Can>
@@ -132,7 +177,13 @@ export default function DataPipelineEditor() {
 
       {pipeline && (
         <>
-          {view === 'graph' && <DataGraph document={pipeline.document} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId} />}
+          {view === 'graph' && (
+            <Box sx={{ flexGrow: 1, display: 'flex', minHeight: 0 }}>
+              <StepPalette specs={specs} onAdd={addStep} />
+              <DataGraph document={pipeline.document} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
+                onAddAt={addStep} onMove={moveNode} onConnect={connect} onRemove={remove} />
+            </Box>
+          )}
           {view === 'steps' && (
             <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
               <StepsTable pipeline={{ ...pipeline, node_stats: stats }} specs={specs} onSelect={setSelectedId} />
@@ -144,7 +195,8 @@ export default function DataPipelineEditor() {
             </Box>
           )}
           {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} />}
-          <StepInspector node={node} spec={spec} stats={stats[node?.id]} diagnostics={diagnostics} onChange={changeNode} optionsFor={optionsFor} />
+          <StepInspector node={node} spec={spec} stats={stats[node?.id]} diagnostics={diagnostics} onChange={changeNode} optionsFor={optionsFor}
+            framework={framework} frameworks={frameworks} onRemove={node ? () => remove([node.id], []) : null} />
         </>
       )}
     </Box>

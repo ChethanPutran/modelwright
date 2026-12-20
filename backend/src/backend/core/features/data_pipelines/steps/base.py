@@ -33,6 +33,8 @@ class StepResult:
 
 
 StepRun = Callable[[str, Any, list[Row], RunContext], StepResult]
+# The same step on a pandas DataFrame (document framework "pandas"): (node id, settings, frame, context) -> frame.
+StepRunPandas = Callable[[str, Any, Any, RunContext], Any]
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class StepDef:
     category: Category
     description: str
     settings: type[StepSettings]
+    run_pandas: StepRunPandas | None = None  # the pandas version of a table step; None: the row engine runs it
     run: StepRun | None = None  # None: listed in the catalog as coming soon, refused in a graph
     disabled_note: str | None = None
     summary: Callable[[Any], str] | None = None  # one line under the title on the graph
@@ -85,6 +88,7 @@ def catalog_entry(step: StepDef) -> dict[str, Any]:
         "description": step.description if not step.disabled else f"{step.description} ({step.disabled_note})",
         "fields": [_field_spec(key, info) for key, info in step.settings.model_fields.items()],
         "disabled": step.disabled,
+        "frameworks": ["python", "pandas"] if step.run_pandas is not None else ["python"],
     }
     return entry
 
