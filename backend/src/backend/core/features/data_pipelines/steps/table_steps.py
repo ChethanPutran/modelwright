@@ -87,6 +87,16 @@ def run_filter(node_id: str, s: FilterSettings, rows: list[Row], ctx: RunContext
     return StepResult(out)
 
 
+def pandas_filter(node_id: str, s: FilterSettings, df: Any, ctx: RunContext) -> Any:
+    if not s.column:
+        raise StepError("Enter the column to filter on", node_id, "column")
+    if len(df) and s.column not in df.columns:
+        raise StepError(f"No column {s.column!r} in the input", node_id, "column")
+    if not len(df):
+        return df
+    return df[df[s.column].map(lambda cell: _keep(cell, s.operator, s.value))]
+
+
 class SelectSettings(StepSettings):
     columns: str = Field(default="", json_schema_extra={"label": "Columns (comma-separated)", "type": "text"})
     mode: Literal["keep", "drop"] = Field(
@@ -114,6 +124,14 @@ def run_select(node_id: str, s: SelectSettings, rows: list[Row], ctx: RunContext
     return StepResult(out, warnings=warnings)
 
 
+def pandas_select(node_id: str, s: SelectSettings, df: Any, ctx: RunContext) -> Any:
+    names = split_names(s.columns)
+    if not names:
+        raise StepError("Enter at least one column", node_id, "columns")
+    present = [name for name in names if name in df.columns]
+    return df[present] if s.mode == "keep" else df.drop(columns=present)
+
+
 class DedupeSettings(StepSettings):
     columns: str = Field(
         default="",
@@ -136,6 +154,13 @@ def run_dedupe(node_id: str, s: DedupeSettings, rows: list[Row], ctx: RunContext
     return StepResult(out)
 
 
+def pandas_dedupe(node_id: str, s: DedupeSettings, df: Any, ctx: RunContext) -> Any:
+    names = [name for name in split_names(s.columns) if name in df.columns] or list(df.columns)
+    if not names:
+        return df
+    return df[~df[names].astype(str).duplicated()]
+
+
 STEPS = [
     StepDef(
         id="filter_rows",
@@ -144,6 +169,7 @@ STEPS = [
         description="Keeps the rows whose column matches a condition (numbers are compared as numbers).",
         settings=FilterSettings,
         run=run_filter,
+        run_pandas=pandas_filter,
         summary=lambda s: f"{s.column or '?'} {OPERATOR_LABELS[s.operator]} {s.value}".strip(),
     ),
     StepDef(
@@ -153,6 +179,7 @@ STEPS = [
         description="Keeps or drops columns.",
         settings=SelectSettings,
         run=run_select,
+        run_pandas=pandas_select,
         summary=lambda s: f"{s.mode} {s.columns or '—'}",
     ),
     StepDef(
@@ -162,6 +189,7 @@ STEPS = [
         description="Keeps the first of rows with equal values.",
         settings=DedupeSettings,
         run=run_dedupe,
+        run_pandas=pandas_dedupe,
         summary=lambda s: f"by {s.columns}" if s.columns else "all columns",
     ),
 ]

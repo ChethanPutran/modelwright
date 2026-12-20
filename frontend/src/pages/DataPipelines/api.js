@@ -4,6 +4,7 @@ import { apiService } from '../../services/api';
 const path = (id) => `/data-pipelines/${encodeURIComponent(id)}`;
 
 export const listSteps = () => apiService.request('/data-pipelines/steps');
+export const listFrameworks = () => apiService.request('/data-pipelines/frameworks');
 export const listDataPipelines = () => apiService.request('/data-pipelines');
 export const getDataPipeline = (id) => apiService.request(path(id));
 export const getYaml = (id) => apiService.request(`${path(id)}/yaml`);

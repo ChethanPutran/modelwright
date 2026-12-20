@@ -1,6 +1,6 @@
 // The selected data step in the inspector pane (DataPipeline design): its settings (fields from GET
 // /data-pipelines/steps), what it produced, and the diagnostics the last preview reported for it.
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { Callout, InspectorPane } from '../../components/ui';
 import SchemaFields from '../../components/ui/SchemaFields.jsx';
 import { fieldLabelSx } from '../../components/ui/compactStyles';
@@ -27,7 +27,9 @@ function Header({ node, spec }) {
   );
 }
 
-export default function StepInspector({ node, spec, stats, diagnostics, onChange, optionsFor }) {
+export default function StepInspector({ node, spec, stats, diagnostics, onChange, optionsFor, framework, frameworks, onRemove }) {
+  const label = (frameworks || []).find((f) => f.value === framework)?.label || framework;
+  const onFramework = spec?.frameworks?.includes(framework);
   const num = (v) => (typeof v === 'number' ? v.toLocaleString() : '—');
   return (
     <InspectorPane width={STEP_INSPECTOR_WIDTH} header={<Header node={node} spec={spec} />}>
@@ -37,6 +39,11 @@ export default function StepInspector({ node, spec, stats, diagnostics, onChange
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px', lineHeight: 'normal' }}>
           <SchemaFields variant="inspector" fields={spec?.fields} values={node.settings} optionsFor={optionsFor}
             onChange={(settings) => onChange({ ...node, settings })} />
+          {spec?.category !== 'source' && framework && (
+            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+              {onFramework ? `Runs on ${label}.` : 'Runs on the built-in engine (no implementation for the chosen framework).'}
+            </Typography>
+          )}
           <Box sx={{ borderTop: 1, borderColor: 'divider', pt: '12px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 12 }}>
             <Box component="span" sx={fieldLabelSx}>Step output</Box>
             <Row label="Rows in">{num(stats?.rows_in)}</Row>
@@ -45,6 +52,7 @@ export default function StepInspector({ node, spec, stats, diagnostics, onChange
               {stats?.cached_at ? `● Yes, ${formatAgo(stats.cached_at)}` : 'No'}
             </Row>
           </Box>
+          {onRemove && <Button size="small" color="error" variant="outlined" onClick={onRemove}>Remove step</Button>}
           {diagnostics.map((d) => (
             <Callout key={d.message} tone="warning" sx={{ borderRadius: '8px', lineHeight: 1.45 }}>{d.message}</Callout>
           ))}
