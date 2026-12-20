@@ -221,6 +221,28 @@ def activity(
     return events
 
 
+def comment_events(comments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``comment_added`` events of the project's live comments and replies."""
+    from backend.core.features.workspace.people import actor_ref
+
+    out = []
+    for c in comments:
+        if c["deleted"]:
+            continue
+        label = c["target_label"] or c["target_id"]
+        who = c["author_name"] or c["author_id"]
+        verb = "replied on" if c["parent_id"] else "commented on"
+        event = _event(
+            f"ev_comment_{c['id']}",
+            "comment_added",
+            f"{who} {verb} {label}",
+            c["created_at"],
+            {"kind": c["target_kind"], "id": c["target_id"], "label": label},
+        )
+        out.append({**event, "actor": actor_ref(c["author_id"], c["author_name"])})
+    return out
+
+
 def page(events: list[dict[str, Any]], limit: int, cursor: str | None) -> dict[str, Any]:
     """One page of events; the cursor is the id of the last event of the previous page."""
     start = 0

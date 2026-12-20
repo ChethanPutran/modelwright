@@ -4,11 +4,14 @@
 const enc = encodeURIComponent;
 
 const OBJECT_ROUTES = {
-  run: () => '/dashboard?tab=runs',
+  run: (id) => `/dashboard?tab=runs&run=${enc(id)}`,
   sweep: () => '/dashboard?tab=runs',
-  dataset: () => '/datasets',
+  dataset: (id) => `/datasets/${enc(id)}`,
   model_graph: (id) => `/studio/models/${enc(id)}`,
-  pipeline: () => '/dashboard?tab=builder',
+  pipeline: (id) => `/dashboard?tab=builder&pipeline=${enc(id)}`,
+  deployment: (id) => `/deployments/${enc(id)}`,
+  project: () => '/overview',
+  model_version: (id) => `/models/${enc(id.split(':')[0])}?version=${enc(id.split(':').pop())}`,
   artifact: () => '/dashboard?tab=artifacts',
   automation: () => '/automations',
   data_pipeline: (id) => `/data-pipelines/${enc(id)}`,

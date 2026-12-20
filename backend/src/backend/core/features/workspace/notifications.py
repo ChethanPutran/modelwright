@@ -1,7 +1,9 @@
 """Notifications derived from the project's runs: one when a run finishes and one when it fails.
 
-Nothing is stored per notification; the id is derived from the run (``n_<execution id>``), and only whether the user
-read it is kept (``WorkspaceStore``). Mentions need comments, which do not exist yet (ISS-0106).
+Nothing is stored per run notification; the id is derived from the run (``n_<execution id>``), and only whether the
+user read it is kept (``WorkspaceStore``). Stopped and interrupted runs, deployment alerts and rollouts are derived
+the same way (``core/features/collaboration/derived.py``); mentions, replies and new memberships are stored
+(``core/features/collaboration/store.py``).
 """
 
 from __future__ import annotations
@@ -24,8 +26,9 @@ def from_runs(runs: list[dict[str, Any]], project_id: str, reads: dict[str, bool
     out = []
     for run in runs:
         status = run_status(run)
-        ended = parse_time(run.get("ended_at"))
-        if status not in ("completed", "failed") or ended is None:
+        raw = str(run.get("status") or "")
+        ended = parse_time(run.get("ended_at")) or (parse_time(run.get("started_at")) if raw == "interrupted" else None)
+        if status not in ("completed", "failed", "cancelled") or ended is None:
             continue
         execution_id = str(run.get("execution_id"))
         number = run.get("run_number")
@@ -37,6 +40,11 @@ def from_runs(runs: list[dict[str, Any]], project_id: str, reads: dict[str, bool
             where = f"{failed.get('name')}: " if failed and failed.get("name") else ""
             kind, category, severity = "run_failed", "alert", "error"
             title, text = f"Run {short} failed", f"{where}{reason[:ERROR_TEXT_CHARS]}"
+        elif status == "cancelled":
+            interrupted = raw == "interrupted"
+            kind, category, severity = ("run_interrupted" if interrupted else "run_stopped"), "alert", "warning"
+            title = f"Run {short} " + ("was interrupted" if interrupted else "was stopped")
+            text = f"{label} " + ("stopped when the server restarted" if interrupted else "was stopped before it finished")
         else:
             metric = run_metric(run)
             kind, category, severity = "run_finished", "info", "success"

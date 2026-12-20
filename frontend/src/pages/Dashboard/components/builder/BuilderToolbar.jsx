@@ -2,6 +2,7 @@
 // switcher, the running run's step and time with pause and stop, Validate and Run. Rendered into the window toolbar.
 import { Box, Button } from '@mui/material';
 import { DesignIcon, PageHeading, SegmentedControl } from '../../../../components/ui';
+import DiscussionButton from '../../../../components/collaboration/DiscussionButton';
 
 const VIEWS = [{ id: 'canvas', label: 'Canvas' }, { id: 'code', label: 'Code' }];
 const FILLED = { fill: 'currentColor', stroke: 'none' };
@@ -26,7 +27,7 @@ function RunChip({ run, cascadeRemaining }) {
 
 export default function BuilderToolbar({
   title, subtitle, view, onView, run, cascadeRemaining = 0, canControl, onPause, onStop, dirty, onSave,
-  onValidate, onRun, runDisabled, runIcon = true, onAssistant, children,
+  onValidate, onRun, runDisabled, runIcon = true, onAssistant, discussion = null, children,
 }) {
   const active = run?.status === 'running' || cascadeRemaining > 0;
   return (
@@ -49,6 +50,7 @@ export default function BuilderToolbar({
           </>
         )}
         {dirty && <Button variant="outlined" onClick={onSave}>Save</Button>}
+        {discussion && <DiscussionButton target={discussion.target} label={discussion.label} />}
         {onAssistant && (
           <Button variant="outlined" onClick={onAssistant} sx={{ gap: '6px' }}>
             <DesignIcon name="sparkle" size={13} color="assistant.mark" />

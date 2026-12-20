@@ -197,6 +197,23 @@ class RolloutStore:
         result: tuple[list[dict[str, Any]], bool] = await self._run(work)
         return result
 
+    async def ended(self, project_id: str, limit: int) -> list[dict[str, Any]]:
+        """The project's newest finished rollouts across deployments (for notifications), without stages."""
+
+        async def work(session: AsyncSession) -> list[dict[str, Any]]:
+            rows = (
+                await session.execute(
+                    select(RolloutRow)
+                    .where(RolloutRow.project_id == project_id, RolloutRow.ended_at.is_not(None))
+                    .order_by(RolloutRow.ended_at.desc())
+                    .limit(limit)
+                )
+            ).scalars()
+            return [_view(r, []) for r in rows]
+
+        result: list[dict[str, Any]] = await self._run(work)
+        return result
+
     async def active(self, deployment_id: str | None = None) -> list[dict[str, Any]]:
         """Running or paused rollouts (of one deployment, or all)."""
 

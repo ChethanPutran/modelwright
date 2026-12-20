@@ -30,7 +30,7 @@ Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model 
 
 ### Used by other packages (its public interface)
 
-`MetricsCollector`, `MonitoringError`, `MonitoringService`, `MonitoringStore`, `drift.MIN_PREDICTIONS`, `get_monitoring_store`, `merge`, `percentile`, `reset_monitoring_store`, `run_collector`, `traffic`, `traffic_24h`
+`MetricsCollector`, `MonitoringError`, `MonitoringService`, `MonitoringStore`, `drift.MIN_PREDICTIONS`, `get_monitoring_store`, `merge`, `percentile`, `reset_monitoring_store`, `run_collector`, `store.get_monitoring_store`, `traffic`, `traffic_24h`
 
 ### Depends on
 
@@ -46,6 +46,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/monitoring/test_monitoring_units.py`

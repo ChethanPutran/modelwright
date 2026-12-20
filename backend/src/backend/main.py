@@ -19,6 +19,7 @@ from backend.api.routes import automations as automations_routes
 from backend.api.routes import batch_inference as batch_inference_routes
 from backend.api.routes import bundles as bundles_routes
 from backend.api.routes import checkpoints as checkpoints_routes
+from backend.api.routes import collaboration as collaboration_routes
 from backend.api.routes import compute as compute_routes
 from backend.api.routes import (
     data_collection,
@@ -59,6 +60,7 @@ from backend.core.features.assistant import reset_assistant_store
 from backend.core.features.automations import reset_automation_store, run_scheduler
 from backend.core.features.bundles.import_store import reset_import_store
 from backend.core.features.checkpoints.store import reset_project_settings_store
+from backend.core.features.collaboration.store import reset_collaboration_store
 from backend.core.features.data_sources import get_data_source_store, reset_data_source_store
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.monitoring import reset_monitoring_store, run_collector
@@ -178,6 +180,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await cleanup_resources(app)
     await reset_identity_store()
     await reset_workspace_store()
+    await reset_collaboration_store()
     await reset_registry_store()
     await reset_audit_store()
     await reset_registration_store()
@@ -243,6 +246,7 @@ app.include_router(general_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(projects_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(workspace_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(collaboration_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(models_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(audit_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(secrets_routes.router, prefix=settings.API_V1_PREFIX)

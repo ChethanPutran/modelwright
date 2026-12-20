@@ -29,7 +29,7 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 
 ### Used by other packages (its public interface)
 
-`DockerTraffic`, `RolloutConflictError`, `RolloutController`, `RolloutEngine`, `RolloutError`, `RolloutNotFoundError`, `RolloutService`, `RolloutStore`, `TrafficControl`, `get_rollout_store`, `reset_rollout_store`, `traffic.DockerTraffic`
+`DockerTraffic`, `RolloutConflictError`, `RolloutController`, `RolloutEngine`, `RolloutError`, `RolloutNotFoundError`, `RolloutService`, `RolloutStore`, `TrafficControl`, `get_rollout_store`, `reset_rollout_store`, `store.get_rollout_store`, `traffic.DockerTraffic`
 
 ### Depends on
 
@@ -37,7 +37,7 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 
 ### Imported by
 
-`api.routes`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -45,6 +45,7 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 
 ### Tests
 
+- `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`

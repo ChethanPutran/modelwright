@@ -5,6 +5,7 @@ import { Alert, Box, Button, LinearProgress, Link } from '@mui/material';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { fullBleedSx } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
+import DiscussionButton from '../../../components/collaboration/DiscussionButton';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import useApiData from '../../../hooks/useApiData';
 import { setBuilderPrefill } from '../../../utils/builderPrefill';
@@ -92,6 +93,7 @@ export default function DatasetExplorer() {
           </Box>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={tab} onChange={setTab} options={TABS} />
+        <DiscussionButton target={{ kind: 'dataset', id: datasetId }} label={`Dataset ${dataset.name || datasetId}`} />
         <Button variant="outlined" disabled={!dataset.path} onClick={useInPipeline}>Use in Pipeline</Button>
       </PageHeading>
       {(summary.loading || stats.loading) && <LinearProgress />}

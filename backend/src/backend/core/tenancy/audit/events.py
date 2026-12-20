@@ -44,6 +44,12 @@ ACTION_LABELS: dict[str, str] = {
     "machine_revoked": "revoked machine",
     "assistant_conversation_started": "started assistant conversation",
     "assistant_proposal_decided": "decided assistant proposal",
+    "comment_added": "commented",
+    "comment_edited": "edited comment",
+    "comment_resolved": "resolved comment",
+    "comment_deleted": "deleted comment",
+    "note_saved": "saved note",
+    "project_updated": "updated project",
     "resource_deleted": "deleted",
 }
 
@@ -64,6 +70,8 @@ RESOURCE_TYPE_LABELS: dict[str, str] = {
     "recipe": "Recipes",
     "sweep": "Sweeps",
     "labeling_task": "Labeling",
+    "comment": "Comments",
+    "note": "Notes",
 }
 
 OUTCOMES = ("success", "denied", "failed")
@@ -117,6 +125,11 @@ RULES: tuple[AuditRule, ...] = (
     _rule("DELETE", f"/labeling-tasks/{_ID}", "resource_deleted", "labeling_task"),
     _rule("DELETE", f"/models/{_ID}", "resource_deleted", "model"),
     _rule("DELETE", f"/models/{_ID}/versions/(?P<version>[^/]+)", "resource_deleted", "model"),
+    _rule("POST", "/comments", "comment_added", "comment"),
+    _rule("PATCH", f"/comments/{_ID}", "comment_edited", "comment"),
+    _rule("DELETE", f"/comments/{_ID}", "comment_deleted", "comment"),
+    _rule("PUT", "/notes/[^/]+/(?P<id>.+)", "note_saved", "note"),
+    _rule("PATCH", f"/projects/{_ID}", "project_updated", "project"),
     _rule("POST", "/bundles/exports", "bundle_exported", "bundle"),
     _rule("POST", f"/bundles/imports/{_ID}/apply", "bundle_imported", "bundle"),
     _rule("POST", "/compute/machines/registrations", "machine_registered", "machine"),

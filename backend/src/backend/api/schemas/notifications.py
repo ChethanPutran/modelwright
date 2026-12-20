@@ -56,6 +56,14 @@ class Notification(Contract):
     kind: Literal[
         "run_finished",
         "run_failed",
+        "run_stopped",
+        "run_interrupted",
+        "deployment_alert",
+        "rollout_finished",
+        "rollout_rolled_back",
+        "rollout_failed",
+        "comment_reply",
+        "added_to_project",
         "sweep_finished",
         "export_ready",
         "drift_warning",
@@ -100,6 +108,7 @@ class ObjectRef(Contract):
         "evaluation_report",
         "automation",
         "comment",
+        "project",
     ]
     id: str
     label: str

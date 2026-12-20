@@ -1,6 +1,8 @@
 # Proposal: notifications, comments and notes (not implemented)
 
-Contract first, in the `api/planned/` style (models with an `EXAMPLE`, routes answer 501). Needs approval of scope before any code. Tracks ISS-0277 and ISS-0283.
+Contract first, in the `api/planned/` style (models with an `EXAMPLE`, routes answer 501). Tracks ISS-0277 and ISS-0283.
+
+**Status 2026-12-20: built** (ISS-0277, ISS-0230 closed). Choices: the contracts live in `api/schemas/comments.py` (no `api/planned` stage, they were implemented in the same branch); comments stay on the model version; deletion is soft; no per-user settings, email or webhooks; alerts, rollouts and stopped runs are derived at read time instead of a `notify` call. Left open: ISS-0290 (bundles), ISS-0291 (settings), ISS-0292 (graph comments), ISS-0293 (more deployment events).
 
 ## What exists today
 
