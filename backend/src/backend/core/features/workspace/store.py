@@ -14,7 +14,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, func, select
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -52,6 +52,18 @@ class PipelineDefinitionRow(_Base):
     updated_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
+class PipelineRevisionRow(_Base):
+    """One saved revision of a definition: its name and document as they were (migration 0028)."""
+
+    __tablename__ = "pipeline_definition_revisions"
+
+    definition_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    document: Mapped[dict[str, Any]] = mapped_column(JSON)
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class NotificationRead(_Base):
     __tablename__ = "notification_reads"
 
@@ -79,6 +91,12 @@ def _definition(row: PipelineDefinitionRow) -> dict[str, Any]:
         "updated_at": _aware(row.updated_at),
         "updated_by": actor_ref(row.updated_by_id, row.updated_by_name),
     }
+
+
+def _snapshot(row: PipelineDefinitionRow) -> PipelineRevisionRow:
+    return PipelineRevisionRow(
+        definition_id=row.id, revision=row.revision, name=row.name, document=row.document, saved_at=row.updated_at
+    )
 
 
 class WorkspaceStore:
@@ -133,6 +151,23 @@ class WorkspaceStore:
             raise DefinitionNotFoundError(f"No saved pipeline {definition_id!r} in this project")
         return _definition(row)
 
+    async def get_revision(
+        self, project_id: str, definition_id: str, revision: int, kind: str = TRAINING
+    ) -> dict[str, Any]:
+        """The definition as it was saved at ``revision`` (``DefinitionNotFoundError`` when it, or that revision, does
+        not exist; a revision saved before revisions were kept cannot be read)."""
+        current = await self.get_definition(project_id, definition_id, kind)
+        if revision == current["revision"]:
+            return current
+        async with self._session() as session:
+            row = await session.get(PipelineRevisionRow, (definition_id, revision))
+        if row is None:
+            raise DefinitionNotFoundError(
+                f"Pipeline {definition_id!r} has no revision {revision} (it is at {current['revision']}; revisions "
+                "saved before revisions were kept cannot be read)"
+            )
+        return {**current, "revision": row.revision, "name": row.name, "document": row.document}
+
     async def create_definition(
         self,
         project_id: str,
@@ -157,6 +192,7 @@ class WorkspaceStore:
         )
         async with self._session() as session, session.begin():
             session.add(row)
+            session.add(_snapshot(row))
         return _definition(row)
 
     async def update_definition(
@@ -186,6 +222,7 @@ class WorkspaceStore:
             row.updated_at = datetime.now(UTC)
             row.updated_by_id = (actor or {}).get("user_id")
             row.updated_by_name = (actor or {}).get("name")
+            session.add(_snapshot(row))
         return _definition(row)
 
     async def delete_definition(self, project_id: str, definition_id: str, kind: str = TRAINING) -> None:
@@ -195,6 +232,7 @@ class WorkspaceStore:
             if row is None or row.project_id != project_id or row.kind != kind:
                 raise DefinitionNotFoundError(f"No saved pipeline {definition_id!r} in this project")
             await session.delete(row)
+            await session.execute(delete(PipelineRevisionRow).where(PipelineRevisionRow.definition_id == definition_id))
 
     # --- notification read state -----------------------------------------------------------------------------------
 

@@ -760,7 +760,12 @@ def _data_pipeline() -> dict[str, Any]:
                 "recorded on the run. Edit the steps on the Data pipelines screen",
             ),
         ],
-        "advancedFields": [],
+        "advancedFields": [
+            _field(
+                "revision", "Revision", "number", min=0, default=0,
+                helperText="0 = the latest saved revision; a number builds that revision again, whatever was saved since",
+            ),
+        ],
     }
 
 

@@ -177,7 +177,9 @@ class PipelineController(BaseController):
             if not config.get("pipeline_id"):
                 raise ValueError(f"Step {node.get('name') or node.get('id')!r} needs a data pipeline")
             try:
-                build = await service.build_config(project_id, str(config["pipeline_id"]))
+                build = await service.build_config(
+                    project_id, str(config["pipeline_id"]), int(config.get("revision") or 0)
+                )
             except (DefinitionNotFoundError, DocumentError) as exc:
                 raise ValueError(f"Step {node.get('name') or node.get('id')!r}: {exc}") from exc
             merged = {**config, **build.model_dump(exclude={"results"})}

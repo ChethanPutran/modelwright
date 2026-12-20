@@ -39,14 +39,14 @@ def test_a_step_after_the_data_stage_reads_its_dataset_version() -> None:
 
 class _Service:
     def __init__(self) -> None:
-        self.asked: list[tuple[str, str]] = []
+        self.asked: list[tuple[str, str, int]] = []
 
-    async def build_config(self, project_id: str, pipeline_id: str) -> DataPipelineBuildConfig:
-        self.asked.append((project_id, pipeline_id))
+    async def build_config(self, project_id: str, pipeline_id: str, revision: int = 0) -> DataPipelineBuildConfig:
+        self.asked.append((project_id, pipeline_id, revision))
         if pipeline_id == "gone":
             raise DefinitionNotFoundError(pipeline_id)
         return DataPipelineBuildConfig(
-            pipeline_id=pipeline_id, pipeline_name="clean", revision=4, project_id=project_id, document={"nodes": []}
+            pipeline_id=pipeline_id, pipeline_name="clean", revision=revision or 4, project_id=project_id, document={"nodes": []}
         )
 
 
@@ -66,9 +66,13 @@ async def test_the_controller_fills_the_step_from_the_saved_revision(monkeypatch
     step = out["nodes"][0]
     assert step["config"]["revision"] == 4 and step["config"]["project_id"] == "proj"
     assert step["config"]["document"] == {"nodes": []} and "job_id" not in step
-    assert out["nodes"][1] == document["nodes"][1] and service.asked == [("proj", "dp1")]
+    assert out["nodes"][1] == document["nodes"][1] and service.asked == [("proj", "dp1", 0)]
     job = build_job("data_pipeline", step["config"])
     assert job is not None and job.config.revision == 4  # type: ignore[attr-defined]
+
+    pinned = {"nodes": [{"id": "d", "type": "data_pipeline", "config": {"pipeline_id": "dp1", "revision": 2}}]}
+    out = await controller._with_data_pipelines(pinned, "proj")
+    assert out["nodes"][0]["config"]["revision"] == 2 and service.asked[-1] == ("proj", "dp1", 2)
 
     plain = {"nodes": [{"id": "t", "type": "training", "config": {}}], "edges": []}
     assert await controller._with_data_pipelines(plain, "proj") is plain
