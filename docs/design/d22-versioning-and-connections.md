@@ -112,7 +112,7 @@ The recipe stores every revision (a `revisions` list with its settings, bindings
 
 Two layers, because the pipeline engine is a one-pass dependency graph with no loops:
 
-- **Inside the training step:** `stop_when` (metric, comparison, threshold) and a mandatory budget (`max_steps`, epochs or time). The trainer already evaluates periodically and has early stopping; a target check on each evaluation stops the run with the reason `target_met`, or `budget_exhausted`. The step's output carries `target_met: bool`. Both settings live in the training config model and so in the recipe.
+- **Inside the training step:** `stop_when` (metric, comparison, threshold) and a mandatory budget (`max_steps`, epochs or time). The trainer already evaluates periodically and has early stopping; a target check on each evaluation stops the run with the reason `target_met`, or `budget_exhausted`. The step's output carries `target_met: bool`. Built 2026-12-20 for language-model training (flat fields `target_metric`, `target_op`, `target_value` in `TrainingConfig`, checked on each evaluation in `text/trainer.py`; `engines/ml/training/targets.py`); the result carries `target_met` and `stop_reason` (`target_met`, `early_stopping`, `budget_exhausted`, `stopped`, `completed`). Graph models have no target yet. Both settings live in the training config model and so in the recipe.
 - **Above the engine (later):** "keep running until met" across runs is a controller like sweeps: it launches runs of the same pipeline with the recipe's current revision and stops when one meets the target or a run budget is spent.
 
 ### 4.7 Gate and release

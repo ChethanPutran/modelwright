@@ -16,10 +16,11 @@ Training: the stage config models (backends and registries follow, docs/architec
 - `config.py`: Training stage config: the single source of its defaults and limits.
 - `finetuning_config.py`: Fine-tuning stage config: the single source of its defaults and limits.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
+- `targets.py`: A training target: stop once an evaluation metric reaches a threshold (D22 §4.6).
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `finetuning_config.FinetuningConfig`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.prune`, `retention.read_ledger`
+`config.TrainingConfig`, `finetuning_config.FinetuningConfig`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
 
 ### Depends on
 
@@ -27,7 +28,7 @@ No other backend package.
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `features.checkpoints`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.text`, `features.checkpoints`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -35,6 +36,6 @@ None.
 
 ### Tests
 
-No test imports it directly.
+- `backend/tests/pipeline_engine/test_training_target.py`
 
 <!-- module-facts:end -->

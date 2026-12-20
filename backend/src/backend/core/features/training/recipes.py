@@ -261,7 +261,7 @@ FORM_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Model", ("model_type", "graph_task", "target_column", "init")),
     ("Schedule", ("num_epochs", "max_steps", "batch_size", "validation_split", "max_length")),
     ("Optimisation", ("optimizer", "learning_rate", "weight_decay", "scheduler", "warmup_ratio", "grad_clip")),
-    ("Stopping and precision", ("early_stopping_patience", "mixed_precision")),
+    ("Stopping and precision", ("early_stopping_patience", "target_metric", "target_op", "target_value", "mixed_precision")),
     ("Checkpoints", ("checkpoint_steps", "save_total_limit", "resume_from")),
     ("Scratch model size", ("n_layer", "n_head", "n_embd")),
 )

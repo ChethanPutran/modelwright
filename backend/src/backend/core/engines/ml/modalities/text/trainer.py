@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.records import resolve_split
+from backend.core.engines.ml.training.targets import stop_reason, target_met
 
 from .corpus import load_texts
 
@@ -74,6 +75,9 @@ class LMTrainingParams:
     grad_clip: float = 1.0  # 0 = off
     mixed_precision: str = "no"  # no | fp16 (GPU only) | bf16
     early_stopping_patience: int = 0  # evaluations without a lower eval loss (0 = off)
+    target_metric: str = ""  # eval_loss | eval_perplexity: stop once it reaches target_value (empty = no target)
+    target_op: str = "<="
+    target_value: float = 0.0
     checkpoint_steps: int = 0  # 0 = checkpoint only when stopped
     save_total_limit: int | None = 2  # None = no rotation (a retention policy prunes instead)
     keep_checkpoints: bool = False  # keep checkpoints/ after a completed run (a retention policy decides)
@@ -316,7 +320,7 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
     eval_every = max(1, max_steps // 5)
 
     history: list[dict[str, Any]] = []
-    run_state: dict[str, Any] = {"stopped": False, "paused_seconds": 0.0, "early_stopped": False}
+    run_state: dict[str, Any] = {"stopped": False, "paused_seconds": 0.0, "early_stopped": False, "target_met": False}
     best_eval: dict[str, float] = {"loss": math.inf, "since": 0}
     resume_checkpoint = latest_checkpoint(params.resume_from) if params.resume_from else None
     if params.resume_from and resume_checkpoint is None:
@@ -353,6 +357,13 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
 
         def on_evaluate(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
             loss = (kwargs.get("metrics") or {}).get("eval_loss")
+            if loss is not None and params.target_metric:
+                seen = {"eval_loss": loss, "eval_perplexity": math.exp(min(20, loss))}
+                if target_met(seen, params.target_metric, params.target_op, params.target_value):
+                    run_state["target_met"] = True
+                    control.should_training_stop = True
+                    run_hooks.report(None, f"Target met: {params.target_metric} {params.target_op} {params.target_value}", {})
+                    return
             if loss is None or not params.early_stopping_patience:
                 return
             if loss < best_eval["loss"]:
@@ -464,6 +475,11 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
         "metrics": metrics,
         "stopped_early": run_state["stopped"],
         "early_stopped": run_state["early_stopped"],
+        "target_met": run_state["target_met"],
+        "stop_reason": stop_reason(
+            stopped=run_state["stopped"], target_hit=run_state["target_met"],
+            early_stopped=run_state["early_stopped"], has_target=bool(params.target_metric),
+        ),
         "resumed_from": str(resume_checkpoint) if resume_checkpoint else None,
         "checkpoint": str(latest_checkpoint(out_dir)) if run_state["stopped"] and latest_checkpoint(out_dir) else None,
         "precision": params.mixed_precision if not precision_note else "no",
