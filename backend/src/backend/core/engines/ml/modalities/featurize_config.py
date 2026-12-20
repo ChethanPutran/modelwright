@@ -9,6 +9,12 @@ class FeaturizeConfig(BaseModel):
     )
     dataset_path: str = Field(default="", description="Raw data: a file or folder, or an upstream step's output")
     output_path: str = Field(default="", description="Output folder (empty = under the data folder)")
+    # Text (modality "text"): fits a tokenizer on the train split (the same engine as the Tokenization step).
+    tokenizer_type: str = Field(default="bpe", description="Tokenizer to fit on the train split (bpe, wordpiece, unigram)")
+    vocab_size: int = Field(default=8000, ge=100, le=200000, description="Vocabulary size of the tokenizer")
+    min_frequency: int = Field(default=2, ge=1, description="Minimum pair frequency for merges")
+    lowercase: bool = Field(default=False, description="Lowercase text before tokenizing")
+    text_field: str = Field(default="", description="Field holding the text (default: content/text)")
     # Time series (modality "timeseries"); a new featurizer adds its fields below, and the catalog shows them with
     # showWhen {"modality": [...]}.
     target_column: str = Field(default="", description="Column to predict (empty = the last numeric column)")

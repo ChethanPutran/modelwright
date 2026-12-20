@@ -274,6 +274,7 @@ def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
 
     modalities = [MODALITIES.get(n) for n in MODALITIES]
+    text = {"modality": ["text"]}
     ts = {"modality": ["timeseries"]}  # each featurizer's fields show only for its modality
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
@@ -291,9 +292,18 @@ def _featurize() -> dict[str, Any]:
                 "select",
                 default=_default(C, "modality"),
                 options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities],
-                helperText="Text is featurized by the Tokenization step",
+                helperText="Text fits a tokenizer on the train split, like the Tokenization step",
             ),
             _field("dataset_path", "Input Data", "artifact", accept=["raw_data", "clean_data"], helperText=UPSTREAM_DATA),
+            _field(
+                "tokenizer_type", "Tokenizer", "select", default=_default(C, "tokenizer_type"), showWhen=text,
+                options=[_opt("bpe", "BPE"), _opt("wordpiece", "WordPiece"), _opt("unigram", "Unigram")],
+                helperText=C.model_fields["tokenizer_type"].description,
+            ),
+            _field(
+                "vocab_size", "Vocabulary size", "number", min=100, max=200000, default=_default(C, "vocab_size"),
+                showWhen=text,
+            ),
             _field(
                 "target_column", "Column to predict", "text", placeholder="empty = the last numeric column", showWhen=ts
             ),
@@ -365,6 +375,9 @@ def _featurize() -> dict[str, Any]:
             ),
         ],
         "advancedFields": [
+            _field("min_frequency", "Minimum pair frequency", "number", min=1, default=_default(C, "min_frequency"), showWhen=text),
+            _field("lowercase", "Lowercase", "boolean", default=_default(C, "lowercase"), showWhen=text),
+            _field("text_field", "Text field", "text", default="", placeholder="content or text", showWhen=text),
             _field("stride", "Stride", "number", min=1, max=4096, default=_default(C, "stride"), showWhen=ts),
             _field("flip", "Random horizontal flip", "boolean", default=_default(C, "flip"), showWhen=image),
             _field(
