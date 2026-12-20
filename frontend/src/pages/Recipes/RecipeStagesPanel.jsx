@@ -8,21 +8,27 @@ import Can from '../../components/ui/Can.jsx';
 import { getStageForm, getStages } from './api';
 import RecipeForm from './RecipeForm';
 
-function StageForm({ stage, name, settings, onChange, onRemove }) {
+function StageForm({ stage, name, settings, onChange, onRemove, columns }) {
   const form = useApiData(() => getStageForm(stage, settings), `stage-form|${stage}|${JSON.stringify(settings)}`);
+  // The form is asked for again after each edit (which fields apply depends on the values); keep showing the last
+  // one meanwhile, so the controls do not vanish and lose focus while it loads.
+  const [last, setLast] = useState(null);
+  if (form.data && form.data !== last) setLast(form.data);
+  const sections = form.data || last;
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>{name}</Typography>
         <Can action="write" what="edit a recipe"><Button size="small" color="error" onClick={onRemove}>Remove</Button></Can>
       </Box>
-      {!form.data && <LinearProgress />}
-      {form.data && <RecipeForm sections={form.data} settings={settings} onChange={onChange} />}
+      {!sections && !form.error && <LinearProgress />}
+      {form.error && !sections && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{form.error}</Typography>}
+      {sections && <RecipeForm sections={sections} settings={settings} onChange={onChange} columns={columns} />}
     </Box>
   );
 }
 
-export default function RecipeStagesPanel({ stages, onChange }) {
+export default function RecipeStagesPanel({ stages, onChange, columns }) {
   const catalog = useApiData(getStages, 'recipe-stages|catalog');
   const [adding, setAdding] = useState('');
   const [stepId, setStepId] = useState('');
@@ -42,7 +48,7 @@ export default function RecipeStagesPanel({ stages, onChange }) {
         A step of that type that names this recipe takes these settings when the pipeline runs. Give a step id to set one step only; it wins over the entry for the whole type.
       </Typography>
       {held.map((id) => (
-        <StageForm key={id} stage={id} name={nameOf(id)} settings={stages[id]}
+        <StageForm key={id} stage={id} name={nameOf(id)} settings={stages[id]} columns={columns}
           onChange={(next) => onChange({ ...stages, [id]: next })}
           onRemove={() => onChange(Object.fromEntries(Object.entries(stages).filter(([k]) => k !== id)))} />
       ))}

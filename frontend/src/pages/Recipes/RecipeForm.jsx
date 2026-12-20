@@ -1,6 +1,8 @@
 // A recipe's settings as the editor's form (GET /recipes/{id}/form): sections of labelled rows in two columns, each
 // row a select, number, switch, segment or card choice with the hints the backend worked out for this recipe.
 import { Box, ButtonBase, InputBase } from '@mui/material';
+import useApiData from '../../hooks/useApiData';
+import { apiService } from '../../services/api';
 import ToggleSwitch from '../../components/ui/ToggleSwitch';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import { compactNumber } from '../../utils/format';
@@ -28,14 +30,48 @@ function NumberInput({ field, value, onChange }) {
   );
 }
 
-function Control({ field, settings, set }) {
+// Choices an API list supplies (field.options_url): the first array in the answer, each item's value and label by key.
+const listOf = (data) => (Array.isArray(data) ? data : Object.values(data || {}).find(Array.isArray) || []);
+function useChoices(field) {
+  const url = field.options && field.options.length ? null : field.options_url;
+  const loaded = useApiData(() => (url ? apiService.request(url) : null), url ? `recipe-choices|${url}` : null);
+  if (!url) return { options: field.options || [], loading: false, error: null };
+  const options = listOf(loaded.data).map((item) => ({
+    value: item[field.options_value || 'id'], label: String(item[field.options_label || 'name'] ?? item[field.options_value || 'id']), available: true,
+  }));
+  return { options, loading: loaded.loading, error: loaded.error };
+}
+
+function MultiChoice({ field, value, onChange, options }) {
+  const chosen = Array.isArray(value) ? value : [];
+  const toggle = (v) => onChange(chosen.includes(v) ? chosen.filter((x) => x !== v) : [...chosen, v]);
+  return (
+    <Box role="group" aria-label={field.label} sx={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+      {options.map((o) => {
+        const on = chosen.includes(o.value);
+        return (
+          <ButtonBase key={String(o.value)} aria-pressed={on} disabled={!o.available} onClick={() => toggle(o.value)}
+            sx={{ ...fieldBox, px: '8px', fontFamily: 'inherit', borderColor: on ? 'primary.main' : 'line.frame', bgcolor: on ? 'background.tint' : 'background.paper', opacity: o.available ? 1 : 0.5 }}>
+            {o.label}
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+}
+
+function Control({ field, settings, set, columns }) {
   const value = settings[field.key];
-  const options = field.options || [];
+  const { options, loading, error } = useChoices(field);
+  const fromApi = Boolean(field.options_url) && !(field.options && field.options.length);
   switch (field.control) {
+    case 'multiselect':
+      return <MultiChoice field={field} value={value} options={options} onChange={(v) => set(field.key, v)} />;
     case 'select':
       return (
         <Box component="select" aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)}
              sx={{ ...fieldBox, height: 26, flexGrow: 1, minWidth: 0, font: 'inherit', fontSize: 12 }}>
+          {fromApi && <option value="">{loading ? 'Loading…' : error ? 'Could not load the choices' : options.length ? 'Choose…' : 'None available'}</option>}
           {options.map((o) => <option key={String(o.value)} value={o.value} disabled={!o.available}>{o.label}</option>)}
         </Box>
       );
@@ -54,6 +90,19 @@ function Control({ field, settings, set }) {
     case 'switch':
       return <ToggleSwitch flat checked={value} label={field.label} onChange={(v) => set(field.key, v)} />;
     case 'text':
+      if (field.columns && columns?.columns?.length) {
+        // A setting that names a column of the recipe's dataset: its columns are suggested, any text is still accepted.
+        const listId = `cols-${field.key}`;
+        return (
+          <>
+            <InputBase value={value ?? ''} onChange={(e) => set(field.key, e.target.value)} inputProps={{ 'aria-label': field.label, list: listId }}
+                       sx={{ ...fieldBox, flexGrow: 1, '& input': { p: '0 8px', height: 26 } }} />
+            <datalist id={listId}>
+              {columns.columns.map((c) => <option key={c.name} value={c.name}>{`${c.dtype}${c.missing ? ` · ${c.missing} missing` : ''}`}</option>)}
+            </datalist>
+          </>
+        );
+      }
       return (
         <InputBase value={value ?? ''} onChange={(e) => set(field.key, e.target.value)} inputProps={{ 'aria-label': field.label }}
                    sx={{ ...fieldBox, flexGrow: 1, '& input': { p: '0 8px', height: 26 } }} />
@@ -101,7 +150,8 @@ function ScheduleCurve({ points }) {
   );
 }
 
-export default function RecipeForm({ sections, settings: saved, onChange, lrSchedule }) {
+// `columns` ({ columns, message }) are the columns of the recipe's dataset, for the rows marked `columns`.
+export default function RecipeForm({ sections, settings: saved, onChange, lrSchedule, columns }) {
   const set = (key, value) => onChange({ ...saved, [key]: value });
   // A setting the recipe leaves unset shows the stage default the backend sends with each row.
   const defaults = Object.fromEntries(sections.flatMap((sec) => sec.fields.filter((f) => f.default != null).map((f) => [f.key, f.default])));
@@ -117,7 +167,7 @@ export default function RecipeForm({ sections, settings: saved, onChange, lrSche
               <Box component="span" sx={{ flex: '0 0 118px', width: 118, color: 'text.secondary' }}>{f.label}</Box>
               {f.switch_key && <ToggleSwitch flat checked={settings[f.switch_key]} label={`${f.label} on`} onChange={(v) => set(f.switch_key, v)} />}
               {f.prefix && <Box component="span" sx={hint}>{f.prefix}</Box>}
-              <Control field={f} settings={settings} set={set} />
+              <Control field={f} settings={settings} set={set} columns={columns} />
               {f.suffix && <Box component="span" sx={hint}>{f.suffix}</Box>}
             </Box>
           )))}

@@ -90,10 +90,21 @@ class RecipeFormField(Contract):
     key: str = Field(description="Settings key the control edits")
     default: Any = Field(None, description="The stage default shown while the recipe leaves the setting unset")
     label: str
-    control: Literal["select", "picker", "number", "text", "segmented", "switch", "cards"] = Field(
-        description="picker: a choice drawn as a plain field (no arrow) that opens its options"
+    control: Literal["select", "picker", "number", "text", "segmented", "switch", "cards", "multiselect"] = Field(
+        description="picker: a choice drawn as a plain field (no arrow) that opens its options; multiselect: several "
+        "of the options, stored as a list"
     )
     options: list[RecipeFormOption] | None = Field(None, description="Choices of select, segmented and cards controls")
+    options_url: str | None = Field(
+        None,
+        description="A select whose choices come from an API list (a model graph, a data pipeline): the editor GETs this "
+        "path and reads each item's `options_value` as the value and `options_label` as the text",
+    )
+    columns: Literal["one"] | None = Field(
+        None, description="The setting names a column of the recipe's dataset: the editor suggests its columns"
+    )
+    options_value: str | None = Field(None, description="Item key holding the value (default 'id')")
+    options_label: str | None = Field(None, description="Item key holding the text (default 'name')")
     switch_key: str | None = Field(None, description="Boolean setting shown as a switch before the input (on = used)")
     prefix: str | None = Field(None, description="Text between the switch and the input ('patience')")
     suffix: str | None = Field(

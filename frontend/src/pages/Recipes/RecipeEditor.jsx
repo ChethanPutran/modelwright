@@ -9,7 +9,7 @@ import SegmentedControl from '../../components/ui/SegmentedControl';
 import { MONO_STACK } from '../../components/Theme';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
-import { estimateRecipe, getRecipe, getRecipeForm, runRecipe, saveRecipe } from './api';
+import { estimateRecipe, getDatasetColumns, getRecipe, getRecipeForm, runRecipe, saveRecipe } from './api';
 import EstimatePanel from './EstimatePanel';
 import UsedByPipelines from './UsedByPipelines';
 import RecipeCheckPanel from './RecipeCheckPanel';
@@ -25,6 +25,10 @@ export default function RecipeEditor({ recipeId }) {
   const recipe = useApiData(() => getRecipe(recipeId), `recipe|${recipeId}`);
   const form = useApiData(() => getRecipeForm(recipeId), `recipe-form|${recipeId}`);
   const r = recipe.data;
+  // The columns of the bound dataset: what a setting that names a column (the target) can choose from.
+  const datasetId = r?.dataset_id || null;
+  const datasetVersion = r?.dataset_version || null;
+  const columns = useApiData(() => (datasetId ? getDatasetColumns(datasetId, datasetVersion) : null), datasetId ? `recipe-columns|${datasetId}|${datasetVersion}` : null).data;
   const [view, setView] = useState('form');
   const [edits, setEdits] = useState(null);
   const [yamlEdit, setYamlEdit] = useState(null);
@@ -71,7 +75,7 @@ export default function RecipeEditor({ recipeId }) {
         <>
           {form.error && <Alert severity="warning">{form.error}</Alert>}
           {form.data && (
-            <RecipeForm sections={form.data} settings={settings} onChange={setEdits} lrSchedule={estimate.data?.lr_schedule} />
+            <RecipeForm sections={form.data} settings={settings} onChange={setEdits} lrSchedule={estimate.data?.lr_schedule} columns={columns} />
           )}
         </>
       ) : (
@@ -84,7 +88,7 @@ export default function RecipeEditor({ recipeId }) {
           <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
         </Box>
       )}
-      <RecipeStagesPanel stages={stages} onChange={setStageEdits} />
+      <RecipeStagesPanel stages={stages} onChange={setStageEdits} columns={columns} />
       <RecipeCheckPanel recipeId={recipeId} onChanged={recipe.reload} />
       <EstimatePanel
         estimate={estimate.data}
