@@ -11,9 +11,16 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from backend.api.schemas.base import Page
-from backend.api.schemas.monitoring import ALERTS_EXAMPLE, AlertRule, DeploymentAlert, DeploymentMonitoring
+from backend.api.schemas.monitoring import (
+    ALERTS_EXAMPLE,
+    AlertRule,
+    AlertRuleOptions,
+    DeploymentAlert,
+    DeploymentMonitoring,
+)
 from backend.core.features.deployment.deployments import DeploymentNotFoundError
 from backend.core.features.monitoring import MonitoringError, MonitoringService
+from backend.core.features.monitoring.alerts import rule_options
 from backend.core.tenancy.identity.auth import current_project
 from backend.dependencies.ship import get_monitoring, page_offset
 
@@ -71,6 +78,12 @@ async def get_alert_rules(
         return await monitoring.rules(current_project(http_request), deployment_id)
     except DeploymentNotFoundError as exc:
         raise _error(exc) from exc
+
+
+@router.get("/{deployment_id}/alert-rules/options", response_model=AlertRuleOptions)
+async def get_alert_rule_options(deployment_id: str) -> dict[str, Any]:
+    """The metrics and severities a new alert rule can use, with the values it starts from."""
+    return rule_options()
 
 
 @router.put("/{deployment_id}/alert-rules", response_model=list[AlertRule])

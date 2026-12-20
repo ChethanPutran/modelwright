@@ -341,6 +341,17 @@ class RemovedJob(Base):
     removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class JobName(Base):
+    """The name a user gave a batch job (Alembic revision 0023); the job's step is not changed (ISS-0266)."""
+
+    __tablename__ = "job_names"
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(64), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    renamed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class RunArtifact(Base):
     __tablename__ = "run_artifacts"
 
@@ -748,6 +759,23 @@ class RunStore:
         async with self._session() as session, session.begin():
             if await session.get(RemovedJob, job_id) is None:
                 session.add(RemovedJob(job_id=job_id, project_id=project_id, kind=kind, removed_at=datetime.now(UTC)))
+
+    async def set_job_name(self, job_id: str, project_id: str, name: str) -> None:
+        """Give the job a name (replacing an earlier one)."""
+        async with self._session() as session, session.begin():
+            row = await session.get(JobName, job_id)
+            if row is None:
+                session.add(JobName(job_id=job_id, project_id=project_id, name=name, renamed_at=datetime.now(UTC)))
+            else:
+                row.name, row.renamed_at = name, datetime.now(UTC)
+
+    async def job_names(self, job_ids: list[str]) -> dict[str, str]:
+        """The names users gave to those jobs (jobs never renamed are absent)."""
+        if not job_ids:
+            return {}
+        async with self._session() as session:
+            rows = (await session.execute(select(JobName).where(JobName.job_id.in_(job_ids)))).scalars().all()
+        return {r.job_id: r.name for r in rows}
 
     async def is_job_removed(self, job_id: str) -> bool:
         async with self._session() as session:

@@ -32,3 +32,20 @@ placeholder secrets and the audit events of all of it. Nothing in it runs or ser
 
 To have the API do this by itself when it starts on an empty database (no project but the default one), set
 `SEED_DEMO_ON_FIRST_START=true` in `backend/.env`. It is off by default.
+
+**Seeding the Docker Compose stack.** Run the command inside the running `backend` container; it shares `var/` and the
+environment (Redis, object store, deploy runner) with the API:
+
+```bash
+docker compose exec backend python -m backend.seed            # add --deploy for the Docker deployment too
+```
+
+The seed starts its own copy of the app for the duration of the command, next to the running API. The run history
+database (`var/runs.db`, SQLite) is opened by both processes; it uses WAL and a 30 s busy timeout, so they take turns
+and nothing needs stopping. Leave `ORCHESTRATION_BACKEND` as the container has it (`shared_memory`): the demo's
+training runs then go to the `worker` services, so keep at least one running (`docker compose up -d --scale worker=2`).
+Set `-e ORCHESTRATION_BACKEND=local` only when no worker is up (the runs then train inside the seed process, in the
+backend container). A seed that fails halfway removes the project and the users, invites and tokens it made, so you can
+just run it again; users left by an older failed run are reused. If it stops with `503 Run history is unavailable`,
+read the reason in the line `Run store unavailable, run history will not survive a restart: ...` of
+`docker compose logs backend` or the seed's own output.

@@ -47,6 +47,11 @@ class FormField(Contract):
     min: float | None = None
     max: float | None = None
     item_fields: list[FormField] | None = Field(default=None, description="the fields of one row of a rows field")
+    show_when: dict[str, list[Any]] | None = Field(
+        default=None,
+        description="the field applies only while each listed form key holds one of its values ({'pruner.kind': "
+        "['median']}); the screen hides it otherwise and the request leaves it out",
+    )
 
 
 class CreateForm(Contract):

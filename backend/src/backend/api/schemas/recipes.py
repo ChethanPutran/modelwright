@@ -87,6 +87,7 @@ class RecipeFormOption(Contract):
 
 class RecipeFormField(Contract):
     key: str = Field(description="Settings key the control edits")
+    default: Any = Field(None, description="The stage default shown while the recipe leaves the setting unset")
     label: str
     control: Literal["select", "picker", "number", "text", "segmented", "switch", "cards"] = Field(
         description="picker: a choice drawn as a plain field (no arrow) that opens its options"
@@ -124,14 +125,18 @@ class RecipeSummary(Contract):
         "name": "ResNet-18 fine-tune",
         "revision": 9,
         "model_graph_id": "mg_retina_resnet18",
+        "model_graph_name": "Retina ResNet-18",
         "dataset_id": "ds_8f21",
+        "dataset_name": "fundus-2025",
         "updated_at": "2026-12-18T09:40:00Z",
     }
     id: str
     name: str
     revision: int
     model_graph_id: str | None = Field(None)
+    model_graph_name: str | None = Field(None, description="Display name of the bound graph (null once deleted)")
     dataset_id: str | None = Field(None)
+    dataset_name: str | None = Field(None, description="Display name of the bound dataset (null once deleted)")
     updated_at: datetime
 
 

@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.common.job_models import BaseJob, DatasetImportJob, LabelingSuggestionsJob, LabelingVersionJob
 from backend.core.engines.datasets.store import DatasetStore, default_dataset_store
+from backend.core.features.data_sources import connections
 from backend.core.features.data_sources import service as data_sources
 from backend.core.features.data_sources.store import DataSourceStore
 from backend.core.features.labeling import jobs as labeling_jobs
@@ -36,9 +37,24 @@ class _Closable(Protocol):
     async def close(self) -> None: ...
 
 
+async def _read_secret(project_id: str, name: str, reader: str) -> str:
+    """A connection's credentials, read through a secret store of this job: a shared-memory worker runs each step in a
+    new event loop, where the process's cached store (engine bound to another loop) cannot be used (ISS-0215). The
+    worker needs the same database (``RUN_STORE_URL`` or the shared ``var/``) and key (``SECRETS_KEY`` or
+    ``var/keys/secrets.key``) as the API."""
+    from backend.core.platform.database.base import default_url
+    from backend.core.tenancy.secrets.store import SecretStore
+
+    store = SecretStore(default_url(), migrate=False)
+    try:
+        return await store.resolve(project_id, name, connections.SECRET_STAGE, None, reader)
+    finally:
+        await store.close()
+
+
 # The Hub client and secret reader of imports; tests replace them (a fake Hub, a fake secret store).
 hub_http: data_sources.HttpFactory = data_sources.polite_http
-read_secret: data_sources.SecretReader = data_sources.read_secret
+read_secret: data_sources.SecretReader = _read_secret
 # Where datasets are read and written (the uploads store); tests point it at their own.
 dataset_store: Callable[[], DatasetStore] = default_dataset_store
 

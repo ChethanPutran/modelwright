@@ -97,6 +97,15 @@ def test_batch_jobs_are_deleted_once_finished_and_the_job_stays_in_the_run(
     client: TestClient, trained: dict[str, Path]
 ) -> None:
     assert client.delete(f"/api/v1/batch-inference/jobs/{BATCH_ID}", headers=OTHER_HEADERS).status_code == 404
+    # A job can be renamed (ISS-0266): the list and the summary show the name; an empty or foreign one is refused.
+    url = f"/api/v1/batch-inference/jobs/{BATCH_ID}"
+    assert client.patch(url, json={"name": "  March   rescoring "}, headers=OTHER_HEADERS).status_code == 404
+    assert client.patch(url, json={"name": "   "}).status_code == 400
+    assert client.patch(url, json={"name": ""}).status_code == 422
+    renamed = client.patch(url, json={"name": "  March   rescoring "})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "March rescoring"
+    assert [i["name"] for i in client.get("/api/v1/batch-inference/jobs").json()["items"]] == ["March rescoring"]
+    assert client.get(f"{url}/summary").json()["name"] == "March rescoring"
     assert client.delete(f"/api/v1/batch-inference/jobs/{BATCH_ID}").status_code == 204
     assert client.get("/api/v1/batch-inference/jobs").json()["items"] == []
     assert client.get(f"/api/v1/batch-inference/jobs/{BATCH_ID}/summary").status_code == 404

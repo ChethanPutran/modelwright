@@ -36,6 +36,7 @@ const stageText = (st, i, stages) => {
     return `● Now${st.elapsed_minutes != null ? ` · ${minutesText(st.elapsed_minutes)} of ${minutesText(st.soak_minutes)}` : ''}`;
   }
   if (st.status === 'done') return 'Done';
+  if (st.status === 'stopped') return st.note || 'Stopped';
   if (st.note) return st.note;
   const next = stages.findIndex((s) => s.status === 'current') + 1 === i;
   const soak = st.soak_minutes ? `${minutesText(st.soak_minutes)} soak` : 'final';

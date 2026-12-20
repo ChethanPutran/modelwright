@@ -242,11 +242,14 @@ def _applies(field: dict[str, Any], settings: dict[str, Any], defaults: dict[str
     return True
 
 
-def recipe_form(settings: dict[str, Any]) -> list[dict[str, Any]]:
+def recipe_form(settings: dict[str, Any], graph_bound: bool = False) -> list[dict[str, Any]]:
     """The training settings as the editor's sections, from the stage catalog, keeping only the fields that apply to
-    the recipe's model family (the catalog's ``showWhen``)."""
+    the recipe's model family (the catalog's ``showWhen``). Each row carries the stage default the editor shows for a
+    setting the recipe leaves unset; a recipe bound to a Model Studio graph trains the graph (ISS-0250)."""
     fields = {f["key"]: f for f in training_fields() if f["key"] not in BINDING_KEYS}
     defaults = {k: f.get("default") for k, f in fields.items()}
+    if graph_bound:
+        defaults["model_type"] = "graph"
     placed = {k for _, keys in FORM_SECTIONS for k in keys}
     sections = [*FORM_SECTIONS, ("Other", tuple(k for k in fields if k not in placed))]
     out = []
@@ -268,6 +271,7 @@ def recipe_form(settings: dict[str, Any]) -> list[dict[str, Any]]:
                     "suffix": None,
                     "width": None,
                     "decimals": None,
+                    "default": defaults.get(key),
                 }
             )
         if rows:

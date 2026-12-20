@@ -94,7 +94,9 @@ class RolloutStage(Contract):
     }
     percent: int = Field(description="candidate traffic share, 1..100")
     soak_minutes: int = Field(description="time before the next stage")
-    status: Literal["pending", "current", "done"]
+    status: Literal["pending", "current", "done", "stopped"] = Field(
+        description="stopped: the stage the rollout was in when it was rolled back or failed"
+    )
     started_at: datetime | None = Field(None)
     elapsed_minutes: int | None = Field(None, description="how long the current stage has run, by the server's clock")
     note: str | None = Field(None, description="e.g. 'v3 kept 7 days' for the final stage")

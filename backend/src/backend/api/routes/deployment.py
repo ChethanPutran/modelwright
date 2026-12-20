@@ -240,10 +240,17 @@ async def remove_model_containers(
 
     from backend.core.engines.ml.serving.deploy import DeploymentError
     from backend.core.features.deployment.deployer import get_deployer
+    from backend.dependencies.controller import get_orchestrator
 
+    not_found = HTTPException(status_code=404, detail=f"Deployment {deployment_id} not found")
     if await _deployment_project(deployment_id) != current_project(http_request):
-        raise HTTPException(status_code=404, detail=f"Deployment {deployment_id} not found")
+        raise not_found
     try:
+        if await get_orchestrator().job_record(deployment_id) is None:
+            # A container with no job record counts as the default project's; an id that is neither is unknown.
+            listed = await asyncio.to_thread(get_deployer().list_deployments)
+            if deployment_id not in {c.get("deployment_id") for c in listed}:
+                raise not_found
         return await asyncio.to_thread(get_deployer().remove, deployment_id, remove_image)
     except DeploymentError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e

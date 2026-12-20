@@ -18,11 +18,18 @@ from backend.api.schemas.batch_inference import (
     BatchInferenceSummary,
     BatchJobListItem,
     BatchPrediction,
+    RenameBatchJobRequest,
 )
 from backend.controllers.batch_inference_controller import BatchInferenceController
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
-from backend.core.features.inference.jobs import BatchJobActiveError, BatchJobNotFoundError, BatchJobs
+from backend.core.features.inference.jobs import (
+    BatchJobActiveError,
+    BatchJobNameError,
+    BatchJobNotFoundError,
+    BatchJobs,
+)
 from backend.core.pipeline.engine.control import controls, step_scope
+from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import get_batch_jobs, page_offset
@@ -135,6 +142,26 @@ async def delete_batch_job(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except BatchJobActiveError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.patch("/jobs/{job_id}", response_model=BatchJobListItem)
+async def rename_batch_job(
+    job_id: str,
+    body: RenameBatchJobRequest,
+    http_request: Request,
+    jobs: BatchJobs = Depends(get_batch_jobs),
+    orchestrator: Any = Depends(get_orchestrator),
+) -> dict[str, Any]:
+    """Name a batch job (any status); the Batch screen then shows the name instead of ``batch-<id>``."""
+    project_id = current_project(http_request)
+    try:
+        name = await jobs.rename(project_id, job_id, body.name)
+    except BatchJobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except BatchJobNameError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    annotate(http_request, resource_id=job_id, resource_label=name, summary="batch job renamed")
+    return await jobs.item(project_id, job_id, _live_jobs(orchestrator).get(job_id))
 
 
 @router.get("/jobs/{job_id}/summary", response_model=BatchInferenceSummary)

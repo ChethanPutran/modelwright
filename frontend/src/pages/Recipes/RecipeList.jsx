@@ -57,10 +57,10 @@ export default function RecipeList() {
             <TableBody>
               {(recipes.data || []).map((r) => (
                 <TableRow key={r.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(r.id)}>
-                  <TableCell sx={{ fontWeight: 600 }}>{r.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.name}>{r.name}</TableCell>
                   <TableCell align="right">{r.revision}</TableCell>
-                  <TableCell>{r.model_graph_id || '—'}</TableCell>
-                  <TableCell>{r.dataset_id || '—'}</TableCell>
+                  <TableCell title={r.model_graph_id || undefined}>{r.model_graph_name || r.model_graph_id || '—'}</TableCell>
+                  <TableCell title={r.dataset_id || undefined}>{r.dataset_name || r.dataset_id || '—'}</TableCell>
                   <TableCell>{formatTime(r.updated_at)}</TableCell>
                   <TableCell align="right">
                     <Can action="write" what="delete a recipe"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${r.name}`}

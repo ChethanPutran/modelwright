@@ -220,6 +220,32 @@ class AlertRule(Contract):
     enabled: bool
 
 
+class AlertRuleMetricOption(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "metric": "latency_p95_ms",
+        "label": "p95 latency (ms)",
+        "takes_feature": False,
+        "threshold": 200.0,
+        "for_minutes": 10,
+        "severity": "warning",
+    }
+    metric: Literal["error_rate", "latency_p95_ms", "drift_psi", "drift_mmd", "replica_restart"]
+    label: str
+    takes_feature: bool = Field(description="the rule may name one input (drift rules); otherwise it covers all")
+    threshold: float = Field(description="the threshold a new rule of this metric starts with")
+    for_minutes: int
+    severity: Literal["warning", "critical"]
+
+
+class AlertRuleOptions(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "metrics": [AlertRuleMetricOption.EXAMPLE],
+        "severities": ["warning", "critical"],
+    }
+    metrics: list[AlertRuleMetricOption]
+    severities: list[Literal["warning", "critical"]]
+
+
 class DeploymentAlert(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "alert_id": "al_91c2",

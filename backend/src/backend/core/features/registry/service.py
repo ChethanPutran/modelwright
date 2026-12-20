@@ -42,8 +42,27 @@ EMPTY_SECTIONS: dict[str, Any] = {
     "licence": "",
 }
 LINEAGE_KINDS = {"graph": "graph", "model": "model", "checkpoint": "model", "endpoint": "deployment"}
+BYTES_PER_KB = 1_000
 BYTES_PER_MB = 1_000_000
 PARAMS_PER_MILLION = 1_000_000
+PARAMS_PER_THOUSAND = 1_000
+
+
+def size_label(size_bytes: int) -> str:
+    """A file size in the unit that keeps a digit: '84.3 KB', '12.4 MB' (a small model is not '0.1 MB')."""
+    if size_bytes < BYTES_PER_MB:
+        return f"{size_bytes / BYTES_PER_KB:.1f} KB"
+    return f"{size_bytes / BYTES_PER_MB:.1f} MB"
+
+
+def params_label(parameters: int) -> str:
+    """A parameter count with k or M units: '19.6 k params', '11.2 M params' (a small model is not '0.0 M')."""
+    if parameters < PARAMS_PER_MILLION:
+        if parameters < PARAMS_PER_THOUSAND:
+            return f"{parameters} params"
+        return f"{parameters / PARAMS_PER_THOUSAND:.1f} k params"
+    return f"{parameters / PARAMS_PER_MILLION:.1f} M params"
+
 
 # Export formats, in display order. Each implemented one is done by the optimization stage (an optimization job);
 # the others are listed so the roadmap is visible and cannot be started (as PLANNED_TARGETS for deployments).
@@ -151,8 +170,10 @@ class ModelRegistry:
     async def _source_step(self, project_id: str, model_uri: str) -> dict[str, Any]:
         """The step whose model output ``model_uri`` is; refuses anything else (another project's, a dataset, ...)."""
         for step in await self.run_store.artifact_steps(model_uri, project_id):
-            outputs = {**(step.get("outputs") or {}), **(step.get("artifacts") or {})}
-            if outputs.get("model_path") == model_uri:
+            # With ARTIFACT_STORE=s3 a step has the local folder (outputs) and its object-store copy (artifacts):
+            # the model is either of them (merging the two dicts would hide the local path).
+            written = {(step.get("outputs") or {}).get("model_path"), (step.get("artifacts") or {}).get("model_path")}
+            if model_uri in written:
                 return step
         raise RegistryRequestError(f"{model_uri} is not a model written by a run of this project")
 
@@ -448,11 +469,11 @@ class ModelRegistry:
         size = []
         if facts.get("size_bytes") is not None:
             size.append(
-                f"{facts['size_bytes'] / BYTES_PER_MB:.1f} MB"
+                size_label(int(facts["size_bytes"]))
                 + (f" {facts['optimization']}" if facts.get("optimization") else "")
             )
         if facts.get("parameters"):
-            size.append(f"{facts['parameters'] / PARAMS_PER_MILLION:.1f} M params")
+            size.append(params_label(int(facts["parameters"])))
         if size:
             out.append({"key": "size", "label": "Size", "value": " · ".join(size)})
         source = summary.get("source")

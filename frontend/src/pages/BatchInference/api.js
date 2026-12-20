@@ -11,6 +11,7 @@ export const listPredictions = (jobId, params = {}) =>
   apiService.request(`/batch-inference/jobs/${enc(jobId)}/predictions`, { params: { limit: 20, ...params } });
 export const createBatchJob = (config) =>
   apiService.request('/batch-inference/add', { method: 'POST', data: { config, auto_execute: true } });
+export const renameBatchJob = (jobId, name) => apiService.request(`/batch-inference/jobs/${enc(jobId)}`, { method: 'PATCH', data: { name } });
 export const deleteBatchJob = (jobId) => apiService.request(`/batch-inference/jobs/${enc(jobId)}`, { method: 'DELETE' });
 export const controlJob = (jobId, action) => apiService.controlJob(jobId, action);
 export const downloadArtifact = (uri) => apiService.downloadArtifact(uri);

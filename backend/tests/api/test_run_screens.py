@@ -285,3 +285,14 @@ def test_a_paused_run_validates_against_the_run_detail_contract() -> None:
     from backend.api.schemas.runs import RunDetail
 
     assert RunDetail.model_validate({**RunDetail.EXAMPLE, "control": "paused"}).control == "paused"
+
+
+def test_a_graph_checkpoint_is_not_offered_for_promotion(tmp_path: Path) -> None:
+    from backend.core.pipeline.engine.run_insights import scan_checkpoints
+
+    (tmp_path / "checkpoints" / "checkpoint-10").mkdir(parents=True)
+    (tmp_path / "checkpoints" / "checkpoint-10" / "trainer_state.json").write_text("{}")
+    (tmp_path / "checkpoint.pt").write_bytes(b"x")
+    step = {"outputs": {"model_path": str(tmp_path)}, "type": "model_training"}
+    by_id = {c["id"]: c["promotable"] for c in scan_checkpoints(step)}
+    assert by_id == {"ck_10": True, "ck_graph": False}

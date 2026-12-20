@@ -5,7 +5,8 @@ have ids and the Alert Rules dialog edits them like any other. Saving an empty l
 
 Every collector tick the evaluator measures each enabled rule over its last ``for_minutes`` (at least one minute):
 
-- ``error_rate`` and ``latency_p95_ms`` over the buckets of all versions (no requests = not breached);
+- ``error_rate`` and ``latency_p95_ms`` over the buckets of all versions (no requests = not breached; a latency
+  rule also needs ``MIN_LATENCY_REQUESTS`` in the window);
 - ``drift_psi`` breaches when every PSI score of the window (of the rule's ``feature``: an input feature or "predicted
   class"; any when empty) is above the threshold (and there is one);
 - ``drift_mmd`` the same with the MMD of the recent input vectors (``drift.measure_inputs``); a rule on it is refused
@@ -34,7 +35,41 @@ DEFAULT_RULES: list[dict[str, Any]] = [
     {"metric": "drift_psi", "feature": None, "threshold": 0.2, "for_minutes": 30, "severity": "warning"},
     {"metric": "replica_restart", "feature": None, "threshold": 1.0, "for_minutes": 0, "severity": "critical"},
 ]
+RULE_METRICS: dict[str, str] = {
+    "error_rate": "Error rate",
+    "latency_p95_ms": "p95 latency (ms)",
+    "drift_psi": "Input drift (PSI)",
+    "drift_mmd": "Input drift (MMD)",
+    "replica_restart": "Replica restarts",
+}
+# Starting values of a new rule of a metric the defaults do not cover.
+EXTRA_RULE_START: dict[str, dict[str, Any]] = {
+    "drift_mmd": {"threshold": 0.1, "for_minutes": 30, "severity": "warning"},
+}
+
+
+def rule_options() -> dict[str, Any]:
+    """What the Alert Rules dialog offers for a new rule: each metric with the values a new rule starts from."""
+    start = {r["metric"]: r for r in DEFAULT_RULES} | EXTRA_RULE_START
+    return {
+        "metrics": [
+            {
+                "metric": metric,
+                "label": label,
+                "takes_feature": metric in DRIFT_MEASURES,
+                "threshold": float(start[metric]["threshold"]),
+                "for_minutes": int(start[metric]["for_minutes"]),
+                "severity": start[metric]["severity"],
+            }
+            for metric, label in RULE_METRICS.items()
+        ],
+        "severities": ["warning", "critical"],
+    }
+
+
 MIN_WINDOW_MINUTES = 1
+# A p95 of a handful of requests is one slow request: no latency alert until the window holds this many (ISS-0269).
+MIN_LATENCY_REQUESTS = 20
 DRIFT_MEASURES = {"drift_psi": "psi", "drift_mmd": "mmd"}  # rule metric -> drift_scores.measure
 
 
@@ -67,10 +102,12 @@ async def _breach(store: MonitoringStore, deployment_id: str, rule: dict[str, An
         if metric == "error_rate":
             rate = sum(b["errors"] for b in buckets) / requests
             return rate > threshold, f"Error rate {rate:.1%} above {threshold:.1%} for {minutes} minutes"
+        if requests < MIN_LATENCY_REQUESTS:
+            return False, ""
         p95 = histogram.percentile(histogram.merge(b["latency_hist"] for b in buckets), 0.95)
         return (
             p95 is not None and p95 > threshold,
-            f"p95 latency {p95 or 0:.0f} ms above {threshold:.0f} ms for {minutes} minutes",
+            f"p95 latency {p95 or 0:.0f} ms above {threshold:.0f} ms for {minutes} minutes ({requests} requests)",
         )
     if metric in DRIFT_MEASURES:
         measure = DRIFT_MEASURES[metric]

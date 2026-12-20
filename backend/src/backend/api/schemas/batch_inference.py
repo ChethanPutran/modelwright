@@ -17,6 +17,11 @@ class BatchClassCount(Contract):
     count: int
 
 
+class RenameBatchJobRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "clinic-b march rescoring"}
+    name: str = Field(min_length=1, max_length=120, description="the name the Batch screen shows for the job")
+
+
 class BatchInferenceSummary(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "job_id": "0412c3d4-5e6f-4a1b-8c9d-0e1f2a3b4c5d",

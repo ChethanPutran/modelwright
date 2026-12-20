@@ -648,6 +648,7 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
                 "is_best": False,
                 "is_last": False,
                 "uri": str(path),
+                "promotable": True,
                 "created_at": _created(path),
                 "includes": _parts(path),
             }
@@ -667,6 +668,7 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
                 "is_best": False,
                 "is_last": False,
                 "uri": str(graph_file),
+                "promotable": False,  # training state of a Model Studio graph, not a servable model (promote refuses)
                 "created_at": _created(graph_file),
                 "includes": _parts(graph_file),
             }
@@ -718,6 +720,7 @@ def checkpoint_list(
             "is_best": False,
             "is_last": False,
             "uri": None,
+            "promotable": False,
             "created_at": p.get("created_at") or p.get("pruned_at"),
         }
         for p in ledger
