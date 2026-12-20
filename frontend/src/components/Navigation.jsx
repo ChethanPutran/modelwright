@@ -8,6 +8,8 @@ import {
 } from '@mui/material';
 import {
   ArrowBack as AllProjectsIcon,
+  DarkModeOutlined as DarkModeIcon,
+  LightModeOutlined as LightModeIcon,
   Menu as MenuIcon,
   MenuOpen as HideSidebarIcon,
   ViewSidebarOutlined as ShowSidebarIcon,
@@ -210,6 +212,13 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           <Box sx={{ flexGrow: 1 }} />
           {/* Wrapping, each action is an item of the toolbar row itself, so only the ones that do not fit move down. */}
           <Box ref={setToolbarSlot} sx={{ display: wrap ? 'contents' : 'flex', alignItems: 'center', gap: '10px' }} />
+          {onToggleTheme && (
+            <Tooltip title={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'}>
+              <IconButton size="small" aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'} onClick={onToggleTheme} sx={{ color: 'text.secondary' }}>
+                {isDarkMode ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
           {chosen && <NotificationsButton />}
           {chosen && <CommandPalette isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} />}
         </Toolbar>
