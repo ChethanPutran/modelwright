@@ -93,7 +93,8 @@ class SampleProjects:
     def _graph(self, s: Sample, dataset: dict[str, Any], project_id: str, author: dict[str, str]) -> str | None:
         if s.graph_template is None:
             return None
-        sized = size_template(s.graph_template, dataset, s.task_id, None, f"{s.id}-model")
+        target = (s.settings.get("training") or {}).get("target_column")
+        sized = size_template(s.graph_template, dataset, s.task_id, None, f"{s.id}-model", target=target)
         saved = self.graphs.create(ModelPackage.model_validate(sized["package"]), project_id, author)
         return str(saved["id"])
 
