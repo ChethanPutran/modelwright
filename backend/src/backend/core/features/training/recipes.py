@@ -29,7 +29,10 @@ logger = logging.getLogger(__name__)
 
 RECIPE_ID_PATTERN = re.compile(r"^rc_[0-9a-f]{12}$")
 # Settings a recipe binds through its own fields, not through ``settings``.
-BINDING_KEYS = {"model_graph", "graph_revision", "graph_artifact", "model_name", "dataset_path"}
+# ("recipe" and "recipe_revision" are the stage's reference to a recipe, never a setting stored in one.)
+BINDING_KEYS = {
+    "model_graph", "graph_revision", "graph_artifact", "model_name", "dataset_path", "recipe", "recipe_revision",
+}
 MAX_REVISIONS_KEPT = 100
 
 
@@ -94,6 +97,19 @@ def content_hash(settings: dict[str, Any], bindings: dict[str, Any]) -> str:
 BINDING_FIELDS = ("model_graph_id", "graph_revision", "model_name", "dataset_id", "dataset_version")
 
 
+def _revision_entry(
+    revision: int, digest: str, saved_at: str, settings: dict[str, Any], bindings: dict[str, Any]
+) -> dict[str, Any]:
+    """A revision as stored: its hash and, so a pipeline can pin it later (D22 §4.2), its full content."""
+    return {
+        "revision": revision,
+        "sha256": digest,
+        "saved_at": saved_at,
+        "settings": settings,
+        "bindings": {k: bindings.get(k) for k in BINDING_FIELDS},
+    }
+
+
 class RecipeStore:
     """Recipes of all projects under ``root``; every read takes the caller's project."""
 
@@ -125,6 +141,34 @@ class RecipeStore:
             raise RecipeNotFoundError(recipe_id)
         return record
 
+    def get_revision(self, recipe_id: str, project_id: str, revision: int | str | None) -> dict[str, Any]:
+        """The recipe as it was at ``revision`` ("latest" or empty = the current one): the record with that revision's
+        number, hash, settings and bindings. A revision saved before full content was kept cannot be used."""
+        record = self.get(recipe_id, project_id)
+        wanted = str(revision).strip() if revision is not None else ""
+        if wanted in ("", "latest") or wanted == str(record.get("revision")):
+            return record
+        try:
+            number = int(wanted)
+        except ValueError as exc:
+            raise RecipeError(f"The recipe revision must be 'latest' or a number, not {wanted!r}") from exc
+        entry = next((e for e in record.get("revisions", []) if e.get("revision") == number), None)
+        if entry is None:
+            raise RecipeError(f"Recipe {recipe_id} has no revision {number} (it is at {record.get('revision')})")
+        if "settings" not in entry:
+            raise RecipeError(
+                f"Revision {number} of recipe {recipe_id} was saved before revisions were kept in full; "
+                f"use 'latest' or save the recipe again"
+            )
+        bindings = entry.get("bindings") or {}
+        return {
+            **record,
+            "revision": number,
+            "sha256": entry["sha256"],
+            "settings": entry["settings"],
+            **{k: bindings.get(k) for k in BINDING_FIELDS},
+        }
+
     def list(self, project_id: str) -> list[dict[str, Any]]:
         """The project's recipes, most recently saved first."""
         out = []
@@ -149,7 +193,7 @@ class RecipeStore:
             "sha256": digest,
             "settings": settings,
             **{k: bindings.get(k) for k in BINDING_FIELDS},
-            "revisions": [{"revision": 1, "sha256": digest, "saved_at": now}],
+            "revisions": [_revision_entry(1, digest, now, settings, bindings)],
             "runs": [],
             "created_at": now,
             "updated_at": now,
@@ -173,7 +217,7 @@ class RecipeStore:
                 record.update({k: bindings.get(k) for k in BINDING_FIELDS})
                 revisions = [
                     *record.get("revisions", []),
-                    {"revision": record["revision"], "sha256": digest, "saved_at": now},
+                    _revision_entry(record["revision"], digest, now, settings, bindings),
                 ]
                 record["revisions"] = revisions[-MAX_REVISIONS_KEPT:]
             record["updated_at"] = now

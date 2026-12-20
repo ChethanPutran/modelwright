@@ -2,7 +2,7 @@
 
 Purpose: define what is versioned (pipeline structure, per-step configuration, artifacts), how a recipe configures a whole pipeline, how artifacts declare what they depend on so a change can be classified as breaking, compatible or irrelevant, and how the recipe, data pipeline, run, model, evaluation, deployment and monitoring screens hang off the Pipeline Canvas.
 
-Status: draft, decisions taken 2026-12-20 (§4.2 binding default, §6.3 tokenization as a featurizer, §7.1 data pipeline as a canvas stage). Phase 1 (§5, the run record) is built (2026-12-20, ISS-0359); the other phases are not. It extends [D16](d16-storage-and-experiments.md) (storage, lineage) and [D21](d21-screen-api-contracts.md) (screen contracts), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
+Status: draft, decisions taken 2026-12-20 (§4.2 binding default, §6.3 tokenization as a featurizer, §7.1 data pipeline as a canvas stage). Phase 1 (§5, the run record) and the training-step part of phase 2 (§4.2, §4.3: a canvas training step takes a recipe, pinned or latest) are built (2026-12-20, ISS-0359); the rest of phase 2 (per-node recipes, the §4.4 check) and the other phases are not. It extends [D16](d16-storage-and-experiments.md) (storage, lineage) and [D21](d21-screen-api-contracts.md) (screen contracts), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
 
 ---
 
@@ -83,6 +83,8 @@ For each step the job builder computes its configuration as, lowest to highest:
 2. the recipe's settings for that node (revision resolved now);
 3. values set explicitly on the canvas node;
 4. a sweep trial's parameters (when the run is a trial).
+
+**As built (phase 2, training step):** the canvas step names a recipe with `recipe` and `recipe_revision` (`latest` or a number) in its own settings, and `RecipeController.resolve_stage` applies it in `PipelineController` before the run is built, so every launcher shares it. For the keys a recipe holds, the recipe replaces the step's values (a canvas value does not shadow it; a per-key override on the step is open, §10). Revisions are stored in full so one can be pinned. The resolved revision is written back into the stored document, so a re-run repeats it, and the run records `recipe_binding` with `requested` and the revision used. Only the training stage takes a recipe so far; per-node recipes for the other stages (§4.1) are not built.
 
 Inputs wired from upstream steps (`dataset_path`, `tokenizer_path`, a model) are not settings: they win over any recipe binding of the same name, as the resolver does today. Resolution happens in one function used by the canvas run, recipe Run, sweeps and the API, so they cannot drift. A deleted recipe, a revision that no longer exists, or settings that no longer validate fail that step with a readable message naming the node and field (like `ArtifactResolutionError`).
 
@@ -238,4 +240,4 @@ Contracts are written first in `api/planned/` (D21), then implemented.
 - **Back-fill.** Existing runs and artifacts have no hashes or contracts. They are shown as "recorded before versioning" and join the graph by lineage only.
 - **Recipe schema.** Today's recipe holds training settings only; the per-node shape needs a migration of stored recipes (their settings become the `train` node's, their binding unchanged) and the form from the stage catalog must render each node's stage fields.
 - **Cost of checking.** Impact checks run on a new artifact version, not continuously, and read stored contracts only (no data scan).
-- **Open for decision:** whether a canvas node edit that shadows a recipe value should warn; whether `run_if` is a restricted expression or a fixed set of comparisons (recommended: fixed comparisons first).
+- **Open for decision:** a per-key override on the canvas step that beats the recipe (today the recipe wins; the canvas should show recipe-owned fields as locked); whether `run_if` is a restricted expression or a fixed set of comparisons (recommended: fixed comparisons first).

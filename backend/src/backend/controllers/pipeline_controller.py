@@ -1,5 +1,6 @@
 """Pipelines: validate, execute, inspect and instantiate templates through the orchestrator."""
 
+import asyncio
 import logging
 from typing import Any
 from uuid import UUID
@@ -105,11 +106,16 @@ class PipelineController(BaseController):
         if not pipeline_json:
             return await self.execute_pipeline(user_id=user_id or "system", priority=priority)
 
+        pipeline_json, recipe_binding = await self._with_recipes(pipeline_json, project_id)
         pipeline = self._pipeline_from_definition(pipeline_json)
         result = await self.orchestrator._execute_pipeline(
             pipeline, user_id=user_id, priority=priority, project_id=project_id, pipeline_id=pipeline_id,
             definition=pipeline_json, rerun_of=rerun_of, deterministic=deterministic,
-            origin={**(pipeline_json.get("origin") or {}), **(origin or {})},
+            origin={
+                **(pipeline_json.get("origin") or {}),
+                **({"recipe": recipe_binding} if recipe_binding else {}),
+                **{k: v for k, v in (origin or {}).items() if v is not None},
+            },
         )
         return {
             "execution_id": str(result.get("execution_id")),
@@ -121,6 +127,33 @@ class PipelineController(BaseController):
             "execution_plan": result.get("execution_plan"),
             "generated_code_path": result.get("generated_code_path"),
         }
+
+    async def _with_recipes(
+        self, pipeline_json: dict[str, Any], project_id: str
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """The document with every training step that names a recipe resolved against it (D22 §4.3), and the recipe
+        binding to record on the run. A resolved step is rebuilt from its resolved config, so a job the Builder made
+        for it beforehand is dropped. Every launcher (canvas, saved pipeline, automation, recipe, sweep) passes here."""
+        nodes = pipeline_json.get("nodes") or []
+        if not any(isinstance(n, dict) and (n.get("config") or {}).get("recipe") for n in nodes):
+            return pipeline_json, None
+        from backend.controllers.recipe_controller import get_recipe_controller
+
+        recipes = get_recipe_controller()
+        targets = {str(e.get("target")) for e in pipeline_json.get("edges") or [] if isinstance(e, dict)}
+        binding: dict[str, Any] | None = None
+        resolved_nodes = []
+        for node in nodes:
+            config = node.get("config") if isinstance(node, dict) else None
+            if not isinstance(config, dict) or not config.get("recipe") or node.get("type") != "training":
+                resolved_nodes.append(node)
+                continue
+            resolved, used = await asyncio.to_thread(
+                recipes.resolve_stage, config, project_id, str(node.get("id")) in targets
+            )
+            binding = binding or used  # a run records one recipe binding: the first training step's
+            resolved_nodes.append({k: v for k, v in {**node, "config": resolved}.items() if k not in ("job_id", "jobId")})
+        return {**pipeline_json, "nodes": resolved_nodes}, binding
 
     def _pipeline_from_definition(self, pipeline_json: dict[str, Any]) -> Pipeline:
         return Pipeline.from_dict({
