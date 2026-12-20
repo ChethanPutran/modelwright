@@ -26,8 +26,8 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
     from backend.core.features.stages.finetuning import FinetuningHandler
     from backend.core.features.stages.model_graph import ModelGraphHandler
     from backend.core.features.stages.optimization import OptimizationHandler
-    from backend.core.features.stages.release import ReleaseHandler
     from backend.core.features.stages.preprocessing import PreprocessingHandler
+    from backend.core.features.stages.release import ReleaseHandler
     from backend.core.features.stages.tokenization import TokenizationHandler
     from backend.core.features.stages.training import TrainingHandler
 

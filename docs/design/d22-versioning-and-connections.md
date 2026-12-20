@@ -223,6 +223,12 @@ Contracts are written first in `api/planned/` (D21), then implemented.
 - `GET /pipelines/runs/compare?a=&b=`: node-by-node configuration diff.
 - `GET /pipelines/lineage`: gains versions and statuses; `GET /artifacts/{uri}/impact?candidate=`: the §6.4 classification of a candidate new version against the dependants.
 
+### Build status (2026-12-20, ISS-0359)
+
+Built: the run record (§5); a canvas training step takes a recipe, chosen from a picker (§4.3); the recipe check (`GET /recipes/{id}/check?pipeline_id=`, `recipe_check.py`, §4.4); sweeps keep the revision they started on and record it as pinned (§4.5); hashes, contracts and statuses on lineage edges, the impact view, `GET /pipelines/lineage/status`, the run diff, and the Lineage and Compare screens showing them (§6); evaluation, inference and deployment refuse an `invalid` model (local mode); the text featurizer fits a tokenizer on the train split (§6.3); `stop_when` for language models (§4.6); `run_if` gates (`gates.py`, §4.7); the Release step; the `target_not_met` automation trigger with a run budget; the data pipeline as a canvas stage (§7.1).
+
+Not built: per-node recipes for stages other than training and locked recipe-owned fields on the canvas (§4.1); "update recipe to revision N" (§4.4); sweeps over a saved pipeline with an overlay (§4.5, trials still run a one-step pipeline made from the recipe); `stop_when` for graph models; the refusal check on shared-memory workers; normalisation stored as a fitted featurizer for tabular data (graph training already standardises on the train split and keeps it in `spec.json`); a pipeline page (§7.2); dataset and model badges on their own screens; pinning a data pipeline revision on the canvas stage; a monitoring trigger on drift or an `invalid` dependency (the `metric` trigger stays disabled, ISS-0180).
+
 ## 9. Phases
 
 1. **Complete the run record** (§5): pipeline revision, recipe binding, per-step config hashes and fingerprints. Small, and everything else reads it. Straightforward.

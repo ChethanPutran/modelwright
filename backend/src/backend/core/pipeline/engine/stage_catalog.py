@@ -18,7 +18,7 @@ some earlier stage of the pipeline must produce before the builder lets this sta
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import BaseModel
 
@@ -515,7 +515,12 @@ def _training() -> dict[str, Any]:
             _field(
                 "recipe",
                 "Recipe",
-                "text",
+                "select",
+                optionsUrl="/recipes",
+                optionsValue="id",
+                optionsLabel="name",
+                allowEmpty=True,
+                emptyLabel="None: the settings on this step",
                 placeholder="rc_… (empty = the settings on this step)",
                 helperText="Its settings, model and dataset are applied when the run starts and replace the values here",
             ),
@@ -775,7 +780,7 @@ def _release() -> dict[str, Any]:
         ],
         "advancedFields": [
             _field("task", "Task of a new model", "select", default=_default(C, "task"),
-                   options=[_opt(k, k.replace("_", " ").capitalize()) for k in C.model_fields["task"].annotation.__args__]),
+                   options=[_opt(k, k.replace("_", " ").capitalize()) for k in get_args(C.model_fields["task"].annotation)]),
             _field("description", "Version note", "text", default=""),
         ],
     }

@@ -39,13 +39,16 @@ None.
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_resource_blocking.py`
 - `backend/tests/pipeline_engine/test_resource_estimate.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`
 - `backend/tests/pipeline_engine/test_run_controls.py`
 - `backend/tests/pipeline_engine/test_run_fingerprints.py`
+- `backend/tests/pipeline_engine/test_run_if_gates.py`
 - `backend/tests/pipeline_engine/test_run_insights_step_types.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
+- `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`

@@ -227,3 +227,51 @@ async def test_a_step_refuses_a_model_whose_dataset_changed_in_a_breaking_way(tm
     await orchestrator._check_model_input(job("evaluation", allow_invalid_inputs=True))  # explicit override
     _csv(data, "a,b,c,more\n1,x,1,1\n2,y,2,2\n3,z,3,3\n")  # a column added: still allowed
     await orchestrator._check_model_input(job("batch_inference"))
+
+
+@pytest.mark.asyncio
+async def test_the_artifact_status_names_each_changed_input_and_why(tmp_path: Path) -> None:
+    from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+
+    data = _csv(tmp_path / "train.csv", "a,b\n1,x\n2,y\n")
+    model = str(tmp_path / "m1")
+    store = RunStore(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+    await store.start()
+    await store.save(
+        {
+            "execution_id": "r1",
+            "pipeline_name": "p",
+            "status": "completed",
+            "started_at": "2026-12-18T10:00:00+00:00",
+            "project_id": "default",
+            "steps": [
+                {
+                    "node_id": "train",
+                    "name": "Train",
+                    "type": "model_training",
+                    "status": "completed",
+                    "resolved_inputs": {"dataset_config.dataset_path": str(data)},
+                    "input_hashes": {
+                        "dataset_config.dataset_path": {
+                            "kind": "data",
+                            "path": str(data),
+                            "sha256": content_sha256(data),
+                            "contract": contracts.contract_of(data, "data"),
+                        }
+                    },
+                    "outputs": {"model_path": model},
+                }
+            ],
+        }
+    )
+    orchestrator = PipelineOrchestrator.__new__(PipelineOrchestrator)
+    orchestrator.run_store = store
+    orchestrator.active_executions = {}
+    assert (await orchestrator.artifact_status(model, "default"))["status"] == "current"
+    assert (await orchestrator.artifact_status(str(tmp_path / "unknown"), "default"))["changes"] == []
+    _csv(data, "a\n1\n2\n3\n")
+    found = await orchestrator.artifact_status(model, "default")
+    assert found["status"] == "invalid"
+    assert found["changes"] == [
+        {"input": str(data), "status": "invalid", "result": "breaking", "reasons": ["Column 'b' was removed"]}
+    ]

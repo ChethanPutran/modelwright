@@ -47,6 +47,7 @@ None.
 
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
+- `backend/tests/pipeline_engine/test_retrain_trigger.py`
 - `backend/tests/seed/test_demo_seed.py`
 
 <!-- module-facts:end -->

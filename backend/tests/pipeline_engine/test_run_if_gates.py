@@ -88,6 +88,6 @@ async def test_a_true_gate_lets_the_step_run() -> None:
 
 @pytest.mark.asyncio
 async def test_a_gate_that_cannot_be_read_fails_the_step() -> None:
-    summary, pipeline, ran = await _run("target_met", target_met=True)
+    summary, pipeline, _ran = await _run("target_met", target_met=True)
     assert summary["status"] == "failed" and pipeline.nodes["eval"].status == NodeStatus.FAILED
     assert "Cannot read run_if" in pipeline.nodes["eval"].error

@@ -27,6 +27,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `model_graph.py`: Pin a saved Model Studio graph revision as the step's `model_graph` artifact (core/engines/model_studio/pin.py).
 - `optimization.py`: Quantize, prune or halve a model; reports size/latency/perplexity before and after.
 - `preprocessing.py`: Clean, filter, dedupe, chunk and split collected documents into a dataset.
+- `release.py`: Publish a model as a registered version (core/features/registry), linked to the run and step that made it.
 - `tokenization.py`: Train a tokenizer on the dataset; saved so AutoTokenizer can load it.
 - `training.py`: Train a language model (from scratch or continued from a pretrained one).
 
@@ -36,7 +37,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -64,5 +65,6 @@ No other backend package.
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
+- `backend/tests/pipeline_engine/test_release_stage.py`
 
 <!-- module-facts:end -->

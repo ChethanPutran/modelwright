@@ -259,16 +259,29 @@ class PipelineOrchestrator:
                 + ". Retrain it, or set allow_invalid_inputs to run anyway."
             )
 
-    async def invalid_reasons(self, model: str, project_id: str | None = None) -> list[str]:
-        """Why a stored model is ``invalid`` (what changed under it), or an empty list when it is fine or unknown."""
-        graph = await self.lineage(model, project_id, "up", 20)
+    async def artifact_status(self, uri: str, project_id: str | None = None) -> dict[str, Any]:
+        """Whether an artifact still matches the inputs it was made from (D22 §6.5): its ``status`` (``current``,
+        ``stale``, ``invalid`` or ``unknown``), and the ``changes`` under it: each input that changed, with the
+        contract comparison's reasons when it was read. Only paths a run of the project recorded are hashed."""
+        graph = await self.lineage(uri, project_id, "up", 20)
         if not graph["edges"]:
-            return []
+            return {"uri": uri, "status": lineage_status.CURRENT, "changes": []}
         now = await asyncio.to_thread(lineage_status.current_hashes, {e["src"] for e in graph["edges"]})
         graded = await asyncio.to_thread(lineage_status.with_status, graph, now, lineage_status.contract_now)
-        if next((n["status"] for n in graded["nodes"] if n["uri"] == model), None) != lineage_status.INVALID:
+        status = next((n["status"] for n in graded["nodes"] if n["uri"] == uri), lineage_status.CURRENT)
+        changes = [
+            {"input": e["src"], "status": e["status"], "result": (e.get("change") or {}).get("result"),
+             "reasons": (e.get("change") or {}).get("reasons", [])}
+            for e in graded["edges"] if e["status"] in (lineage_status.STALE, lineage_status.INVALID)
+        ]
+        return {"uri": uri, "status": status, "changes": changes}
+
+    async def invalid_reasons(self, model: str, project_id: str | None = None) -> list[str]:
+        """Why a stored model is ``invalid`` (what changed under it), or an empty list when it is fine or unknown."""
+        found = await self.artifact_status(model, project_id)
+        if found["status"] != lineage_status.INVALID:
             return []
-        return [r for e in graded["edges"] if e["status"] == lineage_status.INVALID for r in e["change"]["reasons"]]
+        return [r for c in found["changes"] if c["status"] == lineage_status.INVALID for r in c["reasons"]]
 
     # ------------------------------------------------------------------
     # Validation

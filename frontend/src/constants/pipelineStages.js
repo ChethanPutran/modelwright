@@ -100,10 +100,12 @@ const withOptionsUrl = (field) => {
     fetch_endpoint: async () => {
       const data = await apiService.request(field.optionsUrl);
       const items = Array.isArray(data) ? data : [];
-      return items.map((item) => ({
+      const options = items.map((item) => ({
         value: item[valueKey],
         label: item[labelKey] ?? String(item[valueKey]),
       }));
+      // A field that may stay empty (`allowEmpty`) lists "None" first.
+      return field.allowEmpty ? [{ value: "", label: field.emptyLabel || "None" }, ...options] : options;
     },
   };
 };
