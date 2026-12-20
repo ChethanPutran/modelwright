@@ -63,6 +63,8 @@ class Engine:
             return await self._run_ended(automation["project_id"], trigger["config"], since, now)
         if trigger["type"] == "target_not_met":
             return await self._target_missed(automation, trigger["config"], since, now)
+        if trigger["type"] == "drift":
+            return await self._drifting(automation, trigger["config"], since)
         if trigger["type"] == "dataset_change":
             return await self._new_version(automation, trigger["config"])
         return None
@@ -98,6 +100,18 @@ class Engine:
                 number = run.get("run_number")
                 return Firing(f"Run #{number} missed its target" if number else "A run missed its target")
         return None
+
+    async def _drifting(self, automation: dict[str, Any], config: dict[str, Any], since: datetime) -> Firing | None:
+        """A drift measurement of the deployment since the last check at or above the level."""
+        wanted = {"critical"} if config.get("level", "critical") == "critical" else {"warning", "critical"}
+        try:
+            rows = await self.platform.drift(automation["project_id"], config["deployment_id"], since)
+        except LookupError:
+            return None  # the deployment is gone, or is not this project's
+        worst = max((r for r in rows if r["status"] in wanted), key=lambda r: r["score"], default=None)
+        if worst is None:
+            return None
+        return Firing(f"Drift {worst['status']} on {worst['input']} (score {worst['score']:.2f})")
 
     async def _new_version(self, automation: dict[str, Any], config: dict[str, Any]) -> Firing | None:
         datasets = await self.platform.datasets(automation["project_id"])

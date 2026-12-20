@@ -212,9 +212,13 @@ class DataPipelineService:
 
     # --- builds ------------------------------------------------------------------------------------------------------
 
-    async def build_config(self, project_id: str, pipeline_id: str) -> DataPipelineBuildConfig:
-        """The build job's config for the saved revision; DocumentError when it cannot be built."""
-        saved = await self.definitions.get_definition(project_id, pipeline_id, kind=DATA)
+    async def build_config(self, project_id: str, pipeline_id: str, revision: int = 0) -> DataPipelineBuildConfig:
+        """The build job's config for the saved revision (``revision`` 0 = the latest); DocumentError when it cannot
+        be built, DefinitionNotFoundError when there is no such pipeline or revision."""
+        if revision:
+            saved = await self.definitions.get_revision(project_id, pipeline_id, revision, kind=DATA)
+        else:
+            saved = await self.definitions.get_definition(project_id, pipeline_id, kind=DATA)
         graph.check_runnable(saved["document"])
         return DataPipelineBuildConfig(
             pipeline_id=pipeline_id,

@@ -327,3 +327,29 @@ def test_objective_metric_outputs_must_be_scalars(tmp_path: Path) -> None:
                 num_epochs=1,
             )
         )
+
+
+def test_a_graph_run_stops_when_its_validation_target_is_met(tmp_path: Path) -> None:
+    """D22 §4.6: ``target_metric`` stops training at the first epoch whose validation metric reaches the target."""
+
+    def run(out: str, **target: Any) -> dict[str, Any]:
+        package = _package("mlp_regressor")
+        _node(package, "head")["params"]["out_features"] = 2
+        return train_graph(
+            GraphTrainingParams(
+                package=package,
+                dataset_path=str(_classification_csv(tmp_path / f"{out}.csv")),
+                output_dir=str(tmp_path / out),
+                target_column="label",
+                learning_rate=3e-3,
+                num_epochs=10,
+                early_stopping_patience=0,
+                **target,
+            )
+        )
+
+    hit = run("hit", target_metric="val_accuracy", target_op=">=", target_value=0.0)
+    assert hit["target_met"] is True and hit["stop_reason"] == "target_met" and hit["epochs"] == 1
+    miss = run("miss", target_metric="val_accuracy", target_op=">=", target_value=1.01)
+    assert miss["target_met"] is False and miss["stop_reason"] == "budget_exhausted" and miss["epochs"] == 10
+    assert run("none")["stop_reason"] == "completed"

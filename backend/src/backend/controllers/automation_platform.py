@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime
 from typing import Any
 
 from backend.common.enums import JobPriority
@@ -66,6 +67,20 @@ class AutomationPlatform:
     async def run(self, execution_id: str) -> dict[str, Any] | None:
         found = await self.orchestrator.execution_snapshot(execution_id)
         return _view(found) if found is not None else None
+
+    async def drift(self, project_id: str, deployment_id: str, since: datetime) -> list[dict[str, Any]]:
+        from backend.core.features.monitoring.store import get_monitoring_store
+        from backend.core.features.registry.store import get_registry_store
+        from backend.core.features.rollouts import get_rollout_store
+        from backend.dependencies import ship
+
+        run_store = self.orchestrator.run_store
+        if run_store is None:
+            raise RuntimeError("the run store did not start")
+        monitoring = get_monitoring_store()
+        deployments = ship.get_deployments(run_store, get_registry_store(), monitoring, get_rollout_store())
+        step = await deployments.step(project_id, deployment_id)
+        return await monitoring.drift(str(step["job_id"]), since)
 
     async def pipelines(self, project_id: str) -> dict[str, str]:
         return {d["id"]: d["name"] for d in await get_workspace_store().list_definitions(project_id)}

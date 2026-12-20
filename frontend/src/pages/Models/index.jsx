@@ -22,6 +22,7 @@ import {
 import VersionTable from './VersionTable';
 import DiscussionButton from '../../components/collaboration/DiscussionButton';
 import LineageChain from './LineageChain';
+import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 import Can from '../../components/ui/Can.jsx';
 
 const STAGE_ACTIONS = [
@@ -162,6 +163,7 @@ function ModelDetail({ name, onDeleted }) {
         </Button>
         <Can action="deploy" what="deploy a model"><Button variant="contained" sx={{ px: '14px' }} disabled={!uri} onClick={deploy}>Deploy…</Button></Can>
       </ToolbarActions>
+      {uri && <ArtifactStatus uri={uri} quiet />}
       {/* Promote…: the stage of the newest version, then the version's other pages (export, card, report). */}
       <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
         {STAGE_ACTIONS.map((a) => (

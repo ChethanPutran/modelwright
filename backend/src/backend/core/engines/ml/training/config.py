@@ -170,7 +170,7 @@ class TrainingConfig(BaseModel):
     warmup_ratio: float = Field(default=0.05, ge=0, le=0.5, description="Share of steps spent warming the learning rate up (LM)")
     grad_clip: float = Field(default=1.0, ge=0, le=100, description="Gradient norm clip (0 = off)")
     early_stopping_patience: int = Field(default=3, ge=0, le=100, description="Validations without improvement before stopping: epochs for graphs, evaluations for LMs (0 = off)")
-    target_metric: Literal["", "eval_loss", "eval_perplexity"] = Field(default="", description="Stop as soon as this evaluation metric reaches the target (LM; empty = no target). The step's budget (max steps or epochs) still applies")
+    target_metric: Literal["", "eval_loss", "eval_perplexity", "val_loss", "val_accuracy"] = Field(default="", description="Stop as soon as this evaluation metric reaches the target (eval_* for language models, val_* for graph models; empty = no target). The step's budget (max steps or epochs) still applies")
     target_op: Literal["<=", ">="] = Field(default="<=", description="Compare the metric with the target value: at most or at least")
     target_value: float = Field(default=0.0, description="Target value of the metric")
     mixed_precision: Literal["no", "fp16", "bf16"] = Field(default="no", description="LM mixed precision; fp16 needs a GPU, bf16 works on CPU too")

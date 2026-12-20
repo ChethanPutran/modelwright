@@ -69,3 +69,51 @@ async def test_the_trigger_fires_only_for_a_missed_target_within_budget(
     assert (firing is not None) is fires
     if fires:
         assert "missed its target" in firing.summary
+
+
+class _DriftPlatform:
+    def __init__(self, rows: list[dict[str, Any]] | None, missing: bool = False) -> None:
+        self.rows, self.missing, self.asked = rows or [], missing, []
+
+    async def drift(self, project_id: str, deployment_id: str, since: datetime) -> list[dict[str, Any]]:
+        self.asked.append((project_id, deployment_id))
+        if self.missing:
+            raise LookupError(deployment_id)
+        return self.rows
+
+
+def _drift_automation(level: str = "critical") -> dict[str, Any]:
+    return {
+        "id": "a2",
+        "project_id": "p",
+        "created_at": NOW - timedelta(hours=1),
+        "last_checked_at": None,
+        "trigger": {"type": "drift", "config": {"deployment_id": "dep1", "level": level}},
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("level", "statuses", "fires"),
+    [
+        ("critical", ["good", "warning"], False),
+        ("critical", ["good", "critical"], True),
+        ("warning", ["warning"], True),
+        ("warning", ["good"], False),
+    ],
+)
+async def test_the_drift_trigger_fires_at_the_chosen_level(level: str, statuses: list[str], fires: bool) -> None:
+    rows = [
+        {"input": "f1", "measure": "psi", "score": 0.1 * (i + 1), "status": s, "at": NOW}
+        for i, s in enumerate(statuses)
+    ]
+    platform = _DriftPlatform(rows)
+    firing = await Engine(_Store(), platform).check(_drift_automation(level), NOW)  # type: ignore[arg-type]
+    assert (firing is not None) is fires and platform.asked == [("p", "dep1")]
+    if fires:
+        assert "Drift" in firing.summary and "f1" in firing.summary
+
+
+@pytest.mark.asyncio
+async def test_drift_of_a_deployment_that_is_gone_does_not_fire() -> None:
+    assert await Engine(_Store(), _DriftPlatform(None, missing=True)).check(_drift_automation(), NOW) is None  # type: ignore[arg-type]

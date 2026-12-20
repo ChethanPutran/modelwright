@@ -18,6 +18,7 @@ import { builderTarget } from './builderTarget';
 import DatasetStatistics from './DatasetStatistics';
 import ProfilePanels from './ProfilePanels';
 import VersionsTab from './Explorer/VersionsTab';
+import DependantsNote from '../Runs/Lineage/DependantsNote';
 import Can from '../../components/ui/Can.jsx';
 
 const ACCEPT = '.csv,.parquet,.jsonl,.json,.txt,.zip';
@@ -134,7 +135,7 @@ export default function Datasets() {
         {picker}
         <ProjectEmptyScreen area="datasets" title="Datasets" onAction={{ dataset_upload: () => input.current?.click() }}>
           {progress !== null && <LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={Math.round((progress || 0) * 100)} />}
-          {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
+      {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
         </ProjectEmptyScreen>
       </>
     );
@@ -205,6 +206,7 @@ export default function Datasets() {
       {(list.loading || progress !== null) && (
         <LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={Math.round((progress || 0) * 100)} />
       )}
+      {dataset?.path && <DependantsNote uri={dataset.path} />}
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
       {list.error && <Alert severity="error">{`Could not list datasets: ${list.error}`}</Alert>}
       {dataset && view === 'statistics' && (

@@ -48,7 +48,7 @@ Rules:
 - [x] A rotation-policy field on the secret add and edit forms (ISS-0320).
 - [x] Add automation triggers and path-based readers to the dataset delete check (ISS-0321).
 
-- [ ] Versioning and connections (D22, ISS-0359): phases 1 to 7 built 2026-12-20 (see D22 "Build status"). Left: per-node recipes for stages other than training and locked recipe-owned fields; "update recipe to revision N"; sweeps over a saved pipeline with an overlay; `stop_when` for graph models; the invalid-model refusal on shared-memory workers; tabular normalisation as a fitted featurizer; the pipeline page; status badges on dataset, model and deployment screens; a drift trigger for retraining; pin a data pipeline revision on the canvas stage.
+- [ ] Versioning and connections (D22, ISS-0359): phases 1 to 7 built 2026-12-20 (see D22 "Build status"). Left: per-node recipes for stages other than training and locked recipe-owned fields; "update recipe to revision N"; sweeps over a saved pipeline with an overlay; tabular normalisation as a fitted featurizer; the pipeline page; a status badge on the Deployments screen; removing an arrow from the canvas.
 - [ ] Apache Spark as a data-pipeline framework (`frameworks.FRAMEWORKS`, listed as coming soon): add PySpark, a `run_spark` per table step over a DataFrame and a test with a local session (ISS-0358).
 
 ## CI/CD

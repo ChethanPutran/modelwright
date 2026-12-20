@@ -32,6 +32,8 @@ export async function downloadLogs(id, nodeId) {
 
 /** Whether an artifact still matches what it was made from: { status, changes: [{ input, status, result, reasons }] }. */
 export const getArtifactStatus = (uri) => apiService.request('/pipelines/lineage/status', { params: { uri } });
+/** What was made from an artifact, each with a status: { nodes: [{ uri, kind, label, status }], edges: [...] }. */
+export const getImpact = (uri) => apiService.request('/pipelines/lineage/impact', { params: { uri } });
 /** Two runs step by step: which settings changed first (GET /pipelines/executions/{id}/diff?other=). */
 export const getRunDiff = (id, other) => apiService.request(`${run(id)}/diff`, { params: { other } });
 

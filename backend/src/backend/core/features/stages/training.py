@@ -174,6 +174,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             target_column=c.target_column, optimizer=c.optimizer, learning_rate=c.learning_rate,
             weight_decay=c.weight_decay, batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps,
             scheduler=c.scheduler, grad_clip=c.grad_clip, early_stopping_patience=c.early_stopping_patience,
+            target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
             validation_split=c.validation_split, seed=c.seed, device="cpu" if c.device == "cpu" else "auto",
             resume_from=c.resume_from,
         )

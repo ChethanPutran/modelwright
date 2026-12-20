@@ -12,10 +12,10 @@ const TITLE = {
   unknown: 'Its inputs were not recorded, so it cannot be checked',
 };
 
-export default function ArtifactStatus({ uri }) {
+export default function ArtifactStatus({ uri, quiet = false }) {
   const found = useApiData(() => uri && getArtifactStatus(uri), `status|${uri}`);
   const s = found.data;
-  if (!s) return null;
+  if (!s || (quiet && (s.status === 'current' || s.status === 'unknown'))) return null; // a screen of its own warns only when something is wrong
   return (
     <Alert severity={SEVERITY[s.status] || 'info'} sx={{ alignItems: 'flex-start' }}>
       <Box sx={{ fontWeight: 600 }}>{TITLE[s.status] || s.status}</Box>

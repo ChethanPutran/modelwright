@@ -275,3 +275,29 @@ async def test_the_artifact_status_names_each_changed_input_and_why(tmp_path: Pa
     assert found["changes"] == [
         {"input": str(data), "status": "invalid", "result": "breaking", "reasons": ["Column 'b' was removed"]}
     ]
+
+
+@pytest.mark.asyncio
+async def test_the_remote_dispatcher_path_runs_the_preflight_check_first() -> None:
+    from types import SimpleNamespace
+
+    from backend.core.pipeline.engine.executor import PipelineExecutor
+
+    sent: list[Any] = []
+
+    class _Dispatcher:
+        async def dispatch(self, node_type: str, job: Any) -> dict[str, Any]:
+            sent.append(job)
+            return {"ok": True}
+
+    async def refuse(job: Any) -> None:
+        raise ValueError("model is invalid")
+
+    executor = PipelineExecutor(state_manager=SimpleNamespace())
+    executor.set_node_dispatcher(_Dispatcher())
+    await executor._invoke_handler("evaluation", lambda job: None, "job-1")
+    assert sent == ["job-1"]  # no check set: the step is handed over
+    executor.set_preflight(refuse)
+    with pytest.raises(ValueError, match="invalid"):
+        await executor._invoke_handler("evaluation", lambda job: None, "job-2")
+    assert sent == ["job-1"]  # the refused step never reached a worker
