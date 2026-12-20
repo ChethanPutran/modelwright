@@ -21,7 +21,7 @@ from backend.api.routes.pipeline import _execution_in_project
 from backend.api.schemas.checkpoints import CheckpointList, CheckpointPromoteRequest
 from backend.api.schemas.common import ModelVersionSummary
 from backend.api.schemas.run_failures import FailureAnalysis
-from backend.api.schemas.runs import RunComparison, RunDetail, RunRecord
+from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunRecord
 from backend.api.schemas.step_resources import StepResourceUsage
 from backend.controllers.pipeline_controller import PipelineController
 from backend.controllers.recipe_controller import get_recipe_controller
@@ -33,7 +33,7 @@ from backend.core.features.checkpoints.promote import (
 from backend.core.features.checkpoints.service import CheckpointService
 from backend.core.features.registry.service import ModelRegistry
 from backend.core.features.registry.store import RegistryNotFoundError
-from backend.core.pipeline.engine import run_insights
+from backend.core.pipeline.engine import run_diff, run_insights
 from backend.core.pipeline.engine.artifact_resolver import allowed_input_roots
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.pipeline.engine.run_store import RunStore
@@ -112,6 +112,20 @@ async def compare_run(
     project_id = current_project(http_request)
     snapshot = await _run(execution_id, project_id, controller)
     return run_insights.compare_runs(snapshot, await _run(other, project_id, controller), tolerance)
+
+
+@router.get("/executions/{execution_id}/diff", response_model=RunDiff, response_model_by_alias=True)
+async def diff_run(
+    execution_id: str,
+    http_request: HttpRequest,
+    other: str = Query(..., min_length=1, description="execution id of the run to compare with"),
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> dict[str, Any]:
+    """Two runs of the project step by step: what each was configured from (pipeline revision, recipe revision) and
+    which steps differ in their settings, or only because a step upstream of them does."""
+    project_id = current_project(http_request)
+    snapshot = await _run(execution_id, project_id, controller)
+    return run_diff.diff_runs(snapshot, await _run(other, project_id, controller))
 
 
 @router.get("/executions/{execution_id}/audit-bundle")
