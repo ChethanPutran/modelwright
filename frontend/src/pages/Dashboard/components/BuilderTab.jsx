@@ -327,25 +327,57 @@ export const BuilderTab = ({
 
   /* --------------------------- Add --------------------------- */
 
-  const handleAdd = useCallback((node) => setPipeline((prev) => [...prev, node]), [setPipeline]);
+  // The steps of a saved pipeline in the shape the add form reads (it checks what the new step can take from them).
+  const savedStages = useMemo(() => (saved
+    ? definition.document.nodes.map((n) => ({ id: n.id, type: n.type, name: n.name || n.id, config: n.settings || {} }))
+    : []), [saved, definition]);
 
-  const pickStage = useCallback((type) => {
-    if (saved) {
-      notify('Steps are added in the builder: press Run to copy this pipeline there, then save it again.', 'info');
+  const handleAdd = useCallback((node) => {
+    if (!saved) {
+      setPipeline((prev) => [...prev, node]);
       return;
     }
-    setAdding({ type, config: null });
-  }, [saved, notify]);
+    // A saved pipeline gets the step in its document (no job is registered); the arrows its settings imply are added too.
+    setDefinition((d) => {
+      const stages = [...d.document.nodes.map((n) => ({ id: n.id, type: n.type, name: n.name, config: n.settings || {} })), node];
+      const known = new Set(d.document.edges.map((e) => `${e.source}>${e.target}`));
+      const added = getPipelineEdges(stages)
+        .filter((e) => e.target === node.id && !known.has(`${e.source}>${e.target}`))
+        .map((e) => ({ source: e.source, target: e.target, input: e.data?.fields?.length === 1 ? e.data.fields[0].fieldKey : null }));
+      return {
+        ...d,
+        document: {
+          ...d.document,
+          nodes: [...d.document.nodes, { id: node.id, type: node.type, name: node.name, summary: null, settings: node.config || {}, position: null }],
+          edges: [...d.document.edges, ...added],
+        },
+      };
+    });
+    setDefinitionDirty(true);
+    setSelectedId(node.id);
+  }, [saved, setPipeline]);
+
+  const pickStage = useCallback((type) => setAdding({ type, config: null }), []);
 
   /* --------------------------- Remove ------------------------ */
 
   const performRemove = useCallback(
     (id) => {
+      if (saved) {
+        setDefinition((d) => ({
+          ...d,
+          document: { ...d.document, nodes: d.document.nodes.filter((n) => n.id !== id), edges: d.document.edges.filter((e) => e.source !== id && e.target !== id) },
+        }));
+        setDefinitionDirty(true);
+        setSelectedId((prev) => (prev === id ? null : prev));
+        notify('Step removed. Save the pipeline to keep it.', 'info');
+        return;
+      }
       setPipeline((prev) => prev.filter((n) => n.id !== id));
       setSelectedId((prev) => (prev === id ? null : prev));
       notify('Stage removed from pipeline', 'info');
     },
-    [setPipeline, notify]
+    [saved, setPipeline, notify]
   );
 
   const handleRemove = useCallback(
@@ -475,7 +507,10 @@ export const BuilderTab = ({
 
   const saveDefinition = useCallback(async () => {
     try {
-      const next = await builderApi.saveDefinition(definition);
+      // A step added on the canvas has no position yet: the saved document needs one, as the canvas places it.
+      const placed = placeNodes(definition.document.nodes.map((n) => ({ id: n.id, position: n.position || null })), definition.document.edges);
+      const document = { ...definition.document, nodes: definition.document.nodes.map((n, i) => ({ ...n, position: n.position || placed[i].position })) };
+      const next = await builderApi.saveDefinition({ ...definition, document });
       setDefinition(next);
       setDefinitionDirty(false);
       notify('Pipeline saved', 'success');
@@ -690,6 +725,11 @@ export const BuilderTab = ({
       <Button variant="outlined" color="error" onClick={() => handleRemove(selectedStage.id)}>Remove</Button>
     </Box>
   );
+  const savedActions = saved && selected && !runActive && (
+    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+      <Can action="write" what="save a pipeline"><Button variant="outlined" color="error" onClick={() => performRemove(selected.id)}>Remove</Button></Can>
+    </Box>
+  );
   const inspectorNode = selected && pendingSettings?.id === selected.id ? { ...selected, settings: pendingSettings.settings } : selected;
 
   /* --------------------------- Render ------------------------ */
@@ -788,14 +828,15 @@ export const BuilderTab = ({
         resources={selected?.run?.resources}
         onSelect={(id) => setSelectedId(id)}
         onChange={changeSettings}
-        actions={stageActions}
+        actions={saved ? savedActions : stageActions}
       >
         {adding && (
           <StageBuilderPanel
             key={adding.type}
             type={adding.type}
             initialConfig={adding.config}
-            pipeline={pipeline}
+            pipeline={saved ? savedStages : pipeline}
+            registerJob={!saved}
             onAdd={handleAdd}
             onCancel={() => setAdding(null)}
             isRunning={isRunning || cascadeActive}
