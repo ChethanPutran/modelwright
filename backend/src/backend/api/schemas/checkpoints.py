@@ -32,6 +32,9 @@ class Checkpoint(Contract):
     is_best: bool
     is_last: bool
     uri: str | None = Field(None, description="artifact uri for download; null once pruned")
+    promotable: bool = Field(
+        True, description="false for pruned checkpoints and for a Model Studio graph's training state, which promote refuses"
+    )
     created_at: datetime
 
 

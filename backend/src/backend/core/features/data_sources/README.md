@@ -30,7 +30,7 @@ folder) and ``service``.
 
 ### Used by other packages (its public interface)
 
-`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `get_data_source_store`, `providers`, `reset_data_source_store`, `service`, `store.DataSourceStore`, `store.get_data_source_store`
+`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `connections`, `get_data_source_store`, `providers`, `reset_data_source_store`, `service`, `store.DataSourceStore`, `store.get_data_source_store`
 
 ### Depends on
 
@@ -46,6 +46,7 @@ folder) and ``service``.
 
 ### Tests
 
+- `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
 

@@ -20,7 +20,7 @@ for running steps (``runtime``).
 
 ### Used by other packages (its public interface)
 
-`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `runtime.REFERENCE_PREFIX`, `runtime.step_secret`, `runtime.with_secrets`, `store.MAX_VALUE_CHARS`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.get_secret_store`, `store.reset_secret_store`
+`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `runtime.REFERENCE_PREFIX`, `runtime.step_secret`, `runtime.with_secrets`, `store.MAX_VALUE_CHARS`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.SecretStore`, `store.get_secret_store`, `store.reset_secret_store`
 
 ### Depends on
 
@@ -36,6 +36,7 @@ for running steps (``runtime``).
 
 ### Tests
 
+- `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_secrets.py`
 
 <!-- module-facts:end -->

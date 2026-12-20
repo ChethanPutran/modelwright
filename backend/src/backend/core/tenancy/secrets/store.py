@@ -155,11 +155,12 @@ def _from_cursor(cursor: str) -> int:
 class SecretStore:
     """Async store of project secrets and their use; the schema is migrated on first use."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, migrate: bool = True) -> None:
+        """``migrate=False``: the schema is known to be current (a worker's own store for one job, ISS-0215)."""
         self.url = url
         self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
-        self._ready = False
+        self._ready = not migrate
         self._lock = asyncio.Lock()
 
     async def ready(self) -> None:

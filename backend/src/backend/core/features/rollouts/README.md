@@ -46,6 +46,7 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 ### Tests
 
 - `backend/tests/api/test_collaboration.py`
+- `backend/tests/api/test_rollout_start_grace.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`

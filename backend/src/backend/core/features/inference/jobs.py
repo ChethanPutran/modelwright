@@ -27,6 +27,7 @@ BATCH_STEP = "batch_inference"
 # A prediction whose top score is below this counts as low confidence on the summary.
 LOW_CONFIDENCE_THRESHOLD = 0.6
 JOB_SCAN_LIMIT = 1000
+MAX_NAME_CHARS = 120
 MAX_ERROR_SUMMARY_CHARS = 120
 STEP_STATUS = {
     "pending": "pending",
@@ -42,6 +43,10 @@ UNITS = {"image_folder": "images", "tabular": "rows", "text": "prompts"}
 
 class BatchJobNotFoundError(LookupError):
     """No batch inference job with that id in the project."""
+
+
+class BatchJobNameError(ValueError):
+    """A job name that is empty or too long."""
 
 
 class BatchJobActiveError(ValueError):
@@ -175,28 +180,42 @@ class BatchJobs:
             raise BatchJobActiveError("The job is still running; stop its run first, then delete it")
         await self.run_store.mark_job_removed(job_id, project_id, BATCH_STEP)
 
+    async def rename(self, project_id: str, job_id: str, name: str) -> str:
+        """Name the job (shown on the Batch screen instead of ``batch-<id>``); returns the stored name."""
+        name = " ".join(name.split())
+        if not name or len(name) > MAX_NAME_CHARS:
+            raise BatchJobNameError(f"A job name is 1-{MAX_NAME_CHARS} characters")
+        await self._step(project_id, job_id)
+        await self.run_store.set_job_name(job_id, project_id, name)
+        return name
+
+    async def _item(self, step: dict[str, Any], live: dict[str, Any] | None, name: str | None) -> dict[str, Any]:
+        scan = await asyncio.to_thread(_scan, predictions_path(step))
+        error = str(step.get("error") or "").strip().splitlines()
+        status = _status(step, live)
+        return {
+            "job_id": str(step["job_id"]),
+            "name": name or f"batch-{str(step['job_id'])[:4]}",
+            "dataset_name": artifact_label(str((step.get("settings") or {}).get("dataset_path") or "")),
+            "status": status,
+            "progress": 100.0 if status == "completed" else float(step.get("progress") or 0),
+            "rows_written": scan["rows"],
+            "error_summary": error[0][:MAX_ERROR_SUMMARY_CHARS] if error and status == "failed" else None,
+            "created_at": step.get("started_at") or step.get("run_started_at"),
+        }
+
+    async def item(self, project_id: str, job_id: str, live: dict[str, Any] | None) -> dict[str, Any]:
+        """The list entry of one job."""
+        step = await self._step(project_id, job_id)
+        return await self._item(step, live, (await self.run_store.job_names([job_id])).get(job_id))
+
     async def list_jobs(
         self, project_id: str, offset: int, limit: int, live: dict[str, dict[str, Any]]
     ) -> tuple[list[dict[str, Any]], int | None]:
         steps = await self._steps(project_id)
         page = steps[offset : offset + limit]
-        items = []
-        for step in page:
-            scan = await asyncio.to_thread(_scan, predictions_path(step))
-            error = str(step.get("error") or "").strip().splitlines()
-            status = _status(step, live.get(str(step["job_id"])))
-            items.append(
-                {
-                    "job_id": str(step["job_id"]),
-                    "name": f"batch-{str(step['job_id'])[:4]}",
-                    "dataset_name": artifact_label(str((step.get("settings") or {}).get("dataset_path") or "")),
-                    "status": status,
-                    "progress": 100.0 if status == "completed" else float(step.get("progress") or 0),
-                    "rows_written": scan["rows"],
-                    "error_summary": error[0][:MAX_ERROR_SUMMARY_CHARS] if error and status == "failed" else None,
-                    "created_at": step.get("started_at") or step.get("run_started_at"),
-                }
-            )
+        names = await self.run_store.job_names([str(s["job_id"]) for s in page])
+        items = [await self._item(s, live.get(str(s["job_id"])), names.get(str(s["job_id"]))) for s in page]
         more = offset + limit < len(steps)
         return items, (offset + limit if more else None)
 
@@ -225,7 +244,8 @@ class BatchJobs:
         classifier = bool(counts)
         return {
             "job_id": str(step["job_id"]),
-            "name": f"batch-{str(step['job_id'])[:4]}",
+            "name": (await self.run_store.job_names([str(step["job_id"])])).get(str(step["job_id"]))
+            or f"batch-{str(step['job_id'])[:4]}",
             "status": status,
             "model_uri": model_uri,
             "model_name": versions[0]["model_name"] if versions else None,

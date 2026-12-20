@@ -16,6 +16,15 @@ The model server image is the same everywhere: `GET /health`, `GET /info`, `POST
 `POST /generate` or `POST /fill-mask` (language models). The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
+## Seeding a deployment on the Compose stack
+
+`docker compose exec backend python -m backend.seed --deploy` trains the demo model on the workers, builds the model
+image and starts a container through the deploy runner (`DEPLOY_RUNNER_URL` is set in the backend container). Keep the
+backend, coordinator, deploy runner and at least one worker running; do not stop the backend for it. Both the API and
+the seed process open `var/runs.db`; SQLite is in WAL mode with a busy timeout, so they share it. Use
+`ORCHESTRATION_BACKEND=local` only when no worker is running. Check with
+`docker ps --filter label=llm-platform.deployment` and `GET /api/v1/deployment/deployments`.
+
 ## Cloud targets
 
 The implementation is `backend/src/backend/core/engines/ml/serving/cloud/` (one module per provider behind

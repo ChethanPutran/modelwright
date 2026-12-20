@@ -120,3 +120,28 @@ def test_model_server_split_sends_exact_shares_and_serves_locally_when_the_candi
     assert client.post("/predict", json={}).status_code == 200  # the forward failed, so it was served here
     metrics = client.get("/metrics").json()
     assert metrics["forwarded"] == 1 and metrics["forward_errors"] == 1 and metrics["requests"] == 1
+
+
+def test_one_slow_request_does_not_open_a_latency_alert() -> None:
+    import asyncio
+    from datetime import UTC, datetime
+
+    from backend.core.features.monitoring import alerts, histogram
+
+    slow = [0] * len(histogram.empty())
+    slow[-2] = 1  # one request in a slow bin
+
+    class Store:
+        def __init__(self, requests: int) -> None:
+            self.requests = requests
+
+        async def buckets(self, deployment_id: str, since: datetime) -> list[dict[str, object]]:
+            hist = [0] * len(slow)
+            hist[-2] = self.requests
+            return [{"requests": self.requests, "errors": 0, "latency_hist": hist}]
+
+    rule = {"metric": "latency_p95_ms", "threshold": 200.0, "for_minutes": 10}
+    now = datetime.now(UTC)
+    few = asyncio.run(alerts._breach(Store(1), "d", rule, now))  # type: ignore[arg-type]
+    many = asyncio.run(alerts._breach(Store(alerts.MIN_LATENCY_REQUESTS), "d", rule, now))  # type: ignore[arg-type]
+    assert few == (False, "") and many[0] is True and "requests)" in many[1]

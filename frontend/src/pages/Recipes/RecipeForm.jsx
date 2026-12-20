@@ -35,14 +35,14 @@ function Control({ field, settings, set }) {
     case 'select':
       return (
         <Box component="select" aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)}
-             sx={{ ...fieldBox, height: 26, flexGrow: 1, font: 'inherit', fontSize: 12 }}>
+             sx={{ ...fieldBox, height: 26, flexGrow: 1, minWidth: 0, font: 'inherit', fontSize: 12 }}>
           {options.map((o) => <option key={String(o.value)} value={o.value} disabled={!o.available}>{o.label}</option>)}
         </Box>
       );
     case 'picker':
       return (
         <Box component="select" aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)}
-             sx={{ ...fieldBox, flexGrow: 1, font: 'inherit', fontSize: 12, px: '8px', appearance: 'none', cursor: 'pointer' }}>
+             sx={{ ...fieldBox, flexGrow: 1, minWidth: 0, font: 'inherit', fontSize: 12, px: '8px', appearance: 'none', cursor: 'pointer' }}>
           {options.map((o) => <option key={String(o.value)} value={o.value} disabled={!o.available}>{o.label}</option>)}
         </Box>
       );
@@ -101,8 +101,11 @@ function ScheduleCurve({ points }) {
   );
 }
 
-export default function RecipeForm({ sections, settings, onChange, lrSchedule }) {
-  const set = (key, value) => onChange({ ...settings, [key]: value });
+export default function RecipeForm({ sections, settings: saved, onChange, lrSchedule }) {
+  const set = (key, value) => onChange({ ...saved, [key]: value });
+  // A setting the recipe leaves unset shows the stage default the backend sends with each row.
+  const defaults = Object.fromEntries(sections.flatMap((sec) => sec.fields.filter((f) => f.default != null).map((f) => [f.key, f.default])));
+  const settings = { ...defaults, ...saved };
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px', alignContent: 'start' }}>
       {sections.map((sec) => (

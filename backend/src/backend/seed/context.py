@@ -22,6 +22,10 @@ class SeedContext:
     pipeline_id: str
     recipe: dict[str, Any] | None = None
     created: dict[str, int] = field(default_factory=dict)
+    # Workspace-wide records this run made (they outlive the project), so a failed run can remove them again.
+    user_ids: list[str] = field(default_factory=list)
+    invite_ids: list[str] = field(default_factory=list)
+    token_ids: list[str] = field(default_factory=list)
 
     @property
     def actor(self) -> dict[str, str]:

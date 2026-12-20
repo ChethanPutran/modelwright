@@ -12,7 +12,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint, delete, func, select
+from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint, case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -307,14 +307,21 @@ class RegistryStore:
         return _model_view(row)
 
     async def versions_by_uri(self, project_id: str, model_uri: str) -> list[dict[str, Any]]:
-        """Versions registered from ``model_uri`` (newest first): which model and version a path is."""
+        """Versions registered from ``model_uri``: which model and version a path is. When an artifact is registered
+        more than once (under several models, or twice), the first entry names it: a production version, else the
+        earliest registration, so a screen's title does not change when someone registers it again (ISS-0268)."""
         await self.ready()
         async with self._session() as session:
             rows = (
                 await session.execute(
                     select(ModelVersionRow)
                     .where(ModelVersionRow.project_id == project_id, ModelVersionRow.model_uri == model_uri)
-                    .order_by(ModelVersionRow.created_at.desc())
+                    .order_by(
+                        case((ModelVersionRow.stage == "production", 0), else_=1),
+                        ModelVersionRow.created_at,
+                        ModelVersionRow.model_name,
+                        ModelVersionRow.version,
+                    )
                 )
             ).scalars()
             return [_version_view(r) for r in rows]

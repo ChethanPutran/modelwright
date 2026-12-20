@@ -79,4 +79,5 @@ def test_model_containers_are_listed_and_removed_only_in_their_project(monkeypat
         {"deployment_id": "job-b"},
         {"deployment_id": None},
     ]
+    assert client.delete("/deployment/containers/never-existed").status_code == 404  # ISS-0266
     assert removed == ["job-a"]

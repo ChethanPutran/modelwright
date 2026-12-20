@@ -37,10 +37,10 @@ def _not_found(recipe_id: str) -> HTTPException:
 @router.get("", response_model=list[RecipeSummary])
 async def list_recipes(request: Request) -> list[dict[str, Any]]:
     """Saved recipes of the current project, most recently saved first."""
-    return [
-        {k: r.get(k) for k in ("id", "name", "revision", "model_graph_id", "dataset_id", "updated_at")}
-        for r in await get_recipe_controller().list_recipes(current_project(request))
-    ]
+    controller = get_recipe_controller()
+    keys = ("id", "name", "revision", "model_graph_id", "model_graph_name", "dataset_id", "dataset_name", "updated_at")
+    views = [controller.view(r) for r in await controller.list_recipes(current_project(request))]
+    return [{k: v.get(k) for k in keys} for v in views]
 
 
 @router.post("", response_model=Recipe, status_code=201)

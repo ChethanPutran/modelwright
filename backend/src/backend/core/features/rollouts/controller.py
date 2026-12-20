@@ -1,6 +1,7 @@
 """The rollout controller: run after every metrics collection (``MetricsCollector.after_tick``).
 
-A rollout whose candidate is not up and is not being started by this process was cut off by a restart: it fails.
+A rollout whose candidate is not up, is not being started by this process and began over ``START_GRACE`` ago was
+cut off by a restart: it fails.
 For each running or paused rollout whose candidate is up:
 
 1. send the current split to the replicas again (a restarted replica forgets it);
@@ -24,6 +25,11 @@ from backend.core.features.rollouts.traffic import TrafficError
 
 logger = logging.getLogger(__name__)
 
+# A rollout still starting its candidate this long after it began is taken as cut off. Before that it may be started
+# by another process on the same database (the demo seed next to the running API, a second API replica), whose
+# in-process "starting" mark this process cannot see (ISS-0351).
+START_GRACE = timedelta(minutes=30)
+
 
 class RolloutController:
     """Advances, holds or rolls back active rollouts from the candidate's metrics."""
@@ -36,7 +42,9 @@ class RolloutController:
         for rollout in await self.engine.store.active():
             stage = current_stage(rollout)
             if stage is None or stage["started_at"] is None:
-                if not self.engine.starting(rollout["rollout_id"]):
+                began = rollout.get("started_at")
+                recent = began is not None and now - began < START_GRACE
+                if not recent and not self.engine.starting(rollout["rollout_id"]):
                     logger.warning("Rollout %s: its candidate start was interrupted", rollout["rollout_id"])
                     await self.engine.fail_interrupted(rollout, now)
                 continue  # otherwise the candidate is still starting

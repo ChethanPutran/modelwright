@@ -23,6 +23,16 @@ const INCLUDES = { weights: 'weights', optimizer: 'optimizer', rng: 'RNG', sched
 // Sizes as the designs write them: '5 GB', '1.1 GB'.
 const size = (bytes) => formatBytes(bytes).replace(/\.0 /, ' ');
 
+/** At most six whole epoch numbers from `first` to `last`, spaced so that their labels do not overlap. */
+function epochTicks(first, last) {
+  const span = Math.max(1, Math.round(last) - Math.round(first));
+  const step = Math.max(1, Math.ceil(span / 5));
+  const ticks = [];
+  for (let e = Math.round(first); e <= last; e += step) ticks.push(e);
+  if (ticks[ticks.length - 1] !== Math.round(last) && last - ticks[ticks.length - 1] >= step / 2) ticks.push(Math.round(last));
+  return ticks;
+}
+
 /** One legend mark of the chart: the same circle as the points it names. */
 const Mark = ({ r, fill, stroke, label }) => (
   <Box component="span" sx={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -53,6 +63,7 @@ export default function Checkpoints() {
   const history = c.metric_history?.length
     ? c.metric_history
     : [...c.items].filter((i) => i.epoch != null).sort((a, b) => a.epoch - b.epoch).map((i) => [i.epoch, i.metrics[c.metric]]);
+  const first = history.length ? history[0][0] : 1;
   const last = history.length ? history[history.length - 1][0] : 1;
   const r = c.retention;
   // The route may say 'latest' (the sidebar's Checkpoints); actions use the run the list belongs to.
@@ -89,10 +100,10 @@ export default function Checkpoints() {
         )}
       >
         <XYChart
-          look="card" width={900} pad={{ left: 44, top: 14, bottom: 26 }} xLabelOffset={10}
-          yDomain={[0.6, 0.95]} yTicks={[0.7, 0.8, 0.9]} yFormat={(v) => v.toFixed(1)}
-          xDomain={[1, last]}
-          xTicks={[1, 5, 10, 15, 20].filter((e) => e <= last).map((e) => ({ value: e, label: `epoch ${e}`, anchor: 'middle' }))}
+          look="card" width={900} pad={{ left: 48, right: 28, top: 26, bottom: 26 }} xLabelOffset={10}
+          yFormat={(v) => Number(v.toPrecision(3)).toString()}
+          xDomain={[first, last]}
+          xTicks={epochTicks(first, last).map((e) => ({ value: e, label: `epoch ${e}`, anchor: 'middle' }))}
           series={[{
             id: 'metric', label: c.metric, dots: true,
             points: history.map(([epoch, value]) => {
@@ -144,7 +155,9 @@ export default function Checkpoints() {
                       {isKept && i.uri ? (
                         <Box sx={{ display: 'flex', gap: '10px', fontSize: 12, whiteSpace: 'nowrap', '& button': { fontSize: 12, color: 'primary.dark', textDecoration: 'none' } }}>
                           <Can action="write" what="resume a run"><Link component="button" type="button" onClick={() => resume(i)} disabled={action.busy}>Resume from here</Link></Can>
-                          <Can action="write" what="promote a checkpoint"><Link component="button" type="button" onClick={() => setDialog({ kind: 'promote', checkpoint: i })}>Promote to model</Link></Can>
+                          {i.promotable !== false && (
+                            <Can action="write" what="promote a checkpoint"><Link component="button" type="button" onClick={() => setDialog({ kind: 'promote', checkpoint: i })}>Promote to model</Link></Can>
+                          )}
                           <Link component="button" type="button" onClick={() => download(i)}>Download</Link>
                         </Box>
                       ) : <Box component="span" sx={lab}>weights deleted</Box>}

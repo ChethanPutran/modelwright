@@ -24,6 +24,7 @@ from backend.core.features.evaluation.reports import EvaluationReports
 from backend.core.features.monitoring import MetricsCollector, MonitoringStore
 from backend.core.features.registry.store import RegistryStore
 from backend.core.features.rollouts import RolloutController, RolloutEngine, RolloutStore
+from backend.core.features.rollouts.controller import START_GRACE
 from backend.core.pipeline.engine.run_store import RunStore
 
 from .test_ship_routes import DEPLOY_ID, EVAL_ID, OTHER, VISION, _runs, trained
@@ -293,6 +294,10 @@ def test_alert_rules_default_replace_and_restore(env: dict[str, Any]) -> None:
     rules = client.get(f"{DEPLOYMENTS}/{DEPLOY_ID}/alert-rules").json()
     assert {r["metric"] for r in rules} == {"error_rate", "latency_p95_ms", "drift_psi", "replica_restart"}
     assert all(r["rule_id"].startswith("rl_") for r in rules)
+    options = client.get(f"{DEPLOYMENTS}/{DEPLOY_ID}/alert-rules/options").json()  # what the dialog's Add offers
+    by_metric = {m["metric"]: m for m in options["metrics"]}
+    assert set(by_metric) == {"error_rate", "latency_p95_ms", "drift_psi", "drift_mmd", "replica_restart"}
+    assert by_metric["drift_psi"]["takes_feature"] and by_metric["latency_p95_ms"]["threshold"] == 200.0
     kept = next(r for r in rules if r["metric"] == "latency_p95_ms")
     new = [
         {**kept, "threshold": 120},
@@ -444,6 +449,8 @@ def test_rollout_pause_resume_and_automatic_rollback(env: dict[str, Any]) -> Non
     body = client.get(f"/api/v1/rollouts/{rollout_id}").json()
     assert body["summary"]["status"] == "rolled_back" and body["summary"]["candidate_percent"] == 0
     assert body["stages"][0]["note"].startswith("Rolled back automatically: Error rate")
+    # ISS-0269: the stage it stopped in is "stopped", not "current · 0 m of 2 h"
+    assert body["stages"][0]["status"] == "stopped" and body["stages"][0]["elapsed_minutes"] is None
     assert traffic.splits[-1] == 0 and traffic.stopped == [2]
     alerts = client.get(f"{DEPLOYMENTS}/latest/alerts").json()["items"]
     assert any("rolled back automatically" in a["message"] for a in alerts)
@@ -469,7 +476,8 @@ def test_rollout_cut_off_by_a_restart_fails(env: dict[str, Any]) -> None:
         "keep_baseline_days": 7,
         "started_by": None,
     }
-    made = portal.call(store.create, fields, [{"percent": 100, "soak_minutes": 0}], datetime.now(UTC))
+    began = datetime.now(UTC) - START_GRACE - timedelta(minutes=1)  # older than another process could be starting it
+    made = portal.call(store.create, fields, [{"percent": 100, "soak_minutes": 0}], began)
     portal.call(RolloutController(env["engine"]()).tick, datetime.now(UTC))
     after = portal.call(store.get, made["rollout_id"])
     assert after["status"] == "failed" and "restarted" in after["stages"][0]["note"]

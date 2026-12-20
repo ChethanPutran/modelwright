@@ -39,6 +39,8 @@ None.
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/registry/test_source_step.py`
+- `backend/tests/registry/test_versions_by_uri.py`
 - `backend/tests/seed/test_demo_seed.py`
 
 <!-- module-facts:end -->

@@ -71,3 +71,7 @@ def test_sweep_form_offers_metrics_and_training_settings(client: TestClient) -> 
     rows = {f["key"]: f for f in form["search_space"]["item_fields"]}
     assert set(_values(rows["key"])) == setting_keys()
     assert _values(rows["kind"]) == ["choice", "uniform", "log_uniform", "int_uniform"]
+    labels = [o["label"] for o in rows["key"]["options"]]
+    assert len(labels) == len(set(labels))  # two settings called 'Task' are told apart (ISS-0258)
+    # The warm-up applies only to a pruner that prunes.
+    assert form["pruner.warmup_epochs"]["show_when"] == {"pruner.kind": ["median"]}

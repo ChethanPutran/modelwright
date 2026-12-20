@@ -38,12 +38,19 @@ def recipe_form() -> CreateForm:
     )
 
 
+def _pruner_kinds() -> list[str]:
+    return [str(o.value) for o in literal_options(SweepCreatePruner, "kind")]
+
+
 def _setting_options() -> list[FormOption]:
+    """The recipe settings a sweep can vary. Two settings may share a label ('Task' of a text model and of a graph),
+    so a repeated label is followed by its key (ISS-0258)."""
     keys = recipes.setting_keys()
+    fields = [f for f in recipes.training_fields() if f["key"] in keys]
+    labels = [str(f.get("label") or f["key"]) for f in fields]
     return [
-        FormOption(value=f["key"], label=f.get("label") or f["key"])
-        for f in recipes.training_fields()
-        if f["key"] in keys
+        FormOption(value=f["key"], label=f"{label} ({f['key']})" if labels.count(label) > 1 else label)
+        for f, label in zip(fields, labels, strict=True)
     ]
 
 
@@ -110,6 +117,7 @@ def sweep_form() -> CreateForm:
                 default=DEFAULT_WARMUP_EPOCHS,
                 min=0,
                 required=True,
+                show_when={"pruner.kind": [k for k in _pruner_kinds() if k != "none"]},
             ),
             FormField(
                 key="search_space",

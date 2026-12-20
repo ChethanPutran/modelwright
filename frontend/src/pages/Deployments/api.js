@@ -20,6 +20,7 @@ export const getStageCatalog = () => apiService.getStageCatalog();
 export const getMonitoring = (id, window) => apiService.request(`${dep(id)}/metrics`, { params: { window } });
 export const listAlerts = (id) => apiService.request(`${dep(id)}/alerts`, { params: { limit: 20 } });
 export const getAlertRules = (id) => apiService.request(`${dep(id)}/alert-rules`);
+export const getAlertRuleOptions = (id) => apiService.request(`${dep(id)}/alert-rules/options`);
 export const saveAlertRules = (id, rules) => apiService.request(`${dep(id)}/alert-rules`, { method: 'PUT', data: rules });
 
 export const listRollouts = (id) => apiService.request(`${dep(id)}/rollouts`, { params: { limit: 20 } });

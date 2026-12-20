@@ -18,6 +18,7 @@ import { Add as AddIcon, Close as CloseIcon } from '@mui/icons-material';
 import SegmentedControl from './SegmentedControl';
 import ToggleSwitch from './ToggleSwitch';
 import { fieldLabelSx } from './compactStyles';
+import { applies } from './formValues';
 
 const COMPACT_INPUT = {
   height: 28, fontSize: 12, borderRadius: '5px', border: 1, borderColor: 'line.frame', bgcolor: 'background.paper',
@@ -226,7 +227,7 @@ export default function SchemaFields({ fields, values, onChange, optionsFor, dis
   if (!fields?.length) return null;
   return (
     <Stack spacing={{ compact: 1, inspector: '12px' }[variant] ?? 1.5}>
-      {fields.map((f) => (
+      {fields.filter((f) => applies(f, values)).map((f) => (
         <Field key={f.key} field={f} value={values?.[f.key]} optionsFor={optionsFor} disabled={disabled}
                variant={variant} valueLabel={valueLabels?.[f.key]}
                onChange={(v) => onChange({ ...(values || {}), [f.key]: v })} />

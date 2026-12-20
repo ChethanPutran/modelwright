@@ -20,6 +20,7 @@ from backend.core.features.rollouts.traffic import TrafficControl, TrafficError
 ACTIONS = ("pause", "resume", "promote", "rollback")
 SERIES_METRICS = ("latency_p95_ms", "latency_p50_ms", "error_rate")
 MAX_SERIES_POINTS = 60
+ENDED_STATUSES = ("rolled_back", "failed")  # a rollout in one of these is not in its current stage any more
 STARTING_NOTE = "Starting the candidate container"
 
 
@@ -202,11 +203,13 @@ class RolloutService:
                 {
                     "percent": s["percent"],
                     "soak_minutes": s["soak_minutes"],
-                    "status": s["status"],
+                    "status": "stopped"
+                    if s["status"] == "current" and rollout["status"] in ENDED_STATUSES
+                    else s["status"],
                     "started_at": s["started_at"],
                     "elapsed_minutes": (
                         int((now - s["started_at"]).total_seconds() // 60)
-                        if s["status"] == "current" and s["started_at"]
+                        if s["status"] == "current" and s["started_at"] and rollout["status"] not in ENDED_STATUSES
                         else None
                     ),
                     "note": s["note"],

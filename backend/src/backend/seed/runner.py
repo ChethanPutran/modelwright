@@ -79,6 +79,7 @@ async def _seed(api: FastAPI, deploy: bool) -> SeedReport:
         # A half-made demo would make the next run think it is complete: remove the project so a rerun starts over.
         logger.exception("Seeding failed; removing the half-made demo project %s", ctx.project_id)
         await identity.delete_project(ctx.project_id)
+        await people.remove_people(identity, ctx)
         raise
     logger.info("Demo data created in project %s under %s: %s", ctx.project_id, settings.RUNTIME_PATH, ctx.created)
     report = SeedReport(project_id=ctx.project_id, already_seeded=False, created=ctx.created)

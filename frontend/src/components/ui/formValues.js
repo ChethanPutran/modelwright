@@ -3,6 +3,10 @@
 
 const isEmpty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
+/** Whether a field applies to the current values (its `show_when`: { formKey: [allowed values] }). A field that does
+ *  not apply is hidden and not required; its default is still sent. */
+export const applies = (field, values) => Object.entries(field.show_when || {}).every(([key, allowed]) => allowed.includes(values?.[key]));
+
 /** The form's starting values: each field's default. */
 export function initialValues(fields) {
   const values = {};
@@ -16,6 +20,7 @@ export function initialValues(fields) {
 export function missingRequired(fields, values) {
   const missing = [];
   for (const f of fields || []) {
+    if (!applies(f, values)) continue;
     const v = values?.[f.key];
     if (f.type === 'rows') {
       if (f.required && isEmpty(v)) missing.push(f.label);

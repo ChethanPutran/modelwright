@@ -90,7 +90,8 @@ def test_a_recipe_is_saved_with_revisions_yaml_and_its_dataset(client: TestClien
     edited = client.put(path, json={"name": "renamed", "dataset_id": dataset_id, "yaml": "learning_rate: 0.002\n"})
     assert edited.json()["revision"] == 2 and edited.json()["settings"] == {"learning_rate": 0.002}
     assert edited.json()["sha256"] != recipe["sha256"]
-    assert [r["id"] for r in client.get("/api/v1/recipes").json()] == [recipe["id"]]
+    listed = client.get("/api/v1/recipes").json()
+    assert [r["id"] for r in listed] == [recipe["id"]] and listed[0]["dataset_name"] == "corpus.jsonl"  # names, ISS-0258
 
 
 def test_bad_settings_yaml_and_bindings_are_refused(client: TestClient) -> None:
@@ -273,3 +274,25 @@ def test_two_people_saving_one_recipe_at_once_do_not_collide(tmp_path: Path) -> 
     assert failures == []
     final = store.get(record["id"], "default")
     assert final["revision"] == 61 and len(final["runs"]) == 60
+
+
+def test_a_step_cap_that_ends_training_before_the_epochs_is_pointed_out() -> None:
+    from backend.core.features.training.estimate import step_cap_suggestion
+
+    settings = {"max_steps": 200, "num_epochs": 20, "batch_size": 16, "validation_split": 0.2}
+    patch = step_cap_suggestion(settings, 1000)  # 50 steps per epoch: 200 steps end it after 4 of 20 epochs
+    assert patch[0]["settings_patch"] == {"max_steps": 0} and "4 of 20 epochs" in patch[0]["text"]
+    assert step_cap_suggestion({**settings, "max_steps": 0}, 1000) == []
+    assert step_cap_suggestion({**settings, "num_epochs": 2}, 1000) == []
+    assert step_cap_suggestion(settings, None) == []
+
+
+def test_the_form_carries_the_stage_defaults_and_a_graph_recipe_defaults_to_the_graph() -> None:
+    from backend.core.features.training.recipes import recipe_form
+
+    def rows(**kw: Any) -> dict[str, Any]:
+        return {f["key"]: f for sec in recipe_form({}, **kw) for f in sec["fields"]}
+
+    text = rows()
+    assert text["batch_size"]["default"] is not None and text["model_type"]["default"] != "graph"
+    assert rows(graph_bound=True)["model_type"]["default"] == "graph"

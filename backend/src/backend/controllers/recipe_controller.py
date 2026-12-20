@@ -150,7 +150,9 @@ class RecipeController:
 
     async def form(self, recipe_id: str, project_id: str) -> list[dict[str, Any]]:
         record = await asyncio.to_thread(self.store.get, recipe_id, project_id)
-        return await asyncio.to_thread(recipes.recipe_form, record.get("settings") or {})
+        return await asyncio.to_thread(
+            recipes.recipe_form, record.get("settings") or {}, bool(record.get("model_graph_id"))
+        )
 
     def pipeline_json(self, record: dict[str, Any], evaluate: bool) -> dict[str, Any]:
         """A training pipeline from the recipe's current revision: a training step, and an evaluation of its model on

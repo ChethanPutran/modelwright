@@ -249,6 +249,26 @@ def suggestions(settings: dict[str, Any], fit_list: list[dict[str, Any]]) -> lis
     ]
 
 
+def step_cap_suggestion(settings: dict[str, Any], samples: int | None) -> list[dict[str, Any]]:
+    """Tell when ``max_steps`` (200 by default) ends a graph run before its ``num_epochs`` (ISS-0258)."""
+    cap = int(settings.get("max_steps") or 0)
+    if not cap or not samples:
+        return []
+    split = float(settings["validation_split"])
+    n_val = max(1, int(samples * split)) if split > 0 else 0
+    per_epoch = max(1, math.ceil((samples - n_val) / int(settings["batch_size"])))
+    epochs = int(settings["num_epochs"])
+    if per_epoch * epochs <= cap:
+        return []
+    return [
+        {
+            "text": f"Max steps {cap} ends training after {cap // per_epoch} of {epochs} epochs ({per_epoch} steps "
+            "each); set it to 0 to let the epochs decide.",
+            "settings_patch": {"max_steps": 0},
+        }
+    ]
+
+
 def estimate(
     settings: dict[str, Any], size: ModelSize | None, samples: int | None, machines: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -276,5 +296,5 @@ def estimate(
         "parameters": {"total": size.parameters, "trainable": size.parameters} if size else None,
         "lr_schedule": lr_schedule(settings, total, is_graph),
         "fits": fit_list,
-        "suggestions": suggestions(settings, fit_list),
+        "suggestions": [*suggestions(settings, fit_list), *(step_cap_suggestion(settings, samples) if is_graph else [])],
     }
