@@ -7,6 +7,7 @@ import SelectCaret from '../../components/ui/SelectCaret';
 import { compactTableSx } from '../../components/ui/compactStyles';
 import { formatLastSeen } from '../../utils/format';
 import { roleLabel } from './roles';
+import Can from '../../components/ui/Can.jsx';
 
 
 function GpuHours({ user }) {
@@ -49,13 +50,13 @@ export default function MembersTable({ users, roles, me, onRole, onDisable, onDe
           const sso = String(u.subject || '').startsWith('oidc:');
           const locked = sso || self;
           const select = (
-            <TextField
+            <Can action="admin" platform what="change a role"><TextField
               select size="small" value={u.role} sx={selectSx}
               slotProps={{ htmlInput: { 'aria-label': `Role of ${u.name}` }, select: { readOnly: locked, IconComponent: SelectCaret } }}
               onChange={(e) => onRole(u, e.target.value)}
             >
               {roles.map((r) => <MenuItem key={r.id} value={r.id} sx={{ fontSize: 12 }}>{roleLabel(roles, r.id)}</MenuItem>)}
-            </TextField>
+            </TextField></Can>
           );
           return (
             <TableRow key={u.id} sx={{ opacity: u.disabled ? 0.55 : 1 }}>
@@ -81,12 +82,12 @@ export default function MembersTable({ users, roles, me, onRole, onDisable, onDe
               <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatLastSeen(u.last_seen_at) || '—'}</TableCell>
               <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {!self && onDisable && (
-                  <Button size="small" variant="outlined" sx={{ ...actionSx, mr: 0.5 }} aria-label={`${u.disabled ? 'Enable' : 'Disable'} ${u.name}`}
-                    onClick={() => onDisable(u)}>{u.disabled ? 'Enable' : 'Disable'}</Button>
+                  <Can action="admin" platform what="disable a user"><Button size="small" variant="outlined" sx={{ ...actionSx, mr: 0.5 }} aria-label={`${u.disabled ? 'Enable' : 'Disable'} ${u.name}`}
+                    onClick={() => onDisable(u)}>{u.disabled ? 'Enable' : 'Disable'}</Button></Can>
                 )}
                 {!self && onDelete && (
-                  <Button size="small" variant="outlined" sx={{ ...actionSx, color: 'error.main' }} aria-label={`Delete ${u.name}`}
-                    onClick={() => onDelete(u)}>Delete…</Button>
+                  <Can action="admin" platform what="delete a user"><Button size="small" variant="outlined" sx={{ ...actionSx, color: 'error.main' }} aria-label={`Delete ${u.name}`}
+                    onClick={() => onDelete(u)}>Delete…</Button></Can>
                 )}
               </TableCell>
             </TableRow>

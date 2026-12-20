@@ -10,6 +10,7 @@ import { MONO_STACK } from '../../../../components/Theme';
 import CustomComponentForm from './CustomComponentForm.jsx';
 import { useLoad } from './viewUtils.js';
 import { getComponents, listCustomComponents } from '../../api.js';
+import Can from '../../../../components/ui/Can.jsx';
 
 const CUSTOM = '$custom'; // the "Custom" source filter (not a catalog category)
 const LAB = { fontSize: 11, color: 'text.secondary' };
@@ -104,7 +105,7 @@ export default function ComponentLibrary({ onClose }) {
             inputProps={{ 'aria-label': 'Search components' }}
             sx={{ width: 170, height: 26, px: 1, border: 1, borderColor: 'graph.field', borderRadius: '5px', fontSize: 12, bgcolor: 'background.paper', '& input': { p: 0 } }}
           />
-          <Button variant="outlined" onClick={() => open(null)}>+ New Component</Button>
+          <Can action="write" what="create a component"><Button variant="outlined" onClick={() => open(null)}>+ New Component</Button></Can>
         </>
       }
     >

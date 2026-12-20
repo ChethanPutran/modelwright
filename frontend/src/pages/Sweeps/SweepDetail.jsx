@@ -11,6 +11,7 @@ import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { DIRECTION, STRATEGY, decadeTicks, etaText, halfDecadeDomain, objectiveText, paramSummary, paramValue } from './format';
 import { controlSweep, getSweep, getTrials, trainBest } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 const LIVE = new Set(['running', 'paused', 'pending']);
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -76,13 +77,13 @@ export default function SweepDetail({ sweepId }) {
         <StatusDot status={s.status} label={`${capital(s.status)} · ${started} of ${s.max_trials}`} sx={{ display: 'inline', fontWeight: 400, lineHeight: 'normal', '& > span': { display: 'inline-block', mr: '5px', verticalAlign: '1px' } }} />
         {LIVE.has(s.status) && (
           <>
-            <Button variant="outlined" disabled={action.busy} onClick={() => act(s.status === 'paused' ? 'resume' : 'pause')}>
+            <Can action="write" what="control a sweep"><Button variant="outlined" disabled={action.busy} onClick={() => act(s.status === 'paused' ? 'resume' : 'pause')}>
               {s.status === 'paused' ? 'Resume' : 'Pause'}
-            </Button>
-            <Button variant="outlined" disabled={action.busy} onClick={() => act('stop')}>Stop</Button>
+            </Button></Can>
+            <Can action="write" what="control a sweep"><Button variant="outlined" disabled={action.busy} onClick={() => act('stop')}>Stop</Button></Can>
           </>
         )}
-        <Button variant="contained" disabled={action.busy || !s.best} onClick={runBest}>Train Best Config</Button>
+        <Can action="write" what="start a training run"><Button variant="contained" disabled={action.busy || !s.best} onClick={runBest}>Train Best Config</Button></Can>
       </PageHeading>
       <LinearProgress variant="determinate" value={(100 * started) / (s.max_trials || 1)}
                       sx={{ mx: '-20px', mb: '2px', height: 3, bgcolor: 'divider', '& .MuiLinearProgress-bar': { transition: 'none' } }} />

@@ -1,5 +1,6 @@
 import { Card, CardContent, Box, Typography, LinearProgress, Alert, Button } from '@mui/material';
 import { StatusDot, isJobControllable, isJobPaused, jobDisplayStatus } from '../../../components/ui';
+import Can from '../../../components/ui/Can.jsx';
 
 export const JobStatusCard = ({ job, onCancel, onViewDetails, onControl }) => (
   <Card sx={{ mb: 1 }}>
@@ -27,10 +28,10 @@ export const JobStatusCard = ({ job, onCancel, onViewDetails, onControl }) => (
         <Button size="small" onClick={() => onViewDetails(job)}>Details</Button>
         {isJobControllable(job) && onControl && (
           <>
-            <Button size="small" onClick={() => onControl(job.id, isJobPaused(job) ? 'resume' : 'pause')}>
+            <Can action="write" what="control a job"><Button size="small" onClick={() => onControl(job.id, isJobPaused(job) ? 'resume' : 'pause')}>
               {isJobPaused(job) ? 'Resume' : 'Pause'}
-            </Button>
-            <Button size="small" color="error" onClick={() => onControl(job.id, 'stop')}>Stop</Button>
+            </Button></Can>
+            <Can action="write" what="stop a job"><Button size="small" color="error" onClick={() => onControl(job.id, 'stop')}>Stop</Button></Can>
           </>
         )}
         {job.status === 'running' && !onControl && (

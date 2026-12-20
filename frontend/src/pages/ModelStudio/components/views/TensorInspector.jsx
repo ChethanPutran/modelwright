@@ -13,6 +13,7 @@ import { KIND_COLOUR, definitionView } from './graphView.js';
 import { errorText, shapeText, useLoad } from './viewUtils.js';
 import { getDatasets, getInspection, listInspections, startInspection } from '../../api.js';
 import { mainDefinitionName, parseEndpoint } from '../../mgirOps.js';
+import Can from '../../../../components/ui/Can.jsx';
 
 const POLL_MS = 1000;
 const LIVE = new Set(['queued', 'running']);
@@ -153,7 +154,7 @@ export default function TensorInspector({ onClose, pkg, graphId, catalog, report
               {status === 'completed' ? `Batch ran${inspection.duration_ms != null ? ` · ${inspection.duration_ms} ms` : ''}` : status}
             </Box>
           )}
-          <Button
+          <Can action="write" what="run a batch"><Button
             variant="outlined"
             onClick={start}
             disabled={run.running || !(inspection?.dataset_id || list.length)}
@@ -161,8 +162,8 @@ export default function TensorInspector({ onClose, pkg, graphId, catalog, report
             sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             Run One Batch
-          </Button>
-          <Button variant="contained" disabled={!onTrain} onClick={() => onTrain?.()} sx={{ px: '14px', flexShrink: 0 }}>Train</Button>
+          </Button></Can>
+          <Can action="write" what="add a training step"><Button variant="contained" disabled={!onTrain} onClick={() => onTrain?.()} sx={{ px: '14px', flexShrink: 0 }}>Train</Button></Can>
         </>
       }
     >

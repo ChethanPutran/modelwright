@@ -1,6 +1,7 @@
 // Save the labelled items as a new version of the source dataset.
 import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material';
+import Can from '../../components/ui/Can.jsx';
 
 // Values of LabelingSaveVersionRequest.resolve_disagreements (the contract has no options endpoint for them).
 const RESOLVE = [
@@ -23,7 +24,7 @@ export default function SaveVersionDialog({ task, onClose, onSave }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!note} onClick={() => onSave({ note, resolve_disagreements: resolve })}>Save</Button>
+        <Can action="write" what="save a dataset version"><Button variant="contained" disabled={!note} onClick={() => onSave({ note, resolve_disagreements: resolve })}>Save</Button></Can>
       </DialogActions>
     </Dialog>
   );

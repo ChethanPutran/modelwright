@@ -67,3 +67,4 @@ export { default as EmptyState } from './EmptyState';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as useConfirm } from './useConfirm';
 export { default as FormDialog } from './FormDialog';
+export { default as Can } from './Can';

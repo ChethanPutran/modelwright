@@ -13,6 +13,7 @@ import { runAction } from '../../utils/plannedAction';
 import { chartPoints, shortDeploymentId } from '../../utils/metricFormat';
 import { controlRollout, getDeployment, getRollout, getRolloutMetrics, listRollouts, startRollout } from './api';
 import { deploymentTitle } from './format';
+import Can from '../../components/ui/Can.jsx';
 
 // RolloutCreate.strategy values and their names.
 const STRATEGIES = [{ id: 'canary', label: 'Canary' }, { id: 'ab', label: 'A/B' }, { id: 'blue_green', label: 'Blue-green' }];
@@ -79,13 +80,13 @@ function RolloutDetail({ rolloutId }) {
                           onChange={() => setNotice({ severity: 'info', text: 'The strategy is chosen when a rollout starts.' })} />
       )}
       {live && (s.status === 'paused'
-        ? <Button variant="outlined" onClick={() => act('resume', 'Rollout resumed.')}>Resume</Button>
-        : <Button variant="outlined" onClick={() => act('pause', 'Rollout paused.')}>Pause</Button>)}
-      {live && <Button variant="outlined" sx={{ color: 'error.main' }} onClick={() => act('rollback', 'Rolled back.')}>Roll Back</Button>}
+        ? <Can action="deploy" what="change a rollout"><Button variant="outlined" onClick={() => act('resume', 'Rollout resumed.')}>Resume</Button></Can>
+        : <Can action="deploy" what="change a rollout"><Button variant="outlined" onClick={() => act('pause', 'Rollout paused.')}>Pause</Button></Can>)}
+      {live && <Can action="deploy" what="change a rollout"><Button variant="outlined" sx={{ color: 'error.main' }} onClick={() => act('rollback', 'Rolled back.')}>Roll Back</Button></Can>}
       {live && data.next_action && (
-        <Button variant="contained" onClick={() => act('promote', 'Promoted to the next stage.')}>
+        <Can action="deploy" what="change a rollout"><Button variant="contained" onClick={() => act('promote', 'Promoted to the next stage.')}>
           {data.next_action === 'complete' ? 'Complete Rollout' : `Promote to ${data.next_percent}%`}
-        </Button>
+        </Button></Can>
       )}
       {confirmDialog}
     </ToolbarActions>
@@ -190,7 +191,7 @@ function StartRollout({ deploymentId, onStarted }) {
     <>
       <ToolbarActions>
         <SegmentedControl variant="pill" ariaLabel="Strategy" value={strategy} onChange={setStrategy} options={STRATEGIES} />
-        <Button variant="contained" disabled={!candidate} onClick={start}>Start Rollout</Button>
+        <Can action="deploy" what="start a rollout"><Button variant="contained" disabled={!candidate} onClick={start}>Start Rollout</Button></Can>
       </ToolbarActions>
       {dep && <PageHeading title={`Rollout · ${dep.summary.model_name || deploymentTitle(dep.summary)}`} subtitle={shortDeploymentId(deploymentId)} />}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Typography } from '@mui/material';
+import Can from '../../../components/ui/Can.jsx';
 
 export const SavePipelineDialog = ({ open, onClose, onSave, stageCount }) => {
   const [name, setName] = useState('');
@@ -29,7 +30,7 @@ export const SavePipelineDialog = ({ open, onClose, onSave, stageCount }) => {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button onClick={submit} variant="contained">Save</Button>
+        <Can action="write" what="save a pipeline"><Button onClick={submit} variant="contained">Save</Button></Can>
       </DialogActions>
     </Dialog>
   );

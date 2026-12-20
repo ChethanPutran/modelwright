@@ -8,6 +8,7 @@ import Stepper from '../../components/ui/Stepper.jsx';
 import { formatBytes, formatCount } from '../../utils/format';
 import { errorText } from '../../utils/plannedAction';
 import * as api from './api';
+import Can from '../../components/ui/Can.jsx';
 
 const STEPS = ['Modality', 'Task', 'Data', 'Start from', 'Head and size'];
 
@@ -230,7 +231,7 @@ export default function TaskWizard() {
           <Box sx={{ flexGrow: 1 }} />
           <Button variant="outlined" onClick={() => navigate(-1)}>Cancel</Button>
           <Button variant="outlined" onClick={() => { setNotice(null); setStep(step - 1); }} disabled={step === 0 || busy}>Back</Button>
-          <Button variant="contained" onClick={next} disabled={!canContinue || busy}>{step === 4 ? 'Open in Model Studio' : 'Continue'}</Button>
+          <Can action={step === 4 ? 'write' : 'read'} what="create a model"><Button variant="contained" onClick={next} disabled={!canContinue || busy}>{step === 4 ? 'Open in Model Studio' : 'Continue'}</Button></Can>
         </Box>
       </Dialog>
     </Box>

@@ -6,6 +6,7 @@ import { formatBytes } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { startExport } from './api';
 import ExportTree from './ExportTree';
+import Can from '../../components/ui/Can.jsx';
 
 const initialChoice = (preview) => ({
   file: preview.file_name,
@@ -59,7 +60,7 @@ export default function ExportPanel({ preview, onCancel }) {
       </Box>
       <Box sx={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', p: '12px 20px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.inspector' }}>
         <Button variant="outlined" onClick={onCancel}>Cancel</Button>
-        <Button variant="contained" onClick={submit}>Export…</Button>
+        <Can action="write" what="export a bundle"><Button variant="contained" onClick={submit}>Export…</Button></Can>
       </Box>
     </>
   );

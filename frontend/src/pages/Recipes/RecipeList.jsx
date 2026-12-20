@@ -10,6 +10,7 @@ import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { createRecipe, deleteRecipe, getRecipeCreateForm, listRecipes } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 export default function RecipeList() {
   const navigate = useNavigate();
@@ -33,7 +34,7 @@ export default function RecipeList() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1280 }}>
       <ToolbarActions>
         <Button variant="outlined" component={RouterLink} to="/federated">Federated Training</Button>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Recipe…</Button>
+        <Can action="write" what="create a recipe"><Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New Recipe…</Button></Can>
       </ToolbarActions>
       {recipes.loading && <LinearProgress />}
       {recipes.error && <Alert severity="error">{recipes.error}</Alert>}
@@ -62,8 +63,8 @@ export default function RecipeList() {
                   <TableCell>{r.dataset_id || '—'}</TableCell>
                   <TableCell>{formatTime(r.updated_at)}</TableCell>
                   <TableCell align="right">
-                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${r.name}`}
-                      onClick={(e) => remove(e, r)}>Delete…</Button>
+                    <Can action="write" what="delete a recipe"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${r.name}`}
+                      onClick={(e) => remove(e, r)}>Delete…</Button></Can>
                   </TableCell>
                 </TableRow>
               ))}

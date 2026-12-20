@@ -11,6 +11,7 @@ import ViewFrame from '../../../../components/ui/ViewFrame';
 import { errorText, plural } from './viewUtils.js';
 import { patchProposal, sendMessage, startConversation } from '../../api.js';
 import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../assistantMessages.js';
+import Can from '../../../../components/ui/Can.jsx';
 
 const ACTION_TONE = { add: 'success.main', update: 'info.main', remove: 'error.main' };
 
@@ -39,7 +40,7 @@ function Proposal({ p, onStatus }) {
           <Tooltip title="These are pipeline steps: apply them on the Pipeline Canvas">
             <span><Button size="small" variant="contained" disabled>Apply</Button></span>
           </Tooltip>
-          <Button size="small" variant="outlined" onClick={() => onStatus(p, 'discarded')}>Discard</Button>
+          <Can action="write" what="use the assistant"><Button size="small" variant="outlined" onClick={() => onStatus(p, 'discarded')}>Discard</Button></Can>
         </Box>
       )}
     </Box>
@@ -157,7 +158,7 @@ export default function AssistantPanel({ onClose, pkg, graphId, selection }) {
               }
             }}
           />
-          <IconButton color="primary" aria-label="Send" disabled={!text.trim() || busy || !conv} onClick={() => send()}><Send fontSize="small" /></IconButton>
+          <Can action="write" what="use the assistant"><IconButton color="primary" aria-label="Send" disabled={!text.trim() || busy || !conv} onClick={() => send()}><Send fontSize="small" /></IconButton></Can>
         </Box>
       </Box>
     </ViewFrame>

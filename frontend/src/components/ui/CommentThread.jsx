@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Box, Button, TextField, Typography } from '@mui/material';
 import InitialsAvatar from './InitialsAvatar';
 import { formatTime } from '../../utils/format';
+import Can from '../../components/ui/Can.jsx';
 
 export default function CommentThread({ messages, onReply, replyPlaceholder = 'Reply…', footer }) {
   const [text, setText] = useState('');
@@ -34,7 +35,7 @@ export default function CommentThread({ messages, onReply, replyPlaceholder = 'R
           <TextField size="small" multiline maxRows={4} placeholder={replyPlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>{footer}</Box>
-            <Button size="small" variant="contained" disabled={!text.trim() || sending} onClick={send}>Reply</Button>
+            <Can action="write" what="reply to comments"><Button size="small" variant="contained" disabled={!text.trim() || sending} onClick={send}>Reply</Button></Can>
           </Box>
         </Box>
       )}

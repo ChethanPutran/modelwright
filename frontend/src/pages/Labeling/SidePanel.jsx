@@ -3,6 +3,7 @@
 import { Avatar, Box, Button, ButtonBase } from '@mui/material';
 import MeterRow from '../../components/ui/MeterRow';
 import InspectorPane from '../../components/ui/InspectorPane';
+import Can from '../../components/ui/Can.jsx';
 
 const RATING_TONE = { poor: 'error.main', fair: 'warning.main', good: 'success.main', excellent: 'success.main' };
 const AGREEMENT = { cohen_kappa: 'Agreement (Cohen’s κ)' };
@@ -71,9 +72,9 @@ export default function SidePanel({ task, item, onExport, onSave, onDisagreement
         </Section>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: 1, borderColor: 'divider', pt: '12px' }}>
           {task.export_formats.map((f) => (
-            <Button key={f.value} variant="outlined" disabled={busy} onClick={() => onExport(f.value)}>{`Export to ${f.label}…`}</Button>
+            <Can action="write" what="export labels"><Button key={f.value} variant="outlined" disabled={busy} onClick={() => onExport(f.value)}>{`Export to ${f.label}…`}</Button></Can>
           ))}
-          <Button variant="outlined" disabled={busy} onClick={onSave}>Save as Dataset Version</Button>
+          <Can action="write" what="save a dataset version"><Button variant="outlined" disabled={busy} onClick={onSave}>Save as Dataset Version</Button></Can>
         </Box>
       </Box>
     </InspectorPane>

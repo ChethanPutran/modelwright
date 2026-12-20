@@ -13,6 +13,7 @@ import { definitionView } from './graphView.js';
 import { errorText, useLoad } from './viewUtils.js';
 import { getGraphDiff, getGraphRuns, getRevision, getRevisions, saveGraph } from '../../api.js';
 import { mainDefinitionName } from '../../mgirOps.js';
+import Can from '../../../../components/ui/Can.jsx';
 
 const WORKING = 'working';
 const STATUS = {
@@ -223,7 +224,7 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
             {revOptions}
           </RevisionPicker>
           <SegmentedControl variant="track" ariaLabel="Diff layout" value={layout} onChange={setLayout} options={[{ id: 'merged', label: 'Merged' }, { id: 'side', label: 'Side by side' }]} />
-          <Button variant="outlined" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} disabled={!basePkg.data} onClick={() => setConfirm(true)}>{`Restore ${baseName}…`}</Button>
+          <Can action="write" what="restore a revision"><Button variant="outlined" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} disabled={!basePkg.data} onClick={() => setConfirm(true)}>{`Restore ${baseName}…`}</Button></Can>
           <Button variant="contained" sx={{ px: '14px', whiteSpace: 'nowrap', flexShrink: 0 }} disabled={runRows.length < 2} onClick={() => navigate('/dashboard?tab=runs')}>Compare Runs Trained on These</Button>
         </>
       }

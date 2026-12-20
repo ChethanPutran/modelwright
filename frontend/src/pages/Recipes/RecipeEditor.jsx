@@ -12,6 +12,7 @@ import usePlannedAction from '../../hooks/usePlannedAction';
 import { estimateRecipe, getRecipe, getRecipeForm, runRecipe, saveRecipe } from './api';
 import EstimatePanel from './EstimatePanel';
 import RecipeForm from './RecipeForm';
+import Can from '../../components/ui/Can.jsx';
 
 const VIEWS = [{ id: 'form', label: 'Form' }, { id: 'yaml', label: 'YAML' }];
 const BINDINGS = ['name', 'model_graph_id', 'graph_revision', 'model_name', 'dataset_id', 'dataset_version'];
@@ -55,8 +56,8 @@ export default function RecipeEditor({ recipeId }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: '-4px', mx: '-2px', lineHeight: 'normal' }}>
       <PageHeading title={`Recipe: ${r.name}`} subtitle={subtitle}>
         <SegmentedControl variant="pill" ariaLabel="View" value={view} onChange={setView} options={VIEWS} />
-        <Button variant="outlined" disabled={action.busy} onClick={save}>Save</Button>
-        <Button variant="contained" disabled={action.busy} onClick={run} sx={{ px: '14px' }}>Run ▸</Button>
+        <Can action="write" what="save a recipe"><Button variant="outlined" disabled={action.busy} onClick={save}>Save</Button></Can>
+        <Can action="write" what="run a recipe"><Button variant="contained" disabled={action.busy} onClick={run} sx={{ px: '14px' }}>Run ▸</Button></Can>
       </PageHeading>
       <ActionNotice notice={action.notice} onClose={action.clear} />
 

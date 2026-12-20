@@ -1,6 +1,7 @@
 // Register a checkpoint as a new version of a model in the registry, with this run as its lineage.
 import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
+import Can from '../../../components/ui/Can.jsx';
 
 export default function PromoteDialog({ checkpoint, defaultNote, onClose, onPromote }) {
   const [modelName, setModelName] = useState('');
@@ -15,7 +16,7 @@ export default function PromoteDialog({ checkpoint, defaultNote, onClose, onProm
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!modelName.trim()} onClick={() => onPromote({ model_name: modelName.trim(), note: note || null })}>Promote</Button>
+        <Can action="write" what="promote a checkpoint"><Button variant="contained" disabled={!modelName.trim()} onClick={() => onPromote({ model_name: modelName.trim(), note: note || null })}>Promote</Button></Can>
       </DialogActions>
     </Dialog>
   );

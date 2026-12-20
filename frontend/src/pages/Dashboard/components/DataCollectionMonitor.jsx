@@ -12,6 +12,7 @@ import {
   Language, MenuBook, School, Public, ExpandLess, ExpandMore, Close,
   ErrorOutline, WarningAmber, InfoOutlined, Pause, PlayArrow, Stop,
 } from '@mui/icons-material';
+import Can from '../../../components/ui/Can.jsx';
 
 // Icons and colours per scraper kind and state; the labels come with the snapshot (kind_label, state_label).
 const KIND = {
@@ -58,16 +59,16 @@ const ControlButtons = ({ paused, onAction, size = 'small', what }) => {
     <>
       <Tooltip title={paused ? `Resume ${what}` : `Pause ${what}`}>
         <span>
-          <IconButton size={size} disabled={busy} onClick={() => act(paused ? 'resume' : 'pause')}>
+          <Can action="write" what="pause collection"><IconButton size={size} disabled={busy} onClick={() => act(paused ? 'resume' : 'pause')}>
             {paused ? <PlayArrow fontSize="small" /> : <Pause fontSize="small" />}
-          </IconButton>
+          </IconButton></Can>
         </span>
       </Tooltip>
       <Tooltip title={`Stop ${what} (keeps what was collected)`}>
         <span>
-          <IconButton size={size} disabled={busy} color="error" onClick={() => act('stop')}>
+          <Can action="write" what="stop collection"><IconButton size={size} disabled={busy} color="error" onClick={() => act('stop')}>
             <Stop fontSize="small" />
-          </IconButton>
+          </IconButton></Can>
         </span>
       </Tooltip>
     </>

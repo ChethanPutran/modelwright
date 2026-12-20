@@ -20,6 +20,7 @@ import {
 } from '@mui/icons-material';
 import { useExecutionWebSocket } from '../../../hooks/useWebSocket';
 import { StatusDot } from '../../../components/ui';
+import Can from '../../../components/ui/Can.jsx';
 
 export const ExecutionMonitor = ({ executionId }) => {
   const [expanded, setExpanded] = useState(false);
@@ -57,9 +58,9 @@ export const ExecutionMonitor = ({ executionId }) => {
               <PlayArrow fontSize="small" />
             </IconButton>
             {status === 'running' && (
-              <IconButton size="small" onClick={cancelExecution} color="error" title="Cancel execution">
+              <Can action="write" what="cancel a run"><IconButton size="small" onClick={cancelExecution} color="error" title="Cancel execution">
                 <Stop fontSize="small" />
-              </IconButton>
+              </IconButton></Can>
             )}
             <IconButton size="small" onClick={() => setExpanded(!expanded)}>
               {expanded ? <ExpandLess /> : <ExpandMore />}

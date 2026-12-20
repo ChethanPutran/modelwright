@@ -7,6 +7,7 @@ import { Panel } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { tryDeployment } from './api';
 import { codeSx } from './codeSx';
+import Can from '../../components/ui/Can.jsx';
 
 const toBase64 = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -73,9 +74,9 @@ export default function TryIt({ deploymentId, routes, inputKind, lastTry, childr
           <TextField multiline minRows={4} size="small" placeholder='{"rows": [...]}' value={json}
                      onChange={(e) => setJson(e.target.value)} slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: 12 } } }} />
         )}
-        <Button variant="contained" sx={{ height: 28, fontSize: 13 }} disabled={busy} onClick={send}>
+        <Can action="deploy" what="send a test request to a deployment"><Button variant="contained" sx={{ height: 28, fontSize: 13 }} disabled={busy} onClick={send}>
           Send Request
-        </Button>
+        </Button></Can>
         {result?.error && <Alert severity="error">{result.error}</Alert>}
       </Panel>
       <Panel variant="card"

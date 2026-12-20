@@ -3,6 +3,7 @@
 import { Box, Button } from '@mui/material';
 import { DesignIcon, PageHeading, SegmentedControl } from '../../../../components/ui';
 import DiscussionButton from '../../../../components/collaboration/DiscussionButton';
+import Can from '../../../../components/ui/Can.jsx';
 
 const VIEWS = [{ id: 'canvas', label: 'Canvas' }, { id: 'code', label: 'Code' }];
 const FILLED = { fill: 'currentColor', stroke: 'none' };
@@ -41,27 +42,27 @@ export default function BuilderToolbar({
         {active && <RunChip run={run || {}} cascadeRemaining={cascadeRemaining} />}
         {active && canControl && (
           <>
-            <Button variant="outlined" aria-label="Pause run" onClick={onPause} sx={ICON_BUTTON_SX}>
+            <Can action="write" what="pause a run"><Button variant="outlined" aria-label="Pause run" onClick={onPause} sx={ICON_BUTTON_SX}>
               <DesignIcon name="pauseFilled" size={12} sx={FILLED} />
-            </Button>
-            <Button variant="outlined" aria-label="Stop run" onClick={onStop} sx={ICON_BUTTON_SX}>
+            </Button></Can>
+            <Can action="write" what="stop a run"><Button variant="outlined" aria-label="Stop run" onClick={onStop} sx={ICON_BUTTON_SX}>
               <DesignIcon name="stopFilled" size={12} sx={FILLED} />
-            </Button>
+            </Button></Can>
           </>
         )}
-        {dirty && <Button variant="outlined" onClick={onSave}>Save</Button>}
+        {dirty && <Can action="write" what="save a pipeline"><Button variant="outlined" onClick={onSave}>Save</Button></Can>}
         {discussion && <DiscussionButton target={discussion.target} label={discussion.label} />}
         {onAssistant && (
-          <Button variant="outlined" onClick={onAssistant} sx={{ gap: '6px' }}>
+          <Can action="write" what="use the assistant"><Button variant="outlined" onClick={onAssistant} sx={{ gap: '6px' }}>
             <DesignIcon name="sparkle" size={13} color="assistant.mark" />
             Assistant
-          </Button>
+          </Button></Can>
         )}
         <Button variant="outlined" onClick={onValidate}>Validate</Button>
-        <Button variant="contained" onClick={onRun} disabled={runDisabled} sx={{ gap: '6px' }}>
+        <Can action="write" what="run a pipeline"><Button variant="contained" onClick={onRun} disabled={runDisabled} sx={{ gap: '6px' }}>
           {runIcon && <DesignIcon name="playFilled" size={11} sx={FILLED} />}
           Run
-        </Button>
+        </Button></Can>
       </Box>
     </PageHeading>
   );

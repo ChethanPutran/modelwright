@@ -13,6 +13,7 @@ import { cancelInvite, inviteText, loadTeam, resendInvite, sendInvite } from './
 import InviteDialog from './InviteDialog';
 import MembersTable from './MembersTable';
 import { roleLabel } from './roles';
+import Can from '../../components/ui/Can.jsx';
 
 const small = { minWidth: 0, minHeight: 24, height: 24, py: 0, px: 1, fontSize: 11 };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -50,7 +51,7 @@ export default function Team() {
           label={config.oidc?.enabled ? 'Single sign-on via OIDC · connected' : 'Single sign-on off'}
           sx={{ fontWeight: 400 }}
         />
-        <Button variant="contained" onClick={() => setInviting(true)}>Invite…</Button>
+        <Can action="admin" platform what="invite people"><Button variant="contained" onClick={() => setInviting(true)}>Invite…</Button></Can>
       </PageHeading>
 
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
@@ -85,8 +86,8 @@ export default function Team() {
                 <Typography sx={{ fontSize: 12 }} noWrap>{v.email}</Typography>
                 <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{roleLabel(roles, v.role)} · sent {formatSentDay(v.sent_at)}</Typography>
               </Box>
-              <Button size="small" variant="outlined" sx={small} onClick={() => act(() => resendInvite(v.id), (r) => inviteText(`New invite link for ${v.email}`, r))}>Resend</Button>
-              <Button size="small" variant="outlined" sx={{ ...small, color: 'error.main' }} onClick={() => act(() => cancelInvite(v.id), `Invite to ${v.email} cancelled.`)}>Cancel</Button>
+              <Can action="admin" platform what="resend an invite"><Button size="small" variant="outlined" sx={small} onClick={() => act(() => resendInvite(v.id), (r) => inviteText(`New invite link for ${v.email}`, r))}>Resend</Button></Can>
+              <Can action="admin" platform what="cancel an invite"><Button size="small" variant="outlined" sx={{ ...small, color: 'error.main' }} onClick={() => act(() => cancelInvite(v.id), `Invite to ${v.email} cancelled.`)}>Cancel</Button></Can>
             </Box>
           ))}
           <Box sx={{ p: '9px 12px', borderRadius: 2, bgcolor: 'background.subtle', fontSize: 12, color: 'text.secondary', lineHeight: '1.45 !important' }}>

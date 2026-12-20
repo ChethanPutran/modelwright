@@ -11,6 +11,7 @@ import { DesignIcon, PageHeading, ToolbarActions, designPageSx } from '../../com
 import { MONO_STACK } from '../../components/Theme';
 import { changedValues, fieldErrors } from './settingsForm';
 import BackupPanel from './BackupPanel';
+import Can from '../../components/ui/Can.jsx';
 
 // Pictures for the icon keys the catalog names.
 const SECTION_ICONS = {
@@ -214,7 +215,7 @@ export default function Settings() {
             ))}
             {sectionEditable && (
               <Box sx={{ gridColumn: { sm: 2 }, display: 'flex', gap: '8px' }}>
-                <Button size="small" variant="contained" disabled={!hasChanges || saving} onClick={save}>Save</Button>
+                <Can action="admin" what="change settings"><Button size="small" variant="contained" disabled={!hasChanges || saving} onClick={save}>Save</Button></Can>
                 <Button size="small" disabled={!hasChanges || saving} onClick={() => { setDrafts({}); setErrors({}); }}>
                   Discard
                 </Button>

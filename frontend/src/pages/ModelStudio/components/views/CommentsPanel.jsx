@@ -10,6 +10,7 @@ import { formatTime } from '../../../../utils/format';
 import { errorText } from './viewUtils.js';
 import { addComment, getRevisions, replyComment, resolveComment } from '../../api.js';
 import { useLoad } from './viewUtils.js';
+import Can from '../../../../components/ui/Can.jsx';
 
 const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
 const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
@@ -111,13 +112,13 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ThreadPin thread={current} />
             <Box component="span" sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>{`On "${current.node_label}"`}</Box>
-            <Button
+            <Can action="write" what="resolve comments"><Button
               variant="outlined"
               onClick={() => write(() => resolveComment(graphId, current.id, !current.resolved), replace)}
               sx={{ minHeight: 24, height: 24, fontSize: 12, px: '8px' }}
             >
               {current.resolved ? 'Reopen' : '✓ Resolve'}
-            </Button>
+            </Button></Can>
           </Box>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px', p: '10px 12px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '10px' }}>
             {[current, ...(current.replies || [])].map((m) => (
@@ -143,7 +144,7 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
               />
               <Box sx={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                 <Box component="span" sx={{ ...LAB, flexGrow: 1 }}>{`Pinned to node id ${current.node_uid}, follows it when moved`}</Box>
-                <Button variant="contained" onClick={send} sx={{ minHeight: 24, height: 24, fontSize: 12, px: '14px' }}>Reply</Button>
+                <Can action="write" what="reply to comments"><Button variant="contained" onClick={send} sx={{ minHeight: 24, height: 24, fontSize: 12, px: '14px' }}>Reply</Button></Can>
               </Box>
             </Box>
           </Box>
@@ -198,14 +199,14 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
             sx={{ height: 30, border: 1, borderColor: 'graph.field', borderRadius: '5px', px: '8px', fontSize: 12, bgcolor: 'background.paper', '& input': { p: 0 } }}
           />
           <Box>
-            <Button
+            <Can action="write" what="comment"><Button
               variant="contained"
               disabled={!draft.trim()}
               sx={{ minHeight: 24, height: 24, fontSize: 12 }}
               onClick={() => write(() => addComment(graphId, { node_uid: node.uid || node.id, text: draft.trim() }), (c) => { comments.setData({ ...data, threads: [c, ...(data?.threads || [])], open_count: (data?.open_count ?? 0) + 1 }); setOpenId(c.id); setDraft(''); })}
             >
               Comment
-            </Button>
+            </Button></Can>
           </Box>
         </Box>
       )}

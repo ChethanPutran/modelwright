@@ -8,6 +8,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { formatFeedTime } from '../../utils/format';
 import { createComment, deleteComment, listComments, updateComment } from './api';
+import Can from '../../components/ui/Can.jsx';
 
 function Composer({ placeholder, submitLabel, initial = '', onSubmit, onCancel }) {
   const [text, setText] = useState(initial);
@@ -24,7 +25,7 @@ function Composer({ placeholder, submitLabel, initial = '', onSubmit, onCancel }
         onChange={(e) => setText(e.target.value)} inputProps={{ 'aria-label': placeholder, maxLength: 4000 }} />
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         {onCancel && <Button size="small" onClick={onCancel}>Cancel</Button>}
-        <Button size="small" variant="contained" disabled={!text.trim() || busy} onClick={send}>{submitLabel}</Button>
+        <Can action="write" what="comment"><Button size="small" variant="contained" disabled={!text.trim() || busy} onClick={send}>{submitLabel}</Button></Can>
       </Box>
     </Box>
   );
@@ -69,12 +70,12 @@ function CommentRow({ comment, reply, onChanged, onNotice, onReply }) {
           <Box sx={{ display: 'flex', gap: 1.5, '& .MuiButton-root': { minWidth: 0, p: 0, fontSize: 11 } }}>
             {!reply && <Button size="small" onClick={() => setReplying((r) => !r)}>Reply</Button>}
             {!reply && (
-              <Button size="small" onClick={() => act(() => updateComment(comment.id, { resolved: !comment.resolved }))}>
+              <Can action="write" what="resolve comments"><Button size="small" onClick={() => act(() => updateComment(comment.id, { resolved: !comment.resolved }))}>
                 {comment.resolved ? 'Reopen' : 'Resolve'}
-              </Button>
+              </Button></Can>
             )}
-            {comment.can_edit && <Button size="small" onClick={() => setEditing(true)}>Edit</Button>}
-            {comment.can_edit && <Button size="small" color="error" onClick={() => act(() => deleteComment(comment.id))}>Delete</Button>}
+            {comment.can_edit && <Can action="write" what="edit comments"><Button size="small" onClick={() => setEditing(true)}>Edit</Button></Can>}
+            {comment.can_edit && <Can action="write" what="delete comments"><Button size="small" color="error" onClick={() => act(() => deleteComment(comment.id))}>Delete</Button></Can>}
           </Box>
         )}
         {replying && (

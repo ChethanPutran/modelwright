@@ -9,6 +9,7 @@ import {
 import { apiService } from '../services/api';
 import { DEFAULT_PROJECT } from '../services/project.js';
 import FormRow from './ui/FormRow.jsx';
+import Can from '../components/ui/Can.jsx';
 
 const errorText = (err) => err?.detail || err?.message || String(err);
 
@@ -218,9 +219,9 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
         </DialogContent>
         <DialogActions sx={sheet ? { p: '6px 28px 24px', gap: '10px', '& > :not(style) ~ :not(style)': { ml: 0 } } : { px: 3.5, pb: 2.5 }}>
           <Button variant="outlined" onClick={onClose} disabled={busy} sx={sheet ? { px: '16px', borderColor: 'line.frame' } : undefined}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={busy || !name.trim() || (copying && !copyFrom) || Boolean(template?.disabled)} sx={sheet ? { px: '16px' } : undefined}>
+          <Can action="write" platform what="create a project"><Button type="submit" variant="contained" disabled={busy || !name.trim() || (copying && !copyFrom) || Boolean(template?.disabled)} sx={sheet ? { px: '16px' } : undefined}>
             {creating ? 'Create Project' : 'Save'}
-          </Button>
+          </Button></Can>
         </DialogActions>
       </form>
     </Dialog>

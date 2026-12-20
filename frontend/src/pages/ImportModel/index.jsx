@@ -11,6 +11,7 @@ import { formatBytes, formatCount } from '../../utils/format';
 import { errorText, runAction } from '../../utils/plannedAction';
 import { analyse, getGraph, listSources, startImport } from './api';
 import { MONO_STACK } from '../../components/Theme.jsx';
+import Can from '../../components/ui/Can.jsx';
 
 const MONO = { fontFamily: MONO_STACK };
 
@@ -177,7 +178,7 @@ export default function ImportModel() {
                   inputProps={{ 'aria-label': 'Model id' }}
                   sx={{ flexGrow: 1, height: 28, px: '8px', border: 1, borderColor: 'line.frame', borderRadius: '5px', ...MONO, fontSize: 12, '& input': { p: 0 } }}
                 />
-                <Button variant="outlined" onClick={runAnalysis} disabled={busy || !source.enabled || !modelId.trim()}>Analyse</Button>
+                <Can action="write" what="analyse a model"><Button variant="outlined" onClick={runAnalysis} disabled={busy || !source.enabled || !modelId.trim()}>Analyse</Button></Can>
               </Box>
               {result && <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{`${result.model_class} · ${result.note}`}</Typography>}
             </Box>
@@ -201,7 +202,7 @@ export default function ImportModel() {
         </Box>
         <Box sx={{ display: 'flex', gap: '10px', p: '12px 20px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.inspector', justifyContent: 'flex-end' }}>
           <Button variant="outlined" onClick={close}>Cancel</Button>
-          <Button variant="contained" onClick={doImport} disabled={busy || !result || (result.requires_remote_code && !trust)}>Import</Button>
+          <Can action="write" what="import a model"><Button variant="contained" onClick={doImport} disabled={busy || !result || (result.requires_remote_code && !trust)}>Import</Button></Can>
         </Box>
       </Dialog>
     </Box>

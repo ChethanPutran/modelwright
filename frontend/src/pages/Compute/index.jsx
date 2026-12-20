@@ -20,6 +20,7 @@ import {
 import MachinesTable from './MachinesTable';
 import QueueTable from './QueueTable';
 import RegistrationsTable from './RegistrationsTable';
+import Can from '../../components/ui/Can.jsx';
 
 const money = (amount, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 
@@ -92,7 +93,7 @@ export default function Compute() {
             {`${b.label} backend · coming soon`}
           </Typography>
         ))}
-        <Button variant="contained" onClick={register}>Register Machine…</Button>
+        <Can action="write" platform what="register a machine"><Button variant="contained" onClick={register}>Register Machine…</Button></Can>
       </PageHeading>
 
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}

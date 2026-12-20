@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import SecretAccessFields from './SecretAccessFields';
+import Can from '../../components/ui/Can.jsx';
 
 export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDelete, onRotate }) {
   const [form, setForm] = useState({ scope: secret.scope, execution_id: secret.execution_id, stages: secret.stages });
@@ -15,11 +16,11 @@ export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDele
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button color="error" onClick={() => onDelete(secret)}>Delete</Button>
-        {onRotate && <Button onClick={() => onRotate(secret)} sx={{ mr: 'auto' }}>Rotate…</Button>}
+        <Can action="deploy" what="delete a secret"><Button color="error" onClick={() => onDelete(secret)}>Delete</Button></Can>
+        {onRotate && <Can action="deploy" what="rotate a secret"><Button onClick={() => onRotate(secret)} sx={{ mr: 'auto' }}>Rotate…</Button></Can>}
         {!onRotate && <span style={{ marginRight: 'auto' }} />}
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!form.stages.length} onClick={() => onSave(secret, form)}>Save</Button>
+        <Can action="deploy" what="change a secret"><Button variant="contained" disabled={!form.stages.length} onClick={() => onSave(secret, form)}>Save</Button></Can>
       </DialogActions>
     </Dialog>
   );
@@ -39,7 +40,7 @@ export function RotateSecretDialog({ secret, onClose, onRotate }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!value} onClick={() => onRotate(secret, value)}>Rotate</Button>
+        <Can action="deploy" what="rotate a secret"><Button variant="contained" disabled={!value} onClick={() => onRotate(secret, value)}>Rotate</Button></Can>
       </DialogActions>
     </Dialog>
   );

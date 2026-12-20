@@ -15,6 +15,7 @@ import { keyLabel } from '../../../utils/metricFormat';
 import { downloadArtifact, getCheckpoints, promoteCheckpoint, rerun, saveRetention } from '../api';
 import PromoteDialog from './PromoteDialog';
 import RetentionDialog from './RetentionDialog';
+import Can from '../../../components/ui/Can.jsx';
 
 const fmt = (v) => (typeof v === 'number' ? v.toFixed(3) : '—');
 const lab = { fontSize: 11, color: 'text.secondary' };
@@ -71,7 +72,7 @@ export default function Checkpoints() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', mt: '-2px', lineHeight: 'normal' }}>
       <PageHeading back={{ to: '/dashboard?tab=runs', label: `Run #${c.run_number}` }} title="Checkpoints" subtitle={c.summary}>
         <Box component="span" sx={{ ...lab, lineHeight: 'normal' }}>{`Storage used ${size(c.storage_used_bytes)}`}</Box>
-        <Button variant="outlined" onClick={() => setDialog({ kind: 'retention' })}>Retention…</Button>
+        <Can action="deploy" what="change the retention policy"><Button variant="outlined" onClick={() => setDialog({ kind: 'retention' })}>Retention…</Button></Can>
       </PageHeading>
       <ActionNotice notice={action.notice} onClose={action.clear} />
 
@@ -142,8 +143,8 @@ export default function Checkpoints() {
                     <TableCell>
                       {isKept && i.uri ? (
                         <Box sx={{ display: 'flex', gap: '10px', fontSize: 12, whiteSpace: 'nowrap', '& button': { fontSize: 12, color: 'primary.dark', textDecoration: 'none' } }}>
-                          <Link component="button" type="button" onClick={() => resume(i)} disabled={action.busy}>Resume from here</Link>
-                          <Link component="button" type="button" onClick={() => setDialog({ kind: 'promote', checkpoint: i })}>Promote to model</Link>
+                          <Can action="write" what="resume a run"><Link component="button" type="button" onClick={() => resume(i)} disabled={action.busy}>Resume from here</Link></Can>
+                          <Can action="write" what="promote a checkpoint"><Link component="button" type="button" onClick={() => setDialog({ kind: 'promote', checkpoint: i })}>Promote to model</Link></Can>
                           <Link component="button" type="button" onClick={() => download(i)}>Download</Link>
                         </Box>
                       ) : <Box component="span" sx={lab}>weights deleted</Box>}

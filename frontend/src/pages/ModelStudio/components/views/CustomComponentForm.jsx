@@ -8,6 +8,7 @@ import { errorText, shapeText } from './viewUtils.js';
 import {
   createCustomComponent, deleteCustomComponent, registerCustomComponent, testCustomComponent, updateCustomComponent,
 } from '../../api.js';
+import Can from '../../../../components/ui/Can.jsx';
 
 const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
 const INP = {
@@ -177,14 +178,14 @@ export default function CustomComponentForm({ component, categories, defaultCate
       {notice && <Alert severity={notice.severity} sx={{ fontSize: 12 }}>{notice.text}</Alert>}
 
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-        <Button variant="outlined" disabled={Boolean(busy) || !form.name} onClick={runTest}>Run Test</Button>
+        <Can action="write" what="test a component"><Button variant="outlined" disabled={Boolean(busy) || !form.name} onClick={runTest}>Run Test</Button></Can>
         {id && (
           <Link component="button" underline="none" disabled={Boolean(busy)} sx={{ fontSize: 11, color: 'error.main' }} onClick={() => run('delete', () => deleteCustomComponent(id), () => onDeleted(id))}>
             Delete
           </Link>
         )}
         <Box sx={{ flex: 1 }} />
-        <Button
+        <Can action="write" what="register a component"><Button
           variant="contained"
           disabled={Boolean(busy) || !id || !(test?.ok && test?.matches_rule) || component?.status === 'registered'}
           title={test?.ok ? '' : 'Run a passing test first'}
@@ -192,7 +193,7 @@ export default function CustomComponentForm({ component, categories, defaultCate
           sx={{ px: '14px' }}
         >
           {component?.status === 'registered' ? 'Registered' : 'Register'}
-        </Button>
+        </Button></Can>
       </Box>
     </Box>
   );

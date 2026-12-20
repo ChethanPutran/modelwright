@@ -10,6 +10,7 @@ import * as api from './api';
 import AutomationList from './AutomationList.jsx';
 import StepCards from './StepCards.jsx';
 import RunHistory from './RunHistory.jsx';
+import Can from '../../components/ui/Can.jsx';
 
 const newDraft = (catalog) => ({
   id: null,
@@ -131,11 +132,11 @@ export default function Automations() {
         title={draft?.name || 'Automations'}
         subtitle={draft ? [draft.created_by && `Created by ${draft.created_by.name}`, draft.run_as && `runs as the ${draft.run_as}`].filter(Boolean).join(' · ') : ''}
       >
-        <Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button>
-        <Button variant="outlined" onClick={duplicate} disabled={busy || !draft}>Duplicate</Button>
-        <Button variant="outlined" onClick={rename} disabled={busy || !draft?.id}>Rename…</Button>
-        <Button variant="outlined" onClick={remove} disabled={busy || !draft?.id} sx={{ color: 'error.main' }}>Delete…</Button>
-        <Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button>
+        <Can action="write" what="run an automation"><Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button></Can>
+        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft}>Duplicate</Button></Can>
+        <Can action="write" what="rename an automation"><Button variant="outlined" onClick={rename} disabled={busy || !draft?.id}>Rename…</Button></Can>
+        <Can action="write" what="delete an automation"><Button variant="outlined" onClick={remove} disabled={busy || !draft?.id} sx={{ color: 'error.main' }}>Delete…</Button></Can>
+        <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>
       </PageHeading>
 
       <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={createNew} />
