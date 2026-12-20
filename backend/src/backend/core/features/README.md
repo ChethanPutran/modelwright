@@ -10,7 +10,7 @@ L4 features: built on runs and artifacts; may import every layer below.
 
 | Package | Owner | Purpose |
 |---|---|---|
-| [`assistant/`](assistant/README.md) | Serving and release | Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts pipeline steps, answered by Claude (Anthropic Python SDK) with read-only tools over the caller's project. |
+| [`assistant/`](assistant/README.md) | Serving and release | Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts pipeline steps, answered by Claude (Anthropic Python SDK) or a local OpenAI-compatible model such as vLLM, with read-only tools over the caller's project. |
 | [`automations/`](automations/README.md) | Pipeline engine | Automations (d21 "Automations", ISS-0109): rules that fire on a trigger (a schedule, a finished run, a new dataset version), check conditions and run actions (start a saved pipeline, promote its model if better, notify). |
 | [`bundles/`](bundles/README.md) | Serving and release | Project bundles (d21 "Bundle"): export a project's graphs, datasets and run records as a signed archive. |
 | [`checkpoints/`](checkpoints/README.md) | ML and training | Training checkpoints: the project's retention policy, pruning a step's checkpoints by it, and promoting a checkpoint to a model version. |
