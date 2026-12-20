@@ -2,7 +2,7 @@
 
 Purpose: define what is versioned (pipeline structure, per-step configuration, artifacts), how a recipe configures a whole pipeline, how artifacts declare what they depend on so a change can be classified as breaking, compatible or irrelevant, and how the recipe, data pipeline, run, model, evaluation, deployment and monitoring screens hang off the Pipeline Canvas.
 
-Status: draft for review (2026-12-20). Nothing here is built. It extends [D16](d16-storage-and-experiments.md) (storage, lineage) and [D21](d21-screen-api-contracts.md) (screen contracts), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
+Status: draft, decisions taken 2026-12-20 (§4.2 binding default, §6.3 tokenization as a featurizer, §7.1 data pipeline as a canvas stage). Build starts with phase 1 (§9); nothing else is built. It extends [D16](d16-storage-and-experiments.md) (storage, lineage) and [D21](d21-screen-api-contracts.md) (screen contracts), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
 
 ---
 
@@ -73,7 +73,7 @@ Decision: how a binding resolves.
 | Always pinned | Reproducible | Every recipe edit needs the pipeline updated |
 | **`latest` while editing and for manual runs; pinned (snapshotted) for anything unattended** | Iteration stays easy; schedules, sweeps and automations are reproducible | Two modes to explain |
 
-**Recommendation:** the third. A manual Run uses `latest`. Automations, sweeps and deployments pin the revision when they are created. Either way, **every run records the exact recipe revision it used** (§5), so `latest` is a convenience at start time, never lost history. To be confirmed.
+**Decided:** the third. A manual Run uses `latest`. Automations, sweeps and deployments pin the revision when they are created. Either way, **every run records the exact recipe revision it used** (§5), so `latest` is a convenience at start time, never lost history.
 
 ### 4.3 Resolution order (at run start, not at save)
 
@@ -96,14 +96,24 @@ A recipe is written for a pipeline revision. When the pipeline gets a new revisi
 
 The recipe screen shows the report and offers "update to revision N" (keeps matching nodes, drops orphans, lists new ones). Nothing runs on a recipe that fails the check unless the user chooses to.
 
-### 4.5 Train until the targets are met
+### 4.5 Sweeps, Automations and manual Run are launchers
+
+Today a sweep turns the recipe into a synthetic one-node training pipeline (`RecipeController.pipeline_json`, `core/features/sweeps/runner.py`), and fails when the recipe is saved again because recipes keep only their newest settings. After this design all three start the same thing: *run pipeline P at revision R with recipe C at revision V, plus an overlay or a trigger*.
+
+- A **manual Run** overlays nothing and binds `latest` (§4.2).
+- A **sweep** is a set of runs of one pipeline and one pinned recipe revision, each with a parameter overlay (resolution step 4, §4.3). Because recipe revisions are stored in full, editing the recipe no longer fails the sweep: it keeps running on its pinned revision. The synthetic pipeline goes away; a sweep over a recipe bound to no pipeline still works through the recipe's default train(+evaluate) pipeline, which is itself stored as a pipeline.
+- An **automation** starts a run of a pipeline with a pinned recipe revision on a schedule, a new dataset version or a drift alert (§7).
+
+The recipe stores every revision (a `revisions` list with its settings, bindings and the pipeline revision it was written for), not only the newest.
+
+### 4.6 Train until the targets are met
 
 Two layers, because the pipeline engine is a one-pass dependency graph with no loops:
 
 - **Inside the training step:** `stop_when` (metric, comparison, threshold) and a mandatory budget (`max_steps`, epochs or time). The trainer already evaluates periodically and has early stopping; a target check on each evaluation stops the run with the reason `target_met`, or `budget_exhausted`. The step's output carries `target_met: bool`. Both settings live in the training config model and so in the recipe.
 - **Above the engine (later):** "keep running until met" across runs is a controller like sweeps: it launches runs of the same pipeline with the recipe's current revision and stops when one meets the target or a run budget is spent.
 
-### 4.6 Gate and release
+### 4.7 Gate and release
 
 Steps can declare `run_if: <expression over an upstream output>`, for example `train.target_met`. A skipped step is recorded as skipped, not failed. A **Release** step (or the registry action it wraps) publishes the model as a registered version when its gate holds, with the recipe revision, dataset version and metrics in its provenance. A new dataset version can start a run of the pipeline through Automations (to be checked: whether its trigger vocabulary already includes dataset versions).
 
@@ -144,7 +154,19 @@ Each artifact version stores, besides its content hash and the producing run, st
 | Evaluation report | Metric names, the dataset version | the model and dataset versions |
 | Deployment | The model version it serves | the model's input signature |
 
-### 6.3 Classifying a change
+### 6.3 Featurizers and fitted artifacts
+
+Tokenization is specific to the text data type, and so are image resizing, spectrograms and windowing. The platform already has `featurize` (dispatching on the modality registry) for the others; tokenization sits beside it as a separate stage. It also differs from a row transform in that it is **fitted**: it learns a vocabulary and must travel with the model. Normalization statistics and scalers are the same kind of thing.
+
+Decision: a **featurizer** is a step of `featurize`, chosen by data type, that may produce a **fitted artifact** with a contract (§6.2).
+
+- Text: `tokenize` (vocabulary hash, special tokens, max length). Table: `normalize` and `encode` (statistics, category maps). Image, audio, video, time series: their existing options, which are stateless or whose parameters are recorded (an ImageNet normalisation, a window length).
+- A fitted featurizer runs **after the split and fits on the train rows only**, so validation data cannot leak into a vocabulary or a statistic.
+- The fitted artifact is stored with the model and applied at serving (§6.4).
+- A pretrained or fine-tuned model takes its tokenizer from the model: no tokenize step is needed, and the training stage already refuses scratch training without one.
+- Compatibility: the `tokenization` stage stays as an alias of "featurize, text" so saved pipelines and templates load unchanged.
+
+### 6.4 Classifying a change
 
 When a new version of an artifact appears (a dataset rebuilt, a tokenizer retrained), compare its contract and hash with those recorded by each dependant:
 
@@ -156,7 +178,7 @@ When a new version of an artifact appears (a dataset rebuilt, a tokenizer retrai
 
 Normalization is the delicate case in the request. A model trained on raw features and later fed normalized ones is wrong even though the shape is the same. So **normalization parameters are an artifact stored with the model** and applied at serving: a model keeps working on its own normalization, and adding normalization to the *next* dataset version produces a new, compatible-but-different dataset and, if the model is retrained, a model with the new statistics. A model whose normalization requirement is absent from its record is treated as "unknown" and flagged rather than assumed safe. **Difficulty:** substantial engineering; tabular and tokenizer contracts first, other modalities extend the same shape through the modality registry.
 
-### 6.4 The dependency view
+### 6.5 The dependency view
 
 From §6.1 and the existing `lineage_edges`: `GET /pipelines/lineage` gains versions and statuses (`current`, `stale`, `invalid`). The same data answers "what breaks if I change this" (walk down) and "what was this built from" (walk up). The screens below read it; none keep their own copy.
 
@@ -180,6 +202,14 @@ The canvas owns structure. Every other screen is a view on a pipeline, a run or 
 
 Navigation follows the same objects: from any artifact, "open pipeline" jumps to the pipeline revision and node that produced it, and from the canvas, a node links to its latest artifacts.
 
+### 7.1 The data pipeline is a canvas stage
+
+Structure is defined only on the canvas. A **Data** stage points at a data pipeline (D11) and builds a dataset version with provenance and a contract (§6.2); training, featurizing and evaluation consume that version through the artifact resolver like any other dataset. The standalone Data Pipeline screen stays as the editor that stage opens. A run of the canvas pipeline builds the dataset, so a changed data pipeline revision is part of the run record (§5).
+
+### 7.2 A pipeline page
+
+Each pipeline gets one page that gathers what belongs to it: its structure and revisions, the recipes bound to it, its runs, sweeps and automations, and the artifacts it produced with their status. Recipes and Sweeps stay in the sidebar's Train section as cross-pipeline lists, but each row names its pipeline and opens it there.
+
 ## 8. API sketch
 
 Contracts are written first in `api/planned/` (D21), then implemented.
@@ -189,16 +219,17 @@ Contracts are written first in `api/planned/` (D21), then implemented.
 - `POST /pipelines/definitions/{id}/runs` with `{recipe, revision?}`: a canvas run with a recipe (resolution §4.3).
 - `GET /pipelines/executions/{id}`: gains `pipeline_revision`, `recipe_binding`, `steps[].config_hash`, `steps[].fingerprint`.
 - `GET /pipelines/runs/compare?a=&b=`: node-by-node configuration diff.
-- `GET /pipelines/lineage`: gains versions and statuses; `GET /artifacts/{uri}/impact?candidate=`: the §6.3 classification of a candidate new version against the dependants.
+- `GET /pipelines/lineage`: gains versions and statuses; `GET /artifacts/{uri}/impact?candidate=`: the §6.4 classification of a candidate new version against the dependants.
 
 ## 9. Phases
 
-1. **Complete the run record** (§5): pipeline revision, recipe binding, step config hashes and fingerprints. Small, and everything else reads it. Straightforward.
-2. **Canvas takes a recipe** (§4.1 to §4.3): binding, the single resolution function, recipe Run and sweeps moved onto it. Training stage first, then the other stages.
-3. **Versioned lineage and dependency view** (§6.1, §6.4): versions on lineage ends, the "what depends on this" view and run comparison.
-4. **Contracts and classification** (§6.2, §6.3): tabular and tokenizer first; normalization stored with the model; refuse `invalid` pairs in evaluate, deploy and batch.
-5. **Targets, gates and release** (§4.5, §4.6).
-6. **Retrain controller and automations** triggers (§4.5, §7).
+1. **Complete the run record** (§5): pipeline revision, recipe binding, per-step config hashes and fingerprints. Small, and everything else reads it. Straightforward.
+2. **One resolution function and the recipe on the canvas** (§4.1 to §4.3): per-node recipes with stored revisions, the binding, recipe Run on the same function, then the training stage first and the other stages after.
+3. **Versioned lineage, dependency view and run diff** (§6.1, §6.5).
+4. **Contracts, classification and featurizers** (§6.2 to §6.4): tabular and tokenizer first; tokenization and normalization as featurizers; normalization stored with the model; `invalid` pairs refused by evaluate, deploy and batch.
+5. **Data pipeline as a canvas stage** (§7.1) and the pipeline page (§7.2).
+6. **Sweeps and Automations as launchers** (§4.5), with triggers for a new dataset version and drift.
+7. **Targets, gates and release** (§4.6, §4.7) and the monitoring-to-retrain loop.
 
 ## 10. Risks and open questions
 
@@ -207,4 +238,4 @@ Contracts are written first in `api/planned/` (D21), then implemented.
 - **Back-fill.** Existing runs and artifacts have no hashes or contracts. They are shown as "recorded before versioning" and join the graph by lineage only.
 - **Recipe schema.** Today's recipe holds training settings only; the per-node shape needs a migration of stored recipes (their settings become the `train` node's, their binding unchanged) and the form from the stage catalog must render each node's stage fields.
 - **Cost of checking.** Impact checks run on a new artifact version, not continuously, and read stored contracts only (no data scan).
-- **Open for decision:** the §4.2 default (recommended above); whether a canvas node edit that shadows a recipe value should warn; whether `run_if` is a restricted expression or a fixed set of comparisons (recommended: fixed comparisons first).
+- **Open for decision:** whether a canvas node edit that shadows a recipe value should warn; whether `run_if` is a restricted expression or a fixed set of comparisons (recommended: fixed comparisons first).
