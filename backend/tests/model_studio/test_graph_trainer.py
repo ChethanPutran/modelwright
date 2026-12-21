@@ -207,6 +207,37 @@ async def test_training_handler_trains_a_saved_graph(tmp_path: Path, monkeypatch
     assert Path(job.config.output_model_path, "weights.safetensors").exists()
 
 
+@pytest.mark.asyncio
+async def test_training_handler_keeps_the_checkpoint_when_the_step_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.common.job_models import TrainingJob
+    from backend.core.engines.model_studio.mgir import ModelPackage
+    from backend.core.engines.model_studio.store import ModelGraphStore
+    from backend.core.engines.model_studio.trainer import CHECKPOINT_FILE
+    from backend.core.features.stages.training import TrainingHandler
+    from backend.core.platform.config import settings
+
+    monkeypatch.setattr(settings, "MODEL_STORAGE_PATH", tmp_path / "models")
+    saved = ModelGraphStore(tmp_path / "models" / "graphs").create(
+        ModelPackage.model_validate(_package("mlp_regressor"))
+    )
+    job = TrainingJob()
+    job.train_model_config.model_type = "graph"
+    job.dataset_config.dataset_path = str(_regression_csv(tmp_path / "d.csv"))
+    job.config.model_graph = saved["id"]
+    job.config.num_epochs = 3
+    job.config.checkpoint_every_epochs = 2
+    job.config.checkpoint_retention = "step"
+    job.config.keep_last = True
+
+    result = await TrainingHandler().execute(job)
+
+    checkpoint = Path(job.config.output_model_path, CHECKPOINT_FILE)
+    assert checkpoint.exists() and result["checkpoint"] == str(checkpoint)
+    assert torch.load(checkpoint, weights_only=True)["epoch"] == 3
+
+
 def test_training_catalog_offers_graphs_with_conditional_fields() -> None:
     from backend.core.pipeline.engine.stage_catalog import stage_catalog
 

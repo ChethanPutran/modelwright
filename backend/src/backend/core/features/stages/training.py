@@ -26,6 +26,7 @@ from backend.core.features.checkpoints.apply import apply_retention
 from backend.core.features.checkpoints.store import get_project_settings_store
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
+from backend.core.pipeline.engine.run_insights import LOWER_IS_BETTER, METRIC_LABELS
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
 
@@ -49,8 +50,23 @@ def _model_name(job: TrainingJob) -> str:
     return "" if name.lower() in PLACEHOLDER_NAMES else name
 
 
+def step_retention(c: Any) -> RetentionPolicy | None:
+    """The step's own retention policy when it sets one (``checkpoint_retention="step"``), else None."""
+    if c.checkpoint_retention != "step":
+        return None
+    if c.keep_best and c.keep_best_metric not in METRIC_LABELS:
+        raise ValueError(f"Unknown checkpoint metric {c.keep_best_metric!r}; use one of {', '.join(METRIC_LABELS)}")
+    return RetentionPolicy(
+        keep_best=c.keep_best, metric=c.keep_best_metric,
+        mode="min" if c.keep_best_metric in LOWER_IS_BETTER else "max", keep_last=c.keep_last,
+    )
+
+
 async def _retention_policy(job: TrainingJob) -> RetentionPolicy:
-    """The checkpoint retention policy of the job's project (the default when it cannot be read)."""
+    """The step's retention policy, else its project's (the default when that cannot be read)."""
+    own = step_retention(job.config)
+    if own is not None:
+        return own
     try:
         return await get_project_settings_store().retention(str(job.metadata.get("project_id") or "default"))
     except (SQLAlchemyError, OSError) as exc:
@@ -204,6 +220,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             resume_from=c.resume_from, normalization_path=c.normalization_path, cv_folds=c.cv_folds,
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
             extras=_extras(c), distributed=_distribution(c),
+            checkpoint_every_epochs=c.checkpoint_every_epochs, keep_checkpoint=(await _retention_policy(job)).keep_last,
         )
         control = self._control_for(job)
         library = await asyncio.to_thread(_custom_library, package, store.project(c.model_graph))

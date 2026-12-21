@@ -66,5 +66,6 @@ No other backend package.
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
+- `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 
 <!-- module-facts:end -->
