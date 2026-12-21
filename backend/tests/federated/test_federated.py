@@ -153,10 +153,14 @@ async def test_settings_change_applies_to_later_rounds(service: FederatedService
             break
         await asyncio.sleep(0.05)
     current = (await service.get("default", job["id"]))["settings"]
-    changed = await service.update_settings("default", job["id"], {**current, "rounds": 4, "aggregation": "fedprox"})
-    assert changed["settings"]["rounds"] == 4 and changed["settings"]["aggregation"] == "fedprox"
+    # Relative to the rounds already finished: a fixed small number races a fast runner (rounds cannot go below those).
+    target = (await service.get("default", job["id"]))["round"] + 6
+    changed = await service.update_settings(
+        "default", job["id"], {**current, "rounds": target, "aggregation": "fedprox"}
+    )
+    assert changed["settings"]["rounds"] == target and changed["settings"]["aggregation"] == "fedprox"
     await service.wait(job["id"])
-    assert (await service.get("default", job["id"]))["round"] <= 4
+    assert (await service.get("default", job["id"]))["round"] <= target
     with pytest.raises(FederatedConflictError):
         await service.update_settings("default", job["id"], current)  # finished
 
