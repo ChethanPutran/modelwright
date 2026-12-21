@@ -188,6 +188,15 @@ Recommendation: **Python packages with entry points plus a declarative manifest*
 - **Project-local components**: a user writes a custom layer in the editor's code panel; it is stored as a code blob in the project and wrapped in an auto-generated manifest. No packaging needed until they want to share it. This covers the spec's "create custom components and register them in the library".
 - **OCI image plugins** for heavyweight kinds (simulators, deployment targets with big SDKs) where the manifest points at an image instead of a Python entry point.
 
+**Implemented (2026-12-21, `core/features/plugins`).** The entry-point group is `modelwright.plugins` (this supersedes the
+`platform.plugins` name above). The entry point names a module with `MANIFEST` (validated by `PluginManifest`: name,
+semver version, kinds, `plugin_api`, permissions) and `register(context)`. Folder plugins (`RUNTIME_PATH/plugins/<name>/plugin.json`)
+load only with `PLUGINS_ALLOW_DIRECTORY=true` and after an admin enables them. State (enabled, approved permissions) is
+`plugins/state.json`. Registered components and cloud targets are tracked and removed on disable or on a failed
+`register`; a plugin that fails to import, validate or register is recorded as `failed` and never stops startup. The
+registry runs plugin code in the API process, so there is no sandbox and no remote install: the build service and OCI
+paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`.
+
 Discovery flow:
 
 ```mermaid

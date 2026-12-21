@@ -7,7 +7,9 @@ editor (diagnostics, edge shapes) and code generation (resolved parameters, stat
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+import json
+import threading
+from collections import OrderedDict, defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -65,6 +67,114 @@ class Endpoint:
 
 
 @dataclass
+class _InferOutcome:
+    """What a component's shape rule did for one set of input types: the output types or the error, plus the
+    assumptions it recorded. A pure function of the component, its parameters and the input types."""
+
+    component: Component
+    outputs: dict[str, TensorType] | None
+    error: ShapeError | None
+    assumptions: list[tuple[str, str, str]]
+
+
+@dataclass
+class _ParamOutcome:
+    """Result of resolving one node's parameters: the values and count, or the diagnostics it produced."""
+
+    component: Component
+    params: dict[str, Any] | None
+    count: int
+    diagnostics: list[tuple[str, str, dict[str, Any]]]
+
+
+class NodeCache:
+    """Per-node memo that makes validation incremental (module C, d09 §11).
+
+    A node's shape result depends only on its component, resolved parameters and input types, so a re-validation after
+    an edit re-runs the rule only for nodes whose inputs changed (the edited node and whatever downstream of it saw a
+    different type) and replays the rest. Results are identical to a full validation because the key is the full
+    input of the pure rule; the cache never trusts a caller's hint. ``evaluated`` and ``reused`` list the nodes of
+    the last ``analyze`` call. Thread-safe; bounded (oldest entries leave first).
+    """
+
+    def __init__(self, max_entries: int = 4096) -> None:
+        self.max_entries = max_entries
+        self._infer: OrderedDict[Any, _InferOutcome] = OrderedDict()
+        self._params: OrderedDict[Any, _ParamOutcome] = OrderedDict()
+        self._env_key: Any = None
+        self._lock = threading.Lock()
+        self.evaluated: list[str] = []
+        self.reused: list[str] = []
+
+    def begin(self, env_key: Any) -> None:
+        """Start one analysis; symbol examples and the default batch are part of every key, so a change clears."""
+        with self._lock:
+            if env_key != self._env_key:
+                self._infer.clear()
+                self._params.clear()
+                self._env_key = env_key
+            self.evaluated = []
+            self.reused = []
+
+    def get_infer(self, key: Any, component: Component) -> _InferOutcome | None:
+        with self._lock:
+            hit = self._infer.get(key)
+            if hit is None or hit.component is not component:
+                return None
+            self._infer.move_to_end(key)
+            return hit
+
+    def put_infer(self, key: Any, outcome: _InferOutcome) -> None:
+        with self._lock:
+            self._infer[key] = outcome
+            while len(self._infer) > self.max_entries:
+                self._infer.popitem(last=False)
+
+    def get_params(self, key: Any, component: Component) -> _ParamOutcome | None:
+        with self._lock:
+            hit = self._params.get(key)
+            if hit is None or hit.component is not component:
+                return None
+            self._params.move_to_end(key)
+            return hit
+
+    def put_params(self, key: Any, outcome: _ParamOutcome) -> None:
+        with self._lock:
+            self._params[key] = outcome
+            while len(self._params) > self.max_entries:
+                self._params.popitem(last=False)
+
+
+def downstream_nodes(package: ModelPackage, changed: list[str], definition: str | None = None) -> list[str]:
+    """The changed nodes and every node reachable from them in ``definition`` (default: the main one)."""
+    try:
+        _, main = package.main_definition()
+    except ValueError:
+        return []
+    target = package.definitions.get(definition) if definition else main
+    if target is None:
+        return []
+    children: dict[str, list[str]] = defaultdict(list)
+    for edge in target.edges:
+        src, dst = _parse_endpoint(edge.src), _parse_endpoint(edge.dst)
+        if src and dst:
+            children[src.node].append(dst.node)
+    known = {n.id for n in target.nodes}
+    seen: set[str] = set()
+    frontier = [n for n in changed if n in known]
+    while frontier:
+        n = frontier.pop()
+        if n not in seen:
+            seen.add(n)
+            frontier.extend(children[n])
+    return [n.id for n in target.nodes if n.id in seen]
+
+
+def _stable(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, default=repr)
+
+
+@dataclass
 class Analysis:
     package: ModelPackage
     definition_name: str = ""
@@ -84,6 +194,7 @@ class Analysis:
     stack: tuple[str, ...] = ()  # enclosing definitions while analysing a subgraph instance
     subgraphs: dict[str, Analysis] = field(default_factory=dict)  # instance node id -> analysis of its body
     definition_of: dict[str, str] = field(default_factory=dict)  # instance node id -> definition name
+    cache: NodeCache | None = None  # set on the top-level analysis only; subgraph bodies are never cached
 
     @property
     def nested(self) -> bool:
@@ -98,9 +209,17 @@ class Analysis:
         self.diagnostics.append(Diagnostic(code, message, severity=severity, **where))
 
 
-def analyze(package: ModelPackage, config: ModelStudioConfig = MODEL_STUDIO, definition: str | None = None) -> Analysis:
-    """Analyse the main definition, or ``definition`` on its own (declared input types, parameter defaults)."""
-    a = Analysis(package=package, config=config)
+def analyze(
+    package: ModelPackage,
+    config: ModelStudioConfig = MODEL_STUDIO,
+    definition: str | None = None,
+    cache: NodeCache | None = None,
+) -> Analysis:
+    """Analyse the main definition, or ``definition`` on its own (declared input types, parameter defaults).
+
+    With a ``cache`` kept from an earlier call, only nodes whose parameters or input types changed are re-checked; the
+    result equals a full analysis."""
+    a = Analysis(package=package, config=config, cache=cache)
     try:
         main_name, main = package.main_definition()
     except ValueError as exc:
@@ -122,6 +241,8 @@ def analyze(package: ModelPackage, config: ModelStudioConfig = MODEL_STUDIO, def
         a.add("E-LIMIT-001", f"Graphs are limited to {config.max_nodes} nodes and {config.max_edges} edges")
         return a
     a.env = ShapeEnv.from_symbols(package.symbols, config.default_batch_example)
+    if cache is not None:
+        cache.begin((definition, sorted((str(s), v) for s, v in a.env.examples.items()), sorted(a.env.symbols)))
     bindings = _bind_definition_params(a, a.definition, args)
     _run(a, a.definition, bindings)
     from backend.core.engines.model_studio import estimators  # lazy: estimators imports this module
@@ -425,19 +546,35 @@ def _resolve_params(a: Analysis, definition: Definition, bindings: dict[str, Any
                 raw[name] = value
         if failed:
             continue
-        try:
-            params = normalize_params(comp, raw)
-        except ParamError as exc:
-            a.add("E-PARAM-001", f"{node.id} ({comp.label}): {exc}", node=node.id, param=exc.param)
-            continue
-        ok = True
-        for check, message, param in comp.checks:
-            if not check(params):
-                a.add("E-PARAM-002", f"{node.id} ({comp.label}): {message}", node=node.id, param=param)
-                ok = False
-        if ok:
-            a.params[node.id] = params
-            a.param_counts[node.id] = comp.count(params)
+        cache = a.cache if node.id not in a.definition_of else None
+        key = (node.id, comp.ref, _stable(raw)) if cache is not None else None  # messages name the node
+        outcome = cache.get_params(key, comp) if cache is not None else None
+        if outcome is None:
+            outcome = _check_params(node.id, comp, raw)
+            if cache is not None:
+                cache.put_params(key, outcome)
+        for code, message, where in outcome.diagnostics:
+            a.add(code, message, node=node.id, **where)
+        if outcome.params is not None:
+            a.params[node.id] = outcome.params
+            a.param_counts[node.id] = outcome.count
+
+
+def _check_params(node_id: str, comp: Component, raw: dict[str, Any]) -> _ParamOutcome:
+    try:
+        params = normalize_params(comp, raw)
+    except ParamError as exc:
+        return _ParamOutcome(
+            comp, None, 0, [("E-PARAM-001", f"{node_id} ({comp.label}): {exc}", {"param": exc.param})]
+        )
+    failed = [
+        ("E-PARAM-002", f"{node_id} ({comp.label}): {message}", {"param": param})
+        for check, message, param in comp.checks
+        if not check(params)
+    ]
+    if failed:
+        return _ParamOutcome(comp, None, 0, failed)
+    return _ParamOutcome(comp, params, comp.count(params), [])
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -468,37 +605,64 @@ def _infer(a: Analysis, definition: Definition, input_types: dict[str, TensorTyp
                 break
             inputs[spec.name] = a.types[src.key]
         else:
-            before = len(a.env.assumptions)
-            try:
-                outputs = comp.rule(a.env, params, inputs)
-            except ShapeError as exc:
-                fixes = [dict(f.to_dict(), op={**f.op, "node": node.id}) for f in exc.fixes]
-                src = sources.get(exc.port) if exc.port else None
+            outcome = _evaluate_node(a, node, comp, params, inputs)
+            a.env.assumptions.extend(outcome.assumptions)
+            if outcome.error is not None:
+                error = outcome.error
+                fixes = [dict(f.to_dict(), op={**f.op, "node": node.id}) for f in error.fixes]
+                src = sources.get(error.port) if error.port else None
                 detail = None
                 upstream_node = next((n for n in a.order if src is not None and n.id == src.node), None)
-                if upstream_node is not None and exc.actual:
+                if upstream_node is not None and error.actual:
                     upstream = _display_name(upstream_node)
-                    detail = f"{upstream} outputs {exc.actual}, so this layer cannot accept it."
+                    detail = f"{upstream} outputs {error.actual}, so this layer cannot accept it."
                 a.add(
-                    exc.code,
-                    f"{node.id} ({comp.label}): {exc.message}",
+                    error.code,
+                    f"{node.id} ({comp.label}): {error.message}",
                     node=node.id,
-                    port=exc.port,
+                    port=error.port,
                     fixes=fixes,
-                    title=exc.title,
+                    title=error.title,
                     detail=detail,
-                    actual=exc.actual,
-                    expected=exc.expected,
+                    actual=error.actual,
+                    expected=error.expected,
                 )
                 continue
+            outputs = outcome.outputs or {}
             for out_port, t in outputs.items():
                 a.types[(node.id, out_port)] = t
-            for lhs, rhs, where in a.env.assumptions[before:]:
+            for lhs, rhs, where in outcome.assumptions:
                 a.add(
                     "W-SHAPE-101",
                     f"{node.id}: assumed {lhs} == {rhs} ({where}); it cannot be checked statically",
                     node=node.id,
                 )
+
+
+def _evaluate_node(
+    a: Analysis, node: Node, comp: Component, params: dict[str, Any], inputs: dict[str, TensorType]
+) -> _InferOutcome:
+    """Run the node's shape rule, or replay the cached result for the same component, parameters and input types.
+
+    Subgraph instances are never cached: their rule records the body analysis on ``a``."""
+    cache = a.cache if node.id not in a.definition_of else None
+    key = (comp.ref, _stable(params), tuple(inputs.items())) if cache is not None else None
+    if cache is not None:
+        hit = cache.get_infer(key, comp)
+        if hit is not None:
+            cache.reused.append(node.id)
+            return hit
+    before = len(a.env.assumptions)
+    try:
+        outcome = _InferOutcome(comp, comp.rule(a.env, params, inputs), None, [])
+    except ShapeError as exc:
+        outcome = _InferOutcome(comp, None, exc, [])
+    outcome.assumptions = list(a.env.assumptions[before:])
+    del a.env.assumptions[before:]  # the caller appends them, so a replay and a fresh run add the same entries
+    if cache is not None:
+        cache.put_infer(key, outcome)
+        cache.evaluated.append(node.id)
+    return outcome
 
 
 def _bind_instance_input(a: Analysis, name: str, declared: Any, actual: TensorType | None) -> None:
