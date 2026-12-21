@@ -123,7 +123,9 @@ const EDGE_TYPES = { elbow: ElbowEdge };
 export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onPaneClick, onConnect, onDisconnect, onNodeMove, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
   const theme = useTheme();
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
-  const [rfEdges, setEdges] = useEdgesState([]);
+  const [rfEdges, setEdges, onEdgesStateChange] = useEdgesState([]);
+  // Only selection is applied here; a removal comes back through the owner (onDisconnect) as new props, never by itself.
+  const handleEdgesChange = useCallback((changes) => onEdgesStateChange(changes.filter((c) => c.type !== 'remove')), [onEdgesStateChange]);
   const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
 
   useEffect(() => {
@@ -139,7 +141,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   // Lines follow the cards as they are dragged: positions come from React Flow's node state.
   const placed = useMemo(() => Object.fromEntries(rfNodes.map((n) => [n.id, n.position])), [rfNodes]);
   useEffect(() => {
-    setEdges(edges.filter((e) => byId[e.source] && byId[e.target] && placed[e.source] && placed[e.target]).map((e) => {
+    setEdges((current) => edges.filter((e) => byId[e.source] && byId[e.target] && placed[e.source] && placed[e.target]).map((e) => {
       const a = byId[e.source];
       const b = byId[e.target];
       const { from, to } = edgeSides(placed[e.source], placed[e.target]);
@@ -152,6 +154,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         targetHandle: `t-${to}`,
         type: 'elbow',
         // An implied arrow (a step reads from a step no arrow joins to it) is shown, never selected or deleted.
+        selected: Boolean(current.find((c) => c.id === `${e.source}->${e.target}`)?.selected),
         selectable: !e.implied,
         deletable: !e.implied,
         data: { active: edgeActive(a.run, b.run), draft, implied: Boolean(e.implied), d: (e.implied ? impliedPath : edgePath)(placed[e.source], placed[e.target], draft ? 'draft' : 'stage') },
@@ -194,6 +197,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
+        onEdgesChange={handleEdgesChange}
         onNodeClick={handleNodeClick}
         onNodeDragStop={handleNodeDragStop}
         onPaneClick={onPaneClick}
