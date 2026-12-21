@@ -95,3 +95,99 @@ def test_detach_flag_restarts_the_runner_in_the_background(
         )
     ]
     assert "pid 4242" in capsys.readouterr().out
+
+
+def test_worker_flags_pass_through_detach_and_unit_ids_make_safe_file_names(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[tuple[list[str], str]] = []
+    monkeypatch.setattr(runner, "detach", lambda command, name, log_dir: calls.append((command, name)) or (1, log_dir))
+    monkeypatch.setattr(runner.settings, "LOG_PATH", tmp_path)
+    argv = ["runner", "pipeline-worker", "-d", "--worker-id", "box/w0", "--gpus", "1", "--pools", "gpu,cpu"]
+    monkeypatch.setattr(sys, "argv", [*argv, "--machine-id", "box", "--gpu-memory-fraction", "0.5"])
+
+    runner.main()
+
+    ((command, name),) = calls
+    assert command[3:] == [
+        "pipeline-worker", "--worker-id", "box/w0", "--machine-id", "box",
+        "--gpus", "1", "--pools", "gpu,cpu", "--gpu-memory-fraction", "0.5",
+    ]  # fmt: skip
+    assert name == "pipeline-worker-box/w0"
+
+
+def test_detach_turns_a_unit_id_into_one_file_name(tmp_path: Path, started_pids: list[int]) -> None:
+    pid, log_path = runner.detach(_SLEEP_COMMAND, "pipeline-worker-box/w0", tmp_path, startup_check_seconds=0.5)
+    started_pids.append(pid)
+    assert log_path == tmp_path / "pipeline-worker-box_w0.log"
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--gpus", "zero"], "invalid literal"),
+        (["--pools", "tpu"], "unknown pool"),
+        (["--gpu-memory-fraction", "2"], "at most 1"),
+    ],
+)
+def test_bad_worker_flags_are_refused(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], flags: list[str], message: str
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["runner", "pipeline-worker", *flags])
+    with pytest.raises(SystemExit) as raised:
+        runner.main()
+    assert raised.value.code == 2 and message in capsys.readouterr().err
+
+
+def test_gpus_are_pinned_before_the_worker_starts(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+
+    async def fake_worker(
+        worker_id: str | None, machine_id: str | None, pools: list[str], gpus: list[int], unit_id: str | None
+    ) -> None:
+        seen.update(cuda=os.environ.get("CUDA_VISIBLE_DEVICES"), worker=worker_id, pools=pools, gpus=gpus, unit=unit_id)
+
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0,1,2,3")
+    monkeypatch.setattr(runner, "run_pipeline_worker", fake_worker)
+    monkeypatch.setattr(
+        sys, "argv", ["runner", "pipeline-worker", "--gpus", "2,3", "--pools", "gpu", "--unit-id", "b/w1"]
+    )
+
+    runner.main()
+
+    assert seen == {"cuda": "2,3", "worker": None, "pools": ["gpu"], "gpus": [2, 3], "unit": "b/w1"}
+    runner.pin_gpus([])
+    assert os.environ["CUDA_VISIBLE_DEVICES"] == ""
+    runner.pin_gpus(None)  # leaves it as it is
+    assert os.environ["CUDA_VISIBLE_DEVICES"] == ""
+
+
+def test_the_default_worker_id_is_unique_on_the_host() -> None:
+    from backend.core.pipeline.engine.orchestration.worker import default_worker_id
+
+    first, second = default_worker_id(), default_worker_id()
+    assert first != second and first.rsplit("-", 1)[0] == second.rsplit("-", 1)[0]
+
+
+def test_sigterm_drains_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    class Worker:
+        stopped = False
+
+        async def stop(self) -> None:
+            Worker.stopped = True
+
+    async def scenario() -> None:
+        runner.stop_on_signal(Worker())  # type: ignore[arg-type]
+        os.kill(os.getpid(), signal.SIGTERM)
+        for _ in range(50):
+            if Worker.stopped:
+                return
+            await asyncio.sleep(0.02)
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    assert Worker.stopped
