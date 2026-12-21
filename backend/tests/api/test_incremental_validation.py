@@ -7,10 +7,11 @@ import random
 from typing import Any
 
 from fastapi.testclient import TestClient
-from .studio_app import studio_app
 
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.validator import NodeCache, analyze, downstream_nodes, report
+
+from .studio_app import studio_app
 
 CHAIN = 6
 WIDTHS = [8 + 2 * i for i in range(CHAIN + 1)]  # distinct per node, so no two nodes share a cache entry
