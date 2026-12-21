@@ -1,7 +1,8 @@
 """The data-sources service: the provider catalog, the project's storage connections with their live status, and
 Hugging Face Hub search, details and import.
 
-Hub calls go through an HTTP client made by ``http_factory`` (``PoliteHttpClient`` by default: public addresses
+Kaggle, OpenML and torchvision go through ``connectors`` (a blocking SDK client made by ``connector_factory``; Kaggle's
+credentials are a project secret named in ``token_secret``). Hub calls go through an HTTP client made by ``http_factory`` (``PoliteHttpClient`` by default: public addresses
 only, timeouts, rate limit). An import runs as a one-step orchestrator run (job type ``dataset_import``, ISS-0200:
 the Jobs screen stops it, it runs on shared-memory workers, a restart fails it) and is recorded in
 ``dataset_imports``. An import of a gated or private dataset names a project secret holding a Hugging Face token
@@ -21,7 +22,7 @@ from typing import Any, Protocol
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.data_job_configs import HubImportConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
-from backend.core.features.data_sources import connection_rules, connections, hub, importer, providers
+from backend.core.features.data_sources import connection_rules, connections, connectors, hub, importer, providers
 from backend.core.features.data_sources.models import DataSourceError, DataSourceNotFoundError
 from backend.core.features.data_sources.store import DataSourceStore, aware
 from backend.core.platform.job_progress import JobProgress, JobStarter
@@ -79,6 +80,7 @@ class DataSourceService:
         http_factory: HttpFactory = polite_http,
         secrets: SecretReader = read_secret,
         secret_check: Callable[[str, str], Awaitable[bool]] = secret_exists,
+        connector_factory: connectors.ConnectorFactory = connectors.make_connector,
     ) -> None:
         self.store = store
         self.datasets = datasets
@@ -86,6 +88,7 @@ class DataSourceService:
         self.http_factory = http_factory
         self.secrets = secrets
         self.secret_check = secret_check
+        self.connector_factory = connector_factory
 
     @staticmethod
     def providers() -> list[dict[str, Any]]:
@@ -95,7 +98,7 @@ class DataSourceService:
 
     async def _status(self, row: Any) -> connections.Check:
         credentials = None
-        if row.provider_id == "s3" and row.secret_name:
+        if row.provider_id in providers.SECRET_STORAGE and row.secret_name:
             try:
                 credentials = await self.secrets(row.project_id, row.secret_name, f"storage connection {row.uri}")
             except PermissionError as exc:
@@ -152,6 +155,18 @@ class DataSourceService:
 
     # ---------------------------------------------------------------- hub
 
+    async def _connector(
+        self, provider_id: str, project_id: str, token_secret: str | None, reader: str
+    ) -> connectors.DatasetConnector:
+        """The connector of a Kaggle, OpenML or torchvision request, with the credentials of ``token_secret``."""
+        credentials = None
+        if token_secret:
+            try:
+                credentials = await self.secrets(project_id, token_secret, reader)
+            except PermissionError as exc:
+                raise DataSourceError(f"The {provider_id} credentials (token) cannot be read: {exc}") from exc
+        return await asyncio.to_thread(self.connector_factory, provider_id, credentials)
+
     async def filters(self, provider_id: str, result_type: str, project_id: str) -> list[dict[str, Any]]:
         """Filter chips; those matching the kinds of data the project holds are suggested."""
         uploads = await asyncio.to_thread(self.datasets.list, project_id)
@@ -168,6 +183,7 @@ class DataSourceService:
         filters: list[str],
         limit: int,
         cursor: str | None,
+        token_secret: str | None = None,
     ) -> dict[str, Any]:
         """``HubSearchPage``; results the project imported carry ``imported``."""
         providers.hub(provider_id)
@@ -177,8 +193,15 @@ class DataSourceService:
         if cursor is not None and not cursor.isdigit():
             raise DataSourceError("Invalid cursor")
         offset = int(cursor or 0)
-        async with self.http_factory() as http:
-            items, more = await hub.search(http, q, result_type, sort, filters, offset, limit)
+        if provider_id in providers.CONNECTOR_HUBS:
+            if result_type != "datasets":
+                raise DataSourceError(f"{provider_id} has datasets only")
+            connector = await self._connector(provider_id, project_id, token_secret, f"{provider_id} search")
+            found = await asyncio.to_thread(connector.search, q, offset + limit + 1)
+            items, more = found[offset : offset + limit], len(found) > offset + limit
+        else:
+            async with self.http_factory() as http:
+                items, more = await hub.search(http, q, result_type, sort, filters, offset, limit)
         if result_type == "datasets":
             done = await self.store.imported(project_id, provider_id, [i["ref"] for i in items])
             for item in items:
@@ -191,8 +214,13 @@ class DataSourceService:
                     }
         return {"items": items, "query": q or None, "next_cursor": str(offset + limit) if more else None, "total": None}
 
-    async def details(self, provider_id: str, ref: str) -> dict[str, Any]:
+    async def details(
+        self, provider_id: str, ref: str, project_id: str = "default", token_secret: str | None = None
+    ) -> dict[str, Any]:
         providers.hub(provider_id)
+        if provider_id in providers.CONNECTOR_HUBS:
+            connector = await self._connector(provider_id, project_id, token_secret, f"{provider_id} details of {ref}")
+            return await asyncio.to_thread(connector.details, ref)
         async with self.http_factory() as http:
             return await hub.details(http, ref)
 
@@ -209,7 +237,12 @@ class DataSourceService:
     ) -> dict[str, Any]:
         """Start the import job of a Hub dataset; returns ``{job_id}``."""
         providers.hub(provider_id)
-        ref = hub.check_ref(str(body["ref"]))
+        if provider_id in providers.CONNECTOR_HUBS:
+            ref = (await self._connector(provider_id, project_id, body.get("token_secret"), f"{provider_id} import")).check_ref(
+                str(body["ref"])
+            )
+        else:
+            ref = hub.check_ref(str(body["ref"]))
         config = body.get("config") or None
         splits = [str(s) for s in body.get("splits") or []]
         name = await asyncio.to_thread(self._import_name, project_id, ref, body.get("dataset_id"), body.get("name"))
@@ -218,7 +251,7 @@ class DataSourceService:
             try:
                 token = await self.secrets(project_id, str(body["token_secret"]), f"Hub import of {ref}")
             except PermissionError as exc:
-                raise DataSourceError(f"The Hugging Face token cannot be read: {exc}") from exc
+                raise DataSourceError(f"The {provider_id} credentials (token) cannot be read: {exc}") from exc
         job_id = str(uuid.uuid4())
         row = await self.store.start_import(project_id, provider_id, ref, config, splits, job_id)
         job_config = HubImportConfig(
@@ -245,6 +278,7 @@ async def run_import(
     datasets: DatasetStore,
     http_factory: HttpFactory = polite_http,
     secrets: SecretReader = read_secret,
+    connector_factory: connectors.ConnectorFactory = connectors.make_connector,
 ) -> dict[str, Any]:
     """The work of a ``dataset_import`` job: read the token (if any), download and store the dataset; returns the
     new dataset's id and version with a summary."""
@@ -253,11 +287,17 @@ async def run_import(
         try:
             token = await secrets(config.project_id, config.token_secret, f"Hub import of {config.ref}")
         except PermissionError as exc:
-            raise DataSourceError(f"The Hugging Face token cannot be read: {exc}") from exc
-    async with http_factory(token) as http:
-        meta = await importer.import_dataset(
-            http, datasets, config.ref, config.config, config.splits, config.name, config.project_id, progress
+            raise DataSourceError(f"The {config.provider_id} credentials (token) cannot be read: {exc}") from exc
+    if config.provider_id in providers.CONNECTOR_HUBS:
+        connector = await asyncio.to_thread(connector_factory, config.provider_id, token)
+        meta = await importer.import_with_connector(
+            connector, datasets, config.provider_id, config.ref, config.name, config.project_id, progress
         )
+    else:
+        async with http_factory(token) as http:
+            meta = await importer.import_dataset(
+                http, datasets, config.ref, config.config, config.splits, config.name, config.project_id, progress
+            )
     return {
         "summary": f"Imported {config.ref} as {meta['name']} {meta.get('version')}",
         "dataset_id": meta["id"],

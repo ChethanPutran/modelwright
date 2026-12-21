@@ -26,9 +26,9 @@ def check_access(access: str) -> None:
 def check_uri(provider_id: str, uri: str) -> str:
     """The cleaned URI; DataSourceError when it does not fit the provider."""
     uri = uri.strip()
-    if provider_id == "s3":
+    if provider_id in ("s3", "gcs", "azure"):
         try:
-            connections.s3_location(uri)
+            connections.location(provider_id, uri)
         except ValueError as exc:
             raise DataSourceError(str(exc)) from exc
         return uri.rstrip("/")
@@ -44,5 +44,8 @@ def check_uri(provider_id: str, uri: str) -> str:
 
 
 def check_secret_use(provider_id: str, secret_name: str | None) -> None:
-    if secret_name and provider_id != "s3":
-        raise DataSourceError("Only an S3 connection takes a secret (ACCESS_KEY_ID:SECRET_ACCESS_KEY)")
+    if secret_name and provider_id not in providers.SECRET_STORAGE:
+        raise DataSourceError(
+            "Only an S3, GCS or Azure connection takes a secret (S3: ACCESS_KEY_ID:SECRET_ACCESS_KEY, "
+            "GCS: service account JSON, Azure: connection string)"
+        )

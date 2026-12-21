@@ -72,7 +72,8 @@ class HubImportRequest(Contract):
     name: str | None = Field(None, description="new dataset name")
     token_secret: str | None = Field(
         None,
-        description="name of a project secret holding a Hugging Face access token, for gated or private datasets "
+        description="name of a project secret holding a Hugging Face access token, for gated or private datasets, "
+        "or the Kaggle login USERNAME:API_KEY "
         "(the secret must be allowed for the data_collection stage)",
     )
 

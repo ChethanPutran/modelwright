@@ -21,7 +21,9 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `data.py`: What every supervised dataset reader shares: its error, the spec saved with a model, and the train/validation split.
 - `featurize_config.py`: Settings of the featurize stage: turn raw data of a modality into what a trainer reads.
 - `audio/`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
+- `graph/`: The graph modality: ``root/<class>/<graph>`` files featurized into a table of graph-level descriptors.
 - `image/`: Image modality: an image folder with one sub-folder per class.
+- `point_cloud/`: The point-cloud modality: ``root/<class>/<cloud>`` files featurized into a table of shape descriptors.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
 - `timeseries/`: Time-series modality: a table ordered in time, turned into supervised windows that the tabular reader and a graph model train on.
@@ -50,6 +52,7 @@ None.
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
+- `backend/tests/ml/test_streaming.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_estimators.py`
