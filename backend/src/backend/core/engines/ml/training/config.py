@@ -189,8 +189,13 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     target_op: Literal["<=", ">="] = Field(default="<=", description="Compare the metric with the target value: at most or at least")
     target_value: float = Field(default=0.0, description="Target value of the metric")
     mixed_precision: Literal["no", "fp16", "bf16"] = Field(default="no", description="Mixed precision (language models and graphs); fp16 needs a GPU, bf16 works on CPU too")
-    checkpoint_steps: int = Field(default=0, ge=0, description="LM: save a checkpoint every N steps (0 = only when the step is stopped); graphs checkpoint every epoch")
-    save_total_limit: int = Field(default=2, ge=1, le=50, description="Checkpoints kept (LM)")
+    checkpoint_steps: int = Field(default=0, ge=0, description="LM: save a checkpoint every N steps (0 = only when the step is stopped); graphs use checkpoint_every_epochs")
+    checkpoint_every_epochs: int = Field(default=1, ge=0, le=1000, description="Graphs: write the resumable checkpoint every N epochs (0 = only when the step is stopped or preempted)")
+    save_total_limit: int = Field(default=2, ge=1, le=50, description="Checkpoints kept while training (LM), when no retention policy applies")
+    checkpoint_retention: Literal["project", "step"] = Field(default="project", description="Which checkpoints survive the step: the project's retention policy (Checkpoints screen) or the settings of this step")
+    keep_best: int = Field(default=0, ge=0, le=50, description="Keep the N best checkpoints by keep_best_metric (LM checkpoints; a graph keeps one checkpoint)")
+    keep_best_metric: str = Field(default="val_loss", description="Metric that ranks checkpoints for keep_best; lower is better for losses and perplexity, higher for the others")
+    keep_last: bool = Field(default=False, description="Keep the newest checkpoint after the step completes, so it can be resumed or trained further")
     resume_from: str = Field(default="", description="Output folder of a stopped training step: continue from its last checkpoint")
     additional_params: TrainingParameters = Field(
         default_factory=TrainingParameters,

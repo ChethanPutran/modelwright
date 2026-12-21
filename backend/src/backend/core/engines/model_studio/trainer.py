@@ -82,6 +82,8 @@ class GraphTrainingParams:
     device: str = "auto"
     normalization_path: str = ""  # feature statistics fitted by a Featurize step (empty = fit on the train split here)
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
+    checkpoint_every_epochs: int = 1  # write checkpoint.pt every N epochs (0 = only when stopped)
+    keep_checkpoint: bool = False  # keep checkpoint.pt (the last epoch's) after the run completes
     mixed_precision: str = "no"  # no | fp16 | bf16 (falls back to fp32 on a device that cannot)
     gradient_accumulation_steps: int = 1
     extras: OptimExtras = field(default_factory=OptimExtras)
@@ -405,7 +407,11 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     out_dir = Path(params.output_dir)
     checkpoint_path = out_dir / CHECKPOINT_FILE
 
+    saved_epoch = -1
+
     def save_checkpoint(epoch_done: int, records: list[dict[str, Any]]) -> None:
+        nonlocal saved_epoch
+        saved_epoch = epoch_done
         # Under FSDP the gather is collective, so every rank takes part; only rank 0 writes. FSDP checkpoints keep the
         # weights and progress but not the (sharded) optimizer state: a resume restarts the optimizer moments.
         weights = distributed.full_state_dict(model, dctx)
@@ -527,7 +533,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             partial = batches < steps_per_epoch
             save_checkpoint(epoch - 1 if partial else epoch, history[:-1] if partial else history)
             break
-        save_checkpoint(epoch, history)
+        if params.checkpoint_every_epochs and epoch % params.checkpoint_every_epochs == 0:
+            save_checkpoint(epoch, history)
         if step >= total_steps:
             break
         if params.target_metric and target_met(record, params.target_metric, params.target_op, params.target_value):
@@ -545,6 +552,9 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             )
             break
 
+    if params.keep_checkpoint and not stopped and history and saved_epoch != history[-1]["epoch"]:
+        # Kept checkpoints hold the last epoch, also when the interval skipped it (collective under FSDP: every rank).
+        save_checkpoint(history[-1]["epoch"], history)
     if best["state"] is not None:
         distributed.load_full_state_dict(model, best["state"], dctx)
         ema = None  # the best state already holds the averaged weights when an average is on
@@ -557,7 +567,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     final_weights = distributed.full_state_dict(model, dctx)
     if not is_main:
         return {"rank": dctx.rank if dctx else 0}
-    if not stopped:
+    if not stopped and not params.keep_checkpoint:
         checkpoint_path.unlink(missing_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     save_file({k: v.contiguous() for k, v in final_weights.items()}, str(out_dir / "weights.safetensors"))
@@ -578,7 +588,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         "seed": params.seed,
         "graph_revision": revision,
         "resumed_from": resumed_from,
-        "checkpoint": str(checkpoint_path) if stopped and checkpoint_path.exists() else "",
+        "checkpoint": str(checkpoint_path) if (stopped or params.keep_checkpoint) and checkpoint_path.exists() else "",
         "task": spec.task,
         "objective": objective.name if objective else ("cross_entropy" if spec.task == "classification" else "mse"),
         "data_kind": spec.kind,

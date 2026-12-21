@@ -121,3 +121,44 @@ def test_lm_precision_falls_back_on_cpu() -> None:
     flags, note = _precision("fp16", use_cpu=True)
     assert flags == {} and note is not None and "fp16" in note
     assert _precision("bf16", use_cpu=True)[0] == {"bf16": True}
+
+
+def _count_saves(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Epochs of the checkpoints the trainer writes (torch.save of checkpoint.pt), in order."""
+    import torch
+
+    real = torch.save
+    epochs: list[int] = []
+
+    def save(obj: Any, path: Any, *args: Any, **kwargs: Any) -> None:
+        if str(path).endswith(CHECKPOINT_FILE):
+            epochs.append(obj["epoch"])
+        real(obj, path, *args, **kwargs)
+
+    monkeypatch.setattr(torch, "save", save)
+    return epochs
+
+
+def test_checkpoint_interval_sets_how_often_the_graph_checkpoints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saves = _count_saves(monkeypatch)
+    train_graph(_params(tmp_path, checkpoint_every_epochs=2))
+    assert saves == [2, 4, 6]
+    saves.clear()
+    train_graph(_params(tmp_path, output_dir=str(tmp_path / "o2"), checkpoint_every_epochs=0))
+    assert saves == []  # on stop only
+
+
+def test_kept_checkpoint_holds_the_last_epoch_and_can_be_resumed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saves = _count_saves(monkeypatch)
+    result = train_graph(_params(tmp_path, checkpoint_every_epochs=4, keep_checkpoint=True))
+    checkpoint = tmp_path / "out" / CHECKPOINT_FILE
+    assert saves == [4, 6]  # the interval skipped epoch 6, so it is written at the end
+    assert checkpoint.exists() and result["checkpoint"] == str(checkpoint)
+    more = train_graph(
+        _params(tmp_path, output_dir=str(tmp_path / "o2"), num_epochs=8, resume_from=str(tmp_path / "out"))
+    )
+    assert [r["epoch"] for r in more["history"]] == list(range(1, 9))

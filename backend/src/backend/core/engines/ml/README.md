@@ -81,6 +81,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
+- `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 - `backend/tests/shared_memory/test_gang.py`
 

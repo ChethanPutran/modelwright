@@ -431,9 +431,11 @@ def _training() -> dict[str, Any]:
     from backend.core.engines.ml.tasks import TASKS
     from backend.core.engines.ml.training.config import TrainingConfig as C
     from backend.core.engines.ml.training.programs import PROGRAMS
+    from backend.core.pipeline.engine.run_insights import METRIC_LABELS as RETENTION_METRICS
 
     lm = {"model_type": LM_FAMILIES}
     graph = {"model_type": [GRAPH_FAMILY]}
+    own_retention = {"checkpoint_retention": ["step"]}
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     return {
         "id": "training",
@@ -712,8 +714,34 @@ def _training() -> dict[str, Any]:
                 default=_default(C, "checkpoint_steps"), showWhen=lm,
             ),
             _field(
-                "save_total_limit", "Checkpoints kept", "number", min=1, max=50,
+                "checkpoint_every_epochs", "Checkpoint every N epochs (0 = on stop only)", "number", min=0, max=1000,
+                default=_default(C, "checkpoint_every_epochs"), showWhen=graph,
+                helperText=C.model_fields["checkpoint_every_epochs"].description,
+            ),
+            _field(
+                "save_total_limit", "Checkpoints kept while training", "number", min=1, max=50,
                 default=_default(C, "save_total_limit"), showWhen=lm,
+                helperText=C.model_fields["save_total_limit"].description,
+            ),
+            _field(
+                "checkpoint_retention", "Checkpoints kept after the step", "select",
+                default=_default(C, "checkpoint_retention"),
+                options=[_opt("project", "Project policy (Checkpoints screen)"), _opt("step", "This step's settings")],
+                helperText=C.model_fields["checkpoint_retention"].description,
+            ),
+            _field(
+                "keep_best", "Keep the best N checkpoints", "number", min=0, max=50,
+                default=_default(C, "keep_best"), showWhen=own_retention,
+                helperText=C.model_fields["keep_best"].description,
+            ),
+            _field(
+                "keep_best_metric", "Rank checkpoints by", "select", default=_default(C, "keep_best_metric"),
+                options=[_opt(k, v) for k, v in RETENTION_METRICS.items()], showWhen=own_retention,
+                helperText=C.model_fields["keep_best_metric"].description,
+            ),
+            _field(
+                "keep_last", "Keep the newest checkpoint", "boolean", default=_default(C, "keep_last"),
+                showWhen=own_retention, helperText=C.model_fields["keep_last"].description,
             ),
             _field(
                 "cv_folds", "Cross-validation folds (estimator graphs, 0 = off)", "number", min=0, max=20,
