@@ -24,7 +24,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
+`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
 
 ### Depends on
 

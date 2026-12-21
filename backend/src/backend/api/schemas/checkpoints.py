@@ -178,7 +178,7 @@ class CheckpointRetentionPolicy(Contract):
     metric: str
     mode: Literal["max", "min"]
     keep_last: bool
-    quota_bytes: int | None = Field(None, description="read only in PUT")
+    quota_bytes: int | None = Field(None, description="project checkpoint quota in bytes; null for none")
     swept: CheckpointSweep | None = Field(
         None, description="read only: what applying the policy to existing runs deleted (PUT with apply_to_existing)"
     )

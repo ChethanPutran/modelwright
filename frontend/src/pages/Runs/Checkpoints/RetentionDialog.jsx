@@ -6,6 +6,9 @@ import { formatBytes } from '../../../utils/format';
 import { getRetention } from '../api';
 import Can from '../../../components/ui/Can.jsx';
 
+const GB = 1024 ** 3;
+const quotaGb = (bytes) => (bytes == null ? '' : Number((bytes / GB).toFixed(3)));
+
 export default function RetentionDialog({ metrics, onClose, onSave }) {
   const current = useApiData(getRetention);
   const [edit, setEdit] = useState(null);
@@ -33,7 +36,13 @@ export default function RetentionDialog({ metrics, onClose, onSave }) {
             control={<Checkbox checked={applyToExisting} onChange={(e) => setApplyToExisting(e.target.checked)} />}
             label="Also prune the checkpoints of this project's finished runs (deletes files)"
           />
-          {policy.quota_bytes != null && <Typography variant="caption" color="text.secondary">Project quota: {formatBytes(policy.quota_bytes)}</Typography>}
+          <TextField size="small" type="number" label="Project checkpoint quota (GB, empty for none)" value={quotaGb(policy.quota_bytes)}
+                     slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                     onChange={(e) => set({ quota_bytes: e.target.value === '' ? null : Math.round(Number(e.target.value) * GB) })} />
+          <Typography variant="caption" color="text.secondary">
+            When a training step ends over the quota, the oldest checkpoints of finished runs are deleted. The resume point of a stopped run and
+            running steps are never touched{policy.quota_bytes != null ? `. Now: ${formatBytes(policy.quota_bytes)}` : ''}.
+          </Typography>
         </DialogContent>
       )}
       <DialogActions>
