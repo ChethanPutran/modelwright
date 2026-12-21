@@ -1,4 +1,4 @@
-"""The Evaluation step's sample prompts and batch limit reach the evaluator (ISS-0504)."""
+"""The Evaluation step's sample prompts, batch limit, sequence length and batch size reach the evaluator (ISS-0504, ISS-0510)."""
 
 from __future__ import annotations
 
@@ -21,9 +21,10 @@ def test_the_step_settings_survive_the_job_builder() -> None:
     assert EvaluationConfig().prompt_list() is None
 
 
-def test_max_batches_is_bounded() -> None:
-    with pytest.raises(ValueError, match="max_batches"):
-        build_job("evaluation", {"max_batches": 0})
+def test_the_limits_are_bounded() -> None:
+    for key in ("max_batches", "max_length", "batch_size"):
+        with pytest.raises(ValueError, match=key):
+            build_job("evaluation", {key: 0})
 
 
 @pytest.mark.asyncio
@@ -41,13 +42,16 @@ async def test_the_handler_passes_them_to_the_language_model_evaluator(
         return {"metrics": {"perplexity": 3.0, "token_accuracy": 0.5}}
 
     monkeypatch.setattr(evaluation, "evaluate_language_model", fake)
-    job = build_job("evaluation", {"prompts": "Once upon\nIn a", "max_batches": 3})
+    job = build_job(
+        "evaluation", {"prompts": "Once upon\nIn a", "max_batches": 3, "max_length": 256, "batch_size": 4}
+    )
     assert isinstance(job, EvaluationJob)
     job.config.model_path = str(tmp_path / "lm")
     job.config.dataset_path = str(tmp_path / "d.jsonl")
     await evaluation.EvaluationHandler().execute(job)
     assert seen["max_batches"] == 3
     assert seen["prompts"] == ["Once upon", "In a"]
+    assert (seen["max_length"], seen["batch_size"]) == (256, 4)
 
 
 def test_catalog_shows_prompts_as_lines_with_the_config_defaults() -> None:
@@ -55,3 +59,4 @@ def test_catalog_shows_prompts_as_lines_with_the_config_defaults() -> None:
     fields = {f["key"]: f for f in stage["fields"] + stage["advancedFields"]}
     assert fields["prompts"]["type"] == "textarea" and fields["prompts"]["default"] == ""
     assert fields["max_batches"]["default"] == 50 and fields["max_batches"]["max"] == 100_000
+    assert (fields["max_length"]["default"], fields["batch_size"]["default"]) == (128, 8)
