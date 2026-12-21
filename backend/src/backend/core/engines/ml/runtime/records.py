@@ -82,6 +82,33 @@ def resolve_split(path: str | Path, split: str) -> Path | None:
     return None
 
 
+def data_files(path: str | Path, split: str | None = None) -> list[Path]:
+    """The data files of a local file or directory, in the order ``load_records`` reads them. For a preprocessed
+    dataset directory, ``split`` picks train/validation (default: all splits)."""
+    p = Path(path)
+    if not p.exists():
+        raise CorpusError(f"Input data not found: {p}")
+    if not p.is_dir():
+        return [p]
+    files: list[Path]
+    if split and (split_file := resolve_split(p, split)):
+        files = [split_file]
+    elif resolve_split(p, "train"):
+        files = [f for s in SPLIT_FILES if (f := resolve_split(p, s))]
+    else:
+        files = sorted(
+            f
+            for f in p.rglob("*")
+            if f.is_file()
+            and f.suffix.lower() in DATA_SUFFIXES
+            and not f.name.startswith(("_", "."))
+            and f.name != "stats.json"
+        )
+    if not files:
+        raise CorpusError(f"No data files in {p}")
+    return files
+
+
 def load_records(path: str | Path, split: str | None = None, limit: int | None = None) -> list[dict[str, Any]]:
     """
     Load records from a file or directory. For a preprocessed dataset
@@ -94,30 +121,8 @@ def load_records(path: str | Path, split: str | None = None, limit: int | None =
 
         stream = streaming.open_stream(str(path), split)
         return streaming.take(stream, limit) if stream is not None else []
-    p = Path(path)
-    if not p.exists():
-        raise CorpusError(f"Input data not found: {p}")
-    files: list[Path]
-    if p.is_dir():
-        if split and (split_file := resolve_split(p, split)):
-            files = [split_file]
-        elif resolve_split(p, "train"):
-            files = [f for s in SPLIT_FILES if (f := resolve_split(p, s))]
-        else:
-            files = sorted(
-                f
-                for f in p.rglob("*")
-                if f.is_file()
-                and f.suffix.lower() in DATA_SUFFIXES
-                and not f.name.startswith(("_", "."))
-                and f.name != "stats.json"
-            )
-        if not files:
-            raise CorpusError(f"No data files in {p}")
-    else:
-        files = [p]
     records: list[dict[str, Any]] = []
-    for f in files:
+    for f in data_files(path, split):
         for record in _read_file(f):
             records.append(record)
             if limit and len(records) >= limit:

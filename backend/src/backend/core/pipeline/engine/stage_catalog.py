@@ -143,9 +143,14 @@ def _data_collection() -> dict[str, Any]:
     }
 
 
+ENGINE_LABELS = {"pandas": "Single process (default)", "pyspark": "PySpark (Spark jobs)"}
+
+
 def _preprocessing() -> dict[str, Any]:
+    from backend.core.engines.ml.modalities.text.preprocessing_config import ENGINES
     from backend.core.engines.ml.modalities.text.preprocessing_config import PreprocessingConfig as C
 
+    spark = {"engine": ["pyspark"]}
     return {
         "id": "preprocessing",
         "name": "Preprocessing",
@@ -154,6 +159,15 @@ def _preprocessing() -> dict[str, Any]:
         "requires": ["raw_data"],
         "fields": [
             _field("input_path", "Input Data", "artifact", accept=["raw_data"], helperText=UPSTREAM_DATA),
+            _field(
+                "engine",
+                "Engine",
+                "select",
+                default=_default(C, "engine"),
+                options=[_opt(e, ENGINE_LABELS.get(e, e)) for e in ENGINES],
+                helperText="PySpark runs on compute units of the spark environment (a local Spark in the worker, or "
+                "the Spark cluster set in the settings)",
+            ),
             _field(
                 "clean_method",
                 "Cleaning",
@@ -232,6 +246,14 @@ def _preprocessing() -> dict[str, Any]:
                 "Remove stopwords (hurts LM training)",
                 "boolean",
                 default=_default(C, "remove_stopwords"),
+            ),
+            _field(
+                "spark_cores", "Spark cores (local mode)", "number", min=0, max=512, step=1,
+                default=_default(C, "spark_cores"), helperText="0 = every core of the unit", showWhen=spark,
+            ),
+            _field(
+                "spark_memory_gb", "Spark driver memory (GB)", "number", min=0, max=1024,
+                default=_default(C, "spark_memory_gb"), helperText="0 = Spark's default", showWhen=spark,
             ),
         ],
     }
