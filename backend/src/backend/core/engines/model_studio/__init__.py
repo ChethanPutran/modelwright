@@ -2,7 +2,7 @@
 
 # Importing the package registers the component packs and the external nodes, so every lookup sees the full library.
 from backend.core.engines.ml.backends import BACKENDS, Backend
-from backend.core.engines.model_studio import component_packs, external
+from backend.core.engines.model_studio import component_packs, component_packs_flow_pointcloud, external
 
 # The graph backend registers from above: core.ml cannot import this package.
 if "torch-graph" not in BACKENDS:
@@ -17,4 +17,4 @@ if "torch-graph" not in BACKENDS:
         ),
     )
 
-__all__ = ["component_packs", "external"]
+__all__ = ["component_packs", "component_packs_flow_pointcloud", "external"]

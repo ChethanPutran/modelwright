@@ -1,0 +1,73 @@
+"""What a plugin's ``register(context)`` may do: add Model Studio components and cloud deployment targets.
+
+Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
+platform exactly as it was.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+
+from backend.core.engines.ml.serving.cloud.base import CloudTarget
+from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
+from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
+
+COMPONENT_PREFIX = "plugin."
+
+
+class PluginError(RuntimeError):
+    """A plugin broke a rule of the plugin API (wrong kind, name clash, bad id)."""
+
+
+class PluginContext:
+    """Passed to a plugin's ``register``; collects what it registered so it can be removed again."""
+
+    def __init__(self, plugin_id: str, kinds: Iterable[str]) -> None:
+        self.plugin_id = plugin_id
+        self._kinds = frozenset(kinds)
+        self._undo: list[Callable[[], None]] = []
+
+    def register_components(self, components: list[Component], categories: list[dict[str, str]] | None = None) -> None:
+        """Add component pack components (kind ``component``). Ids must start with ``plugin.`` and be unused; a
+        component's own helper classes go in ``Component.helper_sources``."""
+        self._require_kind("component")
+        refs = [c.ref for c in components]
+        for component in components:
+            if not component.id.startswith(COMPONENT_PREFIX):
+                raise PluginError(f"component id {component.id!r} must start with {COMPONENT_PREFIX!r}")
+        clashes = [ref for ref in refs if ref in COMPONENTS]
+        if clashes or len(set(refs)) != len(refs):
+            raise PluginError(f"component(s) already registered: {', '.join(clashes) or 'duplicate ids in the list'}")
+        added_categories = [c for c in categories or [] if c not in CATEGORIES]
+        register(components, categories or [])
+
+        def undo() -> None:
+            for ref in refs:
+                COMPONENTS.pop(ref, None)
+            used = {c.category for c in COMPONENTS.values()}
+            for category in added_categories:
+                if category["id"] not in used and category in CATEGORIES:
+                    CATEGORIES.remove(category)
+
+        self._undo.append(undo)
+
+    def register_cloud_target(self, target: type[CloudTarget]) -> None:
+        """Add a managed-cloud deployment target (kind ``deployment_target``)."""
+        self._require_kind("deployment_target")
+        if target.id in CLOUD_TARGETS:
+            raise PluginError(f"deployment target {target.id!r} is already registered")
+        CLOUD_TARGETS[target.id] = target
+
+        def undo() -> None:
+            CLOUD_TARGETS.pop(target.id, None)
+
+        self._undo.append(undo)
+
+    def rollback(self) -> None:
+        """Undo everything registered so far, newest first."""
+        while self._undo:
+            self._undo.pop()()
+
+    def _require_kind(self, kind: str) -> None:
+        if kind not in self._kinds:
+            raise PluginError(f"the manifest of {self.plugin_id!r} does not declare the kind {kind!r}")

@@ -121,6 +121,10 @@ Rules:
   (d09 §4, d10 §7). Branch `feat/model-studio-subgraphs`.
 - [x] Subgraphs: collapse/expand in place on the parent canvas; edit definition parameters in the UI. Branch
   `feat/subgraph-collapse`.
+- [x] Model Studio: flow and point-cloud component packs, incremental validation (`NodeCache`, `cache_key` on validate) and the
+  plugin system (`core/features/plugins`, `/plugins` routes). Branch `feat/model-studio-plugins` (not committed yet).
+- [ ] Plugins: registries for connector, stage and metric kinds; route the Plugins page and show status and errors
+  (ISS-0391).
 - [x] ELK auto-layout in a Web Worker (d10 §2.3). Branch `feat/model-studio-subgraphs`.
 - [x] Zustand store with Immer patches for undo (d10 §2.2). Branch `feat/studio-store`.
 - [x] Losses as objective graphs (five loss components, an `objective` submodel used by graph training). Branch

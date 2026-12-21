@@ -33,7 +33,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `features.deployment`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `features.deployment`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

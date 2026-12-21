@@ -143,6 +143,13 @@ class Settings(BaseSettings):
     INPUT_PATH_ROOTS: list[Path] = []
     INPUT_PATH_CHECK: bool = True
 
+    # Plugins (d18 §6): installed Python packages that declare the `modelwright.plugins` entry point load at startup
+    # (they are trusted like any dependency the operator installed). PLUGINS_ENABLED=false loads none.
+    # Plugins found as folders in RUNTIME_PATH/plugins run operator-placed code in the API process, so they load only
+    # when PLUGINS_ALLOW_DIRECTORY=true and an admin has enabled them.
+    PLUGINS_ENABLED: bool = True
+    PLUGINS_ALLOW_DIRECTORY: bool = False
+
     # Custom Model Studio components (d17 §4, ISS-0122): "Run Test" runs the user's PyTorch code. "off" refuses it;
     # "auto" and "on" allow it, but with authentication on only in a container (CUSTOM_CODE_ISOLATION=container).
     CUSTOM_CODE_EXECUTION: Literal["auto", "on", "off"] = "auto"

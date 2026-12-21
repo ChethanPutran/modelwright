@@ -31,7 +31,7 @@ No other backend package.
 
 ### Imported by
 
-`api.routes`, `features.deployment`, `features.stages`, `pipeline.engine`
+`api.routes`, `features.deployment`, `features.plugins`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

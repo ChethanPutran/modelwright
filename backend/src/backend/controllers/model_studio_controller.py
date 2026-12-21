@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +38,7 @@ from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.targets import check_target
 from backend.core.engines.model_studio.templates import TemplateChoice, get_template, listed, ranked
-from backend.core.engines.model_studio.validator import analyze, report
+from backend.core.engines.model_studio.validator import NodeCache, analyze, downstream_nodes, report
 from backend.core.features.collaboration import graph_threads
 from backend.core.features.collaboration import service as collaboration
 from backend.core.features.collaboration.store import CommentNotFoundError, get_collaboration_store
@@ -49,6 +50,7 @@ from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
 
+MAX_VALIDATION_CACHES = 64  # editing sessions whose incremental-validation cache is kept (least recently used leaves)
 WORKING_COPY = "working"  # the GraphDiff head that means the saved working copy
 
 
@@ -59,6 +61,16 @@ class ModelStudioController:
         self.custom_store = custom.CustomComponentStore(settings.MODEL_STORAGE_PATH / "components")
         self.dataset_store: Any = None  # the uploads store, made on first use (its constructor creates the folder)
         self._inspection_tasks: dict[str, asyncio.Task[None]] = {}
+        self._validation_caches: OrderedDict[tuple[str, str], NodeCache] = OrderedDict()
+
+    def _validation_cache(self, project_id: str, cache_key: str) -> NodeCache:
+        """The incremental-validation cache of one editing session (a client-chosen key, per project)."""
+        key = (project_id, cache_key)
+        cache = self._validation_caches.pop(key, None) or NodeCache()
+        self._validation_caches[key] = cache
+        while len(self._validation_caches) > MAX_VALIDATION_CACHES:
+            self._validation_caches.popitem(last=False)
+        return cache
 
     @property
     def live(self) -> LiveHub:
@@ -108,10 +120,18 @@ class ModelStudioController:
         definition: str | None = None,
         target: GraphTarget | None = None,
         library: list[Component] | None = None,
+        cache: NodeCache | None = None,
+        changed_nodes: list[str] | None = None,
     ) -> dict[str, Any]:
         with scoped_components(library or []):
-            analysis = analyze(package, definition=definition)
+            analysis = analyze(package, definition=definition, cache=cache)
             result = report(analysis)
+            if cache is not None:
+                result["incremental"] = {
+                    "evaluated": cache.evaluated,
+                    "reused": cache.reused,
+                    "downstream_of_changed": downstream_nodes(package, changed_nodes or [], definition),
+                }
             if definition is None:
                 seen = len(analysis.diagnostics)
                 result["target"] = check_target(analysis, target or GraphTarget(), result["summary"])
@@ -166,9 +186,14 @@ class ModelStudioController:
         definition: str | None = None,
         target: GraphTarget | None = None,
         project_id: str = DEFAULT_PROJECT,
+        cache_key: str | None = None,
+        changed_nodes: list[str] | None = None,
     ) -> dict[str, Any]:
         library = await self.custom_library(project_id)
-        return await asyncio.to_thread(self._validate_sync, package, run_dry, definition, target, library)
+        cache = self._validation_cache(project_id, cache_key) if cache_key else None
+        return await asyncio.to_thread(
+            self._validate_sync, package, run_dry, definition, target, library, cache, changed_nodes
+        )
 
     async def generate_code(self, package: ModelPackage, project_id: str = DEFAULT_PROJECT) -> dict[str, Any]:
         library = await self.custom_library(project_id)

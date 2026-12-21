@@ -37,7 +37,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `controllers`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.inference`, `features.labeling`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `controllers`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.inference`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
