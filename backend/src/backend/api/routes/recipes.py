@@ -17,6 +17,7 @@ from backend.api.schemas.recipes import (
     RecipeEstimate,
     RecipeEstimateRequest,
     RecipeFormSection,
+    RecipeFromPipeline,
     RecipeRunRequest,
     RecipeSummary,
     RecipeWrite,
@@ -50,6 +51,18 @@ async def create_recipe(body: RecipeWrite, request: Request) -> dict[str, Any]:
     """Create a recipe from settings (or YAML) and its bindings; empty settings mean the stage defaults."""
     try:
         return await get_recipe_controller().create(body.model_dump(), current_project(request))
+    except RecipeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/from-pipeline", response_model=Recipe, status_code=201)
+async def create_recipe_from_pipeline(body: RecipeFromPipeline, request: Request) -> dict[str, Any]:
+    """Create a recipe seeded from a saved pipeline: its Training step's settings, the graph and dataset it uses, and
+    the settings of its other stages. The recipe is its own afterwards; the pipeline is not changed."""
+    try:
+        return await get_recipe_controller().create_from_pipeline(body.name, body.pipeline_id, current_project(request))
+    except DefinitionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RecipeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

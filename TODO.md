@@ -79,9 +79,9 @@ Rules:
   `feat/live-loss-charts`.
 - [x] Resume a stopped training step from its last checkpoint. Branch `feat/training-controls`.
 
-- [ ] Recipe from a pipeline (ISS-0392): `POST /recipes/from-pipeline` and a "Create recipe" action on the Pipeline
+- [x] Recipe from a pipeline (ISS-0392): `POST /recipes/from-pipeline` and a "Create recipe" action on the Pipeline
   Canvas, seeded from the Training step, the bound graph and dataset, and one `stages` entry per other stage in it.
-- [ ] Recipe form without repeated questions (ISS-0392): a graph-bound recipe stores `model_type: graph` and hides
+- [x] Recipe form without repeated questions (ISS-0392): a graph-bound recipe stores `model_type: graph` and hides
   Model family; the dataset's target setting prefills Target column and Task.
 - [ ] Recipe sections for stages the attached pipeline lacks shown as unused, and a pipeline stage the recipe does not
   cover flagged (extends the existing recipe check, D22 §4.4).

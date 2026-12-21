@@ -39,12 +39,13 @@ Training should report metrics, artifact paths, and failures in a structured sha
 
 - `__init__.py`: (no module docstring)
 - `estimate.py`: Formula estimate of a training recipe (d21 "TrainingRecipe" estimate panel): parameters, peak memory and its breakdown, steps, the learning-rate curve, and which machines it fits on.
+- `from_pipeline.py`: A recipe seeded from a saved pipeline: what the pipeline already says about the model, the dataset and each stage.
 - `recipe_check.py`: Check a recipe against a saved pipeline (D22 §4.4). A check reports; it never rewrites or blocks.
 - `recipes.py`: Training recipes: saved training configurations with revisions (d21 "TrainingRecipe").
 
 ### Used by other packages (its public interface)
 
-`estimate`, `recipe_check.check_recipe`, `recipes`, `recipes.RecipeError`, `recipes.RecipeNotFoundError`, `recipes.RecipeStore`
+`estimate`, `from_pipeline.recipe_parts`, `recipe_check.check_recipe`, `recipes`, `recipes.RecipeError`, `recipes.RecipeNotFoundError`, `recipes.RecipeStore`
 
 ### Depends on
 
