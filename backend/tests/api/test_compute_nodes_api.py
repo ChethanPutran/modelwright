@@ -194,13 +194,13 @@ def test_this_machine_detects_its_gpus_and_starts_its_agent(
     assert [u["name"] for u in created.json()["units"]] == ["gpu0", "cpu0"]
 
 
-def test_nodes_need_shared_workers_and_runtimes_list_the_planned_ones(
+def test_nodes_need_shared_workers_and_runtimes_list_what_they_need(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runtimes = {r["id"]: r for r in client.get(f"{BASE}/runtimes").json()}
     assert runtimes["process"]["available"] and runtimes["auto"]["available"]
     assert runtimes["docker"]["available"] and "COMPUTE_WORKER_IMAGE" in runtimes["docker"]["reason"]
-    assert not runtimes["kubernetes"]["available"] and "phase 7" in runtimes["kubernetes"]["reason"]
+    assert runtimes["kubernetes"]["available"] and "ARTIFACT_STORE=s3" in runtimes["kubernetes"]["reason"]
     monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
     refused = _add(client)
     assert refused.status_code == 409 and "shared workers" in refused.json()["detail"]

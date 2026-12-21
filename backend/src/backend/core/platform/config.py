@@ -103,6 +103,13 @@ class Settings(BaseSettings):
     # runtime, an image for the docker runtime. The base environment is this Python and COMPUTE_WORKER_IMAGE.
     COMPUTE_ENVIRONMENT_PYTHONS: list[str] = Field(default_factory=list)
     COMPUTE_ENVIRONMENT_IMAGES: list[str] = Field(default_factory=list)
+    # The kubernetes runtime (D23 §7.3): the kubeconfig context of the cluster (empty = the in-cluster service account,
+    # else the kubeconfig's current context), the namespace of the unit pods, how long a draining pod may finish its
+    # step, and the image pull secret of the worker image (empty = none).
+    COMPUTE_KUBERNETES_CONTEXT: str = ""
+    COMPUTE_KUBERNETES_NAMESPACE: str = "modelwright"
+    COMPUTE_KUBERNETES_DRAIN_SECONDS: int = Field(default=24 * 3600, ge=0)
+    COMPUTE_KUBERNETES_PULL_SECRET: str = ""
     # The PySpark preprocessing engine (D23 §10.1): empty runs a local Spark inside the worker; a cluster URL
     # (spark://host:7077, yarn, k8s://...) sends its jobs there. SPARK_CONF entries are 'spark.key=value'.
     SPARK_MASTER_URL: str = ""

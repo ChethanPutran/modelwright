@@ -258,8 +258,7 @@ def test_a_unit_whose_runtime_is_not_built_shows_why() -> None:
     assert report.state == "failed" and "planned" in report.message
     assert launcher_for(Runtime.AUTO).id == "process"
     assert launcher_for(Runtime.DOCKER).id == "docker"
-    with pytest.raises(LauncherUnavailableError, match="phase 7"):
-        launcher_for(Runtime.KUBERNETES)
+    assert launcher_for(Runtime.KUBERNETES).id == "kubernetes"
 
 
 def test_a_shared_gpu_unit_gets_its_memory_fraction() -> None:

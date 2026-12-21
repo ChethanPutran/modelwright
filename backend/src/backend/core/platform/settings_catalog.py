@@ -264,6 +264,21 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "Where PySpark preprocessing runs: spark://host:7077, yarn or k8s://...; empty = a local "
                             "Spark inside the worker.",
                         ),
+                        f(
+                            "COMPUTE_KUBERNETES_CONTEXT",
+                            "Kubernetes context",
+                            "text",
+                            "kubeconfig context of the cluster a kubernetes node runs its worker pods in; empty = the "
+                            "in-cluster service account, else the current context.",
+                        ),
+                        f("COMPUTE_KUBERNETES_NAMESPACE", "Kubernetes namespace", "text", "Namespace of the worker pods."),
+                        f(
+                            "COMPUTE_KUBERNETES_DRAIN_SECONDS",
+                            "Kubernetes drain time (s)",
+                            "number",
+                            "How long a stopping worker pod may finish its step before it is killed.",
+                        ),
+                        f("COMPUTE_KUBERNETES_PULL_SECRET", "Kubernetes image pull secret", "text"),
                         f("SPARK_CONF", "Spark settings", "list", "spark.key=value entries passed to every Spark job."),
                     ],
                 ),
