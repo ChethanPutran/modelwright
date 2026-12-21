@@ -8,6 +8,7 @@ from backend.common.job_models import TokenizationJob
 from backend.core.engines.ml.modalities.text.tokenizer import train_tokenizer
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ class TokenizationHandler(BaseHandler[TokenizationJob]):
         try:
             if not c.dataset_path:
                 raise ValueError("No corpus: connect a data step or set dataset_path")
-            out_dir = Path(c.output_path) if c.output_path else Path(settings.MODEL_STORAGE_PATH) / "tokenizers" / str(job.job_id)
+            out_dir = Path(c.output_path) if c.output_path else project_output_path(settings.MODEL_STORAGE_PATH, "tokenizers", job_project(job), str(job.job_id))
             result: dict[str, Any] = await self._run_with_progress(
                 job, lambda report: train_tokenizer(
                     c.dataset_path, out_dir.resolve(), tokenizer_type=c.tokenizer_type, vocab_size=c.vocab_size,

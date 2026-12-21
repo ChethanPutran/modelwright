@@ -1,7 +1,6 @@
 """Data collection stage: run the job's scrapers in parallel and save the documents they collect."""
 
 import logging
-from pathlib import Path
 from typing import Any
 
 from backend.common.job_models import DataCollectionJob
@@ -9,6 +8,7 @@ from backend.core.engines.data_collection.collector import MultiSourceCollector,
 from backend.core.pipeline.engine.control import controls, step_scope
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class DataCollectionHandler(BaseHandler[DataCollectionJob]):
                 )
                 raise RuntimeError(f"No documents collected for '{config.topic}' ({errors})")
 
-            output_path = (Path(settings.DATA_STORAGE_PATH) / "raw" / f"{job_id}.json").resolve()
+            output_path = project_output_path(settings.DATA_STORAGE_PATH, "raw", job_project(job), f"{job_id}.json").resolve()
             save_documents(result.documents, output_path)
 
             result_payload = {

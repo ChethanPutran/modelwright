@@ -20,6 +20,7 @@ from backend.core.features.registry.model_files import describe_model, model_uri
 from backend.core.features.registry.store import RegistryStore
 from backend.core.pipeline.engine.run_store import RunStore, artifact_label
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -59,9 +60,13 @@ def predictions_path(step: dict[str, Any]) -> Path:
     if recorded:
         return Path(recorded)
     configured = (step.get("settings") or {}).get("output_path")
-    folder = (
-        Path(configured) if configured else Path(settings.DATA_STORAGE_PATH) / "predictions" / str(step.get("job_id"))
-    )
+    if configured:
+        return Path(configured).resolve() / PREDICTIONS_FILE
+    job_id = str(step.get("job_id"))
+    folder = project_output_path(settings.DATA_STORAGE_PATH, "predictions", step.get("project_id"), job_id)
+    legacy = Path(settings.DATA_STORAGE_PATH) / "predictions" / job_id  # written before project folders (ISS-0416)
+    if not folder.exists() and legacy.exists():
+        folder = legacy
     return folder.resolve() / PREDICTIONS_FILE
 
 

@@ -188,7 +188,8 @@ async def test_handler_streams_progress_and_saves_documents(fake_sources, monkey
     result = await DataCollectionHandler().execute(job)
 
     assert result["count"] == 6
-    saved = json.loads((tmp_path / "raw" / f"{job.job_id}.json").read_text())
+    # Written in the job's project folder (ISS-0416); a job outside a run is in the default project.
+    saved = json.loads((tmp_path / "raw" / "default" / f"{job.job_id}.json").read_text())
     assert len(saved) == 6
     messages = [c.args[0] for c in broadcast.await_args_list]
     assert messages and all(m["type"] == "collection_progress" for m in messages)

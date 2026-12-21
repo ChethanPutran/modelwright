@@ -9,7 +9,8 @@ Before a step runs, every input field of its job is resolved:
                                   model), so a plain chain just works
 * anything else                   a literal path / model name, kept as is;
                                   a path must lie under RUNTIME_PATH or an
-                                  INPUT_PATH_ROOTS folder (ISS-0027)
+                                  INPUT_PATH_ROOTS folder (ISS-0027) and must
+                                  not be a platform file (ISS-0416)
 """
 
 from __future__ import annotations
@@ -104,8 +105,35 @@ def allowed_input_roots() -> list[Path]:
     return [Path(settings.RUNTIME_PATH).resolve(), *(Path(p).expanduser().resolve() for p in settings.INPUT_PATH_ROOTS)]
 
 
+def private_runtime_paths() -> tuple[list[Path], Path | None]:
+    """Platform files that no step may read (ISS-0416): the folders of the secrets key, the settings and other
+    config, the logs, temporary files (previews and imports of every project), plugin code and project bundles; and
+    the SQLite run database, if that is the run store."""
+    from backend.core.platform.config import settings
+
+    # Path() throughout: tests and some callers set these settings as strings. The key folder is the one of
+    # tenancy.secrets.crypto.key_file and the database the default of platform.database.base.default_url.
+    runtime = Path(settings.RUNTIME_PATH)
+    folders = [runtime / "keys", Path(settings.USER_CONFIG_PATH), Path(settings.LOG_PATH), Path(settings.TEMP_PATH),
+               runtime / "plugins", runtime / "bundles"]
+    url = settings.RUN_STORE_URL or f"sqlite+aiosqlite:///{runtime / 'runs.db'}"
+    database = Path(url.split(":///", 1)[1]).resolve() if url.startswith("sqlite") and ":///" in url else None
+    return [p.expanduser().resolve() for p in folders], database
+
+
+def is_private_runtime_path(target: Path) -> bool:
+    """Whether the resolved ``target`` is, lies in, or contains a platform folder or the run database; the database
+    also covers its sibling files by name (``runs.db-wal``, ``runs.db.migrate.lock``, backups)."""
+    folders, database = private_runtime_paths()
+    for private in [*folders, *([database] if database else [])]:
+        if target == private or target.is_relative_to(private) or private.is_relative_to(target):
+            return True
+    return database is not None and target.parent == database.parent and target.name.startswith(database.name)
+
+
 def check_input_path(value: str, field: str = "input") -> None:
-    """Refuse a literal path outside the runtime folder and the configured input roots (ISS-0027)."""
+    """Refuse a literal path outside the runtime folder and the configured input roots (ISS-0027), or one that is,
+    lies in, or contains a platform file of the runtime folder (ISS-0416)."""
     from backend.core.platform.config import settings
 
     if not settings.INPUT_PATH_CHECK or not value or not _looks_like_path(value):
@@ -116,6 +144,10 @@ def check_input_path(value: str, field: str = "input") -> None:
         raise ArtifactResolutionError(
             f"'{field}' points to {value}, outside the folders steps may read ({', '.join(map(str, roots))}). "
             "Upload the data on the Datasets page, or add its folder to INPUT_PATH_ROOTS in backend/.env")
+    if is_private_runtime_path(target):
+        raise ArtifactResolutionError(
+            f"'{field}' points to {value}, which is or holds platform files no step may read (secrets key, "
+            "settings, logs, temporary files, run history, plugins or bundles). Use a dataset or a run output instead")
 
 
 # Where each stage writes when the user names a folder; must stay under RUNTIME_PATH (ISS-0043).
@@ -128,6 +160,37 @@ OUTPUT_FIELDS: dict[str, list[str]] = {
     "optimization": ["config.output_model_path"],
     "batch_inference": ["config.output_path"],
 }
+
+
+def input_project(target: Path) -> str | None:
+    """The project the resolved ``target`` belongs to: from its project output folder, or from the record of the
+    uploaded dataset it lies in; None when neither says (older outputs, which the run registry covers at submit)."""
+    from backend.core.engines.datasets.store import DatasetError, default_dataset_store
+    from backend.core.tenancy.projects import path_project, project_of
+
+    owner = path_project(target)
+    if owner is not None:
+        return owner
+    store = default_dataset_store()
+    uploads = store.root.resolve()
+    if target.is_relative_to(uploads) and target != uploads:
+        try:
+            return project_of(store.get(target.relative_to(uploads).parts[0]))
+        except DatasetError:
+            return None
+    return None
+
+
+def check_input_project(value: str, field: str, project_id: str | None) -> None:
+    """Refuse a literal path that belongs to another project than the step's (ISS-0416). It runs for every step,
+    whichever route created it, since single jobs run as one-step pipelines."""
+    from backend.core.platform.config import settings
+
+    if not settings.INPUT_PATH_CHECK or not project_id or not value or not _looks_like_path(value):
+        return
+    owner = input_project(Path(value).expanduser().resolve())
+    if owner is not None and owner != project_id:
+        raise ArtifactResolutionError(f"'{field}' points to {value}, which belongs to another project")
 
 
 def check_output_path(value: str, field: str = "output") -> None:
@@ -208,6 +271,8 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
     job_type = getattr(getattr(job, "job_type", None), "value", getattr(job, "job_type", None))
     fields = INPUT_FIELDS.get(job_type or "", [])
     ancestors = _ancestors_nearest_first(pipeline, node_id)
+    # The project the run stamped on the job (orchestrator); None for a job run outside the orchestrator.
+    project = (getattr(job, "metadata", None) or {}).get("project_id")
     resolved: dict[str, str] = {}
     for path, kind, required in fields:
         try:
@@ -230,6 +295,7 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
                             current, kind)
         elif current:
             check_input_path(str(current), path)
+            check_input_project(str(current), path, project)
             continue  # literal path or model name
         source_id = ref.stage_id if ref and ref.stage_id in pipeline.nodes else None
         if value is None:
@@ -256,6 +322,7 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
         current = getattr(getattr(job, "config", None), path.removeprefix("config."), None)
         if current:
             check_input_path(str(current), path)
+            check_input_project(str(current), path, project)
     meta = getattr(job, "metadata", None)
     if isinstance(meta, dict):  # the storage hook hashes these once they are local (ISS-0093)
         meta["hash_inputs"] = {
