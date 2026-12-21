@@ -20,7 +20,7 @@ class ComputeBackend(Contract):
     id: str = Field(description="e.g. local, shared_memory, ray")
     label: str
     description: str
-    state: Literal["active", "available", "coming_soon"]
+    state: Literal["active", "available", "unavailable", "coming_soon"]
 
 
 class GpuSpec(Contract):
@@ -375,3 +375,93 @@ COMPUTE_QUEUE_EXAMPLE: list[dict[str, Any]] = [
         "reserved_memory_gb": 2.0,
     },
 ]
+
+
+class QuotaLimits(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"max_concurrent_steps": 4, "gpu_hours_per_month": 200.0, "memory_gb": 64.0}
+    max_concurrent_steps: int = Field(ge=0, description="0 = unlimited")
+    gpu_hours_per_month: float = Field(ge=0, description="0 = unlimited")
+    memory_gb: float = Field(ge=0, description="Reserved memory across the project's running steps; 0 = unlimited")
+
+
+class QuotaOverride(Contract):
+    """What an admin sets for a project; a field left out (null) keeps the platform default."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {"max_concurrent_steps": 2, "gpu_hours_per_month": None, "memory_gb": None}
+    max_concurrent_steps: int | None = Field(default=None, ge=0, le=10_000)
+    gpu_hours_per_month: float | None = Field(default=None, ge=0)
+    memory_gb: float | None = Field(default=None, ge=0)
+
+
+class ProjectQuotaUsage(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "project_id": "p_2b3c4d5e6f70",
+        "project_name": "Churn tabular",
+        "effective": QuotaLimits.EXAMPLE,
+        "override": QuotaOverride.EXAMPLE,
+        "running_steps": 1,
+        "reserved_memory_gb": 8.0,
+        "gpu_hours_this_month": 41.5,
+    }
+    project_id: str
+    project_name: str
+    effective: QuotaLimits
+    override: QuotaOverride
+    running_steps: int
+    reserved_memory_gb: float
+    gpu_hours_this_month: float
+
+
+class CloudComputeTargetInfo(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "ssh",
+        "label": "GPU machine over SSH",
+        "state": "available",
+        "reason": "",
+        "required_settings": ["COMPUTE_CLOUD_SSH_KEY_PATH"],
+    }
+    id: str
+    label: str
+    state: Literal["available", "unavailable", "coming_soon"]
+    reason: str
+    required_settings: list[str]
+
+
+class CloudProvisionRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "provider": "ssh",
+        "host": "203.0.113.20",
+        "user": "",
+        "gpu_count": 1,
+        "gpu_hour_rate": 1.2,
+        "label": "A10 spot",
+    }
+    provider: str
+    host: str = Field(min_length=1)
+    user: str = ""
+    gpu_count: int = Field(default=1, ge=1, le=64)
+    gpu_hour_rate: float = Field(default=0.0, ge=0)
+    label: str = Field(default="", max_length=80)
+
+
+class CloudMachineInfo(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "cm_1a2b3c4d5e6f",
+        "provider": "ssh",
+        "host": "203.0.113.20",
+        "machine_id": "gpu-box-1",
+        "gpu_count": 1,
+        "gpu_hour_rate": 1.2,
+        "label": "A10 spot",
+        "status": "running",
+        "created_at": "2026-12-18T11:42:05Z",
+    }
+    id: str
+    provider: str
+    host: str
+    machine_id: str
+    gpu_count: int
+    gpu_hour_rate: float
+    label: str
+    status: str
+    created_at: datetime

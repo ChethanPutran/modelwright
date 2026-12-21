@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     #   "local"         - in the API process (default)
     #   "shared_memory" - on Redis-backed workers started with
     #                     `python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker`
-    ORCHESTRATION_BACKEND: Literal["local", "shared_memory"] = "local"
+    ORCHESTRATION_BACKEND: Literal["local", "shared_memory", "ray"] = "local"
     # Max seconds the API waits for one remote node; 0 = no limit.
     SHARED_MEMORY_NODE_TIMEOUT_SECONDS: int = 0
     # A worker that stops renewing its lease this long is presumed dead and
@@ -72,6 +72,25 @@ class Settings(BaseSettings):
     # Shared workers must join with a registration token (ISS-0186): a worker without one refuses to start, and the
     # API refuses results that are not signed by a registered, unrevoked machine.
     COMPUTE_REQUIRE_REGISTRATION: bool = False
+    # Per-project quotas (0 = unlimited), enforced where a step is admitted (core/pipeline/engine/quotas.py); a project
+    # may override each from Compute > Quotas.
+    COMPUTE_QUOTA_MAX_CONCURRENT_STEPS: int = Field(default=0, ge=0)
+    COMPUTE_QUOTA_GPU_HOURS_MONTH: float = Field(default=0.0, ge=0)
+    COMPUTE_QUOTA_MEMORY_GB: float = Field(default=0.0, ge=0)
+    # Refuse new GPU steps once the month's cost reaches COMPUTE_MONTHLY_BUDGET (off: the budget only alerts, ISS-0185).
+    COMPUTE_ENFORCE_BUDGET: bool = False
+    # A higher-priority step that cannot start may stop a lower-priority running one, which is queued again and
+    # continues from its latest checkpoint when it has one.
+    COMPUTE_PREEMPTION: bool = False
+    # Times a step whose worker died is put back on the queue (resuming from its latest checkpoint when it can);
+    # 0 = no limit and no resume: the reclaimed step starts over, as before.
+    COMPUTE_CRASH_RESUME_MAX_ATTEMPTS: int = Field(default=3, ge=0)
+    # Address of the Ray cluster for ORCHESTRATION_BACKEND=ray ("auto" joins a running local cluster).
+    COMPUTE_RAY_ADDRESS: str = "auto"
+    # Cloud GPU machines the platform provisions (core/pipeline/compute/cloud): the SSH private key file and the user it
+    # logs in as. The key is a path, never the key itself.
+    COMPUTE_CLOUD_SSH_KEY_PATH: str = ""
+    COMPUTE_CLOUD_SSH_USER: str = "ubuntu"
 
     # ---------------------------------------------------------
     # Database

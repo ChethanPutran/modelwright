@@ -33,6 +33,7 @@ from typing import Any
 from uuid import UUID
 
 from backend.core.pipeline.compute.metering import METERING_KEYS
+from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.platform.config import settings
 from backend.core.tenancy.secrets.runtime import with_secrets
@@ -154,7 +155,7 @@ def _sync_job(local_job: Any, remote_payload: dict[str, Any] | None) -> None:
     _apply_stage_status(local_job, None, remote_meta.get(METRIC_SERIES_KEY))
     local_meta = getattr(local_job, "metadata", None)
     if isinstance(local_meta, dict):
-        local_meta.update({k: remote_meta[k] for k in METERING_KEYS if k in remote_meta})
+        local_meta.update({k: remote_meta[k] for k in (*METERING_KEYS, CRASH_RESUMES_KEY) if k in remote_meta})
 
 
 # ---------------------------------------------------------------------------
