@@ -10,10 +10,10 @@ from backend.common.job_models import DeploymentJob
 from backend.core.engines.ml.serving.cloud.base import deploy_to_cloud
 from backend.core.engines.ml.serving.cloud.registry import get_target, is_cloud_target
 from backend.core.engines.ml.serving.config import PLANNED_TARGETS
-from backend.core.features.deployment.deployer import get_deployer
+from backend.core.features.deployment.deployer import deployment_root, get_deployer
 from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX, new_secret_file
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
-from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project
 from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
             control = self._control_for(job)
             deployer = get_deployer()
             deployment_id = str(job.job_id)
-            context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+            context_root = deployment_root(job_project(job))
             api_key, key_file = (_new_api_key(context_root, deployment_id) if c.require_api_key else ("", None))
             # Lets the platform set the rollout traffic split on the replicas (core/features/rollouts, serving_metrics.py).
             routing_token = new_secret_file(context_root, deployment_id, ROUTING_TOKEN_SUFFIX)[0]
@@ -79,7 +79,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
         control = self._control_for(job)
         deployer = get_deployer()
         deployment_id = str(job.job_id)
-        context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+        context_root = deployment_root(job_project(job))
         api_key, key_file = _new_api_key(context_root, deployment_id) if c.require_api_key else ("", None)
         # Lets the platform set the rollout traffic split on the pods (core/features/deployment/kubernetes.py).
         routing_token = new_secret_file(context_root, deployment_id, ROUTING_TOKEN_SUFFIX)[0]
@@ -112,7 +112,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
         target = get_target(target_id)
         credentials = cloud_credentials(c.cloud_credentials)
         deployment_id = str(job.job_id)
-        context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+        context_root = deployment_root(job_project(job))
         result: dict[str, Any] = await self._run_with_progress(
             job, lambda report: deploy_to_cloud(
                 target, c, credentials, c.model_path, deployment_id, context_root,

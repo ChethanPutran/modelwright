@@ -35,7 +35,7 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Depends on
 
-`engines.datasets`, `engines.ml.runtime`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`
+`engines.datasets`, `engines.ml.runtime`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.projects`
 
 ### Imported by
 
@@ -50,5 +50,6 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
+- `backend/tests/pipeline_engine/test_project_path_readers.py`
 
 <!-- module-facts:end -->

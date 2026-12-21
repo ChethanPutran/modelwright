@@ -53,11 +53,11 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 
 ### Used by other packages (its public interface)
 
-`deployer.get_deployer`, `deployments.API_KEY_SUFFIX`, `deployments.CANDIDATE_ROLE`, `deployments.DeploymentNotFoundError`, `deployments.DeploymentRequestError`, `deployments.Deployments`, `deployments.ROUTING_TOKEN_SUFFIX`, `deployments.api_key_for`, `deployments.is_applied`, `deployments.is_kubernetes`, `deployments.new_secret_file`, `deployments.secret_file`, `kubernetes.candidate_service_url`, `model_http.ModelServerUnreachableError`
+`deployer.deployment_root`, `deployer.get_deployer`, `deployments.API_KEY_SUFFIX`, `deployments.CANDIDATE_ROLE`, `deployments.DeploymentNotFoundError`, `deployments.DeploymentRequestError`, `deployments.Deployments`, `deployments.ROUTING_TOKEN_SUFFIX`, `deployments.api_key_for`, `deployments.is_applied`, `deployments.is_kubernetes`, `deployments.new_secret_file`, `deployments.secret_file`, `kubernetes.candidate_service_url`, `model_http.ModelServerUnreachableError`
 
 ### Depends on
 
-`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`, `tenancy.secrets`
+`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -78,6 +78,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
+- `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
 
 <!-- module-facts:end -->

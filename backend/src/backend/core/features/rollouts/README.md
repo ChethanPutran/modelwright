@@ -33,7 +33,7 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 
 ### Depends on
 
-`engines.ml.serving`, `features.deployment`, `features.monitoring`, `features.registry`, `platform.config`, `platform.database`
+`engines.ml.serving`, `features.deployment`, `features.monitoring`, `features.registry`, `platform.database`, `tenancy.projects`
 
 ### Imported by
 
@@ -41,7 +41,7 @@ Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3
 
 ### Settings read
 
-`DATA_STORAGE_PATH`
+None.
 
 ### Tests
 

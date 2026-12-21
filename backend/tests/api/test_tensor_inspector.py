@@ -143,6 +143,14 @@ def test_failures_and_bad_requests(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         assert client.post(url, json=too_big).status_code == 422
         outside = {**REQUEST, "dataset_id": images, "checkpoint": "/etc"}
         assert client.post(url, json=outside).status_code == 422
+        # ISS-0416: a checkpoint in another project's output folder is refused like a foreign dataset.
+        from backend.core.platform.config import settings
+        from backend.core.tenancy.projects import project_output_path
+
+        foreign = project_output_path(settings.MODEL_STORAGE_PATH, "training", "p_0000000000bb", "j1")
+        foreign.mkdir(parents=True)
+        refused = client.post(url, json={**REQUEST, "dataset_id": images, "checkpoint": str(foreign)})
+        assert refused.status_code == 422 and "another project" in refused.text
         assert client.get(f"{url}/in_000000000000").status_code == 404
         assert client.get(url, headers=OTHER).status_code == 404
         assert client.get(f"{url}/{job}", headers=OTHER).status_code == 404

@@ -80,6 +80,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_uploads/test_parquet_item_count.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
+- `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/security/test_projects.py`
 
 <!-- module-facts:end -->

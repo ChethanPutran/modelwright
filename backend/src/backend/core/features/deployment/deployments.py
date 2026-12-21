@@ -23,11 +23,12 @@ from backend.core.engines.ml.serving.cloud.base import CloudConfigError, Endpoin
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
 from backend.core.engines.ml.serving.deploy import DeploymentError, usage
 from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
-from backend.core.features.deployment.deployer import get_deployer
+from backend.core.features.deployment.deployer import deployment_root, get_deployer, legacy_deployment_root
 from backend.core.features.deployment.model_http import ModelAnswer, ModelServerUnreachableError, request_url
 from backend.core.features.registry.model_files import DEPLOYMENT_STEP, describe_model, model_uri_of
 from backend.core.features.registry.store import RegistryNotFoundError, RegistryStore
 from backend.core.pipeline.engine.run_store import RunStore
+from backend.core.tenancy.projects import project_of
 
 logger = logging.getLogger(__name__)
 
@@ -472,7 +473,7 @@ class Deployments:
         payload = json.dumps(body).encode()
         if len(payload) > MAX_TRY_BODY_BYTES:
             raise DeploymentRequestError(f"The request body is over {MAX_TRY_BODY_BYTES // 2**20} MB")
-        key = _api_key(str(step["job_id"])) if (step.get("settings") or {}).get("require_api_key") else ""
+        key = _api_key(step) if (step.get("settings") or {}).get("require_api_key") else ""
         headers = {"Content-Type": "application/json", **({"X-API-Key": key} if key else {})}
         get = path in GET_ROUTES
         try:
@@ -490,8 +491,6 @@ class Deployments:
         """Upgrade an older Docker deployment for rollouts in place (ISS-0165): write a new routing token, rebuild its
         image with the current model server and recreate its replicas on the same ports with the token. Also rotates
         the token of a newer deployment. Returns the summary afterwards."""
-        from backend.core.platform.config import settings
-
         step = await self._step(project_id, deployment_id)
         if _target(step) != "docker" or step.get("status") != "completed":
             raise DeploymentRequestError(
@@ -501,7 +500,7 @@ class Deployments:
         if not model_uri:
             raise DeploymentRequestError("The deployment step does not name its model; deploy it again")
         dep_id = str(step["job_id"])
-        context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+        context_root = deployment_root(project_of(step))
         api_key = api_key_for(step)
         token, _ = new_secret_file(context_root, dep_id, ROUTING_TOKEN_SUFFIX)
         result = await asyncio.to_thread(
@@ -518,20 +517,24 @@ class Deployments:
         return await self._summary(project_id, step, await self._containers())
 
 
-def secret_file(deployment_id: str, suffix: str) -> str | None:
-    """A token the deployment step wrote for its containers (``deployment_handler._new_secret_file``), or None."""
-    from backend.core.platform.config import settings
+def secret_file(step: dict[str, Any], suffix: str) -> str | None:
+    """A token the deployment step wrote for its containers (``deployment_handler._new_secret_file``), or None. It is
+    in the folder of the step's project, or in the flat folder for a deployment made before project folders."""
+    name = f"{step['job_id']}.{suffix}"
+    for root in (deployment_root(project_of(step)), legacy_deployment_root()):
+        try:
+            return (root / name).read_text(encoding="utf-8").strip() or None
+        except FileNotFoundError:
+            continue
+        except OSError:
+            logger.warning("Cannot read the %s file of deployment %s", suffix, step["job_id"], exc_info=True)
+            return None
+    return None
 
-    path = Path(settings.DATA_STORAGE_PATH).resolve() / "deployments" / f"{deployment_id}.{suffix}"
-    try:
-        return path.read_text(encoding="utf-8").strip() or None
-    except OSError:
-        return None
 
-
-def _api_key(deployment_id: str) -> str:
+def _api_key(step: dict[str, Any]) -> str:
     """The key the deployment step wrote for its containers (``deployment_handler._new_api_key``)."""
-    key = secret_file(deployment_id, API_KEY_SUFFIX)
+    key = secret_file(step, API_KEY_SUFFIX)
     if key is None:
         raise DeploymentRequestError("The deployment needs an API key and its key file is missing")
     return key
@@ -541,7 +544,7 @@ def api_key_for(step: dict[str, Any]) -> str:
     """The API key to send to the step's containers ('' when the deployment needs none)."""
     if not (step.get("settings") or {}).get("require_api_key"):
         return ""
-    return _api_key(str(step["job_id"]))
+    return _api_key(step)
 
 
 def new_secret_file(context_root: Path, deployment_id: str, suffix: str) -> tuple[str, Path]:

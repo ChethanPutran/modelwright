@@ -79,8 +79,28 @@ def test_deploy_streams_progress_then_the_result(runner: str, tmp_path: Path, mo
     assert result["endpoint"] == "http://localhost:9999"
     assert progress == [(10, "Building image"), (80, "Waiting for health")]
     assert seen["replicas"] == 2 and seen["api_key"] == "k" and seen["memory_limit"] == "1g"
-    # The runner picks the build-context folder itself; the caller's path is not trusted.
-    assert seen["context_root"] == (tmp_path / "data" / "deployments").resolve()
+    # The runner picks the build-context folder itself; the caller's path is not trusted, only the project it names.
+    assert seen["context_root"] == (tmp_path / "data" / "deployments" / "default").resolve()
+
+
+def test_the_runner_builds_in_the_folder_of_the_deployments_project(
+    runner: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ISS-0416: the API sends the project of its build-context root; the runner builds in that project's folder."""
+    from backend.core.features.deployment.deployer import deployment_root
+
+    seen: dict[str, Any] = {}
+
+    def fake_deploy(model_path: str, deployment_id: str, context_root: Path, **kwargs: Any) -> dict[str, Any]:
+        seen["context_root"] = context_root
+        return {"endpoint": "http://localhost:9999", "containers": [], "image": "img:latest"}
+
+    monkeypatch.setattr(serving, "deploy_model", fake_deploy)
+    project = "p_0000000000aa"
+    RunnerDeployer(runner, TOKEN).deploy(
+        _model(tmp_path), DEPLOYMENT_ID, deployment_root(project), lambda p, m: None, lambda: False
+    )
+    assert seen["context_root"] == (tmp_path / "data" / "deployments" / project).resolve()
 
 
 def test_wrong_token_and_paths_outside_the_runtime_folder_are_refused(runner: str, tmp_path: Path) -> None:

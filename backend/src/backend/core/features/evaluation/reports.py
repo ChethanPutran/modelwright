@@ -291,16 +291,23 @@ class EvaluationReports:
         mistake = next((m for m in rows if str(m["sample_id"]) == sample_id and m.get("file")), None)
         if mistake is None:
             raise ReportNotFoundError(f"Report {report_id} lists no image for sample {sample_id}")
-        return await asyncio.to_thread(_thumbnail, str(report.get("dataset_path") or ""), str(mistake["file"]), size)
+        return await asyncio.to_thread(
+            _thumbnail, project_id, str(report.get("dataset_path") or ""), str(mistake["file"]), size
+        )
 
 
-def _thumbnail(dataset_path: str, file: str, size: int) -> bytes:
+def _thumbnail(project_id: str, dataset_path: str, file: str, size: int) -> bytes:
     from PIL import Image, UnidentifiedImageError
 
-    from backend.core.pipeline.engine.artifact_resolver import ArtifactResolutionError, check_input_path
+    from backend.core.pipeline.engine.artifact_resolver import (
+        ArtifactResolutionError,
+        check_input_path,
+        check_input_project,
+    )
 
     try:
         check_input_path(dataset_path, "dataset_path")
+        check_input_project(dataset_path, "dataset_path", project_id)
     except ArtifactResolutionError as exc:
         raise ReportNotFoundError(str(exc)) from exc
     root = os.path.realpath(dataset_path)

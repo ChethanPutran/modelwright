@@ -44,15 +44,19 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.core.engines.model_studio.custom_sandbox import ContainerTestRequest
+from backend.core.tenancy.projects import DEFAULT_PROJECT, PROJECT_ID_RE
 
 logger = logging.getLogger(__name__)
 
 DEPLOYMENT_ID = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+# The build context goes to the folder of the request's project (ISS-0416).
+PROJECT_ID_PATTERN = f"^(?:{PROJECT_ID_RE.pattern})$"
 
 
 class DeployRequest(BaseModel):
     model_path: str
     deployment_id: str
+    project_id: str = Field(default=DEFAULT_PROJECT, pattern=PROJECT_ID_PATTERN)
     replicas: int = Field(default=1, ge=1, le=8)
     host_port: int | None = Field(default=None, ge=1024, le=65535)
     memory_limit: str = Field(default="2g", pattern=r"^\d+(\.\d+)?[kmgKMG]?[bB]?$")
@@ -65,6 +69,7 @@ class DeployRequest(BaseModel):
 class CandidateRequest(BaseModel):
     model_path: str
     deployment_id: str
+    project_id: str = Field(default=DEFAULT_PROJECT, pattern=PROJECT_ID_PATTERN)
     version: int = Field(ge=1)
     memory_limit: str = Field(default="2g", pattern=r"^\d+(\.\d+)?[kmgKMG]?[bB]?$")
     cpus: float = Field(default=2.0, gt=0, le=64)
@@ -80,6 +85,7 @@ class CandidateRequest(BaseModel):
 class UpgradeRequest(BaseModel):
     model_path: str
     deployment_id: str
+    project_id: str = Field(default=DEFAULT_PROJECT, pattern=PROJECT_ID_PATTERN)
     routing_token: str = Field(min_length=16)
     api_key: str = ""
 
@@ -129,7 +135,9 @@ def _check(req: DeployRequest | CandidateRequest | UpgradeRequest) -> Path:
         raise HTTPException(status_code=422, detail=f"Model must be an existing folder under {root}")
     if not os.path.isdir(model):
         raise HTTPException(status_code=422, detail=f"Model must be an existing folder under {root}")
-    return (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+    from backend.core.features.deployment.deployer import deployment_root
+
+    return deployment_root(req.project_id)
 
 
 def _stream(work: Callable[[Callable[[float | None, str], None]], dict[str, Any]]) -> Iterator[bytes]:

@@ -32,6 +32,30 @@ logger = logging.getLogger(__name__)
 
 Report = Callable[[float | None, str], None]
 DEPLOY_TIMEOUT = 3600  # seconds; the first image build downloads torch
+DEPLOYMENTS_KIND = "deployments"
+
+
+def deployment_root(project_id: str | None) -> Path:
+    """Where a project's deployments keep their build contexts, manifests and token files (ISS-0416):
+    ``<data>/deployments/<project>``, a project folder that ``tenancy.projects.path_project`` recognises."""
+    from backend.core.platform.config import settings
+    from backend.core.tenancy.projects import DEFAULT_PROJECT
+
+    return (Path(settings.DATA_STORAGE_PATH) / DEPLOYMENTS_KIND / (project_id or DEFAULT_PROJECT)).resolve()
+
+
+def legacy_deployment_root() -> Path:
+    """The flat folder of deployments made before project folders; their token files are still read from it."""
+    from backend.core.platform.config import settings
+
+    return (Path(settings.DATA_STORAGE_PATH) / DEPLOYMENTS_KIND).resolve()
+
+
+def _root_project(context_root: Path) -> str:
+    """The project of a build-context root, sent to the runner, which keeps its own copy of the layout."""
+    from backend.core.tenancy.projects import DEFAULT_PROJECT, path_project
+
+    return path_project(context_root.resolve()) or DEFAULT_PROJECT
 
 
 class Deployer(Protocol):
@@ -268,7 +292,10 @@ class RunnerDeployer:
         **options: Any,
     ) -> dict[str, Any]:
         return self._stream(
-            "/deploy", {"model_path": model_path, "deployment_id": deployment_id, **options}, report, should_stop
+            "/deploy",
+            {"model_path": model_path, "deployment_id": deployment_id, "project_id": _root_project(context_root), **options},
+            report,
+            should_stop,
         )
 
     def deploy_kubernetes(
@@ -281,7 +308,10 @@ class RunnerDeployer:
         **options: Any,
     ) -> dict[str, Any]:
         return self._stream(
-            "/kubernetes", {"model_path": model_path, "deployment_id": deployment_id, **options}, report, should_stop
+            "/kubernetes",
+            {"model_path": model_path, "deployment_id": deployment_id, "project_id": _root_project(context_root), **options},
+            report,
+            should_stop,
         )
 
     def list_deployments(self) -> list[dict[str, Any]]:
@@ -307,7 +337,13 @@ class RunnerDeployer:
         should_stop: Callable[[], bool],
         **options: Any,
     ) -> dict[str, Any]:
-        body = {"model_path": model_path, "deployment_id": deployment_id, "version": version, **options}
+        body = {
+            "model_path": model_path,
+            "deployment_id": deployment_id,
+            "version": version,
+            "project_id": _root_project(context_root),
+            **options,
+        }
         return self._stream("/candidates", body, report, should_stop)
 
     def stop_candidate(
@@ -329,7 +365,12 @@ class RunnerDeployer:
         should_stop: Callable[[], bool],
         **options: Any,
     ) -> dict[str, Any]:
-        body = {"model_path": model_path, "deployment_id": deployment_id, **options}
+        body = {
+            "model_path": model_path,
+            "deployment_id": deployment_id,
+            "project_id": _root_project(context_root),
+            **options,
+        }
         return self._stream(f"/deployments/{deployment_id}/upgrade", body, report, should_stop)
 
     def kubernetes_pods(self, deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]:
