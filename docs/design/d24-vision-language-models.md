@@ -2,7 +2,7 @@
 
 Purpose: decide how the platform collects image-caption data (from the Hugging Face Hub and by scraping), stores it, and fine-tunes and serves a vision-language model (VLM), before any code. Gap check of 2026-12-21: every scraper collects text, no image-text modality or dataset format exists, and the only training backend is `hf-transformers` for text.
 
-Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phase 3 (the `image_captioning` task, the `hf-vlm` backend and the `vlm` model family of the Training stage; ISS-0521) is built too; phase 4 (serving `/caption`, evaluation and batch inference of a trained VLM; ISS-0522) is built; phase 5 (the image scraper, ISS-0523) is built; phase 6 is design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
+Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phase 3 (the `image_captioning` task, the `hf-vlm` backend and the `vlm` model family of the Training stage; ISS-0521) is built too; phase 4 (serving `/caption`, evaluation and batch inference of a trained VLM; ISS-0522) is built; phase 5 (the image scraper, ISS-0523) is built; phase 6a (DDP over several GPUs of one node, ISS-0524) is built; 6b (DeepSpeed, FSDP, multi-node, PySpark caption cleaning) is design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
 
 ---
 
@@ -91,7 +91,8 @@ Scraping personal images at scale raises privacy and copyright questions this pl
 | 4 | Serving route `/caption`, VLM evaluation, batch inference | tiny model on CPU |
 | 5 | `ImageScraper`, filter hook, dedup, robots and licence handling, fake-HTTP tests | no |
 | 7 | Multimodal examples: a `multimodal` dataset whose rows hold a list of typed parts (image, audio, video, text) and a target; featurize reuses each part's cleaner. Needs a model that takes several inputs, so it follows phase 3 | later |
-| 6 | Scale: DeepSpeed (D23 5c) for a larger language side, PySpark cleaning of caption text; tracked in D23 | yes, real GPUs |
+| 6a | DDP over the GPUs of one node for the VLM trainer (built, ISS-0524) | CPU gloo; proved on 2 GPUs |
+| 6b | Scale: DeepSpeed (D23 5c) for a larger language side, FSDP, multi-node, PySpark cleaning of caption text; tracked in D23 | yes, real GPU clusters |
 
 Scraping comes after the dataset format and the trainer because a scraper without a consumer cannot be checked end to end, and the Hub source already gives real data for phases 2 to 4. Phase 6 is already in D23's plan and stays there; it is listed so the TODO item has a home.
 

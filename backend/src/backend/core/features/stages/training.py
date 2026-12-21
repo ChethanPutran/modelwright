@@ -168,8 +168,6 @@ class TrainingHandler(BaseHandler[TrainingJob]):
         model_name = _model_name(job)
         if not model_name:
             raise ValueError("Set the pretrained vision-language model (a Hub id or a local folder)")
-        if _distribution(c).is_distributed:
-            raise ValueError("Distributed training is not available for vision-language models yet")
         out_dir = (Path(c.output_model_path) if c.output_model_path
                    else project_output_path(settings.MODEL_STORAGE_PATH, "training", job_project(job), str(job.job_id))).resolve()
         c.output_model_path = str(out_dir)
@@ -186,6 +184,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             target_value=c.target_value, checkpoint_steps=c.checkpoint_steps,
             save_total_limit=None if policy.is_active else c.save_total_limit, keep_checkpoints=policy.is_active,
             resume_from=c.resume_from or None, device="cpu" if c.device == "cpu" else "auto",
+            distributed=_distribution(c),
         )
         control = self._control_for(job)
 

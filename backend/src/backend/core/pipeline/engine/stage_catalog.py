@@ -505,6 +505,7 @@ def _training() -> dict[str, Any]:
     lm = {"model_type": LM_FAMILIES}
     graph = {"model_type": [GRAPH_FAMILY]}
     vlm = {"model_type": ["vlm"]}
+    multi_process = {"model_type": [GRAPH_FAMILY, "vlm"]}  # families that train on several processes or GPUs
     own_retention = {"checkpoint_retention": ["step"]}
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     return {
@@ -765,7 +766,7 @@ def _training() -> dict[str, Any]:
             ),
             _field(
                 "distributed_strategy", "Distributed training", "select", default=_default(C, "distributed_strategy"),
-                helperText=C.model_fields["distributed_strategy"].description, showWhen=graph,
+                helperText=C.model_fields["distributed_strategy"].description, showWhen=multi_process,
                 options=[_opt("none", "Single process"), _opt("ddp", "DDP (data parallel)"),
                          _opt("fsdp", "FSDP (sharded)"),
                          _opt("deepspeed", "DeepSpeed", disabled=True,
@@ -773,26 +774,26 @@ def _training() -> dict[str, Any]:
             ),
             _field(
                 "num_processes", "Processes on this node (one per GPU)", "number", min=1, max=64,
-                default=_default(C, "num_processes"), showWhen=graph,
+                default=_default(C, "num_processes"), showWhen=multi_process,
             ),
             _field(
-                "num_nodes", "Nodes", "number", min=1, max=64, default=_default(C, "num_nodes"), showWhen=graph,
+                "num_nodes", "Nodes", "number", min=1, max=64, default=_default(C, "num_nodes"), showWhen=multi_process,
                 helperText=C.model_fields["num_nodes"].description,
             ),
             _field(
                 "node_rank", "This node's rank", "number", min=0, max=63, default=_default(C, "node_rank"),
-                showWhen=graph, helperText=C.model_fields["node_rank"].description,
+                showWhen=multi_process, helperText=C.model_fields["node_rank"].description,
             ),
             _field(
-                "master_addr", "Master address (multi-node)", "text", default=_default(C, "master_addr"), showWhen=graph,
+                "master_addr", "Master address (multi-node)", "text", default=_default(C, "master_addr"), showWhen=multi_process,
             ),
             _field(
                 "master_port", "Master port (multi-node)", "number", min=1024, max=65535,
-                default=_default(C, "master_port"), showWhen=graph,
+                default=_default(C, "master_port"), showWhen=multi_process,
             ),
             _field(
                 "distributed_backend", "Distributed backend", "select", default=_default(C, "distributed_backend"),
-                showWhen=graph, options=[_opt("auto", "Auto"), _opt("nccl", "NCCL (GPU)"), _opt("gloo", "Gloo (CPU)")],
+                showWhen=multi_process, options=[_opt("auto", "Auto"), _opt("nccl", "NCCL (GPU)"), _opt("gloo", "Gloo (CPU)")],
             ),
             _field(
                 "checkpoint_steps", "Checkpoint every N steps (0 = on stop only)", "number", min=0,

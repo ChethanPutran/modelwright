@@ -131,6 +131,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
