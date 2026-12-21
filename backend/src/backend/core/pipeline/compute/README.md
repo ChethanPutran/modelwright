@@ -67,6 +67,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/execution/test_cloud_compute.py`
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/execution/test_ray_backend.py`
+- `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/shared_memory/test_compute_nodes.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`

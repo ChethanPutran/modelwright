@@ -249,8 +249,8 @@ Rules:
 - [x] Phase 0: close the project data isolation holes (ISS-0416): platform files refused, every path input screened, project output folders, a step-time project check for every route (#224, f607bd7).
 - [ ] Project check for the other readers of literal paths (data pipeline sources, evaluation reports, labeling suggestions, Model Studio checkpoints) and project folders for deployment build contexts (ISS-0416).
 - [x] Phase 1: worker flags (`--gpus`, `--machine-id`, `--pools`), node agent with the process launcher, node and compute unit models (ISS-0417; #227).
-- [x] Phase 2: plan API and Workers editor, Add compute dialog, step requirements and pool routing, auto resolver, reachability check, editable `ORCHESTRATION_BACKEND` (ISS-0417; branch `feat/compute-placement`, not yet merged).
-- [ ] Phase 3: fair share between projects, default quotas, reservations, two-project concurrency test.
+- [x] Phase 2: plan API and Workers editor, Add compute dialog, step requirements and pool routing, auto resolver, reachability check, editable `ORCHESTRATION_BACKEND` (ISS-0417; #230).
+- [x] Phase 3: fair share between projects, default quotas, reservations, two-project concurrency test (ISS-0417; branch `feat/compute-fair-share`, not yet merged).
 - [ ] Phase 4 to 7: Docker runtime and engine environments; gang scheduling, multi-node and DeepSpeed; PySpark; Kubernetes and cloud provider targets.
 - [ ] Worker package: publish the wheel and define a worker-only extra (ISS-0415).
 

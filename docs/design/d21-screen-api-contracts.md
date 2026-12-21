@@ -1635,6 +1635,8 @@ breaks D23 §4.3), `POST /compute/nodes/{id}/units/{name}/actions` (`restart`, `
 `ORCHESTRATION_BACKEND=shared_memory` (409 otherwise); `POST /compute/nodes` with `kind: local` and no id adds this
 machine and starts its agent. `GET /compute/queue` entries gain `pool`, `unit_id` and `waiting_reason`; run steps gain
 `ran_on`. Models in `api/schemas/compute.py`; logic in `core/pipeline/compute/node_admin.py`, `reachability.py`.
+D23 phase 3 adds `project_ids` to each unit of a plan (reserved for those projects; empty = any) and makes the default
+quotas and `COMPUTE_FAIR_SHARE_HOURS` editable through `PATCH /settings/runtime`.
 
 **Endpoints**
 
