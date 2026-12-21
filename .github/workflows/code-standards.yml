@@ -83,7 +83,7 @@ jobs:
 
       - name: Install (locked, with dev tools)
         working-directory: backend
-        run: uv sync --frozen --extra cpu --extra spark  # CPU PyTorch; pyspark as the tests job has it
+        run: uv sync --frozen --extra cpu --extra spark --extra kubernetes  # CPU PyTorch; the extras the tests job has
 
       - name: Type ratchet (no new findings)
         run: backend/.venv/bin/python scripts/lint_ratchet.py mypy

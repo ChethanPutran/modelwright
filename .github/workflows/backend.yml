@@ -54,8 +54,9 @@ jobs:
           restore-keys: uv-${{ runner.os }}-
 
       - name: Install dependencies (locked)
-        # CPU PyTorch: no CUDA wheels on CI. The spark extra runs the PySpark engine's tests (the runner image has Java).
-        run: uv sync --frozen --extra cpu --extra spark
+        # CPU PyTorch: no CUDA wheels on CI. The spark extra runs the PySpark engine's tests (the runner image has Java);
+        # the kubernetes extra the kubernetes launcher's.
+        run: uv sync --frozen --extra cpu --extra spark --extra kubernetes
 
       - name: Run tests
         env:
