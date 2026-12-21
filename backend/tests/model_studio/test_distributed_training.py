@@ -9,13 +9,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
-from .test_training_programs import _csv, vae_package
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.distributed import DistributedTrainingError
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
+
+from .test_training_programs import _csv, vae_package
 
 TWO_PROCESSES = {"num_processes": 2}
 
