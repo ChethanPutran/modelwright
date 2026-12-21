@@ -18,6 +18,9 @@ from .models import OrchestrationEvent, OrchestrationTask, SharedMemoryRecord, T
 _XAUTOCLAIM_MIN_PARTS = 2
 
 
+MACHINE_NAMES_KEY = "shared-memory:machine-names"
+
+
 class SharedMemoryStore:
     """Redis namespace used by the orchestration layer."""
 
@@ -208,6 +211,28 @@ class SharedMemoryStore:
     async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
         values = await cast("Awaitable[list[Any]]", self.redis.hvals("shared-memory:worker-heartbeats"))
         return [WorkerHeartbeat.model_validate_json(value) for value in values]
+
+    async def delete_machine(self, machine_id: str) -> int:
+        """Forget the heartbeats of every worker of ``machine_id`` and its display name; the number of workers dropped.
+        A worker that is still running writes its heartbeat again, so callers refuse a machine that is online."""
+        gone = [b.worker_id for b in await self.list_worker_heartbeats() if b.machine_id == machine_id]
+        for worker_id in gone:
+            await cast("Awaitable[int]", self.redis.hdel("shared-memory:worker-heartbeats", worker_id))
+            await self.redis.delete(f"{self.worker_heartbeat_prefix}{worker_id}")
+        await cast("Awaitable[int]", self.redis.hdel(MACHINE_NAMES_KEY, machine_id))
+        return len(gone)
+
+    async def machine_names(self) -> dict[str, str]:
+        """Display names set for machines (machine_id -> name)."""
+        raw = await cast("Awaitable[dict[Any, Any]]", self.redis.hgetall(MACHINE_NAMES_KEY))
+        return {str(k): str(v) for k, v in raw.items()}
+
+    async def set_machine_name(self, machine_id: str, name: str | None) -> None:
+        """Give a machine a display name; ``None`` or empty goes back to its machine_id."""
+        if name:
+            await cast("Awaitable[int]", self.redis.hset(MACHINE_NAMES_KEY, machine_id, name))
+        else:
+            await cast("Awaitable[int]", self.redis.hdel(MACHINE_NAMES_KEY, machine_id))
 
     async def list_tasks(self) -> list[OrchestrationTask]:
         tasks: list[OrchestrationTask] = []
