@@ -202,6 +202,13 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("COMPUTE_QUOTA_GPU_HOURS_MONTH", "GPU-hours per project and month", "number", "0 means no limit."),
                         f("COMPUTE_QUOTA_MEMORY_GB", "Reserved memory per project (GB)", "number", "0 means no limit."),
                         f(
+                            "COMPUTE_FAIR_SHARE_HOURS",
+                            "Fair-share window (hours)",
+                            "number",
+                            "Waiting steps of the project that used the least compute in this window go first; 0 orders "
+                            "them by priority and age only.",
+                        ),
+                        f(
                             "COMPUTE_ENFORCE_BUDGET",
                             "Enforce the monthly budget",
                             "boolean",

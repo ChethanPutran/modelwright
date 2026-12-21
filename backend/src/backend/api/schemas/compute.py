@@ -489,6 +489,7 @@ _UNIT_EXAMPLE: dict[str, Any] = {
     "runtime": None,
     "rate": 1.2,
     "desired": "running",
+    "project_ids": [],
 }
 
 
@@ -505,6 +506,9 @@ class ComputeUnitSpec(Contract):
     runtime: Literal["auto", "process", "docker", "kubernetes"] | None = Field(None, description="None = the node's")
     rate: float | None = Field(None, ge=0, description="Price per hour")
     desired: Literal["running", "stopped"] = "running"
+    project_ids: list[str] = Field(
+        default_factory=list, description="Only these projects' steps run on it (D23 §8.6); empty = any project"
+    )
 
 
 class ComputeUnitView(ComputeUnitSpec):

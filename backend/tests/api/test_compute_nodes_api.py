@@ -248,3 +248,13 @@ def test_the_reachability_check_reports_redis_the_store_and_shared_data(
     assert checks["redis"]["ok"] and checks["artifact_store"]["ok"]
     assert not checks["shared_data"]["ok"] and checks["shared_data"]["warning"]
     assert "lab-box-1" in checks["shared_data"]["detail"]
+
+
+def test_a_unit_reserved_for_projects_keeps_them_in_its_plan(client: TestClient, redis: FakeRedis) -> None:
+    _add(client)
+    units = [{"name": "gpu0", "gpus": [0], "pools": ["gpu"], "project_ids": ["vision", " vision", ""]}]
+    saved = client.put(f"{BASE}/nodes/lab-box-1/units", json=units)
+    assert saved.status_code == 200
+    assert saved.json()["units"][0]["project_ids"] == ["vision"]
+    plan = asyncio.run(PlanChannel(redis).read("lab-box-1"))
+    assert plan is not None and plan.units[0].project_ids == ["vision"]

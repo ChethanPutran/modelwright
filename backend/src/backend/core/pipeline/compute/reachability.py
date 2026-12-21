@@ -119,7 +119,7 @@ def _remove_probe(store: S3ArtifactStore, prefix: str) -> None:
 
 
 def check_shared_data(artifact_store: str, remote_nodes: list[str]) -> ReachabilityCheck:
-    """With nodes other than the API host, outputs must go through ``s3`` (D23 §8.4)."""
+    """With nodes other than the API host, outputs must go through ``s3`` (D23 §8.5)."""
     if not remote_nodes:
         return ReachabilityCheck(name="shared_data", ok=True, detail="Every step runs on this machine")
     if artifact_store == "s3":

@@ -22,6 +22,7 @@ export const terminateCloudMachine = (id) =>
 // Compute nodes and their worker plans (D23): GET/POST /compute/nodes, PUT .../units, unit actions, runtimes.
 const node = (id) => `/compute/nodes/${encodeURIComponent(id)}`;
 export const checkReachability = () => apiService.request('/compute/machines/reachability', { method: 'POST' });
+export const getProjects = () => apiService.listProjects();
 export const getNodes = () => apiService.request('/compute/nodes');
 export const getDiscoveredNodes = () => apiService.request('/compute/nodes/discovered');
 export const getRuntimes = () => apiService.request('/compute/runtimes');

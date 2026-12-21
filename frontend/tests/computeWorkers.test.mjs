@@ -35,4 +35,7 @@ test('bad names and values are reported; specs carry numbers and known pools in 
   assert.deepEqual(spec.pools, ['gpu', 'cpu']);
   assert.equal(spec.memory_gb, 16);
   assert.equal(spec.rate, null);
+  assert.deepEqual(spec.project_ids, []);
+  const [reserved] = m.unitSpecs([unit('w1', [], { project_ids: ['a', 'a', ''] })]);
+  assert.deepEqual(reserved.project_ids, ['a']);
 });

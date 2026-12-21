@@ -96,6 +96,12 @@ workers take CPU steps"). A step's Advanced fields can name a pool, a number of 
 reason in the Compute queue, while the fitting workers are busy, and fails at once when no worker could ever run it.
 Workers started without an agent keep taking any step. The run view shows the worker that ran each step.
 
+Several projects share the workers. When steps of different projects wait for the same workers, the project that used
+the least compute recently goes first (Settings > Quotas and recovery, "Fair-share window"), then the more urgent run,
+then the older one. To guarantee a project capacity, pick it in a worker's "Projects" column in `Edit workers…`: that
+worker then runs only that project's steps. Default limits per project (concurrent steps, GPU-hours per month,
+memory) are on the same Settings group; a project can override them from Compute.
+
 ## Classroom and federated learning
 
 `/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and

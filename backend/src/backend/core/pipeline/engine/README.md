@@ -99,7 +99,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Settings read
 
-`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_IDLE_GPU_TAKES_CPU`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `LOG_PATH`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `RUN_STORE_URL`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `TEMP_PATH`, `USER_CONFIG_PATH`
+`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_FAIR_SHARE_HOURS`, `COMPUTE_IDLE_GPU_TAKES_CPU`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `LOG_PATH`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `RUN_STORE_URL`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `TEMP_PATH`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -139,6 +139,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_compute_quotas.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
+- `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/pipeline_engine/test_input_wiring.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`
 - `backend/tests/pipeline_engine/test_job_cancel_routes.py`

@@ -100,6 +100,7 @@ refused while the recorded process runs.
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/execution/test_ray_backend.py`
+- `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`

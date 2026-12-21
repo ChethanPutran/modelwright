@@ -15,6 +15,13 @@ node agents) and the units in stored plans:
 - if no unit could ever fit, the step is **refused** with the reason, unless workers without an agent are online
   (they read the shared stream, as before D23), or no unit exists at all (then the shared stream as before).
 
+**Projects in parallel (§8.6, phase 3).** A unit may be reserved for some projects (``project_ids``; empty = any):
+other projects' steps never run there, and a project's steps prefer its own units. When several steps wait for the
+same units, the one whose project used the least compute in the last ``COMPUTE_FAIR_SHARE_HOURS`` goes first (a unit
+hour counts as many hours as the unit has GPUs, at least one; running steps count as they go), then the more urgent
+priority, then the older; 0 hours turns the usage ordering off. Usage is counted in this process from the steps it
+placed, so it starts again from zero when the API restarts.
+
 The Placer keeps its own claims (one step per unit), so a unit is not given two steps between heartbeats. It runs in
 the API process (one API instance; D23 P5).
 """
@@ -23,7 +30,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections import Counter
+from collections import Counter, deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,6 +58,9 @@ POOL_FALLBACK: dict[str, str] = {GPU_POOL: CPU_POOL, DEPLOY_POOL: CPU_POOL}
 COMPUTE_SETTING_KEYS = ("compute_pool", "compute_gpus", "compute_node")
 # A unit not heard from for this long is not running (as the Compute screen's "lost").
 UNIT_HEARTBEAT_LOST_SECONDS = 60.0
+DEFAULT_PRIORITY = 2  # JobPriority.NORMAL; lower numbers are more urgent (as in quotas.py)
+# A running step counts at least this long, so a project that just started a step goes after one that has none.
+MIN_RUNNING_SECONDS = 1.0
 
 
 class PlacementError(RuntimeError):
@@ -64,6 +75,8 @@ class StepRequirements:
     memory_gb: float | None = None
     require_node: str | None = None
     prefer_node: str | None = None
+    project_id: str | None = None  # whose step it is: unit reservations and fair share (§8.6)
+    priority: int = DEFAULT_PRIORITY
 
     def describe(self) -> str:
         parts = [f"pool {self.pool}"]
@@ -128,6 +141,7 @@ class UnitView:
     memory_gb: float | None = None
     online: bool = True
     busy: bool = False
+    project_ids: list[str] = field(default_factory=list)  # reserved for these projects; empty = any (§8.6)
 
 
 @dataclass
@@ -176,6 +190,7 @@ def units_from_plans(plans: list[tuple[Any, list[Any]]]) -> list[UnitView]:
             gpus=len(unit.gpus),
             memory_gb=unit.memory_gb,
             online=False,
+            project_ids=list(unit.project_ids),
         )
         for node, units in plans
         for unit in units
@@ -184,11 +199,65 @@ def units_from_plans(plans: list[tuple[Any, list[Any]]]) -> list[UnitView]:
 
 
 @dataclass
+class Ticket:
+    """A step being placed: what it needs and since when it asks (fair share orders the waiting ones)."""
+
+    task_id: str
+    req: StepRequirements
+    since: float
+
+
+@dataclass
+class _Running:
+    project_id: str | None
+    weight: int  # GPUs of the unit, at least 1
+    started: float
+
+
+@dataclass
 class Placer:
     idle_gpu_takes_cpu: bool | None = None  # None: the COMPUTE_IDLE_GPU_TAKES_CPU setting, read at each placement
+    fair_share_hours: float | None = None  # None: the COMPUTE_FAIR_SHARE_HOURS setting
+    clock: Callable[[], float] = time.time
     claims: dict[str, str] = field(default_factory=dict)  # unit id -> task id
     waiting: Counter[str] = field(default_factory=Counter)  # steps waiting per pool
+    tickets: dict[str, Ticket] = field(default_factory=dict)  # task id -> the step being placed
+    running: dict[str, _Running] = field(default_factory=dict)  # task id -> what its claim counts for
+    usage: dict[str, deque[tuple[float, float]]] = field(default_factory=dict)  # project -> (ended, unit-hours)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    # -- tickets and usage (fair share, §8.6) -------------------------------------------------------------------
+
+    def enter(self, task_id: str, req: StepRequirements) -> None:
+        """The step starts asking for a unit (kept until ``leave``)."""
+        self.tickets.setdefault(task_id, Ticket(task_id, req, self.clock()))
+
+    def leave(self, task_id: str) -> None:
+        self.tickets.pop(task_id, None)
+
+    def _window_hours(self) -> float:
+        if self.fair_share_hours is not None:
+            return self.fair_share_hours
+        from backend.core.platform.config import settings
+
+        return float(settings.COMPUTE_FAIR_SHARE_HOURS)
+
+    def recent_usage(self, project_id: str | None, now: float | None = None) -> float:
+        """Unit-hours (GPU units count their GPUs) of ``project_id`` in the window, running steps included."""
+        now = self.clock() if now is None else now
+        start = now - self._window_hours() * 3600
+        done = self.usage.get(project_id or "", deque())
+        while done and done[0][0] < start:
+            done.popleft()
+        total = sum(hours for _, hours in done)
+        for run in self.running.values():
+            if run.project_id == project_id:
+                total += max(now - max(run.started, start), MIN_RUNNING_SECONDS) / 3600 * run.weight
+        return total
+
+    def _order(self, ticket: Ticket, now: float) -> tuple[float, int, float, str]:
+        usage = self.recent_usage(ticket.req.project_id, now) if self._window_hours() > 0 else 0.0
+        return (usage, ticket.req.priority, ticket.since, ticket.task_id)
 
     def choose(
         self,
@@ -196,13 +265,17 @@ class Placer:
         live: list[UnitView],
         planned: list[UnitView] | None = None,
         legacy_workers: int = 0,
+        task_id: str | None = None,
     ) -> Decision:
+        """Where the step goes. With ``task_id`` (a step that ``enter``-ed), steps ahead of it by fair share take
+        the free units they fit first."""
         planned = planned or []
         by_id = {unit.unit_id: unit for unit in planned}
-        for unit in live:  # a live unit keeps the limits of its plan
+        for unit in live:  # a live unit keeps the limits and reservations of its plan
             plan = by_id.pop(unit.unit_id, None)
-            if plan is not None and unit.memory_gb is None:
-                unit.memory_gb = plan.memory_gb
+            if plan is not None:
+                unit.memory_gb = unit.memory_gb if unit.memory_gb is not None else plan.memory_gb
+                unit.project_ids = unit.project_ids or plan.project_ids
         known = [*live, *by_id.values()]
         if not known:
             return Decision(shared=True, reason="no compute units; any worker may take it")
@@ -211,8 +284,11 @@ class Placer:
         fitting = [unit for unit in known if self._fits(req, pool, unit)]
         free = [u for u in fitting if u.online and not u.busy and u.unit_id not in self.claims]
         if free:
-            best = min(free, key=lambda unit: self._rank(req, pool, unit))
-            return Decision(unit_id=best.unit_id, reason=f"placed on {best.unit_id}")
+            left, ahead = self._after_those_ahead(task_id, known, free)
+            if left:
+                best = min(left, key=lambda unit: self._rank(req, pool, unit))
+                return Decision(unit_id=best.unit_id, reason=f"placed on {best.unit_id}")
+            return Decision(wait=True, reason=f"waiting for a unit ({req.describe()}): {ahead}")
         if fitting:
             running = [unit for unit in fitting if unit.online]
             state = "busy" if running else "not running"
@@ -222,12 +298,47 @@ class Placer:
             return Decision(shared=True, reason="no compute unit fits; sent to workers without an agent")
         raise PlacementError(f"No compute unit can run this step ({req.describe()}): {self._why(req, pool, known)}")
 
-    def claim(self, unit_id: str, task_id: str) -> None:
+    def _after_those_ahead(self, task_id: str | None, known: list[UnitView], free: list[UnitView]) -> tuple[list[UnitView], str]:
+        """The free units left once the steps ahead of ``task_id`` (fair share order) took the ones they fit, and
+        why it waits if none is left."""
+        mine = self.tickets.get(task_id) if task_id else None
+        if mine is None or not any(other != task_id for other in self.tickets):
+            return free, ""
+        now = self.clock()
+        order = self._order(mine, now)
+        ahead = sorted(
+            (t for t in self.tickets.values() if t.task_id != task_id and self._order(t, now) < order),
+            key=lambda t: self._order(t, now),
+        )
+        left = list(free)
+        projects: list[str] = []
+        for ticket in ahead:
+            pool = self._pool(ticket.req, known)
+            theirs = [unit for unit in left if self._fits(ticket.req, pool, unit)]
+            if theirs:
+                left.remove(min(theirs, key=lambda unit: self._rank(ticket.req, pool, unit)))
+                name = ticket.req.project_id or "default"
+                if name not in projects:
+                    projects.append(name)
+            if not left:
+                break
+        reason = f"steps of {', '.join(projects)} go first (fair share: less recent use or higher priority)"
+        return left, reason
+
+    def claim(self, unit_id: str, task_id: str, unit_gpus: int = 0) -> None:
         self.claims[unit_id] = task_id
+        ticket = self.tickets.get(task_id)
+        project = ticket.req.project_id if ticket else None
+        self.running[task_id] = _Running(project, max(unit_gpus, 1), self.clock())
 
     def release(self, unit_id: str | None, task_id: str) -> None:
         if unit_id is not None and self.claims.get(unit_id) == task_id:
             del self.claims[unit_id]
+        run = self.running.pop(task_id, None)
+        if run is not None:
+            now = self.clock()
+            hours = max(now - run.started, 0.0) / 3600 * run.weight
+            self.usage.setdefault(run.project_id or "", deque()).append((now, hours))
 
     def _pool(self, req: StepRequirements, known: list[UnitView]) -> str:
         if req.pool_named or any(req.pool in unit.pools for unit in known):
@@ -235,6 +346,8 @@ class Placer:
         return POOL_FALLBACK.get(req.pool, req.pool)
 
     def _fits(self, req: StepRequirements, pool: str, unit: UnitView) -> bool:
+        if unit.project_ids and req.project_id not in unit.project_ids:
+            return False
         if req.require_node and unit.node_id != req.require_node:
             return False
         if unit.gpus < req.gpus:
@@ -260,9 +373,10 @@ class Placer:
         return bool(settings.COMPUTE_IDLE_GPU_TAKES_CPU)
 
     @staticmethod
-    def _rank(req: StepRequirements, pool: str, unit: UnitView) -> tuple[int, int, int, str]:
+    def _rank(req: StepRequirements, pool: str, unit: UnitView) -> tuple[int, int, int, int, str]:
         return (
             0 if pool in unit.pools else 1,
+            0 if unit.project_ids else 1,  # a project's own units first, keeping shared ones for the others
             0 if req.prefer_node and unit.node_id == req.prefer_node else 1,
             unit.gpus - req.gpus,
             unit.unit_id,
@@ -272,8 +386,13 @@ class Placer:
     def _why(req: StepRequirements, pool: str, known: list[UnitView]) -> str:
         if req.require_node and not any(unit.node_id == req.require_node for unit in known):
             return f"node {req.require_node} has no units"
+        project = req.project_id or "default"
+        reserved = any(unit.project_ids for unit in known)
+        known = [unit for unit in known if not unit.project_ids or req.project_id in unit.project_ids]
+        if not known:
+            return f"every unit is reserved for projects other than {project}"
         if not any(pool in unit.pools for unit in known):
-            return f"no unit takes pool {pool}"
+            return f"no unit {f'open to project {project} ' if reserved else ''}takes pool {pool}"
         most = max((unit.gpus for unit in known if pool in unit.pools), default=0)
         if most < req.gpus:
             return f"the largest {pool} unit has {most} GPU{'s' if most != 1 else ''}"

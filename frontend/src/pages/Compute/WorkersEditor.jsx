@@ -1,17 +1,18 @@
-// The Workers editor of a node (D23 §12.3): its compute units, each with its GPUs, share of a shared GPU, pools, limits
-// and rate. Problems are shown as the plan is edited (workersModel.planProblems, the backend's rules) and again from
-// the backend on save (PUT /compute/nodes/{id}/units). The node's agent applies a saved plan within seconds: new units
-// start, removed or changed ones finish their step first.
+// The Workers editor of a node (D23 §12.3): its compute units, each with its GPUs, share of a shared GPU, pools, limits,
+// rate and the projects it is reserved for (D23 §8.6; none = any project). Problems are shown as the plan is edited
+// (workersModel.planProblems, the backend's rules) and again from the backend on save (PUT /compute/nodes/{id}/units).
+// The node's agent applies a saved plan within seconds: new units start, removed or changed ones finish their step first.
 import { useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
-  Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { DeleteOutline } from '@mui/icons-material';
 import { compactTableSx } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { POOLS, autoLayout, editableUnit, nextName, planProblems, unitSpecs } from './workersModel';
-import { editNode, setUnits } from './api';
+import { editNode, getProjects, setUnits } from './api';
+import { useApiData } from '../../hooks/useApiData';
 
 const numberSx = { width: 72 };
 
@@ -20,6 +21,8 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
   const [sharing, setSharing] = useState(Boolean(node.allow_gpu_sharing));
   const [busy, setBusy] = useState(false);
   const [serverProblems, setServerProblems] = useState(null);
+  const { data: projects } = useApiData(getProjects);
+  const projectName = (id) => (projects || []).find((p) => p.id === id)?.name || id;
   const plan = { ...node, allow_gpu_sharing: sharing };
   const problems = planProblems(plan, units);
 
@@ -64,6 +67,7 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
               <TableCell>CPU cores</TableCell>
               <TableCell>Memory GB</TableCell>
               <TableCell>Rate / h</TableCell>
+              <TableCell>Projects</TableCell>
               <TableCell>Running</TableCell>
               <TableCell />
             </TableRow>
@@ -102,6 +106,14 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
                       onChange={(e) => change(i, { [key]: e.target.value })} sx={numberSx} />
                   </TableCell>
                 ))}
+                <TableCell>
+                  <Select size="small" multiple displayEmpty value={u.project_ids} sx={{ minWidth: 110, fontSize: 12 }}
+                    inputProps={{ 'aria-label': `${u.name} projects` }}
+                    renderValue={(ids) => (ids.length ? ids.map(projectName).join(', ') : 'Any project')}
+                    onChange={(e) => change(i, { project_ids: e.target.value })}>
+                    {(projects || []).map((p) => <MenuItem key={p.id} value={p.id} sx={{ fontSize: 13 }}>{p.name || p.id}</MenuItem>)}
+                  </Select>
+                </TableCell>
                 <TableCell>
                   <Checkbox size="small" checked={u.desired === 'running'} inputProps={{ 'aria-label': `${u.name} running` }}
                     onChange={(e) => change(i, { desired: e.target.checked ? 'running' : 'stopped' })} />

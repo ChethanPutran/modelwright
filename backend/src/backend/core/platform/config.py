@@ -96,6 +96,9 @@ class Settings(BaseSettings):
     COMPUTE_WORKER_PACKAGE: str = ""
     # An idle GPU compute unit may take CPU steps while no GPU step waits (D23 §8.2; core/pipeline/engine/placement.py).
     COMPUTE_IDLE_GPU_TAKES_CPU: bool = True
+    # Fair share between projects (D23 §8.6): waiting steps of the project with the least use in this window go first;
+    # 0 orders them by priority and age only.
+    COMPUTE_FAIR_SHARE_HOURS: float = Field(default=24.0, ge=0, le=24 * 31)
 
     # ---------------------------------------------------------
     # Database
