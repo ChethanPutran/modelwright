@@ -644,6 +644,11 @@ def _training() -> dict[str, Any]:
                 default=_default(C, "save_total_limit"), showWhen=lm,
             ),
             _field(
+                "cv_folds", "Cross-validation folds (estimator graphs, 0 = off)", "number", min=0, max=20,
+                default=_default(C, "cv_folds"), showWhen=graph,
+                helperText=C.model_fields["cv_folds"].description,
+            ),
+            _field(
                 "resume_from", "Resume from (output folder of a stopped run)", "text",
                 default=_default(C, "resume_from"),
                 helperText=C.model_fields["resume_from"].description,

@@ -14,6 +14,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 ### Files
 
 - `__init__.py`: Runtime pieces every trainer and evaluator shares: run hooks, record readers, the graph-model loader.
+- `estimator_runtime.py`: Load and run a model trained from a Model Studio estimator graph (``model_format: mgir-sklearn``).
 - `graph_runtime.py`: Load and run a model trained from a Model Studio graph (``model_format: mgir-pytorch``).
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
@@ -22,7 +23,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Used by other packages (its public interface)
 
-`graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
 
 ### Depends on
 
@@ -41,6 +42,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_forecasting.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`

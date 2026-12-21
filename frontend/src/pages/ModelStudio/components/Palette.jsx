@@ -42,7 +42,7 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
           <Box key={cat.id} sx={{ display: 'contents' }}>
             <Typography sx={{ ...HEADER, pt: i === 0 ? '6px' : '10px' }}>{cat.id === 'subgraph' ? 'My blocks' : cat.label}</Typography>
             {cat.items.map((c) => (
-              <Tooltip key={c.id} title={c.summary} placement="right" enterDelay={600}>
+              <Tooltip key={c.id} title={c.available === false && c.disabled_note ? `${c.summary} (${c.disabled_note})` : c.summary} placement="right" enterDelay={600}>
                 <Box
                   draggable
                   onDragStart={(e) => {
@@ -50,7 +50,7 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
                     e.dataTransfer.effectAllowed = 'move';
                   }}
                   onDoubleClick={() => onAdd(c.id)}
-                  sx={{ ...ROW, color: c.subgraph ? 'info.main' : 'text.primary' }}
+                  sx={{ ...ROW, color: c.subgraph ? 'info.main' : 'text.primary', opacity: c.available === false ? 0.5 : 1 }}
                 >
                   {c.label}
                 </Box>

@@ -124,6 +124,8 @@ class Component:
     inline: list[str] = field(default_factory=list)
     helpers: tuple[str, ...] = ()  # helper modules from component_packs.HELPERS that the lowering uses
     helper_sources: dict[str, str] = field(default_factory=dict)  # helpers of its own (a custom component's class)
+    available: bool = True  # False: an optional dependency is missing; shown in the palette as unavailable
+    disabled_note: str = ""  # why it is unavailable
 
     @property
     def ref(self) -> str:
@@ -149,6 +151,8 @@ class Component:
             },
             "rules": [{"message": message} for _, message, _ in self.checks],
             "ui": {"color": self.color, "inline_params": self.inline},
+            "available": self.available,
+            "disabled_note": self.disabled_note,
         }
 
 

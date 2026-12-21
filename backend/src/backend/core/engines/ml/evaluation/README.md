@@ -15,6 +15,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 - `__init__.py`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
 - `config.py`: Evaluation stage config: the single source of its defaults and limits.
+- `estimator_model.py`: Evaluate a model trained from a Model Studio estimator graph (scikit-learn) on a table.
 - `diagnostics.py`: Slices and the leakage check of an evaluated image-folder classifier (ISS-0112), from the folder's files.
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
@@ -41,6 +42,7 @@ None.
 
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/ml/test_forecasting.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`
