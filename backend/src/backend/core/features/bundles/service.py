@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import re
 import secrets
 import zipfile
@@ -317,7 +318,11 @@ class BundleExports:
     def _save(self, record: dict[str, Any]) -> None:
         folder = self.root() / record["id"]  # an id this service generated, never a request value
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "export.json").write_text(json.dumps(record, indent=2, default=str))
+        # Written beside it and renamed over it: a status poll reads the record while the export thread saves it, and
+        # an in-place write is empty for a moment (ISS-0515).
+        temporary = folder / f"export.json.{secrets.token_hex(4)}.tmp"
+        temporary.write_text(json.dumps(record, indent=2, default=str))
+        os.replace(temporary, folder / "export.json")
 
     def get(self, export_id: str, project_id: str) -> dict[str, Any]:
         """The export record; BundleError when it is unknown or belongs to another project."""
