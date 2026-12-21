@@ -80,6 +80,11 @@ class JobProgress:
         if self._stop.is_set() or state == STOPPED:
             raise JobStopped(f"Job {self.job_id} was stopped")
 
+    def check(self) -> None:
+        """Raise JobStopped once the job is stopped, and wait here while it is paused (worker threads only); for
+        loops that run too often to report progress every time."""
+        self._check()
+
     def update(self, progress: float, message: str) -> None:
         """Record progress (0-100) and a status line; raises JobStopped once the job is stopped, and waits here while
         it is paused (worker threads only)."""

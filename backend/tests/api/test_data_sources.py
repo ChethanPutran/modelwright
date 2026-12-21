@@ -25,7 +25,12 @@ from PIL import Image
 from backend.api.routes import data_sources as data_source_routes
 from backend.core.engines.data_collection.sources import HttpError
 from backend.core.engines.datasets.store import DatasetStore
-from backend.core.features.data_sources import DataSourceService, get_data_source_store, reset_data_source_store
+from backend.core.features.data_sources import (
+    DataSourceService,
+    get_data_source_store,
+    reset_data_source_store,
+    storage_browser,
+)
 from backend.core.features.data_sources.connections import check_s3
 from backend.core.features.data_sources.models import StorageConnectionRow
 from backend.core.features.stages import data_jobs
@@ -132,6 +137,16 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
         return fakes[provider_id]
 
     monkeypatch.setattr(data_jobs, "connector_factory", connector_factory)
+    sources: dict[str, Any] = {}  # connection URI -> the storage source standing in for it
+    reads: list[tuple[str, str | None]] = []  # (URI, credentials) of every source the service made
+
+    def source_factory(provider_id: str, uri: str, credentials: str | None) -> Any:
+        if uri not in sources:  # no stand-in registered: the real factory (it refuses kinds that are not built)
+            return storage_browser.make_source(provider_id, uri, credentials)
+        reads.append((uri, credentials))
+        return sources[uri]
+
+    monkeypatch.setattr(data_jobs, "source_factory", source_factory)
     app = FastAPI()
 
     @app.middleware("http")
@@ -144,7 +159,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
         async def secret_check(project_id: str, name: str) -> bool:
             return name in secrets
 
-        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret, secret_check, connector_factory)
+        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret, secret_check, connector_factory, source_factory)
         app.dependency_overrides[get_data_source_service] = lambda: service
         yield {
             "client": client,
@@ -156,6 +171,8 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
             "secrets": secrets,
             "connectors": fakes,
             "made": made,
+            "sources": sources,
+            "reads": reads,
         }
     asyncio.run(reset_data_source_store())
 
@@ -644,3 +661,355 @@ def test_azure_check_reads_the_container_and_reports_refusals() -> None:
     assert check_azure(row, None, service) == ("connected", None, "read only") and service.container.prefixes == ["raw"]
     assert check_azure(row, None, Service(True))[1] == "Azure refused the check (ConnectionError)"
     assert check_azure(row, None)[1].startswith("An Azure connection needs a secret")
+
+
+# ------------------------------------------------------------------ browsing and importing from a connection
+
+
+class FakeS3:
+    """The few S3 calls a storage source makes, over a dict of key -> bytes (listing sizes can be overridden)."""
+
+    def __init__(self, objects: dict[str, bytes], sizes: dict[str, int] | None = None) -> None:
+        self.objects = objects
+        self.sizes = sizes or {}
+        self.reads: list[str] = []
+
+    def _size(self, key: str) -> int:
+        return self.sizes.get(key, len(self.objects[key]))
+
+    def list_objects_v2(self, **args: Any) -> dict[str, Any]:
+        prefix, delimiter = args["Prefix"], args.get("Delimiter")
+        keys = sorted(k for k in self.objects if k.startswith(prefix))
+        folders: list[str] = []
+        files: list[str] = []
+        for key in keys:
+            rest = key[len(prefix) :]
+            if delimiter and delimiter in rest:
+                folder = prefix + rest.split(delimiter)[0] + delimiter
+                if folder not in folders:
+                    folders.append(folder)
+            else:
+                files.append(key)
+        items = [("folder", f) for f in folders] + [("file", f) for f in files]
+        start = int(args.get("ContinuationToken") or 0)
+        page = items[start : start + int(args.get("MaxKeys", 1000))]
+        more = start + len(page) < len(items)
+        return {
+            "CommonPrefixes": [{"Prefix": k} for kind, k in page if kind == "folder"],
+            "Contents": [{"Key": k, "Size": self._size(k), "LastModified": None} for kind, k in page if kind == "file"],
+            "IsTruncated": more,
+            "NextContinuationToken": str(start + len(page)) if more else None,
+        }
+
+    def head_object(self, **args: Any) -> dict[str, Any]:
+        from botocore.exceptions import ClientError
+
+        if args["Key"] not in self.objects:
+            raise ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject")
+        return {"ContentLength": self._size(args["Key"])}
+
+    def get_object(self, **args: Any) -> dict[str, Any]:
+        self.reads.append(args["Key"])
+        return {"Body": io.BytesIO(self.objects[args["Key"]])}
+
+
+def _bucket() -> FakeS3:
+    return FakeS3(
+        {
+            "data/labels.csv": b"id,label\n1,circle\n",
+            "data/train/circle/a.png": b"AAA",
+            "data/train/square/b.png": b"BBBB",
+            "data/train/": b"",  # a console-made folder marker
+            "data/notes.txt": b"hello",
+            "other/skip.txt": b"x",
+        }
+    )
+
+
+def _add_connection(provider: str, uri: str, secret: str | None = None) -> str:
+    row = asyncio.run(get_data_source_store().add_connection("default", provider, uri, "read_only", secret, "asha"))
+    return str(row.id)
+
+
+def test_paths_that_could_leave_the_root_are_refused() -> None:
+    from backend.core.features.data_sources.models import DataSourceError
+    from backend.core.features.data_sources.storage_browser import clean_path
+
+    assert clean_path("") == "" and clean_path("/train/circle/") == "train/circle"
+    for bad in ("../etc", "train/../../x", "a//b", "./a", "a\\b", "a\x00b", "x" * 2000):
+        with pytest.raises(DataSourceError):
+            clean_path(bad)
+
+
+def test_an_s3_source_lists_folders_then_files_in_pages_and_skips_folder_markers() -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    source = S3Source(_bucket(), "bucket", "data")
+    entries, cursor = source.children("", None, 10)
+    assert [(e.kind, e.path) for e in entries] == [
+        ("folder", "train"),
+        ("file", "labels.csv"),
+        ("file", "notes.txt"),
+    ]
+    assert cursor is None and entries[1].size == 18
+    first, cursor = source.children("", None, 2)
+    second, end = source.children("", cursor, 2)
+    assert [e.path for e in first + second] == ["train", "labels.csv", "notes.txt"] and end is None
+    inside, _ = source.children("train", None, 10)
+    assert [(e.name, e.path) for e in inside] == [("circle", "train/circle"), ("square", "train/square")]
+
+
+def test_an_s3_source_walks_a_file_or_every_file_below_a_folder() -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    source = S3Source(_bucket(), "bucket", "data")
+    assert list(source.walk("labels.csv")) == [("labels.csv", 18)]
+    assert list(source.walk("train")) == [("train/circle/a.png", 3), ("train/square/b.png", 4)]
+    assert sorted(p for p, _ in source.walk("")) == ["labels.csv", "notes.txt", "train/circle/a.png", "train/square/b.png"]
+    assert list(source.walk("missing")) == []
+
+
+def test_a_local_source_stays_inside_its_folder(tmp_path: Path) -> None:
+    from backend.core.features.data_sources.models import DataSourceError
+    from backend.core.features.data_sources.storage_browser import LocalSource
+
+    root, outside = tmp_path / "raw", tmp_path / "secret"
+    (root / "train").mkdir(parents=True)
+    outside.mkdir()
+    (root / "train" / "a.txt").write_text("a")
+    (outside / "key.txt").write_text("private")
+    (root / "link").symlink_to(outside)
+    (root / "train" / "leak.txt").symlink_to(outside / "key.txt")
+    source = LocalSource(root)
+    entries, _ = source.children("", None, 10)
+    assert [e.path for e in entries if e.kind == "folder"] == ["link", "train"]  # listed, but not followed:
+    with pytest.raises(DataSourceError, match="outside"):
+        source.children("link", None, 10)
+    assert [p for p, _ in source.walk("")] == ["train/a.txt"]  # the link out is skipped
+    with pytest.raises(DataSourceError, match="outside"):
+        list(source.walk("train/leak.txt"))
+    with pytest.raises(DataSourceError, match="outside"):
+        source.read("train/leak.txt", tmp_path / "out.txt", lambda n: None)
+
+
+def test_browsing_a_connection_lists_one_page_at_a_time(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    cid = _add_connection("s3", "s3://bucket/data", "S3_KEYS")
+    env["secrets"]["S3_KEYS"] = "AKIA:topsecretvalue"
+    env["sources"]["s3://bucket/data"] = S3Source(_bucket(), "bucket", "data")
+    client = env["client"]
+
+    page = client.get(f"{URL}/connections/{cid}/objects", params={"limit": 2})
+    assert page.status_code == 200, page.text
+    body = page.json()
+    assert body["root"] == "s3://bucket/data" and body["path"] == "" and body["next_cursor"] is not None
+    assert [(e["kind"], e["path"]) for e in body["entries"]] == [("folder", "train"), ("file", "labels.csv")]
+    assert env["reads"][-1] == ("s3://bucket/data", "AKIA:topsecretvalue") and "topsecretvalue" not in page.text
+    rest = client.get(f"{URL}/connections/{cid}/objects", params={"limit": 2, "cursor": body["next_cursor"]}).json()
+    assert [e["path"] for e in rest["entries"]] == ["notes.txt"] and rest["next_cursor"] is None
+    inner = client.get(f"{URL}/connections/{cid}/objects", params={"path": "train"}).json()
+    assert [e["path"] for e in inner["entries"]] == ["train/circle", "train/square"]
+
+
+def test_browsing_refuses_bad_requests_with_a_reason(env: dict[str, Any]) -> None:
+    cid = _add_connection("s3", "s3://bucket/data")
+    gcs = _add_connection("gcs", "gs://bucket")
+    client = env["client"]
+    assert client.get(f"{URL}/connections/sc_nope/objects").status_code == 404
+    assert client.get(f"{URL}/connections/{cid}/objects", params={"path": "../x"}).status_code == 422
+    assert client.get(f"{URL}/connections/{cid}/objects", headers={"X-Project-Id": "other"}).status_code == 404
+    assert client.get(f"{URL}/connections/{cid}/objects", params={"limit": 0}).status_code == 422
+    unavailable = client.get(f"{URL}/connections/{gcs}/objects")
+    assert unavailable.status_code == 501 and "not available yet" in unavailable.json()["detail"]
+    env["secrets"].clear()
+    locked = _add_connection("s3", "s3://bucket/locked", "NOT_ALLOWED")
+    refused = client.get(f"{URL}/connections/{locked}/objects")
+    assert refused.status_code == 422 and "secret cannot be read" in refused.json()["detail"]
+
+
+def test_a_broken_listing_is_reported_not_raised(env: dict[str, Any]) -> None:
+    class Down:
+        def children(self, path: str, cursor: str | None, limit: int) -> Any:
+            raise ConnectionError("endpoint refused")
+
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = Down()
+    response = env["client"].get(f"{URL}/connections/{cid}/objects")
+    assert response.status_code == 502 and "endpoint refused" in response.json()["detail"]
+
+
+def _import(env: dict[str, Any], cid: str, **body: Any) -> dict[str, Any]:
+    accepted = env["client"].post(f"{URL}/connections/{cid}/imports", json=body)
+    assert accepted.status_code == 202, accepted.text
+    return _wait(env, accepted.json()["job_id"])
+
+
+def test_picked_files_and_folders_become_a_dataset_that_keeps_their_layout(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    bucket = _bucket()
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(bucket, "bucket", "data")
+    record = _import(env, cid, paths=["train", "labels.csv", "train/circle"], name="retina")
+    assert record["status"] == "completed", record
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    root = Path(meta["path"])
+    assert sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()) == [
+        "labels.csv",
+        "train/circle/a.png",
+        "train/square/b.png",
+    ]
+    assert (root / "train/square/b.png").read_bytes() == b"BBBB"
+    assert meta["files"] == 3 and meta["name"] == "retina"
+    assert meta["imported_from"] == {
+        "provider": "s3",
+        "ref": "s3://bucket/data",
+        "paths": ["train", "labels.csv", "train/circle"],
+        "files": 3,
+        "bytes": 25,
+    }
+    assert sorted(bucket.reads) == ["data/labels.csv", "data/train/circle/a.png", "data/train/square/b.png"]  # once each
+    assert not any((env["datasets"].root / ".imports").glob("*/*"))
+    rows = env["client"].portal.call(get_data_source_store().imports, "default")
+    assert [(r.status, r.dataset_id) for r in rows] == [("completed", meta["id"])]
+
+
+def test_one_picked_file_becomes_a_one_file_dataset_and_a_second_import_adds_a_version(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(_bucket(), "bucket", "data")
+    first = _import(env, cid, paths=["labels.csv"], name="labels")
+    meta = env["datasets"].get(first["metrics"]["dataset_id"])
+    assert Path(meta["path"]).name == "labels.csv" and Path(meta["path"]).is_file() and meta["kind"] == "table"
+    second = _import(env, cid, paths=["notes.txt"], dataset_id=meta["id"])
+    again = env["datasets"].get(second["metrics"]["dataset_id"])
+    assert again["name"] == "labels" and second["metrics"]["dataset_version"] == "v2"
+
+
+def test_the_root_pick_covers_the_other_picks_and_the_default_name_is_the_last_folder(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(_bucket(), "bucket", "data")
+    record = _import(env, cid, paths=["", "train"])
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    assert meta["name"] == "data" and meta["files"] == 4 and meta["imported_from"]["paths"] == [""]
+
+
+def test_an_import_reads_the_connections_secret_in_the_job(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    env["secrets"]["S3_KEYS"] = "AKIA:topsecretvalue"
+    cid = _add_connection("s3", "s3://bucket/data", "S3_KEYS")
+    env["sources"]["s3://bucket/data"] = S3Source(_bucket(), "bucket", "data")
+    record = _import(env, cid, paths=["notes.txt"])
+    assert record["status"] == "completed"
+    assert env["reads"] == [("s3://bucket/data", "AKIA:topsecretvalue")]
+    assert "topsecretvalue" not in json.dumps(record, default=str)
+
+
+def test_a_local_folder_connection_can_be_imported(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import LocalSource
+
+    folder = env["tmp"] / "raw"
+    (folder / "img").mkdir(parents=True)
+    (folder / "img" / "one.txt").write_text("1")
+    (folder / "two.txt").write_text("22")
+    cid = _add_connection("local", str(folder))
+    env["sources"][str(folder)] = LocalSource(folder)
+    record = _import(env, cid, paths=["img", "two.txt"], name="raw")
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    assert sorted(p.name for p in Path(meta["path"]).rglob("*") if p.is_file()) == ["one.txt", "two.txt"]
+
+
+def test_an_import_request_is_checked_before_a_job_starts(env: dict[str, Any]) -> None:
+    cid = _add_connection("s3", "s3://bucket/data")
+    gcs = _add_connection("gcs", "gs://bucket")
+    client = env["client"]
+    assert client.post(f"{URL}/connections/{cid}/imports", json={"paths": []}).status_code == 422
+    assert client.post(f"{URL}/connections/{cid}/imports", json={"paths": ["../x"]}).status_code == 422
+    assert client.post(f"{URL}/connections/{cid}/imports", json={"paths": ["a"], "dataset_id": "nope"}).status_code == 404
+    assert client.post(f"{URL}/connections/sc_nope/imports", json={"paths": ["a"]}).status_code == 404
+    assert client.post(f"{URL}/connections/{gcs}/imports", json={"paths": ["a"]}).status_code == 501
+    env["secrets"].clear()
+    locked = _add_connection("s3", "s3://bucket/locked", "NOT_ALLOWED")
+    assert client.post(f"{URL}/connections/{locked}/imports", json={"paths": ["a"]}).status_code == 422
+    assert env["records"] == {} or not [r for r in env["records"].values() if r.get("status") == "running"]
+
+
+@pytest.mark.parametrize(
+    ("paths", "sizes", "expect"),
+    [
+        (["train"], {"data/train/circle/a.png": 3 * 2**20, "data/train/square/b.png": 3 * 2**20}, "dataset limit"),
+        (["train/nothing"], {}, "holds no files"),
+    ],
+)
+def test_a_selection_over_the_cap_or_without_files_fails_before_any_download(
+    env: dict[str, Any], paths: list[str], sizes: dict[str, int], expect: str
+) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    bucket = FakeS3(_bucket().objects, sizes)
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(bucket, "bucket", "data")
+    record = _import(env, cid, paths=paths)
+    assert record["status"] == "failed" and expect in record["error"], record
+    assert bucket.reads == [] and not any((env["datasets"].root / ".imports").glob("*/*"))
+    rows = env["client"].portal.call(get_data_source_store().imports, "default")
+    assert [r.status for r in rows] == ["failed"]
+
+
+def test_a_file_that_grows_past_the_cap_while_downloading_stops_the_import(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    big = FakeS3({"data/a.bin": b"x" * (2**22 + 10)}, sizes={"data/a.bin": 100})  # listed small, really large
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(big, "bucket", "data")
+    record = _import(env, cid, paths=["a.bin"])
+    assert record["status"] == "failed" and "limit" in record["error"], record
+    assert not any((env["datasets"].root / ".imports").glob("*/*")) and env["datasets"].list("default") == []
+
+
+def test_two_files_that_would_share_a_stored_name_are_refused(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    clash = FakeS3({"data/a b.txt": b"1", "data/a:b.txt": b"2"})  # both become the same safe file name
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(clash, "bucket", "data")
+    record = _import(env, cid, paths=["a b.txt", "a:b.txt"])
+    assert record["status"] == "failed" and "would be stored as" in record["error"], record
+
+
+def test_a_stopped_storage_import_is_cancelled_and_leaves_no_staging(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import S3Source
+
+    class Slow(FakeS3):
+        def get_object(self, **args: Any) -> dict[str, Any]:
+            super().get_object(**args)
+            return {"Body": SlowBody()}
+
+    class SlowBody:
+        def read(self, n: int) -> bytes:
+            time.sleep(0.01)
+            return b"x" * 1024
+
+        def close(self) -> None:
+            return None
+
+    slow = Slow({"data/a.bin": b""}, sizes={"data/a.bin": 2**21})
+    cid = _add_connection("s3", "s3://bucket/data")
+    env["sources"]["s3://bucket/data"] = S3Source(slow, "bucket", "data")
+    accepted = env["client"].post(f"{URL}/connections/{cid}/imports", json={"paths": ["a.bin"]})
+    job_id = accepted.json()["job_id"]
+    portal = env["client"].portal
+    assert portal is not None
+    deadline = time.monotonic() + 10
+    while not slow.reads and time.monotonic() < deadline:
+        time.sleep(0.01)
+    portal.call(env["harness"].orchestrator.control_job, UUID(job_id), "stop")
+    record = _wait(env, job_id)
+    assert record["status"] == "cancelled", record
+    assert not any((env["datasets"].root / ".imports").glob("*/*"))
+    assert [r.status for r in portal.call(get_data_source_store().imports, "default")] == ["cancelled"]

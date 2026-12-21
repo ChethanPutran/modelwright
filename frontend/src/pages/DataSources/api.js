@@ -19,3 +19,11 @@ export const startImport = (providerId, body) => apiService.request(`${src(provi
 export const listDatasets = () => apiService.request('/datasets');
 /** The project's secrets (names and the stages each may be read by), for the import's access token. */
 export const listSecrets = () => apiService.request('/secrets');
+/** One page of the folders and files at `path` (relative to the connection's root) of a storage connection. */
+export const browseConnection = (id, { path, cursor }) => apiService.request(
+  `/data-sources/connections/${encodeURIComponent(id)}/objects`, { params: { path: path || undefined, cursor } },
+);
+/** Copy the picked files and folders of a connection into a dataset (202 with a job id). */
+export const importFromConnection = (id, body) => apiService.request(
+  `/data-sources/connections/${encodeURIComponent(id)}/imports`, { method: 'POST', data: body },
+);

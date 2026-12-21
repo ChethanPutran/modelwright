@@ -25,6 +25,8 @@ from backend.api.schemas.data_sources import (
     StorageConnection,
     StorageConnectionCreate,
     StorageConnectionUpdate,
+    StorageImportRequest,
+    StorageListing,
 )
 from backend.api.schemas.forms import CreateForm
 from backend.controllers import create_forms
@@ -43,6 +45,7 @@ from backend.dependencies.data import get_data_source_service
 
 router = APIRouter(prefix="/data-sources", tags=["data sources"])
 MAX_RESULTS = 50
+DEFAULT_PAGE, MAX_PAGE = 100, 500
 
 
 def _example(value: Any) -> dict[int | str, dict[str, Any]]:
@@ -131,6 +134,51 @@ async def delete_connection(
         raise _http_error(exc) from exc
     annotate(request, action="connection_deleted", resource_id=connection_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/connections/{connection_id}/objects", response_model=StorageListing)
+async def browse_connection(
+    connection_id: str,
+    path: str = Query("", description="a folder, relative to the connection's root; empty = the root"),
+    cursor: str | None = Query(None, description="from next_cursor"),
+    limit: int = Query(DEFAULT_PAGE, ge=1, le=MAX_PAGE),
+    project_id: str = Depends(auth.current_project),
+    principal: Principal = Depends(auth.current_principal),
+    service: DataSourceService = Depends(get_data_source_service),
+) -> dict[str, Any]:
+    """One page of the folders and files of a connection. It reads through the connection's stored credentials, so it
+    needs the write role, like importing."""
+    auth.require(principal, "write")
+    try:
+        return await service.browse(project_id, connection_id, path, cursor, limit)
+    except DataSourceError as exc:
+        raise _http_error(exc) from exc
+
+
+@router.post("/connections/{connection_id}/imports", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)
+async def import_from_connection(
+    connection_id: str,
+    body: StorageImportRequest,
+    request: Request,
+    project_id: str = Depends(auth.current_project),
+    principal: Principal = Depends(auth.current_principal),
+    service: DataSourceService = Depends(get_data_source_service),
+) -> dict[str, Any]:
+    """Copy the picked files and folders of a connection into a new dataset, or the next version of ``dataset_id``;
+    follow the job at GET /jobs/{job_id}. The dataset limit applies to the whole selection."""
+    try:
+        started = await service.start_storage_import(
+            project_id, connection_id, body.model_dump(), principal.user_id or principal.subject
+        )
+    except (DataSourceError, DatasetError) as exc:
+        raise _http_error(exc) from exc
+    annotate(
+        request,
+        action="dataset_imported",
+        resource_id=connection_id,
+        summary=f"{len(body.paths)} path(s) from a connection",
+    )
+    return started
 
 
 @router.get("/{provider_id}/filters", response_model=list[HubFilter], responses=_example(HUB_FILTERS_EXAMPLE))
