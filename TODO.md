@@ -267,8 +267,7 @@ FSDP). Scraping images and training a VLM does not: every scraper collects text,
 format exists, and the only training backend is `hf-transformers` for text. Large runs depend on D23 (GPU units,
 multi-node, PySpark).
 
-- [ ] Design document for image-text data and VLM training (scope, licensing and filtering policy, model family,
-  GPU needs), before any code.
+- [x] Design document for image-text data and VLM training (`docs/design/d24-vision-language-models.md`): phases 1 to 6 below follow its §7, one PR each.
 - [ ] Image-caption datasets from the Hugging Face Hub: import image columns with their captions into the project's
   datasets (the practical first source).
 - [ ] Image scraper (`SourceScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`):
