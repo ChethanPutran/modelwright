@@ -59,11 +59,15 @@ POOL_FALLBACK: dict[str, str] = {GPU_POOL: CPU_POOL, DEPLOY_POOL: CPU_POOL}
 COMPUTE_SETTING_KEYS = ("compute_pool", "compute_gpus", "compute_node")
 # Set by the controller from the step's engine (compute/environments.py), not by the user.
 ENVIRONMENT_KEY = "compute_environment"
+# Set by the controller from a distributed training step's ``num_nodes`` (gang, §8.4).
+NODES_KEY = "compute_nodes"
 # A unit not heard from for this long is not running (as the Compute screen's "lost").
 UNIT_HEARTBEAT_LOST_SECONDS = 60.0
 DEFAULT_PRIORITY = 2  # JobPriority.NORMAL; lower numbers are more urgent (as in quotas.py)
 # A running step counts at least this long, so a project that just started a step goes after one that has none.
 MIN_RUNNING_SECONDS = 1.0
+# A multi-node step that has waited this long holds the free units it fits, so small steps cannot starve it (§8.4).
+GANG_AGING_SECONDS = 300.0
 
 
 class PlacementError(RuntimeError):
@@ -81,6 +85,7 @@ class StepRequirements:
     project_id: str | None = None  # whose step it is: unit reservations and fair share (§8.6)
     priority: int = DEFAULT_PRIORITY
     environment: str = BASE_ENVIRONMENT  # the engine environment the step needs (§10.3)
+    nodes: int = 1  # units on this many different nodes, all at once (gang, §8.4)
 
     def describe(self) -> str:
         parts = [f"pool {self.pool}"]
@@ -92,6 +97,8 @@ class StepRequirements:
             parts.append(f"node {self.require_node}")
         if self.environment != BASE_ENVIRONMENT:
             parts.append(f"environment {self.environment}")
+        if self.nodes > 1:
+            parts.append(f"{self.nodes} nodes")
         return ", ".join(parts)
 
 
@@ -125,6 +132,11 @@ def step_requirements(
     if gpus < 0:
         raise ValueError("compute_gpus cannot be negative")
     memory = resources.get("memory_gb")
+    nodes_value = compute.get(NODES_KEY, resources.get("nodes", 1))
+    try:
+        nodes = max(int(float(nodes_value or 1)), 1)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"the number of nodes must be a whole number, not {nodes_value!r}") from exc
     node = compute.get("compute_node") or resources.get("require_node")
     return StepRequirements(
         pool=pool if named else (GPU_POOL if gpus else JOB_POOLS.get(node_type, CPU_POOL)),
@@ -133,6 +145,7 @@ def step_requirements(
         memory_gb=float(memory) if memory else None,
         require_node=str(node) if node else None,
         environment=str(compute.get(ENVIRONMENT_KEY) or resources.get("environment") or BASE_ENVIRONMENT),
+        nodes=nodes,
         prefer_node=str(resources["prefer_node"]) if resources.get("prefer_node") else None,
     )
 
@@ -154,9 +167,11 @@ class UnitView:
 
 @dataclass
 class Decision:
-    """``unit_id`` to send to it; ``shared`` for the shared stream; else ``wait`` with ``reason``."""
+    """``unit_id`` to send to it (``unit_ids``: one per node of a gang, rank 0 first); ``shared`` for the shared
+    stream; else ``wait`` with ``reason``."""
 
     unit_id: str | None = None
+    unit_ids: list[str] = field(default_factory=list)
     shared: bool = False
     wait: bool = False
     reason: str = ""
@@ -264,9 +279,28 @@ class Placer:
                 total += max(now - max(run.started, start), MIN_RUNNING_SECONDS) / 3600 * run.weight
         return total
 
-    def _order(self, ticket: Ticket, now: float) -> tuple[float, int, float, str]:
+    def _order(self, ticket: Ticket, now: float) -> tuple[int, float, int, float, str]:
         usage = self.recent_usage(ticket.req.project_id, now) if self._window_hours() > 0 else 0.0
-        return (usage, ticket.req.priority, ticket.since, ticket.task_id)
+        aged = ticket.req.nodes > 1 and now - ticket.since >= GANG_AGING_SECONDS
+        return (0 if aged else 1, usage, ticket.req.priority, ticket.since, ticket.task_id)
+
+    def _known(self, live: list[UnitView], planned: list[UnitView] | None) -> list[UnitView]:
+        by_id = {unit.unit_id: unit for unit in planned or []}
+        for unit in live:  # a live unit keeps the limits and reservations of its plan
+            plan = by_id.pop(unit.unit_id, None)
+            if plan is not None:
+                unit.memory_gb = unit.memory_gb if unit.memory_gb is not None else plan.memory_gb
+                unit.project_ids = unit.project_ids or plan.project_ids
+                unit.environment = plan.environment
+        return [*live, *by_id.values()]
+
+    def _gang(self, req: StepRequirements, pool: str, units: list[UnitView]) -> list[UnitView]:
+        """The best fitting unit on each node, best nodes first, at most ``req.nodes``."""
+        best: dict[str, UnitView] = {}
+        for unit in sorted(units, key=lambda u: self._rank(req, pool, u)):
+            if self._fits(req, pool, unit):
+                best.setdefault(unit.node_id, unit)
+        return sorted(best.values(), key=lambda u: self._rank(req, pool, u))[: req.nodes]
 
     def choose(
         self,
@@ -278,15 +312,9 @@ class Placer:
     ) -> Decision:
         """Where the step goes. With ``task_id`` (a step that ``enter``-ed), steps ahead of it by fair share take
         the free units they fit first."""
-        planned = planned or []
-        by_id = {unit.unit_id: unit for unit in planned}
-        for unit in live:  # a live unit keeps the limits and reservations of its plan
-            plan = by_id.pop(unit.unit_id, None)
-            if plan is not None:
-                unit.memory_gb = unit.memory_gb if unit.memory_gb is not None else plan.memory_gb
-                unit.project_ids = unit.project_ids or plan.project_ids
-                unit.environment = plan.environment
-        known = [*live, *by_id.values()]
+        known = self._known(live, planned)
+        if req.nodes > 1:
+            return self._choose_gang(req, known, task_id)
         if not known:
             return Decision(shared=True, reason="no compute units; any worker may take it")
 
@@ -308,6 +336,28 @@ class Placer:
             return Decision(shared=True, reason="no compute unit fits; sent to workers without an agent")
         raise PlacementError(f"No compute unit can run this step ({req.describe()}): {self._why(req, pool, known)}")
 
+    def _choose_gang(self, req: StepRequirements, known: list[UnitView], task_id: str | None) -> Decision:
+        """K units on K different nodes, all free now, or wait (§8.4). Workers without an agent cannot take part."""
+        what = f"{req.nodes} units on {req.nodes} nodes ({req.describe()})"
+        if not known:
+            raise PlacementError(f"No compute units for {what}: a multi-node step runs only on node agents' units")
+        pool = self._pool(req, known)
+        fitting = [unit for unit in known if self._fits(req, pool, unit)]
+        nodes = {unit.node_id for unit in fitting}
+        if len(nodes) < req.nodes:
+            reason = f"only {len(nodes)} node{'s' if len(nodes) != 1 else ''} have a fitting unit"
+            raise PlacementError(f"No compute units for {what}: {reason}")
+        free = [u for u in fitting if u.online and not u.busy and u.unit_id not in self.claims]
+        left, ahead = self._after_those_ahead(task_id, known, free)
+        picked = self._gang(req, pool, left)
+        if len(picked) == req.nodes:
+            ids = [unit.unit_id for unit in picked]
+            return Decision(unit_id=ids[0], unit_ids=ids, reason=f"placed on {', '.join(ids)}")
+        if len(left) < len(free) and ahead:
+            return Decision(wait=True, reason=f"waiting for {what}: {ahead}")
+        ready = len({unit.node_id for unit in left})
+        return Decision(wait=True, reason=f"waiting for {what}: {ready} of {req.nodes} nodes have a free unit")
+
     def _after_those_ahead(self, task_id: str | None, known: list[UnitView], free: list[UnitView]) -> tuple[list[UnitView], str]:
         """The free units left once the steps ahead of ``task_id`` (fair share order) took the ones they fit, and
         why it waits if none is left."""
@@ -324,9 +374,17 @@ class Placer:
         projects: list[str] = []
         for ticket in ahead:
             pool = self._pool(ticket.req, known)
-            theirs = [unit for unit in left if self._fits(ticket.req, pool, unit)]
+            if ticket.req.nodes > 1:
+                theirs = self._gang(ticket.req, pool, left)
+                # A gang takes units only when all its nodes are free, unless it has waited long enough to hold them.
+                if len(theirs) < ticket.req.nodes and self._order(ticket, now)[0] != 0:
+                    theirs = []
+            else:
+                fits = [unit for unit in left if self._fits(ticket.req, pool, unit)]
+                theirs = [min(fits, key=lambda unit: self._rank(ticket.req, pool, unit))] if fits else []
+            for unit in theirs:
+                left.remove(unit)
             if theirs:
-                left.remove(min(theirs, key=lambda unit: self._rank(ticket.req, pool, unit)))
                 name = ticket.req.project_id or "default"
                 if name not in projects:
                     projects.append(name)
@@ -335,10 +393,11 @@ class Placer:
         reason = f"steps of {', '.join(projects)} go first (fair share: less recent use or higher priority)"
         return left, reason
 
-    def claim(self, unit_id: str, task_id: str, unit_gpus: int = 0) -> None:
+    def claim(self, unit_id: str, task_id: str, unit_gpus: int = 0, ticket: str | None = None) -> None:
+        """``ticket``: the ticket the task was placed under when it is not the task itself (a gang's ranks)."""
         self.claims[unit_id] = task_id
-        ticket = self.tickets.get(task_id)
-        project = ticket.req.project_id if ticket else None
+        found = self.tickets.get(ticket or task_id)
+        project = found.req.project_id if found else None
         self.running[task_id] = _Running(project, max(unit_gpus, 1), self.clock())
 
     def release(self, unit_id: str | None, task_id: str) -> None:

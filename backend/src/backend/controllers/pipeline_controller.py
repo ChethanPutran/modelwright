@@ -195,12 +195,19 @@ class PipelineController(BaseController):
 
     @staticmethod
     def _compute_of(node: dict[str, Any], node_type: str) -> dict[str, Any]:
-        """The step's compute requirements (D23 §8.1: pool, GPUs, node), from its settings, as node metadata."""
+        """The step's compute requirements (D23 §8.1: pool, GPUs, node, environment, nodes), from its settings."""
         from backend.core.pipeline.compute.environments import environment_of
         from backend.core.pipeline.compute.nodes import BASE_ENVIRONMENT
-        from backend.core.pipeline.engine.placement import ENVIRONMENT_KEY, compute_settings
+        from backend.core.pipeline.engine.placement import ENVIRONMENT_KEY, NODES_KEY, compute_settings
 
-        found = compute_settings(node.get("config"))
+        config = node.get("config") or {}
+        found = compute_settings(config)
+        try:
+            nodes = int(config.get("num_nodes") or 1)
+        except (TypeError, ValueError):
+            nodes = 1  # the stage's own validation reports it
+        if nodes > 1 and str(config.get("distributed_strategy") or "none") != "none":
+            found[NODES_KEY] = nodes  # a multi-node step: one unit on each of that many nodes (D23 §8.4)
         environment = environment_of(node_type, node.get("config"))
         if environment != BASE_ENVIRONMENT:
             found[ENVIRONMENT_KEY] = environment
