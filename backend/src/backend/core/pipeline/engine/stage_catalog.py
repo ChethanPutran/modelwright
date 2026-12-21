@@ -862,6 +862,13 @@ def _release() -> dict[str, Any]:
         "produces": [{"kind": "model", "key": "released_model", "label": "Registered model version"}],
         "requires": ["model"],
         "fields": [
+            _field(
+                "model_path",
+                "Model",
+                "artifact",
+                accept=["model", "finetuned_model", "optimized_model"],
+                helperText=UPSTREAM_MODEL,
+            ),
             _field("model_name", "Registered model name", "text", required=True, default="",
                    helperText=C.model_fields["model_name"].description),
             _field("stage", "Start in stage", "select", default=_default(C, "stage"),
