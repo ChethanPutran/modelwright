@@ -136,13 +136,47 @@ class RecipeController:
 
     async def create(self, body: dict[str, Any], project_id: str) -> dict[str, Any]:
         def work() -> dict[str, Any]:
-            settings = self._settings(body, None)
-            record = self.store.create(
-                str(body["name"]), settings, self._bindings(body, project_id), project_id, self._stages(body) or {}
-            )
+            bindings = self._bindings(body, project_id)
+            settings = self._with_dataset_target(self._settings(body, None), bindings, project_id)
+            record = self.store.create(str(body["name"]), settings, bindings, project_id, self._stages(body) or {})
             return self.view(record)
 
         return await asyncio.to_thread(work)
+
+    async def create_from_pipeline(self, name: str, pipeline_id: str, project_id: str) -> dict[str, Any]:
+        """A recipe seeded from a saved pipeline (``from_pipeline``); ``DefinitionNotFoundError`` for an unknown one."""
+        from backend.api.routes.datasets import get_dataset_controller
+        from backend.core.features.training.from_pipeline import recipe_parts
+        from backend.core.features.workspace.store import get_workspace_store
+
+        saved = await get_workspace_store().get_definition(project_id, pipeline_id)
+        store = get_dataset_controller().store
+
+        def work() -> dict[str, Any]:
+            parts, notes = recipe_parts(saved["document"], store.find_by_path)
+            for note in notes:
+                logger.info("Recipe from pipeline %s: %s", pipeline_id, note)
+            bindings = self._bindings(parts["bindings"], project_id)
+            settings = self._with_dataset_target(parts["settings"], bindings, project_id)
+            record = self.store.create(name, settings, bindings, project_id, recipes.validate_stages(parts["stages"]))
+            return self.view(record)
+
+        return await asyncio.to_thread(work)
+
+    def _with_dataset_target(
+        self, settings: dict[str, Any], bindings: dict[str, Any], project_id: str
+    ) -> dict[str, Any]:
+        """A graph recipe asks for the task and target column the dataset already names (its target setting): fill them
+        in when the recipe leaves them unset, so they are not asked twice."""
+        if not (bindings.get("model_graph_id") and bindings.get("dataset_id")):
+            return settings
+        target = self._dataset(bindings["dataset_id"], project_id).get("target") or {}
+        filled = dict(settings)
+        if target.get("column"):
+            filled.setdefault("target_column", target["column"])
+        if target.get("task") in ("classification", "regression"):
+            filled.setdefault("graph_task", target["task"])
+        return filled
 
     async def save(self, recipe_id: str, body: dict[str, Any], project_id: str) -> dict[str, Any]:
         def work() -> dict[str, Any]:
