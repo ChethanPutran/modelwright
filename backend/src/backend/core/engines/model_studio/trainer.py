@@ -77,6 +77,7 @@ class GraphTrainingParams:
     device: str = "auto"
     normalization_path: str = ""  # feature statistics fitted by a Featurize step (empty = fit on the train split here)
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
+    cv_folds: int = 0  # estimator graphs only: k-fold cross-validation on the train split (0 or 1 = off)
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
@@ -215,6 +216,13 @@ def _feature_statistics(x: Any, train_idx: Any, spec: Any, normalization_path: s
 
 def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Train the graph; returns paths, metrics and history. Honours pause and stop through ``hooks.control``."""
+    from backend.core.engines.model_studio import estimators
+
+    if estimators.is_estimator_package(ModelPackage.model_validate(params.package)):
+        from backend.core.engines.model_studio.estimator_trainer import train_estimator
+
+        return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
+
     import torch
     from safetensors.torch import save_file
 

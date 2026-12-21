@@ -106,6 +106,11 @@ Rules:
 - [x] Decide on the legacy packages (ISS-0007, ISS-0008): unreachable modules and Spark removed.
 
 ## Model Studio MVP (d09, d10, d12; d19 phase 1)
+- [x] Classical ML estimators as a component family (`estimator.*`: scikit-learn, optional xgboost and lightgbm), with
+  validation (`E-EST-*`), code generation, a fit trainer with stop and cross-validation, evaluation and a torch-free
+  server (d09 §9.x). Branch `feat/model-studio-estimators`.
+- [ ] Estimator follow-ups (ISS-0393 to ISS-0397): imputer and encoder transforms, interruptible xgboost and lightgbm
+  fits, a project export and code sync for estimator graphs, CalibratedClassifierCV for SVC before scikit-learn 1.11.
 - [x] MGIR schema and validator with shape inference for the first component set (MLP, CNN, RNN, attention, norms,
   activations; losses still to come as objective graphs). Branch `feat/model-studio`.
 - [x] Canvas page on `@xyflow/react` with a palette, an inspector and shape badges on edges. Branch `feat/model-studio`.

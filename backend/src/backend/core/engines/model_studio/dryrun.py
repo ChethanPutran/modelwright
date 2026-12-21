@@ -45,6 +45,10 @@ def dry_run(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, 
     """Return ``{"ok", "device", "outputs": {name: shape}, "mismatches": [...], "error", "seconds"}``."""
     import torch
 
+    from backend.core.engines.model_studio import estimators  # lazy: estimators imports codegen
+
+    if any(c.category == estimators.CATEGORY for c in a.components.values()):
+        return estimators.dry_run(a)  # fits a scikit-learn pipeline on random rows; no tensors
     started = time.perf_counter()
     code = generate(a)
     module = types.ModuleType("mgir_generated")

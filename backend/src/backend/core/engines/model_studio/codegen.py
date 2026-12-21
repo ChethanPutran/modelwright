@@ -48,6 +48,10 @@ def generate(a: Analysis, factory: str = "build_model") -> dict[str, Any]:
     """
     if a.errors or a.definition is None:
         raise CodegenError(f"The graph has {len(a.errors)} error(s); fix them before generating code")
+    from backend.core.engines.model_studio import estimators  # lazy: estimators imports this module
+
+    if any(c.category == estimators.CATEGORY for c in a.components.values()):
+        return estimators.generate(a, factory)  # scikit-learn code, not PyTorch
     cls = class_name(a.package.name if a.definition_name == a.package.main_definition()[0] else a.definition_name)
     digest = content_hash(a.package)
     header = [

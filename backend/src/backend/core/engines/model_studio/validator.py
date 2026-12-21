@@ -124,6 +124,9 @@ def analyze(package: ModelPackage, config: ModelStudioConfig = MODEL_STUDIO, def
     a.env = ShapeEnv.from_symbols(package.symbols, config.default_batch_example)
     bindings = _bind_definition_params(a, a.definition, args)
     _run(a, a.definition, bindings)
+    from backend.core.engines.model_studio import estimators  # lazy: estimators imports this module
+
+    estimators.check(a)
     _summarise(a)
     return a
 
