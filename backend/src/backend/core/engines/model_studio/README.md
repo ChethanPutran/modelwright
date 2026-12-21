@@ -27,6 +27,9 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `custom_sandbox.py`: Isolation tier T1 for custom component tests: a hardened, throw-away Docker container (ISS-0122, d17 §4.4).
 - `diff.py`: Structural diff of two model-graph revisions (the GraphDiff screen, d21).
 - `dryrun.py`: Dry-run (d09 §13): build the generated module and run one forward pass to confirm the static shapes.
+- `estimator_config.py`: Parameters of the classical estimator components (``estimator.*``): the single source of their names, defaults and limits. The component schema served to the editor, the validator's range checks and the generated scikit-learn code all read these models (``estimators.py``). Field types are limited to bool, int, float, a ``Literal`` and ``int | None`` because those are the parameter kinds the editor renders.
+- `estimator_trainer.py`: Fit a Model Studio estimator graph (scikit-learn) on a table: the counterpart of ``trainer.train_graph`` for graphs whose nodes are ``estimator.*`` components (``estimators.py``). ``train_graph`` hands such graphs here.
+- `estimators.py`: Classical ML estimators as Model Studio components (``estimator.*``, d09 §9.x, ISS-0395 to ISS-0399).
 - `export.py`: Standalone project export of a model graph (d12 §9): generated model, plain PyTorch training, self-test.
 - `expressions.py`: Safe evaluation of parameter expressions such as ``"=2*d_model"`` (d09 §5.1).
 - `external.py`: Opaque ``external`` nodes: a part of a graph that the component library cannot show (d09 §9, d12 §6).
@@ -85,6 +88,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_component_packs.py`
 - `backend/tests/model_studio/test_component_packs_flow_pointcloud.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`

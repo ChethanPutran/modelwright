@@ -245,6 +245,9 @@ def analyze(
         cache.begin((definition, sorted((str(s), v) for s, v in a.env.examples.items()), sorted(a.env.symbols)))
     bindings = _bind_definition_params(a, a.definition, args)
     _run(a, a.definition, bindings)
+    from backend.core.engines.model_studio import estimators  # lazy: estimators imports this module
+
+    estimators.check(a)
     _summarise(a)
     return a
 

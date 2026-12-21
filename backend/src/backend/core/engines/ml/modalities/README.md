@@ -21,7 +21,9 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `data.py`: What every supervised dataset reader shares: its error, the spec saved with a model, and the train/validation split.
 - `featurize_config.py`: Settings of the featurize stage: turn raw data of a modality into what a trainer reads.
 - `audio/`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
+- `graph/`: The graph modality: ``root/<class>/<graph>`` files featurized into a table of graph-level descriptors.
 - `image/`: Image modality: an image folder with one sub-folder per class.
+- `point_cloud/`: The point-cloud modality: ``root/<class>/<cloud>`` files featurized into a table of shape descriptors.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
 - `timeseries/`: Time-series modality: a table ordered in time, turned into supervised windows that the tabular reader and a graph model train on.
@@ -29,7 +31,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `data.DataError`, `data.DataSpec`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.PreprocessOptions`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
+`MODALITIES`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.PreprocessOptions`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
 
 ### Depends on
 
@@ -50,8 +52,10 @@ None.
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
+- `backend/tests/ml/test_streaming.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_training_controls.py`

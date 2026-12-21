@@ -21,13 +21,14 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.data import split_indices
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.modalities.timeseries.windows import is_window_table
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
 from backend.core.engines.ml.tasks.metrics import (
     classification_metrics,
     forecasting_metrics,
@@ -82,6 +83,25 @@ def _targets(gm: graph_runtime.GraphModel, labels: list[Any]) -> np.ndarray:
     return np.asarray([index[str(v)] for v in labels], dtype=np.int64)
 
 
+def _image_diagnostics(
+    gm: graph_runtime.GraphModel, path: Path, trained: dict[str, Any], files: list[str], y: Any, out: Any, train_files: list[str]
+) -> dict[str, Any]:
+    """Slices and the leakage check of an image-folder classifier (``diagnostics.image_diagnostics``)."""
+    from backend.core.engines.ml.evaluation.diagnostics import image_diagnostics
+
+    train_root = path
+    if not train_files:  # evaluating another folder: compare with the folder the model was trained on
+        trained_path = Path(str(trained.get("dataset_path") or ""))
+        if trained_path.is_dir() and trained_path.resolve() != path.resolve():
+            train_root = trained_path
+            train_files = [
+                f.relative_to(trained_path).as_posix() for f, _ in _image_files(trained_path)
+            ]
+    true = [gm.classes[int(v)] for v in y.tolist()]
+    pred = [gm.classes[int(v)] for v in out.argmax(dim=-1).tolist()]
+    return image_diagnostics(path, files, true, pred, train_root, train_files)
+
+
 def evaluate_graph_model(
     model_path: str,
     dataset_path: str,
@@ -89,6 +109,8 @@ def evaluate_graph_model(
 ) -> dict[str, Any]:
     import torch
 
+    if estimator_runtime.is_estimator_model(model_path):  # a scikit-learn estimator graph
+        return evaluate_estimator_model(model_path, dataset_path, report)
     report = report or (lambda p, m: None)
     report(5, f"Loading graph model {model_path}")
     gm = graph_runtime.load(model_path)
@@ -107,12 +129,16 @@ def evaluate_graph_model(
 
     trained = graph_runtime.training_metrics(model_path)
     split = "all"
+    train_files: list[str] = []  # the images the model trained on, for the leakage check
     ids = list(range(len(x)))  # a sample's id: its row number, or its image's place in the folder listing
     if trained.get("dataset_path") == str(path.resolve()) and trained.get("dataset_rows") == len(x):
         val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)))
         if len(val_idx):
             x, labels, split = x[val_idx], [labels[i] for i in val_idx], "validation"
             ids = [int(i) for i in val_idx]
+            if files:
+                held = set(ids)
+                train_files = [f for i, f in enumerate(files) if i not in held]
             files = [files[i] for i in ids] if files else None
     y = torch.from_numpy(_targets(gm, labels))
 
@@ -124,6 +150,8 @@ def evaluate_graph_model(
     if gm.task == "classification":
         metrics, details = classification_metrics(out, y, gm.classes)
         details["mistakes"] = mistakes(out, y, gm.classes, ids, files)
+        if files:
+            details.update(_image_diagnostics(gm, path, trained, files, y, out, train_files))
     elif forecasting:
         metrics = forecasting_metrics(out, y, scale)
     else:
@@ -154,6 +182,10 @@ def evaluate_graph_model(
 def headline(result: dict[str, Any]) -> str:
     """One line for the run summary."""
     m = result["metrics"]
+    if result["task"] == "clustering":
+        return f"{m['clusters_used']} clusters, silhouette {m.get('silhouette', 'n/a')} on {m['evaluated_samples']} rows"
+    if result["task"] == "embedding":
+        return f"{m['n_features_out']} output features on {m['evaluated_samples']} rows"
     where = f"{m['evaluated_samples']} {result['split']} samples"
     if result["task"] == "classification":
         return f"accuracy {m['accuracy']}, macro F1 {m['macro_f1']} on {where}"

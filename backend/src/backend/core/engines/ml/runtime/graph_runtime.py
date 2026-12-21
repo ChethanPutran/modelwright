@@ -257,6 +257,10 @@ def load(model_dir: str | Path) -> GraphModel:
     if not is_graph_model(model_dir):
         raise GraphInputError(f"{model_dir} is not a Model Studio graph model (no {SPEC_FILE} / {MODEL_FILE})")
     spec = read_json(model_dir / SPEC_FILE)
+    if spec.get("format") == "mgir-sklearn":  # an estimator graph (scikit-learn), loaded by its own runtime
+        from backend.core.engines.ml.runtime import estimator_runtime  # in-platform only: images use server_estimator
+
+        return estimator_runtime.load(model_dir)  # type: ignore[return-value]
     info = read_json(model_dir / OPTIMIZATION_FILE)
     if info.get("format") == "onnx":
         return GraphModel(OnnxModule(model_dir / info.get("file", ONNX_FILE)), spec, info, model_dir)

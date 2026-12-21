@@ -24,6 +24,12 @@ Rules:
 - [ ] Each clone: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.
 
 ## Verify recent changes
+- [ ] Test in a browser, not yet done: Sweeps and Automations beyond loading, Deployments, Monitoring and Batch Inference;
+  Compute machine rename and remove against shared workers (ISS-0411).
+- [ ] Cosmetics seen, not fixed: the Model Studio first view of a graph is tiny, sidebar counts stay stale until you
+  navigate, the Runs loss chart labels steps as epochs.
+- [ ] Delete guard (ISS-0384, ISS-0394): the Model Studio open dialog shows the refusal without Delete anyway, and a model
+  graph a registered model was exported from is not guarded.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
@@ -73,11 +79,24 @@ Rules:
   `feat/live-loss-charts`.
 - [x] Resume a stopped training step from its last checkpoint. Branch `feat/training-controls`.
 
+- [x] Recipe from a pipeline (ISS-0392): `POST /recipes/from-pipeline` and a "Create recipe" action on the Pipeline
+  Canvas, seeded from the Training step, the bound graph and dataset, and one `stages` entry per other stage in it.
+- [x] Recipe form without repeated questions (ISS-0392): a graph-bound recipe stores `model_type: graph` and hides
+  Model family; the dataset's target setting prefills Target column and Task.
+- [x] Recipe sections for stages the attached pipeline lacks shown as unused, and pipeline steps the recipe does not cover
+  flagged (ISS-0394).
+
 ## Data (d11)
 - [x] Test split in preprocessing (ISS-0013). Branch `feat/data-stages`.
 - [x] Dataset upload screen (the `POST /preprocessing/upload` endpoint exists). `/datasets` page and API. Branch `feat/data-stages`.
 - [x] Import from the Hugging Face Hub as a data-collection source (`huggingface`, dataset viewer API). Branch `feat/data-stages`.
 - [x] Show `stats.json` (document counts, duplicates removed, lengths) in the step details. Branch `feat/data-stages`.
+- [x] Connectors: Kaggle, OpenML, torchvision datasets; GCS and Azure Blob connection checks (ISS-0411).
+- [x] Evaluation slices and train/test leakage (exact, near-duplicate, group) for image-folder classifiers; dataset `split_leakage` check (ISS-0112, ISS-0412).
+- [x] Streaming record sources (`s3://` platform bucket shards, `hf://`) behind `load_records` (ISS-0414).
+- [x] Synthetic rows: the `synthesize` data-pipeline step (table, text, image).
+- [x] `graph` and `point_cloud` modalities featurized into descriptor tables (ISS-0413).
+- [ ] Leakage and slices for table and text evaluation; storage browsing and import from GCS/Azure/S3 connections; a native graph/point-cloud network; epoch-wise streaming training.
 
 ## Evaluation and deployment (d07, d18)
 - [x] Batch inference stage (run a stored model over a dataset). Branch `feat/batch-inference`.
@@ -106,6 +125,11 @@ Rules:
 - [x] Decide on the legacy packages (ISS-0007, ISS-0008): unreachable modules and Spark removed.
 
 ## Model Studio MVP (d09, d10, d12; d19 phase 1)
+- [x] Classical ML estimators as a component family (`estimator.*`: scikit-learn, optional xgboost and lightgbm), with
+  validation (`E-EST-*`), code generation, a fit trainer with stop and cross-validation, evaluation and a torch-free
+  server (d09 §9.x). Branch `feat/model-studio-estimators`.
+- [ ] Estimator follow-ups (ISS-0395 to ISS-0399): imputer and encoder transforms, interruptible xgboost and lightgbm
+  fits, a project export and code sync for estimator graphs, CalibratedClassifierCV for SVC before scikit-learn 1.11.
 - [x] MGIR schema and validator with shape inference for the first component set (MLP, CNN, RNN, attention, norms,
   activations; losses still to come as objective graphs). Branch `feat/model-studio`.
 - [x] Canvas page on `@xyflow/react` with a palette, an inspector and shape badges on edges. Branch `feat/model-studio`.
@@ -122,9 +146,9 @@ Rules:
 - [x] Subgraphs: collapse/expand in place on the parent canvas; edit definition parameters in the UI. Branch
   `feat/subgraph-collapse`.
 - [x] Model Studio: flow and point-cloud component packs, incremental validation (`NodeCache`, `cache_key` on validate) and the
-  plugin system (`core/features/plugins`, `/plugins` routes). Branch `feat/model-studio-plugins` (not committed yet).
+  plugin system (`core/features/plugins`, `/plugins` routes). PR #214.
 - [ ] Plugins: registries for connector, stage and metric kinds; route the Plugins page and show status and errors
-  (ISS-0391).
+  (ISS-0460).
 - [x] ELK auto-layout in a Web Worker (d10 §2.3). Branch `feat/model-studio-subgraphs`.
 - [x] Zustand store with Immer patches for undo (d10 §2.2). Branch `feat/studio-store`.
 - [x] Losses as objective graphs (five loss components, an `objective` submodel used by graph training). Branch
