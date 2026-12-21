@@ -1,12 +1,20 @@
 """Text preprocessing stage config: the single source of its defaults and limits."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+# The engines a preprocessing step can run on (D23 §10.1). PySpark runs in its own engine environment
+# (compute/environments.py) and needs the spark extra; preprocess_spark.py.
+PreprocessingEngine = Literal["pandas", "pyspark"]
+ENGINES: tuple[str, ...] = ("pandas", "pyspark")
 
 
 class PreprocessingConfig(BaseModel):
     """Preprocessing configuration model"""
+    engine: PreprocessingEngine = Field(default="pandas", description="pandas (one process) or pyspark (Spark jobs)")
+    spark_cores: int = Field(default=0, ge=0, le=512, description="PySpark local mode: worker threads (0 = all cores)")
+    spark_memory_gb: float = Field(default=0, ge=0, le=1024, description="PySpark: driver memory in GB (0 = Spark's default)")
     clean_method: str = Field(default="standard", description="Cleaning method (standard/advanced)")
     dedup_threshold: float = Field(default=0.9, ge=0, le=1, description="Deduplication threshold")
     extract_entities: bool = Field(default=True, description="Extract named entities")

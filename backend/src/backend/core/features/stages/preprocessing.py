@@ -6,6 +6,7 @@ from typing import Any
 
 from backend.common.job_models import PreprocessingJob
 from backend.core.engines.ml.modalities.text.preprocess import PreprocessOptions, preprocess
+from backend.core.engines.ml.modalities.text.preprocess_spark import SparkOptions, preprocess_spark
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
@@ -30,9 +31,18 @@ class PreprocessingHandler(BaseHandler[PreprocessingJob]):
                 chunk_overlap_words=c.chunk_overlap_words, validation_split=c.validation_split, test_split=c.test_split,
                 text_field=c.text_field or None,
             )
-            result: dict[str, Any] = await self._run_with_progress(
-                job, lambda report: preprocess(c.input_path, out_dir.resolve(), opts,
-                                               report=lambda p, m: report(p, m)))
+            if c.engine == "pyspark":
+                spark = SparkOptions(
+                    master=settings.SPARK_MASTER_URL, cores=c.spark_cores, memory_gb=c.spark_memory_gb,
+                    conf={k.strip(): v.strip() for k, _, v in (e.partition("=") for e in settings.SPARK_CONF)},
+                )
+                result: dict[str, Any] = await self._run_with_progress(
+                    job, lambda report: preprocess_spark(c.input_path, out_dir.resolve(), opts, spark,
+                                                         report=lambda p, m: report(p, m)))
+            else:
+                result = await self._run_with_progress(
+                    job, lambda report: preprocess(c.input_path, out_dir.resolve(), opts,
+                                                   report=lambda p, m: report(p, m)))
             s = result["stats"]
             result.update({"success": True, "input_path": c.input_path,
                            "summary": f"{s['kept_documents']}/{s['input_documents']} documents kept → "

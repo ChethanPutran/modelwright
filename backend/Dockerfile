@@ -1,10 +1,16 @@
 # syntax=docker/dockerfile:1
 # Backend API / pipeline worker image. Dependencies come from uv.lock, so the
 # image matches the local development environment. TORCH_EXTRA picks the PyTorch
-# build: cpu (default, small) or cu (PyPI wheels with CUDA, several GB larger).
+# build: cpu (default, small) or cu (PyPI wheels with CUDA, several GB larger). ENGINE_EXTRA=spark builds the image of
+# the spark engine environment (PySpark and a Java runtime; D23 §10.3, COMPUTE_ENVIRONMENT_IMAGES spark=<image>).
 FROM python:3.12-slim
 
 ARG TORCH_EXTRA=cpu
+ARG ENGINE_EXTRA=""
+RUN if [ "$ENGINE_EXTRA" = "spark" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends default-jre-headless && \
+        rm -rf /var/lib/apt/lists/*; \
+    fi
 
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
 
@@ -19,12 +25,12 @@ ENV UV_COMPILE_BYTECODE=1 \
 # mount keeps downloaded wheels between builds (it is not part of the image).
 COPY pyproject.toml uv.lock .python-version README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project --extra "$TORCH_EXTRA"
+    uv sync --frozen --no-dev --no-install-project --extra "$TORCH_EXTRA" ${ENGINE_EXTRA:+--extra "$ENGINE_EXTRA"}
 
 COPY config ./config
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --extra "$TORCH_EXTRA"
+    uv sync --frozen --no-dev --extra "$TORCH_EXTRA" ${ENGINE_EXTRA:+--extra "$ENGINE_EXTRA"}
 
 # The commit the image was built from, recorded as each run's code version (an image has no .git). Last, so a new
 # commit does not invalidate the layers above. CI passes it: --build-arg BUILD_COMMIT=<sha>.

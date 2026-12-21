@@ -150,6 +150,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
 - `backend/tests/pipeline_engine/test_pipeline_templates.py`
+- `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_project_templates.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
 - `backend/tests/pipeline_engine/test_queued_job_count.py`

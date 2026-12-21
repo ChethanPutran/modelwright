@@ -257,6 +257,14 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "list",
                             "environment=image, for engines with their own dependencies (docker runtime).",
                         ),
+                        f(
+                            "SPARK_MASTER_URL",
+                            "Spark cluster",
+                            "text",
+                            "Where PySpark preprocessing runs: spark://host:7077, yarn or k8s://...; empty = a local "
+                            "Spark inside the worker.",
+                        ),
+                        f("SPARK_CONF", "Spark settings", "list", "spark.key=value entries passed to every Spark job."),
                     ],
                 ),
             ],

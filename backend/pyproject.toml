@@ -64,6 +64,9 @@ boosting = [
     "lightgbm>=4.7.0",
     "xgboost>=3.4.1",
 ]
+spark = [
+    "pyspark>=4.0",
+]
 
 [project.scripts]
 backend = "backend:main"
