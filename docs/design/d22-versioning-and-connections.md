@@ -234,7 +234,7 @@ Contracts are written first in `api/planned/` (D21), then implemented.
 - `GET/PUT /pipelines/definitions/{id}/recipe-binding`: the binding (§4.2).
 - `GET /recipes/{id}/check?pipeline_revision=`: the §4.4 report.
 - `POST /pipelines/definitions/{id}/runs` with `{recipe, revision?}`: a canvas run with a recipe (resolution §4.3).
-- `GET /pipelines/executions/{id}`: gains `pipeline_revision`, `recipe_binding`, `steps[].config_hash`, `steps[].fingerprint`.
+- `GET /pipelines/executions/{id}`: gains `pipeline_revision`, `recipe_binding`, `steps[].config_hash`, `steps[].fingerprint`. The Runs screen shows `recipe_binding` under the run's heading (recipe name, the revision used, `latest` or pinned, whether a newer revision exists, a link to the recipe) with a button that re-runs the pipeline with the same revision (`POST .../rerun` with `reuse_completed_steps: false`; the rerun keeps the binding) (ISS-0507).
 - `GET /pipelines/runs/compare?a=&b=`: node-by-node configuration diff.
 - `GET /pipelines/lineage`: gains versions and statuses; `GET /artifacts/{uri}/impact?candidate=`: the §6.4 classification of a candidate new version against the dependants.
 
