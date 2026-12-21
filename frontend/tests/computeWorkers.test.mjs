@@ -38,4 +38,7 @@ test('bad names and values are reported; specs carry numbers and known pools in 
   assert.deepEqual(spec.project_ids, []);
   const [reserved] = m.unitSpecs([unit('w1', [], { project_ids: ['a', 'a', ''] })]);
   assert.deepEqual(reserved.project_ids, ['a']);
+  assert.equal(spec.environment, 'base');
+  assert.equal(m.unitSpecs([unit('w2', [], { environment: ' spark ' })])[0].environment, 'spark');
+  assert.equal(m.planProblems(node, [unit('w3', [], { environment: 'bad env' })]).length, 1);
 });

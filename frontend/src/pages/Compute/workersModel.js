@@ -16,6 +16,7 @@ export function editableUnit(unit) {
     rate: unit.rate ?? null,
     desired: unit.desired || 'running',
     project_ids: [...(unit.project_ids || [])],
+    environment: unit.environment || 'base',
   };
 }
 
@@ -58,6 +59,9 @@ export function planProblems(node, units) {
     if (unit.rate !== null && unit.rate !== undefined && unit.rate !== '' && !(Number(unit.rate) >= 0)) {
       problems.push(`unit ${unit.name}: the rate cannot be negative`);
     }
+    if (unit.environment && !NAME_RE.test(unit.environment.trim())) {
+      problems.push(`unit ${unit.name}: "${unit.environment}" is not a valid environment name`);
+    }
     if (unit.desired === 'running') unit.gpus.forEach((i) => users.set(i, [...(users.get(i) || []), unit]));
   }
   [...users.entries()].sort((a, b) => a[0] - b[0]).forEach(([index, sharing]) => {
@@ -88,5 +92,6 @@ export function unitSpecs(units) {
     rate: num(u.rate),
     desired: u.desired,
     project_ids: [...new Set((u.project_ids || []).filter(Boolean))],
+    environment: (u.environment || '').trim() || 'base',
   }));
 }

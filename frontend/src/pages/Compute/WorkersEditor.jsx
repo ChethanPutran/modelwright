@@ -5,13 +5,13 @@
 import { useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
-  MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  InputLabel, FormControl, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { DeleteOutline } from '@mui/icons-material';
 import { compactTableSx } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { POOLS, autoLayout, editableUnit, nextName, planProblems, unitSpecs } from './workersModel';
-import { editNode, getProjects, setUnits } from './api';
+import { editNode, getProjects, getRuntimes, setUnits } from './api';
 import { useApiData } from '../../hooks/useApiData';
 
 const numberSx = { width: 72 };
@@ -22,6 +22,8 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [serverProblems, setServerProblems] = useState(null);
   const { data: projects } = useApiData(getProjects);
+  const { data: runtimes } = useApiData(getRuntimes);
+  const [runtime, setRuntime] = useState(node.runtime || 'auto');
   const projectName = (id) => (projects || []).find((p) => p.id === id)?.name || id;
   const plan = { ...node, allow_gpu_sharing: sharing };
   const problems = planProblems(plan, units);
@@ -34,6 +36,7 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
     setServerProblems(null);
     try {
       if (sharing !== Boolean(node.allow_gpu_sharing) && sharing) await editNode(node.id, { allow_gpu_sharing: true });
+      if (runtime !== (node.runtime || 'auto')) await editNode(node.id, { runtime });
       await setUnits(node.id, unitSpecs(units));
       if (sharing !== Boolean(node.allow_gpu_sharing) && !sharing) await editNode(node.id, { allow_gpu_sharing: false });
       onSaved(`Saved the workers of ${node.name}; its agent applies them within seconds.`);
@@ -53,6 +56,20 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
           others. Leave all GPUs unticked for a CPU worker. Pools say which steps it takes; none means GPU steps for a GPU
           worker and CPU steps otherwise.
         </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 1 }}>
+          <FormControl size="small" sx={{ minWidth: 220 }}>
+            <InputLabel id="node-runtime">Runtime</InputLabel>
+            <Select labelId="node-runtime" label="Runtime" value={runtime} onChange={(e) => setRuntime(e.target.value)}>
+              {(runtimes || [{ id: 'auto', label: 'Automatic', available: true }]).map((r) => (
+                <MenuItem key={r.id} value={r.id} disabled={!r.available}>{r.available ? r.label : `${r.label} · coming soon`}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', flex: 1, minWidth: 240 }}>
+            {(runtimes || []).find((r) => r.id === runtime)?.reason || ''}
+            {node.runtime_resolved ? ` Now: ${node.runtime_resolved}.` : ''}
+          </Typography>
+        </Box>
         <FormControlLabel
           control={<Checkbox size="small" checked={sharing} onChange={(e) => setSharing(e.target.checked)} />}
           label="Allow workers to share a GPU (each with a share of its memory; weaker isolation)"
@@ -68,6 +85,7 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
               <TableCell>Memory GB</TableCell>
               <TableCell>Rate / h</TableCell>
               <TableCell>Projects</TableCell>
+              <TableCell>Environment</TableCell>
               <TableCell>Running</TableCell>
               <TableCell />
             </TableRow>
@@ -113,6 +131,10 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
                     onChange={(e) => change(i, { project_ids: e.target.value })}>
                     {(projects || []).map((p) => <MenuItem key={p.id} value={p.id} sx={{ fontSize: 13 }}>{p.name || p.id}</MenuItem>)}
                   </Select>
+                </TableCell>
+                <TableCell>
+                  <TextField size="small" value={u.environment} placeholder="base" inputProps={{ 'aria-label': `${u.name} environment` }}
+                    onChange={(e) => change(i, { environment: e.target.value })} sx={{ width: 90 }} />
                 </TableCell>
                 <TableCell>
                   <Checkbox size="small" checked={u.desired === 'running'} inputProps={{ 'aria-label': `${u.name} running` }}
