@@ -12,6 +12,8 @@ from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, objective_for, train_language_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
+from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
+from backend.core.engines.ml.training.programs import PROGRAMS, ProgramParams, parse_options, run_program
 from backend.core.engines.model_studio.components import Component, scoped_components
 from backend.core.engines.model_studio.custom_components import CustomComponentStore
 from backend.core.engines.model_studio.custom_lowering import check_graph_execution, custom_ops, lower_registered
@@ -30,6 +32,14 @@ logger = logging.getLogger(__name__)
 
 PLACEHOLDER_NAMES = {"", "default_model", "default", "none"}
 GRAPH_MODEL_TYPE = "graph"  # a Model Studio graph instead of a language model
+
+
+def _extras(c: Any) -> OptimExtras:
+    return OptimExtras.model_validate({k: getattr(c, k) for k in OptimExtras.model_fields})
+
+
+def _distribution(c: Any) -> DistributedConfig:
+    return DistributedConfig.model_validate({k: getattr(c, k) for k in DistributedConfig.model_fields})
 
 
 def _model_name(job: TrainingJob) -> str:
@@ -92,8 +102,10 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                 early_stopping_patience=c.early_stopping_patience, checkpoint_steps=c.checkpoint_steps,
                 target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
                 save_total_limit=None if policy.is_active else c.save_total_limit,
-                keep_checkpoints=policy.is_active, resume_from=c.resume_from or None,
+                keep_checkpoints=policy.is_active, resume_from=c.resume_from or None, extras=_extras(c),
             )
+            if _distribution(c).is_distributed:
+                raise ValueError("Distributed training is not available for language models yet; use a custom graph")
             control = self._control_for(job)
 
             def on_checkpoint() -> None:
@@ -122,27 +134,39 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             await self._mark_failed(job, str(e))
             raise
 
-    async def _train_gan(self, job: TrainingJob, c: Any, package: dict[str, Any], dataset: str, out_dir: Path,
-                         control: Any, library: list[Component]) -> dict[str, Any]:
-        """Adversarial training of the graph (generator) against its 'discriminator' submodel (gan.py)."""
-        from backend.core.engines.model_studio.gan import GanTrainingParams, train_gan
-
-        params = GanTrainingParams(
-            package=package, dataset_path=dataset, output_dir=str(out_dir), learning_rate=c.learning_rate,
-            batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps, seed=c.seed,
-            device="cpu" if c.device == "cpu" else "auto",
+    async def _train_program(self, job: TrainingJob, c: Any, package: dict[str, Any], dataset: str, out_dir: Path,
+                             control: Any, library: list[Component]) -> dict[str, Any]:
+        """A registered training program of the graph (gan, vae, diffusion; ml/training/programs.py)."""
+        spec = PROGRAMS.get(c.graph_task)
+        distribution = _distribution(c)
+        if distribution.is_distributed and library:
+            raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")
+        params = ProgramParams(
+            program=c.graph_task, package=package, dataset_path=dataset, output_dir=str(out_dir),
+            learning_rate=c.learning_rate, weight_decay=c.weight_decay if c.graph_task != "gan" else 0.0,
+            batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps, optimizer=c.optimizer,
+            scheduler=c.scheduler, grad_clip=c.grad_clip, seed=c.seed, device="cpu" if c.device == "cpu" else "auto",
+            mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
+            validation_split=c.validation_split, resume_from=c.resume_from, options=parse_options(c.program_options),
+            extras=_extras(c), distributed=distribution,
         )
+
         def train(report: Any) -> dict[str, Any]:
             with scoped_components(library):
-                return train_gan(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control))
+                return run_program(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control))
 
         result: dict[str, Any] = await self._run_with_progress(job, train)
         m = result["metrics"]
+        if c.graph_task == "gan":
+            params_n = result["parameters"]
+            detail = (f"generator, {params_n['generator']:,} params (discriminator {params_n['discriminator']:,}), "
+                      f"D loss {m['d_loss']}, G loss {m['g_loss']}")
+        else:
+            detail = f"{result['parameters']['total']:,} params, " + ", ".join(
+                f"{k} {v}" for k, v in m.items() if k in ("train_loss", "val_loss", "final_loss"))
         result.update({
             "success": True, "dataset_path": dataset, "model_graph": c.model_graph,
-            "summary": f"GAN generator, {result['parameters']['generator']:,} params "
-                       f"(discriminator {result['parameters']['discriminator']:,}), D loss {m['d_loss']}, "
-                       f"G loss {m['g_loss']}" + (" (stopped)" if result["stopped_early"] else ""),
+            "summary": f"{spec.label} {detail}" + (" (stopped)" if result.get("stopped_early") else ""),
         })
         c.output_model_path = result["model_path"]
         job.metrics = m
@@ -177,11 +201,15 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
             validation_split=c.validation_split, seed=c.seed, device="cpu" if c.device == "cpu" else "auto",
             resume_from=c.resume_from, normalization_path=c.normalization_path, cv_folds=c.cv_folds,
+            mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
+            extras=_extras(c), distributed=_distribution(c),
         )
         control = self._control_for(job)
         library = await asyncio.to_thread(_custom_library, package, store.project(c.model_graph))
-        if c.graph_task == "gan":
-            return await self._train_gan(job, c, package, dataset, out_dir, control, library)
+        if c.graph_task not in ("auto", "classification", "regression"):
+            return await self._train_program(job, c, package, dataset, out_dir, control, library)
+        if params.distributed.is_distributed and library:
+            raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")
 
         def train(report: Any) -> dict[str, Any]:
             with scoped_components(library):

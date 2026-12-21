@@ -20,13 +20,14 @@ inputs into tensors and outputs into labels) and ``metrics.json``.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
 import random
 import time
 import types
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,9 @@ from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training import distributed
+from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
+from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
@@ -60,7 +64,7 @@ class GraphTrainingParams:
     output_dir: str
     task: str = "auto"  # auto | classification | regression
     target_column: str = ""
-    optimizer: str = "adamw"  # adamw | sgd (adafactor is LM-only)
+    optimizer: str = "adamw"  # any torch optimizer in ml.training.options.OPTIMIZER_NAMES except adafactor (LM-only)
     learning_rate: float = 1e-3
     weight_decay: float = 0.01
     batch_size: int = 32
@@ -77,6 +81,10 @@ class GraphTrainingParams:
     device: str = "auto"
     normalization_path: str = ""  # feature statistics fitted by a Featurize step (empty = fit on the train split here)
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
+    mixed_precision: str = "no"  # no | fp16 | bf16 (falls back to fp32 on a device that cannot)
+    gradient_accumulation_steps: int = 1
+    extras: OptimExtras = field(default_factory=OptimExtras)
+    distributed: DistributedConfig = field(default_factory=DistributedConfig)
     cv_folds: int = 0  # estimator graphs only: k-fold cross-validation on the train split (0 or 1 = off)
 
 
@@ -215,7 +223,10 @@ def _feature_statistics(x: Any, train_idx: Any, spec: Any, normalization_path: s
 
 
 def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
-    """Train the graph; returns paths, metrics and history. Honours pause and stop through ``hooks.control``."""
+    """Train the graph; returns paths, metrics and history. Honours pause and stop through ``hooks.control``.
+
+    A scikit-learn graph is fitted by its own trainer. Otherwise, with ``params.distributed`` set (and more than one
+    process) the run is spawned across ranks (DDP or FSDP)."""
     from backend.core.engines.model_studio import estimators
 
     if estimators.is_estimator_package(ModelPackage.model_validate(params.package)):
@@ -223,14 +234,31 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
 
         return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
 
+    hooks = hooks or RunHooks()
+    if distributed.current() is None and params.distributed.is_distributed:
+        return distributed.launch(_train_graph, params, params.distributed, hooks)
+    return _train_graph(params, hooks)
+
+
+def _train_graph(params: GraphTrainingParams, hooks: RunHooks) -> dict[str, Any]:
+    with determinism(params.extras.deterministic) as determinism_state:
+        return _train_graph_run(params, hooks, determinism_state)
+
+
+def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_state: dict[str, Any]) -> dict[str, Any]:
     import torch
     from safetensors.torch import save_file
 
-    hooks = hooks or RunHooks()
     started = time.time()
     random.seed(params.seed)
     np.random.seed(params.seed)
     torch.manual_seed(params.seed)
+    dctx = distributed.current()
+    is_main = dctx is None or dctx.is_main
+    if params.gradient_accumulation_steps < 1:
+        raise GraphTrainingError("gradient_accumulation_steps must be at least 1")
+    if dctx is not None and dctx.strategy == "fsdp" and params.extras.ema_decay > 0:
+        raise GraphTrainingError("ema_decay is not supported with FSDP; use DDP or turn the average off")
 
     package = ModelPackage.model_validate(params.package)
     analysis = analyze(package)
@@ -255,40 +283,46 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     if spec.kind == "image_folder":
         batch_transform = loader_transform.from_manifest(loader_transform.read_manifest(data_path), x.shape[1])
         spec.mean, spec.std = batch_transform.mean, batch_transform.std
-    augment_generator = torch.Generator().manual_seed(params.seed)
+    augment_generator = torch.Generator().manual_seed(params.seed + (dctx.rank if dctx else 0))
 
     def prepare(batch: Any, train: bool) -> Any:
         """The loader transform of a batch already on the device (identity for tables, standardised above)."""
         return batch if batch_transform is None else batch_transform(batch, train, augment_generator)
 
-    device = torch.device("cuda" if params.device != "cpu" and torch.cuda.is_available() else "cpu")
+    device = dctx.device if dctx else torch.device("cuda" if params.device != "cpu" and torch.cuda.is_available() else "cpu")
     module, source = build_module(analysis)
     model = module.build_model().to(device)
     n_params = sum(p.numel() for p in model.parameters())
+    amp = Amp(params.mixed_precision, device)
+    ema = make_ema(model, params.extras.ema_decay)
     xt, yt = torch.from_numpy(x), torch.from_numpy(y)
     train_set = torch.utils.data.TensorDataset(xt[train_idx], yt[train_idx])
+    sampler = distributed.distributed_sampler(train_set, dctx, params.seed) if dctx else None
     loader = torch.utils.data.DataLoader(
         train_set,
         batch_size=params.batch_size,
-        shuffle=True,
+        shuffle=sampler is None,
+        sampler=sampler,
         generator=torch.Generator().manual_seed(params.seed),
     )
-    steps_per_epoch = max(1, len(loader))
+    accumulation = params.gradient_accumulation_steps
+    micro_batches = max(1, len(loader))
+    steps_per_epoch = math.ceil(micro_batches / accumulation)  # optimizer updates per epoch
     total_steps = steps_per_epoch * params.num_epochs
     if params.max_steps:
         total_steps = min(total_steps, params.max_steps)
 
-    if params.optimizer not in ("adamw", "sgd"):
-        raise GraphTrainingError(f"Optimizer {params.optimizer!r} is not supported for graph models; use adamw or sgd")
     if params.scheduler not in ("cosine", "linear", "constant"):
         raise GraphTrainingError(f"Unknown scheduler {params.scheduler!r}; use cosine, linear or constant")
-    optimizer: torch.optim.Optimizer
-    if params.optimizer == "sgd":
-        optimizer = torch.optim.SGD(
-            model.parameters(), lr=params.learning_rate, momentum=0.9, weight_decay=params.weight_decay
+    # FSDP shards in place, so the module is wrapped before the optimizer is built over its parameters.
+    forward_model = distributed.wrap_model(model, dctx) if dctx else model
+    try:
+        optimizer = build_optimizer(
+            params.optimizer, model, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
+            params.extras.lr_multipliers,
         )
-    else:
-        optimizer = torch.optim.AdamW(model.parameters(), lr=params.learning_rate, weight_decay=params.weight_decay)
+    except ValueError as exc:
+        raise GraphTrainingError(str(exc)) from exc
     scheduler: Any = None
     if params.scheduler == "cosine":
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=total_steps)
@@ -325,16 +359,18 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         model.eval()
         outs, losses = [], []
         extra: dict[str, float] = {}
-        with torch.no_grad():
+        averaged = ema.applied(model) if ema else contextlib.nullcontext()
+        with torch.no_grad(), averaged:
             for start in range(0, len(idx), 256):
                 bx = prepare(xt[idx[start : start + 256]].to(device), train=False)
                 by = yt[idx[start : start + 256]].to(device)
-                logits = model(bx)
-                loss, metrics = objective_outputs(logits, by)
+                with amp.autocast():
+                    logits = model(bx)
+                    loss, metrics = objective_outputs(logits, by)
                 losses.append(float(loss) * len(by))
                 for name, value in metrics.items():
                     extra[name] = extra.get(name, 0.0) + float(value) * len(by)
-                outs.append(logits.cpu())
+                outs.append(logits.float().cpu())
         model.train()
         logits = torch.cat(outs)
         result = {"loss": sum(losses) / len(idx), **_metrics(spec.task, logits, yt[idx])}
@@ -368,14 +404,20 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     checkpoint_path = out_dir / CHECKPOINT_FILE
 
     def save_checkpoint(epoch_done: int, records: list[dict[str, Any]]) -> None:
+        # Under FSDP the gather is collective, so every rank takes part; only rank 0 writes. FSDP checkpoints keep the
+        # weights and progress but not the (sharded) optimizer state: a resume restarts the optimizer moments.
+        weights = distributed.full_state_dict(model, dctx)
+        if not is_main:
+            return
         out_dir.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
                 "graph_revision": revision,
                 "epoch": epoch_done,
                 "step": step,
-                "model": model.state_dict(),
-                "optimizer": optimizer.state_dict(),
+                "model": weights,
+                "optimizer": None if dctx and dctx.strategy == "fsdp" else optimizer.state_dict(),
+                "ema": ema.state_dict() if ema else None,
                 "scheduler": scheduler.state_dict() if scheduler else None,
                 "best_loss": best["loss"],
                 "best_epoch": best["epoch"],
@@ -398,8 +440,11 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
             raise GraphTrainingError(
                 "The checkpoint was made from a different revision of this graph; train from scratch instead"
             )
-        model.load_state_dict(ckpt["model"])
-        optimizer.load_state_dict(ckpt["optimizer"])
+        distributed.load_full_state_dict(model, ckpt["model"], dctx)
+        if ckpt.get("optimizer"):
+            optimizer.load_state_dict(ckpt["optimizer"])
+        if ema and ckpt.get("ema"):
+            ema.load_state_dict(ckpt["ema"])
         if scheduler and ckpt.get("scheduler"):
             scheduler.load_state_dict(ckpt["scheduler"])
         step = int(ckpt["step"])
@@ -414,26 +459,41 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     for epoch in range(start_epoch, params.num_epochs + 1):
         if step >= total_steps:
             break
+        if sampler is not None:
+            sampler.set_epoch(epoch)
         running, seen, batches = 0.0, 0, 0
-        for bx, by in loader:
+        optimizer.zero_grad()
+        for micro, (bx, by) in enumerate(loader):
             if check_control():
                 stopped = True
                 break
+            window = min(accumulation, micro_batches - (micro // accumulation) * accumulation)
+            boundary = (micro + 1) % accumulation == 0 or micro == micro_batches - 1
             bx, by = prepare(bx.to(device), train=True), by.to(device)
-            optimizer.zero_grad()
-            loss = compute_loss(model(bx), by)
-            if not torch.isfinite(loss):
-                raise GraphTrainingError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
-            loss.backward()
-            if params.grad_clip > 0:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), params.grad_clip)
-            optimizer.step()
-            if scheduler:
-                scheduler.step()
-            step += 1
-            batches += 1
+            # DDP all-reduces on every backward unless told otherwise; only the last micro-batch of a window syncs.
+            no_sync = getattr(forward_model, "no_sync", None)
+            sync = no_sync() if no_sync is not None and not boundary else contextlib.nullcontext()
+            with sync:
+                with amp.autocast():
+                    loss = compute_loss(forward_model(bx), by)
+                if not torch.isfinite(loss):
+                    raise GraphTrainingError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
+                amp.backward(loss / window)
             running += loss.item() * len(by)
             seen += len(by)
+            if not boundary:
+                continue
+            if params.grad_clip > 0:
+                amp.unscale(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), params.grad_clip)
+            amp.step(optimizer)
+            optimizer.zero_grad()
+            if scheduler:
+                scheduler.step()
+            if ema:
+                ema.update(model)
+            step += 1
+            batches += 1
             if step % max(1, steps_per_epoch // 4) == 0:
                 hooks.report(
                     5 + 90 * step / total_steps,
@@ -449,11 +509,9 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         history.append(record)
         monitor = record.get("val_loss", record["train_loss"])
         if monitor < best["loss"]:
-            best = {
-                "loss": monitor,
-                "epoch": epoch,
-                "state": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()},
-            }
+            with ema.applied(model) if ema else contextlib.nullcontext():
+                best_state = distributed.full_state_dict(model, dctx)
+            best = {"loss": monitor, "epoch": epoch, "state": best_state}
             since_best = 0
         else:
             since_best += 1
@@ -486,12 +544,21 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
             break
 
     if best["state"] is not None:
-        model.load_state_dict(best["state"])
+        distributed.load_full_state_dict(model, best["state"], dctx)
+        ema = None  # the best state already holds the averaged weights when an average is on
+    elif ema:
+        with ema.applied(model):
+            final_state = distributed.full_state_dict(model, dctx)
+        distributed.load_full_state_dict(model, final_state, dctx)
+        ema = None
     final = evaluate(val_idx) if n_val else {"loss": history[-1]["train_loss"] if history else math.nan}
+    final_weights = distributed.full_state_dict(model, dctx)
+    if not is_main:
+        return {"rank": dctx.rank if dctx else 0}
     if not stopped:
         checkpoint_path.unlink(missing_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    save_file({k: v.contiguous() for k, v in model.state_dict().items()}, str(out_dir / "weights.safetensors"))
+    save_file({k: v.contiguous() for k, v in final_weights.items()}, str(out_dir / "weights.safetensors"))
     (out_dir / "model.py").write_text(source)
     (out_dir / "graph.json").write_text(json.dumps(package.model_dump(mode="json"), indent=2))
     (out_dir / "spec.json").write_text(json.dumps(asdict(spec), indent=2))
@@ -532,6 +599,13 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         "validation_samples": int(n_val),
         "seconds": round(time.time() - started - paused_seconds, 2),
         "device": device.type,
+        "optimizer": params.optimizer,
+        "precision": amp.mode,
+        **({"precision_note": amp.note} if amp.note else {}),
+        "gradient_accumulation_steps": accumulation,
+        "ema_decay": params.extras.ema_decay,
+        "determinism": determinism_state,
+        "distributed": distributed.summary(params.distributed) if dctx else None,
     }
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
     hooks.report(100, "Training finished" + (" (stopped)" if stopped else ""), result["metrics"])
