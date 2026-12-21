@@ -27,6 +27,7 @@ from backend.core.features.checkpoints.store import get_project_settings_store
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             if init == "scratch" and not (c.tokenizer_path or model_name):
                 raise ValueError("Training from scratch needs a tokenizer: add a tokenization step or a model name")
             out_dir = (Path(c.output_model_path) if c.output_model_path
-                       else Path(settings.MODEL_STORAGE_PATH) / "training" / str(job.job_id)).resolve()
+                       else project_output_path(settings.MODEL_STORAGE_PATH, "training", job_project(job), str(job.job_id))).resolve()
             # On the step, so a stopped run's checkpoints are found without its outputs (ISS-0220).
             c.output_model_path = str(out_dir)
             # A project retention policy replaces the trainer's own rotation and end-of-run cleanup.
@@ -190,7 +191,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             saved = store.get(c.model_graph)
             package, c.graph_revision = saved["package"], saved["revision"]
         out_dir = (Path(c.output_model_path) if c.output_model_path
-                   else Path(settings.MODEL_STORAGE_PATH) / "training" / str(job.job_id)).resolve()
+                   else project_output_path(settings.MODEL_STORAGE_PATH, "training", job_project(job), str(job.job_id))).resolve()
         # On the step, so a stopped run's checkpoints are found without its outputs (ISS-0220).
         c.output_model_path = str(out_dir)
         params = GraphTrainingParams(

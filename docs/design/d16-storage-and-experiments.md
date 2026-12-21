@@ -42,7 +42,7 @@ From [01-audit.md](01-audit.md) and the code:
   - SQLAlchemy 2.0 is a dependency.
 - **Files on local disk:**
   - data under `backend/data/` (`raw/`, `processed/`, `uploads/`, `cache/`, `evaluations/`, `deployments/`, `generated_pipelines/`);
-  - models under `MODEL_STORAGE_PATH` (`backend/models/`), for example `models/training/<job_id>/` with `training_summary.json`.
+  - models under `MODEL_STORAGE_PATH` (`backend/models/`), for example `models/training/<project>/<job_id>/` with `training_summary.json` (a project folder since ISS-0416; older runs wrote `models/training/<job_id>/`).
 
   Stage outputs are passed between stages as file paths (`artifact_resolver.py`). For that reason, `docker-compose.yml` bind-mounts the same `./data` and `./models` into the API and every worker.
 - **MLflow.** It is in `pyproject.toml` (`mlflow>=3.16.1`), `MLFLOW_TRACKING_URI="./mlruns"` is set, and an `mlruns/` directory exists. The training path does not log to it: `use_mlflow` in `core/engines/ml/training/config.py` is unused, and the trainer calls `report_to=[]`.

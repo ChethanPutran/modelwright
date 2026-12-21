@@ -14,6 +14,7 @@ from backend.core.engines.ml.modalities.text.trainer import (
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ class FinetuningHandler(BaseHandler[FinetuningJob]):
             if strategy is None:
                 raise ValueError(f"Fine-tuning strategy {c.strategy_type!r} is not supported; use lora or full")
             out_dir = (Path(c.output_model_path) if c.output_model_path
-                       else Path(settings.MODEL_STORAGE_PATH) / "finetuned" / str(job.job_id)).resolve()
+                       else project_output_path(settings.MODEL_STORAGE_PATH, "finetuned", job_project(job), str(job.job_id))).resolve()
             params = LMTrainingParams(
                 dataset_path=dataset, output_dir=str(out_dir),
                 objective=objective_for(m.model_type, c.task_type), init="pretrained", model_name=base,

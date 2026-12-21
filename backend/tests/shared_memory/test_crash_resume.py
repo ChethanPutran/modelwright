@@ -135,3 +135,18 @@ def test_a_queued_task_is_not_treated_as_a_crash(tmp_path: Path, monkeypatch: py
     store.tasks[task.task_id] = task
     _reclaim(store, task)
     assert "crash_attempts" not in task.payload
+
+
+def test_the_default_output_folder_is_the_projects_and_older_flat_folders_are_still_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ISS-0416: a training step writes to models/training/<project>/<job id>; one that ran before project folders
+    wrote to models/training/<job id>, which crash resume still finds."""
+    from backend.core.pipeline.engine.crash_resume import _default_output_dir
+
+    monkeypatch.setattr(settings, "MODEL_STORAGE_PATH", tmp_path)
+    data = {"job_id": "j1", "metadata": {"project_id": "p_0123456789ab"}}
+    assert _default_output_dir(data) == tmp_path / "training" / "p_0123456789ab" / "j1"
+    assert _default_output_dir({"job_id": "j1"}) == tmp_path / "training" / "default" / "j1"
+    (tmp_path / "training" / "j1").mkdir(parents=True)
+    assert _default_output_dir(data) == tmp_path / "training" / "j1"

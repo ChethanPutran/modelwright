@@ -2,7 +2,6 @@
 
 import json
 import logging
-from pathlib import Path
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
@@ -12,6 +11,7 @@ from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
 from backend.core.features.evaluation.reports import write_mistakes
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +35,10 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                         c.model_path, c.dataset_path, max_length=int(p.get("max_length", 128)),
                         batch_size=int(p.get("batch_size", 8)), max_batches=int(p.get("max_batches", 50)),
                         prompts=p.get("prompts") or None, report=lambda pr, m: report(pr, m)))
-            report_dir = Path(settings.DATA_STORAGE_PATH) / "evaluations"
-            report_dir.mkdir(parents=True, exist_ok=True)
-            report_path = (report_dir / f"{job.job_id}.json").resolve()
+            report_path = project_output_path(
+                settings.DATA_STORAGE_PATH, "evaluations", job_project(job), f"{job.job_id}.json"
+            ).resolve()
+            report_path.parent.mkdir(parents=True, exist_ok=True)
             mistakes = result.pop("mistakes", None)
             if mistakes is not None:  # every wrong prediction, beside the report (core/features/evaluation/reports.py)
                 result["mistakes_total"] = len(mistakes)

@@ -104,28 +104,57 @@ async def _require_graphs_in_project(pipeline_json: dict[str, Any] | None, http_
             raise HTTPException(status_code=400, detail=f"Model graph '{graph_id}' is not in this project")
 
 
+def _looks_like_path(key: str, value: str) -> bool:
+    """A ``*_path`` setting, or any value written as a server path (absolute, ``~``, ``./`` or ``../``)."""
+    return key.endswith("_path") or value.startswith(("/", "~", "./", "../")) or os.path.isabs(value)
+
+
 def _literal_paths(pipeline_json: dict[str, Any] | None) -> list[str]:
-    """Stage inputs given as paths (``*_path`` settings that are not ``@stage:`` references)."""
-    paths = []
+    """Stage inputs given as paths, at any depth of a step's settings (``resume_from``, nested dataset settings, list
+    entries), except ``@stage:`` references (ISS-0416)."""
+    paths: list[str] = []
+
+    def walk(key: str, value: Any) -> None:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                walk(str(k), v)
+        elif isinstance(value, list):
+            for item in value:
+                walk(key, item)
+        elif isinstance(value, str):
+            text = value.strip()
+            if text and not text.startswith("@stage:") and _looks_like_path(key, text):
+                paths.append(text)
+
     for node in (pipeline_json or {}).get("nodes") or []:
         config = node.get("config") if isinstance(node, dict) else None
-        for key, value in (config or {}).items() if isinstance(config, dict) else ():
-            if key.endswith("_path") and isinstance(value, str) and value.strip() and not value.startswith("@stage:"):
-                paths.append(value.strip())
+        if isinstance(config, dict):
+            walk("", config)
     return paths
 
 
 async def _require_paths_in_project(pipeline_json: dict[str, Any] | None, http_request: HttpRequest) -> None:
-    """Inputs given as paths may not read another project's uploaded dataset or run outputs (ISS-0046)."""
+    """Inputs given as paths may not read another project's uploaded dataset or run outputs (ISS-0046), nor the
+    platform's own files (ISS-0416)."""
+    from pathlib import Path
+
     from backend.api.routes.datasets import get_dataset_controller
+    from backend.core.pipeline.engine.artifact_resolver import is_private_runtime_path
+    from backend.core.platform.config import settings
+    from backend.core.tenancy.projects import path_project
     from backend.dependencies.controller import get_orchestrator
 
     project_id = current_project(http_request)
     uploads = os.path.normpath(os.path.abspath(get_dataset_controller().store.root))
     for raw in _literal_paths(pipeline_json):
+        if settings.INPUT_PATH_CHECK and is_private_runtime_path(Path(raw).expanduser().resolve()):
+            raise HTTPException(status_code=400, detail=f"{raw} is a platform file no step may read")
+        owner = path_project(Path(raw).expanduser().resolve())
+        if owner is not None and owner != project_id:
+            raise HTTPException(status_code=400, detail=f"{raw} is in another project's output folder")
         # String normalisation only: this is a policy check and reads nothing; the step's own input check
         # (artifact_resolver.check_input_path) resolves links before anything is read.
-        path = os.path.normpath(os.path.abspath(raw))
+        path = os.path.normpath(os.path.abspath(os.path.expanduser(raw)))
         if path.startswith(uploads + os.sep):
             dataset_id = path[len(uploads) + 1 :].split(os.sep, 1)[0]
             try:

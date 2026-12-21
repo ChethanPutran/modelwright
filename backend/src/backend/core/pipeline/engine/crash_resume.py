@@ -22,6 +22,7 @@ from typing import Any, Literal
 
 from backend.core.pipeline.engine.run_insights import HF_CHECKPOINT_RE
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import project_of, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,9 @@ def _default_output_dir(job_data: dict[str, Any]) -> Path | None:
     job_id = job_data.get("job_id")
     if not job_id:
         return None
-    return Path(settings.MODEL_STORAGE_PATH) / "training" / str(job_id)
+    folder = project_output_path(settings.MODEL_STORAGE_PATH, "training", project_of(job_data.get("metadata") or {}), str(job_id))
+    legacy = Path(settings.MODEL_STORAGE_PATH) / "training" / str(job_id)  # written before project folders (ISS-0416)
+    return legacy if not folder.exists() and legacy.exists() else folder
 
 
 def plan_crash_resume(payload: dict[str, Any], max_attempts: int | None = None) -> CrashResumePlan | None:
