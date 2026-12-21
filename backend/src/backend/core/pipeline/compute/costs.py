@@ -8,11 +8,11 @@ Steps recorded before placements existed are **estimated** as before: one GPU fo
 machine reported a GPU in the utilisation samples taken while they ran (``SAMPLE_EVERY_SECONDS`` apart, so the window is
 widened by one interval on each side). The report says how many hours are estimated.
 
-Prices come from the settings catalog: ``COMPUTE_MACHINE_RATES`` per machine, ``COMPUTE_GPU_HOUR_RATE`` for the
-others (and for estimated hours, whose machine is unknown), ``COMPUTE_CURRENCY``, ``COMPUTE_MONTHLY_BUDGET``. When the
+Prices come from the settings catalog: ``COMPUTE_MACHINE_RATES`` per machine (and the rate of each cloud GPU machine the platform provisioned),
+``COMPUTE_GPU_HOUR_RATE`` for the others (and for estimated hours, whose machine is unknown), ``COMPUTE_CURRENCY``, ``COMPUTE_MONTHLY_BUDGET``. When the
 month's total passes ``BUDGET_WARNING_PERCENT`` or the budget, ``check_budget`` (run by the API's sampler) logs a
-warning and broadcasts a ``compute_budget_alert`` event once per month and level. The budget is not enforced: runs keep
-starting (ISS-0185).
+warning and broadcasts a ``compute_budget_alert`` event once per month and level. The budget only alerts unless
+``COMPUTE_ENFORCE_BUDGET`` is on: then new GPU steps are refused once it is used up (``engine/quotas``, ISS-0185).
 """
 
 from __future__ import annotations
@@ -122,7 +122,9 @@ def gpu_hours_by_project(
 
 def machine_rates() -> dict[str, float]:
     """``COMPUTE_MACHINE_RATES`` as {machine_id: price per GPU-hour} (entries are validated by the settings)."""
-    rates = {}
+    from backend.core.pipeline.compute.cloud.provisioning import machine_rates as cloud_rates
+
+    rates = cloud_rates()  # machines the platform provisioned; COMPUTE_MACHINE_RATES entries win
     for entry in settings.COMPUTE_MACHINE_RATES:
         name, _, rate = entry.partition("=")
         rates[name.strip()] = float(rate)

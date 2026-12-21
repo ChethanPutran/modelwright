@@ -46,7 +46,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 def test_backends_mark_the_configured_executor_active(client: TestClient) -> None:
     states = {b["id"]: b["state"] for b in client.get("/api/v1/compute/backends").json()}
-    assert states == {"local": "active", "shared_memory": "available", "ray": "coming_soon"}
+    assert states.pop("ray") in ("available", "unavailable")  # depends on whether ray is installed here
+    assert states == {"local": "active", "shared_memory": "available"}
 
 
 def test_local_mode_lists_this_machine(client: TestClient) -> None:

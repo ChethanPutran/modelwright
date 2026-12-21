@@ -57,6 +57,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `config.py`: Pipeline execution configuration sent with an execute request.
 - `connections.py`: WebSocket connection manager: live execution and job updates pushed to the browser.
 - `control.py`: Pause / resume / stop requests for running pipelines, steps and scrapers.
+- `crash_resume.py`: Automatic resume of a step whose worker died (d21 "Compute"), bounded by ``COMPUTE_CRASH_RESUME_MAX_ATTEMPTS``.
 - `dag_validator.py`: Validation of a pipeline graph: cycle detection, edge checks and topological execution order.
 - `executor.py`: Pipeline executor: runs a pipeline's nodes in dependency order with scheduling, retries, pause and stop.
 - `fingerprints.py`: Hashes that say what a run and each of its steps were made of (D22 §5).
@@ -69,6 +70,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `optimizer.py`: Pipeline optimizer: removes redundant edges and plans which nodes can run in parallel.
 - `orchestrator.py`: Pipeline orchestrator: turns pipeline requests into executions, tracks jobs and runs, and streams progress.
 - `plugins.py`: Plug-ins the engine loads by name, so it does not import the packages that implement them.
+- `quotas.py`: Per-project compute quotas, enforced where the executor admits a step (d21 "Compute").
 - `rerun.py`: Re-run a recorded run: the pipeline document a retry, a resume or a deterministic re-run starts (ISS-0256).
 - `resource_estimate.py`: Memory a step needs before it starts, estimated from its model and batch (ISS-0005).
 - `retry_handler.py`: Retry strategies (fixed, exponential, linear) and the handler that re-runs a failing call.
@@ -84,11 +86,11 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Used by other packages (its public interface)
 
-`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
+`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `handlers.registry.build_node_handlers`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestration.models.OrchestrationTask`, `orchestration.pipeline_bridge.NODE_TASK_NAME`, `orchestration.pipeline_bridge.RemoteNodeError`, `orchestration.pipeline_bridge.make_node_task_handler`, `orchestration.pipeline_bridge.serialize_job`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `quotas.ProjectQuota`, `quotas.get_quota_gate`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `dependencies`, `utils`
 
 ### Imported by
 
@@ -96,7 +98,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Settings read
 
-`COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`
+`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -120,6 +122,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/execution/test_compute_metering.py`
+- `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
@@ -133,6 +136,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_artifacts_tab.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_compute_quotas.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_input_wiring.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`
@@ -168,6 +172,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 - `backend/tests/security/test_projects.py`
+- `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`

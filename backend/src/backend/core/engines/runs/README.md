@@ -37,6 +37,7 @@ None.
 
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
+- `backend/tests/pipeline_engine/test_compute_quotas.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`

@@ -29,6 +29,11 @@ Rules:
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
   image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
+- [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
+  Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
+  with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
+- [ ] Compute screen UI for quotas and cloud machines; cloud providers that create instances (Lambda, RunPod) behind
+  `CloudComputeTarget`; pause-to-checkpoint as a gentler preemption (ISS-0450, ISS-0453).
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
 - [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a

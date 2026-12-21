@@ -14,19 +14,33 @@ from backend.api.schemas.compute import (
     COMPUTE_MACHINES_EXAMPLE,
     COMPUTE_QUEUE_EXAMPLE,
     COMPUTE_UTILIZATION_EXAMPLE,
+    CloudComputeTargetInfo,
+    CloudMachineInfo,
+    CloudProvisionRequest,
     ComputeBackend,
     ComputeCostReport,
     Machine,
     MachineRegistration,
     MachineRegistrationRecord,
     MachineUtilizationSeries,
+    ProjectQuotaUsage,
     QueueEntry,
+    QuotaLimits,
+    QuotaOverride,
 )
 from backend.core.pipeline.compute import service
+from backend.core.pipeline.compute.cloud import registry as cloud_registry
+from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeError, ProvisionSpec
+from backend.core.pipeline.compute.cloud.provisioning import (
+    get_cloud_machine_store,
+    provision_machine,
+    terminate_machine,
+)
 from backend.core.pipeline.compute.costs import CostMonthError, cost_report, current_month
 from backend.core.pipeline.compute.registration import RegistrationUnavailableError, create_registration
 from backend.core.pipeline.compute.registration_store import RegistrationStore
 from backend.core.pipeline.compute.samples import SampleStore, get_sample_store
+from backend.core.pipeline.engine.quotas import ProjectQuota, get_quota_gate
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.events import annotate
@@ -149,3 +163,97 @@ async def revoke_machine_registration(
     label = revoked["machine_id"] or registration_id
     annotate(request, resource_id=registration_id, resource_label=label, summary="machine registration revoked")
     return MachineRegistrationRecord.model_validate(revoked)
+
+
+@router.get("/quotas", response_model=list[ProjectQuotaUsage])
+async def compute_quotas(principal: Principal = Depends(_admin)) -> list[ProjectQuotaUsage]:
+    """Every project's limits (platform defaults COMPUTE_QUOTA_* unless overridden), its running steps and the month's
+    GPU-hours."""
+    gate = get_quota_gate()
+    month = await gate.month_usage()
+    overrides = gate.store.all()
+    rows = []
+    for project in await get_identity_store().projects_for(principal):
+        pid = project["id"]
+        rows.append(
+            ProjectQuotaUsage(
+                project_id=pid,
+                project_name=project["name"],
+                effective=QuotaLimits.model_validate(gate.effective(pid).model_dump()),
+                override=QuotaOverride.model_validate(overrides.get(pid, ProjectQuota()).model_dump()),
+                gpu_hours_this_month=round(month.gpu_hours.get(pid, 0.0), 2),
+                **gate.usage(pid),
+            )
+        )
+    return rows
+
+
+@router.put("/quotas/{project_id}", response_model=QuotaLimits)
+async def set_compute_quota(
+    project_id: str, body: QuotaOverride, request: Request, principal: Principal = Depends(_admin)
+) -> QuotaLimits:
+    """Set a project's limits; a field left null keeps the platform default. Applies to steps that start from now on."""
+    known = {p["id"] for p in await get_identity_store().projects_for(principal)}
+    if project_id not in known:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No project {project_id}")
+    gate = get_quota_gate()
+    gate.store.set(project_id, ProjectQuota.model_validate(body.model_dump()))
+    annotate(request, resource_id=project_id, resource_label=project_id, summary="compute quota set")
+    return QuotaLimits.model_validate(gate.effective(project_id).model_dump())
+
+
+@router.delete("/quotas/{project_id}", response_model=QuotaLimits)
+async def clear_compute_quota(
+    project_id: str, request: Request, principal: Principal = Depends(_admin)
+) -> QuotaLimits:
+    """Remove a project's overrides: the platform defaults apply again."""
+    gate = get_quota_gate()
+    gate.store.clear(project_id)
+    annotate(request, resource_id=project_id, resource_label=project_id, summary="compute quota cleared")
+    return QuotaLimits.model_validate(gate.effective(project_id).model_dump())
+
+
+@router.get("/cloud/targets", response_model=list[CloudComputeTargetInfo])
+async def cloud_compute_targets(principal: Principal = Depends(_admin)) -> list[CloudComputeTargetInfo]:
+    """Providers of GPU machines the platform can start workers on; planned ones are 'coming_soon'."""
+    return [CloudComputeTargetInfo.model_validate(t) for t in cloud_registry.catalog()]
+
+
+@router.get("/cloud/machines", response_model=list[CloudMachineInfo])
+async def cloud_compute_machines(principal: Principal = Depends(_admin)) -> list[CloudMachineInfo]:
+    """The GPU machines this platform provisioned, with their price per GPU-hour (it feeds the cost report)."""
+    return [CloudMachineInfo.model_validate(m.model_dump()) for m in get_cloud_machine_store().all()]
+
+
+@router.post("/cloud/machines", response_model=CloudMachineInfo, status_code=status.HTTP_201_CREATED)
+async def provision_cloud_machine(
+    body: CloudProvisionRequest,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+) -> CloudMachineInfo:
+    """Start a worker on a GPU machine with a one-time join token: it joins the shared queue as a registered machine."""
+    spec = ProvisionSpec.model_validate(body.model_dump(exclude={"provider"}))
+    try:
+        machine = await provision_machine(body.provider, spec, registrations, principal.user_id or principal.subject)
+    except (CloudComputeConfigError, RegistrationUnavailableError) as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except CloudComputeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    annotate(request, resource_id=machine.id, resource_label=machine.machine_id, summary="cloud GPU machine provisioned")
+    return CloudMachineInfo.model_validate(machine.model_dump())
+
+
+@router.delete("/cloud/machines/{machine_id}", response_model=CloudMachineInfo)
+async def terminate_cloud_machine(
+    machine_id: str, request: Request, principal: Principal = Depends(_admin)
+) -> CloudMachineInfo:
+    """Stop the worker of a provisioned machine; its price still applies to the steps it ran."""
+    try:
+        machine = await terminate_machine(machine_id)
+    except CloudComputeConfigError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except CloudComputeError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    annotate(request, resource_id=machine.id, resource_label=machine.machine_id, summary="cloud GPU machine terminated")
+    return CloudMachineInfo.model_validate(machine.model_dump())
