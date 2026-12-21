@@ -252,9 +252,10 @@ Rules:
 - [x] Phase 2: plan API and Workers editor, Add compute dialog, step requirements and pool routing, auto resolver, reachability check, editable `ORCHESTRATION_BACKEND` (ISS-0417; #230).
 - [x] Phase 3: fair share between projects, default quotas, reservations, two-project concurrency test (ISS-0417; #232).
 - [x] Phase 4: Docker runtime and engine environments (ISS-0417; #233).
-- [x] Phase 5a, 5b: gang scheduling and multi-node DDP and FSDP placed by the platform (ISS-0417; branch `feat/compute-gang-scheduling`, not yet merged).
+- [x] Phase 5a, 5b: gang scheduling and multi-node DDP and FSDP placed by the platform (ISS-0417; #234).
 - [ ] Phase 5c: DeepSpeed as a `distributed_strategy` in its own environment (needs DeepSpeed and GPUs to prove).
-- [ ] Phases 6 and 7: PySpark (local, cluster); Kubernetes launcher and cloud provider targets.
+- [x] Phase 6: the PySpark preprocessing engine, local and on a configured cluster (ISS-0417; branch `feat/compute-pyspark-engine`).
+- [ ] Phase 7: Kubernetes launcher and cloud provider targets.
 - [ ] Worker package: publish the wheel and define a worker-only extra (ISS-0415).
 
 

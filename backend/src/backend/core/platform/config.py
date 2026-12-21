@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # runtime, an image for the docker runtime. The base environment is this Python and COMPUTE_WORKER_IMAGE.
     COMPUTE_ENVIRONMENT_PYTHONS: list[str] = Field(default_factory=list)
     COMPUTE_ENVIRONMENT_IMAGES: list[str] = Field(default_factory=list)
+    # The PySpark preprocessing engine (D23 §10.1): empty runs a local Spark inside the worker; a cluster URL
+    # (spark://host:7077, yarn, k8s://...) sends its jobs there. SPARK_CONF entries are 'spark.key=value'.
+    SPARK_MASTER_URL: str = ""
+    SPARK_CONF: list[str] = Field(default_factory=list)
     # An idle GPU compute unit may take CPU steps while no GPU step waits (D23 §8.2; core/pipeline/engine/placement.py).
     COMPUTE_IDLE_GPU_TAKES_CPU: bool = True
     # Fair share between projects (D23 §8.6): waiting steps of the project with the least use in this window go first;
@@ -313,6 +317,15 @@ class Settings(BaseSettings):
             name, sep, value = entry.partition("=")
             if not sep or not name.strip() or not value.strip():
                 raise ValueError(f"environment entries are 'environment=value', got {entry!r}")
+        return entries
+
+    @field_validator("SPARK_CONF")
+    @classmethod
+    def _spark_conf_entries(cls, entries: list[str]) -> list[str]:
+        for entry in entries:
+            key, sep, value = entry.partition("=")
+            if not sep or not key.strip().startswith("spark.") or not value.strip():
+                raise ValueError(f"SPARK_CONF entries are 'spark.key=value', got {entry!r}")
         return entries
 
     @field_validator("COMPUTE_MACHINE_RATES")

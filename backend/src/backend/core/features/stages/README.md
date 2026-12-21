@@ -45,7 +45,7 @@ No other backend package.
 
 ### Settings read
 
-`CUSTOM_CODE_EXECUTION`, `CUSTOM_CODE_ISOLATION`, `DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`
+`CUSTOM_CODE_EXECUTION`, `CUSTOM_CODE_ISOLATION`, `DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`, `SPARK_CONF`, `SPARK_MASTER_URL`
 
 ### Tests
 
@@ -64,7 +64,9 @@ No other backend package.
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
+- `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 

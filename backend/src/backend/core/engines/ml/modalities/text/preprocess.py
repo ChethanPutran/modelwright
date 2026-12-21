@@ -205,6 +205,89 @@ def chunk_words(text: str, size: int, overlap: int) -> list[str]:
     return chunks
 
 
+@dataclass(frozen=True)
+class Screened:
+    """One record after cleaning and the per-document filters; ``rejected`` names the ``PreprocessStats`` counter."""
+
+    text: str
+    input_characters: int
+    truncated: bool = False
+    rejected: str | None = None  # "empty" | "too_short" | "wrong_language"
+
+
+def screen(record: dict[str, Any], opts: PreprocessOptions) -> Screened:
+    """Clean one record and apply the length and language filters (the per-document part of ``preprocess``)."""
+    raw = text_of(record, opts.text_field)
+    if not raw.strip():
+        return Screened("", len(raw), rejected="empty")
+    text = clean_text(raw, opts)
+    if len(text) < opts.min_doc_length:
+        return Screened(text, len(raw), rejected="too_short")
+    truncated = len(text) > opts.max_doc_length
+    if truncated:
+        text = text[: opts.max_doc_length].rsplit(" ", 1)[0]
+    if not looks_like_language(text, opts.language):
+        return Screened(text, len(raw), truncated, rejected="wrong_language")
+    return Screened(text, len(raw), truncated)
+
+
+def content_digest(text: str) -> str:
+    """The exact-duplicate key: the text without case, punctuation and spaces."""
+    return hashlib.sha1(re.sub(r"\W+", "", text.lower()).encode()).hexdigest()
+
+
+def document(record: dict[str, Any], text: str, digest: str, opts: PreprocessOptions) -> dict[str, Any]:
+    """The output document of a kept record, with keywords and entities when asked for."""
+    metadata = record.get("metadata")
+    meta: dict[str, Any] = metadata if isinstance(metadata, dict) else {}
+    doc = {
+        "id": str(record.get("id") or digest[:16]),
+        "title": meta.get("title") or record.get("title"),
+        "source": record.get("source") or meta.get("scraper"),
+        "url": meta.get("url") or record.get("url"),
+        "content": text,
+    }
+    if opts.extract_keywords:
+        doc["keywords"] = keywords(text)
+    if opts.extract_entities:
+        doc["entities"] = entities(text)
+    return doc
+
+
+def nothing_kept(stats: PreprocessStats) -> str:
+    return (
+        f"All {stats.input_documents} documents were filtered out "
+        f"(too short: {stats.too_short}, duplicates: {stats.exact_duplicates + stats.near_duplicates}, "
+        f"other language: {stats.wrong_language}). Lower min_doc_length or collect more data."
+    )
+
+
+def check_held_out(opts: PreprocessOptions) -> None:
+    if opts.validation_split + opts.test_split >= MAX_HELD_OUT:
+        raise ValueError(
+            f"validation_split + test_split is {opts.validation_split + opts.test_split:g}; keep it below "
+            f"{MAX_HELD_OUT} so there is data left to train on"
+        )
+
+
+def held_out_counts(kept: int, opts: PreprocessOptions) -> dict[str, int]:
+    """How many of ``kept`` documents go to validation and test; at least one document is left to train on."""
+    held = {"validation": opts.validation_split, "test": opts.test_split}
+    counts = {name: max(1, round(kept * frac)) if frac > 0 else 0 for name, frac in held.items()}
+    while counts["validation"] + counts["test"] > kept - 1 and any(counts.values()):  # keep one training doc
+        name = "test" if counts["test"] >= counts["validation"] else "validation"
+        counts[name] -= 1
+    return counts
+
+
+def chunk_rows(doc: dict[str, Any], opts: PreprocessOptions) -> list[dict[str, Any]]:
+    """The output rows of one document: its chunks, each with the document's fields."""
+    return [
+        {**doc, "content": chunk, "chunk": c, "doc_id": doc["id"], "id": f"{doc['id']}-{c}"}
+        for c, chunk in enumerate(chunk_words(doc["content"], opts.chunk_size_words, opts.chunk_overlap_words))
+    ]
+
+
 def preprocess(
     input_path: str, output_dir: Path, opts: PreprocessOptions, report: Callable[[float, str], None] | None = None
 ) -> dict[str, Any]:
@@ -220,22 +303,14 @@ def preprocess(
     near = NearDuplicateFilter(opts.dedup_threshold) if 0 < opts.dedup_threshold < 1 else None
     kept: list[dict[str, Any]] = []
     for i, record in enumerate(records):
-        raw = text_of(record, opts.text_field)
-        stats.input_characters += len(raw)
-        if not raw.strip():
-            stats.empty += 1
+        screened = screen(record, opts)
+        stats.input_characters += screened.input_characters
+        stats.truncated += screened.truncated
+        if screened.rejected:
+            setattr(stats, screened.rejected, getattr(stats, screened.rejected) + 1)
             continue
-        text = clean_text(raw, opts)
-        if len(text) < opts.min_doc_length:
-            stats.too_short += 1
-            continue
-        if len(text) > opts.max_doc_length:
-            text = text[: opts.max_doc_length].rsplit(" ", 1)[0]
-            stats.truncated += 1
-        if not looks_like_language(text, opts.language):
-            stats.wrong_language += 1
-            continue
-        digest = hashlib.sha1(re.sub(r"\W+", "", text.lower()).encode()).hexdigest()
+        text = screened.text
+        digest = content_digest(text)
         if digest in seen_exact:
             stats.exact_duplicates += 1
             continue
@@ -243,19 +318,7 @@ def preprocess(
         if near is not None and near.is_duplicate(text):
             stats.near_duplicates += 1
             continue
-        metadata = record.get("metadata")
-        meta: dict[str, Any] = metadata if isinstance(metadata, dict) else {}
-        doc = {
-            "id": str(record.get("id") or digest[:16]),
-            "title": meta.get("title") or record.get("title"),
-            "source": record.get("source") or meta.get("scraper"),
-            "url": meta.get("url") or record.get("url"),
-            "content": text,
-        }
-        if opts.extract_keywords:
-            doc["keywords"] = keywords(text)
-        if opts.extract_entities:
-            doc["entities"] = entities(text)
+        doc = document(record, text, digest, opts)
         kept.append(doc)
         src = str(doc["source"] or "unknown")
         stats.sources[src] = stats.sources.get(src, 0) + 1
@@ -264,26 +327,13 @@ def preprocess(
 
     stats.kept_documents = len(kept)
     if not kept:
-        raise ValueError(
-            f"All {stats.input_documents} documents were filtered out "
-            f"(too short: {stats.too_short}, duplicates: {stats.exact_duplicates + stats.near_duplicates}, "
-            f"other language: {stats.wrong_language}). Lower min_doc_length or collect more data."
-        )
-
-    if opts.validation_split + opts.test_split >= MAX_HELD_OUT:
-        raise ValueError(
-            f"validation_split + test_split is {opts.validation_split + opts.test_split:g}; keep it below "
-            f"{MAX_HELD_OUT} so there is data left to train on"
-        )
+        raise ValueError(nothing_kept(stats))
+    check_held_out(opts)
     report(75, "Chunking and splitting train/validation/test")
     rng = random.Random(opts.seed)
     order = list(range(len(kept)))
     rng.shuffle(order)
-    held = {"validation": opts.validation_split, "test": opts.test_split}
-    counts = {name: max(1, round(len(kept) * frac)) if frac > 0 else 0 for name, frac in held.items()}
-    while counts["validation"] + counts["test"] > len(kept) - 1 and any(counts.values()):  # keep one training doc
-        name = "test" if counts["test"] >= counts["validation"] else "validation"
-        counts[name] -= 1
+    counts = held_out_counts(len(kept), opts)
     split_of = {i: "validation" for i in order[: counts["validation"]]}
     split_of.update({i: "test" for i in order[counts["validation"] : counts["validation"] + counts["test"]]})
 
@@ -291,10 +341,9 @@ def preprocess(
     if opts.test_split > 0:
         splits["test"] = []
     for idx, doc in enumerate(kept):
-        split = split_of.get(idx, "train")
-        for c, chunk in enumerate(chunk_words(doc["content"], opts.chunk_size_words, opts.chunk_overlap_words)):
-            splits[split].append({**doc, "content": chunk, "chunk": c, "doc_id": doc["id"], "id": f"{doc['id']}-{c}"})
-            stats.output_characters += len(chunk)
+        for row in chunk_rows(doc, opts):
+            splits[split_of.get(idx, "train")].append(row)
+            stats.output_characters += len(row["content"])
     stats.train_chunks = len(splits["train"])
     stats.validation_chunks = len(splits["validation"])
     stats.test_chunks = len(splits.get("test", []))

@@ -44,6 +44,7 @@ export default function CatalogFieldForm({ fields, values, onChange, artifacts =
         }
         return (
           <TextField key={f.key} size="small" label={f.label} helperText={f.helperText} value={values[f.key] ?? ''}
+                     multiline={f.type === 'textarea'} minRows={f.type === 'textarea' ? f.rows || 3 : undefined}
                      onChange={(e) => set(f.key, e.target.value)} />
         );
       })}

@@ -2,7 +2,8 @@
 // right: its headline figures, a metric chart by epoch and the step timeline. The list and the timeline are the real
 // GET /pipelines/executions; the header facts (seed, commit, who started it) and the epoch and memory figures come
 // from GET /pipelines/executions/{id} (RunDetail, d21), the chart from the run's stored metrics. A project without runs
-// shows the Runs empty state (EmptyStates design) instead. A failed run links to its FailedRun screen.
+// shows the Runs empty state (EmptyStates design) instead. A failed run links to its FailedRun screen. A run that a
+// recipe configured names it under the heading (RunRecipe), with a re-run that keeps the same recipe revision.
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
@@ -14,12 +15,14 @@ import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { LIVE_RUN_STATES } from '../../../hooks/usePipelineRuns';
 import { apiService } from '../../../services/api';
-import { deleteRun, getMetrics, getRun, listRuns } from '../api';
+import { deleteRun, getMetrics, getRun, listRuns, rerun } from '../api';
 import { utcDate } from '../time';
 import RunChart from './RunChart';
 import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
+import RunRecipe from './RunRecipe';
+import { RERUN_SAME_RECIPE } from './runRecipe';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import { DeleteOutline } from '@mui/icons-material';
@@ -60,7 +63,7 @@ export default function RunsView({ onOpenInBuilder }) {
   const metrics = useApiData(() => chosenId && getMetrics(chosenId), `metrics|${chosenId}`);
   const me = useApiData(() => apiService.getMe(), 'me');
   const [busy, setBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
 
   // A run that has not finished changes under the screen: refresh the list, the run and its metrics while one is live,
@@ -94,6 +97,23 @@ export default function RunsView({ onOpenInBuilder }) {
     apiService.controlExecution(chosenId, action).finally(() => { setBusy(false); runs.reload(); });
   };
 
+  // Repeat the run with the recipe revision it used; the new run is chosen once it starts.
+  const rerunSameRecipe = async () => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const started = await rerun(run.execution_id, RERUN_SAME_RECIPE);
+      if (started?.execution_id) {
+        setParams((p) => { const n = new URLSearchParams(p); n.set('run', started.execution_id); return n; }, { replace: true });
+      }
+    } catch (e) {
+      setActionError(e.message || 'The run could not be started again');
+    } finally {
+      setBusy(false);
+      runs.reload();
+    }
+  };
+
   const remove = async () => {
     const ok = await confirm({
       title: `Delete run #${run.run_number ?? ''} · ${run.pipeline_name}?`,
@@ -103,12 +123,12 @@ export default function RunsView({ onOpenInBuilder }) {
     });
     if (!ok) return;
     setBusy(true);
-    setDeleteError(null);
+    setActionError(null);
     try {
       await deleteRun(run.execution_id);
       setParams((p) => { const n = new URLSearchParams(p); n.delete('run'); return n; }, { replace: true });
     } catch (e) {
-      setDeleteError(e.message || 'The run could not be deleted');
+      setActionError(e.message || 'The run could not be deleted');
     } finally {
       setBusy(false);
       runs.reload();
@@ -179,9 +199,12 @@ export default function RunsView({ onOpenInBuilder }) {
           )}
         </PageHeading>
       )}
+      {run && d?.recipe_binding && (
+        <RunRecipe binding={d.recipe_binding} canRerun={!ACTIVE.has(run.status)} busy={busy} onRerun={rerunSameRecipe} />
+      )}
       {((runs.loading && !runs.data) || (detail.loading && !detail.data)) && <LinearProgress />}
       {runs.error && <Alert severity="error">{runs.error}</Alert>}
-      {deleteError && <Alert severity="error" onClose={() => setDeleteError(null)}>{deleteError}</Alert>}
+      {actionError && <Alert severity="error" onClose={() => setActionError(null)}>{actionError}</Alert>}
       {confirmDialog}
       {run && (
         <>
