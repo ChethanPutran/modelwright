@@ -356,6 +356,18 @@ export const BuilderTab = ({
     ? definition.document.nodes.map((n) => ({ id: n.id, type: n.type, name: n.name || n.id, config: n.settings || {} }))
     : []), [saved, definition]);
 
+  // A card the user dragged keeps its place: its position goes into the step (and, the first time, the places of the
+  // others, which the automatic layout would otherwise shift).
+  const moveStep = useCallback((id, position, all) => {
+    const place = (step, key) => (key === id ? position : step.position || all?.[key] || null);
+    if (!saved) {
+      setPipeline((prev) => prev.map((s) => ({ ...s, position: place(s, s.id) })));
+      return;
+    }
+    setDefinition((d) => ({ ...d, document: { ...d.document, nodes: d.document.nodes.map((n) => ({ ...n, position: place(n, n.id) })) } }));
+    setDefinitionDirty(true);
+  }, [saved, setPipeline]);
+
   const handleAdd = useCallback((node) => {
     if (!saved) {
       setPipeline((prev) => [...prev, node]);
@@ -827,7 +839,7 @@ export const BuilderTab = ({
           </Box>
         ) : (
           <>
-            <PipelineVisualizer nodes={nodes} edges={[...edges, ...impliedEdges]} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
+            <PipelineVisualizer nodes={nodes} edges={[...edges, ...impliedEdges]} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeMove={moveStep} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
               onPaneClick={() => { setSelectedId(null); setDismissedRunId(runningId); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
