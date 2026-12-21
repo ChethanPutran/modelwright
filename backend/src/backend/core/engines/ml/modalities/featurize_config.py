@@ -42,6 +42,14 @@ class FeaturizeConfig(BaseModel):
     flip: bool = Field(default=True, description="Augmented copies may be mirrored left to right")
     rotate_degrees: float = Field(default=0.0, ge=0, le=45, description="Augmented copies turn by up to this angle")
     seed: int = Field(default=0, ge=0, description="Fixes the augmentation, so a rerun writes the same images")
+    # Image-text (modality "image_text"): clean an image-caption dataset (also uses validation_split and seed).
+    max_image_side: int = Field(default=512, ge=32, le=2048, description="Longest side an image is scaled down to, px")
+    max_caption_chars: int = Field(default=500, ge=16, le=5000, description="Captions are cut to this many characters")
+    # Video-text (modality "video_text"): clips over this length are dropped (also uses the caption, split and seed fields).
+    max_video_seconds: float = Field(default=30.0, gt=0, le=3600, description="Longest clip kept, in seconds")
+    # Audio-text (modality "audio_text"): clips over this length are dropped; transcripts are cut like captions.
+    max_audio_seconds: float = Field(default=30.0, gt=0, le=3600, description="Longest clip kept, in seconds")
+    max_transcript_chars: int = Field(default=1000, ge=16, le=20000, description="Transcripts are cut to this many characters")
     # Audio (modality "audio"): root/<class>/<clip>.wav -> one log-mel spectrogram image per clip.
     sample_rate: int = Field(default=16000, ge=1000, le=96000, description="Rate every clip is resampled to (Hz)")
     n_mels: int = Field(default=64, ge=8, le=256, description="Mel bands: the spectrogram's height")

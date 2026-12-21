@@ -28,6 +28,9 @@ class Modality:
     name: str
     label: str
     available: bool = True
+    # False while the data can be featurized but no training backend reads it yet: the training stage lists it as
+    # "coming soon" (the image-text modality until D24 phase 3).
+    trainable: bool = True
     # model_path -> (model, processor, info); info is the optimization.json of an optimized model, or {}.
     load_model: Callable[[str], tuple[Any, Any, dict[str, Any]]] | None = None
     # (model, processor) -> milliseconds for one forward pass on a representative input.
@@ -57,6 +60,10 @@ MODALITIES.register("text", "backend.core.engines.ml.modalities.text.modality:TE
 MODALITIES.register("tabular", "backend.core.engines.ml.modalities.tabular.modality:TABULAR")
 MODALITIES.register("image", "backend.core.engines.ml.modalities.image.modality:IMAGE")
 MODALITIES.register("timeseries", "backend.core.engines.ml.modalities.timeseries.modality:TIMESERIES")
+MODALITIES.register("image_text", "backend.core.engines.ml.modalities.image_text.modality:IMAGE_TEXT")
+MODALITIES.register("video_text", "backend.core.engines.ml.modalities.video_text.modality:VIDEO_TEXT")
+MODALITIES.register("audio_text", "backend.core.engines.ml.modalities.audio_text.modality:AUDIO_TEXT")
+MODALITIES.register("image_annotation", "backend.core.engines.ml.modalities.image_annotation.modality:IMAGE_ANNOTATION")
 MODALITIES.register("audio", "backend.core.engines.ml.modalities.audio.modality:AUDIO")
 MODALITIES.register("video", "backend.core.engines.ml.modalities.video.modality:VIDEO")
 MODALITIES.register("graph", "backend.core.engines.ml.modalities.graph.modality:GRAPH")
