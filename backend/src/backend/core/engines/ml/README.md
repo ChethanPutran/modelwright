@@ -77,6 +77,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_deploy_network.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
+- `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`

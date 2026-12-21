@@ -48,5 +48,6 @@ None.
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`
+- `backend/tests/pipeline_engine/test_evaluation_settings.py`
 
 <!-- module-facts:end -->

@@ -21,6 +21,18 @@ class EvaluationConfig(BaseModel):
         "The result records criteria_passed, which a later step's run_if can read",
     )
     fail_on_criteria: bool = Field(default=True, description="Fail the step when a criterion is not met")
+    prompts: str = Field(
+        default="",
+        description="Language models: prompts to generate sample text from, one per line "
+        "(empty = the first words of the first and last evaluation texts)",
+    )
+    max_batches: int = Field(
+        default=50, ge=1, le=100_000, description="Language models: the most evaluation batches scored for perplexity"
+    )
+
+    def prompt_list(self) -> list[str] | None:
+        """The prompts, one per non-empty line; None when there are none."""
+        return [line.strip() for line in self.prompts.splitlines() if line.strip()] or None
 
     @field_validator("criteria")
     @classmethod

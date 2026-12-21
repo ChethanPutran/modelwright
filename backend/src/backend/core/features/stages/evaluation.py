@@ -38,8 +38,8 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result = await self._run_with_progress(
                     job, lambda report: evaluate_language_model(
                         c.model_path, c.dataset_path, max_length=int(p.get("max_length", 128)),
-                        batch_size=int(p.get("batch_size", 8)), max_batches=int(p.get("max_batches", 50)),
-                        prompts=p.get("prompts") or None, report=lambda pr, m: report(pr, m)))
+                        batch_size=int(p.get("batch_size", 8)), max_batches=c.max_batches,
+                        prompts=c.prompt_list(), report=lambda pr, m: report(pr, m)))
             report_path = project_output_path(
                 settings.DATA_STORAGE_PATH, "evaluations", job_project(job), f"{job.job_id}.json"
             ).resolve()
