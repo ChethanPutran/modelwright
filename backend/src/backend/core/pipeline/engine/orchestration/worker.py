@@ -68,6 +68,8 @@ class SharedMemoryWorker:
         self.pools = list(pools) if pools else []
         self.gpus = list(gpus) if gpus is not None else None
         self.unit_id = unit_id
+        if unit_id:  # a unit's worker takes only the steps the Placer sent to its unit (D23 §8.2)
+            self.store.use_unit_stream(unit_id)
         self.heartbeat_interval_seconds = heartbeat_interval_seconds
         self.lease_timeout_seconds = lease_timeout_seconds
         self._running = False

@@ -58,7 +58,7 @@ def training_fields() -> list[dict[str, Any]]:
 
 
 # Keys of a stage that name the recipe or gate the step: structure of the pipeline, never a recipe's setting.
-NON_SETTINGS = {"recipe", "recipe_revision", "run_if"}
+NON_SETTINGS = {"recipe", "recipe_revision", "run_if", "compute_pool", "compute_gpus", "compute_node"}
 TRAINING_STAGE = "training"
 
 
