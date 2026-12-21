@@ -22,6 +22,7 @@ must share the data and model storage directories (same mount paths).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import inspect
 import json
 import logging
@@ -71,6 +72,20 @@ class RemoteNodeError(RuntimeError):
 # ---------------------------------------------------------------------------
 # Serialization
 # ---------------------------------------------------------------------------
+
+
+def _project_and_priority(execution_id: Any, default_priority: int) -> tuple[str | None, int]:
+    """The project and priority of the run a step belongs to (the quota gate registers every run), for unit
+    reservations and fair share (D23 §8.6)."""
+    from backend.core.pipeline.engine.quotas import get_quota_gate
+
+    try:
+        key = execution_id if isinstance(execution_id, UUID) else UUID(str(execution_id))
+    except ValueError:
+        return None, default_priority
+    gate = get_quota_gate()
+    priority = gate.priority_of(key)
+    return gate.project_of(key), default_priority if priority is None else priority
 
 
 def _json_default(value: Any) -> Any:
@@ -251,6 +266,8 @@ class SharedMemoryNodeDispatcher:
             requirements = step_requirements(node_type, meta.get(COMPUTE_KEY), meta.get(NODE_RESOURCES_KEY))
         except ValueError as exc:
             raise RemoteNodeError(f"{node_type} node has invalid compute settings: {exc}") from exc
+        project_id, priority = _project_and_priority(execution_id, requirements.priority)
+        requirements = dataclasses.replace(requirements, project_id=project_id, priority=priority)
         self._jobs[str(job.job_id)] = job
         try:
             for _ in range(MAX_REASSIGNMENTS + 1):
@@ -317,15 +334,18 @@ class SharedMemoryNodeDispatcher:
         if self.store is None:
             raise RuntimeError("The shared-memory dispatcher is not started")
         placer = get_placer()
+        task_id = str(task.task_id)
+        placer.enter(task_id, requirements)
         waiting = False
         try:
             while True:
                 live, legacy = units_from_heartbeats(await self.store.list_worker_heartbeats())
                 planned = units_from_plans(await self._stored_plans())
                 async with placer.lock:
-                    decision = placer.choose(requirements, live, planned, legacy)
+                    decision = placer.choose(requirements, live, planned, legacy, task_id=task_id)
                     if decision.unit_id is not None:
-                        placer.claim(decision.unit_id, str(task.task_id))
+                        gpus = next((u.gpus for u in [*live, *planned] if u.unit_id == decision.unit_id), 0)
+                        placer.claim(decision.unit_id, task_id, gpus)
                 if not decision.wait:
                     meta.pop(PLACEMENT_WAIT_KEY, None)
                     if decision.unit_id is not None:
@@ -338,6 +358,7 @@ class SharedMemoryNodeDispatcher:
                 meta[PLACEMENT_WAIT_KEY] = {"pool": requirements.pool, "reason": decision.reason}
                 await asyncio.sleep(PLACEMENT_RETRY_SECONDS)
         finally:
+            placer.leave(task_id)
             if waiting:
                 placer.waiting[requirements.pool] -= 1
 

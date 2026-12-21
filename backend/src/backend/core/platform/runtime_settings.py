@@ -51,6 +51,18 @@ class RuntimeSettingsUpdate(BaseModel):
     COMPUTE_IDLE_GPU_TAKES_CPU: bool | None = Field(
         None, description="An idle GPU unit may take CPU steps while no GPU step waits (D23 §8.2); applies at once"
     )
+    COMPUTE_FAIR_SHARE_HOURS: float | None = Field(
+        None, ge=0, le=24 * 31, description="Window of recent use that orders waiting steps by project (D23 §8.6)"
+    )
+    COMPUTE_QUOTA_MAX_CONCURRENT_STEPS: int | None = Field(
+        None, ge=0, le=10_000, description="Default steps a project runs at once; 0 = no limit (D23 §12.2)"
+    )
+    COMPUTE_QUOTA_GPU_HOURS_MONTH: float | None = Field(
+        None, ge=0, description="Default GPU-hours per project and month; 0 = no limit"
+    )
+    COMPUTE_QUOTA_MEMORY_GB: float | None = Field(
+        None, ge=0, description="Default memory a project reserves at once (GB); 0 = no limit"
+    )
 
     @model_validator(mode="after")
     def _names_a_setting(self) -> RuntimeSettingsUpdate:

@@ -374,6 +374,10 @@ class QuotaGate:
         found = self._executions.get(execution_id)
         return found.priority if found else None
 
+    def project_of(self, execution_id: UUID) -> str | None:
+        found = self._executions.get(execution_id)
+        return found.project_id if found else None
+
 
 _gate: QuotaGate | None = None
 

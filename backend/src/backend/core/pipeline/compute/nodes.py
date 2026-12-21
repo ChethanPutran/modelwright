@@ -115,12 +115,21 @@ class ComputeUnit(BaseModel):
     pools: list[str] = Field(default_factory=list)
     runtime: Runtime | None = Field(default=None, description="None = the node's runtime")
     rate: float | None = Field(default=None, ge=0, description="Price per hour (§11)")
+    project_ids: list[str] = Field(
+        default_factory=list, description="Projects whose steps only it runs (§8.6); empty = any project"
+    )
     desired: Literal["running", "stopped"] = "running"
 
     @field_validator("pools", mode="before")
     @classmethod
     def _known_pools(cls, value: str | list[str] | None) -> list[str]:
         return parse_pools(value)
+
+    @field_validator("project_ids")
+    @classmethod
+    def _project_ids(cls, value: list[str]) -> list[str]:
+        found = [project.strip() for project in value if project.strip()]
+        return list(dict.fromkeys(found))
 
     @field_validator("gpus")
     @classmethod
