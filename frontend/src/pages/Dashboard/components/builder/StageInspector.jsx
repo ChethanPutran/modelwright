@@ -113,6 +113,14 @@ function Control({ field, value, onChange, id, locked, columns = [], choices = [
       </Box>
     );
   }
+  if (field.type === 'textarea') {
+    return (
+      <Box component="textarea" id={id} disabled={locked} rows={field.rows || 3} value={settingText(value)}
+        placeholder={field.placeholder || undefined}
+        sx={{ ...CONTROL_SX, height: 'auto', p: '4px 6px', resize: 'vertical', fontFamily: 'inherit', boxSizing: 'border-box', width: '100%' }}
+        onChange={(e) => onChange(e.target.value)} />
+    );
+  }
   const numeric = field.type === 'number' || field.type === 'slider';
   return (
     <Box component="input" id={id} disabled={locked} value={settingText(value)} sx={{ ...CONTROL_SX, p: '0 6px', boxSizing: 'content-box' }}

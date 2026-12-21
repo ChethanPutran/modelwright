@@ -64,6 +64,7 @@ No other backend package.
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
