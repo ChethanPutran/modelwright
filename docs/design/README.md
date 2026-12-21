@@ -28,6 +28,7 @@ This folder holds the analysis and design for evolving this repository, today an
 | D20 | [Technical challenges, risks and open research questions](d20-risks-and-research.md) | 20 |
 | D21 | [Screen API contracts](d21-screen-api-contracts.md) | API per proposed screen; planned endpoints answer 501 |
 | D22 | [Versioning, recipes over pipelines, and how the screens connect](d22-versioning-and-connections.md) | Built (ISS-0359): recipes with per-stage and per-step entries, per-step fingerprints, artifact contracts and compatibility, screen links |
+| D23 | [Compute nodes, workers and how steps and projects use them](d23-compute-nodes-and-workers.md) | Draft: nodes and compute units, node agent, runtimes (process, Docker, Kubernetes, auto), step routing, engines, project parallelism and isolation |
 | — | [Issues](ISSUES.md) | Bugs, mismatches, gaps and debt (`ISS-NNNN`) |
 | — | [TODO](../../TODO.md) | Planned work that is not a defect |
 

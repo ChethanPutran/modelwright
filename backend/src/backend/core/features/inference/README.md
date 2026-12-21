@@ -21,7 +21,7 @@ Batch inference: run a stored model over a dataset and write its predictions.
 
 ### Depends on
 
-`engines.ml.inference`, `features.registry`, `pipeline.engine`, `platform.config`
+`engines.ml.inference`, `features.registry`, `pipeline.engine`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 

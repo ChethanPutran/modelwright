@@ -55,7 +55,7 @@ Handlers should be idempotent where practical because retry behavior can re-run 
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.workspace`, `pipeline.compute`, `pipeline.engine`, `pipeline.step_resources`
+`api.routes`, `controllers`, `features.workspace`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine`, `pipeline.step_resources`
 
 ### Settings read
 

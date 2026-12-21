@@ -260,6 +260,38 @@ def test_literal_paths_outside_the_allowed_roots_are_refused(tmp_path, monkeypat
     assert resolve_job_inputs(prep, _chain(("prep", NodeType.DATA_PROCESSING, prep)), "prep") == {}
 
 
+def test_platform_files_in_the_runtime_folder_are_refused(tmp_path, monkeypatch):
+    """ISS-0416: the secrets key, settings, logs, run database (with its sibling files), plugins and bundles lie under
+    RUNTIME_PATH but are no step's input, nor is a folder that contains them; data and models still are."""
+    from backend.core.platform.config import settings
+
+    runtime = tmp_path / "var"
+    monkeypatch.setattr(settings, "RUNTIME_PATH", runtime)
+    monkeypatch.setattr(settings, "USER_CONFIG_PATH", runtime / "config")
+    monkeypatch.setattr(settings, "LOG_PATH", runtime / "logs")
+    monkeypatch.setattr(settings, "RUN_STORE_URL", "")
+    monkeypatch.setattr(settings, "INPUT_PATH_ROOTS", [tmp_path])
+
+    def resolve(value: str) -> None:
+        prep = PreprocessingJob()
+        prep.config.input_path = value
+        resolve_job_inputs(prep, _chain(("prep", NodeType.DATA_PROCESSING, prep)), "prep")
+
+    for private in ("keys/secrets.key", "config/settings.json", "config/backups/b.json", "logs/app.log", "runs.db",
+                    "runs.db-wal", "runs.db.pre-merge-20261221", "plugins/p/plugin.py", "bundles/p.mwbundle", "", ".."):
+        with pytest.raises(ArtifactResolutionError, match="platform files"):
+            resolve(str(runtime / private))
+    for allowed in ("data/uploads/ds_1/rows.csv", "models/run-1", "data/runs.jsonl"):
+        resolve(str(runtime / allowed))
+
+    # A path-only input (a training checkpoint) is checked the same way.
+    train = TrainingJob()
+    train.dataset_config.dataset_path = str(runtime / "data" / "x.jsonl")
+    train.config.resume_from = str(runtime / "keys")
+    with pytest.raises(ArtifactResolutionError, match="platform files"):
+        resolve_job_inputs(train, _chain(("train", NodeType.MODEL_TRAINING, train)), "train")
+
+
 def test_resume_from_outside_the_allowed_roots_is_refused():
     from backend.core.platform.config import settings
 
@@ -356,3 +388,52 @@ def test_output_paths_outside_the_runtime_folder_are_refused(tmp_path, monkeypat
     monkeypatch.setattr(settings, "INPUT_PATH_CHECK", False)
     job.config.output_model_path = str(tmp_path / "elsewhere")
     resolve_job_inputs(job, _chain(("t", NodeType.MODEL_TRAINING, job)), "t")
+
+
+def test_a_step_cannot_read_another_projects_outputs_or_datasets(tmp_path, monkeypatch):
+    """ISS-0416: whichever route made the step (a pipeline or a single job), a literal input in another project's
+    output folder or uploaded dataset is refused when the step starts; its own project's, older flat outputs and
+    anything outside the layout are not refused by this check."""
+    from backend.core.platform.config import settings
+    from backend.core.tenancy.projects import path_project, project_output_path
+
+    runtime = tmp_path / "var"
+    monkeypatch.setattr(settings, "RUNTIME_PATH", runtime)
+    monkeypatch.setattr(settings, "DATA_STORAGE_PATH", runtime / "data")
+    monkeypatch.setattr(settings, "MODEL_STORAGE_PATH", runtime / "models")
+    mine, theirs = "p_0000000000aa", "p_0000000000bb"
+    uploads = runtime / "data" / "uploads"
+    for dataset_id, project in (("0000000000d1", mine), ("0000000000d2", theirs)):
+        (uploads / dataset_id).mkdir(parents=True)
+        (uploads / dataset_id / "meta.json").write_text(json.dumps({"id": dataset_id, "project_id": project}))
+
+    theirs_model = project_output_path(settings.MODEL_STORAGE_PATH, "training", theirs, "j9")
+    assert path_project(theirs_model.resolve()) == theirs
+    assert path_project((runtime / "models" / "training" / "j9").resolve()) is None  # older flat layout
+
+    def run(value: str) -> None:
+        prep = PreprocessingJob()
+        prep.metadata["project_id"] = mine
+        prep.config.input_path = value
+        resolve_job_inputs(prep, _chain(("prep", NodeType.DATA_PROCESSING, prep)), "prep")
+
+    for other in (theirs_model, uploads / "0000000000d2" / "rows.csv", runtime / "data" / "processed" / theirs / "j8"):
+        with pytest.raises(ArtifactResolutionError, match="another project"):
+            run(str(other))
+    for fine in (
+        project_output_path(settings.DATA_STORAGE_PATH, "processed", mine, "j7"),
+        uploads / "0000000000d1" / "rows.csv",
+        runtime / "models" / "training" / "j9",
+    ):
+        run(str(fine))
+
+    # A training checkpoint is checked too, and temporary files (every project's previews) are platform files.
+    train = TrainingJob()
+    train.metadata["project_id"] = mine
+    train.dataset_config.dataset_path = str(uploads / "0000000000d1" / "rows.csv")
+    train.config.resume_from = str(theirs_model)
+    with pytest.raises(ArtifactResolutionError, match="another project"):
+        resolve_job_inputs(train, _chain(("train", NodeType.MODEL_TRAINING, train)), "train")
+    monkeypatch.setattr(settings, "TEMP_PATH", runtime / "temp")
+    with pytest.raises(ArtifactResolutionError, match="platform files"):
+        run(str(runtime / "temp" / "previews" / "x.csv"))

@@ -10,6 +10,7 @@ from backend.core.engines.ml.optimization.optimize import optimize_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ class OptimizationHandler(BaseHandler[OptimizationJob]):
             if not c.input_model_path:
                 raise ValueError("No model to optimize: connect a training/fine-tuning step or set the model")
             out_dir = (Path(c.output_model_path) if c.output_model_path
-                       else Path(settings.MODEL_STORAGE_PATH) / "optimized" / str(job.job_id)).resolve()
+                       else project_output_path(settings.MODEL_STORAGE_PATH, "optimized", job_project(job), str(job.job_id))).resolve()
             graph = is_graph_model(c.input_model_path)
             optimize = optimize_graph_model if graph else optimize_model
             result: dict[str, Any] = await self._run_with_progress(

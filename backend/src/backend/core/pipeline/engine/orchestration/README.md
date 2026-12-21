@@ -45,10 +45,14 @@ python -m app.core.engine/orchestration.runner submit-demo
 
 ## Running in the background
 
-`-d` / `--detach` (coordinator, worker, pipeline-worker) starts the same command again in its own session, appends its
+`-d` / `--detach` (coordinator, worker, pipeline-worker, node-agent) starts the same command again in its own session, appends its
 output to `<mode>[-<worker-id>].log` under `LOG_PATH`, writes the pid next to it, and returns once the process has
 survived a short start-up check (otherwise it prints the end of the log and exits with 1). A second `-d` start is
 refused while the recorded process runs.
+
+`pipeline-worker` also takes `--gpus` (sets `CUDA_VISIBLE_DEVICES` before CUDA starts; `none` = CPU only), `--pools`,
+`--machine-id`, `--unit-id` and `--gpu-memory-fraction`; its default id is `<host>-<short uuid>`, and SIGTERM drains it
+(the current step finishes, then it exits). `node-agent` runs the node agent of D23 (`core/pipeline/compute/agent/`).
 
 ## Extending It
 
@@ -80,7 +84,7 @@ refused while the recorded process runs.
 
 ### Depends on
 
-`common`, `pipeline.compute`, `pipeline.engine.handlers`, `platform.config`, `platform.storage`, `tenancy.secrets`
+`common`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine.handlers`, `platform.config`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 
@@ -97,6 +101,7 @@ refused while the recorded process runs.
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
+- `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_runner.py`
 

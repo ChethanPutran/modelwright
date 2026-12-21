@@ -8,6 +8,7 @@ from backend.common.job_models import PreprocessingJob
 from backend.core.engines.ml.modalities.text.preprocess import PreprocessOptions, preprocess
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ class PreprocessingHandler(BaseHandler[PreprocessingJob]):
         try:
             if not c.input_path:
                 raise ValueError("No input data: connect a data collection step or set input_path")
-            out_dir = Path(c.output_path) if c.output_path else Path(settings.DATA_STORAGE_PATH) / "processed" / str(job.job_id)
+            out_dir = Path(c.output_path) if c.output_path else project_output_path(settings.DATA_STORAGE_PATH, "processed", job_project(job), str(job.job_id))
             opts = PreprocessOptions(
                 clean_method=c.clean_method, lowercase=c.lowercase, remove_urls=c.remove_urls,
                 remove_stopwords=c.remove_stopwords, normalize_text=c.normalize_text,

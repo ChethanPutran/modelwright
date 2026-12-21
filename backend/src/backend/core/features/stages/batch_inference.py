@@ -9,6 +9,7 @@ from backend.core.engines.ml.inference.batch import run_batch_inference
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
+from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ class BatchInferenceHandler(BaseHandler[BatchInferenceJob]):
             out_dir = (
                 Path(c.output_path)
                 if c.output_path
-                else Path(settings.DATA_STORAGE_PATH) / "predictions" / str(job.job_id)
+                else project_output_path(settings.DATA_STORAGE_PATH, "predictions", job_project(job), str(job.job_id))
             ).resolve()
             options = c.model_dump(
                 include={

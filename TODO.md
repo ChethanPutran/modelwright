@@ -243,3 +243,37 @@ Rules:
 - [x] Step A complete: no package cycles in `core/`, 10 import contracts, no ignored imports.
 - [x] Step B: `core/` grouped into layer folders (`platform`, `tenancy`, `engines`, `pipeline`, `features`); contracts 1 to 5 name whole layers; `step_resources` moved to `pipeline`.
 - [x] A README for every core package and layer folder (hand-written purpose + generated facts, `scripts/module_readmes.py`, checked in CI) and `.github/CODEOWNERS` by team.
+
+## Compute nodes and workers (D23)
+
+- [x] Phase 0: close the project data isolation holes (ISS-0416): platform files refused, every path input screened, project output folders, a step-time project check for every route (#224, f607bd7).
+- [ ] Project check for the other readers of literal paths (data pipeline sources, evaluation reports, labeling suggestions, Model Studio checkpoints) and project folders for deployment build contexts (ISS-0416).
+- [x] Phase 1: worker flags (`--gpus`, `--machine-id`, `--pools`), node agent with the process launcher, node and compute unit models (ISS-0417; branch `feat/compute-nodes-agent`, not yet merged).
+- [ ] Phase 2: plan API and Workers editor, Add compute dialog, step requirements and pool routing, auto resolver, reachability check, editable `ORCHESTRATION_BACKEND`.
+- [ ] Phase 3: fair share between projects, default quotas, reservations, two-project concurrency test.
+- [ ] Phase 4 to 7: Docker runtime and engine environments; gang scheduling, multi-node and DeepSpeed; PySpark; Kubernetes and cloud provider targets.
+- [ ] Worker package: publish the wheel and define a worker-only extra (ISS-0415).
+
+
+## Vision-language models from scraped images (gap check 2026-12-21)
+
+Scraping text and training a small LLM works today (text scrapers, tokenizer, scratch `language_modeling`, DDP or
+FSDP). Scraping images and training a VLM does not: every scraper collects text, no image-text modality or dataset
+format exists, and the only training backend is `hf-transformers` for text. Large runs depend on D23 (GPU units,
+multi-node, PySpark).
+
+- [ ] Design document for image-text data and VLM training (scope, licensing and filtering policy, model family,
+  GPU needs), before any code.
+- [ ] Image-caption datasets from the Hugging Face Hub: import image columns with their captions into the project's
+  datasets (the practical first source).
+- [ ] Image scraper (`SourceScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`):
+  image URLs with alt text or nearby text as captions, robots.txt and licence handling, size and type limits,
+  deduplication, unsafe-content filtering, `checkpoint()` in loops, a test with a fake HTTP client.
+- [ ] Image-text modality and dataset format (image plus caption) registered in `core/engines/ml/modalities/`,
+  with featurize and dataset preview.
+- [ ] VLM task in `core/engines/ml/tasks/` (captioning or image-text generation, metrics such as caption loss and
+  CIDEr) and a training backend in `core/engines/ml/backends.py`: fine-tune a pretrained VLM (vision encoder,
+  projector, small language model, LoRA on the language side) rather than train from scratch. Listed as
+  "coming soon" until built.
+- [ ] Serving: a model server route for image-plus-prompt generation, and evaluation of a trained VLM.
+- [ ] Small LLM at larger scale: multi-node training, DeepSpeed and PySpark corpus cleaning (D23 phases 5 and 6).

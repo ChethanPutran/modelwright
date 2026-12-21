@@ -308,3 +308,47 @@ def test_job_lists_follow_the_request_project() -> None:
     finally:
         request_project.reset(token)
     assert orchestrator.list_jobs(limit=10, project_id="default")["total"] == 2
+
+
+def test_inputs_at_any_depth_and_platform_files_are_screened(admin_token: str, tmp_path: Path) -> None:
+    """ISS-0416: a checkpoint (``resume_from``), a nested setting or a list entry naming another project's output is
+    refused like a ``*_path`` setting, and so is a platform file under the runtime folder."""
+    FakeOrchestrator.outputs = {str(tmp_path / "models" / "run-b"): "p_other"}
+    other = str(tmp_path / "models" / "run-b" / "checkpoint-10")
+
+    with TestClient(_app()) as client:
+
+        def run(config: dict[str, Any]) -> Any:
+            nodes = [{"id": "t", "type": "training", "config": config}]
+            return client.post(
+                "/api/v1/pipelines/execute", json={"config": {"pipeline_json": {"nodes": nodes}}}, headers=_h(admin_token)
+            )
+
+        for config in ({"resume_from": other}, {"dataset_config": {"dataset_path": other}}, {"extra": [other]}):
+            crossing = run(config)
+            assert crossing.status_code == 400 and "another project's run" in crossing.text, config
+        for private in (
+            settings.RUNTIME_PATH / "keys" / "secrets.key",
+            settings.USER_CONFIG_PATH / "settings.json",
+            tmp_path / "runs.db",  # this test's run store
+            settings.RUNTIME_PATH,  # holds all of them
+        ):
+            refused = run({"resume_from": str(private)})
+            assert refused.status_code == 400 and "platform file" in refused.text, private
+
+        # A project output folder names its project, so no recorded run is needed (ISS-0416, phase 0b).
+        folder = settings.MODEL_STORAGE_PATH / "training" / "p_0000000000bb" / "j9"
+        crossing = run({"resume_from": str(folder)})
+        assert crossing.status_code == 400 and "another project's output folder" in crossing.text
+
+
+def test_literal_paths_skip_references_and_hub_names() -> None:
+    config = {
+        "model_path": "openai-community/gpt2",
+        "resume_from": "@stage:train:model",
+        "name": "my run",
+        "dataset_config": {"dataset_path": "/data/a.jsonl", "split": "train"},
+        "files": ["./b.csv", "c.csv"],
+    }
+    found = pipeline_routes._literal_paths({"nodes": [{"id": "t", "config": config}]})
+    assert found == ["openai-community/gpt2", "/data/a.jsonl", "./b.csv"]
