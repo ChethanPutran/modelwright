@@ -17,7 +17,8 @@ import AssistantChat from './builder/AssistantChat';
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../ModelStudio/assistantMessages.js';
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
-import { draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
+import { NODE_H, NODE_W, draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
+import { centredPosition } from '../../../utils/alignGuides';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { planConnection } from './builder/connect';
@@ -370,7 +371,11 @@ export const BuilderTab = ({
     setDefinitionDirty(true);
   }, [saved, setPipeline]);
 
-  const handleAdd = useCallback((node) => {
+  // A new step goes to the middle of what the canvas shows (stepped aside from a card already there).
+  const centerRef = useRef(null);
+  const handleAdd = useCallback((incoming) => {
+    const centre = centerRef.current?.();
+    const node = centre && !incoming.position ? { ...incoming, position: centredPosition(centre, nodes, { w: NODE_W, h: NODE_H }) } : incoming;
     if (!saved) {
       setPipeline((prev) => [...prev, node]);
       return;
@@ -386,14 +391,14 @@ export const BuilderTab = ({
         ...d,
         document: {
           ...d.document,
-          nodes: [...d.document.nodes, { id: node.id, type: node.type, name: node.name, summary: null, settings: node.config || {}, position: null }],
+          nodes: [...d.document.nodes, { id: node.id, type: node.type, name: node.name, summary: null, settings: node.config || {}, position: node.position || null }],
           edges: [...d.document.edges, ...added],
         },
       };
     });
     setDefinitionDirty(true);
     setSelectedId(node.id);
-  }, [saved, setPipeline]);
+  }, [saved, setPipeline, nodes]);
 
   const pickStage = useCallback((type) => setAdding({ type, config: null }), []);
 
@@ -841,7 +846,7 @@ export const BuilderTab = ({
           </Box>
         ) : (
           <>
-            <PipelineVisualizer nodes={nodes} edges={[...edges, ...impliedEdges]} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeMove={moveStep} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
+            <PipelineVisualizer nodes={nodes} edges={[...edges, ...impliedEdges]} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeMove={moveStep} centerRef={centerRef} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
               onPaneClick={() => { setSelectedId(null); setDismissedRunId(runningId); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>

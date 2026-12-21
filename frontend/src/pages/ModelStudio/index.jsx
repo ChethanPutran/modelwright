@@ -3,7 +3,9 @@
 // The MGIR document is the source of truth; React Flow is a controlled view of it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from '@xyflow/react';
+import AlignGuideLines from '../../components/ui/AlignGuideLines';
+import { centredPosition, snapChanges } from '../../utils/alignGuides';
 import '@xyflow/react/dist/style.css';
 import { Alert, Box, Button, CircularProgress, Divider, Menu, MenuItem, Snackbar, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -162,6 +164,7 @@ function Studio({ graphId }) {
   const selection = selected.length === 1 ? selected[0] : null;
   const setSelection = useCallback((id) => setSelected(id ? [id] : []), []);
   const [measured, setMeasured] = useState({});
+  const [guides, setGuides] = useState([]); // alignment lines of a card being dragged
   const [reportState, setReportState] = useState({ key: null, report: null });
   const [dryRunState, setDryRunState] = useState({ key: null, result: null, running: false });
   // Graph | Split | Code (the code view next to or instead of the canvas); the right panel's tab; a full-window view.
@@ -514,7 +517,9 @@ function Studio({ graphId }) {
 
   // ---- canvas events -----------------------------------------------------------------------------------------------
   const onNodesChange = useCallback(
-    (changes) => {
+    (raw) => {
+      // A dragged card snaps onto the edges and centres of the others (guide lines shown while it does).
+      const changes = snapChanges(raw, nodes, flow.getZoom(), setGuides);
       const dims = {};
       changes.forEach((c) => {
         if (c.type === 'dimensions' && c.dimensions) dims[c.id] = c.dimensions;
@@ -528,7 +533,7 @@ function Studio({ graphId }) {
       });
       if (Object.keys(dims).length) setMeasured((m) => ({ ...m, ...dims }));
     },
-    [replace, shifts],
+    [replace, shifts, nodes, flow],
   );
 
   const onEdgesChange = useCallback(() => {}, []);
@@ -599,8 +604,10 @@ function Studio({ graphId }) {
   const centerPosition = useCallback(() => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
-    return flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 3 });
-  }, [flow]);
+    // The middle of what the canvas shows, stepped aside from a card already there.
+    const middle = flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    return centredPosition(middle, nodes, { w: 190, h: 80 });
+  }, [flow, nodes]);
 
   const onDrop = useCallback(
     (e) => {
@@ -905,6 +912,7 @@ function Studio({ graphId }) {
         )}
         {showPresence && <LiveCursors room={live.data} />}
         <Background variant={BackgroundVariant.Dots} gap={18} size={2} color={theme.palette.graph.dot} bgColor={theme.palette.background.canvas} />
+        <GuidesLayer guides={guides} />
       </ReactFlow>
       {showPresence && (
         <LiveNotices
@@ -1157,6 +1165,11 @@ function formatSchemaError(err) {
     return `${where}: ${first.msg}`;
   }
   return errorText(err);
+}
+
+// The alignment lines of a drag, over the canvas (a child of ReactFlow, so it can read the viewport).
+function GuidesLayer({ guides: lines }) {
+  return <AlignGuideLines guides={lines} viewport={useViewport()} />;
 }
 
 export default function ModelStudio({ graphId }) {
