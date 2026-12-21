@@ -2,7 +2,7 @@
 
 Purpose: define how an admin attaches compute (this machine, other servers, cloud machines, a Kubernetes cluster), how each machine runs one or many isolated workers on separate or shared GPUs, how every step of a pipeline (data, training, deployment, and the engines inside them) is matched to a worker, how projects run in parallel without reading each other's data, and what is built in which order.
 
-Status: draft for review (2026-12-21); §0 is the architecture overview and §15 the build plan. Two small pieces exist, uncommitted: the worker package setting with an install command in the registration dialog (ISS-0415) and the "Provision over SSH" panel on the Compute page. Everything else is a design. It extends [D14](d14-distributed-orchestration.md) (orchestration), [D15](d15-scheduling-and-recovery.md) (scheduling, recovery, cost), [D17](d17-security-and-isolation.md) (isolation) and [D21](d21-screen-api-contracts.md) ("Compute"), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
+Status: in progress (2026-12-21); §0 is the architecture overview and §15 the build plan. Built: the worker package and SSH provisioning panel (#222, ISS-0415), phase 0 (project data isolation, #224) and phase 1 (worker flags, nodes and units, the node agent with the process launcher; branch `feat/compute-nodes-agent`). Phases 2 to 7 are a design. It extends [D14](d14-distributed-orchestration.md) (orchestration), [D15](d15-scheduling-and-recovery.md) (scheduling, recovery, cost), [D17](d17-security-and-isolation.md) (isolation) and [D21](d21-screen-api-contracts.md) ("Compute"), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
 
 ---
 
@@ -235,15 +235,15 @@ Validation (API and UI): overlapping GPUs without `allow_gpu_sharing` are refuse
 
 ### 5.1 The node agent
 
-A small supervisor runs on every node (`python -m backend.core.pipeline.compute.agent`). It owns the node's units:
+A small supervisor runs on every node (`python -m backend.core.pipeline.engine.orchestration.runner node-agent`, code in `core/pipeline/compute/agent/`). It owns the node's units:
 
 1. Reads the node's plan and reconciles: starts missing units, stops removed ones, restarts dead ones.
 2. Starts each worker through a **launcher** for the node's runtime (§7).
 3. Sets each worker's environment before any import of torch: `CUDA_VISIBLE_DEVICES`, the worker id (`<node>/<unit>`), the machine id, the memory fraction, and the pools it accepts.
-4. Restarts a dead worker with exponential backoff; after N crashes in a window it marks the unit `crash_loop` and stops restarting it (W5).
-5. Reports unit status in its heartbeat.
+4. Restarts a dead worker with exponential backoff (2 s, doubling, at most 60 s); after 5 crashes in 10 minutes it marks the unit `crash_loop` and stops restarting it until the unit's settings change (W5).
+5. Reports unit status in its heartbeat (`compute:agent:{node_id}`, expires after 60 s) and acknowledges the plan version it applied (`compute:plan-applied:{node_id}`).
 
-The agent runs in its own session so a restart of the API or of the agent's parent does not kill running workers. The admin may also run it under systemd.
+Each worker runs in its own session, so a restart of the API, of the agent or of the agent's parent does not kill running workers. The agent records each worker (`var/agent/<unit>.json`: pid and unit) and a restarted agent adopts the workers still running, checking the process's command line so a reused pid is not taken for a worker. The admin may also run the agent under systemd. Until a plan is published (phase 2), the agent runs one worker with every GPU (as `pipeline-worker` alone does) or, with `--layout auto`, the auto layout; a plan that disappears after one was read (the node was removed) drains every unit.
 
 Worker changes in `runner.py`: `--gpus`, `--machine-id`, `--pools`, and a default worker id that is unique on the host. These can be used without the agent for a single worker.
 
@@ -294,10 +294,13 @@ Step 1 where (this machine, another server, SSH, cloud provider, Kubernetes); st
 class Launcher(Protocol):
     id: ClassVar[str]
     def availability(self) -> Availability          # for "not set up" with a reason
-    def start(self, unit: ComputeUnit, env: dict[str, str]) -> Handle
-    def stop(self, handle: Handle, graceful: bool) -> None
-    def status(self, handle: Handle) -> UnitStatus
+    def start(self, unit: ComputeUnit, command: list[str], env: dict[str, str]) -> Handle
+    def stop(self, handle: Handle, graceful: bool) -> None   # graceful: drain (SIGTERM to the worker); else kill its group
+    def status(self, handle: Handle) -> int | None           # None while running, else the exit code
+    def adopt_all(self, node_id: str) -> list[tuple[Handle, ComputeUnit]]   # workers a previous agent left running
+    def forget(self, handle: Handle) -> None
 ```
+The agent builds the worker's command and environment (`agent.worker_command`, `worker_env`); a launcher only runs them. `launchers.launcher_for(runtime)` gives the launcher of a runtime; `auto` is `process` until phase 4.
 Registered like the deployment and cloud targets; unbuilt ones show as "coming soon".
 
 ### 7.2 Runtimes
@@ -505,7 +508,7 @@ Acceptance: two-project tests in `tests/security/test_projects.py` for `resume_f
 |---|---|---|---|
 | 1a | Worker flags `--gpus`, `--machine-id`, `--pools`; `CUDA_VISIBLE_DEVICES` set before torch is imported; default worker id `<host>-<short uuid>`; pools and unit id in the heartbeat | `engine/orchestration/runner.py`, `worker.py`, `pipeline_bridge.py` | S |
 | 1b | `Node` and `ComputeUnit` models with validation (§4.3); `NodeStore` with tables and migration `0033_compute_nodes`; auto layout; `PlanPublisher` writing `compute:plan:{node}` with a version | new `core/pipeline/compute/nodes.py`, `node_store.py`, `plan.py`; `core/platform/database/migrations/versions/0033_compute_nodes.py` | M |
-| 1c | Node agent: reads the plan, reconciles, `Launcher` protocol and the `process` launcher (own process group), restart with backoff and crash-loop limit, drain, agent heartbeat with unit states and GPUs; `runner.py node-agent` mode; the registration command starts the agent | new `core/pipeline/compute/agent/` (`agent.py`, `launchers/base.py`, `launchers/process.py`); `registration.py` | M |
+| 1c | Node agent: reads the plan, reconciles, `Launcher` protocol and the `process` launcher (own process group), restart with backoff and crash-loop limit, drain, agent heartbeat with unit states and GPUs; `runner.py node-agent` mode. The registration command keeps starting `pipeline-worker` until 2e: the SSH stop kills the process it started, which would leave an agent's workers running | new `core/pipeline/compute/agent/` (`agent.py`, `launchers/base.py`, `launchers/process.py`) | M |
 
 Acceptance: with a fake process runner the agent starts two units pinned to different GPUs, restarts a killed one, stops restarting after the crash-loop limit, drains a removed one; two units on one host appear as one machine with two workers.
 
@@ -517,7 +520,7 @@ Acceptance: with a fake process runner the agent starts two units pinned to diff
 | 2b | Placer: capacity from heartbeats, candidate filter, best fit, waiting reasons, refusal of impossible steps; per-unit streams with lease recovery; dispatcher sends to the chosen unit; fallback to the shared stream for workers without an agent; re-placement on lease expiry | new `core/pipeline/engine/placement.py`; `orchestration/shared_memory.py`, `pipeline_bridge.py`, `executor.py` | L |
 | 2c | API: nodes, units (plan), unit actions, runtimes, reachability; contracts in `api/planned/compute_nodes.py` first; admin role through `auth.action_for`; audit | `api/routes/compute.py`, `api/schemas/compute.py`, `api/planned/` | M |
 | 2d | UI: Add compute dialog, nodes list, node view with the Workers editor (validation, live apply), unit status and Restart, Drain, Stop; queue pool and reason columns | `frontend/src/pages/Compute/` (new `AddComputeDialog.jsx`, `NodeView.jsx`, `WorkersEditor.jsx`; `api.js`) | L |
-| 2e | Attach flows: this machine (the API starts the agent in its own session), registration and SSH take the plan and start the agent, SSH stop stops the agent's process group; reachability check; auto runtime resolver (process only until phase 4); `ORCHESTRATION_BACKEND` editable with "restart required" | `compute/registration.py`, `compute/cloud/ssh_gpu.py`, `core/platform/runtime_settings.py`, `settings_catalog.py` | M |
+| 2e | Attach flows: this machine (the API starts the agent in its own session), registration and SSH take the plan and start the agent (moved from 1c), SSH stop removes the node's plan so the agent drains its units, then stops the agent; reachability check; auto runtime resolver (process only until phase 4); `ORCHESTRATION_BACKEND` editable with "restart required" | `compute/registration.py`, `compute/cloud/ssh_gpu.py`, `core/platform/runtime_settings.py`, `settings_catalog.py` | M |
 | 2f | Metering and cost: `unit_id` in `placement`; unit-hours times the unit rate; shared-GPU rule (§14 question 1); run view shows the unit | `compute/metering.py`, `compute/costs.py`, run view in the frontend | S |
 
 Acceptance: M1. Tests: plan validation, matching (a GPU step never goes to a CPU unit; an idle GPU unit takes CPU work only with the switch on), impossible-step refusal, a dead unit's step re-placed, legacy worker fallback, three-step pipeline across two units through the artifact store, admin-only routes, frontend editor validation.

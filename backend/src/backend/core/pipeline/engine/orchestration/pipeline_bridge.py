@@ -521,8 +521,13 @@ def build_pipeline_worker(
     handlers: dict[str, Any] | None = None,
     publish_progress: bool = True,
     join_token: str | None = None,
+    machine_id: str | None = None,
+    pools: list[str] | None = None,
+    gpus: list[int] | None = None,
+    unit_id: str | None = None,
 ) -> SharedMemoryWorker:
-    """Create a worker that executes pipeline nodes; ``join_token`` is a one-time machine registration token."""
+    """Create a worker that executes pipeline nodes; ``join_token`` is a one-time machine registration token.
+    ``machine_id``, ``pools``, ``gpus`` and ``unit_id`` describe where it runs (D23; see ``SharedMemoryWorker``)."""
     if handlers is None:
         from backend.core.pipeline.engine.handlers.registry import build_node_handlers
 
@@ -552,8 +557,12 @@ def build_pipeline_worker(
     worker = SharedMemoryWorker(
         store=store,
         worker_id=worker_id,
+        machine_id=machine_id,
         lease_timeout_seconds=settings.SHARED_MEMORY_LEASE_SECONDS,
         join_token=join_token,
+        pools=pools,
+        gpus=gpus,
+        unit_id=unit_id,
     )
     worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers, worker.machine_id, worker.worker_id))
     return worker

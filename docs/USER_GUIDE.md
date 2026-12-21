@@ -57,6 +57,28 @@ It prints the process id and its log file (`pipeline-worker.log` under `LOG_PATH
 closed, and refuses to start a second copy. Stop it with `kill <pid>`. Once registered, restart it without
 `MW_JOIN_TOKEN`. The same flag works for `coordinator` and `worker`.
 
+### Several workers on one machine
+
+Each worker is one process; a machine with several GPUs can run one worker per GPU so a crash or an out-of-memory error
+in one does not stop the others. Pin a worker to GPUs with `--gpus` (`none` for a CPU-only worker) and name the job
+pools it is meant for with `--pools` (`gpu`, `cpu`, `deploy`; steps are matched to pools in a later release, D23):
+
+```bash
+python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker --gpus 0 --pools gpu -d
+python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker --gpus 1 --pools gpu -d
+```
+
+Or let the node agent run and supervise them: it starts one worker per GPU plus a CPU worker (`--layout auto`; the
+default is one worker with every GPU), restarts a worker that dies (with a growing delay, and not after five crashes in
+ten minutes), and lets the workers keep running if the agent itself stops. Worker logs go to `LOG_PATH/units/`.
+
+```bash
+REDIS_URL=... MW_JOIN_TOKEN=<token> python -m backend.core.pipeline.engine.orchestration.runner node-agent --layout auto -d
+```
+
+All the workers of a machine show as one machine on the Compute screen. A worker stopped with `kill <pid>` (SIGTERM)
+finishes its current step first.
+
 ## Classroom and federated learning
 
 `/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and

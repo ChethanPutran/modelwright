@@ -40,6 +40,11 @@ _RESULT: TypeAdapter[dict[str, Any]] = TypeAdapter(dict[str, Any])
 TaskHandler = Callable[[OrchestrationTask], Awaitable[dict[str, Any]] | dict[str, Any]]
 
 
+def default_worker_id() -> str:
+    """``<host>-<short uuid>``: unique on the host, so several workers on one machine do not share a consumer (D23)."""
+    return f"{socket.gethostname()}-{uuid4().hex[:6]}"
+
+
 class SharedMemoryWorker:
     """Consumes Redis stream tasks and executes them with lease recovery."""
 
@@ -51,10 +56,18 @@ class SharedMemoryWorker:
         heartbeat_interval_seconds: int = 5,
         lease_timeout_seconds: int = 30,
         join_token: str | None = None,
+        pools: list[str] | None = None,
+        gpus: list[int] | None = None,
+        unit_id: str | None = None,
     ) -> None:
         self.store = store or SharedMemoryStore()
-        self.worker_id = worker_id or f"worker-{uuid4().hex[:8]}"
+        self.worker_id = worker_id or default_worker_id()
         self.machine_id = machine_id or socket.gethostname()
+        # What this worker reports about itself (D23): the job pools it accepts, the GPUs it was pinned to (None = all
+        # the machine's) and the compute unit it runs as when a node agent started it.
+        self.pools = list(pools) if pools else []
+        self.gpus = list(gpus) if gpus is not None else None
+        self.unit_id = unit_id
         self.heartbeat_interval_seconds = heartbeat_interval_seconds
         self.lease_timeout_seconds = lease_timeout_seconds
         self._running = False
@@ -117,7 +130,7 @@ class SharedMemoryWorker:
                     machine = await asyncio.to_thread(snapshot, False)
                 except (OSError, RuntimeError) as exc:
                     logger.warning("Could not read this machine's hardware for the heartbeat: %s", exc)
-            metadata: dict[str, Any] = {"consumer_group": self.store.consumer_group, **machine}
+            metadata: dict[str, Any] = {"consumer_group": self.store.consumer_group, **machine, **self._identity()}
             if self._join_hash is not None:
                 metadata[JOIN_HEARTBEAT_KEY] = self._join_hash
             if self._registration is not None:
@@ -135,6 +148,16 @@ class SharedMemoryWorker:
             except Exception:
                 logger.exception("Failed to write worker heartbeat for %s", self.worker_id)
             await asyncio.sleep(self.heartbeat_interval_seconds)
+
+    def _identity(self) -> dict[str, Any]:
+        identity: dict[str, Any] = {}
+        if self.pools:
+            identity["pools"] = self.pools
+        if self.gpus is not None:
+            identity["pinned_gpus"] = self.gpus
+        if self.unit_id:
+            identity["unit_id"] = self.unit_id
+        return identity
 
     async def _process_messages(self, messages: list[tuple[str, dict[str, str]]]) -> None:
         for message_id, payload in messages:
