@@ -31,7 +31,7 @@ from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
@@ -41,6 +41,9 @@ from backend.core.platform.config import settings
 from backend.core.tenancy.secrets.runtime import with_secrets
 
 from .coordinator import DistributedOrchestrationCoordinator
+from .gang import GANG_PAYLOAD_KEY, GangError, GangMember, apply_rank
+from .gang import forget as forget_gang
+from .gang import rendezvous as gang_rendezvous
 from .models import OrchestrationTask, TaskState
 from .shared_memory import SharedMemoryStore, unit_stream
 from .worker import SharedMemoryWorker
@@ -57,6 +60,7 @@ COMPUTE_KEY = "compute"
 NODE_RESOURCES_KEY = "node_resources"
 PLACEMENT_WAIT_KEY = "placement_wait"
 PLACED_UNIT_KEY = "placed_unit"
+PLACED_UNITS_KEY = "placed_units"  # every unit of a multi-node step, rank 0 first
 # How often a waiting step asks the Placer again, and how long stored plans are cached between asks.
 PLACEMENT_RETRY_SECONDS = 2.0
 PLANS_CACHE_SECONDS = 15.0
@@ -268,6 +272,8 @@ class SharedMemoryNodeDispatcher:
             raise RemoteNodeError(f"{node_type} node has invalid compute settings: {exc}") from exc
         project_id, priority = _project_and_priority(execution_id, requirements.priority)
         requirements = dataclasses.replace(requirements, project_id=project_id, priority=priority)
+        if requirements.nodes > 1:
+            return await self._dispatch_gang(node_type, job, requirements, meta, execution_id)
         self._jobs[str(job.job_id)] = job
         try:
             for _ in range(MAX_REASSIGNMENTS + 1):
@@ -308,7 +314,10 @@ class SharedMemoryNodeDispatcher:
                 )
         finally:
             self._jobs.pop(str(job.job_id), None)
+        return await self._finish(node_type, job, final)
 
+    async def _finish(self, node_type: str, job: Any, final: OrchestrationTask) -> Any:
+        """The step's result from its finished task (rank 0's for a multi-node step)."""
         output = final.result or {}
         if settings.COMPUTE_REQUIRE_REGISTRATION and final.state != TaskState.CANCELLED:
             from backend.core.pipeline.compute.join import verify_result
@@ -361,6 +370,150 @@ class SharedMemoryNodeDispatcher:
             placer.leave(task_id)
             if waiting:
                 placer.waiting[requirements.pool] -= 1
+
+    # -- multi-node steps (D23 §8.4) ------------------------------------------------------------------------------
+
+    async def _dispatch_gang(
+        self, node_type: str, job: Any, requirements: Any, meta: dict[str, Any], execution_id: Any
+    ) -> Any:
+        """Send the step to ``requirements.nodes`` units on as many nodes at once. If a rank fails the step fails
+        as a whole (the executor's retry policy may run it again); if a unit stops reporting, the whole gang is
+        placed again."""
+        from backend.core.pipeline.engine.placement import PlacementError
+
+        if self.store is None:
+            raise RuntimeError("The shared-memory dispatcher is not started")
+        size = requirements.nodes
+        self._jobs[str(job.job_id)] = job
+        try:
+            for _ in range(MAX_REASSIGNMENTS + 1):
+                gang_id = uuid4().hex
+                tasks = [
+                    OrchestrationTask(
+                        name=NODE_TASK_NAME,
+                        payload={
+                            "node_type": node_type,
+                            "job": serialize_job(job),
+                            GANG_PAYLOAD_KEY: GangMember(gang_id, rank, size).payload(),
+                        },
+                        max_retries=0,
+                        lease_seconds=self.lease_seconds,
+                        tags=[f"node_type:{node_type}", f"execution:{execution_id}", f"gang:{gang_id}"],
+                    )
+                    for rank in range(size)
+                ]
+                try:
+                    units = await self._place_gang(requirements, gang_id, tasks, meta)
+                except PlacementError as exc:
+                    raise RemoteNodeError(str(exc)) from exc
+                try:
+                    for task, unit in zip(tasks, units, strict=True):
+                        await self.store.enqueue_task(task, stream=unit_stream(unit))
+                    logger.info("Dispatched %s node to %d units as gang %s: %s", node_type, size, gang_id,
+                                ", ".join(units))
+                    outcome, index = await self._wait_gang(node_type, tasks, units)
+                finally:
+                    for task, unit in zip(tasks, units, strict=True):
+                        get_placer().release(unit, str(task.task_id))
+                    await forget_gang(self.store.redis, gang_id)
+                if outcome == "done":
+                    return await self._finish(node_type, job, await self._loaded(tasks[0]))
+                for task in tasks:
+                    await self._cancel(task.task_id)
+                if outcome == "failed":
+                    failed = await self._loaded(tasks[index])
+                    raise RemoteNodeError(
+                        f"{node_type} node failed on rank {index} of {size} ({units[index]}): "
+                        f"{failed.error or failed.state.value}"
+                    )
+                logger.warning("Unit %s of gang %s stopped reporting; placing the step again", units[index], gang_id)
+            raise RemoteNodeError(
+                f"{node_type} node was placed {MAX_REASSIGNMENTS + 1} times without finishing: units of its nodes "
+                "stopped reporting"
+            )
+        finally:
+            self._jobs.pop(str(job.job_id), None)
+
+    async def _loaded(self, task: OrchestrationTask) -> OrchestrationTask:
+        found = await self.store.load_task(task.task_id) if self.store is not None else None
+        return found or task
+
+    async def _place_gang(
+        self, requirements: Any, gang_id: str, tasks: list[OrchestrationTask], meta: dict[str, Any]
+    ) -> list[str]:
+        """The units of the gang, rank 0 first; waits like ``_place`` until all are free at once."""
+        from backend.core.pipeline.engine.placement import units_from_heartbeats, units_from_plans
+
+        if self.store is None:
+            raise RuntimeError("The shared-memory dispatcher is not started")
+        placer = get_placer()
+        placer.enter(gang_id, requirements)
+        waiting = False
+        try:
+            while True:
+                live, legacy = units_from_heartbeats(await self.store.list_worker_heartbeats())
+                planned = units_from_plans(await self._stored_plans())
+                async with placer.lock:
+                    decision = placer.choose(requirements, live, planned, legacy, task_id=gang_id)
+                    if decision.unit_ids:
+                        gpus = {u.unit_id: u.gpus for u in [*planned, *live]}
+                        for task, unit in zip(tasks, decision.unit_ids, strict=True):
+                            placer.claim(unit, str(task.task_id), gpus.get(unit, 0), ticket=gang_id)
+                if decision.unit_ids:
+                    meta.pop(PLACEMENT_WAIT_KEY, None)
+                    meta[PLACED_UNIT_KEY] = decision.unit_ids[0]
+                    meta[PLACED_UNITS_KEY] = list(decision.unit_ids)
+                    return list(decision.unit_ids)
+                if not waiting:
+                    waiting = True
+                    placer.waiting[requirements.pool] += 1
+                    logger.info("Gang %s %s", gang_id, decision.reason)
+                meta[PLACEMENT_WAIT_KEY] = {"pool": requirements.pool, "reason": decision.reason}
+                await asyncio.sleep(PLACEMENT_RETRY_SECONDS)
+        finally:
+            placer.leave(gang_id)
+            if waiting:
+                placer.waiting[requirements.pool] -= 1
+
+    async def _wait_gang(
+        self, node_type: str, tasks: list[OrchestrationTask], units: list[str]
+    ) -> tuple[str, int]:
+        """``("done", 0)`` once every rank succeeded, ``("failed", rank)`` when one ended otherwise, ``("lost",
+        rank)`` when a rank's unit stopped reporting."""
+        async def watch() -> tuple[str, int]:
+            checked = asyncio.get_running_loop().time()
+            while True:
+                if self.store is None:
+                    raise RuntimeError("The shared-memory dispatcher is not started")
+                done = 0
+                for rank, task in enumerate(tasks):
+                    found = await self.store.load_task(task.task_id)
+                    if found is not None and found.state in TERMINAL_STATES:
+                        if found.state != TaskState.SUCCEEDED:
+                            return "failed", rank
+                        done += 1
+                if done == len(tasks):
+                    return "done", 0
+                now = asyncio.get_running_loop().time()
+                if now - checked >= PLACEMENT_RETRY_SECONDS:
+                    checked = now
+                    for rank, unit in enumerate(units):
+                        if await self._unit_lost(unit):
+                            return "lost", rank
+                await asyncio.sleep(self.poll_interval_seconds)
+
+        try:
+            if self.timeout_seconds:
+                return await asyncio.wait_for(watch(), self.timeout_seconds)
+            return await watch()
+        except TimeoutError:
+            for task in tasks:
+                await self._cancel(task.task_id)
+            raise RemoteNodeError(f"{node_type} node did not finish within {self.timeout_seconds}s") from None
+        except asyncio.CancelledError:
+            for task in tasks:
+                await asyncio.shield(self._cancel(task.task_id))
+            raise
 
     async def _stored_plans(self) -> list[Any]:
         """The node plans in the run-store database (cached briefly); none when it cannot be read."""
@@ -607,9 +760,11 @@ def make_node_task_handler(
     machine_id: str | None = None,
     worker_id: str | None = None,
     unit_id: str | None = None,
+    store_of: Callable[[], Any] | None = None,
 ) -> Callable[[OrchestrationTask], Awaitable[dict[str, Any]]]:
     """Worker task handler that runs a pipeline node with its stage handler (metered as ``machine_id`` and, for a
-    node agent's worker, ``unit_id``)."""
+    node agent's worker, ``unit_id``). A task of a multi-node step first meets the gang's other ranks through the
+    worker's store (``store_of``; gang.py)."""
 
     async def run_node(task: OrchestrationTask) -> dict[str, Any]:
         node_type = task.payload.get("node_type")
@@ -617,6 +772,15 @@ def make_node_task_handler(
         if handler is None:
             raise LookupError(f"This worker has no handler for node type {node_type!r}")
         job = deserialize_job(task.payload.get("job") or {})
+        member = GangMember.from_payload(task.payload)
+        if member is not None:
+            store = store_of() if store_of else None
+            if store is None:
+                raise GangError("this worker has no store to meet the other ranks of a multi-node step")
+            address, port = await gang_rendezvous(store.redis, member, store.redis_url)
+            apply_rank(job, member, address, port)
+            logger.info("Task %s runs rank %d of %d (master %s:%d)", task.task_id, member.rank, member.size,
+                        address, port)
         from backend.core.pipeline.compute.metering import with_metering
         from backend.core.platform.storage.step_artifacts import with_artifacts
 
@@ -690,5 +854,6 @@ def build_pipeline_worker(
         gpus=gpus,
         unit_id=unit_id,
     )
-    worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers, worker.machine_id, worker.worker_id, unit_id))
+    handler = make_node_task_handler(handlers, worker.machine_id, worker.worker_id, unit_id, lambda: worker.store)
+    worker.register_handler(NODE_TASK_NAME, handler)
     return worker

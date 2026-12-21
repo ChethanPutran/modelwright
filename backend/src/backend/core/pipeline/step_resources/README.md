@@ -38,5 +38,6 @@ stored per step (``store``, table ``step_resource_samples``) and served as the F
 
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/execution/test_compute_metering.py`
+- `backend/tests/shared_memory/test_gang.py`
 
 <!-- module-facts:end -->

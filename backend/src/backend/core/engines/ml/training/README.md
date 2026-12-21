@@ -44,5 +44,6 @@ None.
 - `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/shared_memory/test_gang.py`
 
 <!-- module-facts:end -->

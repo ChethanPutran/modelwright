@@ -654,7 +654,9 @@ def _training() -> dict[str, Any]:
                 "distributed_strategy", "Distributed training", "select", default=_default(C, "distributed_strategy"),
                 helperText=C.model_fields["distributed_strategy"].description, showWhen=graph,
                 options=[_opt("none", "Single process"), _opt("ddp", "DDP (data parallel)"),
-                         _opt("fsdp", "FSDP (sharded)")],
+                         _opt("fsdp", "FSDP (sharded)"),
+                         _opt("deepspeed", "DeepSpeed", disabled=True,
+                              note="Coming soon: runs in its own engine environment (D23 phase 5c)")],
             ),
             _field(
                 "num_processes", "Processes on this node (one per GPU)", "number", min=1, max=64,
