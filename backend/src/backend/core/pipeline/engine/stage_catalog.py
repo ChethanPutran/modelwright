@@ -313,6 +313,12 @@ def _featurize() -> dict[str, Any]:
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
     video = {"modality": ["video"]}
+    clip_pairs = {"modality": ["video_text"]}
+    audio_pairs = {"modality": ["audio_text"]}
+    captioned = {"modality": ["image_text", "video_text"]}
+    boxed = {"modality": ["image_text", "image_annotation"]}
+    paired = {"modality": ["image_text", "video_text", "audio_text", "image_annotation"]}
+    splitting = {"modality": ["tabular", "image_text", "video_text", "audio_text", "image_annotation"]}
     clouds = {"modality": ["point_cloud"]}
     shapes = {"modality": ["point_cloud", "graph"]}
     return {
@@ -353,7 +359,7 @@ def _featurize() -> dict[str, Any]:
             ),
             _field(
                 "validation_split", "Held-out share", "number", min=0, max=0.9, step=0.05,
-                default=_default(C, "validation_split"), showWhen=tabular,
+                default=_default(C, "validation_split"), showWhen=splitting,
                 helperText=C.model_fields["validation_split"].description,
             ),
             _field(
@@ -379,6 +385,31 @@ def _featurize() -> dict[str, Any]:
             _field(
                 "image_size", "Image size (px)", "number", min=8, max=1024, default=_default(C, "image_size"),
                 showWhen=image,
+            ),
+            _field(
+                "max_image_side", "Largest image side (px)", "number", min=32, max=2048,
+                default=_default(C, "max_image_side"), showWhen=boxed,
+                helperText=C.model_fields["max_image_side"].description,
+            ),
+            _field(
+                "max_caption_chars", "Longest caption (characters)", "number", min=16, max=5000,
+                default=_default(C, "max_caption_chars"), showWhen=captioned,
+                helperText=C.model_fields["max_caption_chars"].description,
+            ),
+            _field(
+                "max_audio_seconds", "Longest clip (seconds)", "number", min=1, max=3600,
+                default=_default(C, "max_audio_seconds"), showWhen=audio_pairs,
+                helperText=C.model_fields["max_audio_seconds"].description,
+            ),
+            _field(
+                "max_transcript_chars", "Longest transcript (characters)", "number", min=16, max=20000,
+                default=_default(C, "max_transcript_chars"), showWhen=audio_pairs,
+                helperText=C.model_fields["max_transcript_chars"].description,
+            ),
+            _field(
+                "max_video_seconds", "Longest clip (seconds)", "number", min=1, max=3600,
+                default=_default(C, "max_video_seconds"), showWhen=clip_pairs,
+                helperText=C.model_fields["max_video_seconds"].description,
             ),
             _field("grayscale", "Grayscale", "boolean", default=_default(C, "grayscale"), showWhen=image),
             _field(
@@ -442,6 +473,10 @@ def _featurize() -> dict[str, Any]:
                 "rotate_degrees", "Random rotation (degrees)", "number", min=0, max=45,
                 default=_default(C, "rotate_degrees"), showWhen=image,
             ),
+            _field(
+                "seed", "Split seed", "number", min=0, default=_default(C, "seed"), showWhen=paired,
+                helperText="Fixes which images or clips go to the validation split",
+            ),
             _field("seed", "Augmentation seed", "number", min=0, default=_default(C, "seed"), showWhen=image),
             _field("n_mels", "Mel bands", "number", min=8, max=256, default=_default(C, "n_mels"), showWhen=audio),
         ],
@@ -478,7 +513,7 @@ def _training() -> dict[str, Any]:
                 "Data type",
                 "select",
                 default=_default(C, "modality"),
-                options=[_opt(m.name, m.label, disabled=not m.available) for m in modalities],
+                options=[_opt(m.name, m.label, disabled=not (m.available and m.trainable)) for m in modalities],
                 helperText="What the data is; the other options appear as each data type is built",
             ),
             _field(

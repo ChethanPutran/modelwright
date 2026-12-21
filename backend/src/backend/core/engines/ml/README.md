@@ -58,6 +58,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
+- `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`

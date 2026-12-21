@@ -273,8 +273,10 @@ multi-node, PySpark).
 - [ ] Image scraper (`SourceScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`):
   image URLs with alt text or nearby text as captions, robots.txt and licence handling, size and type limits,
   deduplication, unsafe-content filtering, `checkpoint()` in loops, a test with a fake HTTP client.
-- [ ] Image-text modality and dataset format (image plus caption) registered in `core/engines/ml/modalities/`,
-  with featurize and dataset preview.
+- [x] Image-text modality and dataset format (`core/engines/ml/modalities/image_text/`): reader, featurize stage and
+  explorer preview and its siblings video-text, audio-text and image-annotation (D24 phase 2, ISS-0520).
+- [ ] Multimodal examples (several typed inputs per row: image, audio, video, text): a `multimodal` dataset format and
+  featurizer reusing the paired modalities' cleaners (D24 phase 7), after the VLM trainer.
 - [ ] VLM task in `core/engines/ml/tasks/` (captioning or image-text generation, metrics such as caption loss and
   CIDEr) and a training backend in `core/engines/ml/backends.py`: fine-tune a pretrained VLM (vision encoder,
   projector, small language model, LoRA on the language side) rather than train from scratch. Listed as

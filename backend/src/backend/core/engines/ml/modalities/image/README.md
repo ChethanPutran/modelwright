@@ -41,6 +41,7 @@ None.
 ### Tests
 
 - `backend/tests/ml/test_image_featurize.py`
+- `backend/tests/ml/test_image_text.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 
 <!-- module-facts:end -->

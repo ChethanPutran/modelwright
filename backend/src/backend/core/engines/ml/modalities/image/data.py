@@ -57,4 +57,5 @@ def load_dataset(
 
 
 def accepts(path: Path) -> bool:
-    return path.is_dir()
+    """Any folder except an image-text dataset (``images/`` plus ``manifest.jsonl``), which has no class folders."""
+    return path.is_dir() and not (path / "manifest.jsonl").is_file()

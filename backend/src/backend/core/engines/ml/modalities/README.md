@@ -18,16 +18,21 @@ built are listed with `available=False` so the catalog can show them as "coming 
 ### Files
 
 - `__init__.py`: Per-modality adapters and the modality registry.
+- `captioned.py`: Cleaning of a media-plus-text dataset (``<dir>/<file>`` plus ``manifest.jsonl``), shared by the video-text and audio-text featurizers (D24): drop rows whose file is missing, outside the folder, of another type, undecodable or longer than ``max_seconds`` and rows with no text; normalise and truncate the text; remove exact duplicates; copy each file once under its content hash (not re-encoded); give rows without a split one by file, from ``validation_split`` and ``seed``. The output has the same layout.
 - `data.py`: What every supervised dataset reader shares: its error, the spec saved with a model, and the train/validation split.
 - `featurize_config.py`: Settings of the featurize stage: turn raw data of a modality into what a trainer reads.
 - `audio/`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
+- `audio_text/`: Audio-text modality: (audio clip, transcript) pairs for speech and audio-language models (D24).
 - `graph/`: The graph modality: ``root/<class>/<graph>`` files featurized into a table of graph-level descriptors.
 - `image/`: Image modality: an image folder with one sub-folder per class.
+- `image_annotation/`: Image-annotation modality: images with labelled boxes, for detection and segmentation models (D24 sibling).
+- `image_text/`: Image-text modality: (image, caption) pairs for vision-language models (D24).
 - `point_cloud/`: The point-cloud modality: ``root/<class>/<cloud>`` files featurized into a table of shape descriptors.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
 - `timeseries/`: Time-series modality: a table ordered in time, turned into supervised windows that the tabular reader and a graph model train on.
 - `video/`: Video modality: a folder of clips per class, featurized into an image folder of sampled frames that a graph trains on.
+- `video_text/`: Video-text modality: (video clip, caption) pairs for video-language models (D24).
 
 ### Used by other packages (its public interface)
 
@@ -51,6 +56,7 @@ None.
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
+- `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/ml/test_timeseries.py`

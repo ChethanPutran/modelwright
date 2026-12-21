@@ -2,7 +2,7 @@
 
 Purpose: decide how the platform collects image-caption data (from the Hugging Face Hub and by scraping), stores it, and fine-tunes and serves a vision-language model (VLM), before any code. Gap check of 2026-12-21: every scraper collects text, no image-text modality or dataset format exists, and the only training backend is `hf-transformers` for text.
 
-Status: phase 1 built (Hub caption import, ISS-0519); phases 2 to 6 are design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
+Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phases 3 to 6 are design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
 
 ---
 
@@ -36,6 +36,19 @@ manifest.jsonl     one row per pair: {"image": "images/ab12.jpg", "caption": "..
 - File name is a content hash, which makes deduplication free and re-runs idempotent.
 - `license` and `source` are kept per row so a dataset can be filtered and cited later.
 - The existing label-based image folder is unchanged; the Hub importer gets a second mode (caption column instead of label column).
+
+### 3.1 Sibling formats (built with phase 2)
+
+The same layout carries other paired data; each has a reader (`data.read_pairs` / `read_images`), a featurize stage that
+drops what cannot be used and counts it, an explorer view, and `trainable=False` until a trainer exists:
+
+| Modality | Folder | Row |
+|---|---|---|
+| `video_text` | `videos/` + `manifest.jsonl` | `video`, `caption`; clips copied, not re-encoded; clips over `max_video_seconds` dropped |
+| `audio_text` | `audio/` + `manifest.jsonl` | `audio`, `transcript`; wav, mp3, flac, ogg, m4a; clips over `max_audio_seconds` dropped |
+| `image_annotation` | `images/` + `annotations.jsonl` | `image`, `annotations: [{label, bbox: [x, y, w, h]}]` in pixels (COCO order); boxes clipped to the image and scaled with it; an image with no box is a negative example |
+
+`image_annotation` uses its own file name so a folder is never mistaken for image-text.
 
 ## 4. Collection policy
 
@@ -73,10 +86,11 @@ Scraping personal images at scale raises privacy and copyright questions this pl
 |---|---|---|
 | 0 | This note | no |
 | 1 (built) | Hub caption import: caption mode in `image_folder.py`, `manifest.jsonl`, licence gate, limits, tests with a fake Hub | no |
-| 2 | `image_text` modality and format: reader, featurize (processor-free tiny path for tests), dataset preview, `available=False` task and backend | no |
+| 2 (built) | `image_text` modality and format: reader, featurize (processor-free tiny path for tests), dataset preview, `available=False` task and backend | no |
 | 3 | `image_captioning` task and `hf-vlm` backend: LoRA trainer, config, catalog entry, tiny-model tests | tiny model on CPU; real model on a GPU unit |
 | 4 | Serving route `/caption`, VLM evaluation, batch inference | tiny model on CPU |
 | 5 | `ImageScraper`, filter hook, dedup, robots and licence handling, fake-HTTP tests | no |
+| 7 | Multimodal examples: a `multimodal` dataset whose rows hold a list of typed parts (image, audio, video, text) and a target; featurize reuses each part's cleaner. Needs a model that takes several inputs, so it follows phase 3 | later |
 | 6 | Scale: DeepSpeed (D23 5c) for a larger language side, PySpark cleaning of caption text; tracked in D23 | yes, real GPUs |
 
 Scraping comes after the dataset format and the trainer because a scraper without a consumer cannot be checked end to end, and the Hub source already gives real data for phases 2 to 4. Phase 6 is already in D23's plan and stays there; it is listed so the TODO item has a home.

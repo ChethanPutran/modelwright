@@ -37,7 +37,7 @@ LONG_RECORD_TOKENS = 2048  # a text record longer than this (estimated) is flagg
 MAX_THUMB_PX = 1024
 TEXT_RECORD_SUFFIXES = {".jsonl", ".txt"}
 TABLE_RECORD_SUFFIXES = {".csv"}
-MODALITY = {"image_folder": "image", "text": "text", "table": "table", "time_series": "table"}
+MODALITY = {"image_folder": "image", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"}
 DUPLICATES_CHECK = "exact_duplicates"
 UNREADABLE_CHECK = "unreadable_files"
 SAMPLE_ID_CHARS = 12
@@ -174,8 +174,49 @@ def _parquet_rows(path: Path) -> int | None:
         return None
 
 
+# kind -> (manifest file, key of the media file, key of the text) of the datasets of paired media (D24 §3)
+PAIRED_KINDS = {
+    "image_text": ("manifest.jsonl", "image", "caption"),
+    "video_text": ("manifest.jsonl", "video", "caption"),
+    "audio_text": ("manifest.jsonl", "audio", "transcript"),
+    "image_annotation": ("annotations.jsonl", "image", "annotations"),
+}
+
+
+def _boxes_text(boxes: list[Any]) -> str:
+    labels = sorted({str(b.get("label")).strip() for b in boxes if isinstance(b, dict) and str(b.get("label") or "").strip()})
+    return f"{len(boxes)} box{'es' if len(boxes) != 1 else ''}: {', '.join(labels)}" if boxes else "no boxes"
+
+
+def _pairs(meta: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of a paired-media dataset's manifest that name a file and a text (D24 §3), as ``{"image": <the media
+    file>, "caption": <the text, or a summary of the boxes>, "split": ...}``."""
+    spec = PAIRED_KINDS.get(str(meta.get("kind")))
+    manifest = Path(meta["path"]) / spec[0] if spec else None
+    if spec is None or manifest is None or not manifest.is_file():
+        return []
+    _, file_key, text_key = spec
+    rows = []
+    with manifest.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(row, dict) or not isinstance(row.get(file_key), str):
+                continue
+            text = row.get(text_key)
+            if text_key == "annotations" and isinstance(text, list):
+                text = _boxes_text(text)
+            if isinstance(text, str):
+                rows.append({"image": row[file_key], "caption": text, "split": row.get("split")})
+    return rows
+
+
 def item_count(meta: dict[str, Any]) -> int | None:
     path = Path(meta["path"])
+    if meta.get("kind") in PAIRED_KINDS:
+        return len(_pairs(meta))
     if meta.get("kind") == "image_folder":
         return len(_images(meta))
     if meta.get("kind") in ("text", "table", "time_series"):
@@ -546,6 +587,21 @@ def _ref(meta: dict[str, Any], relative: str, label: str | None, note: str | Non
 def samples(meta: dict[str, Any], label: str | None) -> list[dict[str, Any]]:
     """Every sample of the version (images of an image folder, else its files), optionally of one label."""
     root = Path(meta["path"])
+    if meta.get("kind") in PAIRED_KINDS:  # one sample per file, its first text as the note
+        if label is not None:
+            return []
+        by_image: dict[str, list[dict[str, Any]]] = {}
+        for row in _pairs(meta):
+            by_image.setdefault(row["image"], []).append(row)
+        return [
+            _ref(
+                meta,
+                image,
+                str(rows[0].get("split") or "") or None,
+                rows[0]["caption"] + (f" (+{len(rows) - 1} more)" if len(rows) > 1 else ""),
+            )
+            for image, rows in by_image.items()
+        ]
     if meta.get("kind") == "image_folder":
         return [_ref(meta, _relative(f, root), c) for f, c in _images(meta) if label is None or c == label]
     if label is not None:

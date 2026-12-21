@@ -54,6 +54,9 @@ KIND_LABELS = {
     "text": "Text",
     "image_folder": "Image folder",
     "image_text": "Image-text pairs",
+    "video_text": "Video-text pairs",
+    "audio_text": "Audio-text pairs",
+    "image_annotation": "Annotated images",
     "folder": "Folder",
     "file": "File",
 }
@@ -81,6 +84,12 @@ def _kind(path: Path) -> str:
         return "table" if suffix in TABLE_SUFFIXES else "text" if suffix in TEXT_SUFFIXES else "file"
     if (path / "manifest.jsonl").is_file() and (path / "images").is_dir():
         return "image_text"
+    if (path / "manifest.jsonl").is_file() and (path / "videos").is_dir():
+        return "video_text"
+    if (path / "manifest.jsonl").is_file() and (path / "audio").is_dir():
+        return "audio_text"
+    if (path / "annotations.jsonl").is_file() and (path / "images").is_dir():
+        return "image_annotation"
     subdirs = [d for d in path.iterdir() if d.is_dir()]
     if subdirs and all(any(f.suffix.lower() in IMAGE_SUFFIXES for f in d.rglob("*")) for d in subdirs):
         return "image_folder"
