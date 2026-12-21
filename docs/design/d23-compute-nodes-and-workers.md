@@ -2,7 +2,7 @@
 
 Purpose: define how an admin attaches compute (this machine, other servers, cloud machines, a Kubernetes cluster), how each machine runs one or many isolated workers on separate or shared GPUs, how every step of a pipeline (data, training, deployment, and the engines inside them) is matched to a worker, how projects run in parallel without reading each other's data, and what is built in which order.
 
-Status: in progress (2026-12-21); §0 is the architecture overview and §15 the build plan. Built: the worker package and SSH provisioning panel (#222, ISS-0415), phase 0 (project data isolation, #224) and phase 1 (worker flags, nodes and units, the node agent with the process launcher; #227) and phase 2 (step requirements, the Placer and per-unit streams, the node API and Workers editor, attach flows, reachability check, metering by unit; #230) and phase 3 (fair share between projects, unit reservations, editable default quotas; branch `feat/compute-fair-share`). Phases 4 to 7 are a design. It extends [D14](d14-distributed-orchestration.md) (orchestration), [D15](d15-scheduling-and-recovery.md) (scheduling, recovery, cost), [D17](d17-security-and-isolation.md) (isolation) and [D21](d21-screen-api-contracts.md) ("Compute"), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
+Status: in progress (2026-12-21); §0 is the architecture overview and §15 the build plan. Built: the worker package and SSH provisioning panel (#222, ISS-0415), phase 0 (project data isolation, #224) and phase 1 (worker flags, nodes and units, the node agent with the process launcher; #227) and phase 2 (step requirements, the Placer and per-unit streams, the node API and Workers editor, attach flows, reachability check, metering by unit; #230) and phase 3 (fair share between projects, unit reservations, editable default quotas; #232) and phase 4 (the docker runtime and engine environments; branch `feat/compute-docker-runtime`). Phases 5 to 7 are a design. It extends [D14](d14-distributed-orchestration.md) (orchestration), [D15](d15-scheduling-and-recovery.md) (scheduling, recovery, cost), [D17](d17-security-and-isolation.md) (isolation) and [D21](d21-screen-api-contracts.md) ("Compute"), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
 
 ---
 
@@ -300,7 +300,7 @@ class Launcher(Protocol):
     def adopt_all(self, node_id: str) -> list[tuple[Handle, ComputeUnit]]   # workers a previous agent left running
     def forget(self, handle: Handle) -> None
 ```
-The agent builds the worker's command and environment (`agent.worker_command`, `worker_env`); a launcher only runs them. `launchers.launcher_for(runtime)` gives the launcher of a runtime; `auto` is `process` until phase 4.
+The agent builds the worker's command and environment (`agent.worker_command`, `worker_env`); a launcher only runs them. `launchers.launcher_for(runtime)` gives the launcher of a runtime. Since phase 4 the agent holds the `process` and `docker` launchers, resolves each plan's runtime (§7.4) once per plan version, lets a unit name its own runtime, and remembers which launcher started each worker (a runtime change drains the worker, then starts it in the new one).
 Registered like the deployment and cloud targets; unbuilt ones show as "coming soon".
 
 ### 7.2 Runtimes
@@ -551,6 +551,12 @@ Acceptance: M2. The single-API-instance limit is documented; moving claims to Re
 | 6b | PySpark against a configured cluster | M |
 | 7a | `kubernetes` launcher (faked client in tests) | M |
 | 7b | Lambda and RunPod `CloudComputeTarget`s: create, bootstrap over SSH, delete (faked clients; a real account to prove) | M per provider |
+
+Built (phase 4, branch `feat/compute-docker-runtime`):
+
+- **4a:** `agent/launchers/docker.py`: one container per unit of the environment's image (`COMPUTE_WORKER_IMAGE` for `base`), a device request for its GPUs (renumbered from 0 inside, so `--gpus` and `CUDA_VISIBLE_DEVICES` are rewritten), `cpu_cores` and `memory_gb` as hard limits, `init` so SIGTERM drains the worker, `COMPUTE_DOCKER_NETWORK` (`host`), only the platform settings and worker variables in its environment, labels with node, unit and spec for adoption. Files: with `ARTIFACT_STORE=local` the runtime folder is mounted at the same path; with `s3` only `RUNTIME_PATH/units/<unit>`. `auto` resolves to `docker` when a unit sets `gpu_memory_fraction`, `cpu_cores` or `memory_gb` and Docker (with the NVIDIA runtime for GPU units) is set up, else `process` (§7.4 rule 2; rule 1 waits for phase 7). The runtimes list marks `docker` available with what it needs on the node. Checked against the real daemon: start, limits, adoption, a graceful stop (exit code from the worker's SIGTERM handler) and a GPU unit seeing only its GPU.
+- **4b:** `compute/environments.py`: engines register `EnvironmentRule`s (step type, setting, value → environment); the controller stores the step's environment as `compute_environment`; a unit runs one `environment` (default `base`; one worker is one interpreter, against §10.3's "lists"); the Placer matches it and refuses a step no unit runs the environment of; the agent starts a process worker with the environment's Python (`COMPUTE_ENVIRONMENT_PYTHONS`) and a container with its image (`COMPUTE_ENVIRONMENT_IMAGES`). No engine registers a rule yet (PySpark and DeepSpeed, phases 5c and 6).
+- **UI:** the Workers editor picks the node's runtime (with what it needs and what it resolved to) and each worker's environment.
 
 ### 15.7 Tests across phases
 - Plan validation: overlaps, fractions, unknown GPU index, shared flag.

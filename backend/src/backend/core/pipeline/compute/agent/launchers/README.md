@@ -13,13 +13,14 @@ How a node starts its units (D23 §7): one launcher per runtime. Only ``process`
 
 ### Files
 
-- `__init__.py`: How a node starts its units (D23 §7): one launcher per runtime. Only ``process`` is built; ``docker`` and ``kubernetes`` are planned (phases 4 and 7) and ``auto`` resolves to ``process`` until then.
+- `__init__.py`: How a node starts its units (D23 §7): one launcher per runtime. ``process`` and ``docker`` are built; ``kubernetes`` is planned (phase 7). ``auto`` resolves per node (§7.4): ``docker`` when the plan needs hard limits and Docker can run it, else ``process``.
 - `base.py`: The launcher interface (D23 §7.1): start, stop and watch one unit's worker in some runtime.
+- `docker.py`: The ``docker`` runtime (D23 §7.2): each unit is a container of the worker image with hard limits.
 - `process.py`: The ``process`` runtime (D23 §7.2): each unit is a worker subprocess in its own session and process group.
 
 ### Used by other packages (its public interface)
 
-`PLANNED_RUNTIMES`, `ProcessLauncher`, `base.Handle`, `base.Launcher`, `base.LauncherUnavailableError`, `resolve_runtime`
+`DockerLauncher`, `PLANNED_RUNTIMES`, `ProcessLauncher`, `base.Handle`, `base.Launcher`, `base.LauncherUnavailableError`, `resolve_runtime`
 
 ### Depends on
 
@@ -31,10 +32,11 @@ How a node starts its units (D23 §7): one launcher per runtime. Only ``process`
 
 ### Settings read
 
-`LOG_PATH`, `RUNTIME_PATH`
+`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `RUNTIME_PATH`
 
 ### Tests
 
+- `backend/tests/shared_memory/test_compute_runtimes.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 
 <!-- module-facts:end -->

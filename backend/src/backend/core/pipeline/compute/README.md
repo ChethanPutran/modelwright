@@ -25,6 +25,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 - `__init__.py`: Compute view of the workspace (d21 "Compute"): executors, machines and their use, and the step queue.
 - `costs.py`: Compute cost per project for one month (d21 "Compute", ISS-0083, ISS-0185): metered GPU-hours times the rates.
+- `environments.py`: Engine environments (D23 §10.3, E2): engines whose dependencies conflict with the base worker run in their own.
 - `hardware.py`: What this machine has and how busy it is: CPU and memory from psutil, GPUs from NVML or torch.cuda (``gpus``).
 - `join.py`: Joining the shared worker queue with a one-time registration token (ISS-0083, ISS-0186, d21 "Compute").
 - `metering.py`: Where a step ran and what it used (ISS-0185, ISS-0091): the metering wrapper around every stage handler.
@@ -43,7 +44,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Used by other packages (its public interface)
 
-`agent.agent.detect_gpus`, `agent.agent.run_agent`, `agent.agent.stop_units`, `cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `hardware.machine_id`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `node_admin`, `node_store.NodeNotFoundError`, `node_store.get_node_store`, `nodes.ComputeUnit`, `nodes.GpuInfo`, `nodes.Node`, `nodes.PlanError`, `nodes.parse_gpus`, `nodes.parse_pools`, `plan.PlanPublisher`, `ray_backend.RayNodeDispatcher`, `reachability.check_artifact_store`, `reachability.check_redis`, `reachability.check_shared_data`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
+`agent.agent.detect_gpus`, `agent.agent.run_agent`, `agent.agent.stop_units`, `cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `environments.environment_of`, `hardware.machine_id`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `node_admin`, `node_store.NodeNotFoundError`, `node_store.get_node_store`, `nodes.BASE_ENVIRONMENT`, `nodes.ComputeUnit`, `nodes.GpuInfo`, `nodes.Node`, `nodes.PlanError`, `nodes.parse_gpus`, `nodes.parse_pools`, `plan.PlanPublisher`, `ray_backend.RayNodeDispatcher`, `reachability.check_artifact_store`, `reachability.check_redis`, `reachability.check_shared_data`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
 
 ### Depends on
 
@@ -55,7 +56,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Settings read
 
-`COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_RAY_ADDRESS`, `COMPUTE_WORKER_PACKAGE`, `LOG_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `USER_CONFIG_PATH`
+`ARTIFACT_STORE`, `COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_ENVIRONMENT_IMAGES`, `COMPUTE_ENVIRONMENT_PYTHONS`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_RAY_ADDRESS`, `COMPUTE_WORKER_IMAGE`, `COMPUTE_WORKER_PACKAGE`, `LOG_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -69,6 +70,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/shared_memory/test_compute_nodes.py`
+- `backend/tests/shared_memory/test_compute_runtimes.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`

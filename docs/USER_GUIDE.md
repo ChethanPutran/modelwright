@@ -102,6 +102,14 @@ then the older one. To guarantee a project capacity, pick it in a worker's "Proj
 worker then runs only that project's steps. Default limits per project (concurrent steps, GPU-hours per month,
 memory) are on the same Settings group; a project can override them from Compute.
 
+A node's workers run as processes (the default) or as Docker containers, picked with "Runtime" in `Edit workers…`.
+Containers give hard CPU and memory limits and their own filesystem; they need Docker on the node, the NVIDIA container
+toolkit for GPUs, and `COMPUTE_WORKER_IMAGE` (an image built from `backend/Dockerfile`, with `TORCH_EXTRA=cu` for GPUs)
+in the node's `.env`. "Automatic" uses containers when a worker sets CPU, memory or GPU-share limits and Docker is set
+up, else processes. Container logs: `docker logs mw-unit-<node>--<worker>`. A worker's "Environment" (default
+`base`) is for engines with their own dependencies: name the venv's Python (`COMPUTE_ENVIRONMENT_PYTHONS`) or image
+(`COMPUTE_ENVIRONMENT_IMAGES`) for it on the node.
+
 ## Classroom and federated learning
 
 `/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and

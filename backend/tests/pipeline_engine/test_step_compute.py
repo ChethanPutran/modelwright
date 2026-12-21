@@ -23,8 +23,8 @@ def test_every_stage_offers_the_compute_settings_as_advanced_fields() -> None:
 
 def test_the_steps_compute_settings_become_node_metadata() -> None:
     node = {"id": "train", "config": {"compute_pool": "gpu", "compute_gpus": 2, "compute_node": "", "lr": 0.1}}
-    assert PipelineController._compute_of(node) == {"compute": {"compute_pool": "gpu", "compute_gpus": 2}}
-    assert PipelineController._compute_of({"id": "x", "config": {"compute_pool": "auto"}}) == {}
+    assert PipelineController._compute_of(node, "model_training") == {"compute": {"compute_pool": "gpu", "compute_gpus": 2}}
+    assert PipelineController._compute_of({"id": "x", "config": {"compute_pool": "auto"}}, "preprocessing") == {}
 
 
 def test_the_run_detail_shows_the_unit_each_step_ran_on() -> None:

@@ -27,6 +27,13 @@ RUNTIME_LABELS = {
 }
 
 
+# What a built runtime needs on the node itself (the agent reports a unit it cannot start as failed, with the reason).
+RUNTIME_NEEDS = {
+    Runtime.AUTO: "docker when the plan sets hard limits and Docker is set up on the node, else process",
+    Runtime.DOCKER: "Docker, COMPUTE_WORKER_IMAGE and, for GPUs, the NVIDIA container toolkit on the node",
+}
+
+
 class NodesUnavailableError(RuntimeError):
     """Compute nodes need shared workers (ORCHESTRATION_BACKEND=shared_memory) and Redis."""
 
@@ -60,8 +67,9 @@ def require_shared_workers() -> None:
 def runtimes() -> list[dict[str, Any]]:
     out = []
     for runtime in Runtime:
-        reason = PLANNED_RUNTIMES.get(runtime, "")
-        out.append({"id": runtime.value, "label": RUNTIME_LABELS[runtime], "available": not reason, "reason": reason})
+        planned = PLANNED_RUNTIMES.get(runtime, "")
+        reason = planned or RUNTIME_NEEDS.get(runtime, "")
+        out.append({"id": runtime.value, "label": RUNTIME_LABELS[runtime], "available": not planned, "reason": reason})
     return out
 
 
