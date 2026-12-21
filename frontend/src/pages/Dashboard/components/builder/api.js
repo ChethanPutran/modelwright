@@ -16,4 +16,4 @@ export { getConversation, patchProposal, sendMessage, startConversation, streamM
 
 export const listDefinitions = () => apiService.request('/pipelines/definitions');
 /** Delete a saved pipeline; its runs are kept. */
-export const deleteDefinition = (id) => apiService.request(definition(id), { method: 'DELETE' });
+export const deleteDefinition = (id, force = false) => apiService.request(definition(id), { method: 'DELETE', params: force ? { force: true } : undefined });

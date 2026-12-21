@@ -19,6 +19,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `deploy.py`: Build and run the Docker image of a stored model; the HTTP servers it contains are the templates in `server_text.py` (language models) and `server_graph.py` (graph models). Neutral: nothing here knows the modality.
 - `metrics.py`: The metrics and traffic-split module copied into every model server image as ``server_metrics.py``.
 - `release_config.py`: Release stage settings: publish a model as a registered version when the run reaches the step (D22 §4.7).
+- `server_estimator.py`: Server and Dockerfile templates for Model Studio estimator graphs (scikit-learn, no torch).
 - `server_graph.py`: Server and Dockerfile templates for Model Studio graph models (tabular, image).
 - `server_text.py`: Server and Dockerfile templates for Hugging Face language models (text modality).
 - `cloud/`: Managed cloud deployment targets (SageMaker, Azure ML, Vertex AI, Hugging Face Inference Endpoints) behind one interface (``base.CloudTarget``); ``registry`` lists them with their availability.
@@ -33,7 +34,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `features.deployment`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `features.deployment`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -43,6 +44,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`

@@ -9,7 +9,7 @@ import {
 import { StatusDot, smallButtonSx, useConfirm } from '../../../../components/ui';
 import useApiData from '../../../../hooks/useApiData';
 import { formatAgo } from '../../../../utils/format';
-import { runAction } from '../../../../utils/plannedAction';
+import { runAction, runGuardedDelete } from '../../../../utils/plannedAction';
 import { deleteDefinition, getDefinition, listDefinitions, saveDefinition } from './api';
 import Can from '../../../../components/ui/Can.jsx';
 import ActionButton from '../../../../components/ui/ActionButton.jsx';
@@ -35,7 +35,7 @@ export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onR
       confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;
-    const outcome = await runAction(() => deleteDefinition(d.id), `Deleted ${d.name}.`);
+    const outcome = await runGuardedDelete((force) => deleteDefinition(d.id, force), confirm, `Deleted ${d.name}.`);
     setNotice(outcome);
     if (outcome.severity === 'success') onDeleted?.(d.id);
     saved.reload();

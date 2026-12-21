@@ -106,9 +106,10 @@ def test_catalog_shows_shared_controls_for_language_models() -> None:
 
     training = next(s for s in stage_catalog() if s["id"] == "training")
     fields = {f["key"]: f for f in training["fields"] + training.get("advancedFields", [])}
-    for key in ("optimizer", "scheduler", "weight_decay", "grad_clip", "early_stopping_patience", "resume_from"):
+    for key in ("optimizer", "scheduler", "weight_decay", "grad_clip", "early_stopping_patience", "resume_from",
+                "mixed_precision", "gradient_accumulation_steps", "ema_decay"):
         assert "showWhen" not in fields[key], key
-    for key in ("warmup_ratio", "mixed_precision", "checkpoint_steps", "save_total_limit"):
+    for key in ("warmup_ratio", "checkpoint_steps", "save_total_limit"):
         assert "graph" not in fields[key]["showWhen"]["model_type"], key
     assert {o["value"] for o in fields["scheduler"]["options"]} == {"cosine", "linear", "constant"}
 

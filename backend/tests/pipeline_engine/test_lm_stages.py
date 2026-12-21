@@ -309,6 +309,26 @@ def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path):
         train_language_model(params("c", resume_from=str(tmp_path / "p")))
 
 
+def test_lm_trains_with_ema_param_groups_and_a_torch_optimizer(raw_corpus, tmp_path):
+    from backend.core.engines.ml.modalities.text.tokenizer import train_tokenizer
+    from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, train_language_model
+    from backend.core.engines.ml.training.options import OptimExtras
+
+    data = preprocess(str(raw_corpus), tmp_path / "p", PreprocessOptions(chunk_size_words=40))["output_path"]
+    tok = train_tokenizer(data, tmp_path / "tok", "bpe", vocab_size=400, min_frequency=1)["output_path"]
+    result = train_language_model(LMTrainingParams(
+        dataset_path=data, output_dir=str(tmp_path / "o"), init="scratch", tokenizer_path=tok, n_layer=1, n_embd=32,
+        n_head=2, max_steps=4, num_epochs=5, batch_size=2, max_length=32, learning_rate=1e-3, optimizer="rmsprop",
+        extras=OptimExtras(ema_decay=0.9, lr_multipliers="wte=0.1", deterministic=True)))
+    assert result["optimizer"] == "rmsprop" and result["ema_decay"] == 0.9
+    assert result["determinism"]["deterministic"] and result["metrics"]["steps"] == 4
+
+    with pytest.raises(ValueError, match="no parameter"):
+        train_language_model(LMTrainingParams(
+            dataset_path=data, output_dir=str(tmp_path / "o2"), init="scratch", tokenizer_path=tok, n_layer=1,
+            n_embd=32, n_head=2, max_steps=2, extras=OptimExtras(lr_multipliers="nothing_like_this=2")))
+
+
 def test_output_paths_outside_the_runtime_folder_are_refused(tmp_path, monkeypatch):
     """ISS-0043: a step cannot be told to write outside RUNTIME_PATH."""
     from backend.core.platform.config import settings

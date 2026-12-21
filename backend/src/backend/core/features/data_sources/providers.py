@@ -1,7 +1,7 @@
 """The data-source providers the platform knows, and the search filters of the hubs it implements.
 
-Only what is built is ``available``: the Hugging Face Hub (search, details, import) and the storage kinds a
-connection can be checked for (S3 and local folders). Other hubs and storage services are listed as ``coming_soon``
+Only what is built is ``available``: the Hugging Face Hub, Kaggle, OpenML and torchvision (search, details,
+import; ``connectors.py``) and the storage kinds a connection can be checked for (S3, GCS, Azure Blob, local). Other hubs and storage services are listed as ``coming_soon``
 with a note, so the screen shows them honestly instead of failing when used.
 """
 
@@ -30,20 +30,26 @@ def _provider(pid: str, name: str, badge: str, color: str, kind: str, status: st
         "kind": kind,
         "status": status,
         "note": note,
-        "result_types": ["datasets", "models"] if hub else [],
-        "sort_options": HUB_SORTS if hub and status == "available" else [],
+        "result_types": ["datasets", "models"] if hub and pid == HUGGINGFACE else ["datasets"] if hub else [],
+        "sort_options": HUB_SORTS if pid == HUGGINGFACE and status == "available" else [],
     }
 
 
 PROVIDERS: list[dict[str, Any]] = [
     _provider(HUGGINGFACE, "Hugging Face Hub", "HF", "#E0A100", "hub", "available", None),
-    _provider("kaggle", "Kaggle", "Kg", "#20BEFF", "hub", "coming_soon", NOT_BUILT),
+    _provider("kaggle", "Kaggle", "Kg", "#20BEFF", "hub", "available", "Needs a secret USERNAME:API_KEY"),
+    _provider("openml", "OpenML", "OM", "#1E90FF", "hub", "available", None),
+    _provider("torchvision", "torchvision datasets", "Tv", "#EE4C2C", "hub", "available", "Built-in image datasets"),
     _provider("zenodo", "Zenodo", "Zn", "#636366", "hub", "coming_soon", NOT_BUILT),
     _provider("s3", "Amazon S3", "S3", "#E07A00", "storage", "available", None),
     _provider("local", "Local folder", "Lo", "#636366", "storage", "available", None),
-    _provider("gcs", "Google Cloud Storage", "GC", "#4285F4", "storage", "coming_soon", NOT_BUILT),
+    _provider("gcs", "Google Cloud Storage", "GC", "#4285F4", "storage", "available", None),
+    _provider("azure", "Azure Blob Storage", "Az", "#0078D4", "storage", "available", None),
 ]
-CHECKED_STORAGE = {"s3", "local"}
+CHECKED_STORAGE = {"s3", "local", "gcs", "azure"}
+# Hubs with their own connector (not the Hugging Face HTTP APIs), and storage kinds whose connection takes a secret.
+CONNECTOR_HUBS = {"kaggle", "openml", "torchvision"}
+SECRET_STORAGE = {"s3", "gcs", "azure"}
 
 
 def providers() -> list[dict[str, Any]]:
@@ -91,6 +97,8 @@ _HF_MODEL_FILTERS: list[tuple[str, str, str, str | None]] = [
 def filters(provider_id: str, result_type: str, modalities: set[str]) -> list[dict[str, Any]]:
     """``HubFilter`` chips; a chip is suggested when the project already holds data of its modality."""
     hub(provider_id)
+    if provider_id != HUGGINGFACE:
+        return []
     table = _HF_MODEL_FILTERS if result_type == "models" else _HF_FILTERS
     return [
         {"id": tag, "label": label, "group": group, "suggested": modality is not None and modality in modalities}

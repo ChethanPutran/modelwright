@@ -45,6 +45,7 @@ from backend.api.routes import model_studio as model_studio_routes
 from backend.api.routes import model_studio_authoring as model_studio_authoring_routes
 from backend.api.routes import models as models_routes
 from backend.api.routes import monitoring as monitoring_routes
+from backend.api.routes import plugins as plugins_routes
 from backend.api.routes import projects as projects_routes
 from backend.api.routes import recipes as recipes_routes
 from backend.api.routes import rollouts as rollouts_routes
@@ -68,6 +69,7 @@ from backend.core.features.data_sources import get_data_source_store, reset_data
 from backend.core.features.federated import get_federated_store, reset_federated_store
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.monitoring import reset_monitoring_store, run_collector
+from backend.core.features.plugins import get_plugin_registry
 from backend.core.features.registry.store import reset_registry_store
 from backend.core.features.rollouts import reset_rollout_store
 from backend.core.features.sweeps import reset_sweep_store
@@ -118,6 +120,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.orchestrator = orchestrator
     logger.info("Pipeline orchestrator initialized and started")
     
+    # Plugins (d18 §6): enabled ones register their components and targets; a broken plugin is recorded, not fatal.
+    await asyncio.to_thread(get_plugin_registry().startup)
+
     # Machine utilisation history for the Compute screen (one sample every 5 minutes).
     app.state.utilization_sampler = asyncio.create_task(run_sampler(orchestrator))
     # Answers the join tokens of new worker machines (shared-memory mode only; returns at once otherwise).
@@ -265,6 +270,7 @@ app.include_router(collaboration_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(models_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(audit_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(secrets_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(plugins_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(compute_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(sdk_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(classroom_routes.router, prefix=settings.API_V1_PREFIX)

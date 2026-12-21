@@ -30,8 +30,9 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, cast
 
-from backend.core.engines.ml.runtime import graph_runtime, input_stats
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats
 from backend.core.engines.ml.serving.metrics import server_metrics_source
+from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
 from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
 from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
 
@@ -92,6 +93,18 @@ def _versions() -> dict[str, str]:
     return {"torch": torch.__version__.split("+")[0], "transformers": transformers.__version__}
 
 
+def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
+    """Package versions of the estimator image: the training host's numpy, scikit-learn and skops, plus the boosting
+    library when the model uses one."""
+    from importlib import metadata
+
+    out = {name: metadata.version(pkg) for name, pkg in (("numpy", "numpy"), ("sklearn", "scikit-learn"), ("skops", "skops"))}
+    final = str(spec.get("final_estimator", ""))
+    boosting = "xgboost" if ".XGB" in final else "lightgbm" if ".LGBM" in final else ""
+    out["extra_packages"] = f" {boosting}=={metadata.version(boosting)}" if boosting else ""
+    return out
+
+
 def build_context(model_path: str, context_dir: Path) -> Path:
     src = Path(model_path)
     if not src.is_dir():
@@ -107,6 +120,9 @@ def build_context(model_path: str, context_dir: Path) -> Path:
         shutil.copy(graph_runtime.__file__, context_dir / "graph_runtime.py")
         shutil.copy(input_stats.__file__, context_dir / "input_stats.py")
         server, dockerfile = GRAPH_SERVER_PY, GRAPH_DOCKERFILE
+        if estimator_runtime.is_estimator_model(src):  # scikit-learn model: no torch in the image
+            shutil.copy(estimator_runtime.__file__, context_dir / "estimator_runtime.py")
+            server, dockerfile = ESTIMATOR_SERVER_PY, ESTIMATOR_DOCKERFILE
     else:
         server, dockerfile = SERVER_PY, DOCKERFILE
     (context_dir / "server.py").write_text(server.lstrip(), encoding="utf-8")
@@ -116,8 +132,12 @@ def build_context(model_path: str, context_dir: Path) -> Path:
         import onnxruntime
 
         extra = f" onnxruntime=={onnxruntime.__version__}"
+    versions = _versions()
+    if graph and estimator_runtime.is_estimator_model(src):
+        versions.update(_estimator_versions(graph_runtime.read_json(src / graph_runtime.SPEC_FILE)))
+        extra = versions.pop("extra_packages", "")
     (context_dir / "Dockerfile").write_text(
-        dockerfile.format(port=CONTAINER_PORT, extra_packages=extra, **_versions()), encoding="utf-8"
+        dockerfile.format(port=CONTAINER_PORT, extra_packages=extra, **versions), encoding="utf-8"
     )
     (context_dir / ".dockerignore").write_text("**/__pycache__\n", encoding="utf-8")
     _world_readable(context_dir)

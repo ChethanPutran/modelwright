@@ -48,7 +48,7 @@ view (format Python) writes the same pipeline as SDK code. The API & SDK screen 
 adds assignments; a student's run is linked to an assignment (`PUT /classroom/assignments/{id}/submission`) and its
 metric is read from the run. `/federated` trains one model over simulated sites inside the server (FedAvg or FedProx,
 client sampling, optional update clipping and noise); each site's data is synthetic, and secure aggregation is only a
-flag (see ISS-0396).
+flag (see ISS-0485).
 
 ## Connecting steps on the canvas
 

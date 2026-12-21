@@ -24,6 +24,7 @@ L4 features: built on runs and artifacts; may import every layer below.
 | [`inference/`](inference/README.md) | Serving and release | Batch inference: run a stored model over a dataset and write its predictions. |
 | [`labeling/`](labeling/README.md) | Data | Labeling (d21 "Labeling", D22 §3.2): tasks on a dataset version, each labeler's queue, annotations with boxes, agreement between labelers (Cohen's kappa), export, model suggestions, and saving the labels as a new dataset version. |
 | [`monitoring/`](monitoring/README.md) | Serving and release | Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model servers, prediction drift and alerts. |
+| [`plugins/`](plugins/README.md) | Serving and release | Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest. |
 | [`registry/`](registry/README.md) | Serving and release | Model registry: registered models, versions, stages and model cards (d21 Models). |
 | [`reports/`](reports/README.md) | ML and training | PDF exports (d21 Evaluation "Export PDF", Model card "Export PDF"), rendered when requested and not stored. |
 | [`rollouts/`](rollouts/README.md) | Serving and release | Staged rollouts of a newer model version onto a deployment (d21 Rollout, D22 §3.4). |

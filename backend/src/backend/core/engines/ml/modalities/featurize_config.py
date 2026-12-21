@@ -48,6 +48,10 @@ class FeaturizeConfig(BaseModel):
     clip_seconds: float = Field(
         default=1.0, gt=0, le=60, description="Clips are trimmed or zero-padded to this length (sets the width)"
     )
+    # Point cloud (modality "point_cloud"): n_points per cloud and radial_bins of its distance histogram; graph (modality
+    # "graph") reuses radial_bins as the number of degree-histogram bins.
+    n_points: int = Field(default=1024, ge=16, le=65536, description="Points every cloud is resampled to")
+    radial_bins: int = Field(default=8, ge=2, le=64, description="Histogram bins of distances (clouds) or degrees (graphs)")
     # Video (modality "video"): sampled frames become an image folder (see ml/modalities/video/frames.py).
     frames_per_clip: int = Field(default=8, ge=1, le=256, description="Evenly spaced frames sampled from each clip")
     frame_size: int = Field(default=112, ge=8, le=1024, description="Side of the square frames written (pixels)")

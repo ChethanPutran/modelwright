@@ -110,6 +110,11 @@ def _torch_pin() -> str:
 def export_project(package: ModelPackage, overrides: dict[str, Any] | None = None) -> tuple[str, bytes]:
     """Return (zip file name, zip bytes) of the standalone project."""
     a = analyze(package)
+    if any(c.category == "estimator" for c in a.components.values()):
+        raise ValueError(
+            "Project export writes a PyTorch training script; estimator graphs (scikit-learn) are not exported yet. "
+            "Use the generated code (Code tab) instead."
+        )
     try:
         generated = generate(a)
     except CodegenError as exc:

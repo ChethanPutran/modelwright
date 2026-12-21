@@ -18,7 +18,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `__init__.py`: Stage handlers: the adapters between a pipeline node and the engines (core/engines/ml, data_collection, model_studio, ...).
 - `batch_inference.py`: Run a stored model over a dataset and write its predictions (core/engines/ml/inference/batch.py).
 - `data_collection.py`: Data collection stage: run the job's scrapers in parallel and save the documents they collect.
-- `data_jobs.py`: (no module docstring)
+- `data_jobs.py`: Handlers of the data jobs started from the data screens (ISS-0200): a Hub import, labeling suggestions and saving labels as a dataset version.
 - `data_pipeline.py`: Build a data pipeline revision into a new dataset version (core/features/data_pipelines/build.py).
 - `deployment.py`: Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint.
 - `evaluation.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples.
@@ -37,7 +37,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.deployment`, `features.evaluation`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 

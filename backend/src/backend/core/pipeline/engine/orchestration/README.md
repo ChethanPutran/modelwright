@@ -69,7 +69,7 @@ python -m app.core.engine/orchestration.runner submit-demo
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`models.OrchestrationTask`, `pipeline_bridge.NODE_TASK_NAME`, `pipeline_bridge.RemoteNodeError`, `pipeline_bridge.make_node_task_handler`, `pipeline_bridge.serialize_job`
 
 ### Depends on
 
@@ -77,7 +77,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Imported by
 
-No other backend package.
+`pipeline.compute`
 
 ### Settings read
 
@@ -88,6 +88,8 @@ No other backend package.
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_machine_registration.py`
+- `backend/tests/execution/test_ray_backend.py`
+- `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 
 <!-- module-facts:end -->

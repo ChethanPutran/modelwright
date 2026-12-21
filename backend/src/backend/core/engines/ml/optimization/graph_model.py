@@ -20,8 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+from backend.core.engines.ml.optimization.estimator_model import optimize_estimator_model
 from backend.core.engines.ml.optimization.optimize import dir_size, normalize_optimization_type
-from backend.core.engines.ml.runtime import graph_runtime, input_stats
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats
 
 COPIED_FILES = (
     graph_runtime.MODEL_FILE,
@@ -87,6 +88,10 @@ def optimize_graph_model(
     import torch
     from safetensors.torch import save_file
 
+    if estimator_runtime.is_estimator_model(input_model_path):  # scikit-learn model: only an ONNX export applies
+        return optimize_estimator_model(
+            input_model_path, output_dir, optimization_type, target_sparsity, dataset_path, report
+        )
     report = report or (lambda p, m: None)
     kind = normalize_optimization_type(optimization_type)
     report(5, f"Loading graph model {input_model_path}")

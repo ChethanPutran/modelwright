@@ -14,26 +14,28 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 ### Files
 
 - `__init__.py`: Runtime pieces every trainer and evaluator shares: run hooks, record readers, the graph-model loader.
+- `estimator_runtime.py`: Load and run a model trained from a Model Studio estimator graph (``model_format: mgir-sklearn``).
 - `graph_runtime.py`: Load and run a model trained from a Model Studio graph (``model_format: mgir-pytorch``).
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
+- `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
 
 ### Used by other packages (its public interface)
 
-`graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
 
 ### Depends on
 
-No other backend package.
+`platform.config`
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.model_studio`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
 
 ### Settings read
 
-None.
+`S3_ACCESS_KEY_ID`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_SECRET_ACCESS_KEY`
 
 ### Tests
 
@@ -41,12 +43,16 @@ None.
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/federated/test_federated.py`
 - `backend/tests/ml/test_forecasting.py`
+- `backend/tests/ml/test_streaming.py`
+- `backend/tests/model_studio/test_distributed_training.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_training_controls.py`
+- `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 

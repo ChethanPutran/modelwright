@@ -25,16 +25,21 @@ Rules:
 
 ## Verify recent changes
 - [ ] Test in a browser, not yet done: Sweeps and Automations beyond loading, Deployments, Monitoring and Batch Inference;
-  Compute machine rename and remove against shared workers (ISS-0391).
+  Compute machine rename and remove against shared workers (ISS-0411).
 - [ ] Cosmetics seen, not fixed: the Model Studio first view of a graph is tiny, sidebar counts stay stale until you
   navigate, the Runs loss chart labels steps as epochs.
-- [ ] Delete guard (ISS-0384): no "delete anyway" option, and a model graph a registered model was exported from is
-  not guarded.
+- [ ] Delete guard (ISS-0384, ISS-0394): the Model Studio open dialog shows the refusal without Delete anyway, and a model
+  graph a registered model was exported from is not guarded.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
   image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
+- [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
+  Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
+  with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
+- [ ] Compute screen UI for quotas and cloud machines; cloud providers that create instances (Lambda, RunPod) behind
+  `CloudComputeTarget`; pause-to-checkpoint as a gentler preemption (ISS-0450, ISS-0453).
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
 - [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a
@@ -73,6 +78,9 @@ Rules:
   (`core/engines/ml/*`: missing annotations and docstrings). Branch `refactor/lint-burn-down` (both baselines empty).
 
 ## Training (d13)
+- [x] Shared optimisation options (AMP, accumulation, EMA, param groups, more optimizers, determinism), training-program plugin API with VAE and diffusion programs, DDP/FSDP on one node (tested on CPU). Branch `worktree-agent-af48e6b4e25c75787`.
+- [ ] Distributed: verify NCCL/GPU DDP and FSDP and the multi-node rendezvous on hardware; FSDP optimizer-state checkpoints; distributed language-model and GAN training; EMA under FSDP.
+- [ ] Training programs: flow matching (registered `available=False`), loading programs from user plugins, moving supervised and GAN onto the generic loop.
 - [x] Wire optimizer, scheduler, gradient clipping, mixed precision, checkpointing and early stopping into
   `core/engines/ml/modalities/text/trainer.py` (ISS-0002). Branch `feat/training-controls`.
 - [x] Live loss and metric charts in the Pipeline Runs tab (the stage reporter already sends metrics). Branch
@@ -83,14 +91,20 @@ Rules:
   Canvas, seeded from the Training step, the bound graph and dataset, and one `stages` entry per other stage in it.
 - [x] Recipe form without repeated questions (ISS-0392): a graph-bound recipe stores `model_type: graph` and hides
   Model family; the dataset's target setting prefills Target column and Task.
-- [ ] Recipe sections for stages the attached pipeline lacks shown as unused, and a pipeline stage the recipe does not
-  cover flagged (extends the existing recipe check, D22 §4.4).
+- [x] Recipe sections for stages the attached pipeline lacks shown as unused, and pipeline steps the recipe does not cover
+  flagged (ISS-0394).
 
 ## Data (d11)
 - [x] Test split in preprocessing (ISS-0013). Branch `feat/data-stages`.
 - [x] Dataset upload screen (the `POST /preprocessing/upload` endpoint exists). `/datasets` page and API. Branch `feat/data-stages`.
 - [x] Import from the Hugging Face Hub as a data-collection source (`huggingface`, dataset viewer API). Branch `feat/data-stages`.
 - [x] Show `stats.json` (document counts, duplicates removed, lengths) in the step details. Branch `feat/data-stages`.
+- [x] Connectors: Kaggle, OpenML, torchvision datasets; GCS and Azure Blob connection checks (ISS-0411).
+- [x] Evaluation slices and train/test leakage (exact, near-duplicate, group) for image-folder classifiers; dataset `split_leakage` check (ISS-0112, ISS-0412).
+- [x] Streaming record sources (`s3://` platform bucket shards, `hf://`) behind `load_records` (ISS-0414).
+- [x] Synthetic rows: the `synthesize` data-pipeline step (table, text, image).
+- [x] `graph` and `point_cloud` modalities featurized into descriptor tables (ISS-0413).
+- [ ] Leakage and slices for table and text evaluation; storage browsing and import from GCS/Azure/S3 connections; a native graph/point-cloud network; epoch-wise streaming training.
 
 ## Evaluation and deployment (d07, d18)
 - [x] Batch inference stage (run a stored model over a dataset). Branch `feat/batch-inference`.
@@ -106,7 +120,7 @@ Rules:
 
 - [x] Classroom (`/classroom`), federated learning simulator (`/federated-jobs`), `modelwright-sdk` and the `mw`
   CLI, Python code view of a pipeline (ISS-0101, ISS-0105, ISS-0084). Uncommitted at the time of writing. Still to do:
-  a federated pipeline stage and real datasets/graphs across sites, classroom reminders (ISS-0395, ISS-0396, ISS-0392).
+  a federated pipeline stage and real datasets/graphs across sites, classroom reminders (ISS-0484, ISS-0485, ISS-0481).
 
 ## Platform foundations (d19 phase 0)
 - [x] Run history store, SQLite or Postgres (ISS-0004 slice 1). Branch `feat/platform-foundations`.
@@ -123,6 +137,11 @@ Rules:
 - [x] Decide on the legacy packages (ISS-0007, ISS-0008): unreachable modules and Spark removed.
 
 ## Model Studio MVP (d09, d10, d12; d19 phase 1)
+- [x] Classical ML estimators as a component family (`estimator.*`: scikit-learn, optional xgboost and lightgbm), with
+  validation (`E-EST-*`), code generation, a fit trainer with stop and cross-validation, evaluation and a torch-free
+  server (d09 §9.x). Branch `feat/model-studio-estimators`.
+- [ ] Estimator follow-ups (ISS-0395 to ISS-0399): imputer and encoder transforms, interruptible xgboost and lightgbm
+  fits, a project export and code sync for estimator graphs, CalibratedClassifierCV for SVC before scikit-learn 1.11.
 - [x] MGIR schema and validator with shape inference for the first component set (MLP, CNN, RNN, attention, norms,
   activations; losses still to come as objective graphs). Branch `feat/model-studio`.
 - [x] Canvas page on `@xyflow/react` with a palette, an inspector and shape badges on edges. Branch `feat/model-studio`.
@@ -138,6 +157,10 @@ Rules:
   (d09 §4, d10 §7). Branch `feat/model-studio-subgraphs`.
 - [x] Subgraphs: collapse/expand in place on the parent canvas; edit definition parameters in the UI. Branch
   `feat/subgraph-collapse`.
+- [x] Model Studio: flow and point-cloud component packs, incremental validation (`NodeCache`, `cache_key` on validate) and the
+  plugin system (`core/features/plugins`, `/plugins` routes). PR #214.
+- [ ] Plugins: registries for connector, stage and metric kinds; route the Plugins page and show status and errors
+  (ISS-0460).
 - [x] ELK auto-layout in a Web Worker (d10 §2.3). Branch `feat/model-studio-subgraphs`.
 - [x] Zustand store with Immer patches for undo (d10 §2.2). Branch `feat/studio-store`.
 - [x] Losses as objective graphs (five loss components, an `objective` submodel used by graph training). Branch

@@ -20,6 +20,7 @@ folder) and ``service``.
 - `__init__.py`: Data sources (d21 "DataSources", D22 §3.2): the provider catalog, the project's storage connections with a live status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``).
 - `connection_rules.py`: What a storage connection may be (ISS-0245): the provider must be a built storage kind, the URI must fit it, a local folder must lie where steps may read, and credentials are only ever named by secret (never held here).
 - `connections.py`: Live status of storage connections: each listed connection is checked when the list is read.
+- `connectors.py`: Dataset hubs other than Hugging Face: Kaggle, OpenML and the torchvision built-in datasets.
 - `hub.py`: The Hugging Face Hub, read through its public HTTP APIs (search, repository info, the dataset viewer).
 - `image_folder.py`: Turning imported Hub Parquet files with an image column into an image folder (ISS-0150).
 - `importer.py`: Importing a Hugging Face dataset into ``core/engines/datasets``: the Parquet files of one config and the chosen splits.
@@ -30,7 +31,7 @@ folder) and ``service``.
 
 ### Used by other packages (its public interface)
 
-`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `get_data_source_store`, `providers`, `reset_data_source_store`, `store.get_data_source_store`
+`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `connections`, `connectors`, `get_data_source_store`, `providers`, `reset_data_source_store`, `service`, `store.DataSourceStore`, `store.get_data_source_store`
 
 ### Depends on
 
@@ -38,7 +39,7 @@ folder) and ``service``.
 
 ### Imported by
 
-`api.routes`, `controllers`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
