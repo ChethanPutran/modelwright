@@ -101,3 +101,42 @@ test('a Training step shows its data, model and recipe, not the recipe\'s hyperp
   const other = { id: 'evaluation', fields: [{ key: 'a' }], advancedFields: [{ key: 'b' }] };
   assert.equal(stepOnly(other), other);
 });
+
+test('the inspector shows "Run only if" with the settings and the other advanced settings folded', () => {
+  const def = {
+    id: 'release',
+    fields: [{ key: 'model_path', type: 'artifact' }, { key: 'model_name' }],
+    advancedFields: [{ key: 'task' }, { key: 'recipe' }, { key: 'run_if', suggest: 'step_outputs' }, { key: 'compute_pool' }, { key: 'pin', type: 'boolean' }],
+  };
+  const shown = m.inspectorFields(def, {});
+  assert.deepEqual(shown.controls.map((f) => f.key), ['model_name', 'recipe', 'run_if']);
+  assert.deepEqual(shown.advanced.map((f) => [f.key, f.as]), [['task', 'control'], ['compute_pool', 'control'], ['pin', 'toggle']]);
+});
+
+test('"Run only if" suggests the outputs of the steps before the step, nearest first, by name when one unique word', () => {
+  const defs = [
+    { id: 'training', conditionOutputs: [{ path: 'target_met', label: 'Target reached', type: 'boolean' }] },
+    { id: 'evaluation', conditionOutputs: [{ path: 'criteria_passed', label: 'Pass criteria met', type: 'boolean' }, { path: 'metrics.macro_f1', label: 'Macro F1', type: 'number' }] },
+    { id: 'release' },
+  ];
+  const nodes = [
+    { id: 'n1', type: 'training', name: 'Train model' },
+    { id: 'n2', type: 'evaluation', name: 'evaluate' },
+    { id: 'n3', type: 'release', name: 'release' },
+    { id: 'n4', type: 'evaluation', name: 'other' },
+  ];
+  const edges = [{ source: 'n1', target: 'n2' }, { source: 'n2', target: 'n3' }];
+  assert.deepEqual(m.conditionChoices('n3', nodes, edges, defs).map((c) => c.value), [
+    'evaluate.criteria_passed', 'evaluate.metrics.macro_f1', 'n1.target_met',
+  ]);
+  assert.deepEqual(m.conditionChoices('n1', nodes, edges, defs), []);
+});
+
+test('suggestions match the part being written and a pick finishes a number with an operator', () => {
+  const metrics = [{ value: 'accuracy', label: 'Accuracy', type: 'number' }, { value: 'macro_f1', label: 'Macro F1', type: 'number' }];
+  assert.deepEqual(m.suggestionMatches('accuracy >= 0.9, f1', metrics, ',').map((c) => c.value), ['macro_f1']);
+  assert.deepEqual(m.suggestionMatches('accuracy >= 0.9', metrics, ','), []);
+  assert.equal(m.applySuggestion('accuracy >= 0.9, f1', metrics[1], ','), 'accuracy >= 0.9, macro_f1 >= ');
+  assert.equal(m.applySuggestion('', metrics[0], ','), 'accuracy >= ');
+  assert.equal(m.applySuggestion('eva', { value: 'evaluate.criteria_passed', type: 'boolean' }), 'evaluate.criteria_passed');
+});

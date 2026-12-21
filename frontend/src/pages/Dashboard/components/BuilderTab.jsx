@@ -17,7 +17,7 @@ import AssistantChat from './builder/AssistantChat';
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply, withStreamedText } from '../../ModelStudio/assistantMessages.js';
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
-import { NODE_H, NODE_W, draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
+import { NODE_H, NODE_W, conditionChoices, draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import { centredPosition } from '../../../utils/alignGuides';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
@@ -328,6 +328,11 @@ export const BuilderTab = ({
   const effectiveSelected = nodes.some((n) => n.id === selectedId) ? selectedId : runningId !== dismissedRunId ? runningId : null;
   const selected = nodes.find((n) => n.id === effectiveSelected) || null;
   const nameOf = (id) => nodes.find((n) => n.id === id)?.name || id;
+  // What the selected step's "Run only if" can read: the condition outputs of the steps before it.
+  const gateChoices = useMemo(
+    () => (selected ? conditionChoices(selected.id, nodes, edges, STAGE_DEFINITIONS) : []),
+    [selected, nodes, edges],
+  );
   // What the selected step needs: the backend's account of every input (who supplies it, or that nothing does), else
   // the arrows into it and any typed-in path while that loads.
   const literalInputs = (selectedDef) => (!selected || !selectedDef ? [] : [...(selectedDef.fields || []), ...(selectedDef.advancedFields || [])]
@@ -592,6 +597,16 @@ export const BuilderTab = ({
     }
     const from = stages.find((s) => s.id === source);
     const to = stages.find((s) => s.id === target);
+    if (plan.orderOnly && !saved) {
+      notify(`${from.name} hands ${to.name} no data, so this arrow only orders the steps: save the pipeline first, then draw it.`, 'warning');
+      return;
+    }
+    if (plan.orderOnly) {
+      setDefinition((d) => ({ ...d, document: { ...d.document, edges: [...d.document.edges, { source, target }] } }));
+      setDefinitionDirty(true);
+      notify(`${to.name} now runs after ${from.name}. Set its "Run only if" (e.g. ${from.name}'s pass criteria) and save the pipeline.`, 'success');
+      return;
+    }
     if (saved) {
       setDefinition((d) => ({ ...d, document: { ...d.document, edges: [...d.document.edges, { source, target }] } }));
       setDefinitionDirty(true);
@@ -918,6 +933,7 @@ export const BuilderTab = ({
         wired={wired}
         inputChoices={inputChoices}
         inputColumns={inputColumns.columns}
+        conditionChoices={gateChoices}
         resources={selected?.run?.resources}
         runId={saved ? definition.latest_run?.execution_id || null : executionId || null}
         onSelect={(id) => setSelectedId(id)}

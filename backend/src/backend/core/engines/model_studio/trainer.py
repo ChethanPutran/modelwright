@@ -38,6 +38,7 @@ from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.tasks.metrics import classification_scores
 from backend.core.engines.ml.training import distributed
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
@@ -73,7 +74,7 @@ class GraphTrainingParams:
     scheduler: str = "cosine"  # cosine | linear | constant
     grad_clip: float = 1.0
     early_stopping_patience: int = 3
-    target_metric: str = ""  # val_loss | val_accuracy: stop once it reaches target_value (empty = no target)
+    target_metric: str = ""  # val_loss | val_accuracy | val_macro_f1 | ...: stop once it reaches target_value (empty = no target)
     target_op: str = "<="
     target_value: float = 0.0
     validation_split: float = 0.2
@@ -191,8 +192,9 @@ def _load_objective(package: ModelPackage, task: str) -> Objective | None:
 def _metrics(task: str, logits: Any, targets: Any) -> dict[str, float]:
     import torch
 
-    if task == "classification":
-        return {"accuracy": float((logits.argmax(dim=-1) == targets).float().mean())}
+    if task == "classification":  # accuracy and the macro / weighted F1, precision and recall (val_* each epoch)
+        classes = [str(i) for i in range(int(logits.shape[-1]))]
+        return classification_scores(logits.argmax(dim=-1), targets, classes)[0]
     pred = logits.reshape(targets.shape)  # [B] for one target, [B, H] for several
     err = pred - targets
     mse = float((err**2).mean())
@@ -632,6 +634,8 @@ def _epoch_message(record: dict[str, Any]) -> str:
         parts.append(f"val loss {record['val_loss']:.4f}")
     if "val_accuracy" in record:
         parts.append(f"val acc {record['val_accuracy']:.3f}")
+    if "val_macro_f1" in record:
+        parts.append(f"val macro F1 {record['val_macro_f1']:.3f}")
     if "val_r2" in record:
         parts.append(f"val R² {record['val_r2']:.3f}")
     return ", ".join(parts)

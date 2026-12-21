@@ -19,6 +19,7 @@ CANONICAL = {
     "eval_loss": "val_loss",
     "val_loss": "val_loss",
     "val_accuracy": "val_accuracy",
+    "val_macro_f1": "val_macro_f1",
     "val_r2": "val_r2",
     "eval_perplexity": "val_perplexity",
     "learning_rate": "learning_rate",

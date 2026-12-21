@@ -7,15 +7,20 @@ from typing import Any
 import numpy as np
 
 
-def classification_metrics(logits: Any, y: Any, classes: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+def classification_scores(pred: Any, y: Any, classes: list[str]) -> tuple[dict[str, float], dict[str, Any], Any]:
+    """Accuracy and the macro and weighted precision, recall and F1 of predicted class indices against true ones.
+
+    Returns (scores, per-class precision/recall/F1/support, the confusion matrix ``[true, predicted]``). Macro averages
+    skip classes with no true samples; the weighted F1 weighs each class by its support.
+    """
     import torch
 
-    loss = float(torch.nn.functional.cross_entropy(logits, y))
-    pred = logits.argmax(dim=-1)
     n = len(classes)
+    pred, y = pred.cpu(), y.cpu()
     confusion = torch.zeros(n, n, dtype=torch.long)
     confusion.index_put_((y, pred), torch.ones_like(y), accumulate=True)
-    per_class, f1s = {}, []
+    per_class: dict[str, Any] = {}
+    present: list[tuple[float, float, float, int]] = []
     for i, name in enumerate(classes):
         tp = int(confusion[i, i])
         predicted, actual = int(confusion[:, i].sum()), int(confusion[i].sum())
@@ -29,12 +34,24 @@ def classification_metrics(logits: Any, y: Any, classes: list[str]) -> tuple[dic
             "support": actual,
         }
         if actual:
-            f1s.append(f1)
-    metrics = {
-        "loss": round(loss, 5),
-        "accuracy": round(float((pred == y).float().mean()), 4),
-        "macro_f1": round(sum(f1s) / max(1, len(f1s)), 4),
+            present.append((precision, recall, f1, actual))
+    count, total = max(1, len(present)), max(1, sum(p[3] for p in present))
+    scores = {
+        "accuracy": float((pred == y).float().mean()) if len(y) else 0.0,
+        "macro_precision": sum(p[0] for p in present) / count,
+        "macro_recall": sum(p[1] for p in present) / count,
+        "macro_f1": sum(p[2] for p in present) / count,
+        "weighted_f1": sum(p[2] * p[3] for p in present) / total,
     }
+    return scores, per_class, confusion
+
+
+def classification_metrics(logits: Any, y: Any, classes: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    import torch
+
+    loss = float(torch.nn.functional.cross_entropy(logits, y))
+    scores, per_class, confusion = classification_scores(logits.argmax(dim=-1), y, classes)
+    metrics = {"loss": round(loss, 5), **{k: round(v, 4) for k, v in scores.items()}}
     return metrics, {"per_class": per_class, "confusion_matrix": {"labels": classes, "matrix": confusion.tolist()}}
 
 

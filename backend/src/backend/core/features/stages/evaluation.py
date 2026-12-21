@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
+from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
@@ -14,6 +15,10 @@ from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
+
+
+class CriteriaNotMetError(RuntimeError):
+    """The model was evaluated, but at least one of the step's pass criteria failed."""
 
 
 class EvaluationHandler(BaseHandler[EvaluationJob]):
@@ -43,12 +48,20 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             if mistakes is not None:  # every wrong prediction, beside the report (core/features/evaluation/reports.py)
                 result["mistakes_total"] = len(mistakes)
                 write_mistakes(report_path, mistakes)
-            report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
             mt = result["metrics"]
-            result.update({"success": True, "report_path": str(report_path),
-                           "summary": headline(result) if graph
-                           else f"perplexity {mt['perplexity']}, token accuracy {mt['token_accuracy']}"})
+            failed = ""
+            if c.criteria:  # pass criteria (core/engines/ml/evaluation/criteria.py), recorded in the report too
+                rows = check_criteria(c.criteria, mt)
+                result.update({"criteria": rows, "criteria_passed": all(r["passed"] for r in rows)})
+                failed = describe_failures(rows, sorted(mt))
+            report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            summary = headline(result) if graph else f"perplexity {mt['perplexity']}, token accuracy {mt['token_accuracy']}"
+            if c.criteria:
+                summary += "; criteria met" if not failed else f"; criteria not met: {failed}"
+            result.update({"success": True, "report_path": str(report_path), "summary": summary})
             c.evaluation_results = mt
+            if failed and c.fail_on_criteria:
+                raise CriteriaNotMetError(f"Pass criteria not met: {failed} (report: {report_path})")
             job.result = result
             await self._mark_completed(job, result)
             return result

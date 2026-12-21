@@ -46,6 +46,28 @@ def _field(key: str, label: str, type_: str, **extra: Any) -> dict[str, Any]:
     return {"key": key, "label": label, "type": type_, **{k: v for k, v in extra.items() if v is not None}}
 
 
+def _number_outputs(prefix: str, labels: dict[str, str]) -> list[dict[str, Any]]:
+    """``conditionOutputs`` rows for numeric results: what a later step's ``run_if`` can compare (``<step>.<path>``)."""
+    return [{"path": f"{prefix}{key}", "label": label, "type": "number"} for key, label in labels.items()]
+
+
+# Validation metrics a training step can report (graph: val_*, language model: eval_*), for targets and conditions.
+TRAINING_METRICS = {
+    "train_loss": "Train loss",
+    "eval_loss": "Eval loss (language model)",
+    "eval_perplexity": "Eval perplexity (language model)",
+    "val_loss": "Validation loss",
+    "val_accuracy": "Validation accuracy",
+    "val_macro_f1": "Validation macro F1",
+    "val_macro_precision": "Validation macro precision",
+    "val_macro_recall": "Validation macro recall",
+    "val_weighted_f1": "Validation weighted F1",
+    "val_rmse": "Validation RMSE",
+    "val_mae": "Validation MAE",
+    "val_r2": "Validation R²",
+}
+
+
 # ----------------------------------------------------------------- stages
 
 
@@ -419,6 +441,10 @@ def _training() -> dict[str, Any]:
         "color": "#ea580c",
         "produces": [{"kind": "model", "key": "model_path", "label": "Trained Model"}],
         "requires": ["clean_data"],
+        "conditionOutputs": [
+            {"path": "target_met", "label": "Target metric reached", "type": "boolean"},
+            *_number_outputs("metrics.", TRAINING_METRICS),
+        ],
         # The step holds its input data, its model and the recipe; the hyperparameters (advancedFields) are a recipe's
         # settings, kept in the catalog because the recipe form and its validation are built from it (D22 §4.1).
         "settingsFromRecipe": True,
@@ -610,9 +636,9 @@ def _training() -> dict[str, Any]:
             _field(
                 "target_metric", "Stop when metric reaches target", "select", default=_default(C, "target_metric"),
                 helperText=C.model_fields["target_metric"].description,
-                options=[_opt("", "No target"), _opt("eval_loss", "Eval loss (language model)"),
-                         _opt("eval_perplexity", "Eval perplexity (language model)"),
-                         _opt("val_loss", "Validation loss (graph)"), _opt("val_accuracy", "Validation accuracy (graph)")],
+                options=[_opt("", "No target"), *(
+                    _opt(key, TRAINING_METRICS[key]) for key in get_args(C.model_fields["target_metric"].annotation) if key
+                )],
             ),
             _field(
                 "target_op", "Target comparison", "select", default=_default(C, "target_op"),
@@ -768,12 +794,20 @@ def _finetuning() -> dict[str, Any]:
 
 
 def _evaluation() -> dict[str, Any]:
+    from backend.core.engines.ml.evaluation.config import EvaluationConfig as C
+    from backend.core.engines.ml.evaluation.metrics import METRIC_LABELS
+
     return {
         "id": "evaluation",
         "name": "Evaluation",
         "color": "#0f766e",
         "produces": [{"kind": "report", "key": "report_path", "label": "Evaluation Report"}],
         "requires": [],
+        "gatesLaterSteps": True,  # an arrow from it may only order a later step (its run_if reads criteria_passed)
+        "conditionOutputs": [
+            {"path": "criteria_passed", "label": "Pass criteria met", "type": "boolean"},
+            *_number_outputs("metrics.", METRIC_LABELS),
+        ],
         "fields": [
             _field(
                 "model_path",
@@ -790,9 +824,17 @@ def _evaluation() -> dict[str, Any]:
                 helperText="Empty = previous data step (validation split)",
             ),
             _field("prompts", "Sample prompts (one per line)", "text", placeholder="e.g., Volcanoes are"),
+            _field(
+                "criteria", "Pass criteria", "text", default="", placeholder="e.g. accuracy >= 0.9, macro_f1 >= 0.85",
+                helperText=C.model_fields["criteria"].description,
+                suggestions=[{"value": key, "label": label, "type": "number"} for key, label in METRIC_LABELS.items()],
+                separator=",",
+            ),
         ],
         "advancedFields": [
             _field("max_batches", "Max batches", "number", min=1, default=50),
+            _field("fail_on_criteria", "Fail the step when a criterion is not met", "boolean",
+                   default=_default(C, "fail_on_criteria"), helperText=C.model_fields["fail_on_criteria"].description),
         ],
     }
 
@@ -1097,7 +1139,7 @@ BUILDERS = [
 
 
 RUN_IF_FIELD = _field(
-    "run_if", "Run only if", "text", default="",
+    "run_if", "Run only if", "text", default="", suggest="step_outputs",
     helperText="Skip this step unless an earlier step's output says so, e.g. train.target_met or "
     "train.metrics.eval_loss <= 2. A skipped step is recorded as skipped, not failed",
 )
