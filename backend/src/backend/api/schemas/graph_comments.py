@@ -150,7 +150,7 @@ class LiveRoom(Contract):
 
 
 class LiveOpsFrame(Contract):
-    """Client -> server on ``WS /model-graphs/{id}/live`` (token as the ``llm-platform.bearer`` subprotocol, project
+    """Client -> server on ``WS /model-graphs/{id}/live`` (token as the ``modelwright.bearer`` subprotocol, project
     as the ``project`` query parameter). Other client frames: ``{"type": "cursor", "cursor": {x, y} | null}``,
     ``{"type": "select", "node_uid", "editing"}``, ``{"type": "ping"}`` and ``{"type": "sync"}`` (send the room again).
     Operations are defined in ``core/engines/model_studio/live_ops.py``."""

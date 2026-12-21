@@ -1,7 +1,7 @@
 """Isolation tier T1 of custom component tests (ISS-0122): hardened container options, timeout, cleanup, tier rules.
 
 Docker is faked. The live container tests run only with MW_LIVE_SANDBOX_IMAGE set to a local image with Python and
-PyTorch (e.g. ``llm-platform-backend:cpu``); they never pull an image.
+PyTorch (e.g. ``modelwright-backend:cpu``); they never pull an image.
 """
 
 from __future__ import annotations

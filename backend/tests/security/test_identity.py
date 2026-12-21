@@ -21,7 +21,7 @@ from backend.core.tenancy.identity import auth, oidc
 from backend.core.tenancy.identity import store as identity
 
 ISSUER = "https://idp.example.test/realms/platform"
-CLIENT_ID = "llm-platform-ui"
+CLIENT_ID = "modelwright-ui"
 
 
 def _app() -> FastAPI:
@@ -251,7 +251,8 @@ def test_oidc_access_tokens_sign_users_in_with_their_role(idp: rsa.RSAPrivateKey
 
 
 def test_roles_from_claims_and_action_mapping() -> None:
-    assert oidc.roles_from("viewer llm-platform:admin other") == ["viewer", "admin"]
+    assert oidc.roles_from("viewer modelwright:admin other") == ["viewer", "admin"]
+    assert oidc.roles_from("llm-platform:developer") == ["developer"]  # the prefix from before the rename
     assert oidc.roles_from(["Developer", 3]) == ["developer"]
     assert oidc.roles_from(None) == []
     assert oidc.claim({"a": {"b": ["x"]}}, "a.b") == ["x"]

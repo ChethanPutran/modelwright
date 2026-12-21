@@ -41,9 +41,13 @@ SERVER_UID = 10001  # the non-root user of the model server image (serving.py Do
 NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 NAME_LABEL = "app.kubernetes.io/name"
 PART_OF_LABEL = "app.kubernetes.io/part-of"
-PART_OF = "llm-platform"
-ROLE_LABEL = "llm-platform/role"
-VERSION_LABEL = "llm-platform/version"
+PART_OF = "modelwright"
+ROLE_LABEL = "modelwright/role"
+VERSION_LABEL = "modelwright/version"
+# Names applied before the rename to Modelwright: pods carrying them are still listed and read.
+LEGACY_PART_OF = "llm-platform"
+LEGACY_ROLE_LABEL = "llm-platform/role"
+LEGACY_VERSION_LABEL = "llm-platform/version"
 CANDIDATE_ROLE = "candidate"
 SERVICE_PORT = 80
 KUBECTL_TIMEOUT_SECONDS = 120
@@ -209,12 +213,12 @@ def _pod_view(pod: dict[str, Any], deployment_id: str, namespace: str, context: 
     status = pod.get("status") or {}
     ready = any(c.get("type") == "Ready" and c.get("status") == "True" for c in status.get("conditions") or [])
     phase = str(status.get("phase") or "unknown").lower()
-    version = str(labels.get(VERSION_LABEL) or "")
+    version = str(labels.get(VERSION_LABEL) or labels.get(LEGACY_VERSION_LABEL) or "")
     ip = status.get("podIP")
     return {
         "deployment_id": deployment_id,
         "container": meta.get("name"),
-        "role": labels.get(ROLE_LABEL) or "replica",
+        "role": labels.get(ROLE_LABEL) or labels.get(LEGACY_ROLE_LABEL) or "replica",
         "model_version": int(version) if version.isdigit() else None,
         "restart_count": sum(int(c.get("restartCount") or 0) for c in status.get("containerStatuses") or []),
         # A pod that runs but fails its readiness probe gets no traffic from the Service: not counted as running.
@@ -232,7 +236,7 @@ def list_pods(deployment_id: str, namespace: str, context: str = "", run: Kubect
     if not NAME_PATTERN.match(namespace):
         raise DeploymentError(f"Namespace {namespace!r} is not a valid Kubernetes name")
     out = _kubectl(
-        ["get", "pods", "-n", namespace, "-l", f"{PART_OF_LABEL}={PART_OF}", "-o", "json"],
+        ["get", "pods", "-n", namespace, "-l", f"{PART_OF_LABEL} in ({PART_OF},{LEGACY_PART_OF})", "-o", "json"],
         context,
         LIST_TIMEOUT_SECONDS,
         run,

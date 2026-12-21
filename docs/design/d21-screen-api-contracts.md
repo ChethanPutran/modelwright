@@ -695,7 +695,7 @@ free slot in the room).
 
 **Live room (implemented, 2026-12-19, ISS-0121).** `WS /model-graphs/{graph_id}/live` (`live_router` in
 `api/routes/model_studio.py`, rooms in `core/engines/model_studio/live.py`, operations in `live_ops.py`). The token is
-the `llm-platform.bearer` subprotocol and the project the `project` query parameter, as for `/ws/*`; the caller needs
+the `modelwright.bearer` subprotocol and the project the `project` query parameter, as for `/ws/*`; the caller needs
 the role of `action_for("PUT", "/model-graphs/{id}")` (developer) and the graph must be in that project, else the
 handshake is closed with 1008. Frames (contracts `LiveOpsFrame`, `LiveServerFrame` in `api/schemas/graph_comments.py`):
 

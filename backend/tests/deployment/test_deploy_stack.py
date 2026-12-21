@@ -42,6 +42,8 @@ class _FakeDocker:
         self.ran: list[dict[str, Any]] = []
         self.containers = self
         self.networks = self
+        self.images = self
+        self.removed_images: list[str] = []
 
     def list(self, all: bool = False, filters: dict[str, str] | None = None) -> list[_FakeContainer]:
         key, _, value = (filters or {}).get("label", "").partition("=")
@@ -49,6 +51,9 @@ class _FakeDocker:
 
     def get(self, name: str) -> Any:
         raise docker.errors.NotFound(name)
+
+    def remove(self, tag: str) -> None:  # images.remove
+        self.removed_images.append(tag)
 
     def run(self, image: str, **kwargs: Any) -> _FakeContainer:
         self.ran.append({"image": image, **kwargs})
@@ -105,8 +110,8 @@ def test_new_containers_carry_the_stack_label_only_when_a_stack_is_named(
     shared_daemon: _FakeDocker, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(settings, "DEPLOY_NETWORK", "models")
-    monkeypatch.setattr(serving, "build_image", lambda *a, **k: ("llm-platform/model-x:v2", None, tmp_path))
-    monkeypatch.setattr(candidates, "build_image", lambda *a, **k: ("llm-platform/model-x:v2", None, tmp_path))
+    monkeypatch.setattr(serving, "build_image", lambda *a, **k: ("modelwright/model-x:v2", None, tmp_path))
+    monkeypatch.setattr(candidates, "build_image", lambda *a, **k: ("modelwright/model-x:v2", None, tmp_path))
     monkeypatch.setattr(candidates, "wait_healthy", lambda *a, **k: None)
     monkeypatch.setattr(candidates, "_published_port", lambda container: 49200)
 
@@ -131,3 +136,24 @@ def test_stop_candidate_removes_only_this_stacks_candidates(
 
     assert candidates.stop_candidate(DEV_ID)["removed_containers"] == ["cand-dev"]
     assert not theirs.removed
+
+
+def test_containers_labelled_before_the_rename_are_still_listed_and_managed(
+    shared_daemon: _FakeDocker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    legacy = _FakeContainer(
+        "llm-model-old-v2",
+        {
+            serving.LEGACY_LABEL: PROD_ID,
+            f"{serving.LEGACY_LABEL}.role": "candidate",
+            f"{serving.LEGACY_LABEL}.version": "2",
+        },
+    )
+    shared_daemon.existing.append(legacy)
+    monkeypatch.setattr(settings, "DEPLOY_STACK", "")
+
+    listed = {d["container"]: d for d in serving.list_deployments()}
+    assert listed["llm-model-old-v2"]["deployment_id"] == PROD_ID
+    assert (listed["llm-model-old-v2"]["role"], listed["llm-model-old-v2"]["model_version"]) == ("candidate", 2)
+    assert candidates.stop_candidate(PROD_ID, version=2)["removed_containers"] == ["llm-model-old-v2"]
+    assert shared_daemon.removed_images == ["modelwright/model-111111111111:v2", "llm-platform/model-111111111111:v2"]

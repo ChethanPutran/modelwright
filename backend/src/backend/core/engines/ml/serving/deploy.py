@@ -38,12 +38,16 @@ from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
 
 logger = logging.getLogger(__name__)
 
-LABEL = "llm-platform.deployment"
+LABEL = "modelwright.deployment"
 ROLE_LABEL = f"{LABEL}.role"  # "candidate" on a rollout's candidate containers
 VERSION_LABEL = f"{LABEL}.version"  # registry version a candidate container serves
+# Containers and images made before the rename to Modelwright: still listed, read and removed, never created.
+LEGACY_LABEL = "llm-platform.deployment"
+IMAGE_PREFIX = "modelwright/model-"
+LEGACY_IMAGE_PREFIX = "llm-platform/model-"
 # The stack (DEPLOY_STACK) that made a container, image or rollout network, so stacks sharing one Docker daemon (prod
 # and dev on a server) each see and manage only their own model containers (ISS-0488).
-STACK_LABEL = "llm-platform.stack"
+STACK_LABEL = "modelwright.stack"
 CONTAINER_PORT = 8000
 BUILD_LOG_INTERVAL_SECONDS = 5  # report a build log line at least this often
 RESTART_TIMEOUT_SECONDS = 10  # how long a container may take to stop before Docker kills it
@@ -62,15 +66,22 @@ def stack_labels() -> dict[str, str]:
 
 def stack_containers(client: Any, deployment_id: str | None = None, all: bool = True) -> list[Any]:
     """This stack's model containers, of one deployment or all. A container belongs to the stack whose DEPLOY_STACK
-    equals its stack label; containers without one (made before the setting) belong to the stack that leaves it empty."""
+    equals its stack label; containers without one (made before the setting) belong to the stack that leaves it
+    empty."""
     from backend.core.platform.config import settings
 
-    label = f"{LABEL}={deployment_id}" if deployment_id else LABEL
-    return [
-        c
-        for c in client.containers.list(all=all, filters={"label": label})
-        if (c.labels or {}).get(STACK_LABEL, "") == settings.DEPLOY_STACK
-    ]
+    found: dict[str, Any] = {}
+    for key in (LABEL, LEGACY_LABEL):
+        label = f"{key}={deployment_id}" if deployment_id else key
+        for c in client.containers.list(all=all, filters={"label": label}):
+            found.setdefault(c.name, c)  # names are unique on a daemon; a container may carry both labels
+    return [c for c in found.values() if (c.labels or {}).get(STACK_LABEL, "") == settings.DEPLOY_STACK]
+
+
+def container_label(container: Any, label: str) -> str | None:
+    """A deployment label of a container (``LABEL`` or one derived from it), read under the legacy prefix too."""
+    labels = container.labels or {}
+    return labels.get(label) or labels.get(LEGACY_LABEL + label.removeprefix(LABEL))
 
 
 def _client() -> Any:
@@ -181,7 +192,7 @@ def network_name(deployment_id: str) -> str:
 
 
 def image_tag(deployment_id: str) -> str:
-    return f"llm-platform/model-{deployment_id.replace('-', '')[:12]}:latest"
+    return f"{IMAGE_PREFIX}{deployment_id.replace('-', '')[:12]}:latest"
 
 
 def build_image(
@@ -206,7 +217,8 @@ def build_image(
     report(10, f"Building image {tag} (first build downloads torch; later builds reuse the cached layer)")
     log_tail: list[str] = []
     last = time.time()
-    for chunk in client.api.build(path=str(ctx), tag=tag, rm=True, decode=True, labels={LABEL: deployment_id, **stack_labels()}):
+    labels = {LABEL: deployment_id, **stack_labels()}
+    for chunk in client.api.build(path=str(ctx), tag=tag, rm=True, decode=True, labels=labels):
         if should_stop():
             raise DeploymentError("Deployment stopped by the user during the image build")
         if "error" in chunk:
@@ -384,7 +396,7 @@ def upgrade_replicas(
     replicas = [
         c
         for c in stack_containers(client, deployment_id)
-        if (c.labels or {}).get(ROLE_LABEL) != "candidate"
+        if container_label(c, ROLE_LABEL) != "candidate"
     ]
     if not replicas:
         raise DeploymentError("The deployment has no containers to upgrade; run its deployment step again")
@@ -475,15 +487,16 @@ def list_deployments() -> list[dict[str, Any]]:
     client = _client()
     out = []
     for c in stack_containers(client):
+        version = container_label(c, VERSION_LABEL) or ""
         ports = (c.attrs.get("NetworkSettings", {}).get("Ports") or {}).get(f"{CONTAINER_PORT}/tcp") or []
         port = ports[0]["HostPort"] if ports else None
         out.append(
             {
-                "deployment_id": c.labels.get(LABEL),
+                "deployment_id": container_label(c, LABEL),
                 "container": c.name,
                 # Rollout candidates carry their registry version (serving_candidates.py); replicas carry none.
-                "role": c.labels.get(ROLE_LABEL) or "replica",
-                "model_version": int(c.labels[VERSION_LABEL]) if c.labels.get(VERSION_LABEL, "").isdigit() else None,
+                "role": container_label(c, ROLE_LABEL) or "replica",
+                "model_version": int(version) if version.isdigit() else None,
                 "restart_count": int(c.attrs.get("RestartCount") or 0),
                 "id": c.id[:12],
                 "status": c.status,
@@ -519,11 +532,16 @@ def undeploy(deployment_id: str, remove_image: bool = False) -> dict[str, Any]:
         logger.debug("No rollout network to remove for %s: %s", deployment_id, exc)
     if remove_image:
         short = deployment_id.replace("-", "")[:12]
-        try:  # the deployment's own image and its rollout candidates' (llm-platform/model-<short>:vN, ISS-0267)
-            tags = [t for image in client.images.list(name=f"llm-platform/model-{short}") for t in image.tags]
+        try:  # the deployment's own image and its rollout candidates' (<prefix><short>:vN, ISS-0267), either name
+            tags = [
+                t
+                for prefix in (IMAGE_PREFIX, LEGACY_IMAGE_PREFIX)
+                for image in client.images.list(name=f"{prefix}{short}")
+                for t in image.tags
+            ]
         except docker.errors.DockerException as exc:
             logger.warning("Could not list the images of deployment %s: %s", deployment_id, exc)
-            tags = [f"llm-platform/model-{short}:latest"]
+            tags = [f"{IMAGE_PREFIX}{short}:latest"]
         for tag in tags:
             try:
                 client.images.remove(tag, force=True)

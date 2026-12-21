@@ -79,7 +79,7 @@ Do not build new features on it. Ask before deleting it. (The `old/` experiments
 - Make the smallest change that solves the task. Do not make drive-by renames, reformat files you only touch, or add
   "while I was here" edits.
 - Do not add premature abstractions: no base class, factory or option for one caller. Remove dead code you create.
-- Preserve backward compatibility of API fields, config keys and persisted frontend state (`llmPlatform.*` keys in
+- Preserve backward compatibility of API fields, config keys and persisted frontend state (`modelwright.*` keys in
   localStorage) unless the task says otherwise.
 - Never silently ignore an error. Never hardcode secrets, tokens, credentials or machine-specific paths.
 - Old code predates these rules. New and changed code must follow them. Do not refactor unrelated code to comply.

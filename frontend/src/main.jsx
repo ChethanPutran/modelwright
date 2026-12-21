@@ -1,4 +1,5 @@
 // src/main.jsx
+import './services/legacyStorage.js'; // first: moves llmPlatform.* keys before anything reads storage
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import ErrorBoundary from './Error.jsx';

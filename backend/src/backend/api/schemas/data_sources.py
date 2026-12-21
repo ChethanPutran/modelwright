@@ -383,7 +383,7 @@ class StorageEntry(Contract):
 class StorageListing(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "connection_id": "sc_1a2b3c",
-        "root": "s3://llm-platform/my-data",
+        "root": "s3://modelwright/my-data",
         "path": "train",
         "entries": [
             StorageEntry.EXAMPLE,

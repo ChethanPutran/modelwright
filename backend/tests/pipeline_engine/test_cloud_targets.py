@@ -86,7 +86,7 @@ class FakeBuilder:
         if customize is not None:
             customize(ctx)
         self.contexts.append(ctx)
-        return "llm-platform/model-0f9e8d7c6b5a:latest", object(), ctx
+        return "modelwright/model-0f9e8d7c6b5a:latest", object(), ctx
 
 
 class FakePusher:

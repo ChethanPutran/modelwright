@@ -27,7 +27,7 @@ import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 
 export const SIDEBAR_WIDTH = 232;
-const COLLAPSED_KEY = 'llmPlatform.sidebarCollapsed';
+const COLLAPSED_KEY = 'modelwright.sidebarCollapsed';
 // The toolbar is 52 px including its 1 px bottom border, as in the designs.
 export const TOOLBAR_HEIGHT = 52;
 

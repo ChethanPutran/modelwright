@@ -1,7 +1,7 @@
 // The project the UI works in (ISS-0045, ISS-0057). Sent as X-Project-Id on every API call; kept in this browser.
 // Everything the UI keeps in the browser (builder pipeline, saved pipelines, Model Studio draft) is kept per project.
-const KEY = 'llmPlatform.project';
-const CHOSEN_KEY = 'llmPlatform.projectChosen';
+const KEY = 'modelwright.project';
+const CHOSEN_KEY = 'modelwright.projectChosen';
 export const DEFAULT_PROJECT = 'default';
 
 export const getProjectId = () => {
@@ -33,7 +33,7 @@ export const setProjectId = (projectId) => {
 
 // A project was created, renamed or deleted on this page: lists of projects elsewhere on it (the projects home's
 // sidebar) load again.
-const PROJECTS_CHANGED_EVENT = 'llmPlatform.projectsChanged';
+const PROJECTS_CHANGED_EVENT = 'modelwright.projectsChanged';
 export const notifyProjectsChanged = () => window.dispatchEvent(new Event(PROJECTS_CHANGED_EVENT));
 export const onProjectsChanged = (listener) => {
   window.addEventListener(PROJECTS_CHANGED_EVENT, listener);

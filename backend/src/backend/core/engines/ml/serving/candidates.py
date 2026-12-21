@@ -19,13 +19,16 @@ from typing import Any
 
 from backend.core.engines.ml.serving.deploy import (
     CONTAINER_PORT,
+    IMAGE_PREFIX,
     LABEL,
+    LEGACY_IMAGE_PREFIX,
     ROLE_LABEL,
     VERSION_LABEL,
     _client,
     _free_port,
     _published_port,
     build_image,
+    container_label,
     network_name,
     stack_containers,
     stack_labels,
@@ -52,7 +55,7 @@ def _ensure_network(client: Any, deployment_id: str) -> str:
     except docker.errors.NotFound:
         network = client.networks.create(name, driver="bridge", labels={LABEL: deployment_id, **stack_labels()})
     for container in stack_containers(client, deployment_id, all=False):
-        if container.labels.get(ROLE_LABEL) == CANDIDATE_ROLE:
+        if container_label(container, ROLE_LABEL) == CANDIDATE_ROLE:
             continue
         joined = (container.attrs.get("NetworkSettings") or {}).get("Networks") or {}
         if name not in joined:
@@ -86,7 +89,7 @@ def start_candidate(
         context_root,
         report,
         should_stop,
-        tag=f"llm-platform/model-{short}:v{version}",
+        tag=f"{IMAGE_PREFIX}{short}:v{version}",
     )
     shared = settings.DEPLOY_NETWORK
     network = shared or _ensure_network(client, deployment_id)
@@ -128,17 +131,17 @@ def stop_candidate(deployment_id: str, version: int | None = None) -> dict[str, 
     client = _client()
     removed = []
     for container in stack_containers(client, deployment_id):
-        labels = container.labels
-        if labels.get(ROLE_LABEL) != CANDIDATE_ROLE:
+        if container_label(container, ROLE_LABEL) != CANDIDATE_ROLE:
             continue
-        if version is not None and labels.get(VERSION_LABEL) != str(version):
+        if version is not None and container_label(container, VERSION_LABEL) != str(version):
             continue
         container.remove(force=True)
         removed.append(container.name)
     if version is not None and removed:  # the candidate's image goes with it (ISS-0267)
         short = deployment_id.replace("-", "")[:12]
-        try:
-            client.images.remove(f"llm-platform/model-{short}:v{version}")
-        except docker.errors.DockerException as exc:  # best effort: still used by another container, or gone
-            logger.info("Candidate image of %s v%s not removed: %s", deployment_id, version, exc)
+        for prefix in (IMAGE_PREFIX, LEGACY_IMAGE_PREFIX):  # a candidate started before the rename has the old name
+            try:
+                client.images.remove(f"{prefix}{short}:v{version}")
+            except docker.errors.DockerException as exc:  # best effort: still used by another container, or gone
+                logger.info("Candidate image %s%s:v%s not removed: %s", prefix, short, version, exc)
     return {"deployment_id": deployment_id, "removed_containers": removed}

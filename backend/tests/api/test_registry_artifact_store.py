@@ -10,7 +10,7 @@ from __future__ import annotations
 from backend.controllers.automation_platform import _model_path
 
 FOLDER = "/app/var/models/training/5963e28c"
-COPY = "s3://llm-platform/runs/ce7aa21d/training-26bdce3b/model_path"
+COPY = "s3://modelwright/runs/ce7aa21d/training-26bdce3b/model_path"
 S3_STEP = {"node_id": "training", "outputs": {"model_path": FOLDER}, "artifacts": {"model_path": COPY}}
 
 

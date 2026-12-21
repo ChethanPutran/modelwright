@@ -89,6 +89,13 @@ def test_websockets_take_the_token_as_a_subprotocol(token: str) -> None:
         assert ws.receive_text() == "c1"
 
 
+def test_websockets_still_take_the_subprotocol_name_from_before_the_rename(token: str) -> None:
+    client = TestClient(_app())
+    with client.websocket_connect("/ws/client/c1", subprotocols=["llm-platform.bearer", token]) as ws:
+        assert ws.accepted_subprotocol == "llm-platform.bearer"
+        assert ws.receive_text() == "c1"
+
+
 def test_no_tokens_configured_means_open(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "API_TOKENS", "")
     assert TestClient(_app()).get("/api/v1/jobs").status_code == 200
