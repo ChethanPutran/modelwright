@@ -7,7 +7,6 @@ import {
   TravelExplore as TravelExploreIcon,
 } from '@mui/icons-material';
 
-import { ExecutionMonitor } from './components/ExecutionMonitor';
 import { DataCollectionMonitor } from './components/DataCollectionMonitor';
 
 import { TabPanel } from './components/TabPanel';
@@ -444,7 +443,7 @@ const Dashboard = () => {
 
       {/* Live monitors: data collection + execution */}
       {/* The runs tab shows these inline, so the floating panel stays out of the way there. */}
-      {currentTab !== 1 && (execution.executionId || collectionSnapshot) && (
+      {currentTab !== 1 && collectionSnapshot && (
         <Zoom in>
           <Box
             sx={{
@@ -472,9 +471,6 @@ const Dashboard = () => {
                   onClose={() => setHiddenCollectionJob(collectionRunKey)}
                   onControl={(scraperId, action) => handleScraperControl(null, scraperId, action)}
                 />
-              )}
-              {execution.executionId && (
-                <ExecutionMonitor executionId={execution.executionId} />
               )}
             </SectionBoundary>
           </Box>
