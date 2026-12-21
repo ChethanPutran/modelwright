@@ -53,6 +53,7 @@ KIND_LABELS = {
     "time_series": "Time series",
     "text": "Text",
     "image_folder": "Image folder",
+    "image_text": "Image-text pairs",
     "folder": "Folder",
     "file": "File",
 }
@@ -78,6 +79,8 @@ def _kind(path: Path) -> str:
         if suffix == ".csv" and _first_column(path) in TIME_COLUMNS:
             return "time_series"
         return "table" if suffix in TABLE_SUFFIXES else "text" if suffix in TEXT_SUFFIXES else "file"
+    if (path / "manifest.jsonl").is_file() and (path / "images").is_dir():
+        return "image_text"
     subdirs = [d for d in path.iterdir() if d.is_dir()]
     if subdirs and all(any(f.suffix.lower() in IMAGE_SUFFIXES for f in d.rglob("*")) for d in subdirs):
         return "image_folder"

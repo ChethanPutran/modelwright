@@ -24,6 +24,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 - `connectors.py`: Dataset hubs other than Hugging Face: Kaggle, OpenML and the torchvision built-in datasets.
 - `hub.py`: The Hugging Face Hub, read through its public HTTP APIs (search, repository info, the dataset viewer).
 - `image_folder.py`: Turning imported Hub Parquet files with an image column into an image folder (ISS-0150).
+- `image_text.py`: Turning imported Hub Parquet files with an image column and a caption column into an ``image_text`` dataset (D24).
 - `importer.py`: Importing a Hugging Face dataset into ``core/engines/datasets``: the Parquet files of one config and the chosen splits.
 - `models.py`: Data-source tables (D22 §3.2, Alembic revision 0014) and the errors of the data-sources subsystem.
 - `providers.py`: The data-source providers the platform knows, and the search filters of the hubs it implements.

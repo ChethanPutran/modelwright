@@ -53,6 +53,7 @@ class FakeHub:
         self.tokens: list[str | None] = []
         self.table: pa.Table = pa.table({"id": [1, 2], "label": [0, 3]})
         self.download_steps = 1  # progress reports per download (a slow download reports many)
+        self.license: str | None = "cc-by-4.0"
         self.no_parquet = False  # the viewer refuses the Parquet list (gated without a token, or not converted)
 
     async def request(
@@ -70,7 +71,7 @@ class FakeHub:
             return {
                 "id": REF,
                 "gated": False,
-                "cardData": {"license": "cc-by-4.0"},
+                "cardData": {"license": self.license} if self.license else {},
                 "siblings": [{"rfilename": "README.md"}, {"rfilename": "data/train.parquet"}],
             }, url
         if url == "https://datasets-server.huggingface.co/info":
@@ -336,6 +337,84 @@ def test_an_image_dataset_is_imported_as_an_image_folder(env: dict[str, Any]) ->
     images = meta["imported_from"]["images"]
     assert images == {"image_column": "image", "label_column": "label", "images": 4, "skipped": 2}
     assert not any(root.rglob("*.parquet"))
+
+
+def _caption_table() -> pa.Table:
+    """Image rows with a caption string, a caption list, and rows that cannot be used."""
+    image = pa.struct([("bytes", pa.binary()), ("path", pa.string())])
+    red, blue = _png((200, 0, 0)), _png((0, 0, 200))
+    return pa.table(
+        {
+            "image": pa.array(
+                [
+                    {"bytes": red, "path": None},
+                    {"bytes": red, "path": None},  # the same picture again: stored once
+                    {"bytes": blue, "path": None},
+                    {"bytes": b"not an image", "path": None},
+                    {"bytes": blue, "path": None},  # no caption
+                ],
+                type=image,
+            ),
+            "text": ["a red square,\n  \"quoted\"", "red again", "a blue square", "broken", ""],
+            "all_text": [["a", "b"], ["c"], ["d"], ["e"], []],
+            "id": [1, 2, 3, 4, 5],
+        }
+    )
+
+
+def _import_captions(env: dict[str, Any], **body: Any) -> Any:
+    return env["client"].post(
+        f"{URL}/huggingface/imports", json={"ref": REF, "splits": ["train"], "name": "pairs", **body}
+    )
+
+
+def test_an_image_dataset_is_imported_with_its_captions_as_image_text_pairs(env: dict[str, Any]) -> None:
+    env["fake"].table = _caption_table()
+    accepted = _import_captions(env, caption_column="text")
+    record = _wait(env, accepted.json()["job_id"])
+    assert record["status"] == "completed", record
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    assert meta["kind"] == "image_text"
+    root = Path(meta["path"])
+    rows = [json.loads(line) for line in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["caption"] for r in rows] == ['a red square, "quoted"', "red again", "a blue square"]
+    assert {r["license"] for r in rows} == {"cc-by-4.0"} and {r["source"] for r in rows} == {f"huggingface:{REF}"}
+    assert rows[0]["image"] == rows[1]["image"] and (rows[0]["width"], rows[0]["height"]) == (8, 8)
+    assert len(list((root / "images").iterdir())) == 2  # content-addressed: equal pictures are one file
+    assert all((root / r["image"]).is_file() for r in rows)
+    imported = meta["imported_from"]["images"]
+    assert imported["pairs"] == 3 and imported["images"] == 2 and imported["skipped"] == 2  # the broken image and the empty caption
+    assert not any(root.rglob("*.parquet"))
+
+
+def test_a_caption_list_gives_one_row_per_caption(env: dict[str, Any]) -> None:
+    env["fake"].table = _caption_table()
+    record = _wait(env, _import_captions(env, caption_column="all_text").json()["job_id"])
+    root = Path(env["datasets"].get(record["metrics"]["dataset_id"])["path"])
+    rows = [json.loads(line) for line in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["caption"] for r in rows] == ["a", "b", "c", "d"]
+
+
+def test_a_caption_import_refuses_a_licence_that_is_not_clearly_open_until_accepted(env: dict[str, Any]) -> None:
+    env["fake"].table = _caption_table()
+    for licence in ("cc-by-nc-4.0", None):
+        env["fake"].license = licence
+        refused = _import_captions(env, caption_column="text")
+        assert refused.status_code == 422 and "accept_license" in refused.json()["detail"], refused.text
+    env["fake"].license = "cc-by-nc-4.0"
+    record = _wait(env, _import_captions(env, caption_column="text", accept_license=True).json()["job_id"])
+    assert record["status"] == "completed", record
+    root = Path(env["datasets"].get(record["metrics"]["dataset_id"])["path"])
+    assert json.loads((root / "manifest.jsonl").read_text().splitlines()[0])["license"] == "cc-by-nc-4.0"
+
+
+def test_a_caption_import_names_the_problem_when_the_columns_do_not_fit(env: dict[str, Any]) -> None:
+    env["fake"].table = _caption_table()
+    record = _wait(env, _import_captions(env, caption_column="id").json()["job_id"])
+    assert record["status"] == "failed" and "not a text column" in str(record), record
+    env["fake"].table = pa.table({"text": ["a"], "id": [1]})
+    record = _wait(env, _import_captions(env, caption_column="text").json()["job_id"])
+    assert record["status"] == "failed" and "no image column" in str(record), record
 
 
 def test_a_gated_import_reads_its_token_from_the_secret_store(env: dict[str, Any]) -> None:

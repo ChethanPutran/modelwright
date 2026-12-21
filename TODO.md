@@ -268,8 +268,8 @@ format exists, and the only training backend is `hf-transformers` for text. Larg
 multi-node, PySpark).
 
 - [x] Design document for image-text data and VLM training (`docs/design/d24-vision-language-models.md`): phases 1 to 6 below follow its §7, one PR each.
-- [ ] Image-caption datasets from the Hugging Face Hub: import image columns with their captions into the project's
-  datasets (the practical first source).
+- [x] Image-caption datasets from the Hugging Face Hub: `caption_column` on the Hub import writes an `image_text`
+  dataset (D24 phase 1, ISS-0519).
 - [ ] Image scraper (`SourceScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`):
   image URLs with alt text or nearby text as captions, robots.txt and licence handling, size and type limits,
   deduplication, unsafe-content filtering, `checkpoint()` in loops, a test with a fake HTTP client.

@@ -24,6 +24,10 @@ class HubImportConfig(BaseModel):
     token_secret: str | None = Field(
         default=None, description="name of the project secret holding a Hugging Face token (read when the job runs)"
     )
+    caption_column: str | None = Field(
+        default=None, description="import the image column with this text column as an image-text dataset (D24)"
+    )
+    license: str | None = Field(default=None, description="the dataset's licence, written into every image-text row")
     import_id: str = Field(default="", description="the dataset_imports row this job finishes")
     connection_id: str | None = Field(
         default=None, description="a storage connection to import from; then `ref` is its root and `paths` the picks"
