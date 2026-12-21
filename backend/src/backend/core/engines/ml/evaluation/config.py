@@ -29,9 +29,9 @@ class EvaluationConfig(BaseModel):
     max_length: int = Field(
         default=128, ge=8, le=8192, description="Language models: tokens per evaluation sequence (longer texts are cut)"
     )
-    batch_size: int = Field(default=8, ge=1, le=1024, description="Language models: sequences scored together")
+    batch_size: int = Field(default=8, ge=1, le=1024, description="Language and vision-language models: sequences or images scored together")
     max_batches: int = Field(
-        default=50, ge=1, le=100_000, description="Language models: the most evaluation batches scored for perplexity"
+        default=50, ge=1, le=100_000, description="Language and vision-language models: the most evaluation batches scored (images, for a vision-language model)"
     )
 
     def prompt_list(self) -> list[str] | None:

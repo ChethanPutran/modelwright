@@ -40,6 +40,7 @@ None.
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/registry/test_source_step.py`
 - `backend/tests/registry/test_versions_by_uri.py`

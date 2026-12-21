@@ -281,5 +281,5 @@ multi-node, PySpark).
   (`core/engines/ml/modalities/image_text/trainer.py`; D24 phase 3, ISS-0521). Caption metrics (BLEU, CIDEr) come with
   the evaluation in phase 4.
 - [x] The VLM trainer on a real pretrained model on a GPU (2026-12-22, ISS-0521): `HuggingFaceTB/SmolVLM-256M-Instruct`, LoRA r=8 plus projector (9.5M of 259M parameters), bf16 on one RTX A6000, 240 synthetic shape-and-colour images, 120 steps in 276 s: validation loss 0.0001 and 6 of 6 sample captions exact. CI runs a tiny model on the CPU. Not yet: several GPUs for one run (the loop is single-device; D23 phase 5 covers multi-GPU for the text trainers) and a real photo dataset.
-- [ ] Serving: a model server route for image-plus-prompt generation, and evaluation of a trained VLM.
+- [x] Serving and evaluation (ISS-0522): `/caption` model server route, BLEU-4/CIDEr evaluation, batch inference over images and a Try-it panel with image and prompt. Not yet: a Docker build of the VLM image and an evaluation of a real model.
 - [ ] Small LLM at larger scale: multi-node training, DeepSpeed and PySpark corpus cleaning (D23 phases 5 and 6).

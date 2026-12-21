@@ -35,6 +35,7 @@ class BatchInferenceHandler(BaseHandler[BatchInferenceJob]):
                     "max_new_tokens",
                     "temperature",
                     "text_field",
+                    "prompt",
                 }
             )
             control = self._control_for(job)

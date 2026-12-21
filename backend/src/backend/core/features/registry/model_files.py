@@ -12,7 +12,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import graph_runtime, vlm_runtime
 from backend.core.platform.storage.sizes import folder_size
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ def optimization_label(model_path: str) -> str | None:
 def describe_model(model_path: str) -> dict[str, Any]:
     """What the registry, deployments and export screens show about a model folder.
 
-    Keys: ``exists``, ``kind`` (graph | language_model), ``input_kind`` (image_folder | tabular | text), ``task``,
+    Keys: ``exists``, ``kind`` (graph | language_model | vlm), ``input_kind`` (image_folder | tabular | text | image_text), ``task``,
     ``classes``, ``parameters``, ``input_spec``, ``size_bytes``, ``optimization``, ``architecture``, ``seed``,
     ``device``, ``torch_version``, ``dataset_path``, ``dataset_rows``, ``validation_split``, ``graph_name``.
     Unknown values are None.
@@ -121,6 +121,19 @@ def describe_model(model_path: str) -> dict[str, Any]:
         )
         return facts
     config = _json(path / "config.json")
+    if config and vlm_runtime.is_vlm_model(path):
+        architectures = config.get("architectures") or []
+        facts.update(
+            {
+                "kind": "vlm",
+                "input_kind": "image_text",
+                "task": "image_captioning",
+                "parameters": _safetensors_parameters(path / LM_WEIGHTS),
+                "input_spec": "image (base64 PNG or JPEG) and an optional prompt",
+                "architecture": architectures[0] if architectures else config.get("model_type"),
+            }
+        )
+        return facts
     if config:
         architectures = config.get("architectures") or []
         facts.update(

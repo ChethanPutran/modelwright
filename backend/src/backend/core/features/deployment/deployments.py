@@ -39,7 +39,7 @@ HEALTH_TIMEOUT_SECONDS = 3.0
 PREDICT_TIMEOUT_SECONDS = 60.0
 MAX_TRY_BODY_BYTES = 16 * 1024 * 1024
 # Routes 'Try it' may call on a model server (core/engines/ml/serving/deploy.py); anything else is refused.
-TRY_ROUTES = ("/predict", "/generate", "/fill-mask", "/info", "/health")
+TRY_ROUTES = ("/predict", "/generate", "/fill-mask", "/caption", "/info", "/health")
 GET_ROUTES = ("/info", "/health")
 DEPLOYMENT_SCAN_LIMIT = 500
 CANDIDATE_ROLE = "candidate"  # containers of a rollout's candidate (core/engines/ml/serving/candidates.py)
@@ -279,7 +279,7 @@ class Deployments:
             or {"status": "unknown", "checked_at": datetime.now(UTC), "response_ms": None, "path": HEALTH_PATH},
             "traffic_24h": await self.traffic(summary["deployment_id"]) if self.traffic else None,
             "usage": snippets,
-            "input_kind": facts.get("input_kind") if facts.get("input_kind") in ("image_folder", "tabular") else "text",
+            "input_kind": facts.get("input_kind") if facts.get("input_kind") in ("image_folder", "tabular", "image_text") else "text",
             "candidate_version": await self._candidate(project_id, summary),
             "last_try": _LAST_TRY.get(summary["deployment_id"]),
         }
@@ -467,7 +467,7 @@ class Deployments:
         if step.get("status") != "completed":
             raise DeploymentRequestError("The deployment has no endpoint to call")
         facts = await asyncio.to_thread(describe_model, model_uri_of(step))
-        path = route or ("/predict" if facts.get("kind") == "graph" else "/generate")
+        path = route or {"graph": "/predict", "vlm": "/caption"}.get(str(facts.get("kind")), "/generate")
         if path not in TRY_ROUTES:
             raise DeploymentRequestError(f"Route {path} is not a model server route ({', '.join(TRY_ROUTES)})")
         payload = json.dumps(body).encode()

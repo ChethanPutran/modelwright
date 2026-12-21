@@ -14,6 +14,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 ### Files
 
 - `__init__.py`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
+- `captioning.py`: Caption metrics in plain Python (no extra dependency): BLEU-4 and CIDEr.
 - `config.py`: Evaluation stage config: the single source of its defaults and limits.
 - `criteria.py`: Pass criteria of an evaluation step: ``accuracy >= 0.9, macro_f1 >= 0.85`` checked against the step's metrics.
 - `diagnostics.py`: Slices and the leakage check of an evaluated image-folder classifier (ISS-0112), from the folder's files.
@@ -22,14 +23,15 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
 - `metrics.py`: What the evaluation metrics are called, which way is better, and which ones headline each task.
 - `slices.py`: Evaluation slices: classification metrics per subset of the evaluated samples (ISS-0112).
+- `vlm_model.py`: Score a fine-tuned vision-language model on an image-text dataset (D24 §6).
 
 ### Used by other packages (its public interface)
 
-`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`
+`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
+`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
 
 ### Imported by
 
@@ -42,9 +44,11 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`

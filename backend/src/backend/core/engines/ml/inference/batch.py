@@ -3,6 +3,8 @@
     graph model, table     each row's prediction (class with top-k scores, or a value), keyed by row number
     graph model, images    each image file's prediction, keyed by its path inside the folder
     language model         a continuation of the first ``prompt_words`` words of each text (causal models only)
+    vision-language model  a caption of each image of an image folder, or of each distinct image of an image-text
+                           dataset, keyed by its path inside the folder (``caption`` beside ``file``)
 
 Pause waits and stop keeps the predictions written so far (``stopped: true`` in the summary). Plain functions: no
 FastAPI or pipeline-engine imports; progress and control come through ``RunHooks``.
@@ -19,7 +21,7 @@ from typing import Any, TextIO, cast
 
 from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES, read_table
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import graph_runtime, vlm_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
 
 logger = logging.getLogger(__name__)
@@ -168,6 +170,44 @@ def _run_language_model(
     return done, total, False
 
 
+def _vlm_files(data: Path, limit: int) -> list[Path]:
+    """The images to caption: those of an image-text dataset's manifest (each once, in file order) or of a folder."""
+    from backend.core.engines.ml.modalities.image_text.data import accepts, read_pairs
+
+    if accepts(data):
+        files = list(dict.fromkeys(p.image for p in read_pairs(data)))
+        return files[:limit] if limit else files
+    if not data.is_dir():
+        raise BatchInferenceError("This model captions images: point the step at a folder of images or an image-text dataset")
+    return _image_files(data, limit)
+
+
+def _run_vlm(model_path: Path, data: Path, out: TextIO, cfg: dict[str, Any], hooks: RunHooks) -> tuple[int, int, bool]:
+    from PIL import Image
+
+    files = _vlm_files(data, int(cfg["max_rows"]))
+    model, processor = vlm_runtime.load(model_path)
+    prompt = str(cfg.get("prompt") or "").strip() or vlm_runtime.trained_prompt(model_path)
+    size, total, done = int(cfg["batch_size"]), len(files), 0
+    for start, end in _batches(total, size):
+        if _wait_or_stop(hooks):
+            return done, total, True
+        images = []
+        for f in files[start:end]:
+            with Image.open(f) as img:
+                images.append(img.convert("RGB"))
+        captions = vlm_runtime.caption_images(model, processor, images, prompt, int(cfg["max_new_tokens"]), size)
+        base = data if data.is_dir() else data.parent
+        _write(
+            out,
+            [{"file": f.relative_to(base).as_posix()} for f in files[start:end]],
+            [{"caption": c} for c in captions],
+        )
+        done = end
+        hooks.report(10 + 85 * done / total, f"{done}/{total} images", {"rows": done, "rows_available": total})
+    return done, total, False
+
+
 def run_batch_inference(
     model_path: str, dataset_path: str, output_dir: Path, cfg: dict[str, Any], hooks: RunHooks | None = None
 ) -> dict[str, Any]:
@@ -181,10 +221,12 @@ def run_batch_inference(
     graph = graph_runtime.is_graph_model(model)
     output_dir.mkdir(parents=True, exist_ok=True)
     out_file = output_dir / PREDICTIONS_FILE
-    hooks.report(5, f"Loading {'graph' if graph else 'language'} model", {})
+    vlm = not graph and vlm_runtime.is_vlm_model(model)
+    kind = "graph" if graph else "vlm" if vlm else "language_model"
+    hooks.report(5, f"Loading {'graph' if graph else 'vision-language' if vlm else 'language'} model", {})
     started = time.time()
     with out_file.open("w", encoding="utf-8") as out:
-        runner = _run_graph if graph else _run_language_model
+        runner = _run_graph if graph else _run_vlm if vlm else _run_language_model
         done, total, stopped = runner(model, data, out, cfg, hooks)
     seconds = round(time.time() - started, 2)
     summary = {
@@ -192,7 +234,7 @@ def run_batch_inference(
         "predictions_path": str(out_file),
         "model_path": str(model),
         "dataset_path": str(data),
-        "model_kind": "graph" if graph else "language_model",
+        "model_kind": kind,
         "rows": done,
         "rows_available": total,
         "stopped": stopped,

@@ -30,11 +30,12 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, cast
 
-from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, vlm_runtime
 from backend.core.engines.ml.serving.metrics import server_metrics_source
 from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
 from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
 from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
+from backend.core.engines.ml.serving.server_vlm import VLM_DOCKERFILE, VLM_SERVER_PY
 
 logger = logging.getLogger(__name__)
 
@@ -121,10 +122,16 @@ def _free_port(preferred: int | None = None, host: str = "127.0.0.1") -> int:
 
 
 def _versions() -> dict[str, str]:
+    from importlib import metadata
+
     import torch
     import transformers
 
-    return {"torch": torch.__version__.split("+")[0], "transformers": transformers.__version__}
+    try:  # the vision-language image needs the torchvision that matches this torch
+        vision = metadata.version("torchvision").split("+")[0]
+    except metadata.PackageNotFoundError:
+        vision = ""
+    return {"torch": torch.__version__.split("+")[0], "transformers": transformers.__version__, "torchvision": vision}
 
 
 def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
@@ -157,6 +164,11 @@ def build_context(model_path: str, context_dir: Path) -> Path:
         if estimator_runtime.is_estimator_model(src):  # scikit-learn model: no torch in the image
             shutil.copy(estimator_runtime.__file__, context_dir / "estimator_runtime.py")
             server, dockerfile = ESTIMATOR_SERVER_PY, ESTIMATOR_DOCKERFILE
+    elif vlm_runtime.is_vlm_model(src):  # captioning model: /caption beside the shared /predict
+        if not _versions()["torchvision"]:
+            raise DeploymentError("Serving a vision-language model needs torchvision on this host (uv sync --extra cpu)")
+        shutil.copy(vlm_runtime.__file__, context_dir / "vlm_runtime.py")
+        server, dockerfile = VLM_SERVER_PY, VLM_DOCKERFILE
     else:
         server, dockerfile = SERVER_PY, DOCKERFILE
     (context_dir / "server.py").write_text(server.lstrip(), encoding="utf-8")
@@ -468,6 +480,12 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
     key = ' -H "X-API-Key: $API_KEY"' if with_key else ""
     post = f"curl -X POST {endpoint}/{{path}}{key} -H 'Content-Type: application/json' -d '{{body}}'"
     out = {"health": f"curl {endpoint}/health", "info": f"curl{key} {endpoint}/info"}
+    if vlm_runtime.is_vlm_model(model_path):
+        out["caption"] = (
+            f"curl -X POST {endpoint}/caption{key} -H 'Content-Type: application/json' "
+            f'-d "{{\\"image\\": \\"$(base64 -w0 image.png)\\"}}"'
+        )
+        return out
     if not graph_runtime.is_graph_model(model_path):
         out["generate"] = post.format(path="generate", body=json.dumps({"prompt": "Hello", "max_new_tokens": 40}))
         return out

@@ -1,4 +1,5 @@
-"""Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples."""
+"""Evaluate a model on a dataset: a language model (loss, perplexity, token accuracy, samples), a graph model or a
+vision-language model (caption loss, BLEU-4, CIDEr, samples)."""
 
 import json
 import logging
@@ -7,8 +8,10 @@ from typing import Any
 from backend.common.job_models import EvaluationJob
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
+from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
+from backend.core.engines.ml.runtime.vlm_runtime import is_vlm_model
 from backend.core.features.evaluation.reports import write_mistakes
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
@@ -29,10 +32,16 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             if not c.model_path or not c.dataset_path:
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
             graph = is_graph_model(c.model_path)
+            vlm = not graph and is_vlm_model(c.model_path)
             if graph:
                 result: dict[str, Any] = await self._run_with_progress(
                     job, lambda report: evaluate_graph_model(c.model_path, c.dataset_path,
                                                              report=lambda pr, m: report(pr, m)))
+            elif vlm:
+                result = await self._run_with_progress(
+                    job, lambda report: evaluate_vlm(c.model_path, c.dataset_path, batch_size=c.batch_size,
+                                                     max_images=c.max_batches * c.batch_size,
+                                                     report=lambda pr, m: report(pr, m)))
             else:
                 result = await self._run_with_progress(
                     job, lambda report: evaluate_language_model(
@@ -54,7 +63,12 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result.update({"criteria": rows, "criteria_passed": all(r["passed"] for r in rows)})
                 failed = describe_failures(rows, sorted(mt))
             report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-            summary = headline(result) if graph else f"perplexity {mt['perplexity']}, token accuracy {mt['token_accuracy']}"
+            if graph:
+                summary = headline(result)
+            elif vlm:
+                summary = f"BLEU-4 {mt['bleu4']}, CIDEr {mt['cider']}, perplexity {mt['perplexity']} on {mt['images']} images"
+            else:
+                summary = f"perplexity {mt['perplexity']}, token accuracy {mt['token_accuracy']}"
             if c.criteria:
                 summary += "; criteria met" if not failed else f"; criteria not met: {failed}"
             result.update({"success": True, "report_path": str(report_path), "summary": summary})

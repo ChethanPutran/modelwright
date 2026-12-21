@@ -22,7 +22,7 @@ Batch inference: a stored model over a dataset, written to predictions.jsonl.
 
 ### Depends on
 
-`engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`
+`engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`
 
 ### Imported by
 
@@ -36,5 +36,6 @@ None.
 
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

@@ -19,5 +19,8 @@ class BatchInferenceConfig(BaseModel):
         default=0.0, ge=0, le=2, description="0 = greedy, so runs repeat exactly (language models)"
     )
     text_field: str = Field(default="", description="Field holding the text in JSON records (empty = detect)")
+    prompt: str = Field(
+        default="", max_length=500, description="Vision-language models: the question asked of every image (empty = the one the model was trained with)"
+    )
     output_path: str = Field(default="", description="Where predictions.jsonl is written (default: a new folder)")
     results: dict[str, Any] = Field(default_factory=dict)

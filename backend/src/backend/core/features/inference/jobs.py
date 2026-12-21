@@ -39,7 +39,7 @@ STEP_STATUS = {
     "cancelled": "cancelled",
     "skipped": "cancelled",
 }
-UNITS = {"image_folder": "images", "tabular": "rows", "text": "prompts"}
+UNITS = {"image_folder": "images", "image_text": "images", "tabular": "rows", "text": "prompts"}
 
 
 class BatchJobNotFoundError(LookupError):
@@ -124,7 +124,7 @@ def _prediction(row: dict[str, Any]) -> dict[str, Any]:
         "predicted": row.get("label") if "label" in row else row.get("value"),
         "confidence": float(row["score"]) if isinstance(row.get("score"), (int, float)) else None,
         "top_k": [{str(t["label"]): float(t["score"])} for t in top] if isinstance(top, list) else None,
-        "completion": row.get("completion"),
+        "completion": row.get("completion") if row.get("completion") is not None else row.get("caption"),
     }
 
 
