@@ -17,3 +17,4 @@ export const getRoster = () => apiService.listProjectMembers(getProjectId());
 export const getCourseBundles = () => apiService.request('/classroom/bundles');
 export const publishBundle = (body) => apiService.request('/classroom/bundles', { method: 'POST', data: body });
 export const bundleDownloadPath = (exportId) => `/bundles/exports/${id(exportId)}/download`;
+export const setupClassroom = (body) => apiService.request('/classroom', { method: 'PUT', data: body });

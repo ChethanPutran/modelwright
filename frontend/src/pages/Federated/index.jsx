@@ -1,6 +1,6 @@
-// Federated training (d21 "Federated", /federated; a preview): a job's sites, global accuracy by round, each site's
+// Federated training (d21 "Federated", /federated): a job's sites, global accuracy by round, each site's
 // contribution to the latest round, and its federated settings in the side pane; pause and stop.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import { DesignIcon, Panel, StatusDot, cardTableSx, cardHeadSx } from '../../components/ui';
 import ActionNotice from '../../components/ui/ActionNotice';
@@ -10,13 +10,14 @@ import XYChart from '../../components/ui/XYChart';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
 import { formatAgo } from '../../utils/format';
-import { controlJob, getContributions, getJob, getOptions, getRounds, listJobs, saveSettings } from './api';
+import { controlJob, createJob, getContributions, getJob, getOptions, getRounds, listJobs, saveSettings } from './api';
 import SettingsPanel from './SettingsPanel';
 
 // Site and contribution states: tone colour, mark and label.
 const SITE_STATUS = { connected: ['success.main', '●', 'Connected'], slow: ['warning.main', '▲', 'Slow link'], disconnected: ['error.main', '✕', 'Disconnected'] };
 const CONTRIBUTION = { included: ['success.main', '●', 'Included'], included_late: ['warning.main', '▲', 'Included, late'], excluded: ['error.main', '✕', 'Excluded'] };
 const LIVE = new Set(['running', 'paused', 'pending']);
+const POLL_MS = 3000;
 const lab = { fontSize: 11, color: 'text.secondary' };
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -62,11 +63,31 @@ export default function Federated() {
   const contributions = useApiData(() => jobId && round && getContributions(jobId, round), `fc|${jobId}|${round}`);
   const action = usePlannedAction();
 
+  // A live job changes between page loads: refresh it while it runs.
+  const live = LIVE.has(j?.status);
+  const { reload: reloadJob } = job;
+  const { reload: reloadRounds } = rounds;
+  const { reload: reloadContributions } = contributions;
+  useEffect(() => {
+    if (!live) return undefined;
+    const timer = setInterval(() => { reloadJob(); reloadRounds(); reloadContributions(); }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [live, reloadJob, reloadRounds, reloadContributions]);
+
+  const start = async () => { if (await action.run(() => createJob({ name: `demo-${(jobs.data?.length || 0) + 1}`, site_count: 3 }), 'Federated job started.')) { jobs.reload(); setPicked(null); } };
   const act = async (name) => { if (await action.run(() => controlJob(jobId, name), `Federated job ${name === 'stop' ? 'stopped' : name === 'pause' ? 'paused' : 'resumed'}.`)) job.reload(); };
   const points = (rounds.data || []).filter((r) => r.global_accuracy != null).map((r) => ({ x: r.round, y: r.global_accuracy, tip: `Round ${r.round}: ${r.global_accuracy.toFixed(2)}` }));
 
   if (jobs.error) return <Alert severity="error">{jobs.error}</Alert>;
-  if (!jobs.loading && !jobId) return <Alert severity="info">No federated jobs in this project.</Alert>;
+  if (!jobs.loading && !jobId) {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
+        <Alert severity="info" sx={{ alignSelf: 'stretch' }}>No federated jobs in this project. A job trains one model over simulated sites; each site keeps its own data in this server&apos;s process.</Alert>
+        <ActionNotice notice={action.notice} onClose={action.clear} />
+        <Button variant="contained" disabled={action.busy} onClick={start}>Start a simulated job</Button>
+      </Box>
+    );
+  }
   if (!j) return <LinearProgress />;
 
   const total = j.settings.rounds;

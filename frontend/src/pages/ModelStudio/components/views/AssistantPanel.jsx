@@ -9,8 +9,8 @@ import { Alert, Box, Button, Chip, CircularProgress, IconButton, Link, TextField
 import { Send } from '@mui/icons-material';
 import ViewFrame from '../../../../components/ui/ViewFrame';
 import { errorText, plural } from './viewUtils.js';
-import { patchProposal, sendMessage, startConversation } from '../../api.js';
-import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../assistantMessages.js';
+import { patchProposal, startConversation, streamMessage } from '../../api.js';
+import { pendingUserMessage, streamingText, withoutMessage, withProposal, withReply, withStreamedText } from '../../assistantMessages.js';
 import Can from '../../../../components/ui/Can.jsx';
 
 const ACTION_TONE = { add: 'success.main', update: 'info.main', remove: 'error.main' };
@@ -106,7 +106,12 @@ export default function AssistantPanel({ onClose, pkg, graphId, selection }) {
     setNotice(null);
     const pending = pendingUserMessage(t);
     setMessages((ms) => [...ms, pending]);
-    sendMessage(conv.id, { text: t, context, focus_step: selection || null })
+    let streamed = '';
+    streamMessage(conv.id, { text: t, context, focus_step: selection || null }, (event, data) => {
+      if (event !== 'text') return;
+      streamed += data.text;
+      setMessages((ms) => withStreamedText(ms, streamed));
+    })
       .then((reply) => {
         setMessages((ms) => withReply(ms, pending.id, reply));
       })
@@ -137,7 +142,7 @@ export default function AssistantPanel({ onClose, pkg, graphId, selection }) {
             </Typography>
           )}
           {messages.map((m) => <Message key={m.id} m={m} onStatus={setStatus} onSuggest={send} />)}
-          {busy && <CircularProgress size={16} />}
+          {busy && streamingText(messages) === null && <CircularProgress size={16} />}
           {notice && <Alert severity={notice.severity}>{notice.text}</Alert>}
           <div ref={end} />
         </Box>

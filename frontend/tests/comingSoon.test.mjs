@@ -11,11 +11,11 @@ test('the API client does not build responses from contract examples', () => {
   assert.ok(!api.includes('isPlannedResponse'));
 });
 
-test('federated, plugins and classroom routes show coming soon', () => {
+test('plugins still show coming soon; federated and classroom are the real pages', () => {
   const app = read('../src/App.jsx');
-  for (const path of ['/federated', '/plugins', '/classroom']) {
-    assert.match(app, new RegExp(`path="${path}" element=\\{<ComingSoon `));
-  }
+  assert.match(app, /path="\/plugins" element=\{<ComingSoon /);
+  assert.match(app, /path="\/federated" element=\{<Federated \/>\}/);
+  assert.match(app, /path="\/classroom" element=\{<Classroom \/>\}/);
 });
 
 test('the assistant view is the real panel, no longer coming soon', () => {

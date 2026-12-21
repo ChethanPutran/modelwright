@@ -15,7 +15,7 @@ import BuilderDock from './builder/BuilderDock';
 import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
 import { errorText } from '../../../utils/plannedAction';
-import { pendingUserMessage, withoutMessage, withProposal, withReply } from '../../ModelStudio/assistantMessages.js';
+import { pendingUserMessage, withoutMessage, withProposal, withReply, withStreamedText } from '../../ModelStudio/assistantMessages.js';
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
 import { NODE_H, NODE_W, draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import { centredPosition } from '../../../utils/alignGuides';
@@ -240,7 +240,12 @@ export const BuilderTab = ({
         graph_id: null,
         dataset_ids: null,
       };
-      const reply = await builderApi.sendMessage(conversation.id, { text, context, focus_step: null });
+      let streamed = '';
+      const reply = await builderApi.streamMessage(conversation.id, { text, context, focus_step: null }, (event, data) => {
+        if (event !== 'text') return;
+        streamed += data.text;
+        setMessages((ms) => withStreamedText(ms, streamed));
+      });
       setMessages((ms) => withReply(ms, pending.id, reply));
     } catch (err) {
       setMessages((ms) => withoutMessage(ms, pending.id)); // nothing was stored

@@ -12,7 +12,7 @@ export const saveDefinition = (d) =>
   apiService.request(definition(d.id), { method: 'PUT', data: { name: d.name, document: d.document, base_revision: d.revision } });
 
 // The assistant's calls are Model Studio's (one conversation API for both canvases).
-export { getConversation, patchProposal, sendMessage, startConversation } from '../../../ModelStudio/api.js';
+export { getConversation, patchProposal, sendMessage, startConversation, streamMessage } from '../../../ModelStudio/api.js';
 
 export const listDefinitions = () => apiService.request('/pipelines/definitions');
 /** Delete a saved pipeline; its runs are kept. */

@@ -14,11 +14,13 @@ L4 features: built on runs and artifacts; may import every layer below.
 | [`automations/`](automations/README.md) | Pipeline engine | Automations (d21 "Automations", ISS-0109): rules that fire on a trigger (a schedule, a finished run, a new dataset version), check conditions and run actions (start a saved pipeline, promote its model if better, notify). |
 | [`bundles/`](bundles/README.md) | Serving and release | Project bundles (d21 "Bundle"): export a project's graphs, datasets and run records as a signed archive. |
 | [`checkpoints/`](checkpoints/README.md) | ML and training | Training checkpoints: the project's retention policy, pruning a step's checkpoints by it, and promoting a checkpoint to a model version. |
+| [`classroom/`](classroom/README.md) | Serving and release | A course in a project: students, assignments, submissions linked to runs and models, and published bundles. |
 | [`collaboration/`](collaboration/README.md) | Serving and release | Collaboration (ISS-0277, ISS-0230): comment threads and markdown notes on project objects, mentions, and the stored notifications that follow from them. |
 | [`data_pipelines/`](data_pipelines/README.md) | Data | Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a source into a new dataset version. |
 | [`data_sources/`](data_sources/README.md) | Data | Data sources (d21 "DataSources", D22 §3.2): the provider catalog, the project's storage connections with a live status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``). |
 | [`deployment/`](deployment/README.md) | Serving and release | This module packages trained or optimized models for serving and tracks deployment metadata. |
 | [`evaluation/`](evaluation/README.md) | ML and training | This module evaluates model outputs using task-quality and system-performance metrics. |
+| [`federated/`](federated/README.md) | Serving and release | Federated learning jobs (d21 Federated): a server and simulated sites trained in-process, with persisted rounds. |
 | [`inference/`](inference/README.md) | Serving and release | Batch inference: run a stored model over a dataset and write its predictions. |
 | [`labeling/`](labeling/README.md) | Data | Labeling (d21 "Labeling", D22 §3.2): tasks on a dataset version, each labeler's queue, annotations with boxes, agreement between labelers (Cohen's kappa), export, model suggestions, and saving the labels as a new dataset version. |
 | [`monitoring/`](monitoring/README.md) | Serving and release | Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model servers, prediction drift and alerts. |

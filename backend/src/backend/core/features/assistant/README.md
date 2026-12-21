@@ -45,5 +45,6 @@ None.
 
 - `backend/tests/api/test_assistant.py`
 - `backend/tests/api/test_assistant_local_model.py`
+- `backend/tests/api/test_assistant_streaming.py`
 
 <!-- module-facts:end -->

@@ -43,16 +43,19 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 
 - `backend/tests/api/studio_app.py`
 - `backend/tests/api/test_assistant.py`
+- `backend/tests/api/test_assistant_streaming.py`
 - `backend/tests/api/test_audit_log.py`
 - `backend/tests/api/test_bundle_imports.py`
 - `backend/tests/api/test_bundles.py`
 - `backend/tests/api/test_capabilities.py`
+- `backend/tests/api/test_classroom.py`
 - `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
 - `backend/tests/api/test_custom_components.py`
 - `backend/tests/api/test_custom_in_graphs.py`
 - `backend/tests/api/test_data_jobs.py`
+- `backend/tests/api/test_federated_routes.py`
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_profile.py`
@@ -66,6 +69,7 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 - `backend/tests/api/test_user_delete.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`
+- `backend/tests/sdk/test_sdk.py`
 - `backend/tests/security/test_api_tokens.py`
 - `backend/tests/security/test_identity.py`
 - `backend/tests/security/test_project_detail_roles.py`

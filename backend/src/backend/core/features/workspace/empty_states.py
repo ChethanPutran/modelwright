@@ -19,7 +19,7 @@ EMPTY_STATES: list[dict[str, Any]] = [
             {"label": "Open Pipeline Canvas", "target": "pipeline_canvas", "primary": True},
             {"label": "Start from a Template", "target": "templates", "primary": False},
         ],
-        "cli_command": None,  # the CLI (mw) does not exist yet (ISS-0105)
+        "cli_command": "mw run my-pipeline",  # modelwright-sdk (sdk/), ISS-0105
     },
     {
         "area": "datasets",
@@ -29,7 +29,7 @@ EMPTY_STATES: list[dict[str, Any]] = [
             {"label": "Upload…", "target": "dataset_upload", "primary": True},
             {"label": "Browse Sources", "target": "data_sources", "primary": False},
         ],
-        "cli_command": None,
+        "cli_command": "mw datasets",
     },
     {
         "area": "models",
@@ -39,7 +39,7 @@ EMPTY_STATES: list[dict[str, Any]] = [
             {"label": "Import Model", "target": "model_import", "primary": True},
             {"label": "Learn More", "target": "training_recipes", "primary": False},
         ],
-        "cli_command": None,
+        "cli_command": "mw models",
     },
     {
         "area": "deployments",
@@ -49,7 +49,7 @@ EMPTY_STATES: list[dict[str, Any]] = [
             {"label": "Deploy a Model", "target": "deployments", "primary": True},
             {"label": "Batch Inference", "target": "batch_inference", "primary": False},
         ],
-        "cli_command": None,
+        "cli_command": "mw deployments",
     },
 ]
 
