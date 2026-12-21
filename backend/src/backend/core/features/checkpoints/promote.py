@@ -8,6 +8,10 @@ checkpoint and the run that saved it.
 A Model Studio graph checkpoint (``checkpoint.pt``) is training state, not a model: it is exported as a graph model folder
 made of the step's finished model folder (generated code, graph, preprocessing spec, input reference) with the
 checkpoint's weights in place of the final ones (ISS-0137).
+
+With ``ARTIFACT_STORE=s3`` the copy is also uploaded to ``promoted/<execution>/<node>/<checkpoint>`` in the store, so
+it outlives the API machine's disk; a second ``promoted`` lineage edge points at that copy. The registered version
+keeps the local folder, which the registry, deployment and export screens read.
 """
 
 from __future__ import annotations
@@ -23,11 +27,13 @@ from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.features.registry.service import ModelRegistry
 from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, scan_checkpoints
 from backend.core.pipeline.engine.run_store import RunStore
+from backend.core.platform.storage.artifact_store import ArtifactStoreError, LocalArtifactStore, get_artifact_store
 
 logger = logging.getLogger(__name__)
 
 PROMOTED_DIR = "promoted"
 PROMOTED_RELATION = "promoted"
+PROMOTED_PATH_PARTS = 4  # promoted/<execution>/<node>/<checkpoint>
 # Training state a checkpoint folder holds next to the weights; a model version needs none of it.
 TRAINING_STATE_FILES = {"optimizer.pt", "scheduler.pt", "trainer_state.json", "training_args.bin", "scaler.pt"}
 TRAINING_STATE_PREFIXES = ("rng_state",)
@@ -48,6 +54,10 @@ class CheckpointNotFoundError(LookupError):
 
 class CheckpointPromoteError(ValueError):
     """The checkpoint cannot become a model version; the message says why."""
+
+
+class CheckpointStoreError(RuntimeError):
+    """The promoted copy could not be uploaded to the artifact store; nothing was registered."""
 
 
 def _is_training_state(name: str) -> bool:
@@ -133,6 +143,28 @@ def export_graph_checkpoint(
     return destination
 
 
+def promoted_from(model_uri: str) -> dict[str, str] | None:
+    """The run, step and checkpoint a promoted copy came from (``.../promoted/<execution>/<node>/<checkpoint>``, a
+    local folder or a store URI); None for any other model."""
+    parts = model_uri.rstrip("/").split("/")
+    if len(parts) < PROMOTED_PATH_PARTS or parts[-PROMOTED_PATH_PARTS] != PROMOTED_DIR:
+        return None
+    return {"execution_id": parts[-3], "node_id": parts[-2], "checkpoint_id": parts[-1]}
+
+
+def store_promoted_copy(copied: Path, execution_id: str, node_id: str, checkpoint_id: str) -> str | None:
+    """Upload the promoted copy to the object store; None when artifacts stay on local disk."""
+    store = get_artifact_store()
+    if isinstance(store, LocalArtifactStore):
+        return None
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        return store.put(copied, f"{PROMOTED_DIR}/{execution_id}/{node_id}/{checkpoint_id}")
+    except (ArtifactStoreError, BotoCoreError, ClientError, OSError) as exc:
+        raise CheckpointStoreError(f"Uploading the promoted copy to the artifact store failed: {exc}") from exc
+
+
 def find_checkpoint(step: dict[str, Any], checkpoint_id: str) -> dict[str, Any]:
     """The step's checkpoint ``checkpoint_id`` on disk; raises ``CheckpointNotFoundError``."""
     found = next((c for c in scan_checkpoints(step) if c["id"] == checkpoint_id), None)
@@ -174,6 +206,7 @@ async def promote_checkpoint(
         copied = await asyncio.to_thread(export_graph_checkpoint, graph_file, model_dir, destination, checkpoint)
     else:
         copied = await asyncio.to_thread(copy_checkpoint, source, Path(output_dir) if output_dir else None, destination)
+    stored = await asyncio.to_thread(store_promoted_copy, copied, execution_id, node_id, checkpoint_id)
     description = note or f"Checkpoint {checkpoint_id} (step {checkpoint['step']}) of run {execution_id[:8]}"
     version = await registry.add_promoted_version(
         project_id,
@@ -186,6 +219,10 @@ async def promote_checkpoint(
     await run_store.add_lineage_edge(
         execution_id, node_id, ("checkpoint", str(source)), ("model", str(copied)), PROMOTED_RELATION
     )
+    if stored:
+        await run_store.add_lineage_edge(
+            execution_id, node_id, ("checkpoint", str(source)), ("model", stored), PROMOTED_RELATION
+        )
     logger.info(
         "Promoted checkpoint %s of run %s to %s v%s", checkpoint_id, execution_id, model_name, version["version"]
     )

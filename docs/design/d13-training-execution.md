@@ -513,6 +513,9 @@ compares across trials.
   resume point and best-k copies) with the checkpoint's weights as `weights.safetensors`, refused when the graph revision
   differs or the step never wrote its folder; `metrics.json` keeps the split and names the checkpoint (ISS-0137). A run
   with a weight average promotes the averaged weights, as its own model serves them (ISS-0512).
+  With `ARTIFACT_STORE=s3` the copy is also uploaded to `promoted/<execution>/<node>/<checkpoint>` and a second
+  `promoted` edge points at the `s3://` copy; the version keeps the local folder, and a failed upload registers nothing
+  (503). The activity feed shows a `model_promoted` event for each promoted version (ISS-0137).
 
 ### 14.3 Recipe estimate (`core/features/training/estimate.py`)
 

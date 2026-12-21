@@ -27,15 +27,15 @@ cycle.
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.project_used_bytes`, `sweep.sweep_runs`
+`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.CheckpointStoreError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `promote.promoted_from`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.project_used_bytes`, `sweep.sweep_runs`
 
 ### Depends on
 
-`engines.ml.runtime`, `engines.ml.training`, `features.registry`, `pipeline.engine`, `platform.database`, `platform.db`
+`engines.ml.runtime`, `engines.ml.training`, `features.registry`, `pipeline.engine`, `platform.database`, `platform.db`, `platform.storage`
 
 ### Imported by
 
-`api.routes`, `features.stages`, `dependencies`, `main`
+`api.routes`, `features.stages`, `features.workspace`, `dependencies`, `main`
 
 ### Settings read
 

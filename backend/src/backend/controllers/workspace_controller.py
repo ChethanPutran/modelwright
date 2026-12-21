@@ -199,8 +199,19 @@ class WorkspaceController:
         )
         comments = await get_collaboration_store().list_comments(project_id)
         events = overview.activity(project, runs, datasets) + overview.comment_events(comments)
+        events += overview.promotion_events(await self._registry_models(project_id))
         events.sort(key=lambda e: (e["created_at"], e["id"]), reverse=True)
         return overview.page(events, limit, cursor)
+
+    async def _registry_models(self, project_id: str) -> list[dict[str, Any]]:
+        """The project's registered models with their versions; empty when the registry is unavailable."""
+        from backend.dependencies import ship
+
+        try:
+            return await ship.get_registry().list_models(project_id)
+        except SQLAlchemyError as exc:
+            logger.error("Model registry unavailable for the activity feed: %s", exc)
+            return []
 
     async def notifications(self, principal: Principal, project_id: str) -> list[dict[str, Any]]:
         runs, reads = await asyncio.gather(

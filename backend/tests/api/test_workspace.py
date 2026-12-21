@@ -479,3 +479,34 @@ def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -
         "tabular": ["regression"],
         "time_series": ["classification", "forecasting"],
     }
+
+
+def test_activity_shows_a_promoted_checkpoint_with_who_promoted_it(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.registry.store import RegistryStore
+    from backend.dependencies import ship
+
+    registry = RegistryStore(f"sqlite+aiosqlite:///{tmp_path / 'registry.db'}")
+    monkeypatch.setattr(ship, "get_registry", lambda: registry)
+    run_id = "6c1e5c1e-0000-0000-0000-000000000001"
+    promoted = str(tmp_path / "models" / "promoted" / run_id / "train" / "ck_20")
+
+    async def register() -> None:
+        await registry.create_model("default", "retina", "text_generation", None, "ada")
+        await registry.add_version(
+            "default", "retina", str(tmp_path / "models" / "out"), execution_id=run_id, created_by="ada"
+        )
+        await registry.add_version(
+            "default", "retina", promoted, execution_id=run_id, node_id="train", created_by="ada"
+        )
+
+    client.portal.call(register)
+    items = client.get("/api/v1/activity").json()["items"]
+    events = [e for e in items if e["verb"] == "model_promoted"]
+    assert len(events) == 1  # the version from a run's model folder is not a promotion
+    event = events[0]
+    assert event["text"] == "Checkpoint ck_20 of run 6c1e5c1e promoted to retina v2"
+    assert event["target"] == {"kind": "model_version", "id": "retina:2", "label": "retina v2"}
+    assert event["actor"]["name"] == "ada"
+    client.portal.call(registry.close)

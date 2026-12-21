@@ -28,6 +28,7 @@ from backend.controllers.recipe_controller import get_recipe_controller
 from backend.core.features.checkpoints.promote import (
     CheckpointNotFoundError,
     CheckpointPromoteError,
+    CheckpointStoreError,
     promote_checkpoint,
 )
 from backend.core.features.checkpoints.service import CheckpointService
@@ -269,6 +270,8 @@ async def promote(
         ) from exc
     except CheckpointPromoteError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except CheckpointStoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get("/executions/{execution_id}/nodes/{node_id}/resources", response_model=StepResourceUsage)
