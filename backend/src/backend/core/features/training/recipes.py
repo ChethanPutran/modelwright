@@ -210,6 +210,16 @@ def content_hash(settings: dict[str, Any], bindings: dict[str, Any], stages: dic
 BINDING_FIELDS = ("model_graph_id", "graph_revision", "model_name", "dataset_id", "dataset_version")
 
 
+def revision_list(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """The revisions kept for a recipe, newest first: number, when it was saved and whether it can be opened (kept in
+    full)."""
+    entries = [e for e in record.get("revisions") or [] if isinstance(e, dict) and e.get("revision") is not None]
+    return [
+        {"revision": int(e["revision"]), "saved_at": e.get("saved_at"), "viewable": "settings" in e}
+        for e in sorted(entries, key=lambda e: int(e["revision"]), reverse=True)
+    ]
+
+
 def _revision_entry(
     revision: int,
     digest: str,
@@ -282,6 +292,8 @@ class RecipeStore:
         bindings = entry.get("bindings") or {}
         return {
             **record,
+            "current_revision": record.get("revision"),
+            "saved_at": entry.get("saved_at"),
             "revision": number,
             "sha256": entry["sha256"],
             "settings": entry["settings"],

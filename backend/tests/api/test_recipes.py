@@ -471,3 +471,30 @@ def test_a_recipe_that_something_uses_is_deleted_only_when_forced(
     assert client.get(f"/api/v1/recipes/{recipe_id}").status_code == 200
     assert client.delete(f"/api/v1/recipes/{recipe_id}", params={"force": "true"}).status_code == 204
     assert client.get(f"/api/v1/recipes/{recipe_id}").status_code == 404
+
+
+def test_a_past_revision_can_be_read_with_its_form(client: TestClient) -> None:
+    """The run page links to the revision a run used; the editor shows it read only (ISS-0509)."""
+    dataset_id = _dataset(client)
+    recipe = _create(client, settings={"learning_rate": 0.001, "num_epochs": 2}, dataset_id=dataset_id).json()
+    path = f"/api/v1/recipes/{recipe['id']}"
+    client.put(path, json={"name": "small gpt", "dataset_id": dataset_id, "yaml": "learning_rate: 0.002\nnum_epochs: 3\n"})
+
+    now = client.get(path).json()
+    assert (now["revision"], now["current_revision"]) == (2, 2)
+    assert [r["revision"] for r in now["revisions"]] == [2, 1] and all(r["viewable"] for r in now["revisions"])
+
+    first = client.get(path, params={"revision": 1})
+    assert first.status_code == 200, first.text
+    old = first.json()
+    assert (old["revision"], old["current_revision"]) == (1, 2)
+    assert old["settings"] == {"learning_rate": 0.001, "num_epochs": 2} and "learning_rate: 0.001" in old["yaml"]
+    assert client.get(path, params={"revision": "latest"}).json()["revision"] == 2
+
+    form = client.get(f"{path}/form", params={"revision": 1})
+    assert form.status_code == 200 and form.json()
+
+    missing = client.get(path, params={"revision": 7})
+    assert missing.status_code == 400 and "no revision 7" in missing.text
+    assert client.get(path, params={"revision": "abc"}).status_code == 400
+    assert client.get("/api/v1/recipes/rc_000000000000", params={"revision": 1}).status_code == 404
