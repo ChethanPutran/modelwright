@@ -243,6 +243,31 @@ def comment_events(comments: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def promotion_events(models: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``model_promoted`` events: registry versions made by promoting a training checkpoint (ISS-0137)."""
+    from backend.core.features.checkpoints.promote import promoted_from
+    from backend.core.features.workspace.people import actor_ref
+
+    out = []
+    for model in models:
+        name = str(model["name"])
+        for version in model.get("versions") or []:
+            source = promoted_from(str(version.get("model_uri") or ""))
+            if source is None:
+                continue
+            label = f"{name} v{version['version']}"
+            run = (version.get("execution_id") or source["execution_id"])[:8]
+            event = _event(
+                f"ev_promoted_{name}_{version['version']}",
+                "model_promoted",
+                f"Checkpoint {source['checkpoint_id']} of run {run} promoted to {label}",
+                version["created_at"],
+                {"kind": "model_version", "id": f"{name}:{version['version']}", "label": label},
+            )
+            out.append({**event, "actor": actor_ref(version.get("created_by"), None)})
+    return out
+
+
 def page(events: list[dict[str, Any]], limit: int, cursor: str | None) -> dict[str, Any]:
     """One page of events; the cursor is the id of the last event of the previous page."""
     start = 0

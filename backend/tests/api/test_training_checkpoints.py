@@ -319,3 +319,61 @@ def test_a_running_step_is_never_swept_and_usage_adds_up_the_project(
     swept = client.put("/api/v1/checkpoints/retention", params={"apply_to_existing": True}, json=policy).json()["swept"]
     assert swept["checkpoints"] == 2  # the failed run keeps only its newest; the running step is untouched
     assert len(list((other_out / "checkpoints").glob("checkpoint-*"))) == 2
+
+class _FakeS3:
+    """The calls ``S3ArtifactStore.put`` makes, in memory; ``fail`` makes uploads raise."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.keys: list[str] = []
+        self.fail = fail
+
+    def head_bucket(self, Bucket: str) -> None:
+        return None
+
+    def upload_file(self, filename: str, bucket: str, key: str) -> None:
+        if self.fail:
+            raise OSError("connection refused")
+        self.keys.append(key)
+
+    def put_object(self, Bucket: str, Key: str, Body: bytes, ContentType: str = "") -> None:
+        self.keys.append(Key)
+
+
+def _use_s3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: _FakeS3) -> None:
+    from backend.core.platform.storage import artifact_store
+
+    monkeypatch.setattr(artifact_store, "_STORE", artifact_store.S3ArtifactStore(client, "bucket", tmp_path / "cache"))
+
+
+def test_promote_uploads_the_copy_to_the_artifact_store_and_links_it(
+    client: TestClient, stores: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s3 = _FakeS3()
+    _use_s3(monkeypatch, tmp_path, s3)
+    client.portal.call(stores["registry"].create_model, "default", "retina", "text_generation", None, "ada")
+    response = client.post(
+        f"/api/v1/pipelines/executions/{RUN}/checkpoints/ck_20/promote", json={"model_name": "retina"}
+    )
+    assert response.status_code == 201, response.text
+    prefix = f"promoted/{RUN}/train/ck_20"
+    files = ("config.json", "model.safetensors", "tokenizer.json", "MANIFEST.json")
+    assert sorted(s3.keys) == sorted(f"{prefix}/{name}" for name in files)
+    # The version keeps the local copy (the registry and deployment screens read it); lineage also names the upload.
+    copy = tmp_path / "models" / "promoted" / RUN / "train" / "ck_20"
+    assert response.json()["model_uri"] == str(copy)
+    lineage = client.portal.call(stores["runs"].lineage, str(copy), "default", "up", 2)
+    checkpoint = next(e["src"] for e in lineage["edges"] if e["relation"] == "promoted")
+    downstream = client.portal.call(stores["runs"].lineage, checkpoint, "default", "down", 1)
+    assert f"s3://bucket/{prefix}" in {e["dst"] for e in downstream["edges"]}
+
+
+def test_promote_registers_nothing_when_the_upload_fails(
+    client: TestClient, stores: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _use_s3(monkeypatch, tmp_path, _FakeS3(fail=True))
+    client.portal.call(stores["registry"].create_model, "default", "retina", "text_generation", None, "ada")
+    response = client.post(
+        f"/api/v1/pipelines/executions/{RUN}/checkpoints/ck_20/promote", json={"model_name": "retina"}
+    )
+    assert response.status_code == 503 and "artifact store" in response.json()["detail"]
+    assert client.portal.call(stores["registry"].get_model, "default", "retina")["versions"] == []
