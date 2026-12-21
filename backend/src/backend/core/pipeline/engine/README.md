@@ -61,6 +61,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `executor.py`: Pipeline executor: runs a pipeline's nodes in dependency order with scheduling, retries, pause and stop.
 - `fingerprints.py`: Hashes that say what a run and each of its steps were made of (D22 §5).
 - `gates.py`: ``run_if`` gates: a step that runs only when an upstream step's output says so (D22 §4.7).
+- `input_wiring.py`: Which step supplies each input of each step, before anything runs.
 - `job_builder.py`: Typed jobs for pipeline steps that arrive as plain settings (ISS-0191).
 - `job_view.py`: The compact, JSON-safe view of a job used by the Jobs list and stored in the run store's ``jobs`` table.
 - `lineage_status.py`: Which artifacts are out of date (D22 §6.5): an edge records the content hash its input had when the step ran, and that is compared with what the input is now.
@@ -83,7 +84,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Used by other packages (its public interface)
 
-`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
+`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
 
 ### Depends on
 
@@ -133,6 +134,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_artifacts_tab.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
+- `backend/tests/pipeline_engine/test_input_wiring.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`
 - `backend/tests/pipeline_engine/test_job_cancel_routes.py`
 - `backend/tests/pipeline_engine/test_job_history.py`

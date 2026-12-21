@@ -26,6 +26,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
+import useApiData from '../../../hooks/useApiData';
 import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
 import { formatAgo } from '../../../utils/format';
 
@@ -299,22 +300,37 @@ export const BuilderTab = ({
     })), edges);
   }, [saved, definition, pipeline, edges, cycle, brokenRefs]);
 
+  // Which step supplies each input of each step, resolved by the backend as a run resolves it (a step may read from
+  // steps that no arrow joins to it: the canvas draws those as dashed arrows and the inspector lists every input).
+  const wiringDoc = useMemo(() => ({
+    nodes: nodes.map((n) => ({ id: n.id, type: n.type, name: n.name, settings: n.settings || {}, position: { x: 0, y: 0 } })),
+    edges: edges.map((e) => ({ source: e.source, target: e.target })),
+  }), [nodes, edges]);
+  const wiring = useApiData(() => (wiringDoc.nodes.length ? apiService.explainPipelineInputs(wiringDoc) : null),
+    wiringDoc.nodes.length ? `wiring|${JSON.stringify(wiringDoc)}` : null);
+  const impliedEdges = useMemo(() => Object.entries(wiring.data || {}).flatMap(([target, items]) => items
+    .filter((i) => i.source_id && !i.direct)
+    .map((i) => ({ source: i.source_id, target, implied: true, inputs: [i.label] }))), [wiring.data]);
+
   const runningId = nodes.find((n) => n.run?.status === 'running')?.id || null;
   const effectiveSelected = nodes.some((n) => n.id === selectedId) ? selectedId : runningId !== dismissedRunId ? runningId : null;
   const selected = nodes.find((n) => n.id === effectiveSelected) || null;
   const nameOf = (id) => nodes.find((n) => n.id === id)?.name || id;
-  // What feeds the selected step: each arrow into it (an edge of a saved pipeline names no field: the backend fills the
-  // step's input from the step before it), then any input typed in as a path or id.
+  // What the selected step needs: the backend's account of every input (who supplies it, or that nothing does), else
+  // the arrows into it and any typed-in path while that loads.
   const literalInputs = (selectedDef) => (!selected || !selectedDef ? [] : [...(selectedDef.fields || []), ...(selectedDef.advancedFields || [])]
     .filter((f) => f.type === 'artifact' && selected.settings?.[f.key] && !String(selected.settings[f.key]).startsWith('@stage:'))
     .map((f) => ({ input: f.label || f.key, literal: String(selected.settings[f.key]) })));
-  const wired = selected
-    ? [
+  const needsOf = selected ? wiring.data?.[selected.id] : null;
+  const wired = !selected ? [] : needsOf
+    ? needsOf.map((i) => ({
+      input: i.label, kind: i.kind, status: i.status, required: i.required, fromId: i.source_id, fromName: i.source_name, literal: i.literal, through: i.source_id && !i.direct,
+    }))
+    : [
       ...edges.filter((e) => e.target === selected.id)
         .map((e) => ({ input: e.input || e.inputs?.join(', ') || 'Output of the step before', fromId: e.source, fromName: nameOf(e.source) })),
       ...literalInputs(defOf(selected.type)),
-    ]
-    : [];
+    ];
 
   /* ---------------- Run state for the toolbar and dock ---------------- */
 
@@ -811,7 +827,7 @@ export const BuilderTab = ({
           </Box>
         ) : (
           <>
-            <PipelineVisualizer nodes={nodes} edges={edges} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
+            <PipelineVisualizer nodes={nodes} edges={[...edges, ...impliedEdges]} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
               onPaneClick={() => { setSelectedId(null); setDismissedRunId(runningId); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>

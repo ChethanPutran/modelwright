@@ -37,6 +37,7 @@ from backend.api.schemas.pipelines import (
     PipelineDefinition,
     PipelineDefinitionSummary,
     PipelineDefinitionWrite,
+    PipelineDocument,
 )
 from backend.controllers.pipeline_controller import PipelineController
 from backend.core.engines.datasets.store import DatasetError
@@ -47,6 +48,7 @@ from backend.core.features.workspace.runs import last_run
 from backend.core.features.workspace.store import DefinitionNotFoundError, RevisionConflictError, get_workspace_store
 from backend.core.pipeline.engine import artifact_views
 from backend.core.pipeline.engine import templates as pipeline_templates
+from backend.core.pipeline.engine.input_wiring import StepInput, explain_inputs
 from backend.core.pipeline.engine.orchestrator import RunNotActiveError
 from backend.core.pipeline.engine.run_store import LOG_LEVELS, RunStore
 from backend.core.tenancy.audit.events import annotate
@@ -654,6 +656,15 @@ async def instantiate_template(template_id: str) -> pipeline_templates.Instantia
         raise HTTPException(status_code=404, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
+
+
+@router.post("/inputs", response_model=dict[str, list[StepInput]])
+async def explain_pipeline_inputs(document: PipelineDocument) -> dict[str, list[StepInput]]:
+    """What each step takes as input and which step supplies it, resolved the way a run does (the canvas draws an
+    arrow from every supplier and the inspector lists them)."""
+    return explain_inputs(
+        [n.model_dump(by_alias=True) for n in document.nodes], [e.model_dump() for e in document.edges]
+    )
 
 
 @router.post("/validate", response_model=ValidationResponse)
