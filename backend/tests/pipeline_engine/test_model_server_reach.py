@@ -394,7 +394,7 @@ def test_an_older_deployment_is_rebuilt_and_its_replicas_recreated_on_the_same_p
     monkeypatch.setattr(settings, "DEPLOY_NETWORK", "")
     monkeypatch.setattr(serving, "_client", lambda: docker)
     monkeypatch.setattr(
-        serving, "build_image", lambda *a, **k: ("llm-platform/model-0f9e8d7c6b5a:latest", None, tmp_path)
+        serving, "build_image", lambda *a, **k: ("modelwright/model-0f9e8d7c6b5a:latest", None, tmp_path)
     )
     monkeypatch.setattr(serving, "wait_healthy", lambda containers, probes, timeout, stop: probed.extend(probes))
 

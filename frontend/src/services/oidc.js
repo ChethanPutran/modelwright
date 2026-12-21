@@ -3,7 +3,7 @@
 import { setToken } from './auth.js';
 
 export const CALLBACK_PATH = '/auth/callback';
-const PENDING_KEY = 'llmPlatform.oidc.pending';
+const PENDING_KEY = 'modelwright.oidc.pending';
 
 const base64url = (bytes) => {
   let text = '';

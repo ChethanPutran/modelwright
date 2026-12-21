@@ -28,7 +28,7 @@ test('the authorization request carries the challenge and state, and the callbac
   assert.equal(params.get('code_challenge'), await pkceChallenge(pending.verifier));
 
   const storage = memoryStorage();
-  storage.setItem('llmPlatform.oidc.pending', JSON.stringify(pending));
+  storage.setItem('modelwright.oidc.pending', JSON.stringify(pending));
   let sent = null;
   const fetchImpl = async (endpoint, init) => {
     sent = { endpoint, body: new URLSearchParams(init.body) };
@@ -39,13 +39,13 @@ test('the authorization request carries the challenge and state, and the callbac
   assert.equal(sent.endpoint, 'https://idp.test/token');
   assert.equal(sent.body.get('code_verifier'), pending.verifier);
   assert.equal(sent.body.get('code'), 'c1');
-  assert.equal(storage.getItem('llmPlatform.oidc.pending'), null, 'one use only');
+  assert.equal(storage.getItem('modelwright.oidc.pending'), null, 'one use only');
 });
 
 test('a callback with a foreign state or an error is refused', async () => {
   const { pending } = await authorizationRequest(config, 'http://ui.test');
   const storage = memoryStorage();
-  storage.setItem('llmPlatform.oidc.pending', JSON.stringify(pending));
+  storage.setItem('modelwright.oidc.pending', JSON.stringify(pending));
   const fetchImpl = async () => assert.fail('no token request for a forged callback');
   await assert.rejects(completeSignIn('http://ui.test/auth/callback?code=c&state=forged', { fetchImpl, storage, origin: 'http://ui.test' }), /does not match/);
   await assert.rejects(

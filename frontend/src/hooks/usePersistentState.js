@@ -2,9 +2,10 @@
 // unexpected stored value falls back to `initial` instead of crashing.
 
 import { useEffect, useState } from 'react';
+import { STORAGE_PREFIX } from '../services/legacyStorage.js';
 import { projectStorageKey } from '../services/project.js';
 
-export const STORAGE_PREFIX = 'llmPlatform.';
+export { STORAGE_PREFIX };
 
 const read = (key, initial, validate) => {
   try {

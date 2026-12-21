@@ -38,7 +38,7 @@ From [01-audit.md](01-audit.md) and the code:
 
 - **Run and job state.** Held in process memory and in Redis. `RedisStateStorage` writes pipeline state with a TTL of 3600 s, so execution history in Redis expires.
 - **Database.** There is no persistent run or artifact database:
-  - `core/platform/config.py` has `DATABASE_URL = "sqlite:///./llm_platform.db"`, and `main.py` creates an async SQLAlchemy engine at start-up, but no tables or models use it;
+  - `core/platform/config.py` has `DATABASE_URL = "sqlite:///./modelwright.db"`, and `main.py` creates an async SQLAlchemy engine at start-up, but no tables or models use it;
   - SQLAlchemy 2.0 is a dependency.
 - **Files on local disk:**
   - data under `backend/data/` (`raw/`, `processed/`, `uploads/`, `cache/`, `evaluations/`, `deployments/`, `generated_pipelines/`);

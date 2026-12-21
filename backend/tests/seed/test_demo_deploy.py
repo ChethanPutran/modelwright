@@ -13,7 +13,7 @@ import pytest
 
 from backend.seed import runner
 
-LABEL = "llm-platform.deployment"
+LABEL = "modelwright.deployment"
 
 
 def _docker_client() -> docker.DockerClient | None:

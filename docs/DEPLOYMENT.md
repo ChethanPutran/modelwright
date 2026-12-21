@@ -23,6 +23,18 @@ When prod and dev (or any two stacks) share a Docker daemon, give them different
 model containers labelled with its own stack name. Model containers made before the setting have no stack label: they
 stay with the stack that leaves `DEPLOY_STACK` empty, so set the name on the other stack (ISS-0488).
 
+## Upgrading a stack from before the rename to Modelwright
+
+Model containers and images are now `modelwright.deployment` / `modelwright/model-*`; containers labelled
+`llm-platform.deployment` and `llm-platform/model-*` images are still listed, managed and removed. Two defaults changed
+and hold data, so an existing stack keeps its old values in its `.env` (ISS-0489):
+
+- `S3_BUCKET=llm-platform`: the object-store bucket with the stack's stored step outputs.
+- `DEPLOY_NETWORK=llm-platform-models`: the network the running model containers are on.
+
+Saved browser state (`llmPlatform.*` keys) moves to `modelwright.*` on the first page load. The WebSocket subprotocol
+`llm-platform.bearer` and the OIDC role prefix `llm-platform:` are still accepted.
+
 ## Seeding a deployment on the Compose stack
 
 `docker compose exec backend python -m backend.seed --deploy` trains the demo model on the workers, builds the model
@@ -30,7 +42,7 @@ image and starts a container through the deploy runner (`DEPLOY_RUNNER_URL` is s
 backend, coordinator, deploy runner and at least one worker running; do not stop the backend for it. Both the API and
 the seed process open `var/runs.db`; SQLite is in WAL mode with a busy timeout, so they share it. Use
 `ORCHESTRATION_BACKEND=local` only when no worker is running. Check with
-`docker ps --filter label=llm-platform.deployment` and `GET /api/v1/deployment/deployments`.
+`docker ps --filter label=modelwright.deployment` (`llm-platform.deployment` for containers from before the rename) and `GET /api/v1/deployment/deployments`.
 
 ## Cloud targets
 

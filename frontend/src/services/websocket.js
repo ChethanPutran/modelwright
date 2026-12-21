@@ -47,7 +47,7 @@ class WebSocketService {
         // Browsers cannot set headers on WebSockets: the API token travels as a subprotocol (not in the URL,
         // which access logs record).
         const token = getToken();
-        this.socket = token ? new WebSocket(wsUrl, ['llm-platform.bearer', token]) : new WebSocket(wsUrl);
+        this.socket = token ? new WebSocket(wsUrl, ['modelwright.bearer', token]) : new WebSocket(wsUrl);
         
         this.socket.onopen = () => {
           console.log('WebSocket connected');

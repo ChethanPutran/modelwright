@@ -19,7 +19,7 @@ def _fake_builder(calls: list[str]):
         calls.append(model_path)
         ctx = context_root / deployment_id
         ctx.mkdir(parents=True, exist_ok=True)
-        return f"llm-platform/model-{deployment_id[:12]}:latest", object(), ctx
+        return f"modelwright/model-{deployment_id[:12]}:latest", object(), ctx
 
     return build
 
@@ -151,3 +151,29 @@ async def test_the_deployment_step_takes_the_kubernetes_target(tmp_path: Path, m
     target = next(f for f in deployment["fields"] if f["key"] == "deployment_target")
     option = next(o for o in target["options"] if o["value"] == "kubernetes")
     assert not option.get("disabled")
+
+
+def test_pods_labelled_before_the_rename_are_still_listed() -> None:
+    import json
+    import subprocess
+
+    deployment_id = "0f9e8d7c-6b5a-4321-8765-0123456789ab"
+    calls: list[list[str]] = []
+
+    def pod(name: str, labels: dict[str, str]) -> dict[str, Any]:
+        return {"metadata": {"name": name, "labels": labels}, "status": {"phase": "Running", "podIP": "10.0.0.9"}}
+
+    def run(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        app = k8s.resource_name(deployment_id)
+        items = [
+            pod("new", {k8s.NAME_LABEL: app, k8s.PART_OF_LABEL: "modelwright"}),
+            pod("old", {k8s.NAME_LABEL: f"{app}-v2", "llm-platform/role": "candidate", "llm-platform/version": "2"}),
+        ]
+        return subprocess.CompletedProcess(args, 0, json.dumps({"items": items}), "")
+
+    pods = {p["container"]: p for p in k8s.list_pods(deployment_id, "serving", run=run)}
+
+    assert "app.kubernetes.io/part-of in (modelwright,llm-platform)" in calls[0]
+    assert (pods["old"]["role"], pods["old"]["model_version"]) == ("candidate", 2)
+    assert (pods["new"]["role"], pods["new"]["model_version"]) == ("replica", None)

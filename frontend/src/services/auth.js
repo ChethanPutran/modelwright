@@ -1,6 +1,6 @@
 // API token for a backend that has API_TOKENS set (ISS-0001). Kept in this browser only.
-const KEY = 'llmPlatform.auth.token';
-export const AUTH_REQUIRED_EVENT = 'llm-platform:auth-required';
+const KEY = 'modelwright.auth.token';
+export const AUTH_REQUIRED_EVENT = 'modelwright:auth-required';
 
 export const getToken = () => {
   try {

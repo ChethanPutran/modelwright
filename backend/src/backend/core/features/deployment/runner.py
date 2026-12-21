@@ -5,7 +5,8 @@ hold no socket; they ask this runner, which can only:
 
 * build the platform's model-server image from a model folder under ``RUNTIME_PATH`` and run it (local target),
 * build it and write Kubernetes manifests (kubernetes target),
-* list and remove containers labelled ``llm-platform.deployment``, start and stop rollout candidates, and upgrade an
+* list and remove containers labelled ``modelwright.deployment`` (or ``llm-platform.deployment``, from before the
+  rename), start and stop rollout candidates, and upgrade an
   older deployment's replicas in place (ISS-0165),
 * list a Kubernetes deployment's pods with ``kubectl``,
 * make the platform's calls to its model servers (``/metrics``, ``/_routing``, ``/health``, 'Try it'): in Compose

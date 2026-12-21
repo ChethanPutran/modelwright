@@ -31,7 +31,7 @@ def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> loggi
         root_logger.addHandler(file_handler)
     
     # Create logger for the application
-    logger = logging.getLogger("llm_platform")
+    logger = logging.getLogger("modelwright")
     logger.info(f"Logging initialized at {datetime.now().isoformat()}")
     
     return logger

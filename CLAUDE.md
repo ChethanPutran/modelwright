@@ -173,7 +173,7 @@ var/                            runtime output (git-ignored), see Configuration
 | `SourceScraper.checkpoint()` | `core/engines/data_collection/sources.py` | Pause waits; stop raises `ScraperStopped`; documents collected so far are kept |
 | `RunControls` | `core/pipeline/engine/control.py` | `apply(key, action)`, `node_state`, `scraper_state`, `clear_prefix` |
 | Model graph (MGIR) | `core/engines/model_studio/` | Components in `components.py` (schema, shape rule, lowering) feed the palette, validator and codegen; `GET /model-studio/components` |
-| Model server | `core/engines/ml/serving/deploy.py` (templates in `server_text.py`, `server_graph.py`) | FastAPI image (`/health`, `/info`, `/generate`, `/fill-mask`; `/predict` for graph models) pinned to the host's torch/transformers; containers labelled `llm-platform.deployment` |
+| Model server | `core/engines/ml/serving/deploy.py` (templates in `server_text.py`, `server_graph.py`) | FastAPI image (`/health`, `/info`, `/generate`, `/fill-mask`; `/predict` for graph models) pinned to the host's torch/transformers; containers labelled `modelwright.deployment` (`llm-platform.deployment` ones from before the rename are still managed) |
 
 ---
 

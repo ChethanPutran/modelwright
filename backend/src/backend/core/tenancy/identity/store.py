@@ -51,7 +51,8 @@ ROLE_DESCRIPTIONS: dict[Role, str] = {
     "maintainer": "also deploys",
     "admin": "also manages users, tokens and settings",
 }
-ROLE_PREFIX = "llm-platform:"
+ROLE_PREFIX = "modelwright:"
+LEGACY_ROLE_PREFIX = "llm-platform:"  # IdP roles configured before the rename to Modelwright
 TOKEN_PREFIX = "lft_"  # API tokens (`python -m backend.core.tenancy.identity.auth` creates one); only their hash is stored
 MAX_TOKEN_DAYS = 3650
 LAST_USED_EVERY = timedelta(minutes=1)
@@ -97,7 +98,7 @@ def rank(role: str) -> int:
 
 
 def parse_role(value: str) -> Role | None:
-    value = value.strip().lower().removeprefix(ROLE_PREFIX)
+    value = value.strip().lower().removeprefix(ROLE_PREFIX).removeprefix(LEGACY_ROLE_PREFIX)
     return value if value in ROLES else None
 
 

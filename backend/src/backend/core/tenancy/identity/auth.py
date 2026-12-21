@@ -9,8 +9,9 @@ Create a token::
     cd backend && .venv/bin/python -m backend.core.tenancy.identity.auth
 
 HTTP requests to the API send ``Authorization: Bearer <token>``. Browsers cannot set headers on WebSockets, so they
-offer two subprotocols, ``llm-platform.bearer`` and the token (``new WebSocket(url, ["llm-platform.bearer", token])``);
-the server accepts with ``llm-platform.bearer``. Unlike a query parameter, this keeps the token out of access logs.
+offer two subprotocols, ``modelwright.bearer`` and the token (``new WebSocket(url, ["modelwright.bearer", token])``);
+the server accepts with ``modelwright.bearer`` (or ``llm-platform.bearer``, the name before the rename, if that was
+offered). Unlike a query parameter, this keeps the token out of access logs.
 
 Slice 2 (d17 §9): a bearer token is one of
 
@@ -61,7 +62,8 @@ from backend.core.tenancy.projects import DEFAULT_PROJECT, request_project
 
 logger = logging.getLogger(__name__)
 
-WS_SUBPROTOCOL = "llm-platform.bearer"
+WS_SUBPROTOCOL = "modelwright.bearer"
+LEGACY_WS_SUBPROTOCOL = "llm-platform.bearer"  # clients built before the rename to Modelwright
 _HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
 # Paths under the API prefix that stay open: load balancers and compose health checks call them.
 OPEN_PATHS = ("/health", "/auth/config", "/auth/invites/accept")  # accept: the invite token is the credential
@@ -367,16 +369,18 @@ def _offered_protocols(websocket: WebSocket) -> list[str]:
 
 def websocket_subprotocol(websocket: WebSocket) -> str | None:
     """The subprotocol to accept with: ours when the client offered it (browsers fail the handshake otherwise)."""
-    return WS_SUBPROTOCOL if WS_SUBPROTOCOL in _offered_protocols(websocket) else None
+    offered = _offered_protocols(websocket)
+    return next((p for p in (WS_SUBPROTOCOL, LEGACY_WS_SUBPROTOCOL) if p in offered), None)
 
 
 async def require_websocket_token(websocket: WebSocket) -> None:
-    """Router dependency for WebSockets: the token is the subprotocol offered after ``llm-platform.bearer``.
+    """Router dependency for WebSockets: the token is the subprotocol offered after ``modelwright.bearer``.
 
     The project is the ``project`` query parameter (``default`` when absent); the caller needs a role in it. The
     principal and project are left in ``websocket.state`` so subscriptions and broadcasts stay in the project."""
     offered = _offered_protocols(websocket)
-    token = offered[offered.index(WS_SUBPROTOCOL) + 1] if WS_SUBPROTOCOL in offered[:-1] else None
+    marker = next((p for p in (WS_SUBPROTOCOL, LEGACY_WS_SUBPROTOCOL) if p in offered[:-1]), None)
+    token = offered[offered.index(marker) + 1] if marker else None
     principal = await authenticate(token)
     if principal is None:
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Authentication required")

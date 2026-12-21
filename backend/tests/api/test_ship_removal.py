@@ -210,12 +210,17 @@ def test_job_status_falls_back_to_the_run_step_for_a_job_that_failed_before_its_
 
 
 class _FakeImages:
+    """The deployment's image and candidate under the current name, and an older candidate under the pre-rename one."""
+
     def __init__(self) -> None:
         self.removed: list[str] = []
+        self.tags = {
+            "modelwright/model-333333333333": ["latest", "v3"],
+            "llm-platform/model-333333333333": ["v2"],
+        }
 
     def list(self, name: str) -> list[Any]:
-        assert name == "llm-platform/model-333333333333"
-        return [type("I", (), {"tags": [f"{name}:latest", f"{name}:v2"]})()]
+        return [type("I", (), {"tags": [f"{name}:{t}" for t in self.tags.get(name, [])]})()]
 
     def remove(self, tag: str, force: bool = False) -> None:
         self.removed.append(tag)
@@ -236,4 +241,8 @@ def test_removing_with_the_image_removes_the_candidate_tags_too(monkeypatch: pyt
     )()
     monkeypatch.setattr(deploy, "_client", lambda: client)
     deploy.undeploy(DEPLOY_ID, remove_image=True)
-    assert images.removed == ["llm-platform/model-333333333333:latest", "llm-platform/model-333333333333:v2"]
+    assert images.removed == [
+        "modelwright/model-333333333333:latest",
+        "modelwright/model-333333333333:v3",
+        "llm-platform/model-333333333333:v2",
+    ]

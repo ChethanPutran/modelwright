@@ -99,7 +99,7 @@ class Settings(BaseSettings):
     # Database
     # ---------------------------------------------------------
 
-    DATABASE_URL: str = "sqlite:///./llm_platform.db"
+    DATABASE_URL: str = "sqlite:///./modelwright.db"
 
     # ---------------------------------------------------------
     # Redis
@@ -122,14 +122,14 @@ class Settings(BaseSettings):
     # Expected "aud" of access tokens; empty = the client id.
     OIDC_AUDIENCE: str = ""
     OIDC_SCOPES: str = "openid profile email"
-    # Claim listing the user's platform roles (viewer, developer, maintainer, admin; "llm-platform:" prefix allowed).
+    # Claim listing the user's platform roles (viewer, developer, maintainer, admin; "modelwright:" prefix allowed).
     # Dotted paths reach nested claims, e.g. "realm_access.roles" for Keycloak.
     OIDC_ROLE_CLAIM: str = "roles"
     # Role for a signed-in user whose token names none; empty = such users are refused.
     OIDC_DEFAULT_ROLE: str = "viewer"
 
     # Run history (ISS-0004): SQLAlchemy async URL; empty = SQLite at RUNTIME_PATH/runs.db.
-    # Postgres: postgresql+asyncpg://user:password@host:5432/llm_platform
+    # Postgres: postgresql+asyncpg://user:password@host:5432/modelwright
     RUN_STORE_URL: str = ""
 
     # Demo data (ISS-0190): fill an empty database with the demo project when the API starts (``backend.seed``).
@@ -181,7 +181,7 @@ class Settings(BaseSettings):
     # DEPLOY_RUNNER_URL is set, else through the local Docker socket.
     CUSTOM_CODE_ISOLATION: Literal["process", "container"] = "process"
     # Image the container tier runs: a local image with Python and PyTorch, e.g. the backend image
-    # (`docker build -t llm-platform-backend:cpu backend`). It is never pulled automatically.
+    # (`docker build -t modelwright-backend:cpu backend`). It is never pulled automatically.
     CUSTOM_CODE_IMAGE: str = ""
 
     # Deploy runner (ISS-0028): when set, Docker is reached only through this separate process, so the API and the
@@ -217,7 +217,7 @@ class Settings(BaseSettings):
     # "s3" also uploads them to S3-compatible storage (MinIO locally) so workers without the folder can fetch inputs.
     ARTIFACT_STORE: Literal["local", "s3"] = "local"
     S3_ENDPOINT_URL: str = ""  # e.g. http://minio:9000; empty = AWS S3
-    S3_BUCKET: str = "llm-platform"
+    S3_BUCKET: str = "modelwright"
     S3_REGION: str = "us-east-1"
     S3_ACCESS_KEY_ID: str = ""
     S3_SECRET_ACCESS_KEY: str = ""

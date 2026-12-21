@@ -58,7 +58,7 @@ def fake_docker(monkeypatch: pytest.MonkeyPatch) -> tuple[_Containers, list[str]
     client = _Client()
     image = type("Image", (), {"id": "sha256:abc", "attrs": {"Size": 1_000_000}})()
     monkeypatch.setattr(serving, "_client", lambda: client)
-    monkeypatch.setattr(serving, "build_image", lambda *a, **k: ("llm-platform/model-x:latest", image, Path("/ctx")))
+    monkeypatch.setattr(serving, "build_image", lambda *a, **k: ("modelwright/model-x:latest", image, Path("/ctx")))
 
     def urlopen(request: Any, timeout: float = 0) -> _Response:
         url = request if isinstance(request, str) else request.full_url

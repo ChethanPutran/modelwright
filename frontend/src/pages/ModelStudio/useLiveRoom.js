@@ -111,7 +111,7 @@ export function useLiveRoom(store, graphId, enabled, onEvent) {
 
     const connect = () => {
       const token = getToken();
-      const ws = token ? new WebSocket(roomUrl(graphId), ['llm-platform.bearer', token]) : new WebSocket(roomUrl(graphId));
+      const ws = token ? new WebSocket(roomUrl(graphId), ['modelwright.bearer', token]) : new WebSocket(roomUrl(graphId));
       socket.current = ws;
       ws.onopen = () => {
         setConnected(true);
