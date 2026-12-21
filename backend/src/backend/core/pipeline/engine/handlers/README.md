@@ -39,7 +39,7 @@ Keep handlers small: if one grows, move the logic into the relevant package and 
 
 ### Imported by
 
-`features.stages`, `pipeline.engine`, `pipeline.engine.orchestration`
+`features.stages`, `pipeline.compute`, `pipeline.engine`, `pipeline.engine.orchestration`
 
 ### Settings read
 

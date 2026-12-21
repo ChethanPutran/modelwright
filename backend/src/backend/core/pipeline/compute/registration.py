@@ -35,9 +35,12 @@ def _instructions(has_credentials: bool) -> str:
     return text
 
 
-async def create_registration(store: RegistrationStore, created_by_id: str) -> dict[str, Any]:
+async def create_registration(
+    store: RegistrationStore, created_by_id: str, reveal_credentials: bool = False
+) -> dict[str, Any]:
     """A new token (stored as a hash): its ``registration_id`` and the MachineRegistration fields (command, expiry,
-    instructions)."""
+    instructions). ``reveal_credentials`` keeps the Redis password in the command, for a command the platform runs
+    itself on a machine it provisions (``cloud/provisioning``); it is never shown to a user."""
     if settings.ORCHESTRATION_BACKEND != "shared_memory":
         raise RegistrationUnavailableError(
             "Machines join the shared worker queue, but steps run in the API process "
@@ -51,7 +54,7 @@ async def create_registration(store: RegistrationStore, created_by_id: str) -> d
     except SecretKeyError as exc:
         raise RegistrationUnavailableError(f"The machine's key cannot be sealed: {exc}") from exc
     await store.add(registration_id, token_hash(token), created_by_id, expires_at, sealed)
-    redis_url = mask_url_credentials(settings.REDIS_URL)
+    redis_url = settings.REDIS_URL if reveal_credentials else mask_url_credentials(settings.REDIS_URL)
     return {
         "registration_id": registration_id,
         "command": f"REDIS_URL={redis_url} {JOIN_TOKEN_ENV}={token} {WORKER_COMMAND}",

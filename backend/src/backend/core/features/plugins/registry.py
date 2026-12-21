@@ -1,0 +1,304 @@
+"""The plugin registry: discovers plugins, keeps their enabled state, loads and unloads them with failure isolation.
+
+Sources: Python packages that declare the ``modelwright.plugins`` entry point (a module with ``MANIFEST`` and
+``register(context)``), and folders under ``RUNTIME_PATH/plugins/<name>/`` with a ``plugin.json`` manifest and a Python
+file (only when ``PLUGINS_ALLOW_DIRECTORY`` is on). A plugin that fails to import, has a bad manifest or raises in
+``register`` is recorded as failed with its error and rolled back; it never stops the platform or other plugins.
+Plugin code runs in the API process, so installing is the operator's job (``uv add``) and the API cannot upload code.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import logging
+import sys
+import threading
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from importlib.metadata import EntryPoint, entry_points
+from pathlib import Path
+from types import ModuleType
+from typing import Any, Literal
+
+from pydantic import ValidationError
+
+from backend.core.features.plugins.context import PluginContext, PluginError
+from backend.core.features.plugins.manifest import (
+    ENTRY_POINT_GROUP,
+    MANIFEST_FILE,
+    PluginManifest,
+    compatibility,
+)
+
+logger = logging.getLogger(__name__)
+
+PluginStatus = Literal["loaded", "disabled", "failed", "incompatible"]
+SourceType = Literal["pip", "directory"]
+STATE_FILE = "state.json"
+MAX_ERROR_CHARS = 500
+SYSTEM_ACTOR = {"id": "system", "name": "Platform", "kind": "system"}
+
+
+class PluginNotFoundError(LookupError):
+    """No discovered plugin has this id."""
+
+
+class PluginStateError(ValueError):
+    """A plugin cannot go into the requested state (incompatible, unapproved permissions, unknown permission)."""
+
+
+@dataclass
+class PluginRecord:
+    """One discovered plugin: what it declares, where it came from, and its runtime state."""
+
+    manifest: PluginManifest
+    source_type: SourceType
+    source_ref: str
+    compatible_message: str | None
+    module: ModuleType | None = None
+    folder: Path | None = None
+    status: PluginStatus = "disabled"
+    error: str | None = None
+    context: PluginContext | None = field(default=None, repr=False)
+
+    @property
+    def plugin_id(self) -> str:
+        return self.manifest.name
+
+
+class PluginRegistry:
+    """Thread-safe registry; ``entry_point_source`` is injectable for tests."""
+
+    def __init__(
+        self,
+        plugins_dir: Path,
+        *,
+        allow_directory: bool = False,
+        enabled: bool = True,
+        entry_point_source: Callable[[], Iterable[EntryPoint]] | None = None,
+    ) -> None:
+        self.plugins_dir = plugins_dir
+        self.allow_directory = allow_directory
+        self.enabled = enabled
+        self._entry_points = entry_point_source or (lambda: entry_points(group=ENTRY_POINT_GROUP))
+        self._records: dict[str, PluginRecord] = {}
+        self._failures: list[dict[str, str]] = []  # plugins that could not even be described (no usable manifest)
+        self._lock = threading.RLock()
+
+    # ---- state file ------------------------------------------------------------------------------------------
+
+    def _state(self) -> dict[str, dict[str, Any]]:
+        path = self.plugins_dir / STATE_FILE
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.error("Plugin state %s is unreadable, treating every plugin as new: %s", path, exc)
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _save_state(self, state: dict[str, dict[str, Any]]) -> None:
+        self.plugins_dir.mkdir(parents=True, exist_ok=True)
+        temp = self.plugins_dir / f"{STATE_FILE}.tmp"
+        temp.write_text(json.dumps(state, indent=2, sort_keys=True), encoding="utf-8")
+        temp.replace(self.plugins_dir / STATE_FILE)
+
+    def _entry(
+        self, record: PluginRecord, state: dict[str, dict[str, Any]], actor: dict[str, str] | None
+    ) -> dict[str, Any]:
+        """The record's persisted entry, created on first sight: entry-point plugins that ask for nothing start
+        enabled (the operator installed them), everything else starts disabled."""
+        entry = state.get(record.plugin_id)
+        if entry is None:
+            entry = {
+                "enabled": record.source_type == "pip" and not record.manifest.permissions,
+                "approved": [],
+                "installed_at": datetime.now(UTC).isoformat(),
+                "installed_by": actor or SYSTEM_ACTOR,
+            }
+            state[record.plugin_id] = entry
+        return entry
+
+    # ---- discovery -------------------------------------------------------------------------------------------
+
+    def discover(self, actor: dict[str, str] | None = None) -> None:
+        """Find plugins and describe them; already known plugins keep their loaded state. Never raises."""
+        with self._lock:
+            found: list[PluginRecord] = []
+            self._failures = []
+            if self.enabled:
+                found.extend(self._discover_entry_points())
+                if self.allow_directory:
+                    found.extend(self._discover_folders())
+            state = self._state()
+            for record in found:
+                if record.plugin_id in self._records:
+                    continue
+                self._records[record.plugin_id] = record
+                self._entry(record, state, actor)
+            try:
+                self._save_state(state)
+            except OSError as exc:
+                logger.error("Could not save the plugin state: %s", exc)
+
+    def _discover_entry_points(self) -> list[PluginRecord]:
+        records: list[PluginRecord] = []
+        try:
+            points = list(self._entry_points())
+        except Exception:
+            logger.exception("Could not list the %s entry points", ENTRY_POINT_GROUP)
+            return records
+        for point in points:
+            ref = point.dist.name if point.dist is not None else point.name
+            try:
+                module = point.load()
+                manifest = PluginManifest.model_validate(getattr(module, "MANIFEST", None))
+                if not callable(getattr(module, "register", None)):
+                    raise PluginError("the entry point module has no register(context) function")
+            except Exception as exc:
+                logger.exception("Plugin entry point %s failed to load", point.name)
+                self._failures.append({"name": point.name, "ref": ref, "error": _short(exc)})
+                continue
+            record = PluginRecord(manifest, "pip", ref, compatibility(manifest), module=module)
+            if record.compatible_message:
+                record.status = "incompatible"
+            records.append(record)
+        return records
+
+    def _discover_folders(self) -> list[PluginRecord]:
+        records: list[PluginRecord] = []
+        if not self.plugins_dir.is_dir():
+            return records
+        for folder in sorted(p for p in self.plugins_dir.iterdir() if p.is_dir()):
+            try:
+                manifest = PluginManifest.model_validate_json((folder / MANIFEST_FILE).read_text(encoding="utf-8"))
+                if manifest.name != folder.name:
+                    raise PluginError(f"the folder is named {folder.name!r} but the manifest name is {manifest.name!r}")
+            except (OSError, ValidationError, PluginError) as exc:
+                logger.error("Plugin folder %s has no valid %s: %s", folder, MANIFEST_FILE, exc)
+                self._failures.append({"name": folder.name, "ref": folder.name, "error": _short(exc)})
+                continue
+            record = PluginRecord(manifest, "directory", folder.name, compatibility(manifest), folder=folder)
+            if record.compatible_message:
+                record.status = "incompatible"
+            records.append(record)
+        return records
+
+    # ---- loading ---------------------------------------------------------------------------------------------
+
+    def startup(self) -> None:
+        """Discover plugins and load the enabled ones. Never raises."""
+        try:
+            self.discover()
+            with self._lock:
+                state = self._state()
+                for record in self._records.values():
+                    entry = state.get(record.plugin_id, {})
+                    if entry.get("enabled") and _approved(record, entry):
+                        self._activate(record)
+        except Exception:
+            logger.exception("Plugin startup failed; continuing without plugins")
+
+    def _activate(self, record: PluginRecord) -> None:
+        if record.status == "loaded" or record.compatible_message:
+            return
+        context = PluginContext(record.plugin_id, record.manifest.kinds)
+        try:
+            module = record.module or self._import_folder(record)
+            module.register(context)
+        except Exception as exc:
+            logger.exception("Plugin %s failed to register", record.plugin_id)
+            context.rollback()
+            record.status, record.error, record.context = "failed", _short(exc), None
+            if record.folder is not None:
+                record.module = None
+                sys.modules.pop(_module_name(record), None)
+            return
+        record.module, record.context, record.status, record.error = module, context, "loaded", None
+        logger.info("Plugin %s %s loaded", record.plugin_id, record.manifest.version)
+
+    def _import_folder(self, record: PluginRecord) -> ModuleType:
+        if record.folder is None:
+            raise PluginError("not a folder plugin")
+        file = (record.folder / record.manifest.entry).resolve()
+        if record.folder.resolve() not in file.parents or not file.is_file():
+            raise PluginError(f"entry {record.manifest.entry!r} is not a file inside the plugin folder")
+        spec = importlib.util.spec_from_file_location(_module_name(record), file)
+        if spec is None or spec.loader is None:
+            raise PluginError(f"cannot import {file.name}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        if not callable(getattr(module, "register", None)):
+            raise PluginError(f"{record.manifest.entry} has no register(context) function")
+        return module
+
+    def _deactivate(self, record: PluginRecord) -> None:
+        if record.context is not None:
+            record.context.rollback()
+        record.context = None
+        if record.folder is not None:
+            record.module = None
+            sys.modules.pop(_module_name(record), None)
+        record.status, record.error = "disabled", None
+
+    # ---- queries and changes ---------------------------------------------------------------------------------
+
+    def get(self, plugin_id: str) -> PluginRecord:
+        with self._lock:
+            if plugin_id not in self._records:
+                raise PluginNotFoundError(f"No plugin {plugin_id!r}; see GET /plugins")
+            return self._records[plugin_id]
+
+    def records(self) -> list[tuple[PluginRecord, dict[str, Any]]]:
+        """Every plugin with its persisted entry, ordered by id."""
+        with self._lock:
+            state = self._state()
+            return [(r, state.get(r.plugin_id, {})) for _, r in sorted(self._records.items())]
+
+    def failures(self) -> list[dict[str, str]]:
+        with self._lock:
+            return list(self._failures)
+
+    def update(
+        self, plugin_id: str, enabled: bool | None, approve: list[str] | None
+    ) -> tuple[PluginRecord, dict[str, Any]]:
+        """Approve permissions and/or enable or disable a plugin. Enabling loads it; the result may be ``failed``."""
+        with self._lock:
+            record = self.get(plugin_id)
+            state = self._state()
+            entry = self._entry(record, state, None)
+            asked = {p.id for p in record.manifest.permissions}
+            unknown = sorted(set(approve or []) - asked)
+            if unknown:
+                raise PluginStateError(f"{plugin_id} does not ask for the permission(s): {', '.join(unknown)}")
+            entry["approved"] = sorted(set(entry["approved"]) | set(approve or []))
+            if enabled and record.compatible_message:
+                raise PluginStateError(f"{plugin_id} is incompatible: {record.compatible_message}")
+            if enabled and not _approved(record, entry):
+                missing = sorted(asked - set(entry["approved"]))
+                raise PluginStateError(f"Approve the permission(s) of {plugin_id} first: {', '.join(missing)}")
+            if enabled is not None:
+                entry["enabled"] = enabled
+            self._save_state(state)
+            if enabled is True:
+                self._activate(record)
+            elif enabled is False and record.status in ("loaded", "failed"):
+                self._deactivate(record)
+            return record, entry
+
+
+def _approved(record: PluginRecord, entry: dict[str, Any]) -> bool:
+    return {p.id for p in record.manifest.permissions} <= set(entry.get("approved", []))
+
+
+def _module_name(record: PluginRecord) -> str:
+    return f"modelwright_plugin_{record.plugin_id.replace('-', '_')}"
+
+
+def _short(exc: BaseException) -> str:
+    text = f"{type(exc).__name__}: {exc}"
+    return text if len(text) <= MAX_ERROR_CHARS else text[: MAX_ERROR_CHARS - 3] + "..."

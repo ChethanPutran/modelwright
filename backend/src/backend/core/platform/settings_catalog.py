@@ -146,6 +146,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             [
                                 SettingOption(value="local", label="This machine (worker pool in the app)"),
                                 SettingOption(value="shared_memory", label="Shared workers (Redis queue)"),
+                                SettingOption(value="ray", label="Ray cluster (needs the ray package)"),
                             ],
                         ),
                         f(
@@ -179,6 +180,38 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "boolean",
                             "Shared workers must join with a token; results of unregistered machines are refused.",
                         ),
+                    ],
+                ),
+                SettingGroup(
+                    title="Quotas and recovery",
+                    description="Limits per project (a project can override them from Compute) and what happens when a "
+                    "step cannot start or its worker dies.",
+                    fields=[
+                        f("COMPUTE_QUOTA_MAX_CONCURRENT_STEPS", "Concurrent steps per project", "number", "0 means no limit."),
+                        f("COMPUTE_QUOTA_GPU_HOURS_MONTH", "GPU-hours per project and month", "number", "0 means no limit."),
+                        f("COMPUTE_QUOTA_MEMORY_GB", "Reserved memory per project (GB)", "number", "0 means no limit."),
+                        f(
+                            "COMPUTE_ENFORCE_BUDGET",
+                            "Enforce the monthly budget",
+                            "boolean",
+                            "Refuse new GPU steps once the month's cost reaches the budget.",
+                        ),
+                        f(
+                            "COMPUTE_PREEMPTION",
+                            "Preempt lower-priority steps",
+                            "boolean",
+                            "A higher-priority step that cannot start stops a lower-priority one, which is queued again.",
+                        ),
+                        f(
+                            "COMPUTE_CRASH_RESUME_MAX_ATTEMPTS",
+                            "Crash resume attempts",
+                            "number",
+                            "Times a step whose worker died is queued again, resuming from its latest checkpoint. "
+                            "0 means no limit and no resume.",
+                        ),
+                        f("COMPUTE_RAY_ADDRESS", "Ray address", "text", "For ORCHESTRATION_BACKEND=ray."),
+                        f("COMPUTE_CLOUD_SSH_KEY_PATH", "Cloud GPU SSH key file", "path", "Private key used to start workers on provisioned GPU machines."),
+                        f("COMPUTE_CLOUD_SSH_USER", "Cloud GPU SSH user", "text"),
                     ],
                 ),
             ],

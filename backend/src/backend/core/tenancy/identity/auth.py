@@ -179,8 +179,8 @@ def action_for(method: str, path: str) -> Action:
         or path.rstrip("/") == "/onboarding/dismiss"
     ):
         return "read"  # one's own read marks and first-run choice change nothing anyone else sees
-    if path.startswith("/settings"):
-        return "admin"
+    if path.startswith("/settings") or path.startswith("/plugins"):
+        return "admin"  # plugin code runs in the API process, so only admins register, enable or approve plugins
     if path.startswith("/deployment") or path.startswith("/rollouts"):
         return "deploy"
     if path.startswith("/secrets"):

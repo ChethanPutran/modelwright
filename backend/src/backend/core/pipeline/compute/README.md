@@ -22,18 +22,20 @@ signed task results against active registrations, `registration_store` lists and
 - `hardware.py`: What this machine has and how busy it is: CPU and memory from psutil, GPUs from NVML or torch.cuda (``gpus``).
 - `join.py`: Joining the shared worker queue with a one-time registration token (ISS-0083, ISS-0186, d21 "Compute").
 - `metering.py`: Where a step ran and what it used (ISS-0185, ISS-0091): the metering wrapper around every stage handler.
+- `ray_backend.py`: Running pipeline steps on a Ray cluster (``ORCHESTRATION_BACKEND=ray``, d21 "Compute").
 - `registration.py`: 'Register Machine…' (d21 "Compute"): a one-time join token and the command a new machine runs with it.
 - `registration_store.py`: Machine registration tokens (D22 §3.6, table ``machine_registrations``, migrations 0018 and 0019).
 - `samples.py`: Utilisation history of the machines (d21 "Compute" chart): one sample per online machine every ``SAMPLE_EVERY_SECONDS``, kept ``RETENTION_DAYS``, in the run-history database (table ``machine_samples``, migration 0012). The sampler is a background task of the API process (started in ``main.py``'s lifespan).
 - `service.py`: Executors, machines and the step queue, read from the settings, the hardware, the worker heartbeats and the orchestrator's live runs (d21 "Compute").
+- `cloud/`: Cloud GPU machines that join the shared worker queue (d21 "Compute").
 
 ### Used by other packages (its public interface)
 
-`costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
+`cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `ray_backend.RayNodeDispatcher`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
 
 ### Depends on
 
-`common`, `pipeline.engine`, `pipeline.execution`, `pipeline.step_resources`, `platform.config`, `platform.database`, `platform.settings_catalog`, `tenancy.secrets`
+`common`, `pipeline.engine`, `pipeline.engine.handlers`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.config`, `platform.database`, `platform.settings_catalog`, `tenancy.secrets`
 
 ### Imported by
 
@@ -41,7 +43,7 @@ signed task results against active registrations, `registration_store` lists and
 
 ### Settings read
 
-`COMPUTE_CURRENCY`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `ORCHESTRATION_BACKEND`, `REDIS_URL`
+`COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_RAY_ADDRESS`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -49,7 +51,9 @@ signed task results against active registrations, `registration_store` lists and
 - `backend/tests/api/test_compute_costs.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_recipes.py`
+- `backend/tests/execution/test_cloud_compute.py`
 - `backend/tests/execution/test_compute_metering.py`
+- `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 
 <!-- module-facts:end -->

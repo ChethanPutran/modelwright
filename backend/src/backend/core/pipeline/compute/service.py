@@ -35,17 +35,20 @@ BACKENDS: list[dict[str, str]] = [
         "description": "Several machines take steps from one Redis queue.",
     },
 ]
-# Executors that are designed but not built (shown as "coming soon"), like deployment's PLANNED_TARGETS.
-PLANNED_BACKENDS: list[dict[str, str]] = [
-    {"id": "ray", "label": "Ray cluster", "description": "Run steps on a Ray cluster."},
-]
+RAY_BACKEND: dict[str, str] = {"id": "ray", "label": "Ray cluster", "description": "Run steps on a Ray cluster."}
 
 
 def backends() -> list[dict[str, str]]:
+    from backend.core.pipeline.compute.ray_backend import availability
+
     active = settings.ORCHESTRATION_BACKEND
-    return [{**b, "state": "active" if b["id"] == active else "available"} for b in BACKENDS] + [
-        {**b, "state": "coming_soon"} for b in PLANNED_BACKENDS
-    ]
+    rows = [{**b, "state": "active" if b["id"] == active else "available"} for b in BACKENDS]
+    usable, reason = availability()
+    if usable:
+        rows.append({**RAY_BACKEND, "state": "active" if active == "ray" else "available"})
+    else:  # installed nowhere: shown, with what to install
+        rows.append({**RAY_BACKEND, "state": "unavailable", "description": f"{RAY_BACKEND['description']} {reason}."})
+    return rows
 
 
 def _running_steps(orchestrator: Any) -> int:
@@ -128,6 +131,11 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
                 "active_steps": _running_steps(orchestrator),
             }
         ]
+    if settings.ORCHESTRATION_BACKEND == "ray":
+        from backend.core.pipeline.compute.ray_backend import cluster_machines
+
+        client = getattr(getattr(orchestrator, "node_dispatcher", None), "client", None)
+        return await asyncio.to_thread(cluster_machines, client) if client is not None else []
     store = getattr(getattr(orchestrator, "node_dispatcher", None), "store", None)
     if store is None:
         return []

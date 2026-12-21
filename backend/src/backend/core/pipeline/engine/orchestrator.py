@@ -26,12 +26,14 @@ from backend.core.pipeline.engine.control import (
     scraper_key,
     step_scope,
 )
+from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
 from backend.core.pipeline.engine.dag_validator import DAGValidator
 from backend.core.pipeline.engine.executor import PipelineExecutor
 from backend.core.pipeline.engine.job_view import job_summary
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY, headline_metric
 from backend.core.pipeline.engine.optimizer import PipelineOptimizer
 from backend.core.pipeline.engine.plugins import NodeDispatcher, load_named
+from backend.core.pipeline.engine.quotas import get_quota_gate
 from backend.core.pipeline.engine.retry_handler import RetryHandler
 from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind
 from backend.core.pipeline.engine.scheduler import PipelineScheduler, PriorityScheduler, node_requirements
@@ -855,6 +857,10 @@ class PipelineOrchestrator:
             # Where the step ran and its measured peaks (ISS-0185, ISS-0091); a running local step has them on its job.
             "placement": (node.metadata or {}).get(PLACEMENT_KEY) or meta.get(PLACEMENT_KEY),
             "resource_peak": (node.metadata or {}).get(PEAK_KEY) or meta.get(PEAK_KEY),
+            # Why a ready step waits (quota), worker crashes it resumed from and times it was preempted.
+            "queue_reason": (node.metadata or {}).get("queue_reason"),
+            "crash_resumes": (node.metadata or {}).get(CRASH_RESUMES_KEY) or meta.get(CRASH_RESUMES_KEY) or [],
+            "preemptions": (node.metadata or {}).get("preemptions") or [],
             # The scheduler's reservation (cached on the node at admission), once the step was admitted.
             "memory_reserved_gb": node_requirements(node, ctx.pipeline)[1] if node.start_time else None,
         }
@@ -1039,6 +1045,7 @@ class PipelineOrchestrator:
                 job_metadata["project_id"] = project_id
                 job_metadata["run_number"] = execution_context.run_number
         self.active_executions[execution_id] = execution_context
+        get_quota_gate().register_execution(execution_id, project_id, priority.value)
         await self._persist_run(execution_id, force=True)
 
         logger.info(
@@ -1136,6 +1143,7 @@ class PipelineOrchestrator:
             })
 
         finally:
+            get_quota_gate().unregister_execution(execution_id)
             await self.state_manager.cleanup_checkpoints(execution_id)
 
     async def get_execution_status(self, execution_id: UUID) -> dict[str, Any]:
@@ -1546,11 +1554,20 @@ class PipelineOrchestrator:
             self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
             self.pipeline_executor.set_preflight(self._check_model_input)  # workers have no run history to check
             logger.info("Pipeline nodes will run on shared-memory (Redis) workers")
+        elif settings.ORCHESTRATION_BACKEND == "ray":
+            from backend.core.pipeline.compute.ray_backend import RayNodeDispatcher
+
+            self.node_dispatcher = RayNodeDispatcher()
+            await self.node_dispatcher.start()
+            self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
+            self.pipeline_executor.set_preflight(self._check_model_input)
+            logger.info("Pipeline nodes will run on a Ray cluster")
         await self.async_executor.start()
         try:
             store = RunStore(run_store_url())
             await store.start()
             self.run_store = store
+            get_quota_gate().bind_run_store(lambda: self.run_store)
         except (SQLAlchemyError, ImportError, OSError, ValueError) as exc:  # run without history rather than fail
             logger.error("Run store unavailable, run history will not survive a restart: %s", exc)
         logger.info("Pipeline orchestrator started")

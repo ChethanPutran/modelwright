@@ -114,6 +114,19 @@ class ValidateRequest(PackageRequest):
     target: GraphTarget | None = Field(
         default=None, description="Run target for passes P4/P5 (backend, device, precision); default: torch, auto, fp32"
     )
+    cache_key: str | None = Field(
+        default=None,
+        max_length=128,
+        description="Editing-session key: validation then re-checks only nodes whose parameters or input types "
+        "changed since the last call with this key, with a result equal to a full validation; the response adds "
+        "`incremental` (evaluated, reused, downstream_of_changed)",
+    )
+    changed_nodes: list[str] | None = Field(
+        default=None,
+        max_length=1000,
+        description="Node ids the client edited; only used to report `incremental.downstream_of_changed` (the cache "
+        "decides what to re-check, so a wrong hint cannot change the result)",
+    )
 
 
 @studio_router.get("/components")
@@ -258,6 +271,8 @@ async def validate_graph(
         definition=request.definition,
         target=request.target,
         project_id=current_project(http_request),
+        cache_key=request.cache_key,
+        changed_nodes=request.changed_nodes,
     )
 
 

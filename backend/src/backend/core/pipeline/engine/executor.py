@@ -13,6 +13,8 @@ from backend.common.enums import ExecutionEvent, ExecutionStatus, NodeStatus
 from backend.core.engines.runs.models import Pipeline, PipelineNode, ResourceAvailability, SchedulingContext
 from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
+from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, RESUME_FIELD, checkpoint_resume_dir
+from backend.core.pipeline.engine.quotas import QuotaGate, get_quota_gate
 from backend.core.pipeline.engine.rerun import REUSED_KEY
 
 from . import gates
@@ -130,6 +132,7 @@ class PipelineExecutor:
         retry_handler: RetryHandler | None = None,
         resource_provider: Callable[[], Any] | None = None,
         resource_wait_seconds: float = 60.0,
+        quota_gate: QuotaGate | None = None,
     ) -> None:
         self.state_manager = state_manager
         # Re-reads free CPU/memory while a ready node is blocked on resources.
@@ -143,6 +146,9 @@ class PipelineExecutor:
         self._running_pipelines: dict[UUID, asyncio.Task[Any]] = {}
         self._node_tasks: dict[tuple[Any, ...], asyncio.Task[Any]] = {}   # (execution_id, node_id) -> task
         self._stopped_nodes: set[tuple[Any, ...]] = set()                 # (execution_id, node_id) stopped by user
+        self._preempted: set[tuple[Any, ...]] = set()                     # (execution_id, node_id) stopped to make room
+        self.quota_gate = quota_gate or get_quota_gate()
+        self.quota_gate.preemptor = self.preempt_node
         self._node_handlers: dict[str, Callable[..., Any]] = {}
         # Optional remote executor (e.g. shared-memory Redis workers). When
         # set, nodes are dispatched to it instead of running in-process.
@@ -343,6 +349,7 @@ class PipelineExecutor:
                     loop = asyncio.get_running_loop()
                     blocked_since = blocked_since or loop.time()
                     if self.resource_provider and loop.time() - blocked_since < self.resource_wait_seconds:
+                        self._preempt_for_resources(execution_id, pipeline, blocked)
                         await asyncio.sleep(min(5.0, self.resource_wait_seconds))
                         resource_availability = _normalize_resource_availability(await self.resource_provider())
                         continue
@@ -352,6 +359,14 @@ class PipelineExecutor:
                         node_results[node_id] = {"error": pipeline.nodes[node_id].error}
                     continue
                 blocked_since = None
+
+                nodes_to_execute, queued = await self._admit_by_quota(
+                    pipeline, execution_id, nodes_to_execute, failed_nodes, node_results
+                )
+                if not nodes_to_execute:
+                    if queued or not running_nodes:
+                        await asyncio.sleep(1)
+                    continue
 
                 execution_tasks = []
                 for node_id in nodes_to_execute:
@@ -370,6 +385,7 @@ class PipelineExecutor:
                 finally:
                     for node_id in nodes_to_execute:
                         self._node_tasks.pop((execution_id, node_id), None)
+                        self.quota_gate.release(execution_id, node_id)
 
                 for node_id, result in zip(nodes_to_execute, results, strict=False):
                     node = pipeline.nodes[node_id]
@@ -377,6 +393,12 @@ class PipelineExecutor:
                         getattr(node.job, "job_id", None) if node.job is not None else None
                     )
                     node_job_id_str = str(node_job_id) if node_job_id else None
+
+                    if (execution_id, node_id) in self._preempted:  # stopped to make room: queued again
+                        self._preempted.discard((execution_id, node_id))
+                        self._requeue_preempted(node, execution_id)
+                        running_nodes.remove(node_id)
+                        continue
 
                     # Stopped by the user: its task was cancelled, or it ended itself with an error after a stop request
                     # (a step that stops cooperatively, e.g. a data job).
@@ -565,6 +587,82 @@ class PipelineExecutor:
         task.cancel()
         return True
 
+    def preempt_node(self, execution_id: UUID, node_id: str) -> bool:
+        """Stop a running step so a more urgent one can start; it is queued again (``_requeue_preempted``), unlike
+        ``stop_node``, which is final. False when the step is not running here."""
+        task = self._node_tasks.get((execution_id, node_id))
+        if task is None or task.done():
+            return False
+        self._preempted.add((execution_id, node_id))
+        controls.apply(node_key(execution_id, node_id), "stop")
+        task.cancel()
+        return True
+
+    def _requeue_preempted(self, node: PipelineNode, execution_id: UUID) -> None:
+        """Put a preempted step back to pending; a training step continues from its latest checkpoint."""
+        controls.clear_prefix(node_key(execution_id, node.id))  # the stop that ended the thread is not the user's
+        node.status = NodeStatus.PENDING
+        node.start_time = None
+        node.end_time = None
+        node.error = None
+        resume = None
+        config = getattr(node.job, "config", None)
+        if config is not None and hasattr(config, RESUME_FIELD):
+            resume = checkpoint_resume_dir(config, None)
+            if resume:
+                setattr(config, RESUME_FIELD, resume)
+        node.metadata.setdefault("preemptions", []).append(
+            {"at": datetime.now(UTC).isoformat(), "resume_from": resume}
+        )
+        logger.info("Step %s was preempted and is queued again (resume_from=%s)", node.name, resume)
+
+    async def _admit_by_quota(
+        self,
+        pipeline: Pipeline,
+        execution_id: UUID,
+        candidates: list[str],
+        failed_nodes: list[str],
+        node_results: dict[str, Any],
+    ) -> tuple[list[str], bool]:
+        """The candidates the project quotas admit, and whether some wait (their reason is the node's
+        ``queue_reason``); refused steps fail with the reason."""
+        admitted: list[str] = []
+        waiting = False
+        for node_id in candidates:
+            node = pipeline.nodes[node_id]
+            verdict = await self.quota_gate.admit(execution_id, node, pipeline)
+            if verdict.outcome == "admit":
+                node.metadata.pop("queue_reason", None)
+                admitted.append(node_id)
+            elif verdict.outcome == "wait":
+                node.metadata["queue_reason"] = verdict.reason
+                waiting = True
+            else:
+                node.status = NodeStatus.FAILED
+                node.error = verdict.reason
+                logger.error("Step %s refused by quota: %s", node.name, verdict.reason)
+                job_id = (node.metadata or {}).get("job_id") or getattr(node.job, "job_id", None)
+                await self._emit_event(ExecutionEvent.NODE_FAILED, {
+                    "pipeline_id": pipeline.id,
+                    "execution_id": execution_id,
+                    "node_id": node_id,
+                    "job_id": str(job_id) if job_id else None,
+                    "error": verdict.reason,
+                })
+                failed_nodes.append(node_id)
+                node_results[node_id] = {"error": verdict.reason}
+        return admitted, waiting
+
+    def _preempt_for_resources(self, execution_id: UUID, pipeline: Pipeline, blocked: list[str]) -> None:
+        """A ready step does not fit the free memory: stop lower-priority running steps that would free enough."""
+        from .scheduler import node_requirements
+
+        priority = self.quota_gate.priority_of(execution_id)
+        if priority is None or not blocked:
+            return
+        needed = min(node_requirements(pipeline.nodes[n], pipeline)[1] for n in blocked)
+        self.quota_gate.preempt(priority, project=None, memory_to_free=needed)
+
     def is_node_running(self, execution_id: UUID, node_id: str) -> bool:
         task = self._node_tasks.get((execution_id, node_id))
         return task is not None and not task.done()
@@ -697,7 +795,7 @@ class PipelineExecutor:
             return await self._invoke_handler(node_type, handler, job)
         finally:
             meta = getattr(job, "metadata", None) or {}
-            for key in METERING_KEYS:
+            for key in (*METERING_KEYS, CRASH_RESUMES_KEY):
                 if key in meta:
                     node.metadata[key] = meta[key]
 

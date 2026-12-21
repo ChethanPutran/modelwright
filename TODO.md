@@ -35,6 +35,11 @@ Rules:
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
   image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
+- [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
+  Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
+  with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
+- [ ] Compute screen UI for quotas and cloud machines; cloud providers that create instances (Lambda, RunPod) behind
+  `CloudComputeTarget`; pause-to-checkpoint as a gentler preemption (ISS-0450, ISS-0453).
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
 - [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a
@@ -148,6 +153,10 @@ Rules:
   (d09 §4, d10 §7). Branch `feat/model-studio-subgraphs`.
 - [x] Subgraphs: collapse/expand in place on the parent canvas; edit definition parameters in the UI. Branch
   `feat/subgraph-collapse`.
+- [x] Model Studio: flow and point-cloud component packs, incremental validation (`NodeCache`, `cache_key` on validate) and the
+  plugin system (`core/features/plugins`, `/plugins` routes). PR #214.
+- [ ] Plugins: registries for connector, stage and metric kinds; route the Plugins page and show status and errors
+  (ISS-0460).
 - [x] ELK auto-layout in a Web Worker (d10 §2.3). Branch `feat/model-studio-subgraphs`.
 - [x] Zustand store with Immer patches for undo (d10 §2.2). Branch `feat/studio-store`.
 - [x] Losses as objective graphs (five loss components, an `objective` submodel used by graph training). Branch
