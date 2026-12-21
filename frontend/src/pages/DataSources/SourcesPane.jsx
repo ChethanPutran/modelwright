@@ -4,9 +4,10 @@ import SourceBadge from '../../components/ui/SourceBadge';
 
 const NOTE = { coming_soon: 'coming soon', plugin: 'plugin' };
 const ACCESS = { read_only: 'read only', read_write: 'read and write' };
+const BROWSABLE = ['s3', 'local']; // the kinds a connection can be opened for (GCS and Azure are checked only)
 const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
 
-export default function SourcesPane({ providers, connections, selected, onSelect, onEdit, onRemove }) {
+export default function SourcesPane({ providers, connections, selected, browsing, onSelect, onBrowse, onEdit, onRemove }) {
   const hubs = providers.filter((p) => p.kind === 'hub');
   const storage = providers.filter((p) => p.kind === 'storage');
   const byId = Object.fromEntries(providers.map((p) => [p.id, p]));
@@ -38,15 +39,31 @@ export default function SourcesPane({ providers, connections, selected, onSelect
       {connections.map((c) => {
         const ok = c.status === 'connected';
         const provider = byId[c.provider_id];
+        const browsable = Boolean(onBrowse) && BROWSABLE.includes(c.provider_id);
+        const active = browsing === c.id;
         return (
-          <Box key={c.id} sx={{ display: 'flex', flexDirection: 'column', gap: '1px', p: '7px 10px', borderRadius: '7px' }} title={c.detail || undefined}>
+          <Box
+            key={c.id}
+            role={browsable ? 'button' : undefined}
+            tabIndex={browsable ? 0 : undefined}
+            aria-pressed={browsable ? active : undefined}
+            aria-label={browsable ? `Browse ${c.uri}` : undefined}
+            onClick={browsable ? () => onBrowse(c) : undefined}
+            onKeyDown={browsable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onBrowse(c); } } : undefined}
+            sx={{
+              display: 'flex', flexDirection: 'column', gap: '1px', p: '7px 10px', borderRadius: '7px',
+              cursor: browsable ? 'pointer' : 'default', bgcolor: active ? 'primary.main' : 'transparent',
+              color: active ? 'primary.contrastText' : 'text.primary', '&:hover': browsable ? { bgcolor: active ? 'primary.main' : 'action.hover' } : undefined,
+            }}
+            title={c.detail || (browsable ? 'Browse and import files' : 'Browsing this kind of storage is not available yet')}
+          >
             <Box sx={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: 13 }}>
               <SourceBadge code={provider?.badge || c.provider_id.slice(0, 2)} colorKey={c.provider_id} color={provider?.badge_color} />
               <Box component="span" sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}>{c.uri}</Box>
-              {onEdit && <ButtonBase aria-label={`Edit ${c.uri}`} onClick={() => onEdit(c)} sx={{ fontSize: 11, color: 'primary.dark' }}>Edit</ButtonBase>}
-              {onRemove && <ButtonBase aria-label={`Remove ${c.uri}`} onClick={() => onRemove(c)} sx={{ fontSize: 11, color: 'error.main' }}>Remove</ButtonBase>}
+              {onEdit && <ButtonBase aria-label={`Edit ${c.uri}`} onClick={(e) => { e.stopPropagation(); onEdit(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'primary.dark' }}>Edit</ButtonBase>}
+              {onRemove && <ButtonBase aria-label={`Remove ${c.uri}`} onClick={(e) => { e.stopPropagation(); onRemove(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'error.main' }}>Remove</ButtonBase>}
             </Box>
-            <Box component="span" sx={{ fontSize: 11, color: ok ? 'success.main' : 'error.main', pl: '30px' }}>
+            <Box component="span" sx={{ fontSize: 11, color: active ? 'inherit' : ok ? 'success.main' : 'error.main', pl: '30px' }}>
               {`● ${ok ? `Connected · ${c.status_note || ACCESS[c.access]}` : c.detail || 'Error'}`}
             </Box>
           </Box>

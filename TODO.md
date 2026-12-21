@@ -24,8 +24,19 @@ Rules:
 - [ ] Each clone: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.
 
 ## Verify recent changes
-- [ ] Test in a browser, not yet done: Sweeps and Automations beyond loading, Deployments, Monitoring and Batch Inference;
-  Compute machine rename and remove against shared workers (ISS-0411).
+- [x] Browser-tested 2026-12-21 on a throwaway stack (own backend and Redis, demo project, real Docker): Sweeps (create,
+  pause, resume, stop, rename, delete, train best), Automations (create, validate, toggle, run now, duplicate), Deployments
+  (deploy, restart, remove) and Monitoring (traffic, drift, alert rules). Found ISS-0462 to ISS-0465.
+- [x] Browse and import from a storage connection (S3 and local folder), 2026-12-21, branch `feat/storage-browse-import` (ISS-0466).
+- [ ] Storage browsing is not yet checked against a real AWS S3 bucket, with a secret holding other keys than the platform's, or with auth on (a viewer is refused); GCS and Azure are not browsable (ISS-0467).
+- [ ] Still not browser-tested: Batch Inference beyond loading; Automations edit of triggers and conditions, and a schedule
+  firing on its own; Rollouts; deployment API keys and Try it; Compute machine rename and remove against shared workers (ISS-0411).
+- [ ] Cosmetics seen 2026-12-21, not fixed: Restart on a deployment and Stop on a sweep act at once with no confirmation
+  (Remove and Delete ask); the Monitoring latency chart draws nothing while there is a single data point; the automation header
+  shows a raw user UUID after "runs as"; the cron field clips "Every day at…"; the Setting list of a sweep offers settings
+  that cannot be searched (Data type, Target column, Resume from); the alert text says "for 5 minutes" but measures the last
+  5 minutes as one window, so a short burst opens it; a model server's "cannot identify image file <_io.BytesIO …>" leaks a
+  Python repr.
 - [ ] Cosmetics seen, not fixed: the Model Studio first view of a graph is tiny, sidebar counts stay stale until you
   navigate, the Runs loss chart labels steps as epochs.
 - [ ] Delete guard (ISS-0384, ISS-0394): the Model Studio open dialog shows the refusal without Delete anyway, and a model

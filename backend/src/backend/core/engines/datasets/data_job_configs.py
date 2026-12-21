@@ -1,4 +1,4 @@
-"""Configs of the data jobs started from the data screens (ISS-0200): a Hub import, scoring a labeling task's items
+"""Configs of the data jobs started from the data screens (ISS-0200): a Hub or storage-connection import, scoring a labeling task's items
 with its suggestion model, and saving a labeling task's labels as a new dataset version.
 
 Each runs as a one-step orchestrator run (handlers in ``core/features/stages/data_jobs.py``), so the config is
@@ -25,6 +25,12 @@ class HubImportConfig(BaseModel):
         default=None, description="name of the project secret holding a Hugging Face token (read when the job runs)"
     )
     import_id: str = Field(default="", description="the dataset_imports row this job finishes")
+    connection_id: str | None = Field(
+        default=None, description="a storage connection to import from; then `ref` is its root and `paths` the picks"
+    )
+    paths: list[str] = Field(
+        default_factory=list, description="files and folders picked on the connection, relative to its root"
+    )
     results: dict[str, Any] | None = Field(default=None, description="set when the import finished")
 
 

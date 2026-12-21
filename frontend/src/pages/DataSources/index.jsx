@@ -14,6 +14,7 @@ import { createConnection, deleteConnection, getConnectionForm, getConnections, 
 import ImportDialog from './ImportDialog';
 import ResultCard from './ResultCard';
 import SourcesPane from './SourcesPane';
+import StorageBrowser from './StorageBrowser';
 import Can from '../../components/ui/Can.jsx';
 
 const TYPE_LABEL = { datasets: 'Datasets', models: 'Models' };
@@ -30,6 +31,8 @@ export default function DataSources() {
   const action = usePlannedAction();
   const [confirm, confirmDialog] = useConfirm();
   const [connecting, setConnecting] = useState(null); // 'new' or the connection being edited
+  const [browsingId, setBrowsingId] = useState(null); // a storage connection opened for browsing, instead of a hub
+  const browsed = browsingId ? (connections.data || []).find((c) => c.id === browsingId) || null : null;
 
   // null until the user types: the box then shows the query the results answer.
   const [text, setText] = useState(null);
@@ -80,8 +83,8 @@ export default function DataSources() {
   return (
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading
-        title={provider?.name || 'Data sources'}
-        beside={provider && (
+        title={browsed ? 'Connected storage' : provider?.name || 'Data sources'}
+        beside={provider && !browsed && (
           <Box sx={{ ...field, width: 318, minWidth: 0, flexShrink: 1, display: 'flex', alignItems: 'center', gap: '6px', px: '8px' }}>
             <DesignIcon name="search" size={13} strokeWidth={2} color="text.secondary" />
             <InputBase value={text ?? results.data?.query ?? ''} onChange={(e) => setText(e.target.value)} placeholder={`Search ${provider.name}`}
@@ -89,11 +92,11 @@ export default function DataSources() {
           </Box>
         )}
       >
-        {provider?.result_types?.length > 1 && (
+        {!browsed && provider?.result_types?.length > 1 && (
           <SegmentedControl variant="pill" ariaLabel="Result type" value={type} onChange={setType}
                             options={provider.result_types.map((t) => ({ id: t, label: TYPE_LABEL[t] || t }))} />
         )}
-        {provider && (
+        {provider && !browsed && (
           <Box component="select" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}
                sx={{ ...field, font: 'inherit', borderRadius: '6px', fontSize: 12, color: 'text.primary' }}>
             {provider.sort_options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -110,11 +113,14 @@ export default function DataSources() {
         )}
       >
         {providers.error && <Alert severity="error">{providers.error}</Alert>}
-        <SourcesPane providers={providerList} connections={connections.data || []} selected={provider?.id} onSelect={setPicked}
+        <SourcesPane providers={providerList} connections={connections.data || []} selected={browsed ? null : provider?.id} browsing={browsed?.id}
+                     onSelect={(id) => { setBrowsingId(null); setPicked(id); }} onBrowse={(c) => setBrowsingId(c.id)}
                      onEdit={setConnecting} onRemove={removeConnection} />
       </ListPane>
       <ActionNotice notice={action.notice} onClose={action.clear} />
 
+      {browsed ? <StorageBrowser key={browsed.id} connection={browsed} /> : (
+        <>
       <Box sx={{ p: '10px 20px', display: 'flex', gap: '8px', flexWrap: 'wrap', borderBottom: 1, borderColor: 'gridline' }}>
         {(filters.data || []).map((f) => {
           const on = activeFilters.includes(f.id);
@@ -151,6 +157,8 @@ export default function DataSources() {
           ? 'Model results are listed for reference; importing a model is done from the model import screen.'
           : 'Imports run in the sandbox and become a new dataset version in this project. Remote code in dataset scripts is off by default.'}
       </Box>
+        </>
+      )}
       {connecting && (
         <FormDialog
           title={editing ? 'Edit storage connection' : 'Add storage connection'} submitLabel={editing ? 'Save' : 'Add'}
