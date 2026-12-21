@@ -10,3 +10,6 @@ export const registerMachine = () => apiService.request('/compute/machines/regis
 export const listRegistrations = () => apiService.request('/compute/machines/registrations');
 export const revokeRegistration = (id) =>
   apiService.request(`/compute/machines/registrations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const renameMachine = (id, name) =>
+  apiService.request(`/compute/machines/${encodeURIComponent(id)}`, { method: 'PATCH', data: { name } });
+export const removeMachine = (id) => apiService.request(`/compute/machines/${encodeURIComponent(id)}`, { method: 'DELETE' });
