@@ -490,6 +490,7 @@ _UNIT_EXAMPLE: dict[str, Any] = {
     "rate": 1.2,
     "desired": "running",
     "project_ids": [],
+    "environment": "base",
 }
 
 
@@ -508,6 +509,9 @@ class ComputeUnitSpec(Contract):
     desired: Literal["running", "stopped"] = "running"
     project_ids: list[str] = Field(
         default_factory=list, description="Only these projects' steps run on it (D23 §8.6); empty = any project"
+    )
+    environment: str = Field(
+        "base", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$", description="Engine environment it runs (D23 §10.3)"
     )
 
 
@@ -639,10 +643,10 @@ class ComputeUnitAction(Contract):
 
 class ComputeRuntime(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
-        "id": "docker",
-        "label": "Docker containers",
+        "id": "kubernetes",
+        "label": "Kubernetes pods",
         "available": False,
-        "reason": "the docker runtime is planned (D23 phase 4)",
+        "reason": "the kubernetes runtime is planned (D23 phase 7)",
     }
     id: Literal["auto", "process", "docker", "kubernetes"]
     label: str

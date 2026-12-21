@@ -199,7 +199,8 @@ def test_nodes_need_shared_workers_and_runtimes_list_the_planned_ones(
 ) -> None:
     runtimes = {r["id"]: r for r in client.get(f"{BASE}/runtimes").json()}
     assert runtimes["process"]["available"] and runtimes["auto"]["available"]
-    assert not runtimes["docker"]["available"] and "phase 4" in runtimes["docker"]["reason"]
+    assert runtimes["docker"]["available"] and "COMPUTE_WORKER_IMAGE" in runtimes["docker"]["reason"]
+    assert not runtimes["kubernetes"]["available"] and "phase 7" in runtimes["kubernetes"]["reason"]
     monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
     refused = _add(client)
     assert refused.status_code == 409 and "shared workers" in refused.json()["detail"]

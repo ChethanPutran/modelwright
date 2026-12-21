@@ -237,6 +237,26 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "pip requirement a new machine installs to run a worker without the repository "
                             "(a wheel URL from `uv build --wheel`, or a package index name).",
                         ),
+                        f(
+                            "COMPUTE_WORKER_IMAGE",
+                            "Worker image",
+                            "text",
+                            "Image a node's docker runtime runs per worker (backend/Dockerfile, TORCH_EXTRA=cu for GPUs); "
+                            "empty = no docker runtime.",
+                        ),
+                        f("COMPUTE_DOCKER_NETWORK", "Worker container network", "text", "host lets workers reach Redis."),
+                        f(
+                            "COMPUTE_ENVIRONMENT_PYTHONS",
+                            "Environment interpreters",
+                            "list",
+                            "environment=python of a venv, for engines with their own dependencies (process runtime).",
+                        ),
+                        f(
+                            "COMPUTE_ENVIRONMENT_IMAGES",
+                            "Environment images",
+                            "list",
+                            "environment=image, for engines with their own dependencies (docker runtime).",
+                        ),
                     ],
                 ),
             ],

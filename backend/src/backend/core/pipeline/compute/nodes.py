@@ -20,6 +20,7 @@ _NODE_ID_RE = re.compile(NODE_ID_PATTERN)
 
 # Job classes a unit accepts (§8.2): GPU steps, CPU steps, model deployments.
 KNOWN_POOLS = ("gpu", "cpu", "deploy")
+BASE_ENVIRONMENT = "base"  # the normal worker (D23 §10.3; compute/environments.py)
 
 
 class NodeKind(StrEnum):
@@ -31,7 +32,8 @@ class NodeKind(StrEnum):
 
 
 class Runtime(StrEnum):
-    """How a node starts its units (§7). Only ``process`` is built; ``auto`` resolves to it until phase 4."""
+    """How a node starts its units (§7): ``process`` and ``docker`` are built (``auto`` picks one per node, §7.4);
+    ``kubernetes`` is planned."""
 
     AUTO = "auto"
     PROCESS = "process"
@@ -117,6 +119,9 @@ class ComputeUnit(BaseModel):
     rate: float | None = Field(default=None, ge=0, description="Price per hour (§11)")
     project_ids: list[str] = Field(
         default_factory=list, description="Projects whose steps only it runs (§8.6); empty = any project"
+    )
+    environment: str = Field(
+        default=BASE_ENVIRONMENT, pattern=UNIT_NAME_PATTERN, description="The engine environment it runs (§10.3)"
     )
     desired: Literal["running", "stopped"] = "running"
 

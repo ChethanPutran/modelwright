@@ -194,11 +194,16 @@ class PipelineController(BaseController):
         return {"run_if": str(gate).strip()} if gate and str(gate).strip() else {}
 
     @staticmethod
-    def _compute_of(node: dict[str, Any]) -> dict[str, Any]:
+    def _compute_of(node: dict[str, Any], node_type: str) -> dict[str, Any]:
         """The step's compute requirements (D23 §8.1: pool, GPUs, node), from its settings, as node metadata."""
-        from backend.core.pipeline.engine.placement import compute_settings
+        from backend.core.pipeline.compute.environments import environment_of
+        from backend.core.pipeline.compute.nodes import BASE_ENVIRONMENT
+        from backend.core.pipeline.engine.placement import ENVIRONMENT_KEY, compute_settings
 
         found = compute_settings(node.get("config"))
+        environment = environment_of(node_type, node.get("config"))
+        if environment != BASE_ENVIRONMENT:
+            found[ENVIRONMENT_KEY] = environment
         return {"compute": found} if found else {}
 
     def _pipeline_from_definition(self, pipeline_json: dict[str, Any]) -> Pipeline:
@@ -211,7 +216,7 @@ class PipelineController(BaseController):
                     "name": node.get("name", node["id"]),
                     "type": self._frontend_node_type(node.get("type", "custom")),
                     "config": {"parameters": node.get("config", {})},
-                    "metadata": {**node.get("metadata", {}), **self._gate_of(node), **self._compute_of(node)},
+                    "metadata": {**node.get("metadata", {}), **self._gate_of(node), **self._compute_of(node, self._frontend_node_type(node.get("type", "custom")))},
                     "job": self._job_from_node(node),
                 }
                 for node in pipeline_json.get("nodes", [])

@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from backend.common.enums import NodeType
+from backend.core.pipeline.compute.nodes import BASE_ENVIRONMENT
 
 GPU_POOL, CPU_POOL, DEPLOY_POOL = "gpu", "cpu", "deploy"
 POOL_OPTIONS = ("auto", GPU_POOL, CPU_POOL, DEPLOY_POOL)
@@ -56,6 +57,8 @@ POOL_FALLBACK: dict[str, str] = {GPU_POOL: CPU_POOL, DEPLOY_POOL: CPU_POOL}
 
 # The step settings that carry its requirements (stage catalog advanced fields, node metadata "compute").
 COMPUTE_SETTING_KEYS = ("compute_pool", "compute_gpus", "compute_node")
+# Set by the controller from the step's engine (compute/environments.py), not by the user.
+ENVIRONMENT_KEY = "compute_environment"
 # A unit not heard from for this long is not running (as the Compute screen's "lost").
 UNIT_HEARTBEAT_LOST_SECONDS = 60.0
 DEFAULT_PRIORITY = 2  # JobPriority.NORMAL; lower numbers are more urgent (as in quotas.py)
@@ -77,6 +80,7 @@ class StepRequirements:
     prefer_node: str | None = None
     project_id: str | None = None  # whose step it is: unit reservations and fair share (§8.6)
     priority: int = DEFAULT_PRIORITY
+    environment: str = BASE_ENVIRONMENT  # the engine environment the step needs (§10.3)
 
     def describe(self) -> str:
         parts = [f"pool {self.pool}"]
@@ -86,6 +90,8 @@ class StepRequirements:
             parts.append(f"{self.memory_gb:g} GB")
         if self.require_node:
             parts.append(f"node {self.require_node}")
+        if self.environment != BASE_ENVIRONMENT:
+            parts.append(f"environment {self.environment}")
         return ", ".join(parts)
 
 
@@ -126,6 +132,7 @@ def step_requirements(
         gpus=gpus,
         memory_gb=float(memory) if memory else None,
         require_node=str(node) if node else None,
+        environment=str(compute.get(ENVIRONMENT_KEY) or resources.get("environment") or BASE_ENVIRONMENT),
         prefer_node=str(resources["prefer_node"]) if resources.get("prefer_node") else None,
     )
 
@@ -142,6 +149,7 @@ class UnitView:
     online: bool = True
     busy: bool = False
     project_ids: list[str] = field(default_factory=list)  # reserved for these projects; empty = any (§8.6)
+    environment: str = BASE_ENVIRONMENT
 
 
 @dataclass
@@ -191,6 +199,7 @@ def units_from_plans(plans: list[tuple[Any, list[Any]]]) -> list[UnitView]:
             memory_gb=unit.memory_gb,
             online=False,
             project_ids=list(unit.project_ids),
+            environment=unit.environment,
         )
         for node, units in plans
         for unit in units
@@ -276,6 +285,7 @@ class Placer:
             if plan is not None:
                 unit.memory_gb = unit.memory_gb if unit.memory_gb is not None else plan.memory_gb
                 unit.project_ids = unit.project_ids or plan.project_ids
+                unit.environment = plan.environment
         known = [*live, *by_id.values()]
         if not known:
             return Decision(shared=True, reason="no compute units; any worker may take it")
@@ -348,6 +358,8 @@ class Placer:
     def _fits(self, req: StepRequirements, pool: str, unit: UnitView) -> bool:
         if unit.project_ids and req.project_id not in unit.project_ids:
             return False
+        if unit.environment != req.environment:
+            return False
         if req.require_node and unit.node_id != req.require_node:
             return False
         if unit.gpus < req.gpus:
@@ -391,6 +403,9 @@ class Placer:
         known = [unit for unit in known if not unit.project_ids or req.project_id in unit.project_ids]
         if not known:
             return f"every unit is reserved for projects other than {project}"
+        if not any(unit.environment == req.environment for unit in known):
+            return f"no unit runs environment {req.environment}"
+        known = [unit for unit in known if unit.environment == req.environment]
         if not any(pool in unit.pools for unit in known):
             return f"no unit {f'open to project {project} ' if reserved else ''}takes pool {pool}"
         most = max((unit.gpus for unit in known if pool in unit.pools), default=0)

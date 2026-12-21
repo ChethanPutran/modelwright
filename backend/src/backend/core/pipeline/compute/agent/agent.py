@@ -6,7 +6,7 @@ Every ``RECONCILE_SECONDS`` the agent reads its node's plan, compares it with th
 |---|---|
 | A running unit with no worker | start it (``CUDA_VISIBLE_DEVICES``, worker id = unit id, machine id = node id, pools) |
 | A worker whose unit was removed or set to ``stopped`` | drain it: SIGTERM, it finishes its step and exits |
-| A unit whose GPUs, pools or limits changed | drain the old worker, then start the new one |
+| A unit whose GPUs, pools or limits changed, or the node's runtime | drain the old worker, then start the new one |
 | A worker that died on its own | restart it after a backoff (2 s, doubling, at most 60 s) |
 | ``CRASH_LOOP_LIMIT`` deaths within ``CRASH_LOOP_WINDOW_SECONDS`` | stop restarting: the unit shows ``crash_loop`` until its spec changes |
 
@@ -14,6 +14,11 @@ Without a plan (the API has not published one yet) the agent runs ``fallback_uni
 plain ``pipeline-worker`` would, or the auto layout (one per GPU plus a CPU unit) with ``--layout auto``. A plan that
 disappears after one was read (the node was removed) drains every unit. When the agent stops, its workers keep running
 (they are in their own sessions); the next agent adopts them.
+
+Runtimes (§7): ``run_agent`` gives the agent the ``process`` and ``docker`` launchers; each plan's node runtime picks
+one (``auto``: ``docker`` when the plan needs hard limits and Docker with the NVIDIA toolkit is set up, else
+``process``), a unit may name its own, and each worker remembers the launcher that started it. A unit's environment
+(§10.3) picks the Python of a process worker (``COMPUTE_ENVIRONMENT_PYTHONS``) or the image of a container.
 """
 
 from __future__ import annotations
@@ -32,7 +37,8 @@ from pathlib import Path
 from typing import cast
 
 from backend.core.pipeline.compute.agent.launchers.base import Handle, Launcher, LauncherUnavailableError
-from backend.core.pipeline.compute.nodes import KNOWN_POOLS, ComputeUnit, GpuInfo, Node, auto_layout
+from backend.core.pipeline.compute.environments import python_for
+from backend.core.pipeline.compute.nodes import KNOWN_POOLS, ComputeUnit, GpuInfo, Node, Runtime, auto_layout
 from backend.core.pipeline.compute.plan import (
     AgentHeartbeat,
     AsyncKeyValue,
@@ -77,6 +83,7 @@ class _Unit:
     message: str = ""
     replacement: ComputeUnit | None = None  # started once the draining worker has exited
     restarting: bool = False  # killed on request: its exit is not a crash
+    launcher_id: str = ""  # the runtime that started (or last tried to start) its worker
 
     def report(self) -> UnitReport:
         return UnitReport(
@@ -127,11 +134,18 @@ class NodeAgent:
         base_env: dict[str, str] | None = None,
         read_gpus: Callable[[], list[GpuInfo]] | None = None,
         layout: str = "single",
+        launchers: dict[str, Launcher] | None = None,
     ) -> None:
+        """``launcher`` alone: every unit runs in it. ``launchers`` (by runtime id): each plan's runtime picks one
+        (§7.4); ``launcher`` is then the one for units without a plan."""
         if layout not in LAYOUTS:
             raise ValueError(f"layout must be one of {', '.join(LAYOUTS)}")
         self.node_id = node_id
         self.launcher = launcher
+        self.launchers = dict(launchers) if launchers else {launcher.id: launcher}
+        self.fixed = launchers is None
+        self.runtime = launcher.id  # what the node's runtime resolved to for the current plan
+        self._resolved: tuple[int, str] | None = None  # (plan version, runtime): auto is resolved once per plan
         self.channel = channel
         self.clock = clock
         self.python = python
@@ -149,8 +163,37 @@ class NodeAgent:
 
     def adopt(self) -> None:
         """Take over the workers an earlier agent of this node started and that still run."""
-        for handle, unit in self.launcher.adopt_all(self.node_id):
-            self.units[unit.id] = _Unit(unit=unit, state=UnitState.RUNNING, handle=handle)
+        for launcher in self.launchers.values():
+            for handle, unit in launcher.adopt_all(self.node_id):
+                self.units[unit.id] = _Unit(unit=unit, state=UnitState.RUNNING, handle=handle, launcher_id=launcher.id)
+
+    # -- runtimes (§7.4) ---------------------------------------------------------------------------------------------
+
+    def _node_runtime(self, plan: NodePlan | None) -> str:
+        """The runtime the node's units run in: the plan's, with ``auto`` resolved once per plan version."""
+        if self.fixed or plan is None:
+            return self.launcher.id
+        if self._resolved is not None and self._resolved[0] == plan.version:
+            return self._resolved[1]
+        from backend.core.pipeline.compute.agent.launchers import resolve_runtime
+
+        docker = self.launchers.get(Runtime.DOCKER.value)
+        ready = bool(docker is not None and docker.availability().available)
+        gpus = bool(ready and getattr(docker, "gpus_supported", lambda: False)())
+        runtime = resolve_runtime(plan.node.runtime, plan.units, docker_ready=ready, docker_gpus=gpus).value
+        if runtime != self.runtime:
+            logger.info("Node %s runs its units with the %s runtime (configured: %s)", self.node_id, runtime,
+                        plan.node.runtime.value)
+        self._resolved = (plan.version, runtime)
+        return runtime
+
+    def _runtime_of(self, unit: ComputeUnit) -> str:
+        if self.fixed or unit.runtime in (None, Runtime.AUTO):
+            return self.runtime
+        return unit.runtime.value
+
+    def _launcher_of(self, entry: _Unit) -> Launcher:
+        return self.launchers.get(entry.launcher_id) or self.launcher
 
     def desired_units(self, plan: NodePlan | None) -> list[ComputeUnit]:
         if plan is None:
@@ -160,6 +203,7 @@ class NodeAgent:
     def reconcile(self, plan: NodePlan | None) -> None:
         now = self.clock()
         self._collect_exits(now)
+        self.runtime = self._node_runtime(plan)
         wanted = {unit.id: unit for unit in self.desired_units(plan)}
         for unit_id, current in list(self.units.items()):
             if unit_id not in wanted:
@@ -169,8 +213,8 @@ class NodeAgent:
             if entry is None:
                 entry = self.units[unit_id] = _Unit(unit=unit)
                 self._start(entry, now)
-            elif unit != entry.unit:
-                self._replace(entry, unit, now)
+            elif unit != entry.unit or (entry.launcher_id and entry.launcher_id != self._runtime_of(unit)):
+                self._replace(entry, unit, now)  # changed settings, or the node's runtime changed
             elif entry.state in {UnitState.STOPPED, UnitState.FAILED} or (
                 entry.state == UnitState.BACKOFF and now >= entry.next_start_at
             ):
@@ -182,10 +226,11 @@ class NodeAgent:
         for unit_id, entry in list(self.units.items()):
             if entry.handle is None:
                 continue
-            code = self.launcher.status(entry.handle)
+            launcher = self._launcher_of(entry)
+            code = launcher.status(entry.handle)
             if code is None:
                 continue
-            self.launcher.forget(entry.handle)
+            launcher.forget(entry.handle)
             entry.handle = None
             entry.last_exit_code = code
             if entry.restarting:
@@ -247,14 +292,28 @@ class NodeAgent:
         if entry.handle is None:
             return
         logger.info("Draining unit %s (pid %s)", entry.unit.id, entry.handle.pid)
-        self.launcher.stop(entry.handle, graceful=True)
+        self._launcher_of(entry).stop(entry.handle, graceful=True)
         entry.state = UnitState.DRAINING
         entry.message = "finishing its step, then stopping"
 
     def _start(self, entry: _Unit, now: float) -> None:
         unit = entry.unit
+        runtime = self._runtime_of(unit)
+        entry.launcher_id = runtime
         try:
-            entry.handle = self.launcher.start(unit, worker_command(unit, self.python), worker_env(unit, self.base_env))
+            launcher = self.launchers.get(runtime)
+            if launcher is None:
+                raise LauncherUnavailableError(f"the {runtime} runtime is not available on this node")
+            available = launcher.availability()
+            if not available.available:
+                raise LauncherUnavailableError(f"the {runtime} runtime is not set up: {available.reason}")
+            # A container brings its own Python; a process needs the environment's interpreter on this node.
+            python = self.python if runtime == Runtime.DOCKER.value else python_for(unit.environment, self.python)
+            if python is None:
+                raise LauncherUnavailableError(
+                    f"environment {unit.environment!r} has no interpreter on this node (COMPUTE_ENVIRONMENT_PYTHONS)"
+                )
+            entry.handle = launcher.start(unit, worker_command(unit, python), worker_env(unit, self.base_env))
         except LauncherUnavailableError as exc:
             entry.state = UnitState.FAILED
             entry.message = str(exc)
@@ -275,7 +334,7 @@ class NodeAgent:
         entry = self.units.get(unit_id)
         if entry is None or entry.handle is None:
             return False
-        self.launcher.stop(entry.handle, graceful=False)
+        self._launcher_of(entry).stop(entry.handle, graceful=False)
         return True
 
     def restart(self, unit_id: str) -> bool:
@@ -288,7 +347,7 @@ class NodeAgent:
         entry.next_start_at = 0.0
         if entry.handle is not None:
             entry.restarting = True
-            self.launcher.stop(entry.handle, graceful=False)
+            self._launcher_of(entry).stop(entry.handle, graceful=False)
         elif entry.state in {UnitState.CRASH_LOOP, UnitState.FAILED, UnitState.BACKOFF}:
             entry.state = UnitState.STOPPED
             entry.message = ""
@@ -315,7 +374,7 @@ class NodeAgent:
         return AgentHeartbeat(
             node_id=self.node_id,
             applied_version=self.applied_version,
-            runtime=self.launcher.id,
+            runtime=self.runtime,
             gpus=[gpu.model_dump() for gpu in self.gpus],
             units=[entry.report() for entry in self.units.values()],
             checks=self.checks,
@@ -378,13 +437,16 @@ def detect_gpus() -> list[GpuInfo]:
 def stop_units(node_id: str | None = None, launcher: Launcher | None = None) -> int:
     """Drain every worker an agent of ``node_id`` started that still runs (``runner node-agent --stop-units``):
     the way to stop a node's units once its agent is stopped. Returns how many were asked to stop."""
-    from backend.core.pipeline.compute.agent.launchers import ProcessLauncher
+    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, ProcessLauncher
 
-    launcher = launcher or ProcessLauncher()
-    found = launcher.adopt_all(node_id or socket.gethostname())
-    for handle, _unit in found:
-        launcher.stop(handle, graceful=True)
-    return len(found)
+    launchers: list[Launcher] = [launcher] if launcher else [ProcessLauncher(), DockerLauncher()]
+    stopped = 0
+    for each in launchers:
+        found = each.adopt_all(node_id or socket.gethostname())
+        for handle, _unit in found:
+            each.stop(handle, graceful=True)
+        stopped += len(found)
+    return stopped
 
 
 async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
@@ -393,13 +455,15 @@ async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
 
     from redis.asyncio import Redis
 
-    from backend.core.pipeline.compute.agent.launchers import ProcessLauncher
+    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, ProcessLauncher
     from backend.core.platform.config import settings
     from backend.core.platform.storage.artifact_store import get_artifact_store
 
     redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     channel = PlanChannel(cast("AsyncKeyValue", redis))
-    agent = NodeAgent(node_id or socket.gethostname(), ProcessLauncher(), channel, layout=layout)
+    process = ProcessLauncher()
+    launchers: dict[str, Launcher] = {process.id: process, DockerLauncher.id: DockerLauncher()}
+    agent = NodeAgent(node_id or socket.gethostname(), process, channel, layout=layout, launchers=launchers)
     agent.checks = await node_checks(settings.REDIS_URL, get_artifact_store(), Path(settings.RUNTIME_PATH) / "temp")
     for check in agent.checks:
         (logger.info if check.ok else logger.warning)("Reachability %s: %s", check.name, check.detail)

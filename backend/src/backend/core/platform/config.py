@@ -94,6 +94,15 @@ class Settings(BaseSettings):
     # What a machine installs to run a worker instead of checking out the repository: a pip requirement for the
     # backend package, e.g. "backend[cu] @ https://host/backend-0.1.0-py3-none-any.whl" (built with `uv build --wheel`).
     COMPUTE_WORKER_PACKAGE: str = ""
+    # The docker runtime of compute nodes (D23 §7.2): the image each unit's container runs (built from backend/Dockerfile,
+    # with TORCH_EXTRA=cu for GPUs; empty = the docker runtime is not set up) and the Docker network of the containers
+    # ("host" lets them reach Redis at the node's own addresses).
+    COMPUTE_WORKER_IMAGE: str = ""
+    COMPUTE_DOCKER_NETWORK: str = "host"
+    # Engine environments of this node (D23 §10.3) as "environment=value" entries: the Python of a venv for the process
+    # runtime, an image for the docker runtime. The base environment is this Python and COMPUTE_WORKER_IMAGE.
+    COMPUTE_ENVIRONMENT_PYTHONS: list[str] = Field(default_factory=list)
+    COMPUTE_ENVIRONMENT_IMAGES: list[str] = Field(default_factory=list)
     # An idle GPU compute unit may take CPU steps while no GPU step waits (D23 §8.2; core/pipeline/engine/placement.py).
     COMPUTE_IDLE_GPU_TAKES_CPU: bool = True
     # Fair share between projects (D23 §8.6): waiting steps of the project with the least use in this window go first;
@@ -296,6 +305,15 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------
     # Pydantic Settings
     # ---------------------------------------------------------
+
+    @field_validator("COMPUTE_ENVIRONMENT_PYTHONS", "COMPUTE_ENVIRONMENT_IMAGES")
+    @classmethod
+    def _named_environments(cls, entries: list[str]) -> list[str]:
+        for entry in entries:
+            name, sep, value = entry.partition("=")
+            if not sep or not name.strip() or not value.strip():
+                raise ValueError(f"environment entries are 'environment=value', got {entry!r}")
+        return entries
 
     @field_validator("COMPUTE_MACHINE_RATES")
     @classmethod
