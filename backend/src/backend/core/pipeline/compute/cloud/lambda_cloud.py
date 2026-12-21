@@ -6,8 +6,8 @@ start the worker on it over SSH like the ``ssh`` target; terminating stops the w
   ``data.instance_ids``; ``GET /instances/{id}`` → ``data.status`` (booting, active, unhealthy, terminated,
   terminating, preempted) and ``data.ip``; ``POST /instance-operations/terminate`` (``instance_ids``).
 - **SSH:** the instance gets the public key registered at Lambda as ``COMPUTE_LAMBDA_SSH_KEY_NAME``; the target logs in
-  with the matching private key ``COMPUTE_CLOUD_SSH_KEY_PATH``. The instance is new, so its host key is accepted on
-  first use (its address comes from Lambda's API).
+  with the matching private key ``COMPUTE_CLOUD_SSH_KEY_PATH``. The instance is new, so its host key is pinned on
+  first contact (its address comes from Lambda's API) in the platform's known_hosts and checked on every later login.
 - **Worker:** a fresh instance has no platform: the start command installs ``COMPUTE_WORKER_PACKAGE`` into a venv
   first, then runs the join command (both in the background; the log is ``~/modelwright-worker.log``).
 
@@ -30,7 +30,7 @@ from backend.core.pipeline.compute.cloud.base import (
     CloudMachine,
     ProvisionSpec,
 )
-from backend.core.pipeline.compute.cloud.ssh_gpu import ParamikoClient, SshClient, SshGpuTarget
+from backend.core.pipeline.compute.cloud.ssh_gpu import ParamikoClient, SshClient, SshGpuTarget, forget_host
 from backend.core.pipeline.compute.registration import install_command
 from backend.core.platform.config import settings
 
@@ -118,7 +118,7 @@ class LambdaCloudTarget(CloudComputeTarget):
         return data if isinstance(data, dict) else {}
 
     def _bootstrap(self) -> SshGpuTarget:
-        return SshGpuTarget(client=self._ssh or ParamikoClient(accept_new_host_key=True))
+        return SshGpuTarget(client=self._ssh or ParamikoClient(pin_new_host_key=True))
 
     def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
         if not spec.instance_type or not spec.region:
@@ -147,6 +147,7 @@ class LambdaCloudTarget(CloudComputeTarget):
         logger.info("Launched Lambda instance %s (%s in %s)", instance_id, spec.instance_type, spec.region)
         try:
             ip = self._wait_active(instance_id)
+            forget_host(ip)  # the address may have belonged to an earlier, deleted instance
             machine = self._start_worker(spec.model_copy(update={"host": ip}), f"{install} && {join_command}")
         except Exception:
             self._delete(instance_id)  # never leave a billed instance behind a failed provisioning

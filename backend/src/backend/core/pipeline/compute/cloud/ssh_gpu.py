@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import secrets
 import shlex
+from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
 from backend.core.pipeline.compute.cloud.base import (
@@ -33,20 +34,62 @@ class SshClient(Protocol):
     def run(self, host: str, user: str, key_path: str, command: str) -> tuple[int, str, str]: ...
 
 
-class ParamikoClient:
-    """The real client (paramiko). ``accept_new_host_key``: trust the key of a machine this platform has just created
-    through its provider's API (its address came from that API); otherwise the host must be in known_hosts."""
+KNOWN_HOSTS_FILE_NAME = "compute_known_hosts"
 
-    def __init__(self, accept_new_host_key: bool = False) -> None:
-        self.accept_new_host_key = accept_new_host_key
+
+def known_hosts_path() -> Path:
+    """The platform's own known_hosts: the keys of machines it created and pinned on first contact."""
+    return Path(settings.USER_CONFIG_PATH) / KNOWN_HOSTS_FILE_NAME
+
+
+def forget_host(host: str, path: Path | None = None) -> None:
+    """Drop a pinned key: a provider may give a new machine an address an earlier, deleted one had."""
+    path = path or known_hosts_path()
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return
+    kept = [line for line in lines if line.split(" ", 1)[0] not in (host, f"[{host}]:22")]
+    if len(kept) != len(lines):
+        path.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
+
+
+def pin_host_key(host: str, key_type: str, key_base64: str, path: Path | None = None) -> None:
+    """Remember a new machine's key; later connections are checked against it."""
+    path = path or known_hosts_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as out:
+        out.write(f"{host} {key_type} {key_base64}\n")
+    path.chmod(0o600)
+
+
+class _PinNewHostKey:
+    """A paramiko missing-host-key policy (paramiko only calls ``missing_host_key``): pin the key of a new machine."""
+
+    def missing_host_key(self, client: Any, hostname: str, key: Any) -> None:
+        client.get_host_keys().add(hostname, key.get_name(), key)
+        pin_host_key(hostname, key.get_name(), key.get_base64())
+        logger.info("Pinned the SSH host key of new machine %s (%s)", hostname, key.get_name())
+
+
+class ParamikoClient:
+    """The real client (paramiko). Hosts are checked against the system's known_hosts and the platform's own
+    (``known_hosts_path``). ``pin_new_host_key``: for a machine this platform has just created through its provider's
+    API (its address came from that API), the key seen on first contact is pinned there instead of refused; every
+    later connection must present the same key."""
+
+    def __init__(self, pin_new_host_key: bool = False) -> None:
+        self.pin_new_host_key = pin_new_host_key
 
     def run(self, host: str, user: str, key_path: str, command: str) -> tuple[int, str, str]:
         import paramiko  # lazy: the platform runs without it
 
         client = paramiko.SSHClient()
         client.load_system_host_keys()
-        policy = paramiko.AutoAddPolicy() if self.accept_new_host_key else paramiko.RejectPolicy()
-        client.set_missing_host_key_policy(policy)
+        known = known_hosts_path()
+        if known.exists():
+            client.load_host_keys(str(known))
+        client.set_missing_host_key_policy(_PinNewHostKey() if self.pin_new_host_key else paramiko.RejectPolicy())
         try:
             client.connect(host, username=user, key_filename=key_path, timeout=SSH_TIMEOUT_SECONDS)
             _stdin, stdout, stderr = client.exec_command(command, timeout=SSH_TIMEOUT_SECONDS)
