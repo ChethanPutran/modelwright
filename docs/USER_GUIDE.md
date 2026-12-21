@@ -110,6 +110,13 @@ up, else processes. Container logs: `docker logs mw-unit-<node>--<worker>`. A wo
 `base`) is for engines with their own dependencies: name the venv's Python (`COMPUTE_ENVIRONMENT_PYTHONS`) or image
 (`COMPUTE_ENVIRONMENT_IMAGES`) for it on the node.
 
+Training over several machines: set "Distributed training" to DDP or FSDP and "Nodes" to the number of machines. The
+platform runs the step on one worker on each of that many nodes at once (it waits until they are all free), fills in
+each machine's rank and the address of the first one, and keeps the first one's result; you do not set "This node's
+rank" or the master address yourself. If one machine fails, the whole step fails (and its retries run it again on a
+fresh set). Set `ARTIFACT_STORE=s3` so the result is stored where every machine can reach it, and `MW_NODE_ADDRESS` on a
+node whose address towards Redis is not the one the others should use.
+
 ## Classroom and federated learning
 
 `/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and

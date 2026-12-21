@@ -72,6 +72,7 @@ refused while the recorded process runs.
 
 - `__init__.py`: Shared-memory orchestration package.
 - `coordinator.py`: Distributed coordinator for shared-memory orchestration.
+- `gang.py`: Multi-node steps (D23 §8.4, phase 5): one task per node of a gang, and how its ranks find each other.
 - `models.py`: Data models for distributed shared-memory orchestration.
 - `pipeline_bridge.py`: Bridge between the pipeline engine and shared-memory orchestration.
 - `runner.py`: Command line entrypoint for the shared-memory orchestration demo.
@@ -102,6 +103,7 @@ refused while the recorded process runs.
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
+- `backend/tests/shared_memory/test_gang.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
