@@ -46,6 +46,7 @@ None.
 - `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_delete_of_used_objects.py`
+- `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`

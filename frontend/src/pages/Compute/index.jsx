@@ -15,7 +15,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import {
-  getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, revokeRegistration,
+  getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, removeMachine, renameMachine, revokeRegistration,
 } from './api';
 import MachinesTable from './MachinesTable';
 import QueueTable from './QueueTable';
@@ -46,7 +46,7 @@ const sixHourTicks = (series) => {
 
 export default function Compute() {
   const theme = useTheme();
-  const { data, error, loading } = useApiData(loadAll);
+  const { data, error, loading, reload } = useApiData(loadAll);
   const registrations = useApiData(listRegistrations);
   const [message, setMessage] = useState(null);
   const [registration, setRegistration] = useState(null);
@@ -68,6 +68,25 @@ export default function Compute() {
     });
     if (!ok) return;
     setMessage(await runAction(() => revokeRegistration(r.id), r.machine_id ? `Revoked ${r.machine_id}.` : 'Join token revoked.'));
+    registrations.reload();
+  };
+
+  const rename = async (m) => {
+    const name = await confirm({ title: `Rename ${m.id}`, input: { label: 'Name', value: m.name }, confirmLabel: 'Rename' });
+    if (!name || name === m.name) return;
+    setMessage(await runAction(() => renameMachine(m.id, name), `Renamed to ${name}.`));
+    reload();
+  };
+  const remove = async (m) => {
+    const ok = await confirm({
+      title: `Remove ${m.name}?`,
+      message: 'The machine stopped reporting and is forgotten, and its registration is revoked. Its past runs are kept. '
+        + 'To bring it back, register it again.',
+      confirmLabel: 'Remove', destructive: true,
+    });
+    if (!ok) return;
+    setMessage(await runAction(() => removeMachine(m.id), `Removed ${m.name}.`));
+    reload();
     registrations.reload();
   };
 
@@ -99,7 +118,7 @@ export default function Compute() {
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
 
       <Panel variant="card" title="Machines" sx={{ pb: '6px' }}>
-        <MachinesTable machines={machines} />
+        <MachinesTable machines={machines} onRename={rename} onRemove={remove} />
       </Panel>
 
       <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.3fr) minmax(0, 1fr)' } }}>

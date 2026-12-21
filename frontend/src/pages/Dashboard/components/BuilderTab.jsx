@@ -43,7 +43,8 @@ import {
 } from '../../../utils/stageRunHelpers';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
-import { DeleteOutline, FileDownloadOutlined } from '@mui/icons-material';
+import { DeleteOutline, FileDownloadOutlined, ScienceOutlined } from '@mui/icons-material';
+import { createRecipeFromPipeline } from '../../Recipes/api';
 
 /* ------------------------------------------------------------------ */
 /* Cascade helpers                                                    */
@@ -817,6 +818,23 @@ export const BuilderTab = ({
     );
   }
 
+  // A recipe seeded from the saved pipeline (its Training step, graph, dataset and other stages); it is its own afterwards.
+  const createRecipe = async () => {
+    const name = await confirm({
+      title: 'Create a recipe from this pipeline',
+      message: `Starts from the Training step, the model graph and dataset, and the settings of the other steps in ${definition.name}.`
+        + (definitionDirty ? ' Unsaved changes are not included; save first to include them.' : ''),
+      input: { label: 'Recipe name', value: `${definition.name} recipe` }, confirmLabel: 'Create',
+    });
+    if (!name) return;
+    try {
+      const created = await createRecipeFromPipeline(name, definition.id);
+      navigate(`/recipes/${encodeURIComponent(created.id)}`);
+    } catch (err) {
+      notify(`Could not create the recipe: ${err.message}`, 'error');
+    }
+  };
+
   return (
     <Box sx={{ ...fullBleedSx, flexWrap: 'nowrap' }}>
       {confirmDialog}
@@ -839,6 +857,7 @@ export const BuilderTab = ({
         onAssistant={saved ? null : () => openAssistant(true)}
       >
         <Button variant="outlined" onClick={() => setBrowsing(true)}>Saved Pipelines…</Button>
+        {saved && <Can action="write" what="create a recipe"><ActionButton icon={ScienceOutlined} label="Create recipe…" title="Create a recipe from this pipeline" onClick={createRecipe} /></Can>}
       </BuilderToolbar>
       {savedPipelines}
 
