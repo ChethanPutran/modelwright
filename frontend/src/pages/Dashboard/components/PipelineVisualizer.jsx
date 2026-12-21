@@ -2,12 +2,14 @@
 // straight and elbow lines, the running step ringed in blue with its progress. Draft steps from the assistant
 // (`node.kind === 'draft'`) are the Assistant design's dashed cards with a "Draft" tag, joined by dashed lines.
 // Positions come from the caller (canvasModel.placeNodes or the assistant's layout); the view is not zoomed.
-import { useCallback, useEffect, useMemo } from 'react';
-import ReactFlow, { Handle, Position, useEdgesState, useNodesState } from 'reactflow';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ReactFlow, { Handle, Position, useEdgesState, useNodesState, useViewport } from 'reactflow';
 import 'reactflow/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { categoryColor } from '../../DataPipelines/categories';
+import AlignGuideLines from '../../../components/ui/AlignGuideLines';
+import { snapChanges } from '../../../utils/alignGuides';
 import { NODE_H, NODE_W, edgeActive, edgePath, edgeSides, impliedPath, runningDetail, statusLine } from './builder/canvasModel';
 
 export const DRAFT_W = 160;
@@ -119,14 +121,32 @@ function ElbowEdge({ id, data, style }) {
 
 const EDGE_TYPES = { elbow: ElbowEdge };
 
+// The alignment lines of a drag, over the canvas (a child of ReactFlow, so it can read the viewport).
+function GuidesLayer({ guides }) {
+  return <AlignGuideLines guides={guides} viewport={useViewport()} />;
+}
+
 // `dots` is the theme colour of the canvas's dots (the Workspace's, or the lighter ones of the Assistant design).
-export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onPaneClick, onConnect, onDisconnect, onNodeMove, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
+export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onPaneClick, onConnect, onDisconnect, onNodeMove, centerRef, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
   const theme = useTheme();
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setEdges, onEdgesStateChange] = useEdgesState([]);
   // Only selection is applied here; a removal comes back through the owner (onDisconnect) as new props, never by itself.
   const handleEdgesChange = useCallback((changes) => onEdgesStateChange(changes.filter((c) => c.type !== 'remove')), [onEdgesStateChange]);
   const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
+  const [guides, setGuides] = useState([]);
+  const flowRef = useRef(null);
+  const boxRef = useRef(null);
+  // The owner asks where the middle of the visible canvas is (in flow coordinates) to put a new card there.
+  useEffect(() => {
+    if (!centerRef) return undefined;
+    const ref = centerRef;
+    ref.current = () => {
+      const rect = boxRef.current?.getBoundingClientRect();
+      return rect && flowRef.current ? flowRef.current.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : null;
+    };
+    return () => { ref.current = null; };
+  }, [centerRef]);
 
   useEffect(() => {
     setNodes(nodes.map((n) => ({
@@ -173,10 +193,15 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   const handleNodeDragStop = useCallback((_e, node) => {
     onNodeMove?.(node.id, node.position, Object.fromEntries(rfNodes.map((n) => [n.id, n.position])));
   }, [onNodeMove, rfNodes]);
+  const handleNodesChange = useCallback(
+    (changes) => onNodesChange(snapChanges(changes, rfNodes, flowRef.current?.getZoom?.() ?? 1, setGuides)),
+    [onNodesChange, rfNodes],
+  );
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);
 
   return (
     <Box
+      ref={boxRef}
       sx={{
         flexGrow: 1, minHeight: 0, position: 'relative', bgcolor: 'background.canvas',
         backgroundImage: (t) => `radial-gradient(${dots.split('.').reduce((o, k) => o?.[k], t.palette)} 1px, transparent 1px)`, backgroundSize: '18px 18px',
@@ -196,7 +221,8 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         }))}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        onNodesChange={onNodesChange}
+        onInit={(instance) => { flowRef.current = instance; }}
+        onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onNodeClick={handleNodeClick}
         onNodeDragStop={handleNodeDragStop}
@@ -210,7 +236,9 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         onEdgesDelete={onDisconnect ? handleEdgesDelete : undefined}
         deleteKeyCode={onDisconnect ? ['Backspace', 'Delete'] : null}
         proOptions={{ hideAttribution: true }}
-      />
+      >
+        <GuidesLayer guides={guides} />
+      </ReactFlow>
     </Box>
   );
 }

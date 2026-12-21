@@ -1,12 +1,13 @@
 // One data pipeline (redesign screen "DataPipeline"): its graph (or the steps as a list, or the YAML), the selected
 // step's settings and output, a sampled before/after preview at that step, and Build Dataset.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import { useParams } from 'react-router-dom';
 import { PageHeading, fullBleedSx } from '../../components/ui';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
 import CodeBlock from '../../components/ui/CodeBlock.jsx';
 import { errorText, runAction } from '../../utils/plannedAction';
+import { centredPosition } from '../../utils/alignGuides';
 import * as api from './api';
 import DataGraph from './DataGraph.jsx';
 import StepInspector from './StepInspector.jsx';
@@ -65,6 +66,7 @@ export default function DataPipelineEditor() {
   const [frameworks, setFrameworks] = useState([]);
   const [view, setView] = useState('graph');
   const [yaml, setYaml] = useState(null);
+  const centerRef = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
   const [preview, setPreview] = useState(null);
   const [dirty, setDirty] = useState(false);
@@ -145,7 +147,9 @@ export default function DataPipelineEditor() {
     const defaults = Object.fromEntries((step.fields || []).filter((f) => f.default !== undefined).map((f) => [f.key, f.default]));
     // A table source writes a table: Write dataset defaults to CSV there (its own default, an image folder, fits images).
     if (stepId === 'write_dataset' && nodes.some((x) => x.step === 'table_file') && !nodes.some((x) => x.step === 'image_folder')) defaults.format = 'csv';
-    const slot = { x: 40 + 190 * (nodes.length % 4), y: 40 + 130 * Math.floor(nodes.length / 4) };
+    // From the palette's Add button a step goes to the middle of what the canvas shows, else the next free slot.
+    const centre = position ? null : centerRef.current?.();
+    const slot = centre ? centredPosition(centre, nodes.map((x) => ({ position: x.position || { x: 0, y: 0 } })), { w: 142, h: 76 }) : { x: 40 + 190 * (nodes.length % 4), y: 40 + 130 * Math.floor(nodes.length / 4) };
     const added = { id, step: stepId, title: step.name, summary: null, settings: defaults, position: position || slot };
     edit((d) => ({ nodes: [...d.nodes, added] }));
     setSelectedId(id);
@@ -240,7 +244,7 @@ export default function DataPipelineEditor() {
           {view === 'graph' && (
             <Box sx={{ flexGrow: 1, display: 'flex', minHeight: 0 }}>
               <StepPalette specs={specs} onAdd={addStep} />
-              <DataGraph document={namedDocument} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
+              <DataGraph centerRef={centerRef} document={namedDocument} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
                 onAddAt={addStep} onMove={moveNode} onConnect={connect} onRemove={remove} />
             </Box>
           )}

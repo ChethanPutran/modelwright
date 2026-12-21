@@ -2,12 +2,14 @@
 // step's right port to another's left port, and delete with the Delete key. Steps are dragged in from the palette.
 // Each card shows the backend's one-line summary and the rows it produced in the last preview or build (node_stats).
 // The document is owned by the screen: this component reports edits through the on* props.
-import { useCallback, useMemo, useState } from 'react';
-import { Background, BackgroundVariant, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Background, BackgroundVariant, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, useViewport } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import LegendItem from '../../components/ui/LegendItem.jsx';
+import AlignGuideLines from '../../components/ui/AlignGuideLines.jsx';
+import { snapChanges } from '../../utils/alignGuides';
 import { categoryColor, CATEGORY_COLOR } from './categories';
 import { STEP_DRAG_TYPE } from './StepPalette.jsx';
 
@@ -54,8 +56,24 @@ function StepCard({ data, selected }) {
 
 const nodeTypes = { step: StepCard };
 
-function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove, onConnect, onRemove, readOnly }) {
+// The alignment lines of a drag, over the canvas.
+function GuidesLayer({ guides }) {
+  return <AlignGuideLines guides={guides} viewport={useViewport()} />;
+}
+
+function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove, onConnect, onRemove, readOnly, centerRef }) {
   const flow = useReactFlow();
+  const [guides, setGuides] = useState([]);
+  // The owner asks where the middle of the visible canvas is (in flow coordinates) to put a new step there.
+  useEffect(() => {
+    if (!centerRef) return undefined;
+    const ref = centerRef;
+    ref.current = () => {
+      const rect = window.document.querySelector('[data-testid="data-graph"]')?.getBoundingClientRect();
+      return rect ? flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : null;
+    };
+    return () => { ref.current = null; };
+  }, [centerRef, flow]);
   const toFlowNodes = useCallback(() => (document?.nodes || []).map((n) => ({
     id: n.id, type: 'step', position: { x: n.position?.x || 0, y: n.position?.y || 0 }, selected: n.id === selectedId,
     data: { node: n, spec: specs.find((s) => s.id === n.step), stats: stats?.[n.id] },
@@ -71,6 +89,12 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
   }
   const edges = useMemo(() => (document?.edges || []).map((e) => ({ id: `${e.source}->${e.target}`, source: e.source, target: e.target })), [document]);
 
+  // Position changes of a drag snap onto the other cards' edges (guides shown); removals go through the owner instead.
+  const onNodesChange = (changes) => {
+    const snapped = snapChanges(changes.filter((c) => c.type !== 'remove'), nodes, flow.getZoom(), setGuides);
+    setNodes((cur) => applyNodeChanges(snapped, cur));
+  };
+
   const onDrop = (e) => {
     e.preventDefault();
     const step = e.dataTransfer.getData(STEP_DRAG_TYPE);
@@ -85,7 +109,7 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
       nodesDraggable={!readOnly}
       nodesConnectable={!readOnly}
       elementsSelectable
-      onNodesChange={(changes) => setNodes((cur) => applyNodeChanges(changes.filter((c) => c.type !== 'remove'), cur))}
+      onNodesChange={onNodesChange}
       onNodeClick={(_, n) => onSelect(n.id)}
       onPaneClick={() => onSelect(null)}
       onNodeDragStop={(_, n) => onMove(n.id, n.position)}
@@ -101,6 +125,7 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
       proOptions={{ hideAttribution: true }}
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+      <GuidesLayer guides={guides} />
     </ReactFlow>
   );
 }
