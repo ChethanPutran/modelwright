@@ -33,6 +33,6 @@ Batch inference: run a stored model over a dataset and write its predictions.
 
 ### Tests
 
-No test imports it directly.
+- `backend/tests/ml/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

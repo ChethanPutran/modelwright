@@ -68,7 +68,7 @@ class DeploymentDetail(Contract):
         None, description="None until the model server keeps request counters (ISS-0114)"
     )
     usage: dict[str, str] = Field(description="snippets keyed by language ('curl','python'), from serving.usage")
-    input_kind: Literal["image_folder", "tabular", "text"] = Field(description="drives the Try-it input (file vs JSON)")
+    input_kind: Literal["image_folder", "tabular", "text", "image_text"] = Field(description="drives the Try-it input (file vs JSON; image_text: a picture and a prompt)")
     candidate_version: int | None = Field(
         None, description="newest registered version newer than the deployed one ('Roll out v4...'); None when none"
     )

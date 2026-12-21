@@ -21,7 +21,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `data_jobs.py`: Handlers of the data jobs started from the data screens (ISS-0200): a Hub import, labeling suggestions and saving labels as a dataset version.
 - `data_pipeline.py`: Build a data pipeline revision into a new dataset version (core/features/data_pipelines/build.py).
 - `deployment.py`: Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint.
-- `evaluation.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples.
+- `evaluation.py`: Evaluate a model on a dataset: a language model (loss, perplexity, token accuracy, samples), a graph model or a vision-language model (caption loss, BLEU-4, CIDEr, samples).
 - `featurize.py`: Turn raw data of a modality (a time series, image, audio or video folder) into what a trainer reads.
 - `finetuning.py`: Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
 - `model_graph.py`: Pin a saved Model Studio graph revision as the step's `model_graph` artifact (core/engines/model_studio/pin.py).

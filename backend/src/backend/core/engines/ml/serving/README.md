@@ -22,6 +22,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `server_estimator.py`: Server and Dockerfile templates for Model Studio estimator graphs (scikit-learn, no torch).
 - `server_graph.py`: Server and Dockerfile templates for Model Studio graph models (tabular, image).
 - `server_text.py`: Server and Dockerfile templates for Hugging Face language models (text modality).
+- `server_vlm.py`: Server and Dockerfile templates for fine-tuned vision-language models (image captioning, D24 §6).
 - `cloud/`: Managed cloud deployment targets (SageMaker, Azure ML, Vertex AI, Hugging Face Inference Endpoints) behind one interface (``base.CloudTarget``); ``registry`` lists them with their availability.
 
 ### Used by other packages (its public interface)
@@ -45,6 +46,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/deployment/test_deploy_stack.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/monitoring/test_monitoring_units.py`

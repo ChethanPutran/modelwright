@@ -27,6 +27,7 @@ from backend.core.engines.ml.modalities.image_text.data import Pair, read_pairs
 from backend.core.engines.ml.modalities.image_text.featurize import split_of
 from backend.core.engines.ml.modalities.text.trainer import latest_checkpoint
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.vlm_runtime import DEFAULT_PROMPT, caption_images, chat_messages
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 
 if TYPE_CHECKING:
@@ -35,7 +36,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PROMPT = "Describe this image briefly."
 VISION_WORDS = ("vision", "visual", "image_encoder", "patch_embed")
 PROJECTOR_WORDS = ("projector", "connector", "merger")
 LORA_PREFERRED = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj", "qkv_proj", "c_attn")
@@ -119,7 +119,7 @@ def _split(params: VLMTrainingParams) -> tuple[list[Pair], list[Pair]]:
     return train, val
 
 
-class _Batcher:
+class PairBatcher:
     """Turns pairs into model inputs: a chat of (image, prompt) answered by the caption, loss on the caption only."""
 
     def __init__(self, processor: Any, model: Any, prompt: str, max_length: int) -> None:
@@ -130,10 +130,7 @@ class _Batcher:
         self.tokenizer.padding_side = "right"
 
     def _messages(self, caption: str | None) -> list[dict[str, Any]]:
-        user = {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": self.prompt}]}
-        if caption is None:
-            return [user]
-        return [user, {"role": "assistant", "content": [{"type": "text", "text": caption}]}]
+        return chat_messages(self.prompt, caption)
 
     def _caption(self, caption: str) -> str:
         ids = self.tokenizer(caption, add_special_tokens=False)["input_ids"][: self.max_length]
@@ -169,14 +166,7 @@ class _Batcher:
         return dict(inputs)
 
     def generate(self, model: Any, pair: Pair, max_new_tokens: int, device: Any) -> str:
-        import torch
-
-        text = self.processor.apply_chat_template(self._messages(None), add_generation_prompt=True)
-        inputs = self.processor(images=self._images([pair]), text=[text], return_tensors="pt").to(device)
-        with torch.no_grad():
-            out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
-        new = out[0][inputs["input_ids"].shape[1] :]
-        return str(self.tokenizer.decode(new, skip_special_tokens=True)).strip()
+        return caption_images(model, self.processor, self._images([pair]), self.prompt, max_new_tokens)[0]
 
 
 def _stream(pairs: list[Pair], batch_size: int, seed: int) -> Any:
@@ -276,7 +266,7 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
                 p.requires_grad = True
     model.to(device)
     counts = _counts(model)
-    batcher = _Batcher(processor, model.get_base_model(), params.prompt, params.max_length)
+    batcher = PairBatcher(processor, model.get_base_model(), params.prompt, params.max_length)
 
     per_step = params.batch_size * params.gradient_accumulation_steps
     planned = math.ceil(math.ceil(len(train_pairs) / per_step) * params.num_epochs)

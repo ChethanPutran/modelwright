@@ -203,7 +203,7 @@ Import an image dataset from the Hub with a caption column (**Data → Sources**
 2. Add a **Training** step: *Data type* **Image and caption**, *Model family* **Vision-language model**, and a pretrained model (a Hub id such as `HuggingFaceTB/SmolVLM-256M-Instruct`, or a folder). The vision encoder stays frozen; LoRA adapters train the language side and, by default, the projector. The loss counts only the caption. Stop and resume work as for language models.
 3. Pick the GPUs with `CUDA_VISIBLE_DEVICES` when you start the backend or the worker. On the CPU a small model trains, slowly.
 
-Serving a captioning model and scoring captions come next (D24 phase 4).
+Add an **Evaluation** step to score the model (BLEU-4, CIDEr, perplexity, exact match; the wrong captions are listed first). **Deployment** builds a model server with `/caption` (an image and an optional prompt), and the Try-it panel shows an image and prompt box for it. **Batch inference** captions a folder of images.
 
 ## Demo data
 

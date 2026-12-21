@@ -1,5 +1,6 @@
 // "Try it": send one request to the deployment's model server through the API (which holds the API key) and show
-// the response next to it. Images are sent base64-encoded in `images`; tables and text as JSON. Before the first
+// the response next to it. Images are sent base64-encoded (in `images`, or as the `image` of a captioning model, with an
+// optional prompt); tables and text as JSON. Before the first
 // request the response card shows the server's last one (`lastTry`). `children` go under the response (the snippet).
 import { useState } from 'react';
 import { Alert, Box, Button, MenuItem, TextField, Typography } from '@mui/material';
@@ -7,6 +8,7 @@ import { Panel } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { tryDeployment } from './api';
 import { codeSx } from './codeSx';
+import { buildTryBody, needsImage } from './tryBody';
 import Can from '../../components/ui/Can.jsx';
 
 const toBase64 = (file) => new Promise((resolve, reject) => {
@@ -24,9 +26,11 @@ export default function TryIt({ deploymentId, routes, inputKind, lastTry, childr
   const [route, setRoute] = useState(routes[0] || '');
   const [file, setFile] = useState(null);
   const [json, setJson] = useState('');
+  const [prompt, setPrompt] = useState('');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
-  const images = inputKind === 'image_folder';
+  const images = needsImage(inputKind);
+  const asksQuestion = inputKind === 'image_text';
   const response = result?.response || (result ? null : lastTry);
 
   const send = async () => {
@@ -36,8 +40,8 @@ export default function TryIt({ deploymentId, routes, inputKind, lastTry, childr
     }
     setBusy(true);
     try {
-      const body = images ? { images: [await toBase64(file)] } : JSON.parse(json || '{}');
       const path = route.split(' ').pop();
+      const body = buildTryBody({ inputKind, route: path, image: images ? await toBase64(file) : undefined, prompt, json });
       const reply = await tryDeployment(deploymentId, { route: path, body });
       setResult({ response: reply });
     } catch (err) {
@@ -73,6 +77,10 @@ export default function TryIt({ deploymentId, routes, inputKind, lastTry, childr
         ) : (
           <TextField multiline minRows={4} size="small" placeholder='{"rows": [...]}' value={json}
                      onChange={(e) => setJson(e.target.value)} slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: 12 } } }} />
+        )}
+        {asksQuestion && (
+          <TextField size="small" label="Prompt (optional)" value={prompt} onChange={(e) => setPrompt(e.target.value)}
+                     placeholder="empty = the question the model was trained with" />
         )}
         <Can action="deploy" what="send a test request to a deployment"><Button variant="contained" sx={{ height: 28, fontSize: 13 }} disabled={busy} onClick={send}>
           Send Request

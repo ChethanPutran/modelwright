@@ -39,7 +39,9 @@ TASKS.register(
 )
 TASKS.register(
     "image_captioning",
-    Task("image_captioning", "Image captioning", ("loss", "perplexity"), ("/caption",), ("image_text",)),
+    Task(
+        "image_captioning", "Image captioning", ("loss", "perplexity", "bleu4", "cider", "exact_match"), ("/caption",), ("image_text",)
+    ),
 )
 TASKS.register(
     "classification",

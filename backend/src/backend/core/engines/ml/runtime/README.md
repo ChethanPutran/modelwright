@@ -20,10 +20,11 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
 - `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
+- `vlm_runtime.py`: Load and run a fine-tuned vision-language model (``task: image_captioning`` in ``training_summary.json``).
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.data_files`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.data_files`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 

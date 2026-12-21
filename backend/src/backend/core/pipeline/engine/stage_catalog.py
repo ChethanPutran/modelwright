@@ -1079,7 +1079,7 @@ def _batch_inference() -> dict[str, Any]:
                 "Inputs",
                 "artifact",
                 accept=["clean_data", "raw_data"],
-                helperText="Table rows or an image folder for graph models, texts for language models; "
+                helperText="Table rows or an image folder for graph models, texts for language models, images (a folder, or an image-caption dataset) for vision-language models; "
                 + UPSTREAM_DATA[0].lower() + UPSTREAM_DATA[1:],
             ),
             num("max_rows", "Rows to process (0 = all)"),
@@ -1091,6 +1091,7 @@ def _batch_inference() -> dict[str, Any]:
             num("max_new_tokens", "New tokens (language models)"),
             num("temperature", "Temperature (0 = greedy)", step=0.1),
             _field("text_field", "Text field", "text", default="", helperText=C.model_fields["text_field"].description),
+            _field("prompt", "Prompt (vision-language models)", "text", default="", columns="one", helperText=C.model_fields["prompt"].description),
         ],
     }
 

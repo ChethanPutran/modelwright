@@ -22,7 +22,7 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 
 ### Used by other packages (its public interface)
 
-`data.DEFAULT_SPLIT`, `data.IMAGES_DIR`, `data.MANIFEST`, `data.PairError`, `data.image_file`, `data.read_rows`, `featurize.normalise_caption`, `featurize.split_of`, `featurize.store_image`, `trainer.VLMTrainingParams`, `trainer.train_vlm`
+`data.DEFAULT_SPLIT`, `data.IMAGES_DIR`, `data.MANIFEST`, `data.Pair`, `data.PairError`, `data.accepts`, `data.image_file`, `data.read_pairs`, `data.read_rows`, `featurize.normalise_caption`, `featurize.split_of`, `featurize.store_image`, `trainer.PairBatcher`, `trainer.VLMTrainingParams`, `trainer.train_vlm`
 
 ### Depends on
 
@@ -30,7 +30,7 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 
 ### Imported by
 
-`engines.ml.modalities`, `engines.ml.modalities.audio_text`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.video_text`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.audio_text`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.video_text`, `features.stages`
 
 ### Settings read
 
