@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from backend.core.features.data_pipelines.steps import image_steps, output, sources, split, table_clean, table_steps
+from backend.core.features.data_pipelines.steps import (
+    image_steps,
+    output,
+    sources,
+    split,
+    synthetic,
+    table_clean,
+    table_steps,
+)
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, catalog_entry
 
 STEPS: dict[str, StepDef] = {
-    step.id: step for module in (sources, image_steps, table_steps, table_clean, split, output) for step in module.STEPS
+    step.id: step for module in (sources, image_steps, table_steps, table_clean, synthetic, split, output) for step in module.STEPS
 }
 
 

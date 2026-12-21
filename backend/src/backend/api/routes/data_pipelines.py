@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
 from backend.api.schemas.common import JobAccepted
@@ -147,12 +147,15 @@ async def update_data_pipeline(
 
 @router.delete("/{data_pipeline_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_data_pipeline(
-    data_pipeline_id: str, request: Request, service: DataPipelineService = Depends(get_data_pipeline_service)
+    data_pipeline_id: str,
+    request: Request,
+    service: DataPipelineService = Depends(get_data_pipeline_service),
+    force: bool = Query(False, description="delete although something uses it (the users are then left pointing at nothing)"),
 ) -> Response:
     """Delete the pipeline and its cached previews; datasets it built are kept. Refused with 409 while a saved
-    pipeline has a Data pipeline step on it."""
+    pipeline has a Data pipeline step on it, unless ``force`` is set."""
     users = await dependents.users_of_data_pipeline(current_project(request), data_pipeline_id)
-    if users:
+    if users and not force:
         raise HTTPException(status_code=409, detail=dependents.refusal("data pipeline", users))
     try:
         await service.delete(current_project(request), data_pipeline_id)
