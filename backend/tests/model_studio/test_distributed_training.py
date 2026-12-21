@@ -58,9 +58,12 @@ def test_ddp_trains_the_graph_and_only_rank_zero_reports(tmp_path: Path) -> None
 
 def test_ddp_stop_reaches_every_rank_and_resume_finishes(tmp_path: Path) -> None:
     started = time.time()
+    checkpoint = tmp_path / "out" / "checkpoint.pt"
 
     def control() -> str | None:
-        return "stopped" if time.time() - started > 4 else None
+        # Stop once the first epoch has written its checkpoint (not after a fixed time: spawning the ranks can be slow
+        # on a busy runner); the timeout only keeps a broken run from hanging the suite.
+        return "stopped" if checkpoint.exists() or time.time() - started > 180 else None
 
     params = _graph_params(tmp_path, "ddp", num_epochs=2000, max_steps=0)
     stopped = train_graph(params, RunHooks(control=control))
