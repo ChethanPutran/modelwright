@@ -11,6 +11,8 @@ import { createComment, deleteComment, listComments, updateComment } from './api
 import Can from '../../components/ui/Can.jsx';
 import MentionMenu from './MentionPicker';
 import { useMentionable, useMentionPicker } from './useMentions';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, EditOutlined } from '@mui/icons-material';
 
 function Composer({ placeholder, submitLabel, initial = '', members, onSubmit, onCancel }) {
   const [text, setText] = useState(initial);
@@ -81,8 +83,8 @@ function CommentRow({ comment, reply, members, onChanged, onNotice, onReply }) {
                 {comment.resolved ? 'Reopen' : 'Resolve'}
               </Button></Can>
             )}
-            {comment.can_edit && <Can action="write" what="edit comments"><Button size="small" onClick={() => setEditing(true)}>Edit</Button></Can>}
-            {comment.can_edit && <Can action="write" what="delete comments"><Button size="small" color="error" onClick={() => act(() => deleteComment(comment.id))}>Delete</Button></Can>}
+            {comment.can_edit && <Can action="write" what="edit comments"><ActionButton icon={EditOutlined} label="Edit" onClick={() => setEditing(true)}/></Can>}
+            {comment.can_edit && <Can action="write" what="delete comments"><ActionButton icon={DeleteOutline} label="Delete" color="error" onClick={() => act(() => deleteComment(comment.id))}/></Can>}
           </Box>
         )}
         {replying && (

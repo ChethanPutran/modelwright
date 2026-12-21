@@ -12,6 +12,8 @@ import { formatAgo } from '../../../../utils/format';
 import { runAction } from '../../../../utils/plannedAction';
 import { deleteDefinition, getDefinition, listDefinitions, saveDefinition } from './api';
 import Can from '../../../../components/ui/Can.jsx';
+import ActionButton from '../../../../components/ui/ActionButton.jsx';
+import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 
 export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onRenamed, onClose }) {
   const saved = useApiData(listDefinitions);
@@ -75,9 +77,9 @@ export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onR
                       <Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Open ${d.name}`}
                         disabled={d.id === currentId} onClick={() => onOpen(d.id)}>Open</Button>
                       <Button size="small" variant="outlined" sx={smallButtonSx} component={RouterLink} to={`/pipelines/${encodeURIComponent(d.id)}/overview`} aria-label={`Details of ${d.name}`}>Details</Button>
-                      <Can action="write" what="rename a pipeline"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${d.name}`} onClick={() => rename(d)}>Rename…</Button></Can>
-                      <Can action="write" what="delete a pipeline"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${d.name}`}
-                        onClick={() => remove(d)}>Delete…</Button></Can>
+                      <Can action="write" what="rename a pipeline"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${d.name}`} onClick={() => rename(d)}/></Can>
+                      <Can action="write" what="delete a pipeline"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${d.name}`}
+                        onClick={() => remove(d)}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

@@ -17,6 +17,8 @@ import { saveBlob } from '../../utils/download';
 import { formatDelta, formatMetric, keyLabel } from '../../utils/metricFormat';
 import { getReport, listReports, reportPdf } from './api';
 import SampleThumb from './SampleThumb';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { ShareOutlined } from '@mui/icons-material';
 
 const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : s.model_uri);
 const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -128,7 +130,7 @@ function Report({ reportId }) {
         ]}
       />
       <Button size="small" variant="outlined" onClick={exportPdf}>Export PDF</Button>
-      <Button size="small" variant="outlined" onClick={share}>Share…</Button>
+      <ActionButton icon={ShareOutlined} label="Share…" onClick={share}/>
     </ToolbarActions>
   );
   if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;

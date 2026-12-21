@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
+import { Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import Can from '../../components/ui/Can.jsx';
 import useApiData from '../../hooks/useApiData';
 import { apiService } from '../../services/api';
 import { formatAgo } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 
 export default function ModelGraphs() {
   const navigate = useNavigate();
@@ -84,8 +86,8 @@ export default function ModelGraphs() {
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatAgo(g.updated_at)}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
-                      <Can action="write" what="rename a model graph"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${g.name}`} onClick={stop(() => rename(g))}>Rename…</Button></Can>
-                      <Can action="write" what="delete a model graph"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))}>Delete…</Button></Can>
+                      <Can action="write" what="rename a model graph"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${g.name}`} onClick={stop(() => rename(g))}/></Can>
+                      <Can action="write" what="delete a model graph"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

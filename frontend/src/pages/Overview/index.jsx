@@ -18,6 +18,8 @@ import RunMetricChart from './RunMetricChart';
 import CommentsPanel from '../../components/collaboration/CommentsPanel';
 import NotePanel from '../../components/collaboration/NotePanel';
 import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { ShareOutlined } from '@mui/icons-material';
 
 const VIEWS = [{ id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'notes', label: 'Notes' }];
 const CARD = { headerSx: { pt: '14px', pb: '10px' }, bodySx: { pb: '14px' } };
@@ -122,7 +124,7 @@ export default function Overview() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, '& .MuiTypography-root': { lineHeight: 'normal' }, '& .MuiButton-root': { height: 28 }, '& .feed .MuiTypography-root': { lineHeight: 1.4 } }}>
       <PageHeading title={p?.name || 'Overview'} subtitle={subtitle}>
         <SegmentedControl variant="pill" ariaLabel="View" options={VIEWS} value={view} onChange={setView} />
-        <Button variant="outlined" onClick={() => navigate('/access')}>Share…</Button>
+        <ActionButton icon={ShareOutlined} label="Share…" onClick={() => navigate('/access')}/>
         <Button variant="contained" component={RouterLink} to="/dashboard?tab=builder" sx={{ px: '14px' }}>Run Pipeline</Button>
       </PageHeading>
       {(overview.error || project.error) && <Alert severity="error">{overview.error || project.error}</Alert>}

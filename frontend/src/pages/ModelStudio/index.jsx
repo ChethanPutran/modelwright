@@ -65,6 +65,8 @@ import { projectStorageKey } from '../../services/project.js';
 import { DesignIcon, InspectorPane, PageHeading, SegmentedControl } from '../../components/ui';
 import { formatBytes, formatCount } from '../../utils/format';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { ShareOutlined, FileDownloadOutlined } from '@mui/icons-material';
 
 // The unsaved draft belongs to the current project (switching projects reloads the app).
 const DOC_KEY = STORAGE_PREFIX + projectStorageKey('modelStudio.doc');
@@ -948,7 +950,7 @@ function Studio({ graphId }) {
         {collaborating && (
           <>
             <LiveStatus room={live.data} />
-            <Button variant="outlined" onClick={share}>Share…</Button>
+            <ActionButton icon={ShareOutlined} label="Share…" onClick={share}/>
             <Button variant="contained" onClick={train} disabled={saving || !isMain || !report?.valid} sx={{ px: '14px' }}>Train</Button>
           </>
         )}
@@ -964,7 +966,7 @@ function Studio({ graphId }) {
           <Button variant="outlined" onClick={runDryRun} disabled={dryRunState.running || !report?.valid}>Dry run</Button>
         )}
         {mode === 'graph' && !collaborating && errorCount === 0 && (
-          <Button variant="outlined" onClick={exportProject} disabled={saving || !report?.valid}>Export…</Button>
+          <ActionButton icon={FileDownloadOutlined} label="Export…" onClick={exportProject} disabled={saving || !report?.valid}/>
         )}
         {mode === 'graph' && !collaborating && (
           <Tooltip title={!isMain ? 'Switch to the model to train it' : report?.valid ? 'Save and add a training step for this graph in the pipeline builder' : `Fix the ${plural(errorCount, 'error')} first`}>

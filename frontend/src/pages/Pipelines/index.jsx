@@ -10,6 +10,8 @@ import useApiData from '../../hooks/useApiData';
 import { formatAgo } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { createDefinition, deleteDefinition, getDefinition, listDefinitions, saveDefinition } from '../Dashboard/components/builder/api';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 
 export default function Pipelines() {
   const navigate = useNavigate();
@@ -79,8 +81,8 @@ export default function Pipelines() {
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                       <Button size="small" variant="outlined" sx={smallButtonSx} component={RouterLink} to={`/pipelines/${encodeURIComponent(p.id)}/overview`}
                         aria-label={`Overview of ${p.name}`} onClick={(e) => e.stopPropagation()}>Overview</Button>
-                      <Can action="write" what="rename a pipeline"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}>Rename…</Button></Can>
-                      <Can action="write" what="delete a pipeline"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}>Delete…</Button></Can>
+                      <Can action="write" what="rename a pipeline"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}/></Can>
+                      <Can action="write" what="delete a pipeline"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

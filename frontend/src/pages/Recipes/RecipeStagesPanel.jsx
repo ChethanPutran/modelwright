@@ -7,6 +7,8 @@ import useApiData from '../../hooks/useApiData';
 import Can from '../../components/ui/Can.jsx';
 import { getStageForm, getStages } from './api';
 import RecipeForm from './RecipeForm';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline } from '@mui/icons-material';
 
 function StageForm({ stage, name, settings, onChange, onRemove, columns }) {
   const form = useApiData(() => getStageForm(stage, settings), `stage-form|${stage}|${JSON.stringify(settings)}`);
@@ -19,7 +21,7 @@ function StageForm({ stage, name, settings, onChange, onRemove, columns }) {
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>{name}</Typography>
-        <Can action="write" what="edit a recipe"><Button size="small" color="error" onClick={onRemove}>Remove</Button></Can>
+        <Can action="write" what="edit a recipe"><ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={onRemove}/></Can>
       </Box>
       {!sections && !form.error && <LinearProgress />}
       {form.error && !sections && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{form.error}</Typography>}
