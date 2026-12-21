@@ -119,6 +119,9 @@ class QueueEntry(Contract):
         "machine_id": "workstation",
         "reserved_memory_gb": 18.0,
         "queued_at": "2026-12-18T09:10:00Z",
+        "pool": "gpu",
+        "unit_id": "workstation/gpu0",
+        "waiting_reason": None,
     }
     job_id: str
     execution_id: str
@@ -131,6 +134,9 @@ class QueueEntry(Contract):
     machine_id: str | None = Field(None, description="None until placed")
     reserved_memory_gb: float
     queued_at: datetime
+    pool: str | None = Field(None, description="The compute pool the step goes to (D23 §8.2): gpu, cpu or deploy")
+    unit_id: str | None = Field(None, description="The compute unit it was placed on (D23), when placed")
+    waiting_reason: str | None = Field(None, description="Why it waits for a unit, while it does")
 
 
 class UtilizationPoint(Contract):
@@ -186,7 +192,7 @@ class ComputeCostReport(Contract):
 
 class MachineRegistration(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
-        "command": "REDIS_URL=redis://***@10.0.4.2:6379/0 MW_JOIN_TOKEN=mwj_9c… python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker",
+        "command": "REDIS_URL=redis://***@10.0.4.2:6379/0 MW_JOIN_TOKEN=mwj_9c… python -m backend.core.pipeline.engine.orchestration.runner node-agent",
         "install_command": "python3 -m venv mw-worker && . mw-worker/bin/activate && pip install 'backend[cu] @ https://files.example.com/backend-0.1.0-py3-none-any.whl'",
         "token_expires_at": "2026-12-18T12:42:00Z",
         "instructions": "Run this on the new machine from a checkout with the backend installed.",
@@ -469,3 +475,172 @@ class CloudMachineInfo(Contract):
     label: str
     status: str
     created_at: datetime
+
+
+# -- compute nodes and units (D23 §4, §12.1) ------------------------------------------------------------------------
+
+_UNIT_EXAMPLE: dict[str, Any] = {
+    "name": "gpu0",
+    "gpus": [0],
+    "gpu_memory_fraction": None,
+    "cpu_cores": 8,
+    "memory_gb": 32.0,
+    "pools": ["gpu"],
+    "runtime": None,
+    "rate": 1.2,
+    "desired": "running",
+}
+
+
+class ComputeUnitSpec(Contract):
+    """One unit of a node's plan, as the Workers editor sends it (its id is ``<node>/<name>``)."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = _UNIT_EXAMPLE
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
+    gpus: list[int] = Field(default_factory=list, description="GPU indices on the node; empty = a CPU unit")
+    gpu_memory_fraction: float | None = Field(None, gt=0, le=1, description="For a GPU shared with other units")
+    cpu_cores: float | None = Field(None, gt=0, description="Advisory with the process runtime")
+    memory_gb: float | None = Field(None, gt=0, description="Advisory with the process runtime; used for matching")
+    pools: list[str] = Field(default_factory=list, description="gpu, cpu, deploy; empty = gpu for a GPU unit, else cpu")
+    runtime: Literal["auto", "process", "docker", "kubernetes"] | None = Field(None, description="None = the node's")
+    rate: float | None = Field(None, ge=0, description="Price per hour")
+    desired: Literal["running", "stopped"] = "running"
+
+
+class ComputeUnitView(ComputeUnitSpec):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        **_UNIT_EXAMPLE,
+        "id": "lab-box-1/gpu0",
+        "state": "running",
+        "pid": 41233,
+        "restarts": 0,
+        "last_exit_code": None,
+        "message": "",
+        "active_steps": 1,
+    }
+    id: str
+    state: str = Field(description="running, draining, backoff, crash_loop, stopped, failed, or unknown (no agent)")
+    pid: int | None = None
+    restarts: int = 0
+    last_exit_code: int | None = None
+    message: str = ""
+    active_steps: int = Field(0, description="Steps its worker runs now (from its heartbeat)")
+
+
+class ComputeGpu(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"index": 0, "name": "NVIDIA A100 80GB", "memory_gb": 80.0}
+    index: int = Field(ge=0)
+    name: str = ""
+    memory_gb: float | None = None
+
+
+class ComputeNodeCreate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "lab-box-1",
+        "name": "Lab box 1",
+        "kind": "registered",
+        "runtime": "auto",
+        "allow_gpu_sharing": False,
+        "units": None,
+    }
+    id: str | None = Field(
+        None,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+        description="The machine id its workers report; for kind local, null = this machine's",
+    )
+    name: str = Field("", max_length=120)
+    kind: Literal["local", "registered", "ssh", "cloud", "kubernetes"] = "registered"
+    host: str | None = Field(None, max_length=255)
+    user: str | None = Field(None, max_length=64)
+    runtime: Literal["auto", "process", "docker", "kubernetes"] = "auto"
+    allow_gpu_sharing: bool = False
+    gpus: list[ComputeGpu] | None = Field(None, description="Known GPUs; None = read from the machine when it reports")
+    units: list[ComputeUnitSpec] | None = Field(None, description="The plan; None = the auto layout")
+
+
+class ComputeNodeUpdate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "Lab box 1", "allow_gpu_sharing": True}
+    name: str | None = Field(None, max_length=120)
+    runtime: Literal["auto", "process", "docker", "kubernetes"] | None = None
+    allow_gpu_sharing: bool | None = None
+
+
+class ReachabilityResult(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "redis", "ok": True, "detail": "Redis answers", "warning": False}
+    name: Literal["redis", "redis_exposure", "artifact_store", "shared_data"]
+    ok: bool
+    detail: str
+    warning: bool = Field(False, description="Steps may still run, but the setup is unsafe or fragile")
+
+
+class ComputeNodeView(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "lab-box-1",
+        "name": "Lab box 1",
+        "kind": "registered",
+        "host": None,
+        "user": None,
+        "runtime": "auto",
+        "runtime_resolved": "process",
+        "allow_gpu_sharing": False,
+        "status": "online",
+        "gpus": [ComputeGpu.EXAMPLE],
+        "plan_version": 3,
+        "applied_version": 3,
+        "agent_seen_at": "2026-12-21T10:00:00Z",
+        "checks": [ReachabilityResult.EXAMPLE],
+        "units": [ComputeUnitView.EXAMPLE],
+    }
+    id: str
+    name: str
+    kind: str
+    host: str | None = None
+    user: str | None = None
+    runtime: str
+    runtime_resolved: str | None = Field(None, description="What auto stands for on the node (its agent says)")
+    allow_gpu_sharing: bool
+    status: Literal["online", "agent_lost", "waiting_for_agent", "draining"] = Field(
+        description="online: its agent reports; agent_lost: it reported before and stopped; waiting_for_agent: never"
+    )
+    gpus: list[ComputeGpu]
+    plan_version: int
+    applied_version: int | None = Field(None, description="The plan version the agent runs; behind = applying")
+    agent_seen_at: datetime | None = None
+    checks: list[ReachabilityResult] = Field(
+        default_factory=list, description="What the node's agent reached when it started (D23 §6.5)"
+    )
+    units: list[ComputeUnitView]
+
+
+class DiscoveredNode(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "gpu-box-7",
+        "gpus": [ComputeGpu.EXAMPLE],
+        "last_seen": "2026-12-21T10:00:00Z",
+        "workers": 1,
+    }
+    id: str = Field(description="Its machine id, the node id it gets when added")
+    gpus: list[ComputeGpu]
+    last_seen: datetime
+    workers: int = Field(description="Workers its agent runs now (one with every GPU until it is added)")
+
+
+class ComputeUnitAction(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"action": "restart"}
+    action: Literal["restart", "stop_now", "drain", "start"] = Field(
+        description="restart: a fresh worker (clears a crash loop); stop_now: kill it, its step is queued again; "
+        "drain: finish the step, then stop (the plan keeps it stopped); start: run a stopped unit"
+    )
+
+
+class ComputeRuntime(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "docker",
+        "label": "Docker containers",
+        "available": False,
+        "reason": "the docker runtime is planned (D23 phase 4)",
+    }
+    id: Literal["auto", "process", "docker", "kubernetes"]
+    label: str
+    available: bool
+    reason: str = ""

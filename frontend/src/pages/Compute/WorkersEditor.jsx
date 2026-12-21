@@ -1,0 +1,134 @@
+// The Workers editor of a node (D23 §12.3): its compute units, each with its GPUs, share of a shared GPU, pools, limits
+// and rate. Problems are shown as the plan is edited (workersModel.planProblems, the backend's rules) and again from
+// the backend on save (PUT /compute/nodes/{id}/units). The node's agent applies a saved plan within seconds: new units
+// start, removed or changed ones finish their step first.
+import { useState } from 'react';
+import {
+  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
+  Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+} from '@mui/material';
+import { DeleteOutline } from '@mui/icons-material';
+import { compactTableSx } from '../../components/ui';
+import { errorText } from '../../utils/plannedAction';
+import { POOLS, autoLayout, editableUnit, nextName, planProblems, unitSpecs } from './workersModel';
+import { editNode, setUnits } from './api';
+
+const numberSx = { width: 72 };
+
+export default function WorkersEditor({ node, onClose, onSaved }) {
+  const [units, setUnitsState] = useState(() => node.units.map(editableUnit));
+  const [sharing, setSharing] = useState(Boolean(node.allow_gpu_sharing));
+  const [busy, setBusy] = useState(false);
+  const [serverProblems, setServerProblems] = useState(null);
+  const plan = { ...node, allow_gpu_sharing: sharing };
+  const problems = planProblems(plan, units);
+
+  const change = (i, patch) => setUnitsState((all) => all.map((u, j) => (j === i ? { ...u, ...patch } : u)));
+  const toggle = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
+  const save = async () => {
+    setBusy(true);
+    setServerProblems(null);
+    try {
+      if (sharing !== Boolean(node.allow_gpu_sharing) && sharing) await editNode(node.id, { allow_gpu_sharing: true });
+      await setUnits(node.id, unitSpecs(units));
+      if (sharing !== Boolean(node.allow_gpu_sharing) && !sharing) await editNode(node.id, { allow_gpu_sharing: false });
+      onSaved(`Saved the workers of ${node.name}; its agent applies them within seconds.`);
+    } catch (err) {
+      setServerProblems(err?.detail?.problems || [errorText(err)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="lg" fullWidth>
+      <DialogTitle>{`Workers of ${node.name}`}</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" sx={{ mb: 1 }}>
+          Each worker is one process with the GPUs ticked for it, so a crash or out-of-memory error in one does not stop the
+          others. Leave all GPUs unticked for a CPU worker. Pools say which steps it takes; none means GPU steps for a GPU
+          worker and CPU steps otherwise.
+        </Typography>
+        <FormControlLabel
+          control={<Checkbox size="small" checked={sharing} onChange={(e) => setSharing(e.target.checked)} />}
+          label="Allow workers to share a GPU (each with a share of its memory; weaker isolation)"
+        />
+        <Table size="small" aria-label="Workers" sx={{ ...compactTableSx, mt: 1 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Name</TableCell>
+              <TableCell>GPUs</TableCell>
+              {sharing && <TableCell>GPU share</TableCell>}
+              <TableCell>Pools</TableCell>
+              <TableCell>CPU cores</TableCell>
+              <TableCell>Memory GB</TableCell>
+              <TableCell>Rate / h</TableCell>
+              <TableCell>Running</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {units.map((u, i) => (
+              <TableRow key={i}>
+                <TableCell>
+                  <TextField size="small" value={u.name} onChange={(e) => change(i, { name: e.target.value })} inputProps={{ 'aria-label': 'Worker name' }} sx={{ width: 110 }} />
+                </TableCell>
+                <TableCell>
+                  {node.gpus.length ? node.gpus.map((g) => (
+                    <Tooltip key={g.index} title={`GPU ${g.index}${g.name ? ` · ${g.name}` : ''}`}>
+                      <Checkbox
+                        size="small" checked={u.gpus.includes(g.index)} onChange={() => change(i, { gpus: toggle(u.gpus, g.index) })}
+                        inputProps={{ 'aria-label': `${u.name} uses GPU ${g.index}` }}
+                      />
+                    </Tooltip>
+                  )) : <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>no GPUs reported</Typography>}
+                </TableCell>
+                {sharing && (
+                  <TableCell>
+                    <TextField size="small" type="number" value={u.gpu_memory_fraction ?? ''} placeholder="1" inputProps={{ min: 0.05, max: 1, step: 0.05, 'aria-label': 'GPU share' }}
+                      onChange={(e) => change(i, { gpu_memory_fraction: e.target.value })} sx={numberSx} />
+                  </TableCell>
+                )}
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  {POOLS.map((p) => (
+                    <FormControlLabel key={p} sx={{ mr: 0.5 }} label={<Box component="span" sx={{ fontSize: 12 }}>{p}</Box>}
+                      control={<Checkbox size="small" checked={u.pools.includes(p)} onChange={() => change(i, { pools: toggle(u.pools, p) })} />} />
+                  ))}
+                </TableCell>
+                {['cpu_cores', 'memory_gb', 'rate'].map((key) => (
+                  <TableCell key={key}>
+                    <TextField size="small" type="number" value={u[key] ?? ''} inputProps={{ min: 0, 'aria-label': key }}
+                      onChange={(e) => change(i, { [key]: e.target.value })} sx={numberSx} />
+                  </TableCell>
+                ))}
+                <TableCell>
+                  <Checkbox size="small" checked={u.desired === 'running'} inputProps={{ 'aria-label': `${u.name} running` }}
+                    onChange={(e) => change(i, { desired: e.target.checked ? 'running' : 'stopped' })} />
+                </TableCell>
+                <TableCell>
+                  <IconButton size="small" aria-label={`Remove ${u.name}`} onClick={() => setUnitsState((all) => all.filter((_, j) => j !== i))}>
+                    <DeleteOutline fontSize="small" />
+                  </IconButton>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+          <Button size="small" onClick={() => setUnitsState((all) => [...all, editableUnit({ name: nextName(all), pools: [] })])}>Add worker</Button>
+          <Button size="small" onClick={() => setUnitsState(autoLayout(node.gpus))}>Auto layout (one per GPU)</Button>
+        </Box>
+        {(serverProblems || problems).length > 0 && (
+          <Alert severity={serverProblems ? 'error' : 'warning'} sx={{ mt: 1.5 }}>
+            {(serverProblems || problems).map((p) => <div key={p}>{p}</div>)}
+          </Alert>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" disabled={busy || problems.length > 0} onClick={save}>Save workers</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

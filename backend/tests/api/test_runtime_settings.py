@@ -213,3 +213,22 @@ def test_backup_restore_and_reset_carry_the_runtime_overrides(isolated_settings:
         assert settings.MAX_UPLOAD_MB == 5000
 
     asyncio.run(scenario())
+
+
+def test_the_execution_backend_is_saved_now_and_applied_at_the_next_start(
+    client: TestClient, isolated_settings: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
+    response = client.patch(URL, json={"ORCHESTRATION_BACKEND": "shared_memory", "COMPUTE_IDLE_GPU_TAKES_CPU": False})
+    assert response.status_code == 200, response.text
+    fields = _fields(response.json())
+    backend = fields["ORCHESTRATION_BACKEND"]
+    assert backend["editable"] and backend["requires_restart"]
+    assert backend["value"] == "local" and backend["pending"] == "shared_memory"  # the running process keeps local
+    assert settings.ORCHESTRATION_BACKEND == "local"
+    assert settings.COMPUTE_IDLE_GPU_TAKES_CPU is False and fields["COMPUTE_IDLE_GPU_TAKES_CPU"]["pending"] is None
+
+    runtime_settings.apply_saved(settings)  # what the next start does
+    assert settings.ORCHESTRATION_BACKEND == "shared_memory"
+    assert _fields(client.get("/api/v1/settings/catalog").json())["ORCHESTRATION_BACKEND"]["pending"] is None
+    assert client.patch(URL, json={"ORCHESTRATION_BACKEND": "kubernetes"}).status_code == 422

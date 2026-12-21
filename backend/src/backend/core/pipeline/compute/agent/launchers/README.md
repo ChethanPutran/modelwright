@@ -19,7 +19,7 @@ How a node starts its units (D23 §7): one launcher per runtime. Only ``process`
 
 ### Used by other packages (its public interface)
 
-`ProcessLauncher`, `base.Handle`, `base.Launcher`, `base.LauncherUnavailableError`
+`PLANNED_RUNTIMES`, `ProcessLauncher`, `base.Handle`, `base.Launcher`, `base.LauncherUnavailableError`, `resolve_runtime`
 
 ### Depends on
 
@@ -27,7 +27,7 @@ How a node starts its units (D23 §7): one launcher per runtime. Only ``process`
 
 ### Imported by
 
-`pipeline.compute.agent`
+`pipeline.compute`, `pipeline.compute.agent`
 
 ### Settings read
 

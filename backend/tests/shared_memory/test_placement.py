@@ -1,0 +1,303 @@
+"""Placing steps on compute units (D23 phase 2a, 2b): requirements, matching, waiting, refusal, unit streams."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+import redis
+
+from backend.core.pipeline.compute.nodes import ComputeUnit, Node
+from backend.core.pipeline.engine import placement
+from backend.core.pipeline.engine.orchestration import pipeline_bridge
+from backend.core.pipeline.engine.orchestration.models import OrchestrationTask, TaskState, WorkerHeartbeat
+from backend.core.pipeline.engine.orchestration.pipeline_bridge import RemoteNodeError, SharedMemoryNodeDispatcher
+from backend.core.pipeline.engine.orchestration.shared_memory import SharedMemoryStore, unit_stream
+from backend.core.pipeline.engine.placement import (
+    PlacementError,
+    Placer,
+    StepRequirements,
+    UnitView,
+    compute_settings,
+    step_requirements,
+    units_from_heartbeats,
+    units_from_plans,
+)
+
+
+def _unit(unit_id: str, pools: list[str], gpus: int = 0, **extra: Any) -> UnitView:
+    return UnitView(unit_id=unit_id, node_id=unit_id.split("/")[0], pools=pools, gpus=gpus, **extra)
+
+
+GPU0, GPU1, CPU0 = _unit("box/gpu0", ["gpu"], 1), _unit("box/gpu1", ["gpu"], 1), _unit("box/cpu0", ["cpu"])
+
+
+def test_requirements_come_from_the_job_type_and_the_steps_settings() -> None:
+    assert step_requirements("model_training") == StepRequirements(pool="gpu")
+    assert step_requirements("data_processing").pool == "cpu"
+    assert step_requirements("model_deployment").pool == "deploy"
+    named = step_requirements("model_training", {"compute_pool": "cpu", "compute_node": "box"})
+    assert named.pool == "cpu" and named.pool_named and named.require_node == "box"
+    assert step_requirements("data_processing", {"compute_gpus": "2"}).pool == "gpu"
+    assert step_requirements("custom", None, {"gpu": 1, "memory_gb": 8}).gpus == 1  # the Ray alias
+    with pytest.raises(ValueError, match="compute_pool"):
+        step_requirements("custom", {"compute_pool": "tpu"})
+    with pytest.raises(ValueError, match="whole number"):
+        step_requirements("custom", {"compute_gpus": "two"})
+    assert compute_settings({"compute_pool": "auto", "compute_gpus": None, "compute_node": " box ", "x": 1}) == {
+        "compute_node": "box"
+    }
+
+
+def test_a_gpu_step_never_goes_to_a_cpu_unit_and_waits_while_gpu_units_are_busy() -> None:
+    placer = Placer(idle_gpu_takes_cpu=True)
+    gpu_step = step_requirements("model_training")
+
+    first = placer.choose(gpu_step, [GPU0, GPU1, CPU0])
+    assert first.unit_id == "box/gpu0"
+    placer.claim("box/gpu0", "t1")
+    assert placer.choose(gpu_step, [GPU0, GPU1, CPU0]).unit_id == "box/gpu1"
+    placer.claim("box/gpu1", "t2")
+
+    waiting = placer.choose(gpu_step, [GPU0, GPU1, CPU0])
+    assert waiting.wait and "2 matching busy" in waiting.reason
+    placer.release("box/gpu0", "t1")
+    assert placer.choose(gpu_step, [GPU0, GPU1, CPU0]).unit_id == "box/gpu0"
+
+
+def test_an_idle_gpu_unit_takes_cpu_work_only_with_the_switch_on_and_no_gpu_step_waiting() -> None:
+    cpu_step = step_requirements("data_processing")
+    busy_cpu = _unit("box/cpu0", ["cpu"], busy=True)
+
+    assert Placer(idle_gpu_takes_cpu=True).choose(cpu_step, [GPU0, CPU0]).unit_id == "box/cpu0"  # its own pool first
+    assert Placer(idle_gpu_takes_cpu=True).choose(cpu_step, [GPU0, busy_cpu]).unit_id == "box/gpu0"
+    assert Placer(idle_gpu_takes_cpu=False).choose(cpu_step, [GPU0, busy_cpu]).wait
+
+    placer = Placer(idle_gpu_takes_cpu=True)
+    placer.waiting["gpu"] += 1
+    assert placer.choose(cpu_step, [GPU0, busy_cpu]).wait
+
+
+def test_impossible_steps_are_refused_with_the_reason() -> None:
+    placer = Placer()
+    with pytest.raises(PlacementError, match="the largest gpu unit has 1 GPU"):
+        placer.choose(step_requirements("model_training", {"compute_gpus": 4}), [GPU0, CPU0])
+    with pytest.raises(PlacementError, match="node lab-9 has no units"):
+        placer.choose(step_requirements("data_processing", {"compute_node": "lab-9"}), [CPU0])
+    with pytest.raises(PlacementError, match="no unit takes pool deploy"):
+        placer.choose(step_requirements("model_deployment", {"compute_pool": "deploy"}), [GPU0, CPU0])
+    # Workers without an agent may still take it from the shared stream.
+    assert placer.choose(step_requirements("model_training", {"compute_gpus": 4}), [GPU0], legacy_workers=1).shared
+
+
+def test_pools_no_unit_has_fall_back_and_no_units_at_all_means_the_shared_stream() -> None:
+    placer = Placer()
+    assert placer.choose(step_requirements("model_deployment"), [GPU0, CPU0]).unit_id == "box/cpu0"
+    assert placer.choose(step_requirements("model_training"), [CPU0]).unit_id == "box/cpu0"  # a CPU-only cluster
+    assert placer.choose(step_requirements("model_training"), []).shared
+
+
+def test_units_in_plans_that_are_not_running_make_a_step_wait_not_fail() -> None:
+    planned = units_from_plans([(Node(id="far"), [ComputeUnit.make("far", "gpu0", gpus=[0], pools=["gpu"])])])
+    decision = Placer().choose(step_requirements("model_training"), [CPU0], planned)
+    assert decision.wait and "not running" in decision.reason
+
+
+def test_best_fit_prefers_the_node_asked_for_and_the_fewest_spare_gpus() -> None:
+    big = _unit("box/big", ["gpu"], 4)
+    other = _unit("lab/gpu0", ["gpu"], 1)
+    placer = Placer()
+    assert placer.choose(step_requirements("model_training"), [big, GPU0]).unit_id == "box/gpu0"
+    assert placer.choose(StepRequirements(pool="gpu", prefer_node="lab"), [GPU0, other]).unit_id == "lab/gpu0"
+    assert placer.choose(StepRequirements(pool="gpu", gpus=2), [big, GPU0]).unit_id == "box/big"
+    small = _unit("box/small", ["gpu"], 1, memory_gb=8.0)
+    with pytest.raises(PlacementError, match="memory"):
+        placer.choose(StepRequirements(pool="gpu", memory_gb=32), [small])
+
+
+def _beat(worker_id: str, unit_id: str | None, pools: list[str], gpus: list[int] | None, age: float = 0) -> Any:
+    meta: dict[str, Any] = {"pools": pools, "hardware": {"gpus": [{}, {}]}}
+    if unit_id:
+        meta.update(unit_id=unit_id, pinned_gpus=gpus)
+    return WorkerHeartbeat(
+        worker_id=worker_id, machine_id="box", last_seen=datetime.now(UTC) - timedelta(seconds=age), metadata=meta
+    )
+
+
+def test_units_are_read_from_worker_heartbeats() -> None:
+    live, legacy = units_from_heartbeats(
+        [
+            _beat("box/gpu0", "box/gpu0", ["gpu"], [0]),
+            _beat("box/cpu0", "box/cpu0", ["cpu"], []),
+            _beat("box-1a2b3c", None, [], None),
+            _beat("old-abc", None, [], None, age=3600),
+            _beat("box/gone", "box/gone", ["gpu"], [1], age=3600),
+        ]
+    )
+    assert legacy == 1
+    assert [(u.unit_id, u.gpus, u.online) for u in live] == [
+        ("box/gpu0", 1, True),
+        ("box/cpu0", 0, True),
+        ("box/gone", 1, False),
+    ]
+
+
+# -- the dispatcher, against a fake store ------------------------------------------------------------------------
+
+
+class FakeStore:
+    """Heartbeats the test sets; enqueued tasks finish at once (or never, for a unit the test kills)."""
+
+    task_stream_name = SharedMemoryStore.task_stream_name
+
+    def __init__(self, heartbeats: list[WorkerHeartbeat]) -> None:
+        self.heartbeats = heartbeats
+        self.enqueued: list[tuple[str, OrchestrationTask]] = []
+        self.tasks: dict[UUID, OrchestrationTask] = {}
+        self.hang_on: set[str] = set()
+
+    async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
+        return self.heartbeats
+
+    async def enqueue_task(self, task: OrchestrationTask, stream: str | None = None) -> str:
+        target = stream or self.task_stream_name
+        self.enqueued.append((target, task))
+        if target not in self.hang_on:
+            task.mark_succeeded({"result": {"ok": target}, "job": None})
+        self.tasks[task.task_id] = task
+        return "1-0"
+
+    async def load_task(self, task_id: UUID) -> OrchestrationTask | None:
+        return self.tasks.get(task_id)
+
+    async def update_task(self, task: OrchestrationTask) -> None:
+        self.tasks[task.task_id] = task
+
+
+def _dispatcher(store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> SharedMemoryNodeDispatcher:
+    dispatcher = SharedMemoryNodeDispatcher(poll_interval_seconds=0.01, run_coordinator=False, forward_progress=False)
+    dispatcher.store = store  # type: ignore[assignment]
+
+    async def no_plans() -> list[Any]:
+        return []
+
+    monkeypatch.setattr(dispatcher, "_stored_plans", no_plans)
+    monkeypatch.setattr(pipeline_bridge, "PLACEMENT_RETRY_SECONDS", 0.01)
+    monkeypatch.setattr(placement, "_placer", Placer(idle_gpu_takes_cpu=False))
+    return dispatcher
+
+
+def _job(compute: dict[str, Any] | None = None) -> Any:
+    return SimpleNamespace(job_id=uuid4(), execution_id=None, metadata={"compute": compute or {}})
+
+
+def test_steps_go_to_the_stream_of_the_unit_chosen_and_legacy_workers_keep_the_shared_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = FakeStore([_beat("box/gpu0", "box/gpu0", ["gpu"], [0]), _beat("box/cpu0", "box/cpu0", ["cpu"], [])])
+    dispatcher = _dispatcher(store, monkeypatch)
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: {"job_id": str(job.job_id)})
+
+    training, cleaning = _job(), _job()
+    assert asyncio.run(dispatcher.dispatch("model_training", training)) == {"ok": unit_stream("box/gpu0")}
+    assert asyncio.run(dispatcher.dispatch("data_processing", cleaning)) == {"ok": unit_stream("box/cpu0")}
+    assert training.metadata["placed_unit"] == "box/gpu0" and placement.get_placer().claims == {}
+
+    store.heartbeats = [_beat("box-1a2b3c", None, [], None)]
+    asyncio.run(dispatcher.dispatch("model_training", _job()))
+    assert store.enqueued[-1][0] == SharedMemoryStore.task_stream_name
+
+    store.heartbeats = [_beat("box/cpu0", "box/cpu0", ["cpu"], [])]
+    with pytest.raises(RemoteNodeError, match="No compute unit can run this step"):
+        asyncio.run(dispatcher.dispatch("model_training", _job({"compute_gpus": 1})))
+    with pytest.raises(RemoteNodeError, match="invalid compute settings"):
+        asyncio.run(dispatcher.dispatch("model_training", _job({"compute_pool": "tpu"})))
+
+
+def test_a_waiting_step_shows_why_and_a_step_on_a_lost_unit_is_placed_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    gpu0 = _beat("box/gpu0", "box/gpu0", ["gpu"], [0])
+    store = FakeStore([gpu0])
+    dispatcher = _dispatcher(store, monkeypatch)
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: {"job_id": str(job.job_id)})
+    store.hang_on = {unit_stream("box/gpu0")}
+    job = _job()
+
+    async def scenario() -> Any:
+        placement.get_placer().claim("box/gpu0", "someone-else")  # busy: the step waits
+        running = asyncio.create_task(dispatcher.dispatch("model_training", job))
+        await asyncio.sleep(0.05)
+        assert "busy" in job.metadata["placement_wait"]["reason"] and placement.get_placer().waiting["gpu"] == 1
+        placement.get_placer().release("box/gpu0", "someone-else")
+        await asyncio.sleep(0.05)
+        assert store.enqueued[-1][0] == unit_stream("box/gpu0") and "placement_wait" not in job.metadata
+        # The unit stops reporting while it runs the step; another unit has come up: the step moves there.
+        gpu0.last_seen = datetime.now(UTC) - timedelta(hours=1)
+        store.heartbeats.append(_beat("lab/gpu0", "lab/gpu0", ["gpu"], [0]))
+        return await asyncio.wait_for(running, 5)
+
+    assert asyncio.run(scenario()) == {"ok": unit_stream("lab/gpu0")}
+    first = store.enqueued[0][1]
+    assert store.tasks[first.task_id].state == TaskState.CANCELLED
+    assert placement.get_placer().waiting["gpu"] == 0 and placement.get_placer().claims == {}
+
+
+# -- unit streams on a real Redis --------------------------------------------------------------------------------
+
+REDIS_URL = os.environ.get("REDIS_TEST_URL", "redis://localhost:6379/15")
+
+
+@pytest.fixture
+def redis_db() -> Iterator[str]:
+    client = redis.Redis.from_url(REDIS_URL, socket_connect_timeout=1)
+    try:
+        client.ping()
+    except redis.RedisError:
+        pytest.skip(f"Redis not reachable at {REDIS_URL}")
+    for key in client.scan_iter(match="shared-memory:*"):
+        client.delete(key)
+    yield REDIS_URL
+    for key in client.scan_iter(match="shared-memory:*"):
+        client.delete(key)
+    client.close()
+
+
+def test_a_units_worker_takes_only_the_steps_sent_to_its_unit(redis_db: str) -> None:
+    from backend.core.pipeline.engine.orchestration.worker import SharedMemoryWorker
+
+    async def scenario() -> list[str]:
+        seen: list[str] = []
+        workers = []
+        for unit in ("box/gpu0", "box/cpu0"):
+            worker = SharedMemoryWorker(
+                store=SharedMemoryStore(redis_db), worker_id=unit, unit_id=unit, heartbeat_interval_seconds=1
+            )
+
+            def handler(task: OrchestrationTask, name: str = unit) -> dict[str, Any]:
+                seen.append(f"{name}:{task.payload['n']}")
+                return {"ok": True}
+
+            worker.register_handler("echo", handler)
+            workers.append((worker, asyncio.create_task(worker.start())))
+        sender = SharedMemoryStore(redis_db)
+        # Sent before any worker read its stream: the unit's consumer group starts at the stream's beginning.
+        tasks = [OrchestrationTask(name="echo", payload={"n": n}, max_retries=0) for n in range(3)]
+        await sender.enqueue_task(tasks[0], stream=unit_stream("box/cpu0"))
+        await sender.enqueue_task(tasks[1], stream=unit_stream("box/gpu0"))
+        await sender.enqueue_task(tasks[2], stream=unit_stream("box/cpu0"))
+        for _ in range(100):
+            if len(seen) == 3:
+                break
+            await asyncio.sleep(0.05)
+        for worker, running in workers:
+            await worker.stop()
+            await asyncio.wait_for(running, 10)
+        await sender.close()
+        return sorted(seen)
+
+    assert asyncio.run(scenario()) == ["box/cpu0:0", "box/cpu0:2", "box/gpu0:1"]

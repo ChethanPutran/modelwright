@@ -19,6 +19,7 @@ import {
 } from './api';
 import CloudMachines from './CloudMachines';
 import MachinesTable from './MachinesTable';
+import NodesPanel from './NodesPanel';
 import QueueTable from './QueueTable';
 import RegistrationsTable from './RegistrationsTable';
 import Can from '../../components/ui/Can.jsx';
@@ -121,6 +122,8 @@ export default function Compute() {
       <Panel variant="card" title="Machines" sx={{ pb: '6px' }}>
         <MachinesTable machines={machines} onRename={rename} onRemove={remove} />
       </Panel>
+
+      <NodesPanel onMessage={setMessage} onRegister={register} />
 
       <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.3fr) minmax(0, 1fr)' } }}>
         <Panel

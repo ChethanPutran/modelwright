@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 SSH_TIMEOUT_SECONDS = 30.0
 WORKER_LOG = "~/modelwright-worker.log"
+# Drains the workers the machine's node agent started (D23 §6.3): run after the agent is stopped.
+STOP_UNITS_COMMAND = "python -m backend.core.pipeline.engine.orchestration.runner node-agent --stop-units"
 
 
 class SshClient(Protocol):
@@ -78,7 +80,7 @@ class SshGpuTarget(CloudComputeTarget):
     def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
         user, key = self._login(spec)
         hostname = self._run(spec.host, user, key, "hostname")
-        # The worker's machine id is its hostname; the command runs detached and prints the process id.
+        # The command starts the node agent (its machine id is the hostname); it runs detached and prints its pid.
         start = f"nohup sh -c {shlex.quote(join_command)} > {WORKER_LOG} 2>&1 & echo $!"
         process_id = self._run(spec.host, user, key, start)
         logger.info("Started a worker on %s (machine %s, pid %s)", spec.host, hostname, process_id)
@@ -97,4 +99,5 @@ class SshGpuTarget(CloudComputeTarget):
         if not machine.process_id.isdigit():
             raise CloudComputeError(f"Machine {machine.id} has no worker process id to stop")
         user, key = self._login(ProvisionSpec(host=machine.host))
-        self._run(machine.host, user, key, f"kill {machine.process_id}")
+        # Stop the agent first (it would start drained workers again), then let each worker finish its step and exit.
+        self._run(machine.host, user, key, f"kill {machine.process_id}; {STOP_UNITS_COMMAND}")

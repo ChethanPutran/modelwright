@@ -28,10 +28,12 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `hardware.py`: What this machine has and how busy it is: CPU and memory from psutil, GPUs from NVML or torch.cuda (``gpus``).
 - `join.py`: Joining the shared worker queue with a one-time registration token (ISS-0083, ISS-0186, d21 "Compute").
 - `metering.py`: Where a step ran and what it used (ISS-0185, ISS-0091): the metering wrapper around every stage handler.
+- `node_admin.py`: What the Compute API does with nodes and their plans (D23 §12.1): views that join each stored plan with what its agent and workers report, plan changes through the ``PlanPublisher``, unit actions, the runtimes, and starting the agent of this machine (§6.1).
 - `node_store.py`: Compute nodes and their worker plans (D23 §4, §5.2; tables ``compute_nodes`` and ``compute_units``, migration 0033).
 - `nodes.py`: Compute nodes and their units (D23 §4): the machines that run workers and the worker plan of each.
 - `plan.py`: Delivering a node's worker plan to its agent (D23 §5.2), through Redis like the run controls.
 - `ray_backend.py`: Running pipeline steps on a Ray cluster (``ORCHESTRATION_BACKEND=ray``, d21 "Compute").
+- `reachability.py`: Reachability check (D23 §6.5, A7): can a node reach what a step needs before any step runs there?
 - `registration.py`: 'Register Machine…' (d21 "Compute"): a one-time join token and the command a new machine runs with it.
 - `registration_store.py`: Machine registration tokens (D22 §3.6, table ``machine_registrations``, migrations 0018 and 0019).
 - `samples.py`: Utilisation history of the machines (d21 "Compute" chart): one sample per online machine every ``SAMPLE_EVERY_SECONDS``, kept ``RETENTION_DAYS``, in the run-history database (table ``machine_samples``, migration 0012). The sampler is a background task of the API process (started in ``main.py``'s lifespan).
@@ -41,11 +43,11 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Used by other packages (its public interface)
 
-`agent.agent.run_agent`, `cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `nodes.parse_gpus`, `nodes.parse_pools`, `ray_backend.RayNodeDispatcher`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
+`agent.agent.detect_gpus`, `agent.agent.run_agent`, `agent.agent.stop_units`, `cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `hardware.machine_id`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `node_admin`, `node_store.NodeNotFoundError`, `node_store.get_node_store`, `nodes.ComputeUnit`, `nodes.GpuInfo`, `nodes.Node`, `nodes.PlanError`, `nodes.parse_gpus`, `nodes.parse_pools`, `plan.PlanPublisher`, `ray_backend.RayNodeDispatcher`, `reachability.check_artifact_store`, `reachability.check_redis`, `reachability.check_shared_data`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
 
 ### Depends on
 
-`common`, `pipeline.engine`, `pipeline.engine.handlers`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.config`, `platform.database`, `platform.settings_catalog`, `tenancy.secrets`
+`common`, `pipeline.engine`, `pipeline.engine.handlers`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.config`, `platform.database`, `platform.settings_catalog`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 
@@ -59,6 +61,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
+- `backend/tests/api/test_compute_nodes_api.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/execution/test_cloud_compute.py`
@@ -67,5 +70,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/shared_memory/test_compute_nodes.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
+- `backend/tests/shared_memory/test_placement.py`
+- `backend/tests/shared_memory/test_reachability.py`
 
 <!-- module-facts:end -->

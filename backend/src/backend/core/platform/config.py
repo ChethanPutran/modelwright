@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # What a machine installs to run a worker instead of checking out the repository: a pip requirement for the
     # backend package, e.g. "backend[cu] @ https://host/backend-0.1.0-py3-none-any.whl" (built with `uv build --wheel`).
     COMPUTE_WORKER_PACKAGE: str = ""
+    # An idle GPU compute unit may take CPU steps while no GPU step waits (D23 §8.2; core/pipeline/engine/placement.py).
+    COMPUTE_IDLE_GPU_TAKES_CPU: bool = True
 
     # ---------------------------------------------------------
     # Database

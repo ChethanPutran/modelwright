@@ -28,6 +28,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+from pathlib import Path
 from typing import cast
 
 from backend.core.pipeline.compute.agent.launchers.base import Handle, Launcher, LauncherUnavailableError
@@ -40,6 +41,7 @@ from backend.core.pipeline.compute.plan import (
     PlanFormatError,
     UnitReport,
 )
+from backend.core.pipeline.compute.reachability import ReachabilityCheck, node_checks
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,7 @@ class _Unit:
     last_exit_code: int | None = None
     message: str = ""
     replacement: ComputeUnit | None = None  # started once the draining worker has exited
+    restarting: bool = False  # killed on request: its exit is not a crash
 
     def report(self) -> UnitReport:
         return UnitReport(
@@ -133,12 +136,13 @@ class NodeAgent:
         self.clock = clock
         self.python = python
         self.base_env = dict(os.environ if base_env is None else base_env)
-        self.read_gpus = read_gpus or _detect_gpus
+        self.read_gpus = read_gpus or detect_gpus
         self.layout = layout
         self.units: dict[str, _Unit] = {}
         self.applied_version: int | None = None
         self.plan: NodePlan | None = None  # the last plan read
         self.gpus: list[GpuInfo] = []
+        self.checks: list[ReachabilityCheck] = []  # set by run_agent at start (D23 §6.5)
         self._gpus_read_at: float | None = None
 
     # -- reconcile -------------------------------------------------------------------------------------------------
@@ -184,6 +188,11 @@ class NodeAgent:
             self.launcher.forget(entry.handle)
             entry.handle = None
             entry.last_exit_code = code
+            if entry.restarting:
+                entry.restarting = False
+                entry.state = UnitState.STOPPED  # started again below
+                entry.message = ""
+                continue
             if entry.state == UnitState.DRAINING:
                 if entry.replacement is not None:
                     entry.unit, entry.replacement = entry.replacement, None
@@ -261,12 +270,44 @@ class NodeAgent:
         entry.message = ""
 
     def stop_now(self, unit_id: str) -> bool:
-        """Kill a unit's worker at once ("stop now", §5.3): its step is queued again by lease recovery."""
+        """Kill a unit's worker at once ("stop now", §5.3): its step is queued again by lease recovery. A unit the
+        plan still wants is started again (as after a crash); stop it in the plan first to keep it stopped."""
         entry = self.units.get(unit_id)
         if entry is None or entry.handle is None:
             return False
         self.launcher.stop(entry.handle, graceful=False)
         return True
+
+    def restart(self, unit_id: str) -> bool:
+        """Start the unit's worker afresh ("Restart"): kill the running one, or clear a crash loop or a failure, and
+        start it at the next reconcile. Its crash history is cleared."""
+        entry = self.units.get(unit_id)
+        if entry is None:
+            return False
+        entry.crashes.clear()
+        entry.next_start_at = 0.0
+        if entry.handle is not None:
+            entry.restarting = True
+            self.launcher.stop(entry.handle, graceful=False)
+        elif entry.state in {UnitState.CRASH_LOOP, UnitState.FAILED, UnitState.BACKOFF}:
+            entry.state = UnitState.STOPPED
+            entry.message = ""
+        return True
+
+    def apply_actions(self, actions: dict[str, str]) -> None:
+        """Unit actions the API asked for (``plan.UNIT_ACTIONS``), by unit id."""
+        for unit_id, action in actions.items():
+            done = (
+                self.restart(unit_id)
+                if action == "restart"
+                else self.stop_now(unit_id)
+                if action == "stop_now"
+                else None
+            )
+            if done is None:
+                logger.warning("Ignoring unknown action %r for unit %s", action, unit_id)
+            elif not done:
+                logger.info("Action %s for unit %s: the unit does not run here", action, unit_id)
 
     # -- loop ------------------------------------------------------------------------------------------------------
 
@@ -277,6 +318,7 @@ class NodeAgent:
             runtime=self.launcher.id,
             gpus=[gpu.model_dump() for gpu in self.gpus],
             units=[entry.report() for entry in self.units.values()],
+            checks=self.checks,
         )
 
     def refresh_gpus(self) -> None:
@@ -299,6 +341,7 @@ class NodeAgent:
         except PlanFormatError as exc:
             logger.error("%s; keeping the last plan", exc)
             plan = self.plan
+        self.apply_actions(await self.channel.take_actions(self.node_id))
         if plan is None and self.plan is not None:
             # The plan was withdrawn (the node was removed): drain every unit instead of falling back.
             plan = NodePlan(version=self.plan.version, node=self.plan.node, units=[])
@@ -323,13 +366,25 @@ class NodeAgent:
                 continue
 
 
-def _detect_gpus() -> list[GpuInfo]:
+def detect_gpus() -> list[GpuInfo]:
     from backend.core.pipeline.execution.gpus import gpu_devices
 
     return [
         GpuInfo(index=gpu.index, name=gpu.name, memory_gb=gpu.memory_total_gb)
         for gpu in gpu_devices(torch_fallback=False)
     ]
+
+
+def stop_units(node_id: str | None = None, launcher: Launcher | None = None) -> int:
+    """Drain every worker an agent of ``node_id`` started that still runs (``runner node-agent --stop-units``):
+    the way to stop a node's units once its agent is stopped. Returns how many were asked to stop."""
+    from backend.core.pipeline.compute.agent.launchers import ProcessLauncher
+
+    launcher = launcher or ProcessLauncher()
+    found = launcher.adopt_all(node_id or socket.gethostname())
+    for handle, _unit in found:
+        launcher.stop(handle, graceful=True)
+    return len(found)
 
 
 async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
@@ -340,10 +395,14 @@ async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
 
     from backend.core.pipeline.compute.agent.launchers import ProcessLauncher
     from backend.core.platform.config import settings
+    from backend.core.platform.storage.artifact_store import get_artifact_store
 
     redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     channel = PlanChannel(cast("AsyncKeyValue", redis))
     agent = NodeAgent(node_id or socket.gethostname(), ProcessLauncher(), channel, layout=layout)
+    agent.checks = await node_checks(settings.REDIS_URL, get_artifact_store(), Path(settings.RUNTIME_PATH) / "temp")
+    for check in agent.checks:
+        (logger.info if check.ok else logger.warning)("Reachability %s: %s", check.name, check.detail)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):

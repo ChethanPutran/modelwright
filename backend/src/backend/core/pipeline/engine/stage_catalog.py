@@ -862,6 +862,13 @@ def _release() -> dict[str, Any]:
         "produces": [{"kind": "model", "key": "released_model", "label": "Registered model version"}],
         "requires": ["model"],
         "fields": [
+            _field(
+                "model_path",
+                "Model",
+                "artifact",
+                accept=["model", "finetuned_model", "optimized_model"],
+                helperText=UPSTREAM_MODEL,
+            ),
             _field("model_name", "Registered model name", "text", required=True, default="",
                    helperText=C.model_fields["model_name"].description),
             _field("stage", "Start in stage", "select", default=_default(C, "stage"),
@@ -1094,6 +1101,30 @@ RUN_IF_FIELD = _field(
 )
 
 
+# Where a step runs (D23 §8.1): every stage has these advanced settings; blank or "auto" = the defaults of its job type.
+COMPUTE_FIELDS = [
+    _field(
+        "compute_pool", "Compute pool", "select", default="auto",
+        options=[
+            _opt("auto", "Automatic (by step type)"),
+            _opt("gpu", "GPU units"),
+            _opt("cpu", "CPU units"),
+            _opt("deploy", "Deployment units"),
+        ],
+        helperText="Which compute units may run this step. Automatic: model steps on GPU units, data steps on CPU "
+        "units, deployments on deployment units, each falling back to CPU units when there are none",
+    ),
+    _field(
+        "compute_gpus", "GPUs", "number", default=None, min=0, max=64, step=1,
+        helperText="How many GPUs the unit must have; blank = no requirement",
+    ),
+    _field(
+        "compute_node", "Run on node", "text", default="",
+        helperText="Only units of this node (its machine id); blank = any node",
+    ),
+]
+
+
 def stage_catalog() -> list[dict[str, Any]]:
     stages = [build() for build in BUILDERS]
     training = next((s for s in stages if s["id"] == "training"), None)
@@ -1102,10 +1133,13 @@ def stage_catalog() -> list[dict[str, Any]]:
     ]
     for stage in stages:  # every stage can be gated (D22 §4.7)
         extra = recipe_fields if stage["id"] != "training" else []
-        stage["advancedFields"] = [*stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD)]
+        stage["advancedFields"] = [
+            *stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD), *(dict(f) for f in COMPUTE_FIELDS)
+        ]
         if stage.pop("settingsFromRecipe", False):
             # The keys the builder shows on the step; the other settings come from the recipe it names.
             stage["stepFields"] = [f["key"] for f in stage["fields"]] + [RUN_IF_FIELD["key"]]
+            stage["stepFields"] += [f["key"] for f in COMPUTE_FIELDS]
     return stages
 
 

@@ -78,4 +78,4 @@ def test_the_release_takes_the_upstream_model_and_remembers_which_step_made_it()
 
 def test_the_stage_is_in_the_catalog() -> None:
     stage = next(s for s in stage_catalog() if s["id"] == "release")
-    assert [f["key"] for f in stage["fields"]] == ["model_name", "stage"]
+    assert [f["key"] for f in stage["fields"]] == ["model_path", "model_name", "stage"]

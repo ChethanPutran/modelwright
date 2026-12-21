@@ -19,7 +19,8 @@ from backend.core.tenancy.secrets.crypto import SecretKeyError
 
 TOKEN_PREFIX = "mwj_"
 TOKEN_TTL_MINUTES = 60
-WORKER_COMMAND = "python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker"
+# The node agent (D23 §5.1): it runs the machine's workers; without a plan, one worker with every GPU.
+WORKER_COMMAND = "python -m backend.core.pipeline.engine.orchestration.runner node-agent"
 
 
 class RegistrationUnavailableError(RuntimeError):
@@ -43,7 +44,7 @@ def _instructions(has_credentials: bool, has_package: bool) -> str:
     text = (
         f"{where}, within {TOKEN_TTL_MINUTES} minutes. "
         "The token works once. Replace the Redis host if the new machine reaches Redis by another address. "
-        "Add -d to run the worker in the background."
+        "The command starts the node agent, which runs the machine's workers; add -d to run it in the background, then add the machine under Compute > Nodes to choose its workers."
     )
     if has_credentials:
         text += " The Redis password is hidden (***): fill it in from the server's REDIS_URL."

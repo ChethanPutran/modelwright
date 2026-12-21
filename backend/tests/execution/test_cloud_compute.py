@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from backend.core.pipeline.compute import costs
-from backend.core.pipeline.compute.cloud import registry
+from backend.core.pipeline.compute.cloud import registry, ssh_gpu
 from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeError, ProvisionSpec
 from backend.core.pipeline.compute.cloud.provisioning import CloudMachineStore, provision_machine, terminate_machine
 from backend.core.platform.config import settings
@@ -84,7 +84,7 @@ def test_terminate_stops_the_worker_and_keeps_the_price(tmp_path: Path) -> None:
         )  # type: ignore[arg-type]
     )
     done = asyncio.run(terminate_machine(machine.id, store, client=ssh))
-    assert ssh.commands[-1] == "kill 4242" and done.status == "terminated"
+    assert ssh.commands[-1] == f"kill 4242; {ssh_gpu.STOP_UNITS_COMMAND}" and done.status == "terminated"
     from backend.core.pipeline.compute.cloud.provisioning import machine_rates
 
     assert machine_rates(store) == {"gpu-box-1": 2.0}

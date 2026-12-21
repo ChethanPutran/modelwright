@@ -70,6 +70,7 @@ None.
 - `backend/tests/pipeline_engine/test_recipe_check.py`
 - `backend/tests/pipeline_engine/test_recipe_on_canvas.py`
 - `backend/tests/pipeline_engine/test_recipe_stages.py`
+- `backend/tests/pipeline_engine/test_step_compute.py`
 - `backend/tests/sweeps/test_sweeps.py`
 
 <!-- module-facts:end -->

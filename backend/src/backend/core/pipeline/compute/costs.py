@@ -92,9 +92,14 @@ def usage_records(
             if seconds <= 0:
                 continue
             placed = step.get(PLACEMENT_KEY)
+            unit: str | None = None
+            share = 1.0
             if isinstance(placed, dict):
                 gpus = int(placed.get("gpu_count") or 0)
                 machine: str | None = str(placed.get("machine_id") or "") or None
+                unit = str(placed.get("unit_id") or "") or None
+                # A unit on a GPU shared with other units is billed for its memory fraction of it (D23 §11, §14 Q1).
+                share = float(placed.get("gpu_share") or 1.0)
             else:
                 gpus = 1 if _had_gpu(gpu_times, began, finished) else 0
                 machine = None
@@ -103,7 +108,9 @@ def usage_records(
                     {
                         "project_id": str(run.get("project_id")),
                         "machine_id": machine,
-                        "gpu_hours": seconds * gpus / SECONDS_PER_HOUR,
+                        "unit_id": unit,
+                        "hours": seconds / SECONDS_PER_HOUR,
+                        "gpu_hours": seconds * gpus * share / SECONDS_PER_HOUR,
                         "metered": isinstance(placed, dict),
                     }
                 )
@@ -129,6 +136,34 @@ def machine_rates() -> dict[str, float]:
         name, _, rate = entry.partition("=")
         rates[name.strip()] = float(rate)
     return rates
+
+
+def record_amount(
+    record: dict[str, Any], per_unit: dict[str, float], rates: dict[str, float], default_rate: float
+) -> float:
+    """A step's cost: unit-hours times its unit's rate when the unit has one (D23 §11), else GPU-hours times the
+    machine's (or the default) GPU-hour rate."""
+    unit_rate = per_unit.get(record.get("unit_id") or "")
+    if unit_rate is not None:
+        return float(record.get("hours") or 0.0) * unit_rate
+    return float(record["gpu_hours"]) * rates.get(record.get("machine_id") or "", default_rate)
+
+
+async def unit_rates() -> dict[str, float]:
+    """The price per hour of each compute unit that has one (``node_store``); none when the plans cannot be read."""
+    from backend.core.pipeline.compute.node_store import get_node_store
+
+    store = get_node_store()
+    found: dict[str, float] = {}
+    try:
+        for node in await store.nodes():
+            plan = await store.get(node.id)
+            for unit in plan[1] if plan else []:
+                if unit.rate is not None:
+                    found[unit.id] = unit.rate
+    except Exception as exc:  # noqa: BLE001 - the report goes on with the GPU-hour rates
+        logger.warning("Could not read the compute units' rates: %s", exc)
+    return found
 
 
 def _basis(rates: dict[str, float], default_rate: float, currency: str, estimated_hours: float) -> str:
@@ -170,13 +205,13 @@ async def cost_report(
     gpu_times = await sample_store.gpu_sample_times(start - margin, end + margin)
     records = usage_records(runs, gpu_times, start, end, datetime.now(UTC))
     rates, default_rate = machine_rates(), settings.COMPUTE_GPU_HOUR_RATE
+    per_unit = await unit_rates()
     hours: dict[str, float] = {}
     amounts: dict[str, float] = {}
     for record in records:
         project = record["project_id"]
-        rate = rates.get(record["machine_id"] or "", default_rate)
         hours[project] = hours.get(project, 0.0) + record["gpu_hours"]
-        amounts[project] = amounts.get(project, 0.0) + record["gpu_hours"] * rate
+        amounts[project] = amounts.get(project, 0.0) + record_amount(record, per_unit, rates, default_rate)
     ranked = sorted(
         hours.items(), key=lambda entry: (-round(entry[1], DECIMALS), project_names.get(entry[0], entry[0]))
     )

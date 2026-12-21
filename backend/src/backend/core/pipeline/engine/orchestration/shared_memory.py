@@ -21,8 +21,19 @@ _XAUTOCLAIM_MIN_PARTS = 2
 MACHINE_NAMES_KEY = "shared-memory:machine-names"
 
 
+UNIT_STREAM_PREFIX = "shared-memory:tasks:unit:"
+_STREAM_TAG = "stream:"
+
+
+def unit_stream(unit_id: str) -> str:
+    """The task stream of one compute unit (D23 §8.2): the Placer writes a step there, only that unit's worker reads
+    it; lease recovery (XAUTOCLAIM) works per stream as on the shared one."""
+    return f"{UNIT_STREAM_PREFIX}{unit_id}"
+
+
 class SharedMemoryStore:
-    """Redis namespace used by the orchestration layer."""
+    """Redis namespace used by the orchestration layer. A worker that runs a compute unit reads its unit's stream
+    (``use_unit_stream``); every other reader and writer uses the shared ``task_stream_name``."""
 
     task_stream_name = "shared-memory:tasks"
     delayed_queue_name = "shared-memory:delayed"
@@ -43,8 +54,13 @@ class SharedMemoryStore:
         self._connected = True
 
     async def ensure_consumer_group(self) -> None:
+        await self._ensure_group(self.task_stream_name)
+
+    async def _ensure_group(self, stream: str) -> None:
         try:
-            await self.redis.xgroup_create(self.task_stream_name, self.consumer_group, id="$", mkstream=True)
+            # id "0": a unit's stream may receive its first task before its worker creates the group.
+            start = "$" if stream == type(self).task_stream_name else "0"
+            await self.redis.xgroup_create(stream, self.consumer_group, id=start, mkstream=True)
         except ResponseError as exc:
             if "BUSYGROUP" not in str(exc):
                 raise
@@ -70,10 +86,18 @@ class SharedMemoryStore:
         task.touch()
         await self.store_task(task)
 
-    async def enqueue_task(self, task: OrchestrationTask) -> str:
+    def use_unit_stream(self, unit_id: str) -> None:
+        """Read, claim, renew and acknowledge on ``unit_id``'s stream instead of the shared one."""
+        self.task_stream_name = unit_stream(unit_id)
+
+    async def enqueue_task(self, task: OrchestrationTask, stream: str | None = None) -> str:
+        """Add the task to ``stream`` (a unit's stream), or to the shared stream."""
+        if stream and stream != self.task_stream_name:
+            task.tags = [*[t for t in task.tags if not t.startswith(_STREAM_TAG)], f"{_STREAM_TAG}{stream}"]
+            await self._ensure_group(stream)
         await self.store_task(task)
         message_id = await self.redis.xadd(
-            self.task_stream_name,
+            stream or self.task_stream_name,
             {"task_id": str(task.task_id), "task": task.model_dump_json()},
         )
         await self.record_event(
@@ -163,8 +187,9 @@ class SharedMemoryStore:
             task.assigned_worker = None
             task.updated_at = datetime.now(UTC)
             await self.store_task(task)
+            stream = next((t[len(_STREAM_TAG) :] for t in task.tags if t.startswith(_STREAM_TAG)), None)
             await self.redis.xadd(
-                self.task_stream_name,
+                stream or self.task_stream_name,
                 {"task_id": str(task.task_id), "task": task.model_dump_json()},
             )
             released.append(task)

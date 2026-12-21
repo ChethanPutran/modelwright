@@ -791,6 +791,10 @@ class PipelineExecutor:
     async def _invoke_metered(self, node: PipelineNode, node_type: str, handler: Callable[..., Any], job: Any) -> Any:
         """Run the handler, then keep where the step ran and its resource peaks on the node (ISS-0185, ISS-0091),
         also when it failed."""
+        job_meta = getattr(job, "metadata", None)
+        if isinstance(job_meta, dict):  # what the Placer reads when the step runs on shared workers (D23 §8.1)
+            job_meta.setdefault("compute", dict((node.metadata or {}).get("compute") or {}))
+            job_meta.setdefault("node_resources", dict(node.config.resources or {}))
         try:
             return await self._invoke_handler(node_type, handler, job)
         finally:

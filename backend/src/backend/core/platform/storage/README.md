@@ -23,7 +23,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Used by other packages (its public interface)
 
-`content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.with_artifacts`
+`artifact_store.ArtifactStore`, `artifact_store.ArtifactStoreError`, `artifact_store.S3ArtifactStore`, `artifact_store.get_artifact_store`, `content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.with_artifacts`
 
 ### Depends on
 
@@ -31,7 +31,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Imported by
 
-`features.registry`, `pipeline.engine`, `pipeline.engine.orchestration`
+`api.routes`, `features.registry`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine`, `pipeline.engine.orchestration`
 
 ### Settings read
 
@@ -42,6 +42,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_lineage_status.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
+- `backend/tests/shared_memory/test_reachability.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
 - `backend/tests/storage/test_sizes.py`
