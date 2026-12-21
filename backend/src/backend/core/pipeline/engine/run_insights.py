@@ -754,7 +754,7 @@ def checkpoint_list(
         "metric": metric,
         "metric_name": METRIC_LABELS.get(metric, metric).replace("Val ", "Validation "),
         "metric_labels": dict(METRIC_LABELS),
-        "metric_history": [[p["step"], p[metric]] for p in points if _number(p.get(metric)) is not None],
+        "metric_history": [[_number(p.get("epoch")) or p["step"], p[metric]] for p in points if _number(p.get(metric)) is not None],
         "best_checkpoint_id": best["id"] if best else None,
         "items": sorted([*items, *pruned], key=lambda c: c["step"], reverse=True),
         "retention": {
