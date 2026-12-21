@@ -10,6 +10,7 @@ import logging
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.core.engines.ml.training.retention import DEFAULT_POLICY, RetentionPolicy
 from backend.core.features.checkpoints.store import get_project_settings_store
 from backend.core.features.checkpoints.sweep import enforce_quota
 from backend.core.pipeline.engine.run_store import RunStore
@@ -18,6 +19,15 @@ from backend.core.platform.database.base import default_url
 logger = logging.getLogger(__name__)
 
 QUOTA_RUN_SCAN = 200  # newest runs of the project whose checkpoints count toward the quota
+
+
+async def project_policy(project_id: str) -> RetentionPolicy:
+    """The project's retention policy; the default when it cannot be read."""
+    try:
+        return await get_project_settings_store().retention(project_id)
+    except (SQLAlchemyError, OSError) as exc:
+        logger.warning("Could not read the checkpoint retention policy; keeping the default: %s", exc)
+        return DEFAULT_POLICY
 
 
 async def enforce_project_quota(project_id: str) -> None:

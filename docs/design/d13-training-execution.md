@@ -504,6 +504,9 @@ compares across trials.
   the project's recent runs: when a training step ends over it, or on a save with `apply_to_existing`, the oldest
   checkpoints of finished steps are deleted until the project fits. A running step, the resume point of a step that did
   not complete and a graph's rolling `checkpoint.pt` are never deleted, so the project can stay over quota (ISS-0517).
+- A **fine-tuning** step follows the same policy and quota: `checkpoint_steps` and `save_total_limit` are step settings
+  (the limit applies only while the project has no active policy), and the handler prunes after every save and when the
+  step completes, then enforces the quota (ISS-0518). It has no step-level policy override yet.
 - The LM training handler reads the policy when a step starts. With an active policy, the trainer's
   `save_total_limit` rotation and end-of-run cleanup are off; instead `RunHooks.checkpoint_saved` prunes after every
   save (always keeping the newest, which a stopped run resumes from) and the handler prunes once more when the step

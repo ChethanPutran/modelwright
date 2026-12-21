@@ -837,6 +837,14 @@ def _finetuning() -> dict[str, Any]:
                 default=str(_default(C, "batch_size")),
                 options=[_opt(str(n), str(n)) for n in (2, 4, 8, 16)],
             ),
+            _field(
+                "checkpoint_steps", "Checkpoint every N steps (0 = on stop only)", "number", min=0,
+                default=_default(C, "checkpoint_steps"), helperText=C.model_fields["checkpoint_steps"].description,
+            ),
+            _field(
+                "save_total_limit", "Checkpoints kept while training", "number", min=1, max=50,
+                default=_default(C, "save_total_limit"), helperText=C.model_fields["save_total_limit"].description,
+            ),
             _field("lora_r", "LoRA rank", "number", min=1, max=128, default=_default(C, "lora_r")),
             _field("lora_alpha", "LoRA alpha", "number", min=1, max=256, default=_default(C, "lora_alpha")),
         ],

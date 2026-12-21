@@ -6,12 +6,15 @@ screen lists), so the screen and the pruning agree on ids, steps and metric valu
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.training.retention import RetentionPolicy, prune
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, scan_checkpoints
+
+logger = logging.getLogger(__name__)
 
 
 def apply_retention(
@@ -23,3 +26,13 @@ def apply_retention(
     resume_point = output_dir / GRAPH_CHECKPOINT_FILE
     ranked = [c for c in scan_checkpoints(step) if Path(str(c.get("uri") or "")) != resume_point]
     return prune(output_dir, ranked, policy, keep_newest)
+
+
+def apply_retention_logged(
+    output_dir: Path, metric_series: list[dict[str, Any]], policy: RetentionPolicy, keep_newest: bool
+) -> None:
+    """``apply_retention`` for a training handler: a failure is logged and never fails the step."""
+    try:
+        apply_retention(output_dir, metric_series, policy, keep_newest)
+    except OSError:
+        logger.exception("Checkpoint retention failed in %s", output_dir)

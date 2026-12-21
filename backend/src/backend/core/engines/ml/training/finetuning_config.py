@@ -45,6 +45,8 @@ class FinetuningConfig(BaseModel):
     seed: int = Field(default=42)
     learning_rate: float = Field(default=2e-4, ge=1e-6, le=1e-2, description="Learning rate for fine-tuning")
     num_epochs: int = Field(default=3, ge=1, le=100, description="Number of epochs for fine-tuning")
+    checkpoint_steps: int = Field(default=0, ge=0, description="Save a checkpoint every N steps (0 = only when the step is stopped)")
+    save_total_limit: int = Field(default=2, ge=1, le=50, description="Checkpoints kept while training, when the project has no retention policy")
     additional_params: FinetuningParameters = Field(default=FinetuningParameters(), description="Additional parameters for fine-tuning")
     metrics: dict[str, Any] = Field(default_factory=dict)
     trainable_params: int | None = None
