@@ -1,0 +1,89 @@
+# D24: Image-text data and vision-language model training
+
+Purpose: decide how the platform collects image-caption data (from the Hugging Face Hub and by scraping), stores it, and fine-tunes and serves a vision-language model (VLM), before any code. Gap check of 2026-12-21: every scraper collects text, no image-text modality or dataset format exists, and the only training backend is `hf-transformers` for text.
+
+Status: design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
+
+---
+
+## 1. Scope
+
+In: a dataset of (image, caption) pairs; fine-tuning a pretrained VLM on it with LoRA on the language side; evaluating captions; serving image plus prompt to text.
+
+Out (for now): training a vision encoder or a VLM from scratch (cost and data far beyond this platform's users); video; multi-image or interleaved documents; OCR-specific heads; visual question answering as its own task (the same format carries a `prompt` column, so it can follow).
+
+## 2. What exists
+
+| Piece | State |
+|---|---|
+| Hub import of Parquet image columns into an image folder (`data_sources/image_folder.py`), licence `assessment()` in `hub.py` | Works, label-based: `<class>/<split>-<n>.<ext>` plus `manifest.csv` with extra scalar columns |
+| `SourceScraper` (`checkpoint()`, `PoliteHttpClient` refusing non-public addresses) | Text only |
+| `MODALITIES`, `TASKS`, `BACKENDS` registries with `available=False` "coming soon" entries | `image` modality is classification; one backend |
+| GPU units, gang scheduling, multi-node DDP/FSDP, PySpark (D23 phases 1 to 6) | Built; DeepSpeed (5c) is not |
+
+## 3. Dataset format: `image_text`
+
+A folder (a normal uploaded or imported dataset, so projects, size caps and safe unzip apply):
+
+```
+images/<hash>.<ext>
+manifest.jsonl     one row per pair: {"image": "images/ab12.jpg", "caption": "...", "split": "train",
+                   "prompt": null, "source": "<url or hub id>", "license": "...", "width": W, "height": H}
+```
+
+- JSON Lines, not CSV: captions hold commas, quotes and newlines.
+- `image` is relative to the folder; the reader refuses paths that leave it.
+- File name is a content hash, which makes deduplication free and re-runs idempotent.
+- `license` and `source` are kept per row so a dataset can be filtered and cited later.
+- The existing label-based image folder is unchanged; the Hub importer gets a second mode (caption column instead of label column).
+
+## 4. Collection policy
+
+**Hub (phase 1, the practical first source).** Choose the image column and a caption column (a string, or a list of strings, of which the first or all become rows). The existing licence assessment runs first; a dataset whose licence is unknown or non-commercial-only is imported only after the user confirms, and the licence is written into every row. Limits: row count, total bytes, images re-encoded to bounded size on import.
+
+**Scraper (phase 5).** An `ImageScraper(SourceScraper)` through `PoliteHttpClient` (public addresses only, rate limits and timeouts kept):
+- sources: a page list or sitemap, and Wikimedia Commons (licence is in the API response, so it is the safe default); alt text, `figcaption` and nearby text become captions;
+- `robots.txt` is honoured per host; pages with `noai` / `noimageai` meta tags or an `X-Robots-Tag` are skipped;
+- licence is recorded when the source states it; items without a stated licence are kept only if the run sets `allow_unlicensed` (off by default, with a warning in the run log);
+- limits: content type must be jpeg, png or webp, bytes capped, dimensions bounded (too small is skipped), caption length bounded, decode verified with Pillow;
+- deduplication by content hash and by near-duplicate perceptual hash;
+- unsafe-content filter: a pluggable `ImageFilter` step run after download and before the row is written. The default checks decoding and size only. A classifier-based NSFW filter is an optional model loaded the same way as other Hub models; when a filter is configured but cannot load, the run fails rather than silently skipping it;
+- `checkpoint()` in every loop; stop keeps the pairs collected so far; tested with a fake HTTP client.
+
+Scraping personal images at scale raises privacy and copyright questions this platform cannot settle for the user. The stage documentation says so, and the default sources are the licensed ones.
+
+## 5. Modeling
+
+- **Family:** fine-tune a pretrained VLM through `transformers` (`AutoModelForImageTextToText` with its processor): vision encoder, projector, small language model. Recommended defaults are small (SmolVLM-256M or 500M class) so a single 16 GB GPU works; any Hub model of the same interface is allowed.
+- **Training:** LoRA on the language side (peft, already a dependency); vision encoder frozen; projector trainable (optional switch). Loss is next-token cross entropy on caption tokens only (prompt and image tokens masked). Full fine-tune is a later option.
+- **Registry entries:** modality `image_text` (hooks: `accepts`, `load_dataset`, `featurize` to processor outputs, `evaluate`, `load_model`), task `image_captioning` (metrics: caption loss, perplexity, and BLEU or CIDEr computed with a small in-repo implementation; no new heavy dependency), backend `hf-vlm` (trainer `...image_text.trainer:train_vlm`). Each is registered `available=False` until its phase lands so the UI shows "coming soon" and fails clearly if forced.
+- **Config:** a stage config model beside the code, the single source of defaults (model id, image size or tiles, max caption tokens, LoRA rank, learning rate); the stage catalog and UI come from it, nothing in the frontend.
+- **Resume and control:** the trainer takes `RunHooks`, saves checkpoints and answers stop and pause like the text trainer, so preemption to checkpoint (D23 §8.6) and crash resume work unchanged.
+- **Tests:** a tiny VLM built from config (no downloads) trains a few steps, stops and resumes; LoRA parameters change, frozen ones do not.
+
+## 6. Serving and evaluation
+
+- Model server template for VLMs: `POST /caption` with `{"image": <base64>, "prompt": "..."}` returning text; `/health` and `/info` unchanged. Image size and bytes are capped before decoding.
+- Evaluation stage: runs generation over a held-out split and reports the metrics of §5, with a sample table (image thumbnail, reference, prediction) through the existing evaluation report path (thumbnails already pass the project check).
+- Batch inference over an image-text dataset writes `predictions.jsonl`.
+
+## 7. Phases (one pull request each)
+
+| Phase | Content | GPU needed to prove |
+|---|---|---|
+| 0 | This note | no |
+| 1 | Hub caption import: caption mode in `image_folder.py`, `manifest.jsonl`, licence gate, limits, tests with a fake Hub | no |
+| 2 | `image_text` modality and format: reader, featurize (processor-free tiny path for tests), dataset preview, `available=False` task and backend | no |
+| 3 | `image_captioning` task and `hf-vlm` backend: LoRA trainer, config, catalog entry, tiny-model tests | tiny model on CPU; real model on a GPU unit |
+| 4 | Serving route `/caption`, VLM evaluation, batch inference | tiny model on CPU |
+| 5 | `ImageScraper`, filter hook, dedup, robots and licence handling, fake-HTTP tests | no |
+| 6 | Scale: DeepSpeed (D23 5c) for a larger language side, PySpark cleaning of caption text; tracked in D23 | yes, real GPUs |
+
+Scraping comes after the dataset format and the trainer because a scraper without a consumer cannot be checked end to end, and the Hub source already gives real data for phases 2 to 4. Phase 6 is already in D23's plan and stays there; it is listed so the TODO item has a home.
+
+## 8. Risks
+
+- **No GPU in CI:** correctness is proved on tiny configured models; real-model runs are listed in TODO as manual proofs, like the Lambda and RunPod targets (ISS-0453).
+- **Licence and consent of scraped images:** policy in §4; default sources are licensed; the licence travels with every row.
+- **Model and processor API drift in transformers:** the trainer uses only `AutoProcessor` / `AutoModelForImageTextToText` and the pinned version; the tiny test model fails first if it moves.
+- **Memory:** images per batch dominate; batch size and image size are config, and the scheduler's memory reservation for the training job type already covers GPU stages.
