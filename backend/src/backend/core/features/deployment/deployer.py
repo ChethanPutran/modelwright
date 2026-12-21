@@ -218,6 +218,11 @@ class RunnerDeployer:
     def __init__(self, url: str, token: str) -> None:
         if not token:
             raise DeploymentError("DEPLOY_RUNNER_URL is set but DEPLOY_RUNNER_TOKEN is empty")
+        if not token.isascii():
+            raise DeploymentError(
+                "DEPLOY_RUNNER_TOKEN has characters outside ASCII (a placeholder such as '…' was probably left in "
+                "place); set the real token and restart"
+            )
         self.url = url.rstrip("/")
         self.token = token
 
