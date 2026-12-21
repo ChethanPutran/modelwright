@@ -120,7 +120,7 @@ function ElbowEdge({ id, data, style }) {
 const EDGE_TYPES = { elbow: ElbowEdge };
 
 // `dots` is the theme colour of the canvas's dots (the Workspace's, or the lighter ones of the Assistant design).
-export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onPaneClick, onConnect, onDisconnect, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
+export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeClick, onPaneClick, onConnect, onDisconnect, onNodeMove, origin = { x: 10, y: 10 }, dots = 'graph.dot', sx }) {
   const theme = useTheme();
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setEdges] = useEdgesState([]);
@@ -165,6 +165,11 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   const handleEdgesDelete = useCallback((gone) => {
     gone.forEach((e) => onDisconnect?.(e.source, e.target));
   }, [onDisconnect]);
+  // A dragged card keeps its place: the owner stores the position (with the places of the cards laid out automatically,
+  // so they do not move when the layout is recomputed), and the layout below takes it from there.
+  const handleNodeDragStop = useCallback((_e, node) => {
+    onNodeMove?.(node.id, node.position, Object.fromEntries(rfNodes.map((n) => [n.id, n.position])));
+  }, [onNodeMove, rfNodes]);
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);
 
   return (
@@ -190,6 +195,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
         onNodeClick={handleNodeClick}
+        onNodeDragStop={handleNodeDragStop}
         onPaneClick={onPaneClick}
         defaultViewport={{ x: origin.x, y: origin.y, zoom: 1 }}
         minZoom={0.3}
