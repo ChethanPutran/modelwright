@@ -2,7 +2,7 @@
 
 Purpose: define how an admin attaches compute (this machine, other servers, cloud machines, a Kubernetes cluster), how each machine runs one or many isolated workers on separate or shared GPUs, how every step of a pipeline (data, training, deployment, and the engines inside them) is matched to a worker, how projects run in parallel without reading each other's data, and what is built in which order.
 
-Status: in progress (2026-12-21); §0 is the architecture overview and §15 the build plan. Built: the worker package and SSH provisioning panel (#222, ISS-0415), phase 0 (project data isolation, #224) and phase 1 (worker flags, nodes and units, the node agent with the process launcher; branch `feat/compute-nodes-agent`). Phases 2 to 7 are a design. It extends [D14](d14-distributed-orchestration.md) (orchestration), [D15](d15-scheduling-and-recovery.md) (scheduling, recovery, cost), [D17](d17-security-and-isolation.md) (isolation) and [D21](d21-screen-api-contracts.md) ("Compute"), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
+Status: in progress (2026-12-21); §0 is the architecture overview and §15 the build plan. Built: the worker package and SSH provisioning panel (#222, ISS-0415), phase 0 (project data isolation, #224) and phase 1 (worker flags, nodes and units, the node agent with the process launcher; #227) and phase 2 (step requirements, the Placer and per-unit streams, the node API and Workers editor, attach flows, reachability check, metering by unit; branch `feat/compute-placement`). Phases 3 to 7 are a design. It extends [D14](d14-distributed-orchestration.md) (orchestration), [D15](d15-scheduling-and-recovery.md) (scheduling, recovery, cost), [D17](d17-security-and-isolation.md) (isolation) and [D21](d21-screen-api-contracts.md) ("Compute"), and reads [01-audit.md](01-audit.md) for what exists. Difficulty labels follow the [README](README.md).
 
 ---
 
@@ -463,12 +463,12 @@ Every new route falls under a prefix `auth.action_for` maps to an admin action.
 
 ## 14. Open questions
 
-1. **Shared-GPU billing:** split by memory fraction (proposed), or bill each unit for the full GPU?
+1. ~~**Shared-GPU billing:** split by memory fraction or bill the full GPU.~~ Decided (phase 2): a unit's GPU-hours are multiplied by its memory fraction (`MW_GPU_MEMORY_FRACTION`); a unit with its own rate is billed unit-hours × rate.
 2. **Local attach:** agent in its own session started by the API (proposed), or systemd only?
 3. **Worker package size:** the wheel installs every backend dependency (torch included). A worker-only extra is not defined; how slim must it be?
 4. **Shared-GPU limits:** is the memory fraction cap enough, or are hard limits (MIG, containers) required?
 5. ~~**Pool routing:** one stream per pool or filter on read.~~ Decided: a central Placer and one stream per unit (§0.2), after reading `shared_memory.py`.
-6. **Idle GPU workers taking CPU jobs:** default on (proposed).
+6. ~~**Idle GPU workers taking CPU jobs.**~~ Decided: on by default, `COMPUTE_IDLE_GPU_TAKES_CPU` on the Settings screen; a step that names its pool (`compute_pool`) never moves, and an idle GPU unit takes no CPU step while a GPU step waits.
 
 ## 15. Build plan
 
@@ -522,6 +522,8 @@ Acceptance: with a fake process runner the agent starts two units pinned to diff
 | 2d | UI: Add compute dialog, nodes list, node view with the Workers editor (validation, live apply), unit status and Restart, Drain, Stop; queue pool and reason columns | `frontend/src/pages/Compute/` (new `AddComputeDialog.jsx`, `NodeView.jsx`, `WorkersEditor.jsx`; `api.js`) | L |
 | 2e | Attach flows: this machine (the API starts the agent in its own session), registration and SSH take the plan and start the agent (moved from 1c), SSH stop removes the node's plan so the agent drains its units, then stops the agent; reachability check; auto runtime resolver (process only until phase 4); `ORCHESTRATION_BACKEND` editable with "restart required" | `compute/registration.py`, `compute/cloud/ssh_gpu.py`, `core/platform/runtime_settings.py`, `settings_catalog.py` | M |
 | 2f | Metering and cost: `unit_id` in `placement`; unit-hours times the unit rate; shared-GPU rule (§14 question 1); run view shows the unit | `compute/metering.py`, `compute/costs.py`, run view in the frontend | S |
+
+Built (phase 2, branch `feat/compute-placement`). Differences from the table: step requirements are three advanced fields on every stage (`compute_pool` auto/gpu/cpu/deploy, `compute_gpus`, `compute_node`) carried in the node metadata, not new `resources` keys; `nodes` and `environment` wait for phases 5 and 4. The routes went straight to `api/schemas/compute.py` (no `api/planned/` step: the screen and the API were built together). The Placer (`engine/placement.py`) reads live units from worker heartbeats and planned ones from the node store (cached 15 s); with no unit at all the step goes to the shared stream as before. The run view shows the unit under each step's name. The reachability check runs from the API (`POST /compute/machines/reachability`) and from each agent at start (reported in its heartbeat, shown on the node); the API and the agent do not test each other yet. Registration and SSH start `runner node-agent`; SSH stop drains the units (`node-agent --stop-units`).
 
 Acceptance: M1. Tests: plan validation, matching (a GPU step never goes to a CPU unit; an idle GPU unit takes CPU work only with the switch on), impossible-step refusal, a dead unit's step re-placed, legacy worker fallback, three-step pipeline across two units through the artifact store, admin-only routes, frontend editor validation.
 

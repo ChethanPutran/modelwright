@@ -50,10 +50,11 @@ stack Redis is called `redis` and is not published; ISS-0487). Add `-d` to run t
 
 ```bash
 REDIS_URL=redis://:<password>@<server>:6379/0 MW_JOIN_TOKEN=<token> \
-  python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker -d
+  python -m backend.core.pipeline.engine.orchestration.runner node-agent -d
 ```
 
-It prints the process id and its log file (`pipeline-worker.log` under `LOG_PATH`), keeps running after the terminal is
+This starts the machine's node agent, which runs its workers. The machine then shows under Compute > Nodes and
+workers > Discovered; Add it to choose its workers (until then it runs one worker with every GPU). It prints the process id and its log file (under `LOG_PATH`), keeps running after the terminal is
 closed, and refuses to start a second copy. Stop it with `kill <pid>`. Once registered, restart it without
 `MW_JOIN_TOKEN`. The same flag works for `coordinator` and `worker`.
 
@@ -61,7 +62,7 @@ closed, and refuses to start a second copy. Stop it with `kill <pid>`. Once regi
 
 Each worker is one process; a machine with several GPUs can run one worker per GPU so a crash or an out-of-memory error
 in one does not stop the others. Pin a worker to GPUs with `--gpus` (`none` for a CPU-only worker) and name the job
-pools it is meant for with `--pools` (`gpu`, `cpu`, `deploy`; steps are matched to pools in a later release, D23):
+pools it is meant for with `--pools` (`gpu`, `cpu`, `deploy`):
 
 ```bash
 python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker --gpus 0 --pools gpu -d
@@ -78,6 +79,22 @@ REDIS_URL=... MW_JOIN_TOKEN=<token> python -m backend.core.pipeline.engine.orche
 
 All the workers of a machine show as one machine on the Compute screen. A worker stopped with `kill <pid>` (SIGTERM)
 finishes its current step first.
+
+### Nodes and workers on the Compute page
+
+`Add compute…` adds this machine (the platform starts its agent; one worker per GPU plus a CPU worker) or another
+server (the registration command above, or the SSH panel). `Edit workers…` sets a node's workers: the GPUs each one
+gets (several workers on one GPU need "share GPUs" and a memory fraction each), the pools it takes, limits and an
+optional price per hour; the plan is checked before it is saved and the agent applies it live. Restart, Drain (finish
+the step, then stop), Start and Stop now act on one worker. `Check reachability` tests Redis and the artifact store
+from the platform; each agent reports the same checks from its machine. With nodes on other machines, set
+`ARTIFACT_STORE=s3` so a step finds its inputs.
+
+Each step goes to a worker whose pools fit it: training, evaluation, optimization and batch inference to `gpu`,
+deployment to `deploy`, the rest to `cpu`; an idle GPU worker also takes CPU steps (Settings > Pipelines, "Idle GPU
+workers take CPU steps"). A step's Advanced fields can name a pool, a number of GPUs or a node. A step waits, with the
+reason in the Compute queue, while the fitting workers are busy, and fails at once when no worker could ever run it.
+Workers started without an agent keep taking any step. The run view shows the worker that ran each step.
 
 ## Classroom and federated learning
 

@@ -1627,6 +1627,15 @@ paused and pending steps of the orchestrator's live runs in every project, with 
   the shared namespace `compute-join`; refused or unanswered within 120 s, the worker stops. Audit event
   `machine_registered`. Limits: ISS-0186.
 
+**New (implemented, 2026-12-21, D23 phase 2)**: compute nodes and their worker plans, all platform-admin only and
+audited: `GET /compute/runtimes`, `GET/POST /compute/nodes`, `GET /compute/nodes/discovered`,
+`GET/PATCH/DELETE /compute/nodes/{id}`, `PUT /compute/nodes/{id}/units` (422 with `{message, problems}` when the plan
+breaks D23 §4.3), `POST /compute/nodes/{id}/units/{name}/actions` (`restart`, `stop_now`, `drain`, `start`) and
+`POST /compute/machines/reachability` (Redis, its exposure, an artifact-store round trip, shared data). Nodes need
+`ORCHESTRATION_BACKEND=shared_memory` (409 otherwise); `POST /compute/nodes` with `kind: local` and no id adds this
+machine and starts its agent. `GET /compute/queue` entries gain `pool`, `unit_id` and `waiting_reason`; run steps gain
+`ran_on`. Models in `api/schemas/compute.py`; logic in `core/pipeline/compute/node_admin.py`, `reachability.py`.
+
 **Endpoints**
 
 | Endpoint | Purpose | Response | Backend notes |

@@ -69,6 +69,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `metric_series.py`: A bounded per-step series of training metrics, for the live loss charts in the Runs tab.
 - `optimizer.py`: Pipeline optimizer: removes redundant edges and plans which nodes can run in parallel.
 - `orchestrator.py`: Pipeline orchestrator: turns pipeline requests into executions, tracks jobs and runs, and streams progress.
+- `placement.py`: Placing pipeline steps on compute units (D23 §8): what a step needs, and which unit runs it.
 - `plugins.py`: Plug-ins the engine loads by name, so it does not import the packages that implement them.
 - `quotas.py`: Per-project compute quotas, enforced where the executor admits a step (d21 "Compute").
 - `rerun.py`: Re-run a recorded run: the pipeline document a retry, a resume or a deterministic re-run starts (ISS-0256).
@@ -86,7 +87,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Used by other packages (its public interface)
 
-`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_resolver.is_private_runtime_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.ACTIONS`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `handlers.registry.build_node_handlers`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestration.models.OrchestrationTask`, `orchestration.pipeline_bridge.NODE_TASK_NAME`, `orchestration.pipeline_bridge.RemoteNodeError`, `orchestration.pipeline_bridge.make_node_task_handler`, `orchestration.pipeline_bridge.serialize_job`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `quotas.ProjectQuota`, `quotas.get_quota_gate`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
+`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_resolver.is_private_runtime_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.ACTIONS`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `handlers.registry.build_node_handlers`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestration.models.OrchestrationTask`, `orchestration.pipeline_bridge.NODE_TASK_NAME`, `orchestration.pipeline_bridge.RemoteNodeError`, `orchestration.pipeline_bridge.make_node_task_handler`, `orchestration.pipeline_bridge.serialize_job`, `orchestration.runner.DetachError`, `orchestration.runner.detach`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `placement.compute_settings`, `placement.step_requirements`, `quotas.ProjectQuota`, `quotas.get_quota_gate`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
 
 ### Depends on
 
@@ -98,7 +99,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Settings read
 
-`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `LOG_PATH`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `RUN_STORE_URL`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `TEMP_PATH`, `USER_CONFIG_PATH`
+`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_IDLE_GPU_TAKES_CPU`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `LOG_PATH`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `RUN_STORE_URL`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `TEMP_PATH`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -169,6 +170,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_run_store_tables.py`
 - `backend/tests/pipeline_engine/test_stage_palette.py`
 - `backend/tests/pipeline_engine/test_state_storage_url.py`
+- `backend/tests/pipeline_engine/test_step_compute.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
@@ -176,6 +178,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
+- `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/shared_memory/test_runner.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`

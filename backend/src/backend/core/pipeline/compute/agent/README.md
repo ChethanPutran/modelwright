@@ -22,15 +22,15 @@ heartbeat. Start it with ``python -m backend.core.pipeline.engine.orchestration.
 
 ### Used by other packages (its public interface)
 
-`agent.run_agent`
+`agent.detect_gpus`, `agent.run_agent`, `agent.stop_units`, `launchers.PLANNED_RUNTIMES`, `launchers.resolve_runtime`
 
 ### Depends on
 
-`pipeline.execution`, `platform.config`
+`pipeline.execution`, `platform.config`, `platform.storage`
 
 ### Imported by
 
-`pipeline.engine.orchestration`
+`api.routes`, `pipeline.compute`, `pipeline.engine.orchestration`
 
 ### Settings read
 
