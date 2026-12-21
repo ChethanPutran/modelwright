@@ -154,6 +154,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_recipe_on_canvas.py`
 - `backend/tests/pipeline_engine/test_recipe_stages.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
+- `backend/tests/pipeline_engine/test_release_stage_catalog.py`
 - `backend/tests/pipeline_engine/test_resource_blocking.py`
 - `backend/tests/pipeline_engine/test_resource_estimate.py`
 - `backend/tests/pipeline_engine/test_retry_resource_failure.py`
