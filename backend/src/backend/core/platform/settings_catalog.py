@@ -332,6 +332,13 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         ),
                         f("DEPLOY_RUNNER_TOKEN", "Deploy runner token", "secret"),
                         f("DEPLOY_NETWORK", "Docker network", "text"),
+                        f(
+                            "DEPLOY_STACK",
+                            "Stack name",
+                            "text",
+                            "Set a different name on each stack sharing one Docker host; each then manages only its "
+                            "own model containers. Leave empty on the stack whose deployments predate the setting.",
+                        ),
                     ],
                 ),
                 SettingGroup(

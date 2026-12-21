@@ -41,6 +41,9 @@ logger = logging.getLogger(__name__)
 LABEL = "llm-platform.deployment"
 ROLE_LABEL = f"{LABEL}.role"  # "candidate" on a rollout's candidate containers
 VERSION_LABEL = f"{LABEL}.version"  # registry version a candidate container serves
+# The stack (DEPLOY_STACK) that made a container, image or rollout network, so stacks sharing one Docker daemon (prod
+# and dev on a server) each see and manage only their own model containers (ISS-0488).
+STACK_LABEL = "llm-platform.stack"
 CONTAINER_PORT = 8000
 BUILD_LOG_INTERVAL_SECONDS = 5  # report a build log line at least this often
 RESTART_TIMEOUT_SECONDS = 10  # how long a container may take to stop before Docker kills it
@@ -48,6 +51,26 @@ RESTART_TIMEOUT_SECONDS = 10  # how long a container may take to stop before Doc
 
 class DeploymentError(RuntimeError):
     pass
+
+
+def stack_labels() -> dict[str, str]:
+    """The stack label for a new container, image or network: none when DEPLOY_STACK is empty, as before the setting."""
+    from backend.core.platform.config import settings
+
+    return {STACK_LABEL: settings.DEPLOY_STACK} if settings.DEPLOY_STACK else {}
+
+
+def stack_containers(client: Any, deployment_id: str | None = None, all: bool = True) -> list[Any]:
+    """This stack's model containers, of one deployment or all. A container belongs to the stack whose DEPLOY_STACK
+    equals its stack label; containers without one (made before the setting) belong to the stack that leaves it empty."""
+    from backend.core.platform.config import settings
+
+    label = f"{LABEL}={deployment_id}" if deployment_id else LABEL
+    return [
+        c
+        for c in client.containers.list(all=all, filters={"label": label})
+        if (c.labels or {}).get(STACK_LABEL, "") == settings.DEPLOY_STACK
+    ]
 
 
 def _client() -> Any:
@@ -183,7 +206,7 @@ def build_image(
     report(10, f"Building image {tag} (first build downloads torch; later builds reuse the cached layer)")
     log_tail: list[str] = []
     last = time.time()
-    for chunk in client.api.build(path=str(ctx), tag=tag, rm=True, decode=True, labels={LABEL: deployment_id}):
+    for chunk in client.api.build(path=str(ctx), tag=tag, rm=True, decode=True, labels={LABEL: deployment_id, **stack_labels()}):
         if should_stop():
             raise DeploymentError("Deployment stopped by the user during the image build")
         if "error" in chunk:
@@ -272,7 +295,7 @@ def deploy_model(
             name=name,
             ports={f"{CONTAINER_PORT}/tcp": (bind_address, port)},
             **({"network": network} if network else {}),
-            labels={LABEL: deployment_id, f"{LABEL}.replica": str(i)},
+            labels={LABEL: deployment_id, f"{LABEL}.replica": str(i), **stack_labels()},
             mem_limit=memory_limit,
             nano_cpus=int(cpus * 1e9),
             environment={
@@ -360,7 +383,7 @@ def upgrade_replicas(
     client = _client()
     replicas = [
         c
-        for c in client.containers.list(all=True, filters={"label": f"{LABEL}={deployment_id}"})
+        for c in stack_containers(client, deployment_id)
         if (c.labels or {}).get(ROLE_LABEL) != "candidate"
     ]
     if not replicas:
@@ -451,7 +474,7 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
 def list_deployments() -> list[dict[str, Any]]:
     client = _client()
     out = []
-    for c in client.containers.list(all=True, filters={"label": LABEL}):
+    for c in stack_containers(client):
         ports = (c.attrs.get("NetworkSettings", {}).get("Ports") or {}).get(f"{CONTAINER_PORT}/tcp") or []
         port = ports[0]["HostPort"] if ports else None
         out.append(
@@ -476,7 +499,7 @@ def restart(deployment_id: str) -> dict[str, Any]:
     """Restart every container of a deployment (the Deployments screen's Restart)."""
     client = _client()
     restarted = []
-    for c in client.containers.list(all=True, filters={"label": f"{LABEL}={deployment_id}"}):
+    for c in stack_containers(client, deployment_id):
         c.restart(timeout=RESTART_TIMEOUT_SECONDS)
         restarted.append(c.name)
     return {"deployment_id": deployment_id, "restarted_containers": restarted}
@@ -487,7 +510,7 @@ def undeploy(deployment_id: str, remove_image: bool = False) -> dict[str, Any]:
 
     client = _client()
     removed = []
-    for c in client.containers.list(all=True, filters={"label": f"{LABEL}={deployment_id}"}):
+    for c in stack_containers(client, deployment_id):
         c.remove(force=True)
         removed.append(c.name)
     try:  # the network rollouts create for a deployment's replicas and candidates (serving_candidates.py)

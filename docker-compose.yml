@@ -94,6 +94,7 @@ services:
     environment:
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       DEPLOY_NETWORK: ${DEPLOY_NETWORK:-llm-platform-models}
+      DEPLOY_STACK: ${DEPLOY_STACK:-}  # set per stack when two stacks share this Docker daemon (ISS-0488)
       RUNTIME_PATH: /app/var
       CUSTOM_CODE_IMAGE: ${CUSTOM_CODE_IMAGE:-}  # image with torch for custom component tests (ISS-0122; never pulled)
     networks: [default, models]

@@ -205,6 +205,10 @@ class Settings(BaseSettings):
     # Docker network the deployer and the model containers share when the deployer itself runs in a container (Compose);
     # model servers are then health-checked by container name on it. Empty = the deployer is on the host.
     DEPLOY_NETWORK: str = ""
+    # Name of this stack when several share one Docker daemon (prod and dev on a server): model containers, images and
+    # rollout networks are labelled with it, and the deployer sees only its own. Empty = containers without a stack
+    # label, as before the setting, so an existing stack keeps its deployments when it leaves this empty (ISS-0488).
+    DEPLOY_STACK: str = ""
     # Git commit the image was built from (Dockerfile build arg BUILD_COMMIT; an image has no .git). Recorded as the
     # code version of each run (core/platform/environment.py); empty = `git rev-parse HEAD`, else the package version.
     BUILD_COMMIT: str = ""
