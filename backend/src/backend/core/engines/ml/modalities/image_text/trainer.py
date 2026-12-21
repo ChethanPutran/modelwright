@@ -7,6 +7,11 @@ trained too unless ``train_projector`` is off. The loss is next-token cross entr
 prompt, the image tokens and the padding are masked. After training the adapters are merged, so the saved folder
 loads like the base model, and a few captions are generated as a sample.
 
+With ``distributed`` set (strategy ``ddp``, ``num_processes`` > 1) the run is spawned across ranks, one per GPU: each
+rank holds the model, takes its slice of every global batch (``batch_size`` is per rank), gradients are averaged by
+DDP, and rank 0 evaluates, saves and reports. ``fsdp`` is refused: the frozen base and the LoRA adapters would need
+a per-module wrapping policy that is not built.
+
 The loop is written out (no ``Trainer``) so stop, pause and resume behave as in the other trainers: every
 ``checkpoint_steps`` and when stopped it writes ``checkpoints/checkpoint-<step>`` (adapter, projector, optimizer,
 scheduler, step), and ``resume_from`` continues from the newest one. Progress, pause and stop go through ``RunHooks``.
@@ -19,7 +24,8 @@ import logging
 import math
 import shutil
 import time
-from dataclasses import asdict, dataclass
+from contextlib import nullcontext
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -28,6 +34,7 @@ from backend.core.engines.ml.modalities.image_text.featurize import split_of
 from backend.core.engines.ml.modalities.text.trainer import latest_checkpoint
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.vlm_runtime import DEFAULT_PROMPT, caption_images, chat_messages
+from backend.core.engines.ml.training.options import DistributedConfig
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 
 if TYPE_CHECKING:
@@ -78,6 +85,7 @@ class VLMTrainingParams:
     sample_count: int = 3  # captions generated after training
     max_new_tokens: int = 32
     device: str = "auto"  # auto | cpu | cuda
+    distributed: DistributedConfig = field(default_factory=DistributedConfig)  # ddp over several GPUs; not fsdp
 
 
 def _side(name: str) -> str:
@@ -169,15 +177,24 @@ class PairBatcher:
         return caption_images(model, self.processor, self._images([pair]), self.prompt, max_new_tokens)[0]
 
 
-def _stream(pairs: list[Pair], batch_size: int, seed: int) -> Any:
-    """Micro-batches forever: each epoch a fresh seeded shuffle, so a resumed run sees the same order."""
+def _stream(pairs: list[Pair], batch_size: int, seed: int, rank: int = 0, world: int = 1) -> Any:
+    """Micro-batches forever: each epoch a fresh seeded shuffle, so a resumed run sees the same order.
+
+    With ``world`` ranks every rank walks the same shuffle in global batches of ``batch_size * world`` and takes its
+    own slice; a short last batch is filled from the start of the shuffle so every rank always gets a full batch."""
     import torch
 
     epoch = 0
+    width = batch_size * world
     while True:
         order = torch.randperm(len(pairs), generator=torch.Generator().manual_seed(seed + epoch)).tolist()
-        for start in range(0, len(order), batch_size):
-            yield epoch, [pairs[i] for i in order[start : start + batch_size]]
+        for start in range(0, len(order), width):
+            chosen = order[start : start + width]
+            if world > 1:
+                while len(chosen) < width:
+                    chosen += order[: width - len(chosen)]
+                chosen = chosen[rank * batch_size : (rank + 1) * batch_size]
+            yield epoch, [pairs[i] for i in chosen]
         epoch += 1
 
 
@@ -222,11 +239,31 @@ def _load_checkpoint(model: Any, optimizer: Any, scheduler: Any, folder: Path) -
 
 
 def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
+    """Train the model; with ``params.distributed`` set, across one process per GPU."""
+    from backend.core.engines.ml.training import distributed
+
+    if params.distributed.is_distributed:
+        if params.distributed.distributed_strategy != "ddp":
+            raise ValueError("Vision-language models train on several GPUs with ddp; fsdp is not supported")
+        if params.distributed.num_nodes > 1:
+            raise ValueError("Vision-language models train on the GPUs of one node; set nodes to 1")
+        if distributed.current() is None:
+            return distributed.launch(_train_vlm, params, params.distributed, hooks or RunHooks())
+    return _train_vlm(params, hooks or RunHooks())
+
+
+def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     import torch
+    import torch.distributed as dist
     from peft import LoraConfig, get_peft_model
     from transformers import AutoModelForImageTextToText, AutoProcessor, get_scheduler
 
-    run = hooks or RunHooks()
+    from backend.core.engines.ml.training import distributed
+
+    run = hooks
+    ctx = distributed.current()
+    rank, world = (ctx.rank, ctx.world_size) if ctx else (0, 1)
+    is_main = rank == 0
     if params.scheduler not in SCHEDULERS:
         raise ValueError(f"Unknown scheduler {params.scheduler!r}; use one of {', '.join(SCHEDULERS)}")
     if params.mixed_precision not in ("no", "bf16", "fp16"):
@@ -237,7 +274,8 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
     out_dir = Path(params.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     use_cuda = params.device == "cuda" or (params.device == "auto" and torch.cuda.is_available())
-    device = torch.device("cuda" if use_cuda else "cpu")
+    device = ctx.device if ctx else torch.device("cuda" if use_cuda else "cpu")
+    use_cuda = device.type == "cuda"
     precision_note = None
     amp_dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(params.mixed_precision)
     if params.mixed_precision == "fp16" and not use_cuda:
@@ -268,7 +306,7 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
     counts = _counts(model)
     batcher = PairBatcher(processor, model.get_base_model(), params.prompt, params.max_length)
 
-    per_step = params.batch_size * params.gradient_accumulation_steps
+    per_step = params.batch_size * params.gradient_accumulation_steps * world
     planned = math.ceil(math.ceil(len(train_pairs) / per_step) * params.num_epochs)
     max_steps = min(planned, params.max_steps) if params.max_steps > 0 else planned
     max_steps = max(1, max_steps)
@@ -278,6 +316,7 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
         params.scheduler, optimizer, num_warmup_steps=int(max_steps * params.warmup_ratio), num_training_steps=max_steps
     )
     scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype == torch.float16 and use_cuda)
+    wrapped: Any = model  # what the forward pass goes through: the DDP wrapper on several ranks
 
     start = 0
     history: list[dict[str, Any]] = []
@@ -288,7 +327,17 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
         start, history = _load_checkpoint(model, optimizer, scheduler, resumed)
         run.report(8, f"Resuming from step {start}", {})
 
+    def agreed(value: float) -> float:
+        """Rank 0's value on every rank, so all ranks take the same decisions."""
+        if ctx is None:
+            return value
+        box = torch.tensor([value], dtype=torch.float64, device=device)
+        dist.broadcast(box, src=0)
+        return float(box.item())
+
     def evaluate() -> float:
+        if ctx is not None and not is_main:
+            return agreed(0.0)  # rank 0 scores the validation split and shares the loss
         model.eval()
         total, n = 0.0, 0
         with torch.no_grad():
@@ -300,7 +349,7 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
                 total += float(loss) * len(chunk)
                 n += len(chunk)
         model.train()
-        return total / max(1, n)
+        return agreed(total / max(1, n))
 
     state: dict[str, Any] = {"stopped": False, "early": False, "target": False, "paused": 0.0}
     best, since = math.inf, 0
@@ -311,7 +360,9 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
         f"Training {counts['trainable']:,} of {counts['total']:,} parameters for {max_steps} steps on {device.type.upper()}",
         {},
     )
-    stream = _stream(train_pairs, params.batch_size, params.seed)
+    if ctx is not None:
+        wrapped = distributed.wrap_model(model, ctx)
+    stream = _stream(train_pairs, params.batch_size, params.seed, rank, world)
     for _ in range(start * params.gradient_accumulation_steps):  # the batches an earlier run consumed
         next(stream)
     model.train()
@@ -332,13 +383,21 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
             state["stopped"] = True
             break
         accumulated = 0.0
-        for _ in range(params.gradient_accumulation_steps):
+        for micro in range(params.gradient_accumulation_steps):
             _, chunk = next(stream)
             inputs = {k: v.to(device) for k, v in batcher.batch(chunk).items()}
-            with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-                loss = model(**inputs).loss / params.gradient_accumulation_steps
-            scaler.scale(loss).backward()
+            last_micro = micro == params.gradient_accumulation_steps - 1
+            # DDP averages gradients on the backward of the last micro-batch only.
+            sync = nullcontext() if ctx is None or last_micro else wrapped.no_sync()
+            with sync:
+                with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+                    loss = wrapped(**inputs).loss / params.gradient_accumulation_steps
+                scaler.scale(loss).backward()
             accumulated += float(loss.detach())
+        if ctx is not None:  # the mean over ranks, for the reported loss
+            box = torch.tensor([accumulated], dtype=torch.float64, device=device)
+            dist.all_reduce(box)
+            accumulated = float(box.item()) / world
         if params.grad_clip:
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(trainable, params.grad_clip)
@@ -366,12 +425,12 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
             f" · eval loss {entry['eval_loss']:.3f}" if "eval_loss" in entry else ""
         )
         run.report(10 + 80 * step / max_steps, message, {"step": step, "max_steps": max_steps, "last": entry})
-        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps:
+        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps and is_main:
             _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history)
             run.checkpoint_saved()
         if state["target"] or state["early"]:
             break
-    if state["stopped"]:  # a checkpoint to resume from
+    if state["stopped"] and is_main:  # a checkpoint to resume from
         _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history)
         run.checkpoint_saved()
     train_seconds = time.time() - started - state["paused"]
@@ -386,6 +445,9 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
         eval_loss = evaluate()
         metrics.update(eval_loss=round(eval_loss, 4), eval_perplexity=round(math.exp(min(20, eval_loss)), 2))
 
+    if not is_main:
+        dist.barrier()  # rank 0 saves and samples; the others wait, then end together
+        return {}
     run.report(95, "Saving model", {})
     model.save_pretrained(str(out_dir / "lora_adapter"))
     merged = model.merge_and_unload()
@@ -440,9 +502,12 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
         "pairs": {"train": len(train_pairs), "validation": len(val_pairs)},
         "history": history[-200:],
         "samples": samples,
-        "params": asdict(params),
+        "params": {**asdict(params), "distributed": params.distributed.model_dump()},
+        "distributed": distributed.summary(params.distributed) if ctx else None,
     }
     (out_dir / "training_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
     if not state["stopped"] and not params.keep_checkpoints:
         shutil.rmtree(checkpoints, ignore_errors=True)
+    if ctx is not None:
+        dist.barrier()
     return summary

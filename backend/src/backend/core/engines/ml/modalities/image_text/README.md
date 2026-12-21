@@ -40,6 +40,7 @@ None.
 
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/ml/test_image_text.py`
+- `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

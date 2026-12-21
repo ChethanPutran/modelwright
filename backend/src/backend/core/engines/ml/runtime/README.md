@@ -46,6 +46,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/federated/test_federated.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
