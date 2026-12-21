@@ -11,6 +11,14 @@ import shutil
 import tempfile
 from pathlib import Path
 
+# The tests train tiny models. With every core's worth of OpenMP threads on a busy shared machine (load above the core
+# count) the threads spin waiting for each other and a training test stalls for minutes (ISS-0516); a few threads are
+# plenty. Set before torch is imported; a value already in the environment is kept, and the DDP tests' subprocesses
+# inherit it.
+_TEST_THREADS = str(min(4, os.cpu_count() or 1))
+for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, _TEST_THREADS)
+
 if "RUNTIME_PATH" not in os.environ:
     _runtime = Path(tempfile.mkdtemp(prefix="modelwright-tests-"))
     os.environ["RUNTIME_PATH"] = str(_runtime)
