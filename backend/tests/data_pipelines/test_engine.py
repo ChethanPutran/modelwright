@@ -121,6 +121,14 @@ def test_a_build_needs_an_output_step() -> None:
         graph.check_runnable({"nodes": [node("a", "split")], "edges": []})
 
 
+def test_a_build_needs_the_output_step_to_name_its_dataset() -> None:
+    document = {"nodes": [node("src", "table_file"), node("out", "write_dataset")], "edges": edges(("src", "out"))}
+    with pytest.raises(DocumentError, match="Name the dataset"):
+        graph.check_runnable(document)
+    document["nodes"][1]["settings"] = {"dataset": "clean"}
+    assert graph.check_runnable(document) == "out"
+
+
 def test_image_steps_remove_bad_files_split_and_augment_reproducibly(store: DatasetStore, tmp_path: Path) -> None:
     dataset_id = upload_folder(store, image_folder(tmp_path / "pets"))
     document = image_document(dataset_id)

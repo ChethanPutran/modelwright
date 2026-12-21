@@ -140,6 +140,8 @@ def check_runnable(document: dict[str, Any]) -> str:
     output = output_node(document)
     if output is None:
         raise DocumentError("Add a 'Write dataset' step: a build writes its dataset")
+    if not str((output.get("settings") or {}).get("dataset") or "").strip():
+        raise DocumentError("Name the dataset to write in the 'Write dataset' step", str(output["id"]))
     order = topological_order(document)
     by_id = nodes_by_id(document)
     for node_id in ancestors(document, str(output["id"])):
