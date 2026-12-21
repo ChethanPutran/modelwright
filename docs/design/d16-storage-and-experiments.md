@@ -288,9 +288,11 @@ As described in [d13](d13-training-execution.md) §10: Runner buffer → node ag
   - plus anything referenced by a model version, a running attempt's resume point, or a pin by the user.
 - **Built (2026-12-21, ISS-0505):** the project policy (`keep_best` by one metric, `keep_last`) from the Checkpoints screen,
   which a training step can replace with its own (`checkpoint_retention: step`, `keep_best`, `keep_best_metric`,
-  `keep_last`; the metric's direction is derived from it). LM checkpoints are pruned while training and at the end; a
-  graph keeps a single `checkpoint.pt`, written every `checkpoint_every_epochs` epochs and kept after completion only with
-  `keep_last`. Not built: `keep_every_n_steps` milestones, pins, the delayed GC and the quota.
+  `keep_last`; the metric's direction is derived from it). LM checkpoints are pruned while training and at the end. A
+  graph writes its resume point `checkpoint.pt` every `checkpoint_every_epochs` epochs and keeps it after completion only
+  with `keep_last`; with `keep_best` > 0 it also copies each one to `checkpoints/checkpoint-<step>/checkpoint.pt`, and
+  those copies are ranked and pruned like LM checkpoints (the resume point is never ranked). Resuming from a copy
+  continues from that epoch (ISS-0508). Not built: `keep_every_n_steps` milestones, pins, the delayed GC and the quota.
 - **Retention service:** a background worker evaluates the policy after each commit and marks the rest `deleted`. A delayed GC removes the objects; the delay (e.g. 24 h) allows undo. Dead-attempt prefixes without commits are removed after N days.
 - **Quotas:** storage per project is metered (`usage_records` with resource `storage_gb_month`) and can be budgeted ([d15](d15-scheduling-and-recovery.md) §7).
 - **Operations in the UI:** list checkpoints with metrics; resume a run from a checkpoint; **fork** a new run from a checkpoint with a changed recipe (records lineage `derived_from`); consolidate and export (safetensors + MGIR) or register as a model version.

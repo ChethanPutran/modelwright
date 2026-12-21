@@ -627,6 +627,14 @@ def _metrics_at(step_no: float, points: list[dict[str, Any]]) -> dict[str, float
     return out
 
 
+def _epoch_at(step_no: float, points: list[dict[str, Any]]) -> float | None:
+    """The epoch of the series point charted at ``step_no`` (None when none was)."""
+    for point in points:
+        if _number(point.get("step")) == step_no:
+            return _number(point.get("epoch"))
+    return None
+
+
 def _created(path: Path) -> str:
     return datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat()
 
@@ -635,7 +643,8 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
     """Checkpoints of a training step that are on disk, newest first.
 
     The LM trainer keeps ``checkpoints/checkpoint-<step>`` folders while it trains (``save_total_limit``) and keeps
-    them after the step only when it was stopped; the graph trainer keeps one ``checkpoint.pt`` when stopped. Pruned
+    them after the step only when it was stopped; the graph trainer keeps one ``checkpoint.pt`` when stopped (or kept
+    by ``keep_last``), and with a best-k policy a copy of each in ``checkpoints/checkpoint-<step>/checkpoint.pt``. Pruned
     checkpoints are not recorded anywhere, so only present ones are listed (ISS-0094)."""
     root = _output_dir(step)
     points = _series(step)
@@ -649,8 +658,10 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
         if match is None:
             continue
         number = int(match.group(1))
-        state = _hf_state(path)
-        epoch = _number(state.get("epoch"))
+        # A graph run's best-k copy (checkpoint-<step>/checkpoint.pt) has no trainer state: its epoch is the series'.
+        graph_copy = (path / GRAPH_CHECKPOINT_FILE).is_file()
+        state = {} if graph_copy else _hf_state(path)
+        epoch = _number(state.get("epoch")) if not graph_copy else _epoch_at(number, points)
         found.append(
             {
                 "id": f"ck_{number}",
@@ -662,7 +673,7 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
                 "is_best": False,
                 "is_last": False,
                 "uri": str(path),
-                "promotable": True,
+                "promotable": not graph_copy,  # graph training state is not a servable model (promote refuses)
                 "created_at": _created(path),
                 "includes": _parts(path),
             }

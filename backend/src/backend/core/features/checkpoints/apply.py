@@ -11,7 +11,7 @@ from typing import Any
 
 from backend.core.engines.ml.training.retention import RetentionPolicy, prune
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
-from backend.core.pipeline.engine.run_insights import scan_checkpoints
+from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, scan_checkpoints
 
 
 def apply_retention(
@@ -19,4 +19,7 @@ def apply_retention(
 ) -> list[dict[str, Any]]:
     """Prune the step's checkpoints the policy does not keep; ``keep_newest`` while the step is still training."""
     step = {"outputs": {"output_path": str(output_dir)}, METRIC_SERIES_KEY: list(metric_series)}
-    return prune(output_dir, scan_checkpoints(step), policy, keep_newest)
+    # A graph's rolling checkpoint.pt is the trainer's resume point, not a ranked checkpoint: the trainer removes it.
+    resume_point = output_dir / GRAPH_CHECKPOINT_FILE
+    ranked = [c for c in scan_checkpoints(step) if Path(str(c.get("uri") or "")) != resume_point]
+    return prune(output_dir, ranked, policy, keep_newest)

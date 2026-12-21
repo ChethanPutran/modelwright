@@ -210,6 +210,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                    else project_output_path(settings.MODEL_STORAGE_PATH, "training", job_project(job), str(job.job_id))).resolve()
         # On the step, so a stopped run's checkpoints are found without its outputs (ISS-0220).
         c.output_model_path = str(out_dir)
+        policy = await _retention_policy(job)
+        series: list[dict[str, Any]] = job.metadata.setdefault(METRIC_SERIES_KEY, [])
         params = GraphTrainingParams(
             package=package, dataset_path=dataset, output_dir=str(out_dir), task=c.graph_task,
             target_column=c.target_column, optimizer=c.optimizer, learning_rate=c.learning_rate,
@@ -220,7 +222,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             resume_from=c.resume_from, normalization_path=c.normalization_path, cv_folds=c.cv_folds,
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
             extras=_extras(c), distributed=_distribution(c),
-            checkpoint_every_epochs=c.checkpoint_every_epochs, keep_checkpoint=(await _retention_policy(job)).keep_last,
+            checkpoint_every_epochs=c.checkpoint_every_epochs, keep_checkpoint=policy.keep_last,
+            keep_epoch_checkpoints=policy.keep_best > 0,
         )
         control = self._control_for(job)
         library = await asyncio.to_thread(_custom_library, package, store.project(c.model_graph))
@@ -229,11 +232,17 @@ class TrainingHandler(BaseHandler[TrainingJob]):
         if params.distributed.is_distributed and library:
             raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")
 
+        def on_checkpoint() -> None:  # best-k: rank the epoch copies so far (the newest stays while training)
+            _prune(out_dir, series, policy, keep_newest=True)
+
         def train(report: Any) -> dict[str, Any]:
             with scoped_components(library):
-                return train_graph(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control))
+                return train_graph(params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control,
+                                                    checkpoint_saved=on_checkpoint))
 
         result: dict[str, Any] = await self._run_with_progress(job, train)
+        if params.keep_epoch_checkpoints and not result.get("stopped_early"):
+            await asyncio.to_thread(_prune, out_dir, series, policy, False)
         m = result["metrics"]
         headline = ", ".join(f"{k} {v}" for k, v in m.items() if k in ("val_accuracy", "val_r2", "val_loss"))
         result.update({
