@@ -30,7 +30,7 @@ cycle.
 
 ### Depends on
 
-`engines.ml.training`, `features.registry`, `pipeline.engine`, `platform.database`, `platform.db`
+`engines.ml.runtime`, `engines.ml.training`, `features.registry`, `pipeline.engine`, `platform.database`, `platform.db`
 
 ### Imported by
 
@@ -44,5 +44,6 @@ None.
 
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
+- `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 
 <!-- module-facts:end -->

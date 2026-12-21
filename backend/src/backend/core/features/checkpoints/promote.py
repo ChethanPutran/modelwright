@@ -4,16 +4,22 @@ The checkpoint's weights (and the step's tokenizer, which Hugging Face checkpoin
 ``<models>/promoted/<execution>/<node>/<checkpoint>/``, so retention can prune the checkpoint later without breaking the
 version. The copy becomes the next version of a registered model, and a ``promoted`` lineage edge links it to the
 checkpoint and the run that saved it.
+
+A Model Studio graph checkpoint (``checkpoint.pt``) is training state, not a model: it is exported as a graph model folder
+made of the step's finished model folder (generated code, graph, preprocessing spec, input reference) with the
+checkpoint's weights in place of the final ones (ISS-0137).
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import shutil
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.features.registry.service import ModelRegistry
 from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, scan_checkpoints
 from backend.core.pipeline.engine.run_store import RunStore
@@ -64,6 +70,54 @@ def copy_checkpoint(checkpoint_dir: Path, output_dir: Path | None, destination: 
     return destination
 
 
+# What the trainer leaves in a graph step's folder besides the model: its resume point and the best-k copies.
+GRAPH_TRAINING_STATE = {GRAPH_CHECKPOINT_FILE, "checkpoints", graph_runtime.WEIGHTS_FILE}
+
+
+def graph_checkpoint_file(source: Path) -> Path | None:
+    """The ``checkpoint.pt`` a graph checkpoint entry names (the file, or a best-k copy's folder); None for others."""
+    if source.name == GRAPH_CHECKPOINT_FILE:
+        return source
+    inside = source / GRAPH_CHECKPOINT_FILE
+    return inside if inside.is_file() else None
+
+
+def export_graph_checkpoint(
+    checkpoint_file: Path, model_dir: Path, destination: Path, checkpoint: dict[str, Any]
+) -> Path:
+    """A servable graph model at ``destination``: ``model_dir``'s files with the checkpoint's weights.
+
+    Raises ``CheckpointPromoteError`` when the step left no finished model folder or the checkpoint was made from a
+    different revision of the graph."""
+    import torch
+    from safetensors.torch import save_file
+
+    if destination.exists():
+        return destination  # promoted before
+    if not graph_runtime.is_graph_model(model_dir):
+        raise CheckpointPromoteError(
+            "The step did not finish writing its model (no spec.json or model.py), so its preprocessing is unknown; "
+            "resume the run from this checkpoint and promote a checkpoint of that run"
+        )
+    state = torch.load(checkpoint_file, map_location="cpu", weights_only=True)
+    trained = graph_runtime.read_json(model_dir / "metrics.json")
+    if trained.get("graph_revision") and state.get("graph_revision") != trained["graph_revision"]:
+        raise CheckpointPromoteError("The checkpoint was made from a different revision of the graph than the step's model")
+    staging = destination.with_name(destination.name + ".tmp")
+    shutil.rmtree(staging, ignore_errors=True)
+    shutil.copytree(model_dir, staging, ignore=lambda folder, names: (
+        [n for n in names if n in GRAPH_TRAINING_STATE] if Path(folder) == model_dir else []))
+    weights = state["model"]
+    save_file({k: v.contiguous() for k, v in weights.items()}, str(staging / graph_runtime.WEIGHTS_FILE))
+    trained.update({
+        "metrics": checkpoint.get("metrics") or {},
+        "promoted_from": {"checkpoint": checkpoint.get("id"), "epoch": state.get("epoch"), "step": state.get("step")},
+    })
+    (staging / "metrics.json").write_text(json.dumps(trained, indent=2, default=str), encoding="utf-8")
+    staging.replace(destination)
+    return destination
+
+
 def find_checkpoint(step: dict[str, Any], checkpoint_id: str) -> dict[str, Any]:
     """The step's checkpoint ``checkpoint_id`` on disk; raises ``CheckpointNotFoundError``."""
     found = next((c for c in scan_checkpoints(step) if c["id"] == checkpoint_id), None)
@@ -92,17 +146,19 @@ async def promote_checkpoint(
     node_id = str(step["node_id"])
     checkpoint = await asyncio.to_thread(find_checkpoint, step, checkpoint_id)
     source = Path(str(checkpoint["uri"]))
-    if source.name == GRAPH_CHECKPOINT_FILE:
-        raise CheckpointPromoteError(
-            "A Model Studio graph checkpoint holds training state, not a servable model; "
-            "register the step's finished model on the Models screen instead"
-        )
+    graph_file = graph_checkpoint_file(source)
     await registry.store.get_model(project_id, model_name)  # an unknown model fails before anything is copied
     destination = models_root / PROMOTED_DIR / execution_id / node_id / checkpoint_id
     destination.parent.mkdir(parents=True, exist_ok=True)
     outputs = step.get("outputs") or {}
     output_dir = outputs.get("model_path") or outputs.get("output_path")
-    copied = await asyncio.to_thread(copy_checkpoint, source, Path(output_dir) if output_dir else None, destination)
+    if graph_file is not None:
+        # The step's model folder: where its resume point checkpoint.pt sits, or two up from a best-k copy's folder
+        # (<model>/checkpoints/checkpoint-<step>/checkpoint.pt).
+        model_dir = source.parent if source == graph_file else source.parent.parent
+        copied = await asyncio.to_thread(export_graph_checkpoint, graph_file, model_dir, destination, checkpoint)
+    else:
+        copied = await asyncio.to_thread(copy_checkpoint, source, Path(output_dir) if output_dir else None, destination)
     description = note or f"Checkpoint {checkpoint_id} (step {checkpoint['step']}) of run {execution_id[:8]}"
     version = await registry.add_promoted_version(
         project_id,

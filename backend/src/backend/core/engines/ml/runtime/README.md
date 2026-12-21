@@ -31,7 +31,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -39,6 +39,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Tests
 
+- `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/federated/test_federated.py`
@@ -52,6 +53,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
+- `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/monitoring/test_input_drift.py`

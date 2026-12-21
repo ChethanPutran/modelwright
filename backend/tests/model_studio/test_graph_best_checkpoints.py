@@ -99,8 +99,8 @@ def test_retention_keeps_the_best_copies_and_never_the_resume_point(tmp_path: Pa
     listed = scan_checkpoints({"outputs": {"output_path": str(out)}, METRIC_SERIES_KEY: series})
     copies = {c["id"]: c for c in listed if c["id"] != "ck_graph"}
     assert {c: (v["epoch"], v["metrics"]["val_loss"], v["promotable"]) for c, v in copies.items()} == {
-        "ck_10": (2, 0.3, False),
-        "ck_20": (4, 0.4, False),
+        "ck_10": (2, 0.3, True),
+        "ck_20": (4, 0.4, True),
     }
 
 

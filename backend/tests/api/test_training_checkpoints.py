@@ -219,3 +219,52 @@ def test_resources_serve_the_steps_samples_with_markers(client: TestClient, stor
     assert usage["steps_total"] is None  # the step did not complete
     assert client.get(f"/api/v1/pipelines/executions/{RUN}/nodes/nope/resources").status_code == 404
     assert client.get(f"/api/v1/pipelines/executions/{RUN}/nodes/train/resources", headers=OTHER).status_code == 404
+
+
+def test_promoting_a_graph_checkpoint_registers_a_servable_graph_model(
+    client: TestClient, stores: dict[str, Any], tmp_path: Path
+) -> None:
+    """ISS-0137: the checkpoint is exported with the step's finished model folder and its own weights."""
+    import copy as copy_module
+
+    import numpy as np
+    import pandas as pd
+
+    from backend.core.engines.ml.runtime import graph_runtime
+    from backend.core.engines.model_studio.templates import get_template
+    from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
+
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(200, 16)).astype(np.float32)
+    frame = pd.DataFrame(x, columns=[f"f{i}" for i in range(16)])
+    frame["price"] = x[:, 0] * 2.0 - x[:, 1]
+    frame.to_csv(tmp_path / "d.csv", index=False)
+    template = get_template("mlp_regressor")
+    assert template is not None
+    graph_out = tmp_path / "graph-out"
+    train_graph(
+        GraphTrainingParams(
+            package=copy_module.deepcopy(template["package"]), dataset_path=str(tmp_path / "d.csv"),
+            output_dir=str(graph_out), batch_size=32, num_epochs=3, early_stopping_patience=0,
+            keep_epoch_checkpoints=True,
+        )
+    )
+    run_id = "00000000-0000-0000-0000-0000000000d2"
+    step = {
+        **_step(graph_out),
+        "status": "completed",
+        "metric_series": [{"step": 5.0 * n, "epoch": float(n), "val_loss": 1.0 / n} for n in (1, 2, 3)],
+    }
+    client.portal.call(
+        stores["runs"].save,
+        {"execution_id": run_id, "pipeline_name": "prices", "project_id": "default", "run_number": 2,
+         "status": "completed", "started_at": "2026-12-21T10:00:00+00:00", "steps": [step]},
+    )
+    client.portal.call(stores["registry"].create_model, "default", "prices", "tabular_regression", None, "ada")
+    response = client.post(
+        f"/api/v1/pipelines/executions/{run_id}/checkpoints/ck_10/promote", json={"model_name": "prices"}
+    )
+    assert response.status_code == 201, response.text
+    exported = tmp_path / "models" / "promoted" / run_id / "train" / "ck_10"
+    assert graph_runtime.is_graph_model(exported)
+    assert (exported / graph_runtime.WEIGHTS_FILE).is_file() and not (exported / "checkpoints").exists()

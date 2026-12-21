@@ -49,6 +49,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/deployment/test_deploy_stack.py`
@@ -70,6 +71,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
+- `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/monitoring/test_input_drift.py`

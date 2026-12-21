@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.common.enums import NodeType
+from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
 from backend.core.engines.ml.training.retention import RetentionPolicy, read_ledger
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.platform.environment import RunEnvironment, describe_environment, short_commit
@@ -673,7 +674,8 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
                 "is_best": False,
                 "is_last": False,
                 "uri": str(path),
-                "promotable": not graph_copy,  # graph training state is not a servable model (promote refuses)
+                # A graph's copy is exported with the step's finished model folder, so it needs one (ISS-0137).
+                "promotable": is_graph_model(root) if graph_copy else True,
                 "created_at": _created(path),
                 "includes": _parts(path),
             }
@@ -693,7 +695,7 @@ def scan_checkpoints(step: dict[str, Any]) -> list[dict[str, Any]]:
                 "is_best": False,
                 "is_last": False,
                 "uri": str(graph_file),
-                "promotable": False,  # training state of a Model Studio graph, not a servable model (promote refuses)
+                "promotable": is_graph_model(root),  # exported with the step's finished model folder (ISS-0137)
                 "created_at": _created(graph_file),
                 "includes": _parts(graph_file),
             }

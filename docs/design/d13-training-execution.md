@@ -505,7 +505,10 @@ compares across trials.
 - **Promote** copies a checkpoint's model files (not optimizer, scheduler or RNG state) and the step's tokenizer to
   `<models>/promoted/<execution>/<node>/<checkpoint>/`, so later pruning cannot break the version. The copy becomes
   the next version of a registry model, and a `promoted` lineage edge (checkpoint → model) is recorded; the run store
-  keeps recorded edges when it saves the run again. Graph checkpoints (`checkpoint.pt`, training state) are refused.
+  keeps recorded edges when it saves the run again. A graph checkpoint (`checkpoint.pt`, training state) is exported
+  as a graph model: the step's finished model folder (`model.py`, `graph.json`, `spec.json`, input reference, without the
+  resume point and best-k copies) with the checkpoint's weights as `weights.safetensors`, refused when the graph revision
+  differs or the step never wrote its folder; `metrics.json` keeps the split and names the checkpoint (ISS-0137).
 
 ### 14.3 Recipe estimate (`core/features/training/estimate.py`)
 
