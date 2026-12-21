@@ -24,7 +24,10 @@ export default function EstimatePanel({ estimate, loading, error, onApply }) {
     <InspectorPane width={280} bodySx={{ lineHeight: 'normal' }} title="Estimate" actions={e && <Box component="span" sx={{ ...lab, lineHeight: 'normal' }}>{BASIS[e.basis]}</Box>}>
       {loading && <LinearProgress sx={{ height: 2, mb: 1 }} />}
       {error && <Alert severity="warning">{error}</Alert>}
-      {e && (
+      {e && e.peak_memory_gb == null && (
+        <Alert severity="info">Nothing to estimate yet: link a model graph and a dataset to this recipe to see memory, time and where it fits.</Alert>
+      )}
+      {e && e.peak_memory_gb != null && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: 12 }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
