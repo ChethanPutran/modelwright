@@ -17,6 +17,7 @@ from backend.api.schemas.compute import (
     ComputeBackend,
     ComputeCostReport,
     Machine,
+    MachineEdit,
     MachineRegistration,
     MachineRegistrationRecord,
     MachineUtilizationSeries,
@@ -149,3 +150,45 @@ async def revoke_machine_registration(
     label = revoked["machine_id"] or registration_id
     annotate(request, resource_id=registration_id, resource_label=label, summary="machine registration revoked")
     return MachineRegistrationRecord.model_validate(revoked)
+
+
+@router.patch("/machines/{machine_id}", response_model=Machine)
+async def edit_machine(
+    machine_id: str,
+    body: MachineEdit,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+) -> Machine:
+    """Change a machine's display name (shared workers only)."""
+    try:
+        await service.rename_machine(get_orchestrator(), machine_id, body.name)
+    except service.MachineNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except service.MachineError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    annotate(request, resource_id=machine_id, resource_label=machine_id, summary="machine renamed")
+    registered = await registrations.registered_machines()
+    found = [{**m, "registered": m["id"] in registered} for m in await service.machines(get_orchestrator())]
+    return Machine.model_validate(next(m for m in found if m["id"] == machine_id))
+
+
+@router.delete("/machines/{machine_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_machine(
+    machine_id: str,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+) -> None:
+    """Remove a machine that stopped reporting, with its display name, and revoke its registration so it cannot join
+    again with the same token. A machine that is online is refused (409)."""
+    try:
+        await service.remove_machine(get_orchestrator(), machine_id)
+    except service.MachineNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except service.MachineError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    for record in await registrations.registrations():
+        if record["machine_id"] == machine_id and record.get("state") != "revoked":
+            await registrations.revoke(record["id"])
+    annotate(request, resource_id=machine_id, resource_label=machine_id, summary="machine removed")
