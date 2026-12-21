@@ -3,7 +3,7 @@
 import { Alert, Box, Button, LinearProgress, Link, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { alpha } from '@mui/material/styles';
-import { Panel, StatTile, StatusDot, cardTableSx, cardHeadSx, designTileSx } from '../../components/ui';
+import { Panel, StatTile, StatusDot, cardTableSx, cardHeadSx, designTileSx, useConfirm } from '../../components/ui';
 import ActionNotice from '../../components/ui/ActionNotice';
 import PageHeading from '../../components/ui/PageHeading';
 import XYChart from '../../components/ui/XYChart';
@@ -33,6 +33,7 @@ export default function SweepDetail({ sweepId }) {
   const sweep = useApiData(() => getSweep(sweepId), `sweep|${sweepId}`);
   const trials = useApiData(() => getTrials(sweepId), `trials|${sweepId}`);
   const action = usePlannedAction();
+  const [confirm, confirmDialog] = useConfirm();
   const s = sweep.data;
   if (sweep.error) return <Alert severity="error">{sweep.error}</Alert>;
   if (!s) return <LinearProgress />;
@@ -61,6 +62,11 @@ export default function SweepDetail({ sweepId }) {
   const logX = xParam?.kind === 'log_uniform' && xParam.low && xParam.high;
 
   const act = async (name) => {
+    if (name === 'stop' && !(await confirm({
+      title: 'Stop this sweep?',
+      message: 'No new trials start and the running ones are stopped. A stopped sweep cannot be resumed.',
+      confirmLabel: 'Stop sweep', destructive: true,
+    }))) return;
     const res = await action.run(() => controlSweep(sweepId, name), `Sweep ${name === 'stop' ? 'stopped' : name === 'pause' ? 'paused' : 'resumed'}.`);
     if (res) sweep.reload();
   };
@@ -90,6 +96,7 @@ export default function SweepDetail({ sweepId }) {
                       sx={{ mx: '-20px', mb: '2px', height: 3, bgcolor: 'divider', '& .MuiLinearProgress-bar': { transition: 'none' } }} />
       <UsedByPipelines recipeId={s.recipe_id} />
       <ActionNotice notice={action.notice} onClose={action.clear} />
+      {confirmDialog}
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
         <StatTile sx={designTileSx} label={`Best ${objective.label}`} value={s.best ? objectiveText(s.best.value) : '—'} hint={s.best ? `trial ${s.best.trial_number}` : 'no finished trial yet'} />
