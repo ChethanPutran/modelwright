@@ -180,7 +180,10 @@ def test_saved_pipeline_round_trip_with_revisions_and_conflicts(client: TestClie
 
     code = client.get(f"{path}/code").json()
     assert code["format"] == "yaml" and "name: retina v2" in code["text"] and "type: preprocessing" in code["text"]
-    assert client.get(f"{path}/code", params={"format": "python"}).status_code == 400
+    python = client.get(f"{path}/code", params={"format": "python"}).json()
+    assert python["format"] == "python" and "from modelwright import Client, Pipeline" in python["text"]
+    assert "pipeline.add_step(" in python["text"] and "client.pipelines.run(pipeline)" in python["text"]
+    assert client.get(f"{path}/code", params={"format": "rust"}).status_code == 422
 
     assert client.delete(path).status_code == 204
     assert client.get(path).status_code == 404

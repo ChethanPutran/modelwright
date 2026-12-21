@@ -34,8 +34,11 @@ def test_sdk_info_describes_the_real_api_for_the_project(client: TestClient) -> 
     assert info["base_url"] == "http://testserver/api/v1"
     assert info["openapi_url"] == "http://testserver/openapi.json"
     assert info["token_env_var"] == "MW_TOKEN"
-    assert [c["id"] for c in info["clients"]] == ["rest"]  # no SDK or CLI package exists yet
-    codes = "\n".join(s["code"] for s in info["clients"][0]["snippets"])
+    assert [c["id"] for c in info["clients"]] == ["python", "cli", "rest"]
+    assert {c["package"] for c in info["clients"][:2]} == {"modelwright-sdk"}
+    assert f'project_id="{project["id"]}"' in info["clients"][0]["snippets"][0]["code"]
+    assert "mw run my-pipeline" in info["clients"][1]["snippets"][0]["code"]
+    codes = "\n".join(s["code"] for s in info["clients"][2]["snippets"])
     assert f"X-Project-Id: {project['id']}" in codes and "/pipelines/executions/<execution_id>" in codes
     assert client.get("/api/v1/openapi.json").status_code in (401, 404)  # served at the root, not under the prefix
     assert client.get("/openapi.json").status_code == 200

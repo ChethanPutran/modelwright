@@ -19,6 +19,7 @@ from backend.api.routes import automations as automations_routes
 from backend.api.routes import batch_inference as batch_inference_routes
 from backend.api.routes import bundles as bundles_routes
 from backend.api.routes import checkpoints as checkpoints_routes
+from backend.api.routes import classroom as classroom_routes
 from backend.api.routes import collaboration as collaboration_routes
 from backend.api.routes import compute as compute_routes
 from backend.api.routes import (
@@ -35,6 +36,7 @@ from backend.api.routes import data_pipelines as data_pipelines_routes
 from backend.api.routes import data_sources as data_sources_routes
 from backend.api.routes import datasets as datasets_routes
 from backend.api.routes import evaluation as evaluation_routes
+from backend.api.routes import federated as federated_routes
 from backend.api.routes import general as general_router
 from backend.api.routes import labeling as labeling_routes
 from backend.api.routes import model_graph_steps as model_graph_step_routes
@@ -61,8 +63,10 @@ from backend.core.features.assistant import reset_assistant_store
 from backend.core.features.automations import reset_automation_store, run_scheduler
 from backend.core.features.bundles.import_store import reset_import_store
 from backend.core.features.checkpoints.store import reset_project_settings_store
+from backend.core.features.classroom import reset_classroom_store
 from backend.core.features.collaboration.store import reset_collaboration_store
 from backend.core.features.data_sources import get_data_source_store, reset_data_source_store
+from backend.core.features.federated import get_federated_store, reset_federated_store
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.monitoring import reset_monitoring_store, run_collector
 from backend.core.features.plugins import get_plugin_registry
@@ -133,6 +137,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except SQLAlchemyError as exc:
         logger.error("Could not mark unfinished Hub imports: %s", exc)
 
+    # Federated jobs run in this process only: one left running by the previous process cannot continue.
+    try:
+        if failed_jobs := await get_federated_store().fail_unfinished():
+            logger.warning("Marked %d federated job(s) interrupted by a server restart as failed", failed_jobs)
+    except SQLAlchemyError as exc:
+        logger.error("Could not mark unfinished federated jobs: %s", exc)
+
     # Sweeps left running by a previous process continue (their lost trials are marked failed).
     try:
         await get_sweep_service().resume_unfinished()
@@ -167,6 +178,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await background
 
     await shutdown_sweep_service()
+    await federated_routes.shutdown_federated_service()
     await model_studio_routes.get_model_studio_controller().close_live()  # save live rooms' pending revisions
     for task_name in ("utilization_sampler", "metrics_collector"):
         task = getattr(app.state, task_name, None)
@@ -200,6 +212,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await reset_project_settings_store()
     await reset_monitoring_store()
     await reset_rollout_store()
+    await reset_classroom_store()
+    await reset_federated_store()
     await reset_automation_store()
     await reset_assistant_store()
     await reset_import_analysis_store()
@@ -259,6 +273,8 @@ app.include_router(secrets_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(plugins_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(compute_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(sdk_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(classroom_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(federated_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(bundles_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(labeling_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_sources_routes.router, prefix=settings.API_V1_PREFIX)

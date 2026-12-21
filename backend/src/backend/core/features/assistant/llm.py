@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from typing import Any
 
@@ -50,6 +50,9 @@ questions. The canvas state sent with each message is the user's current pipelin
 for update or remove actions."""
 
 ClientFactory = Callable[[str, float], Any]
+# Streaming: ``emit("text", {"text": chunk})`` for each piece of the reply, ``emit("tool", {"name": ...})`` when a tool
+# starts. A reply without an emitter is not streamed.
+Emit = Callable[[str, dict[str, Any]], Awaitable[None]]
 
 
 class AssistantNotConfiguredError(RuntimeError):
@@ -88,13 +91,40 @@ async def _create(client: Any, params: dict[str, Any]) -> Any:
         raise AssistantUnavailableError("The Claude API could not be reached") from exc
 
 
+async def _stream(client: Any, params: dict[str, Any], emit: Emit) -> Any:
+    """One streamed Messages API call: text deltas go to ``emit``; returns the final message like ``_create``."""
+    import anthropic
+
+    try:
+        async with client.beta.messages.stream(**params) as stream:
+            async for text in stream.text_stream:
+                await emit("text", {"text": text})
+            return await stream.get_final_message()
+    except anthropic.AuthenticationError as exc:
+        raise AssistantUnavailableError("The Claude API rejected the key (check ANTHROPIC_API_KEY)") from exc
+    except anthropic.PermissionDeniedError as exc:
+        raise AssistantUnavailableError("The Claude API key may not use this model") from exc
+    except anthropic.NotFoundError as exc:
+        raise AssistantUnavailableError(f"Unknown model {params.get('model')!r} (check ASSISTANT_MODEL)") from exc
+    except anthropic.RateLimitError as exc:
+        raise AssistantUnavailableError("The Claude API is rate limited; try again in a minute") from exc
+    except anthropic.APIStatusError as exc:
+        logger.warning("Claude API error %s (request %s)", exc.status_code, getattr(exc, "request_id", None))
+        raise AssistantUnavailableError(f"The Claude API answered with an error ({exc.status_code})") from exc
+    except anthropic.APIConnectionError as exc:
+        raise AssistantUnavailableError("The Claude API could not be reached") from exc
+
+
 def _texts(content: list[Any]) -> str:
     return "\n\n".join(b.text for b in content if getattr(b, "type", None) == "text" and b.text).strip()
 
 
-async def reply(client: Any, model: str, messages: list[dict[str, Any]], toolbox: Toolbox) -> str:
+async def reply(
+    client: Any, model: str, messages: list[dict[str, Any]], toolbox: Toolbox, emit: Emit | None = None
+) -> str:
     """Run the tool loop for the last user message and return the reply text; ``toolbox`` keeps what the tools
-    attached (proposals, evidence, suggestions). ``messages`` grows with the turns of this reply."""
+    attached (proposals, evidence, suggestions). ``messages`` grows with the turns of this reply. With ``emit`` the
+    text is streamed as it is written."""
     params: dict[str, Any] = {
         "model": model,
         "max_tokens": MAX_TOKENS,
@@ -107,7 +137,8 @@ async def reply(client: Any, model: str, messages: list[dict[str, Any]], toolbox
         "fallbacks": "default",
     }
     for _ in range(MAX_TOOL_ROUNDS):
-        response = await _create(client, {**params, "messages": messages})
+        request = {**params, "messages": messages}
+        response = await (_stream(client, request, emit) if emit else _create(client, request))
         stop = response.stop_reason
         if stop == "refusal":
             return REFUSAL_TEXT
@@ -123,6 +154,8 @@ async def reply(client: Any, model: str, messages: list[dict[str, Any]], toolbox
         messages.append({"role": "assistant", "content": response.content})
         results = []
         for block in uses:
+            if emit:
+                await emit("tool", {"name": block.name})
             content, is_error = await toolbox.run(block.name, block.input)
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
         messages.append({"role": "user", "content": results})
@@ -177,6 +210,92 @@ class OpenAICompatClient:
             return dict(response.json())
         except ValueError as exc:
             raise AssistantUnavailableError(f"The local model at {self.base_url} did not answer with JSON") from exc
+
+    async def chat_stream(self, params: dict[str, Any], emit: Emit) -> dict[str, Any]:
+        """``chat`` with ``stream: true``: text deltas go to ``emit`` (reasoning in ``<think>`` is held back); returns the
+        assembled answer in the same shape as ``chat``."""
+        content = ""
+        finish: str | None = None
+        calls: dict[int, dict[str, Any]] = {}
+        think = _ThinkFilter()
+        try:
+            async with self._http.stream("POST", "/chat/completions", json={**params, "stream": True}) as response:
+                if response.status_code >= HTTPStatus.BAD_REQUEST:
+                    await response.aread()
+                    raise AssistantUnavailableError(_openai_error(response, params.get("model")))
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:") or line.strip() == "data: [DONE]":
+                        continue
+                    try:
+                        choice = json.loads(line[5:])["choices"][0]
+                    except (ValueError, KeyError, IndexError, TypeError) as exc:
+                        raise AssistantUnavailableError(
+                            "The local model server answered in an unexpected format"
+                        ) from exc
+                    delta = choice.get("delta") or {}
+                    if delta.get("content"):
+                        content += delta["content"]
+                        if visible := think.feed(delta["content"]):
+                            await emit("text", {"text": visible})
+                    for fragment in delta.get("tool_calls") or []:
+                        _merge_tool_call(calls, fragment)
+                    finish = choice.get("finish_reason") or finish
+        except httpx.TimeoutException as exc:
+            raise AssistantUnavailableError(f"The local model at {self.base_url} did not answer in time") from exc
+        except httpx.TransportError as exc:
+            raise AssistantUnavailableError(
+                f"The local model server at {self.base_url} could not be reached (check ASSISTANT_BASE_URL)"
+            ) from exc
+        if tail := think.flush():
+            await emit("text", {"text": tail})
+        message: dict[str, Any] = {"content": content}
+        if calls:
+            message["tool_calls"] = [calls[i] for i in sorted(calls)]
+        return {"choices": [{"message": message, "finish_reason": finish}]}
+
+
+class _ThinkFilter:
+    """Drops ``<think>...</think>`` from a stream of text chunks (a tag may be split between chunks)."""
+
+    OPEN, CLOSE = "<think>", "</think>"
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._inside = False
+
+    def feed(self, chunk: str) -> str:
+        """The part of ``chunk`` (with what was held back) that is visible."""
+        self._buffer += chunk
+        out = ""
+        while True:
+            tag = self.CLOSE if self._inside else self.OPEN
+            index = self._buffer.find(tag)
+            if index >= 0:
+                if not self._inside:
+                    out += self._buffer[:index]
+                self._buffer = self._buffer[index + len(tag) :]
+                self._inside = not self._inside
+                continue
+            keep = next((n for n in range(len(tag) - 1, 0, -1) if self._buffer.endswith(tag[:n])), 0)
+            ready, self._buffer = self._buffer[: len(self._buffer) - keep], self._buffer[len(self._buffer) - keep :]
+            return out + ("" if self._inside else ready)
+
+    def flush(self) -> str:
+        """What is still held back at the end of the stream (an unfinished tag is plain text)."""
+        rest, self._buffer = self._buffer, ""
+        return "" if self._inside else rest
+
+
+def _merge_tool_call(calls: dict[int, dict[str, Any]], delta: dict[str, Any]) -> None:
+    """Add one streamed tool-call fragment to the call it belongs to (by index)."""
+    call = calls.setdefault(
+        int(delta.get("index") or 0), {"id": None, "type": "function", "function": {"name": "", "arguments": ""}}
+    )
+    if delta.get("id"):
+        call["id"] = delta["id"]
+    function = delta.get("function") or {}
+    call["function"]["name"] += function.get("name") or ""
+    call["function"]["arguments"] += function.get("arguments") or ""
 
 
 def _openai_error(response: httpx.Response, model: Any) -> str:
@@ -254,7 +373,9 @@ async def _force_followups(client: Any, model: str, chat: list[dict[str, Any]], 
     await toolbox.run("suggest_followups", _arguments(call))
 
 
-async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], toolbox: Toolbox) -> str:
+async def reply_openai(
+    client: Any, model: str, messages: list[dict[str, Any]], toolbox: Toolbox, emit: Emit | None = None
+) -> str:
     """``reply`` for an OpenAI-compatible server: the same tools and loop, in the chat-completions format."""
     params: dict[str, Any] = {
         "model": model,
@@ -264,7 +385,8 @@ async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], 
     }
     chat = [{"role": "system", "content": SYSTEM_PROMPT + LOCAL_PROMPT_ADDENDUM}, *messages]
     for _ in range(MAX_TOOL_ROUNDS):
-        response = await client.chat({**params, "messages": chat})
+        request = {**params, "messages": chat}
+        response = await (client.chat_stream(request, emit) if emit else client.chat(request))
         try:
             choice = response["choices"][0]
             message = choice["message"]
@@ -285,6 +407,8 @@ async def reply_openai(client: Any, model: str, messages: list[dict[str, Any]], 
         chat.append({"role": "assistant", "content": content, "tool_calls": calls})
         for call in calls:
             name = str((call.get("function") or {}).get("name") or "")
+            if emit:
+                await emit("tool", {"name": name})
             result, is_error = await toolbox.run(name, _arguments(call))
             chat.append(
                 {"role": "tool", "tool_call_id": call.get("id"), "content": f"Error: {result}" if is_error else result}

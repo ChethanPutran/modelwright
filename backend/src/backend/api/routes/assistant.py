@@ -9,7 +9,11 @@ steps itself.
 
 from __future__ import annotations
 
+import json
+from collections.abc import AsyncIterator
+
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from backend.api.schemas.assistant import (
     ASSISTANT_CONVERSATION_EXAMPLE,
@@ -89,6 +93,39 @@ async def send_message(
     except ERRORS as exc:
         raise _error(exc) from exc
     return AssistantMessage.model_validate(reply)
+
+
+def _sse(event: str, data: dict[str, object]) -> str:
+    """One server-sent event (``json.dumps`` keeps the data on one line)."""
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+
+@router.post("/conversations/{conversation_id}/messages/stream")
+async def stream_message(
+    conversation_id: str,
+    body: AssistantMessageInput,
+    request: Request,
+    service: AssistantService = Depends(get_assistant_service),
+) -> StreamingResponse:
+    """``send_message`` as server-sent events: ``text`` (a piece of the reply), ``tool`` (a tool started), then one
+    ``message`` (the stored AssistantMessage) or ``error`` ({status, detail}). 503 and 404 are answered as usual,
+    before the stream opens; the message is stored only when the reply completes."""
+    try:
+        events = await service.stream(
+            current_project(request), conversation_id, body.text, body.context.model_dump(), body.focus_step
+        )
+    except ERRORS as exc:
+        raise _error(exc) from exc
+
+    async def frames() -> AsyncIterator[str]:
+        async for kind, payload in events:
+            if kind == "message":
+                payload = AssistantMessage.model_validate(payload).model_dump(mode="json")
+            yield _sse(kind, payload)
+
+    return StreamingResponse(
+        frames(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @router.patch("/conversations/{conversation_id}/proposals/{proposal_id}", response_model=AssistantProposal)

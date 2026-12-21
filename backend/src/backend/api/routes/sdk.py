@@ -1,11 +1,13 @@
 """The API & SDK screen (d21 "ApiSdk"): how to reach the project in ``X-Project-Id`` from code.
 
-Only plain HTTP is offered: the Python SDK (``modelwright-sdk``) and the ``mw`` CLI do not exist yet, so their tabs
-are left out rather than shown with invented versions (ISS-0084). Snippets name the project's latest real run when
+Three clients: the Python SDK and the ``mw`` command (the ``modelwright-sdk`` package in ``sdk/``, its version read
+from the installed package when this server has it) and plain HTTP. Snippets name the project's latest real run when
 there is one. Any signed-in user may read this.
 """
 
 from __future__ import annotations
+
+from importlib import metadata
 
 from fastapi import APIRouter, Depends, Request
 
@@ -18,6 +20,16 @@ from backend.dependencies.controller import get_orchestrator
 router = APIRouter(tags=["sdk"])
 
 TOKEN_ENV_VAR = "MW_TOKEN"
+SDK_PACKAGE = "modelwright-sdk"
+SDK_INSTALL = "pip install ./sdk  # from a checkout of this repository"
+
+
+def _sdk_version() -> str | None:
+    """The SDK's version when it is installed next to the server, else None (it is installed on the client's side)."""
+    try:
+        return metadata.version(SDK_PACKAGE)
+    except metadata.PackageNotFoundError:
+        return None
 
 
 def _origin(request: Request) -> str:
@@ -64,6 +76,39 @@ async def sdk_info(request: Request, project_id: str = Depends(auth.current_proj
             "docs_url": f"{origin}{request.app.docs_url}" if request.app.docs_url else None,
             "token_env_var": TOKEN_ENV_VAR,
             "clients": [
+                {
+                    "id": "python",
+                    "label": "Python SDK",
+                    "package": SDK_PACKAGE,
+                    "version": _sdk_version(),
+                    "install": SDK_INSTALL,
+                    "snippets": [
+                        {
+                            "title": "Connect and run a saved pipeline",
+                            "language": "python",
+                            "code": "from modelwright import Client\n\n"
+                            f'client = Client(base_url="{base}", project_id="{project_id}")  # token from ${TOKEN_ENV_VAR}\n'
+                            'run = client.pipelines.run("my-pipeline")\n'
+                            'print(client.runs.wait(run["execution_id"])["status"])',
+                        }
+                    ],
+                },
+                {
+                    "id": "cli",
+                    "label": "mw CLI",
+                    "package": SDK_PACKAGE,
+                    "version": _sdk_version(),
+                    "install": SDK_INSTALL,
+                    "snippets": [
+                        {
+                            "title": "Run a pipeline and follow it",
+                            "language": "shell",
+                            "code": f"export MW_URL={base} MW_PROJECT={project_id}\n"
+                            f"export {TOKEN_ENV_VAR}=<token>\n"
+                            "mw run my-pipeline\nmw status\nmw logs <run_id> --tail 50\nmw models",
+                        }
+                    ],
+                },
                 {
                     "id": "rest",
                     "label": "REST",

@@ -59,5 +59,19 @@ const conv = (id) => `/assistant/conversations${id ? `/${encodeURIComponent(id)}
 export const startConversation = (context) => req(conv(), { method: 'POST', data: { context } });
 export const getConversation = (id) => req(conv(id));
 export const sendMessage = (id, data) => req(`${conv(id)}/messages`, { method: 'POST', data });
+/** Send a message and stream the reply: onEvent('text' | 'tool' | 'message' | 'error', data); resolves with the stored
+ *  reply message, rejects when the model failed (nothing is stored then). */
+export const streamMessage = async (id, data, onEvent) => {
+  let reply = null;
+  let failure = null;
+  await apiService.stream(`${conv(id)}/messages/stream`, data, (event, payload) => {
+    if (event === 'message') reply = payload;
+    else if (event === 'error') failure = payload;
+    onEvent(event, payload);
+  });
+  if (failure) throw Object.assign(new Error(failure.detail), { detail: failure.detail, httpStatus: failure.status });
+  if (!reply) throw new Error('The assistant stopped before answering');
+  return reply;
+};
 export const patchProposal = (id, proposalId, data) =>
   req(`${conv(id)}/proposals/${encodeURIComponent(proposalId)}`, { method: 'PATCH', data });

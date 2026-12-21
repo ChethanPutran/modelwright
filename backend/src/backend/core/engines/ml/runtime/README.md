@@ -23,7 +23,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`
 
 ### Depends on
 
@@ -31,7 +31,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`
 
 ### Settings read
 
@@ -41,6 +41,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/federated/test_federated.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_distributed_training.py`

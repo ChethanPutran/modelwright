@@ -45,8 +45,9 @@ def test_every_model_with_an_example_is_documented_with_it() -> None:
 
 
 def test_every_planned_route_is_reached_and_answers_501() -> None:
-    """A real route that matches the same request first would hide the planned one: then this gets its answer."""
-    assert PLANNED
+    """A real route that matches the same request first would hide the planned one: then this gets its answer.
+
+    Nothing may be planned: every contract has been implemented, so the loop can be empty."""
     client = TestClient(app)
     for endpoint in PLANNED:
         body = None

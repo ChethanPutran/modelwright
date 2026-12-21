@@ -28,6 +28,8 @@ const Team = lazy(() => import('./pages/Team'));
 const Secrets = lazy(() => import('./pages/Secrets'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const ApiSdk = lazy(() => import('./pages/ApiSdk'));
+const Federated = lazy(() => import('./pages/Federated'));
+const Classroom = lazy(() => import('./pages/Classroom'));
 const Bundles = lazy(() => import('./pages/Bundles'));
 const Templates = lazy(() => import('./pages/Templates'));
 const Automations = lazy(() => import('./pages/Automations'));
@@ -146,7 +148,7 @@ function App() {
                 <Route path="/runs/:executionId/failure" element={<FailedRun />} />
                 <Route path="/lineage" element={<Lineage />} />
                 <Route path="/compare" element={<Compare />} />
-                <Route path="/federated" element={<ComingSoon title="Federated learning" />} />
+                <Route path="/federated" element={<Federated />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/access" element={<Access />} />
                 <Route path="/compute" element={<Compute />} />
@@ -156,7 +158,7 @@ function App() {
                 <Route path="/audit" element={<AuditLog />} />
                 <Route path="/sdk" element={<ApiSdk />} />
                 <Route path="/bundles" element={<Bundles />} />
-                <Route path="/classroom" element={<ComingSoon title="Classroom" />} />
+                <Route path="/classroom" element={<Classroom />} />
                 <Route path="/templates" element={<Templates />} />
                 <Route path="/automations" element={<Automations />} />
                 <Route path="/data-pipelines" element={<DataPipelines />} />

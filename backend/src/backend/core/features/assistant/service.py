@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -79,9 +80,16 @@ class AssistantService:
         return await self.store.get(project_id, conversation_id)
 
     async def send(
-        self, project_id: str, conversation_id: str, text: str, context: dict[str, Any], focus_step: str | None
+        self,
+        project_id: str,
+        conversation_id: str,
+        text: str,
+        context: dict[str, Any],
+        focus_step: str | None,
+        emit: llm.Emit | None = None,
     ) -> dict[str, Any]:
-        """Store the user message and the model's reply; returns the reply. Nothing is stored when the model fails."""
+        """Store the user message and the model's reply; returns the reply. Nothing is stored when the model fails.
+        With ``emit`` the reply's text and tool starts are reported as they happen (see ``stream``)."""
         client = self._llm()  # not configured: fail before anything is stored
         conversation = await self.store.get(project_id, conversation_id)
         toolbox = Toolbox(self.platform, project_id, context)
@@ -89,7 +97,7 @@ class AssistantService:
         messages.append({"role": "user", "content": _user_turn(text, context, focus_step)})
         try:
             reply = llm.reply_openai if self.local else llm.reply
-            answer = await asyncio.wait_for(reply(client, self.model, messages, toolbox), self.timeout_seconds)
+            answer = await asyncio.wait_for(reply(client, self.model, messages, toolbox, emit), self.timeout_seconds)
         except TimeoutError as exc:
             raise llm.AssistantUnavailableError(
                 f"The assistant took longer than {self.timeout_seconds:g} s; try a narrower question"
@@ -107,6 +115,45 @@ class AssistantService:
         }
         stored = await self.store.add_messages(project_id, conversation_id, [user, assistant], context)
         return stored[-1]
+
+    async def stream(
+        self, project_id: str, conversation_id: str, text: str, context: dict[str, Any], focus_step: str | None
+    ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        """The reply as events ``("text", {text})``, ``("tool", {name})`` and last ``("message", {...})`` or
+        ``("error", {status, detail})``. A missing key or conversation raises here, before the first event, so the route
+        can still answer with a status code. Closing the iterator (a client that left) cancels the reply."""
+        self._llm()
+        await self.store.get(project_id, conversation_id)
+        return self._events(project_id, conversation_id, text, context, focus_step)
+
+    async def _events(
+        self, project_id: str, conversation_id: str, text: str, context: dict[str, Any], focus_step: str | None
+    ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        queue: asyncio.Queue[tuple[str, dict[str, Any]] | None] = asyncio.Queue()
+
+        async def emit(kind: str, payload: dict[str, Any]) -> None:
+            await queue.put((kind, payload))
+
+        async def work() -> None:
+            try:
+                message = await self.send(project_id, conversation_id, text, context, focus_step, emit)
+                await queue.put(("message", message))
+            except (llm.AssistantUnavailableError, llm.AssistantNotConfiguredError) as exc:
+                await queue.put(("error", {"status": 502, "detail": str(exc)}))
+            except Exception:
+                logger.exception("Streamed assistant reply failed")
+                await queue.put(("error", {"status": 500, "detail": "The assistant failed; see the server log"}))
+            finally:
+                await queue.put(None)
+
+        task = asyncio.create_task(work(), name=f"assistant-{conversation_id}")
+        try:
+            while (event := await queue.get()) is not None:
+                yield event
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def decide(
         self, project_id: str, conversation_id: str, proposal_id: str, status: str, applied_step_ids: list[str] | None

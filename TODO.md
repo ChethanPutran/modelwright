@@ -126,8 +126,12 @@ Rules:
   (`core/engines/ml/serving/cloud/`), credentials from project secrets, SDKs optional. Branch `feat/cloud-deploy-targets`.
   Still to do: one live deployment per provider (ISS-0197) and builds through the deploy runner (ISS-0198).
 - [x] Assistant on the Pipeline Canvas and in Model Studio (d21 "Assistant", un-deferred 2026-12-20): Claude with
-  read-only tools, conversations per project, proposals the user applies. Branch `feat/assistant`. Still to do:
-  streaming replies (ISS-0216) and a live check (ISS-0217).
+  read-only tools, conversations per project, proposals the user applies. Branch `feat/assistant`. Streaming replies done 2026-12-21 (ISS-0216).
+  Still to do: a live check (ISS-0217).
+
+- [x] Classroom (`/classroom`), federated learning simulator (`/federated-jobs`), `modelwright-sdk` and the `mw`
+  CLI, Python code view of a pipeline (ISS-0101, ISS-0105, ISS-0084). Uncommitted at the time of writing. Still to do:
+  a federated pipeline stage and real datasets/graphs across sites, classroom reminders (ISS-0484, ISS-0485, ISS-0481).
 
 ## Platform foundations (d19 phase 0)
 - [x] Run history store, SQLite or Postgres (ISS-0004 slice 1). Branch `feat/platform-foundations`.

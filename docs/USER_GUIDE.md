@@ -35,6 +35,21 @@ server must listen on an address the Docker network can reach (`--host 0.0.0.0` 
 `127.0.0.1`); keep it off the public network with a firewall. Small models follow the tools less reliably than Claude:
 the assistant only proposes drafts, and you still accept each step on the canvas.
 
+## Python SDK and the `mw` command
+
+`sdk/` holds `modelwright-sdk` (`pip install ./sdk`). Set `MW_URL` (default `http://localhost:8000/api/v1`), `MW_TOKEN`
+(when the server has authentication on) and `MW_PROJECT`, then `mw run <saved pipeline>` starts a run and follows it,
+`mw status [run]`, `mw logs <run> --tail 50`, `mw models`, `mw datasets` and `mw deployments`. The pipeline page's Code
+view (format Python) writes the same pipeline as SDK code. The API & SDK screen shows snippets for your project.
+
+## Classroom and federated learning
+
+`/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and
+adds assignments; a student's run is linked to an assignment (`PUT /classroom/assignments/{id}/submission`) and its
+metric is read from the run. `/federated` trains one model over simulated sites inside the server (FedAvg or FedProx,
+client sampling, optional update clipping and noise); each site's data is synthetic, and secure aggregation is only a
+flag (see ISS-0485).
+
 ## Connecting steps on the canvas
 
 Each step card has a dot on its left edge (input) and one on its right (output). Drag from the right dot of one step to the

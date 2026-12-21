@@ -38,3 +38,15 @@ test('the chips are those of the latest reply', () => {
   assert.deepEqual(m.latestSuggestions(messages), ['Show the log']);
   assert.deepEqual(m.latestSuggestions([...messages, m.pendingUserMessage('y')]), ['Show the log']);
 });
+
+test('streamed text is one trailing message, replaced by the stored reply and dropped on failure', () => {
+  const pending = m.pendingUserMessage('hi');
+  const first = m.withStreamedText([pending], 'Your ');
+  const second = m.withStreamedText(first, 'Your run failed');
+  assert.deepEqual(second.map((x) => [x.role, x.text, x.streaming]), [['user', 'hi', undefined], ['assistant', 'Your run failed', true]]);
+  assert.equal(m.streamingText(second), 'Your run failed');
+  assert.equal(m.streamingText([pending]), null);
+  const done = m.withReply(second, pending.id, reply('am_9'));
+  assert.deepEqual(done.map((x) => x.id), [pending.id, 'am_9']);
+  assert.deepEqual(m.withoutMessage(second, pending.id), []);
+});

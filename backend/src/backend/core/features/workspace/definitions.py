@@ -6,6 +6,7 @@ A document is ``{nodes: [{id, type, name, summary, settings, position, draft}], 
 
 from __future__ import annotations
 
+import pprint
 from typing import Any
 
 import yaml
@@ -70,12 +71,39 @@ def pipeline_json(name: str, document: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def python_code(name: str, document: dict[str, Any]) -> str:
+    """The pipeline as ``modelwright`` SDK code: a ``Pipeline`` with its steps, then a run (ISS-0101)."""
+    depends: dict[str, list[str]] = {}
+    for edge in document.get("edges") or []:
+        depends.setdefault(edge["target"], []).append(edge["source"])
+    lines = ["from modelwright import Client, Pipeline", "", f"pipeline = Pipeline({name!r})"]
+    for node in document.get("nodes") or []:
+        if node.get("draft"):
+            continue  # not applied yet: the run leaves it out too
+        arguments = [repr(node["id"]), repr(node["type"])]
+        if node.get("name") and node["name"] != node["id"]:
+            arguments.append(f"name={node['name']!r}")
+        if node.get("settings"):
+            arguments.append(f"settings={pprint.pformat(node['settings'], width=100, sort_dicts=False)}")
+        if depends.get(node["id"]):
+            arguments.append(f"depends_on={depends[node['id']]!r}")
+        lines.append(f"pipeline.add_step({', '.join(arguments)})")
+    lines += [
+        "",
+        "client = Client()  # MW_URL, MW_TOKEN and MW_PROJECT from the environment",
+        "run = client.pipelines.run(pipeline)",
+        "print(client.runs.wait(run['execution_id'])['status'])",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def code(name: str, document: dict[str, Any], fmt: str) -> str:
-    """The code view. YAML is the document; Python needs the SDK, which cannot express pipelines yet (ISS-0101)."""
+    """The code view: YAML is the document, Python is the SDK program that builds and runs it."""
+    if fmt == "python":
+        return python_code(name, document)
     if fmt != "yaml":
-        raise CodeFormatUnavailableError(
-            "The Python view needs the SDK (modelwright-sdk), which cannot express pipelines yet; use format=yaml"
-        )
+        raise CodeFormatUnavailableError(f"Unknown code format {fmt!r}; use yaml or python")
     depends: dict[str, list[str]] = {}
     for edge in document.get("edges") or []:
         depends.setdefault(edge["target"], []).append(edge["source"])

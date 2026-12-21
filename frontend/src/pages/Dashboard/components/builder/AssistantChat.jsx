@@ -92,7 +92,7 @@ export default function AssistantChat({ messages, busy, onSend, onAccept, onAppl
           <AssistantReply key={m.id} message={m} onAccept={onAccept} onApplyFix={onApplyFix} onShowFiles={setFiles}
             onEdit={(step) => setText(`Change the ${step.name} step: `)} />
         )))}
-        {busy && <Box sx={{ color: 'text.secondary' }}>Thinking…</Box>}
+        {busy && !messages.some((m) => m.streaming) && <Box sx={{ color: 'text.secondary' }}>Thinking…</Box>}
       </Box>
       <Box sx={{ p: '10px 14px 14px', borderTop: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal' }}>
         {suggestions.length > 0 && (

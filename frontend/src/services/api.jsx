@@ -2,6 +2,7 @@
 import axios from 'axios';
 import { getToken, signalAuthRequired } from './auth.js';
 import { getProjectId } from './project.js';
+import { readSse } from './sse.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -41,6 +42,24 @@ class APIService {
       BACKGROUND: 4,
     };
     return priorities[String(priority).toUpperCase()] ?? priority;
+  }
+
+  /**
+   * POST and read the answer as server-sent events: onEvent(event, data) for each. Rejects with the server's error
+   * body (like request()) when the answer is not a 2xx stream; the stream's own `error` event is passed to onEvent.
+   */
+  async stream(endpoint, data, onEvent) {
+    const headers = { 'Content-Type': 'application/json', 'X-Project-Id': getProjectId() };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, { method: 'POST', headers, body: JSON.stringify(data) });
+    if (!response.ok) {
+      if (response.status === 401) signalAuthRequired();
+      const payload = await response.json().catch(() => ({ detail: response.statusText }));
+      Object.defineProperty(payload, 'httpStatus', { value: response.status, configurable: true });
+      throw payload;
+    }
+    await readSse(response, onEvent);
   }
 
   // Generic request handler
