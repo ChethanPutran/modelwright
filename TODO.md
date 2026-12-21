@@ -246,9 +246,9 @@ Rules:
 
 ## Compute nodes and workers (D23)
 
-- [x] Phase 0: close the project data isolation holes (ISS-0416): platform files refused, every path input screened, project output folders, a step-time project check for every route (branch `fix/project-input-isolation`, not yet merged).
+- [x] Phase 0: close the project data isolation holes (ISS-0416): platform files refused, every path input screened, project output folders, a step-time project check for every route (#224, f607bd7).
 - [ ] Project check for the other readers of literal paths (data pipeline sources, evaluation reports, labeling suggestions, Model Studio checkpoints) and project folders for deployment build contexts (ISS-0416).
-- [ ] Phase 1: worker flags (`--gpus`, `--machine-id`, `--pools`), node agent with the process launcher, node and compute unit models (ISS-0417).
+- [x] Phase 1: worker flags (`--gpus`, `--machine-id`, `--pools`), node agent with the process launcher, node and compute unit models (ISS-0417; branch `feat/compute-nodes-agent`, not yet merged).
 - [ ] Phase 2: plan API and Workers editor, Add compute dialog, step requirements and pool routing, auto resolver, reachability check, editable `ORCHESTRATION_BACKEND`.
 - [ ] Phase 3: fair share between projects, default quotas, reservations, two-project concurrency test.
 - [ ] Phase 4 to 7: Docker runtime and engine environments; gang scheduling, multi-node and DeepSpeed; PySpark; Kubernetes and cloud provider targets.
