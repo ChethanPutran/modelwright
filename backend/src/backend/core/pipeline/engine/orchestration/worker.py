@@ -155,8 +155,38 @@ class SharedMemoryWorker:
                     await self.store.acknowledge_task(message_id)
                     continue
                 task = stored
+                if stored.state in (TaskState.LEASED, TaskState.RUNNING) and not await self._after_crash(
+                    message_id, task
+                ):
+                    continue
 
             await self._run_task(message_id, task)
+
+    async def _after_crash(self, message_id: str, task: OrchestrationTask) -> bool:
+        """A task still leased or running was left by a worker that died: plan its resume (core/pipeline/engine/
+        crash_resume). False when it was failed because it lost too many workers."""
+        from backend.core.pipeline.engine.crash_resume import plan_crash_resume
+
+        plan = plan_crash_resume(task.payload)
+        if plan is None:
+            return True
+        event = "task_crash_resumed" if plan.action != "give_up" else "task_crash_gave_up"
+        await self.store.record_event(
+            OrchestrationEvent(
+                event_type=event,
+                task_id=task.task_id,
+                worker_id=self.worker_id,
+                data={"task_id": str(task.task_id), "attempt": plan.attempt, "action": plan.action,
+                      "resume_from": plan.resume_from},
+            )
+        )
+        if plan.action == "give_up":
+            task.mark_failed(plan.reason)
+            await self.store.update_task(task)
+            await self.store.acknowledge_task(message_id)
+            return False
+        await self.store.update_task(task)
+        return True
 
     async def _run_task(self, message_id: str, task: OrchestrationTask) -> None:
         task.mark_running(self.worker_id)

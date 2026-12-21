@@ -42,8 +42,8 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_forecasting.py`
-- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
