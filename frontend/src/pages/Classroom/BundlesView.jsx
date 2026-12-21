@@ -4,6 +4,8 @@ import { Panel } from '../../components/ui';
 import { useApiData } from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { getCourseBundles } from './api';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { FileDownloadOutlined } from '@mui/icons-material';
 
 export default function BundlesView({ onDownload }) {
   const { data, error, loading } = useApiData(getCourseBundles);
@@ -20,7 +22,7 @@ export default function BundlesView({ onDownload }) {
                 <TableCell>{b.title}</TableCell>
                 <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>{b.file_name}</TableCell>
                 <TableCell sx={{ color: 'text.secondary' }}>{formatTime(b.published_at)}</TableCell>
-                <TableCell align="right"><Button size="small" onClick={() => onDownload(b)}>Download</Button></TableCell>
+                <TableCell align="right"><ActionButton icon={FileDownloadOutlined} label="Download" onClick={() => onDownload(b)}/></TableCell>
               </TableRow>
             ))}
           </TableBody>

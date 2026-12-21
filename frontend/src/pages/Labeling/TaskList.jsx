@@ -4,13 +4,15 @@ import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
+import { FormDialog, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import MeterRow from '../../components/ui/MeterRow';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { createTask, deleteTask, getTaskCreateForm, getTaskEditForm, listTasks, updateTask } from './api';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, EditOutlined } from '@mui/icons-material';
 
 export default function TaskList() {
   const navigate = useNavigate();
@@ -71,10 +73,10 @@ export default function TaskList() {
                   <TableCell align="right">{t.disagreements}</TableCell>
                   <TableCell>{formatTime(t.created_at)}</TableCell>
                   <TableCell align="right">
-                    <Can action="write" what="edit a labeling task"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, mr: 0.5 }} aria-label={`Edit ${t.name}`}
-                      onClick={(e) => { e.stopPropagation(); setEditing(t); }}>Edit…</Button></Can>
-                    <Can action="write" what="delete a labeling task"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${t.name}`}
-                      onClick={(e) => remove(e, t)}>Delete…</Button></Can>
+                    <Can action="write" what="edit a labeling task"><ActionButton icon={EditOutlined} label="Edit…" sx={{ mr: 0.5 }} aria-label={`Edit ${t.name}`}
+                      onClick={(e) => { e.stopPropagation(); setEditing(t); }}/></Can>
+                    <Can action="write" what="delete a labeling task"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${t.name}`}
+                      onClick={(e) => remove(e, t)}/></Can>
                   </TableCell>
                 </TableRow>
               ))}

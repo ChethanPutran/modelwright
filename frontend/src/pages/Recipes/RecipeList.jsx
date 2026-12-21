@@ -5,12 +5,14 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
+import { FormDialog, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
 import { createRecipe, deleteRecipe, getRecipeCreateForm, listRecipes } from './api';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline } from '@mui/icons-material';
 
 export default function RecipeList() {
   const navigate = useNavigate();
@@ -63,8 +65,8 @@ export default function RecipeList() {
                   <TableCell title={r.dataset_id || undefined}>{r.dataset_name || r.dataset_id || '—'}</TableCell>
                   <TableCell>{formatTime(r.updated_at)}</TableCell>
                   <TableCell align="right">
-                    <Can action="write" what="delete a recipe"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${r.name}`}
-                      onClick={(e) => remove(e, r)}>Delete…</Button></Can>
+                    <Can action="write" what="delete a recipe"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${r.name}`}
+                      onClick={(e) => remove(e, r)}/></Can>
                   </TableCell>
                 </TableRow>
               ))}

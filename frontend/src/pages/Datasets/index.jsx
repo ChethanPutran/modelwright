@@ -21,6 +21,8 @@ import VersionsTab from './Explorer/VersionsTab';
 import SamplesTab from './Explorer/SamplesTab';
 import DependantsNote from '../Runs/Lineage/DependantsNote';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline } from '@mui/icons-material';
 
 const ACCEPT = '.csv,.parquet,.jsonl,.json,.txt,.zip';
 const VIEWS = [
@@ -201,7 +203,7 @@ export default function Datasets() {
           )}
         >
           <SegmentedControl variant="pill" ariaLabel="Section" value={view} onChange={setView} options={VIEWS} sx={viewSx} />
-          <Can action="write" what="delete a dataset version"><Button variant="outlined" onClick={removeVersion} sx={{ color: 'error.main', flexShrink: 0 }}>Delete…</Button></Can>
+          <Can action="write" what="delete a dataset version"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={removeVersion}/></Can>
           <Button variant="contained" onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
         </PageHeading>
       )}

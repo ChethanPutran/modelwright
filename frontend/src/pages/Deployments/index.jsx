@@ -21,6 +21,8 @@ import TryIt from './TryIt';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, SystemUpdateAltOutlined } from '@mui/icons-material';
 
 // "Coming soon" targets come from the deployment stage's catalog options (disabled = planned), never from here.
 const comingSoon = (catalog) => {
@@ -129,9 +131,9 @@ function DeploymentDetail({ deploymentId, onChanged }) {
     <>
       <ToolbarActions>
         <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
-        {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><Button variant="outlined" onClick={upgrade}>Upgrade…</Button></Can>}
+        {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><ActionButton icon={SystemUpdateAltOutlined} label="Upgrade…" onClick={upgrade}/></Can>}
         <Can action="deploy" what="restart a deployment"><Button variant="outlined" onClick={restart}>Restart</Button></Can>
-        <Can action="deploy" what="remove a deployment"><Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Remove…</Button></Can>
+        <Can action="deploy" what="remove a deployment"><ActionButton icon={DeleteOutline} label="Remove…" color="error" onClick={remove}/></Can>
       </ToolbarActions>
       {confirmDialog}
     </>

@@ -20,6 +20,8 @@ import { controlJob, deleteBatchJob, downloadArtifact, getBatchSummary, listBatc
 import NewBatchJobDialog from './NewBatchJobDialog';
 import Can from '../../components/ui/Can.jsx';
 import RenameJobDialog from './RenameJobDialog';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 
 const POLL_MS = 3000;
 const LIVE = ['running', 'paused', 'pending'];
@@ -134,7 +136,7 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
   const running = s?.status === 'running';
   const toolbar = (
     <ToolbarActions>
-      {s && <Can action="write" what="rename a batch job"><Button variant="outlined" onClick={() => setRenaming(true)}>Rename…</Button></Can>}
+      {s && <Can action="write" what="rename a batch job"><ActionButton icon={DriveFileRenameOutline} label="Rename…" onClick={() => setRenaming(true)}/></Can>}
       {s && (running || s.status === 'paused') && (
         <>
           <Can action="write" what="control a batch job"><Button variant="outlined" onClick={() => act(running ? 'pause' : 'resume')}>{running ? 'Pause' : 'Resume'}</Button></Can>
@@ -142,7 +144,7 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
         </>
       )}
       {s && !running && s.status !== 'paused' && s.status !== 'pending' && (
-        <Can action="write" what="delete a batch job"><Button variant="outlined" sx={{ color: 'error.main' }} onClick={remove}>Delete…</Button></Can>
+        <Can action="write" what="delete a batch job"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={remove}/></Can>
       )}
       {confirmDialog}
       {renaming && <RenameJobDialog jobId={jobId} name={s.name} onClose={() => setRenaming(false)} onDone={() => { setRenaming(false); summary.reload(); onChanged(); }} />}

@@ -9,6 +9,8 @@ import { settingsAPI } from '../../services/settingsAPI';
 import { formatTime } from '../../utils/format';
 import { saveBlob } from '../../utils/download';
 import { errorText, runAction } from '../../utils/plannedAction';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, FileDownloadOutlined } from '@mui/icons-material';
 
 const listBackups = () => settingsAPI.getBackups();
 const sizeText = (bytes) => (bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`);
@@ -75,7 +77,7 @@ export default function BackupPanel() {
       bodySx={{ px: 0, pb: 0.5 }}
       actions={(
         <Box sx={{ display: 'flex', gap: 0.75 }}>
-          <Button size="small" variant="outlined" sx={smallButtonSx} onClick={exportFile}>Export…</Button>
+          <ActionButton icon={FileDownloadOutlined} label="Export…" onClick={exportFile}/>
           <Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => fileRef.current?.click()}>Import…</Button>
           <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} onClick={reset}>Reset…</Button>
           <Button size="small" variant="contained" sx={smallButtonSx} onClick={backUp}>Back Up Now</Button>
@@ -110,8 +112,8 @@ export default function BackupPanel() {
                 <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                     <Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Restore ${b.backup_id}`} onClick={() => restore(b)}>Restore…</Button>
-                    <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${b.backup_id}`}
-                      onClick={() => remove(b)}>Delete…</Button>
+                    <ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${b.backup_id}`}
+                      onClick={() => remove(b)}/>
                   </Box>
                 </TableCell>
               </TableRow>

@@ -13,6 +13,8 @@ import { downloadLogs, getLogSummary, listRuns, searchLogs } from '../api';
 import LogStepList from './LogStepList';
 import LogLines from './LogLines';
 import useLogEntries from './useLogEntries';
+import ActionButton from '../../../components/ui/ActionButton.jsx';
+import { FileDownloadOutlined } from '@mui/icons-material';
 
 // Values of the API's `levels` parameter (api/run_logs.py LogLevel); the labels are the screen's.
 const LEVELS = [
@@ -151,7 +153,7 @@ export default function LogsView({ executionId }) {
           <ToggleSwitch flat label="Follow" checked={follow} onChange={(on) => { setFollowChoice(on); if (on) setJumpTo(null); }} />
           Follow
         </Box>
-        <Button variant="outlined" disabled={!runId} onClick={download} title={nodeId ? 'Download this step’s log' : 'Download the run’s log'}>Download</Button>
+        <ActionButton icon={FileDownloadOutlined} label="Download" disabled={!runId} onClick={download} title={nodeId ? 'Download this step’s log' : 'Download the run’s log'}/>
       </PageHeading>
 
       {(runs.error || downloadError) && (

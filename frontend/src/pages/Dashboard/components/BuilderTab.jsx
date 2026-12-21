@@ -41,6 +41,8 @@ import {
   getUpstreamStageIds,
 } from '../../../utils/stageRunHelpers';
 import Can from '../../../components/ui/Can.jsx';
+import ActionButton from '../../../components/ui/ActionButton.jsx';
+import { DeleteOutline, FileDownloadOutlined } from '@mui/icons-material';
 
 /* ------------------------------------------------------------------ */
 /* Cascade helpers                                                    */
@@ -758,12 +760,12 @@ export const BuilderTab = ({
         {selectedStage.status === 'completed' ? 'Re-run stage' : 'Run stage'}
       </Button></Can>
       <Can action="write" what="run a stage"><Button variant="outlined" title="Run this stage and every downstream stage in dependency order" onClick={() => handleRunDownstreamOf(selectedStage.id)}>Run from here</Button></Can>
-      <Button variant="outlined" color="error" onClick={() => handleRemove(selectedStage.id)}>Remove</Button>
+      <ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={() => handleRemove(selectedStage.id)}/>
     </Box>
   );
   const savedActions = saved && selected && !runActive && (
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-      <Can action="write" what="save a pipeline"><Button variant="outlined" color="error" onClick={() => performRemove(selected.id)}>Remove</Button></Can>
+      <Can action="write" what="save a pipeline"><ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={() => performRemove(selected.id)}/></Can>
     </Box>
   );
   const inspectorNode = selected && pendingSettings?.id === selected.id ? { ...selected, settings: pendingSettings.settings } : selected;
@@ -845,7 +847,7 @@ export const BuilderTab = ({
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
                 <Typography sx={{ fontSize: 11, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>
                 <Can action="write" what="save a pipeline"><Button size="small" onClick={onSave} disabled={!pipeline.length}>Save to history</Button></Can>
-                <Button size="small" onClick={handleExport} disabled={!pipeline.length}>Export</Button>
+                <ActionButton icon={FileDownloadOutlined} label="Export" onClick={handleExport} disabled={!pipeline.length}/>
                 <Button size="small" onClick={handleImport}>Import</Button>
                 <Button size="small" color="error" onClick={handleClearAll} disabled={!pipeline.length}>Clear</Button>
               </Box>

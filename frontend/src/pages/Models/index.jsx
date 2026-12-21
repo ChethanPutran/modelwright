@@ -24,6 +24,8 @@ import DiscussionButton from '../../components/collaboration/DiscussionButton';
 import LineageChain from './LineageChain';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { FileDownloadOutlined } from '@mui/icons-material';
 
 const STAGE_ACTIONS = [
   { stage: 'production', label: 'Promote to production' },
@@ -157,7 +159,7 @@ function ModelDetail({ name, onDeleted }) {
       {confirmDialog}
       <ToolbarActions>
         {version && <DiscussionButton target={{ kind: 'model_version', id: `${name}:${version.version}` }} label={`${name} v${version.version}`} />}
-        <Button variant="outlined" disabled={!uri} onClick={download}>Download</Button>
+        <ActionButton icon={FileDownloadOutlined} label="Download" disabled={!uri} onClick={download}/>
         <Button variant="outlined" onClick={(e) => setMenu(e.currentTarget)}>
           {newest ? `Promote v${newest}…` : 'Promote…'}
         </Button>

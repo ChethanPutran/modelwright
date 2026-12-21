@@ -16,6 +16,8 @@ import { saveBlob } from '../../utils/download';
 import { keyLabel } from '../../utils/metricFormat';
 import { getModelCard, modelCardPdf, saveModelCard } from './api';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { EditOutlined } from '@mui/icons-material';
 
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 
@@ -104,7 +106,7 @@ export default function ModelCard() {
             <Dot color={TONE_COLOR[stateTone(card.stage)]} />{statusLabel(card.stage)}
           </Box>
         )}
-        <Can action="write" what="edit the model card"><Button variant="outlined" disabled={!card || editing} onClick={() => setEditing(true)}>Edit</Button></Can>
+        <Can action="write" what="edit the model card"><ActionButton icon={EditOutlined} label="Edit" disabled={!card || editing} onClick={() => setEditing(true)}/></Can>
         <Button variant="outlined" onClick={exportPdf}>Export PDF</Button>
         <Button variant="contained" onClick={share}>Share…</Button>
       </ToolbarActions>

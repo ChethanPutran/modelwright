@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
+import { Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipelines, saveDataPipeline } from './api';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 
 export default function DataPipelines() {
   const navigate = useNavigate();
@@ -83,8 +85,8 @@ export default function DataPipelines() {
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime(p.updated_at)}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
-                      <Can action="write" what="rename a data pipeline"><Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}>Rename…</Button></Can>
-                      <Can action="write" what="delete a data pipeline"><Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}>Delete…</Button></Can>
+                      <Can action="write" what="rename a data pipeline"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}/></Can>
+                      <Can action="write" what="delete a data pipeline"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

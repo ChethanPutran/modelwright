@@ -8,6 +8,8 @@ import { compactTableSx } from '../../components/ui/compactStyles';
 import { formatLastSeen } from '../../utils/format';
 import { roleLabel } from './roles';
 import Can from '../../components/ui/Can.jsx';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import { DeleteOutline } from '@mui/icons-material';
 
 
 function GpuHours({ user }) {
@@ -86,8 +88,8 @@ export default function MembersTable({ users, roles, me, onRole, onDisable, onDe
                     onClick={() => onDisable(u)}>{u.disabled ? 'Enable' : 'Disable'}</Button></Can>
                 )}
                 {!self && onDelete && (
-                  <Can action="admin" platform what="delete a user"><Button size="small" variant="outlined" sx={{ ...actionSx, color: 'error.main' }} aria-label={`Delete ${u.name}`}
-                    onClick={() => onDelete(u)}>Delete…</Button></Can>
+                  <Can action="admin" platform what="delete a user"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${u.name}`}
+                    onClick={() => onDelete(u)}/></Can>
                 )}
               </TableCell>
             </TableRow>

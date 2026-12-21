@@ -21,6 +21,8 @@ import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
 import Can from '../../../components/ui/Can.jsx';
+import ActionButton from '../../../components/ui/ActionButton.jsx';
+import { DeleteOutline } from '@mui/icons-material';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -173,7 +175,7 @@ export default function RunsView({ onOpenInBuilder }) {
           <DiscussionButton target={{ kind: 'run', id: run.execution_id }} label={`Run #${run.run_number ?? ''} · ${run.pipeline_name}`} />
           <Button variant="outlined" onClick={() => onOpenInBuilder?.(run)}>Open in Canvas</Button>
           {!ACTIVE.has(run.status) && (
-            <Can action="write" what="delete a run"><Button variant="outlined" disabled={busy} sx={{ color: 'error.main' }} onClick={remove}>Delete</Button></Can>
+            <Can action="write" what="delete a run"><ActionButton icon={DeleteOutline} label="Delete" color="error" disabled={busy} onClick={remove}/></Can>
           )}
         </PageHeading>
       )}
