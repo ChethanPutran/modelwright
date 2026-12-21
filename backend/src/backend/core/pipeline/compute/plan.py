@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from pydantic import BaseModel, Field, ValidationError
 
 from backend.core.pipeline.compute.nodes import ComputeUnit, Node
+from backend.core.pipeline.compute.reachability import ReachabilityCheck
 
 if TYPE_CHECKING:
     from backend.core.pipeline.compute.node_store import NodeStore
@@ -25,6 +26,8 @@ logger = logging.getLogger(__name__)
 PLAN_KEY = "compute:plan:{node_id}"
 APPLIED_KEY = "compute:plan-applied:{node_id}"
 AGENT_KEY = "compute:agent:{node_id}"
+ACTIONS_KEY = "compute:actions:{node_id}"  # hash unit id -> action, taken (read and cleared) by the agent
+UNIT_ACTIONS = ("restart", "stop_now")
 # An agent heartbeat older than this is gone (the key expires): the node shows "agent lost".
 AGENT_HEARTBEAT_TTL_SECONDS = 60
 
@@ -41,6 +44,14 @@ class AsyncKeyValue(Protocol):
     async def set(self, name: str, value: str, ex: int | None = None) -> Any: ...
 
     async def delete(self, *names: str) -> Any: ...
+
+    async def hset(self, name: str, key: str, value: str) -> Any: ...
+
+    async def hgetall(self, name: str) -> Any: ...
+
+    async def hdel(self, name: str, *keys: str) -> Any: ...
+
+    def scan_iter(self, match: str) -> Any: ...
 
 
 class NodePlan(BaseModel):
@@ -69,6 +80,7 @@ class AgentHeartbeat(BaseModel):
     runtime: str = "process"
     gpus: list[dict[str, Any]] = Field(default_factory=list)
     units: list[UnitReport] = Field(default_factory=list)
+    checks: list[ReachabilityCheck] = Field(default_factory=list)  # what the node reaches (D23 §6.5)
     last_seen: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
@@ -97,6 +109,19 @@ class PlanChannel:
         except ValidationError as exc:
             raise PlanFormatError(f"The plan of {node_id} cannot be read: {exc}") from exc
 
+    async def request_action(self, node_id: str, unit_id: str, action: str) -> None:
+        """Ask the node's agent to ``restart`` a unit or ``stop_now`` its worker (at its next pass, within seconds)."""
+        if action not in UNIT_ACTIONS:
+            raise ValueError(f"unknown unit action {action!r}")
+        await self.redis.hset(ACTIONS_KEY.format(node_id=node_id), unit_id, action)
+
+    async def take_actions(self, node_id: str) -> dict[str, str]:
+        key = ACTIONS_KEY.format(node_id=node_id)
+        actions = dict(await self.redis.hgetall(key) or {})
+        if actions:
+            await self.redis.hdel(key, *actions)
+        return {str(unit): str(action) for unit, action in actions.items()}
+
     async def ack(self, node_id: str, version: int) -> None:
         await self.redis.set(APPLIED_KEY.format(node_id=node_id), str(version))
 
@@ -108,6 +133,16 @@ class PlanChannel:
         await self.redis.set(
             AGENT_KEY.format(node_id=heartbeat.node_id), heartbeat.model_dump_json(), ex=AGENT_HEARTBEAT_TTL_SECONDS
         )
+
+    async def agents(self) -> list[AgentHeartbeat]:
+        """Every agent heard from in the last minute (also of machines not added as nodes yet)."""
+        prefix = AGENT_KEY.format(node_id="")
+        found = []
+        async for key in self.redis.scan_iter(match=f"{prefix}*"):
+            beat = await self.agent(str(key)[len(prefix) :])
+            if beat is not None:
+                found.append(beat)
+        return sorted(found, key=lambda beat: beat.node_id)
 
     async def agent(self, node_id: str) -> AgentHeartbeat | None:
         raw = await self.redis.get(AGENT_KEY.format(node_id=node_id))

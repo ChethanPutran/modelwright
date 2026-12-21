@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import fnmatch
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
@@ -28,6 +30,7 @@ class FakeRedis:
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
         self.expiry: dict[str, int | None] = {}
+        self.hashes: dict[str, dict[str, str]] = {}
 
     async def get(self, name: str) -> str | None:
         return self.values.get(name)
@@ -39,6 +42,22 @@ class FakeRedis:
 
     async def delete(self, *names: str) -> int:
         return sum(self.values.pop(name, None) is not None for name in names)
+
+    async def hset(self, name: str, key: str, value: str) -> int:
+        self.hashes.setdefault(name, {})[key] = value
+        return 1
+
+    async def hgetall(self, name: str) -> dict[str, str]:
+        return dict(self.hashes.get(name, {}))
+
+    async def hdel(self, name: str, *keys: str) -> int:
+        found = self.hashes.get(name, {})
+        return sum(found.pop(key, None) is not None for key in keys)
+
+    async def scan_iter(self, match: str) -> AsyncIterator[str]:
+        for key in list(self.values):
+            if fnmatch.fnmatch(key, match):
+                yield key
 
 
 def _node(gpus: int = 2, sharing: bool = False) -> Node:

@@ -6,6 +6,8 @@ machine registration tokens (ISS-0083).
 
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -19,6 +21,13 @@ from backend.api.schemas.compute import (
     CloudProvisionRequest,
     ComputeBackend,
     ComputeCostReport,
+    ComputeNodeCreate,
+    ComputeNodeUpdate,
+    ComputeNodeView,
+    ComputeRuntime,
+    ComputeUnitAction,
+    ComputeUnitSpec,
+    DiscoveredNode,
     Machine,
     MachineEdit,
     MachineRegistration,
@@ -28,8 +37,9 @@ from backend.api.schemas.compute import (
     QueueEntry,
     QuotaLimits,
     QuotaOverride,
+    ReachabilityResult,
 )
-from backend.core.pipeline.compute import service
+from backend.core.pipeline.compute import node_admin, service
 from backend.core.pipeline.compute.cloud import registry as cloud_registry
 from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeError, ProvisionSpec
 from backend.core.pipeline.compute.cloud.provisioning import (
@@ -38,16 +48,21 @@ from backend.core.pipeline.compute.cloud.provisioning import (
     terminate_machine,
 )
 from backend.core.pipeline.compute.costs import CostMonthError, cost_report, current_month
+from backend.core.pipeline.compute.node_store import NodeNotFoundError
+from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node, PlanError
+from backend.core.pipeline.compute.plan import PlanPublisher
+from backend.core.pipeline.compute.reachability import check_artifact_store, check_redis, check_shared_data
 from backend.core.pipeline.compute.registration import RegistrationUnavailableError, create_registration
 from backend.core.pipeline.compute.registration_store import RegistrationStore
 from backend.core.pipeline.compute.samples import SampleStore, get_sample_store
 from backend.core.pipeline.engine.quotas import ProjectQuota, get_quota_gate
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.platform.config import settings
+from backend.core.platform.storage.artifact_store import get_artifact_store
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal, get_identity_store
-from backend.dependencies.admin import get_machine_registrations, get_samples
+from backend.dependencies.admin import get_machine_registrations, get_node_publisher, get_samples
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import get_run_store
 
@@ -260,6 +275,21 @@ async def terminate_cloud_machine(
     return CloudMachineInfo.model_validate(machine.model_dump())
 
 
+@router.post("/machines/reachability", response_model=list[ReachabilityResult])
+async def check_reachability(
+    nodes: PlanPublisher = Depends(get_node_publisher), principal: Principal = Depends(_admin)
+) -> list[ReachabilityResult]:
+    """What the platform reaches (D23 §6.5): Redis (shared workers only) and whether its address is public, a write
+    and read on the artifact store, and whether nodes on other machines can get step outputs. Each node's agent runs
+    the same Redis and store checks from its own machine; the node view shows them."""
+    checks = await check_redis(settings.REDIS_URL) if settings.ORCHESTRATION_BACKEND == "shared_memory" else []
+    scratch = Path(settings.RUNTIME_PATH) / "temp"
+    checks.append(await asyncio.to_thread(check_artifact_store, get_artifact_store(), scratch))
+    remote = [node.id for node in await nodes.store.nodes() if node.kind != "local"]
+    checks.append(check_shared_data(settings.ARTIFACT_STORE, remote))
+    return [ReachabilityResult.model_validate(check.model_dump()) for check in checks]
+
+
 @router.patch("/machines/{machine_id}", response_model=Machine)
 async def edit_machine(
     machine_id: str,
@@ -300,3 +330,178 @@ async def delete_machine(
         if record["machine_id"] == machine_id and record.get("state") != "revoked":
             await registrations.revoke(record["id"])
     annotate(request, resource_id=machine_id, resource_label=machine_id, summary="machine removed")
+
+
+# -- compute nodes and their worker plans (D23 §12.1) ------------------------------------------------------------
+
+
+def _units(node_id: str, specs: list[ComputeUnitSpec]) -> list[ComputeUnit]:
+    try:
+        return [ComputeUnit.make(node_id, spec.name, **spec.model_dump(exclude={"name"})) for spec in specs]
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+
+def _plan_refused(exc: PlanError) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"message": str(exc), "problems": exc.problems}
+    )
+
+
+def _worker_store() -> object:
+    return getattr(getattr(get_orchestrator(), "node_dispatcher", None), "store", None)
+
+
+async def _view(node_id: str, nodes: PlanPublisher) -> ComputeNodeView:
+    try:
+        return ComputeNodeView.model_validate(await node_admin.one_view(node_id, nodes, _worker_store()))
+    except NodeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/runtimes", response_model=list[ComputeRuntime])
+async def compute_runtimes(principal: Principal = Depends(_admin)) -> list[ComputeRuntime]:
+    """How a node can start its units; the ones not built yet are listed with the reason."""
+    return [ComputeRuntime.model_validate(r) for r in node_admin.runtimes()]
+
+
+@router.get("/nodes", response_model=list[ComputeNodeView])
+async def list_compute_nodes(
+    principal: Principal = Depends(_admin), nodes: PlanPublisher = Depends(get_node_publisher)
+) -> list[ComputeNodeView]:
+    """Every node with its plan, and the state of each unit as its agent reports it."""
+    views = await node_admin.node_views(nodes.store, nodes.channel, _worker_store())
+    return [ComputeNodeView.model_validate(v) for v in views]
+
+
+@router.get("/nodes/discovered", response_model=list[DiscoveredNode])
+async def discovered_compute_nodes(
+    principal: Principal = Depends(_admin), nodes: PlanPublisher = Depends(get_node_publisher)
+) -> list[DiscoveredNode]:
+    """Machines whose node agent reports but that are not added as nodes yet (registration command, SSH)."""
+    return [DiscoveredNode.model_validate(d) for d in await node_admin.discovered(nodes.store, nodes.channel)]
+
+
+@router.get("/nodes/{node_id}", response_model=ComputeNodeView)
+async def get_compute_node(
+    node_id: str, principal: Principal = Depends(_admin), nodes: PlanPublisher = Depends(get_node_publisher)
+) -> ComputeNodeView:
+    return await _view(node_id, nodes)
+
+
+@router.post("/nodes", response_model=ComputeNodeView, status_code=status.HTTP_201_CREATED)
+async def add_compute_node(
+    body: ComputeNodeCreate,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+) -> ComputeNodeView:
+    """Add a node with its plan (the auto layout when ``units`` is null) and publish the plan to its agent. A ``local``
+    node is this machine: the API starts its agent. Other machines start theirs with the registration command."""
+    try:
+        node_admin.require_shared_workers()
+    except node_admin.NodesUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    if body.id is None and body.kind != "local":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Give the node's machine id")
+    if body.id is None:
+        from backend.core.pipeline.compute.hardware import machine_id
+
+        body = body.model_copy(update={"id": machine_id()})
+    if await nodes.store.get(str(body.id)) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Compute node {body.id} already exists")
+    gpus = [GpuInfo.model_validate(g.model_dump()) for g in body.gpus or []]
+    if body.kind == "local" and body.gpus is None:
+        gpus = await _local_gpus()
+    node = Node.model_validate({**body.model_dump(exclude={"units", "gpus"}), "gpus": [g.model_dump() for g in gpus]})
+    units = _units(node.id, body.units) if body.units is not None else None
+    try:
+        await nodes.save_node(node, units)
+    except PlanError as exc:
+        raise _plan_refused(exc) from exc
+    if node.kind == "local":
+        try:
+            node_admin.start_local_agent(node.id)
+        except node_admin.NodesUnavailableError as exc:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    annotate(request, resource_id=node.id, resource_label=node.name or node.id, summary="compute node added")
+    return await _view(node.id, nodes)
+
+
+async def _local_gpus() -> list[GpuInfo]:
+    import asyncio
+
+    from backend.core.pipeline.compute.agent.agent import detect_gpus
+
+    return await asyncio.to_thread(detect_gpus)
+
+
+@router.patch("/nodes/{node_id}", response_model=ComputeNodeView)
+async def edit_compute_node(
+    node_id: str,
+    body: ComputeNodeUpdate,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+) -> ComputeNodeView:
+    """Rename a node, change its runtime or allow GPU sharing (its plan must still be valid)."""
+    try:
+        await node_admin.update_node(nodes, node_id, body.model_dump(exclude_none=True))
+    except NodeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PlanError as exc:
+        raise _plan_refused(exc) from exc
+    annotate(request, resource_id=node_id, resource_label=node_id, summary="compute node edited")
+    return await _view(node_id, nodes)
+
+
+@router.put("/nodes/{node_id}/units", response_model=ComputeNodeView)
+async def set_compute_units(
+    node_id: str,
+    body: list[ComputeUnitSpec],
+    request: Request,
+    principal: Principal = Depends(_admin),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+) -> ComputeNodeView:
+    """Replace the node's plan (the Workers editor). Refused (422, with every problem) when units share a GPU without
+    GPU sharing, fractions on a GPU add up to more than 1, or a unit names a GPU the node does not have. The agent
+    applies it within seconds: new units start, removed or changed ones drain first."""
+    try:
+        await nodes.set_units(node_id, _units(node_id, body))
+    except NodeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PlanError as exc:
+        raise _plan_refused(exc) from exc
+    annotate(request, resource_id=node_id, resource_label=node_id, summary=f"worker plan set ({len(body)} units)")
+    return await _view(node_id, nodes)
+
+
+@router.post("/nodes/{node_id}/units/{name}/actions", response_model=ComputeNodeView)
+async def compute_unit_action(
+    node_id: str,
+    name: str,
+    body: ComputeUnitAction,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+) -> ComputeNodeView:
+    """Restart a unit, stop it now (its step is queued again), drain it (finish the step, then stop) or start it."""
+    try:
+        await node_admin.unit_action(nodes, node_id, name, body.action)
+    except NodeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    annotate(request, resource_id=f"{node_id}/{name}", resource_label=f"{node_id}/{name}", summary=body.action)
+    return await _view(node_id, nodes)
+
+
+@router.delete("/nodes/{node_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_compute_node(
+    node_id: str,
+    request: Request,
+    principal: Principal = Depends(_admin),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+) -> None:
+    """Remove a node: its plan is withdrawn, so its agent drains every unit (running steps finish first)."""
+    if not await nodes.remove(node_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No compute node {node_id!r}")
+    annotate(request, resource_id=node_id, resource_label=node_id, summary="compute node removed")

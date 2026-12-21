@@ -57,6 +57,9 @@ class SettingField(BaseModel):
     step: float | None = Field(default=None, description="For an editable number: 1 for whole numbers")
     requires_restart: bool = Field(default=False, description="For an editable setting: a change applies after a restart")
     overridden: bool = Field(default=False, description="The value was saved from the Settings screen and overrides .env")
+    pending: Any = Field(
+        default=None, description="For a setting applied after a restart: the saved value waiting for that restart"
+    )
 
 
 class SettingGroup(BaseModel):
@@ -96,6 +99,7 @@ def _field(
         field.step = 1 if isinstance(raw, int) else STEP_FRACTION
         field.requires_restart = key in runtime_settings.RESTART_REQUIRED_KEYS
         field.overridden = runtime_settings.is_overridden(cfg, key)
+        field.pending = runtime_settings.pending_value(cfg, key)
     return field
 
 
@@ -142,7 +146,8 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "ORCHESTRATION_BACKEND",
                             "Run steps on",
                             "choice",
-                            "Shared workers let several machines take steps from one queue.",
+                            "Shared workers let several machines take steps from one queue; compute units (D23) "
+                            "need shared workers.",
                             [
                                 SettingOption(value="local", label="This machine (worker pool in the app)"),
                                 SettingOption(value="shared_memory", label="Shared workers (Redis queue)"),
@@ -155,6 +160,12 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "number",
                             "Workers of the local job pool; a change resizes it at once (steps are not capped by it, "
                             "ISS-0194).",
+                        ),
+                        f(
+                            "COMPUTE_IDLE_GPU_TAKES_CPU",
+                            "Idle GPU units take CPU steps",
+                            "boolean",
+                            "A GPU unit with nothing to do may run a CPU step while no GPU step waits.",
                         ),
                         f("REDIS_URL", "Redis", "text", "Used by shared_memory mode."),
                         f("SHARED_MEMORY_LEASE_SECONDS", "Worker lease (s)", "number"),

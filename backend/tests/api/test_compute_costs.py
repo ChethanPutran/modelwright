@@ -142,3 +142,26 @@ def test_the_settings_catalog_lists_the_cost_settings() -> None:
 
     keys = {f.key for s in settings_catalog() for g in s.groups for f in g.fields}
     assert {"COMPUTE_GPU_HOUR_RATE", "COMPUTE_CURRENCY", "COMPUTE_MONTHLY_BUDGET"} <= keys
+
+
+def test_steps_on_compute_units_are_priced_by_the_unit_and_shared_gpus_by_their_share(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    start, end = costs.month_range("2026-12")
+
+    def placed(unit: str | None, gpus: int, share: float | None = None) -> dict[str, Any]:
+        step = _step("model_training", "2026-12-02T10:00:00+00:00", "2026-12-02T12:00:00+00:00")  # 2 h
+        return {**step, "placement": {"machine_id": "box", "unit_id": unit, "gpu_count": gpus, "gpu_share": share}}
+
+    runs = [
+        {"project_id": "p_a", "steps": [placed("box/gpu0", 1)]},  # the unit has a rate: 2 h x 3.0
+        {"project_id": "p_b", "steps": [placed("box/half", 1, 0.5)]},  # half a GPU, machine rate: 1 GPU-h x 2.0
+        {"project_id": "p_c", "steps": [placed(None, 2)]},  # no unit (an older run): 4 GPU-h x 2.0
+    ]
+    records = costs.usage_records(runs, [], start, end, _at("2026-12-19T00:00:00"))
+    by_project = {r["project_id"]: r for r in records}
+    assert by_project["p_b"]["gpu_hours"] == 1.0 and by_project["p_a"]["unit_id"] == "box/gpu0"
+    amounts = {
+        p: costs.record_amount(r, {"box/gpu0": 3.0}, {"box": 2.0}, 1.0) for p, r in by_project.items()
+    }
+    assert amounts == {"p_a": 6.0, "p_b": 2.0, "p_c": 8.0}

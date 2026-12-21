@@ -15,7 +15,7 @@ import logging
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Literal, Protocol, cast
 
 from annotated_types import Ge, Le
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -45,6 +45,12 @@ class RuntimeSettingsUpdate(BaseModel):
     SCRAPER_MAX_REQUESTS_PER_SECOND: float | None = Field(
         None, ge=0.1, le=20, description="Ceiling on each scraper's request rate; applies from the next run"
     )
+    ORCHESTRATION_BACKEND: Literal["local", "shared_memory", "ray"] | None = Field(
+        None, description="Where pipeline steps run; applies after the API restarts (D23 §12.2)"
+    )
+    COMPUTE_IDLE_GPU_TAKES_CPU: bool | None = Field(
+        None, description="An idle GPU unit may take CPU steps while no GPU step waits (D23 §8.2); applies at once"
+    )
 
     @model_validator(mode="after")
     def _names_a_setting(self) -> RuntimeSettingsUpdate:
@@ -59,9 +65,10 @@ class RuntimeSettingsUpdate(BaseModel):
 
 EDITABLE_KEYS: tuple[str, ...] = tuple(RuntimeSettingsUpdate.model_fields)
 
-# Settings whose new value reaches the code only when the process starts again. None today: the pool is resized, and
-# the upload limit and the scraper ceiling are read when they are used.
-RESTART_REQUIRED_KEYS: frozenset[str] = frozenset()
+# Settings whose new value reaches the code only when the process starts again: saved now, applied to ``Settings`` at
+# the next start (``apply_saved``), so the running process keeps one consistent value. The pool is resized, and the
+# other settings are read when they are used.
+RESTART_REQUIRED_KEYS: frozenset[str] = frozenset({"ORCHESTRATION_BACKEND"})
 
 
 def limits(key: str) -> tuple[float | None, float | None]:
@@ -115,7 +122,8 @@ def save(cfg: SettingsHolder, update: RuntimeSettingsUpdate) -> dict[str, tuple[
         before = getattr(cfg, key)
         if before != value:
             changes[key] = (before, value)
-        setattr(cfg, key, value)
+        if key not in RESTART_REQUIRED_KEYS:
+            setattr(cfg, key, value)
     logger.info("Runtime settings saved: %s", ", ".join(f"{k}={v}" for k, v in update.values().items()))
     return changes
 
@@ -149,7 +157,8 @@ def replace_overrides(
         before = getattr(cfg, key)
         if before != after:
             changes[key] = (before, after)
-        setattr(cfg, key, after)
+        if key not in RESTART_REQUIRED_KEYS:
+            setattr(cfg, key, after)
     logger.info("Runtime settings replaced: %s", ", ".join(f"{k}={v}" for k, v in checked.items()) or "none (reset)")
     return changes
 
@@ -157,3 +166,13 @@ def replace_overrides(
 def is_overridden(cfg: SettingsHolder, key: str) -> bool:
     """Whether the value of ``key`` was saved from the Settings screen (rather than set in ``backend/.env``)."""
     return key in load_overrides(overrides_path(cfg.USER_CONFIG_PATH))
+
+
+def pending_value(cfg: SettingsHolder, key: str) -> Any | None:
+    """For a setting that applies after a restart: the saved value when it differs from the one in effect."""
+    if key not in RESTART_REQUIRED_KEYS:
+        return None
+    saved = load_overrides(overrides_path(cfg.USER_CONFIG_PATH)).get(key)
+    current = getattr(cfg, key)
+    current = getattr(current, "value", current)
+    return saved if saved is not None and saved != current else None

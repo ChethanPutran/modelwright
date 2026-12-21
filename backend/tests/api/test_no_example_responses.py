@@ -37,6 +37,7 @@ ROUTES = sorted(
 # modelled on them; they are not made-up data. Add a route here only for a list the platform really defines.
 CODE_DEFINED_CATALOGS = {
     "/api/v1/compute/backends",
+    "/api/v1/compute/runtimes",
     "/api/v1/data-sources/providers",
     "/api/v1/model-studio/import-sources",
     "/api/v1/model-studio/tasks",

@@ -181,7 +181,15 @@ def run_step(step: dict[str, Any], now: datetime) -> dict[str, Any]:
         "eta_seconds": _eta_seconds(step, now),
         "memory_used_gb": memory_used_gb(step),
         "memory_reserved_gb": _number(step.get("memory_reserved_gb")),
+        "ran_on": ran_on(step),
     }
+
+
+def ran_on(step: dict[str, Any]) -> str | None:
+    """Where the step ran (D23 §11): its compute unit, else its machine; None when not recorded."""
+    placed = step.get("placement") or {}
+    found = placed.get("unit_id") or placed.get("machine_id")
+    return str(found) if found else None
 
 
 def memory_used_gb(step: dict[str, Any]) -> float | None:
@@ -225,7 +233,8 @@ def run_detail(
         "pipeline_revision": snapshot.get("pipeline_revision"),
         "recipe_binding": snapshot.get("recipe_binding"),
         "definition_hash": snapshot.get("definition_hash"),
-        "machine": None,  # not recorded (ISS-0090)
+        "machine": ", ".join(sorted({p for s in snapshot.get("steps") or [] if isinstance(s, dict) if (p := ran_on(s))}))
+        or None,
         "steps": [run_step(s, now) for s in snapshot.get("steps") or [] if isinstance(s, dict)],
     }
 
