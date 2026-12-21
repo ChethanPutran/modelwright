@@ -19,6 +19,8 @@ DEFAULT_PROJECT = "default"
 
 # Project ids: the default project, or "p_" and 12 hex digits (identity/store.py create_project).
 PROJECT_ID_RE = re.compile(r"default|p_[0-9a-f]{12}")
+# A project id that may name a folder: without auth any X-Project-Id is accepted, so only path characters are refused.
+PROJECT_FOLDER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 
 # Parts of a path below a storage root up to its project folder: <kind>/<project>.
 KIND_AND_PROJECT = 2

@@ -88,3 +88,10 @@ def test_deployments_keep_their_files_in_their_projects_folder(runtime: Path) ->
     # A deployment made before project folders keeps its token in the flat folder, where it is still found.
     older, _ = new_secret_file(legacy_deployment_root(), "d0", ROUTING_TOKEN_SUFFIX)
     assert secret_file({"job_id": "d0", "project_id": MINE}, ROUTING_TOKEN_SUFFIX) == older
+
+
+def test_a_deployment_folder_is_only_ever_a_folder_of_the_deployments_folder(runtime: Path) -> None:
+    for bad in ("../keys", "..", "default/../../x", "a/b", ".hidden"):
+        with pytest.raises(ValueError, match="not a project id"):
+            deployment_root(bad)
+    assert deployment_root("vision-experiments") == (runtime / "data" / "deployments" / "vision-experiments").resolve()

@@ -44,13 +44,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.core.engines.model_studio.custom_sandbox import ContainerTestRequest
-from backend.core.tenancy.projects import DEFAULT_PROJECT, PROJECT_ID_RE
+from backend.core.tenancy.projects import DEFAULT_PROJECT, PROJECT_FOLDER_RE
 
 logger = logging.getLogger(__name__)
 
 DEPLOYMENT_ID = re.compile(r"^[0-9a-fA-F-]{8,64}$")
 # The build context goes to the folder of the request's project (ISS-0416).
-PROJECT_ID_PATTERN = f"^(?:{PROJECT_ID_RE.pattern})$"
+PROJECT_ID_PATTERN = f"^(?:{PROJECT_FOLDER_RE.pattern})$"
 
 
 class DeployRequest(BaseModel):

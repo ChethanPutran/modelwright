@@ -96,11 +96,11 @@ def test_the_runner_builds_in_the_folder_of_the_deployments_project(
         return {"endpoint": "http://localhost:9999", "containers": [], "image": "img:latest"}
 
     monkeypatch.setattr(serving, "deploy_model", fake_deploy)
-    project = "p_0000000000aa"
-    RunnerDeployer(runner, TOKEN).deploy(
-        _model(tmp_path), DEPLOYMENT_ID, deployment_root(project), lambda p, m: None, lambda: False
-    )
-    assert seen["context_root"] == (tmp_path / "data" / "deployments" / project).resolve()
+    for project in ("p_0000000000aa", "vision-experiments"):
+        RunnerDeployer(runner, TOKEN).deploy(
+            _model(tmp_path), DEPLOYMENT_ID, deployment_root(project), lambda p, m: None, lambda: False
+        )
+        assert seen["context_root"] == (tmp_path / "data" / "deployments" / project).resolve()
 
 
 def test_wrong_token_and_paths_outside_the_runtime_folder_are_refused(runner: str, tmp_path: Path) -> None:

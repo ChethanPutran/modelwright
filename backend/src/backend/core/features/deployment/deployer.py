@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,11 +38,19 @@ DEPLOYMENTS_KIND = "deployments"
 
 def deployment_root(project_id: str | None) -> Path:
     """Where a project's deployments keep their build contexts, manifests and token files (ISS-0416):
-    ``<data>/deployments/<project>``, a project folder that ``tenancy.projects.path_project`` recognises."""
+    ``<data>/deployments/<project>``, a project folder that ``tenancy.projects.path_project`` recognises. ValueError
+    for a project id that is not one (it names a folder)."""
     from backend.core.platform.config import settings
-    from backend.core.tenancy.projects import DEFAULT_PROJECT
+    from backend.core.tenancy.projects import DEFAULT_PROJECT, PROJECT_FOLDER_RE
 
-    return (Path(settings.DATA_STORAGE_PATH) / DEPLOYMENTS_KIND / (project_id or DEFAULT_PROJECT)).resolve()
+    project = project_id or DEFAULT_PROJECT
+    if not PROJECT_FOLDER_RE.fullmatch(project):
+        raise ValueError(f"{project!r} is not a project id")
+    base = os.path.realpath(Path(settings.DATA_STORAGE_PATH) / DEPLOYMENTS_KIND)
+    root = os.path.realpath(os.path.join(base, project))
+    if not root.startswith(base + os.sep):
+        raise ValueError(f"{project!r} is not a project id")
+    return Path(root)
 
 
 def legacy_deployment_root() -> Path:
@@ -52,10 +61,12 @@ def legacy_deployment_root() -> Path:
 
 
 def _root_project(context_root: Path) -> str:
-    """The project of a build-context root, sent to the runner, which keeps its own copy of the layout."""
-    from backend.core.tenancy.projects import DEFAULT_PROJECT, path_project
+    """The project of a build-context root (``deployment_root``), sent to the runner, which keeps its own copy of the
+    layout and checks the name again."""
+    from backend.core.tenancy.projects import DEFAULT_PROJECT
 
-    return path_project(context_root.resolve()) or DEFAULT_PROJECT
+    root = context_root.resolve()
+    return root.name if root.parent == legacy_deployment_root() else DEFAULT_PROJECT
 
 
 class Deployer(Protocol):

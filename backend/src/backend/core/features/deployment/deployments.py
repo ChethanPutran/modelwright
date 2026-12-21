@@ -527,7 +527,7 @@ def secret_file(step: dict[str, Any], suffix: str) -> str | None:
         except FileNotFoundError:
             continue
         except OSError:
-            logger.warning("Cannot read the %s file of deployment %s", suffix, step["job_id"], exc_info=True)
+            logger.warning("Cannot read a token file of deployment %s", step["job_id"], exc_info=True)
             return None
     return None
 
