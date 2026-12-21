@@ -49,17 +49,6 @@ def _field(key: str, label: str, type_: str, **extra: Any) -> dict[str, Any]:
 # ----------------------------------------------------------------- stages
 
 
-def _inspector(title: str, *fields: tuple[str, str] | tuple[str, str, str]) -> dict[str, Any]:
-    """The pipeline inspector's compact form of a stage: settings (of ``fields`` or ``advancedFields``) shown as a
-    label / control grid under ``title``, each ``(key, short label[, "toggle" | "input"])``. A toggle is a checkbox
-    that is on while the number is above 0 (``{value}`` in its label is the number); "input" types the value of a
-    select in a text box."""
-    return {
-        "title": title,
-        "fields": [{"key": key, "label": label, **({"as": rest[0]} if rest else {})} for key, label, *rest in fields],
-    }
-
-
 def _data_collection() -> dict[str, Any]:
     from backend.core.engines.data_collection.config import DataCollectionConfig
     from backend.core.engines.data_collection.sources import SCRAPER_CLASSES
@@ -430,16 +419,9 @@ def _training() -> dict[str, Any]:
         "color": "#ea580c",
         "produces": [{"kind": "model", "key": "model_path", "label": "Trained Model"}],
         "requires": ["clean_data"],
-        "inspector": _inspector(
-            "Hyperparameters",
-            ("num_epochs", "Epochs"),
-            ("batch_size", "Batch size", "input"),
-            ("learning_rate", "Learning rate"),
-            ("optimizer", "Optimizer"),
-            ("scheduler", "Schedule"),
-            ("mixed_precision", "Precision"),
-            ("early_stopping_patience", "Early stopping (patience {value})", "toggle"),
-        ),
+        # The step holds its input data, its model and the recipe; the hyperparameters (advancedFields) are a recipe's
+        # settings, kept in the catalog because the recipe form and its validation are built from it (D22 §4.1).
+        "settingsFromRecipe": True,
         "fields": [
             _field(
                 "modality",
@@ -1121,6 +1103,9 @@ def stage_catalog() -> list[dict[str, Any]]:
     for stage in stages:  # every stage can be gated (D22 §4.7)
         extra = recipe_fields if stage["id"] != "training" else []
         stage["advancedFields"] = [*stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD)]
+        if stage.pop("settingsFromRecipe", False):
+            # The keys the builder shows on the step; the other settings come from the recipe it names.
+            stage["stepFields"] = [f["key"] for f in stage["fields"]] + [RUN_IF_FIELD["key"]]
     return stages
 
 

@@ -11,11 +11,11 @@ import { WebSocketProvider } from './context/WebSocketContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import './App.css';
 import { isProjectChosen } from './services/project.js';
-import { ComingSoon } from './components/ui';
 
 // One chunk per page, loaded on first visit (ISS-0010).
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Plugins = lazy(() => import('./pages/Plugins'));
 const ModelStudio = lazy(() => import('./pages/ModelStudio'));
 const ModelGraphs = lazy(() => import('./pages/ModelStudio/GraphList.jsx'));
 const OverStudio = lazy(() => import('./pages/ModelStudio').then((m) => ({ default: m.OverStudio })));
@@ -154,7 +154,7 @@ function App() {
                 <Route path="/compute" element={<Compute />} />
                 <Route path="/team" element={<Team />} />
                 <Route path="/secrets" element={<Secrets />} />
-                <Route path="/plugins" element={<ComingSoon title="Plugins" />} />
+                <Route path="/plugins" element={<Plugins />} />
                 <Route path="/audit" element={<AuditLog />} />
                 <Route path="/sdk" element={<ApiSdk />} />
                 <Route path="/bundles" element={<Bundles />} />

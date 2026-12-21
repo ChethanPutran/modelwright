@@ -69,3 +69,14 @@ export const mergeStageDefaults = (stageDef, currentConfig = {}) => {
 
   return merged;
 };
+/** A stage as the builder shows it on a step: when the catalog lists `stepFields` (the Training step), only those
+ *  fields; the rest are a recipe's settings, edited in the recipe. Other stages are returned as they are. */
+export function stepOnly(stage) {
+  if (!stage?.stepFields) return stage;
+  const keep = new Set(stage.stepFields);
+  return {
+    ...stage,
+    fields: (stage.fields || []).filter((f) => keep.has(f.key)),
+    advancedFields: (stage.advancedFields || []).filter((f) => keep.has(f.key)),
+  };
+}

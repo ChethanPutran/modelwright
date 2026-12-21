@@ -1,7 +1,8 @@
 // The pipeline canvas (React Flow) as the Workspace design draws it: 140 x 64 step cards on a dotted canvas, joined by
 // straight and elbow lines, the running step ringed in blue with its progress. Draft steps from the assistant
 // (`node.kind === 'draft'`) are the Assistant design's dashed cards with a "Draft" tag, joined by dashed lines.
-// Positions come from the caller (canvasModel.placeNodes or the assistant's layout); the view is not zoomed.
+// Positions come from the caller (canvasModel.placeNodes or the assistant's layout). The view starts at 100% and
+// zooms only with the buttons in its corner (scrolling the page must not zoom it).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, { Handle, Position, useEdgesState, useNodesState, useViewport } from 'reactflow';
 import 'reactflow/dist/style.css';
@@ -9,6 +10,7 @@ import { Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { categoryColor } from '../../DataPipelines/categories';
 import AlignGuideLines from '../../../components/ui/AlignGuideLines';
+import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../../components/ui/CanvasZoomControls';
 import { snapChanges } from '../../../utils/alignGuides';
 import { NODE_H, NODE_W, edgeActive, edgePath, edgeSides, impliedPath, runningDetail, statusLine } from './builder/canvasModel';
 
@@ -238,6 +240,11 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         proOptions={{ hideAttribution: true }}
       >
         <GuidesLayer guides={guides} />
+        <CanvasZoomControls
+          onZoomIn={() => flowRef.current?.zoomIn({ duration: ZOOM_DURATION_MS })}
+          onZoomOut={() => flowRef.current?.zoomOut({ duration: ZOOM_DURATION_MS })}
+          onFit={() => flowRef.current?.fitView({ padding: 0.2, maxZoom: 1, duration: ZOOM_DURATION_MS })}
+        />
       </ReactFlow>
     </Box>
   );

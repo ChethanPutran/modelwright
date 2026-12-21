@@ -2,6 +2,8 @@
 // /pipelines/definitions/{id}): nodes with a position and their run state, edges with the sides they leave and enter
 // by, and the status texts the Workspace design draws. Pure functions, no React.
 
+import { stepOnly } from '../../../../utils/stageConfig.js';
+
 // The design's node grid: 140 x 64 cards, 170 px apart across and 150 px down, the first at (16, 40).
 export const NODE_W = 140;
 export const NODE_H = 64;
@@ -43,39 +45,45 @@ export function placeNodes(nodes, edges) {
 
 /** The sides an edge leaves its source and enters its target by: across a row, straight down a column, or down
  * then across (an elbow) to a node lower and to the right. */
-export function edgeSides(a, b) {
-  if (a.y === b.y) return b.x >= a.x ? { from: 'right', to: 'left' } : { from: 'left', to: 'right' };
-  if (a.x === b.x) return b.y > a.y ? { from: 'bottom', to: 'top' } : { from: 'top', to: 'bottom' };
-  if (b.y > a.y && b.x > a.x) return { from: 'bottom', to: 'left' };
+export function edgeSides() {
+  // Every line leaves the source card's output dot (right) and enters the target card's input dot (left).
   return { from: 'right', to: 'left' };
 }
 
-// Card sizes for the lines: a stage card, and an assistant draft card (160 wide). Lines across a row meet the cards
-// `mid` px below their top, as in the designs.
-const SHAPES = { stage: { w: NODE_W, h: NODE_H, mid: 33, elbow: 32 }, draft: { w: 160, h: 62, mid: 32, elbow: 32 } };
+// Card sizes for the lines: a stage card, and an assistant draft card (160 wide). Lines meet the cards `mid` px below
+// their top, where the connection dots are.
+const SHAPES = { stage: { w: NODE_W, h: NODE_H, mid: 33 }, draft: { w: 160, h: 62, mid: 32 } };
+// How far a line runs straight out of a dot before it turns, and how far below the lower card a detour runs.
+const STUB = 16;
+const DETOUR = 24;
 
-/** The SVG path of a line from card `a` to card `b` (their top-left positions; `kind` 'stage' or 'draft'). */
+/** The SVG path of a line from card `a` to card `b` (their top-left positions; `kind` 'stage' or 'draft'). It always
+ * starts at `a`'s output dot (right edge) and ends at `b`'s input dot (left edge), turning only at right angles. */
 export function edgePath(a, b, kind = 'stage') {
-  const { w, h, mid, elbow } = SHAPES[kind] || SHAPES.stage;
-  if (a.y === b.y) {
-    return b.x >= a.x ? `M${a.x + w} ${a.y + mid} L${b.x} ${b.y + mid}` : `M${a.x} ${a.y + mid} L${b.x + w} ${b.y + mid}`;
+  const { w, h, mid } = SHAPES[kind] || SHAPES.stage;
+  const ax = a.x + w;
+  const ay = a.y + mid;
+  const by = b.y + mid;
+  if (b.x > ax) {
+    if (ay === by) return `M${ax} ${ay} L${b.x} ${by}`;
+    const mx = (ax + b.x) / 2;
+    return `M${ax} ${ay} L${mx} ${ay} L${mx} ${by} L${b.x} ${by}`;
   }
-  const cx = a.x + w / 2;
-  if (a.x === b.x) return b.y > a.y ? `M${cx} ${a.y + h} L${cx} ${b.y}` : `M${cx} ${a.y} L${cx} ${b.y + h}`;
-  if (b.y > a.y && b.x > a.x) return `M${cx} ${a.y + h} L${cx} ${b.y + elbow} L${b.x} ${b.y + elbow}`;
-  const mx = (a.x + w + b.x) / 2;
-  return `M${a.x + w} ${a.y + mid} L${mx} ${a.y + mid} L${mx} ${b.y + mid} L${b.x} ${b.y + mid}`;
+  // The target is behind or under the source: out to the right, round below (or between) the cards, in from the left.
+  const gapTop = Math.min(a.y, b.y) + h;
+  const gapBottom = Math.max(a.y, b.y);
+  const y = gapBottom - gapTop >= 2 * STUB ? (gapTop + gapBottom) / 2 : Math.max(a.y, b.y) + h + DETOUR;
+  return `M${ax} ${ay} L${ax + STUB} ${ay} L${ax + STUB} ${y} L${b.x - STUB} ${y} L${b.x - STUB} ${by} L${b.x} ${by}`;
 }
 
-/** The path of an implied arrow (a step reads from a step no arrow joins to it): across a row it dips below the cards
- * in between, otherwise it is an ordinary line. */
+/** The path of an implied arrow (a step reads from a step no arrow joins to it): between dots like any line, but
+ * across a row it dips below the cards in between. */
 export function impliedPath(a, b, kind = 'stage') {
   if (a.y !== b.y) return edgePath(a, b, kind);
-  const { w, h } = SHAPES[kind] || SHAPES.stage;
-  const ax = a.x + w / 2;
-  const bx = b.x + w / 2;
-  const y = a.y + h;
-  return `M${ax} ${y} L${ax} ${y + 34} L${bx} ${y + 34} L${bx} ${y}`;
+  const { w, h, mid } = SHAPES[kind] || SHAPES.stage;
+  const ax = a.x + w;
+  const y = a.y + h + DETOUR + 10;
+  return `M${ax} ${a.y + mid} L${ax + STUB} ${a.y + mid} L${ax + STUB} ${y} L${b.x - STUB} ${y} L${b.x - STUB} ${b.y + mid} L${b.x} ${b.y + mid}`;
 }
 
 /** The canvas nodes of a builder pipeline (local stages). */
@@ -187,8 +195,9 @@ export function fieldShown(field, settings) {
 }
 
 /** The fields the inspector shows for a stage, resolved against its catalog definition. */
-export function inspectorFields(def, settings) {
-  if (!def) return { title: null, controls: [], toggles: [] };
+export function inspectorFields(catalogDef, settings) {
+  if (!catalogDef) return { title: null, controls: [], toggles: [] };
+  const def = stepOnly(catalogDef);
   const all = [...(def.fields || []), ...(def.advancedFields || [])];
   const values = { ...Object.fromEntries(all.map((f) => [f.key, f.default])), ...settings };
   const spec = def.inspector;

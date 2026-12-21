@@ -8,7 +8,7 @@ import {
 import { Settings } from '@mui/icons-material';
 import { ArtifactSelect } from './ArtifactSelect';
 import { sanitizeOutputName } from '../../../utils/artifacts';
-import { isFieldVisible } from '../../../utils/stageConfig';
+import { isFieldVisible, stepOnly } from '../../../utils/stageConfig';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -58,7 +58,9 @@ const collectDescendants = (allFields, rootKey) => {
 /* StageConfig                                                        */
 /* ------------------------------------------------------------------ */
 
-const StageConfig = ({ stage, onConfigChange, config = {}, errors = {} , artifacts = [], inputColumns = { columns: [], message: null }, datasets = [] }) => {
+const StageConfig = ({ stage: catalogStage, onConfigChange, config = {}, errors = {} , artifacts = [], inputColumns = { columns: [], message: null }, datasets = [] }) => {
+  // A Training step holds its data, model and recipe; its hyperparameters are the recipe's (the catalog's stepFields).
+  const stage = useMemo(() => stepOnly(catalogStage), [catalogStage]);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [asyncOptions, setAsyncOptions] = useState({});
   const [loadingFields, setLoadingFields] = useState({});

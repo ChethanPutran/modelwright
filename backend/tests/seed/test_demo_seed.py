@@ -125,7 +125,11 @@ def test_people_studio_and_data_areas(api: Any) -> None:
     automation = next(a for a in automations if a["name"].startswith("Nightly"))
     assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
     assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
-    assert len(api("/sweeps")) == 1 and len(api("/recipes")) == 1
+    assert len(api("/sweeps")) == 1
+    # The sweep's recipe, and one per saved Training step whose own settings moved into a recipe (ISS-0490): the long
+    # run, the full run and the two demo runs that change the defaults.
+    names = sorted(r["name"] for r in api("/recipes"))
+    assert len(names) == 5 and sum(n.endswith(" · Training") for n in names) == 4, names
     assert _items(api("/audit/events?limit=50"))
 
 

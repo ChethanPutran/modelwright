@@ -13,9 +13,7 @@ import {
   mergeStageDefaults,
 } from '../../../utils/stageConfig';
 import { usePipelineDependencies } from '../../../hooks/usePipelineDependencies';
-import useApiData from '../../../hooks/useApiData';
-import { apiService } from '../../../services/api';
-import { dataPipelineIdOf, uploadedDatasetOf } from '../../../utils/dataInput';
+import { useInputColumns, useUploadedDatasets } from './builder/useInputData';
 
 
 
@@ -105,23 +103,9 @@ export const StageBuilderPanel = ({
 
   const stageDef = STAGE_DEFINITIONS.find((s) => s.id === selectedType);
 
-  // Column settings (target, time) choose from the columns of the data the step reads: an uploaded dataset picked
-  // here (GET /datasets/{id}/columns), or the dataset a Data pipeline step writes (GET /data-pipelines/{id}/output-columns).
-  const uploaded = useApiData(() => apiService.listDatasets(), 'stage-form-datasets');
-  const datasets = useMemo(
-    () => (Array.isArray(uploaded.data) ? uploaded.data.filter((d) => d.kind !== 'folder' && d.kind !== 'file') : []),
-    [uploaded.data],
-  );
-  const sourcePipelineId = dataPipelineIdOf(pipeline, currentConfig);
-  const sourceDataset = uploadedDatasetOf(datasets, currentConfig);
-  const columnsUrl = sourcePipelineId
-    ? `/data-pipelines/${encodeURIComponent(sourcePipelineId)}/output-columns`
-    : sourceDataset ? `/datasets/${encodeURIComponent(sourceDataset.id)}/columns` : null;
-  const sourceColumns = useApiData(() => (columnsUrl ? apiService.request(columnsUrl) : null), columnsUrl ? `stage-columns|${columnsUrl}` : null);
-  const inputColumns = {
-    columns: columnsUrl ? sourceColumns.data?.columns || [] : [],
-    message: columnsUrl ? sourceColumns.data?.message || sourceColumns.error : null,
-  };
+  // Column settings (target, time) choose from the columns of the data the step reads (builder/useInputData).
+  const datasets = useUploadedDatasets();
+  const inputColumns = useInputColumns(pipeline, currentConfig, datasets);
 
   const artifacts = useMemo(
     () => getAvailableArtifacts(pipeline),

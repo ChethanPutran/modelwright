@@ -42,10 +42,11 @@ Training should report metrics, artifact paths, and failures in a structured sha
 - `from_pipeline.py`: A recipe seeded from a saved pipeline: what the pipeline already says about the model, the dataset and each stage.
 - `recipe_check.py`: Check a recipe against a saved pipeline (D22 §4.4). A check reports; it never rewrites or blocks.
 - `recipes.py`: Training recipes: saved training configurations with revisions (d21 "TrainingRecipe").
+- `step_recipe.py`: A Training step holds its input data, its model and the recipe it trains with; the hyperparameters are the recipe's.
 
 ### Used by other packages (its public interface)
 
-`estimate`, `from_pipeline.recipe_parts`, `recipe_check.check_recipe`, `recipes`, `recipes.RecipeError`, `recipes.RecipeNotFoundError`, `recipes.RecipeStore`
+`estimate`, `from_pipeline.recipe_parts`, `recipe_check.check_recipe`, `recipes`, `recipes.RecipeError`, `recipes.RecipeNotFoundError`, `recipes.RecipeStore`, `step_recipe`
 
 ### Depends on
 
@@ -64,6 +65,7 @@ None.
 - `backend/tests/api/test_create_forms.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
+- `backend/tests/api/test_workspace.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/pipeline_engine/test_recipe_check.py`
 - `backend/tests/pipeline_engine/test_recipe_on_canvas.py`

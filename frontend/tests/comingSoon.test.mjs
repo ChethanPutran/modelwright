@@ -11,9 +11,9 @@ test('the API client does not build responses from contract examples', () => {
   assert.ok(!api.includes('isPlannedResponse'));
 });
 
-test('plugins still show coming soon; federated and classroom are the real pages', () => {
+test('plugins, federated and classroom are the real pages, not coming soon', () => {
   const app = read('../src/App.jsx');
-  assert.match(app, /path="\/plugins" element=\{<ComingSoon /);
+  assert.match(app, /path="\/plugins" element=\{<Plugins \/>\}/);
   assert.match(app, /path="\/federated" element=\{<Federated \/>\}/);
   assert.match(app, /path="\/classroom" element=\{<Classroom \/>\}/);
 });

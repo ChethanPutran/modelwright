@@ -825,7 +825,21 @@ async def _checked_document(body: PipelineDefinitionWrite, http_request: HttpReq
     runnable = definitions.pipeline_json(name, document)
     await _require_graphs_in_project(runnable, http_request)
     await _require_paths_in_project(runnable, http_request)
-    return name, document
+    return name, await _training_settings_in_recipes(name, document, current_project(http_request))
+
+
+async def _training_settings_in_recipes(name: str, document: dict[str, Any], project_id: str) -> dict[str, Any]:
+    """The document with the hyperparameters of Training steps that name no recipe moved into new recipes."""
+    from backend.controllers.recipe_controller import get_recipe_controller
+    from backend.core.features.training import recipes, step_recipe
+
+    store = get_recipe_controller().store
+
+    def create(recipe_name: str, settings: dict[str, Any]) -> dict[str, Any]:
+        return store.create(recipe_name, settings, dict.fromkeys(recipes.BINDING_FIELDS), project_id)
+
+    moved, _ = await asyncio.to_thread(step_recipe.move_to_recipes, document, name, create)
+    return moved
 
 
 @router.get("/definitions", response_model=list[PipelineDefinitionSummary])

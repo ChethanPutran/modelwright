@@ -64,7 +64,7 @@ import {
 import { elkLayout } from './layout.js';
 import { createStudioStore } from './store.js';
 import { projectStorageKey } from '../../services/project.js';
-import { DesignIcon, InspectorPane, PageHeading, SegmentedControl } from '../../components/ui';
+import { CanvasZoomControls, DesignIcon, InspectorPane, PageHeading, SegmentedControl, ZOOM_DURATION_MS } from '../../components/ui';
 import { formatBytes, formatCount } from '../../utils/format';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -913,6 +913,11 @@ function Studio({ graphId }) {
         {showPresence && <LiveCursors room={live.data} />}
         <Background variant={BackgroundVariant.Dots} gap={18} size={2} color={theme.palette.graph.dot} bgColor={theme.palette.background.canvas} />
         <GuidesLayer guides={guides} />
+        <CanvasZoomControls
+          onZoomIn={() => flow.zoomIn({ duration: ZOOM_DURATION_MS })}
+          onZoomOut={() => flow.zoomOut({ duration: ZOOM_DURATION_MS })}
+          onFit={() => flow.fitView({ ...FIT_VIEW, duration: ZOOM_DURATION_MS })}
+        />
       </ReactFlow>
       {showPresence && (
         <LiveNotices
@@ -967,8 +972,13 @@ function Studio({ graphId }) {
             {formatCount(summary.parameters)} parameters · {formatBytes(summary.weights_bytes)}
           </Box>
         )}
-        {mode === 'graph' && !collaborating && doc.dirty && (
-          <Can action="write" what="save a model"><Button variant="outlined" onClick={save} disabled={saving}>Save</Button></Can>
+        {/* Always in the header while editing, in every view (not only in More…): "Saved" when there is nothing to save. */}
+        {!collaborating && (
+          <Can action="write" what="save a model">
+            <Button variant="outlined" onClick={save} disabled={saving || (!doc.dirty && Boolean(doc.graphId))}>
+              {saving ? 'Saving…' : !doc.dirty && doc.graphId ? 'Saved' : 'Save'}
+            </Button>
+          </Can>
         )}
         {mode === 'graph' && !collaborating && errorCount === 0 && (
           <Button variant="outlined" onClick={runDryRun} disabled={dryRunState.running || !report?.valid}>Dry run</Button>
@@ -998,7 +1008,6 @@ function Studio({ graphId }) {
         {menuItem('New from template…', () => openDialog('templates'))}
         {menuItem('Open…', () => openDialog('saved'))}
         {menuItem('Import…', () => navigate(doc.graphId ? `/studio/import?graph=${encodeURIComponent(doc.graphId)}` : '/studio/import'))}
-        <Can action="write" what="save a model">{menuItem(saving ? 'Saving…' : 'Save', save, saving)}</Can>
         <Divider />
         {VIEWS.map((v) => menuItem(v.label, () => setFullView(v.key), v.needsGraph && !doc.graphId))}
         {menuItem('Problems', () => setPanel('problems'))}

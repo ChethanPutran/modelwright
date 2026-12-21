@@ -9,6 +9,9 @@ import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import LegendItem from '../../components/ui/LegendItem.jsx';
 import AlignGuideLines from '../../components/ui/AlignGuideLines.jsx';
+import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../components/ui/CanvasZoomControls.jsx';
+
+const FIT_VIEW = { maxZoom: 1, padding: 0.3 };
 import { snapChanges } from '../../utils/alignGuides';
 import { categoryColor, CATEGORY_COLOR } from './categories';
 import { STEP_DRAG_TYPE } from './StepPalette.jsx';
@@ -120,12 +123,17 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
       onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
       onDrop={onDrop}
       fitView
-      fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
+      fitViewOptions={FIT_VIEW}
       minZoom={0.2}
       proOptions={{ hideAttribution: true }}
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
       <GuidesLayer guides={guides} />
+      <CanvasZoomControls
+        onZoomIn={() => flow.zoomIn({ duration: ZOOM_DURATION_MS })}
+        onZoomOut={() => flow.zoomOut({ duration: ZOOM_DURATION_MS })}
+        onFit={() => flow.fitView({ ...FIT_VIEW, duration: ZOOM_DURATION_MS })}
+      />
     </ReactFlow>
   );
 }
