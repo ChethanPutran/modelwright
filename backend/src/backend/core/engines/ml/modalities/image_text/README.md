@@ -18,18 +18,19 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 - `data.py`: Read an image-text dataset: ``images/<name>`` plus ``manifest.jsonl``, one JSON object per (image, caption) pair with ``image`` (path relative to the dataset folder) and ``caption``; ``split``, ``source``, ``license``, ``width`` and ``height`` are optional. See D24 §3.
 - `featurize.py`: Clean an image-text dataset (the featurize stage for the ``image_text`` modality, D24 §3).
 - `modality.py`: The image-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+- `trainer.py`: Fine-tune a pretrained vision-language model on image-caption pairs (D24 §5).
 
 ### Used by other packages (its public interface)
 
-`data.DEFAULT_SPLIT`, `data.IMAGES_DIR`, `data.MANIFEST`, `data.PairError`, `data.image_file`, `data.read_rows`, `featurize.normalise_caption`, `featurize.split_of`, `featurize.store_image`
+`data.DEFAULT_SPLIT`, `data.IMAGES_DIR`, `data.MANIFEST`, `data.PairError`, `data.image_file`, `data.read_rows`, `featurize.normalise_caption`, `featurize.split_of`, `featurize.store_image`, `trainer.VLMTrainingParams`, `trainer.train_vlm`
 
 ### Depends on
 
-No other backend package.
+`engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 
-`engines.ml.modalities`, `engines.ml.modalities.audio_text`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.video_text`
+`engines.ml.modalities`, `engines.ml.modalities.audio_text`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.video_text`, `features.stages`
 
 ### Settings read
 
@@ -38,5 +39,6 @@ None.
 ### Tests
 
 - `backend/tests/ml/test_image_text.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

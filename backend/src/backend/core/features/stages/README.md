@@ -37,7 +37,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -60,6 +60,7 @@ No other backend package.
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`

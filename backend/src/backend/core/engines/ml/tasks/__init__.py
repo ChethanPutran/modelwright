@@ -38,6 +38,10 @@ TASKS.register(
     ),
 )
 TASKS.register(
+    "image_captioning",
+    Task("image_captioning", "Image captioning", ("loss", "perplexity"), ("/caption",), ("image_text",)),
+)
+TASKS.register(
     "classification",
     Task("classification", "Classification", ("loss", "accuracy", "macro_f1"), ("/predict",), ("tabular", "image", "audio", "video")),
 )

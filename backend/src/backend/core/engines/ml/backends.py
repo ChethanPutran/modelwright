@@ -35,6 +35,18 @@ BACKENDS.register(
 )
 
 
+BACKENDS.register(
+    "hf-vlm",
+    Backend(
+        "hf-vlm",
+        "Hugging Face vision-language models (LoRA)",
+        modalities=("image_text",),
+        tasks=("image_captioning",),
+        trainer="backend.core.engines.ml.modalities.image_text.trainer:train_vlm",
+    ),
+)
+
+
 def backend_for(modality: str, task: str) -> Backend:
     for name in BACKENDS:
         b = BACKENDS.get(name)

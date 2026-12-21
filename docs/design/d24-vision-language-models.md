@@ -2,7 +2,7 @@
 
 Purpose: decide how the platform collects image-caption data (from the Hugging Face Hub and by scraping), stores it, and fine-tunes and serves a vision-language model (VLM), before any code. Gap check of 2026-12-21: every scraper collects text, no image-text modality or dataset format exists, and the only training backend is `hf-transformers` for text.
 
-Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phases 3 to 6 are design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
+Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phase 3 (the `image_captioning` task, the `hf-vlm` backend and the `vlm` model family of the Training stage; ISS-0521) is built too; phases 4 to 6 are design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
 
 ---
 
@@ -87,7 +87,7 @@ Scraping personal images at scale raises privacy and copyright questions this pl
 | 0 | This note | no |
 | 1 (built) | Hub caption import: caption mode in `image_folder.py`, `manifest.jsonl`, licence gate, limits, tests with a fake Hub | no |
 | 2 (built) | `image_text` modality and format: reader, featurize (processor-free tiny path for tests), dataset preview, `available=False` task and backend | no |
-| 3 | `image_captioning` task and `hf-vlm` backend: LoRA trainer, config, catalog entry, tiny-model tests | tiny model on CPU; real model on a GPU unit |
+| 3 (built) | `image_captioning` task and `hf-vlm` backend: LoRA trainer, config, catalog entry, tiny-model tests | tiny model on CPU; real model on a GPU unit |
 | 4 | Serving route `/caption`, VLM evaluation, batch inference | tiny model on CPU |
 | 5 | `ImageScraper`, filter hook, dedup, robots and licence handling, fake-HTTP tests | no |
 | 7 | Multimodal examples: a `multimodal` dataset whose rows hold a list of typed parts (image, audio, video, text) and a target; featurize reuses each part's cleaner. Needs a model that takes several inputs, so it follows phase 3 | later |

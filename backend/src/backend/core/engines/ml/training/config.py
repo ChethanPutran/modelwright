@@ -162,6 +162,14 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     validation_split: float = Field(default=0.1, ge=0, le=0.5)
     sample_prompts: list[str] = Field(default_factory=list, description="Prompts for sample generations after training")
     seed: int = Field(default=42)
+    # Vision-language model (modality "image_text", model family "vlm"): LoRA on the language side (D24 §5).
+    vlm_prompt: str = Field(
+        default="Describe this image briefly.", max_length=500, description="The question each image is asked; its caption is the answer"
+    )
+    lora_r: int = Field(default=8, ge=1, le=256, description="LoRA rank of the language side's attention and MLP layers")
+    lora_alpha: int = Field(default=16, ge=1, le=1024, description="LoRA scaling")
+    lora_dropout: float = Field(default=0.05, ge=0, le=0.9, description="LoRA dropout")
+    train_projector: bool = Field(default=True, description="Also train the layers that map image features into the language model")
     # Custom graph (Model Studio) training; used when the model family is "graph".
     model_graph: str = Field(default="", description="Saved Model Studio graph id (mg_...)")
     graph_revision: str = Field(default="", description="Graph revision hash (empty = the saved working copy)")

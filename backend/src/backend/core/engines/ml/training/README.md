@@ -32,7 +32,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 

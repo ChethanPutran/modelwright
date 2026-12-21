@@ -61,8 +61,8 @@ def test_training_catalog_offers_modalities_from_the_registry():
     options = {o["value"]: o for o in field["options"]}
     assert not options["text"].get("disabled") and not options["image"].get("disabled")
     assert set(options) == set(MODALITIES)
-    # the captioned image and video data can be featurized but has no trainer yet (D24 phase 3)
-    assert {name for name, o in options.items() if o.get("disabled")} == {"image_text", "video_text", "audio_text", "image_annotation"}
+    # only image and caption data has a trainer (D24 phase 3); the others can be featurized but has no trainer yet (D24 phase 3)
+    assert {name for name, o in options.items() if o.get("disabled")} == {"video_text", "audio_text", "image_annotation"}
 
 
 def test_load_dataset_picks_the_modality_that_accepts_the_path(tmp_path):
