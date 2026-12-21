@@ -221,6 +221,13 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "A higher-priority step that cannot start stops a lower-priority one, which is queued again.",
                         ),
                         f(
+                            "COMPUTE_PREEMPTION_GRACE_SECONDS",
+                            "Preemption grace (seconds)",
+                            "number",
+                            "Time a preempted training step gets to save a checkpoint and end before it is cancelled. "
+                            "0 cancels it at once.",
+                        ),
+                        f(
                             "COMPUTE_CRASH_RESUME_MAX_ATTEMPTS",
                             "Crash resume attempts",
                             "number",

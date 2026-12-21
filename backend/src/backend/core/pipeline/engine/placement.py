@@ -236,6 +236,8 @@ class _Running:
     project_id: str | None
     weight: int  # GPUs of the unit, at least 1
     started: float
+    priority: int = DEFAULT_PRIORITY
+    preempting: bool = False  # asked to checkpoint and give up its unit (``victim``)
 
 
 @dataclass
@@ -398,7 +400,31 @@ class Placer:
         self.claims[unit_id] = task_id
         found = self.tickets.get(ticket or task_id)
         project = found.req.project_id if found else None
-        self.running[task_id] = _Running(project, max(unit_gpus, 1), self.clock())
+        priority = found.req.priority if found else DEFAULT_PRIORITY
+        self.running[task_id] = _Running(project, max(unit_gpus, 1), self.clock(), priority)
+
+    def victim(self, req: StepRequirements, live: list[UnitView], planned: list[UnitView] | None = None) -> str | None:
+        """The running step to preempt so a waiting step of ``req`` gets a unit (ISS-0450), or None: one on an online
+        unit the step fits, of the same project (D23 §8.6), less urgent (a larger priority number) and not already
+        giving up its unit; the least urgent first, then the newest. A multi-node step preempts nothing."""
+        known = self._known(live, planned)
+        if req.nodes > 1 or not known:
+            return None
+        pool = self._pool(req, known)
+        found: list[tuple[int, float, str]] = []
+        for unit in known:
+            task_id = self.claims.get(unit.unit_id)
+            run = self.running.get(task_id) if task_id else None
+            if task_id is None or run is None or run.preempting or not unit.online:
+                continue
+            if run.project_id == req.project_id and run.priority > req.priority and self._fits(req, pool, unit):
+                found.append((-run.priority, -run.started, task_id))
+        return min(found)[2] if found else None
+
+    def mark_preempting(self, task_id: str) -> None:
+        run = self.running.get(task_id)
+        if run is not None:
+            run.preempting = True
 
     def release(self, unit_id: str | None, task_id: str) -> None:
         if unit_id is not None and self.claims.get(unit_id) == task_id:

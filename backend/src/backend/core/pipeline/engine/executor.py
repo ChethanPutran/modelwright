@@ -16,6 +16,7 @@ from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, RESUME_FIELD, checkpoint_resume_dir
 from backend.core.pipeline.engine.quotas import QuotaGate, get_quota_gate
 from backend.core.pipeline.engine.rerun import REUSED_KEY
+from backend.core.platform.config import settings
 
 from . import gates
 from .control import PAUSED, STOPPED, controls, execution_key, node_key
@@ -120,6 +121,12 @@ class NodeJobProxy:
         return cls(**data)
 
 
+def _can_resume(node: PipelineNode) -> bool:
+    """Whether the step's job continues from a checkpoint when queued again (``resume_from``, as on crash resume)."""
+    config = getattr(node.job, "config", None)
+    return config is not None and hasattr(config, RESUME_FIELD)
+
+
 class PipelineExecutor:
     """
     Orchestrates pipeline execution following the Command pattern
@@ -147,6 +154,8 @@ class PipelineExecutor:
         self._node_tasks: dict[tuple[Any, ...], asyncio.Task[Any]] = {}   # (execution_id, node_id) -> task
         self._stopped_nodes: set[tuple[Any, ...]] = set()                 # (execution_id, node_id) stopped by user
         self._preempted: set[tuple[Any, ...]] = set()                     # (execution_id, node_id) stopped to make room
+        self._running_steps: dict[tuple[Any, ...], PipelineNode] = {}      # (execution_id, node_id) -> its node
+        self._preempt_timers: dict[tuple[Any, ...], asyncio.TimerHandle] = {}  # end of a preempted step's grace
         self.quota_gate = quota_gate or get_quota_gate()
         self.quota_gate.preemptor = self.preempt_node
         self._node_handlers: dict[str, Callable[..., Any]] = {}
@@ -373,6 +382,7 @@ class PipelineExecutor:
                     node = pipeline.nodes[node_id]
                     exec_task = asyncio.create_task(self._execute_node(node, execution_id, pipeline))
                     self._node_tasks[(execution_id, node_id)] = exec_task
+                    self._running_steps[(execution_id, node_id)] = node
                     execution_tasks.append(exec_task)
                     running_nodes.append(node_id)
 
@@ -385,6 +395,8 @@ class PipelineExecutor:
                 finally:
                     for node_id in nodes_to_execute:
                         self._node_tasks.pop((execution_id, node_id), None)
+                        self._running_steps.pop((execution_id, node_id), None)
+                        self._end_preempt_timer((execution_id, node_id))
                         self.quota_gate.release(execution_id, node_id)
 
                 for node_id, result in zip(nodes_to_execute, results, strict=False):
@@ -580,6 +592,9 @@ class PipelineExecutor:
         A step that has not started yet is skipped when its turn comes.
         """
         controls.apply(node_key(execution_id, node_id), "stop")
+        # The user's stop is final, also for a step that was being preempted (it is not queued again).
+        self._preempted.discard((execution_id, node_id))
+        self._end_preempt_timer((execution_id, node_id))
         task = self._node_tasks.get((execution_id, node_id))
         if task is None or task.done() or graceful:
             return True
@@ -588,15 +603,48 @@ class PipelineExecutor:
         return True
 
     def preempt_node(self, execution_id: UUID, node_id: str) -> bool:
-        """Stop a running step so a more urgent one can start; it is queued again (``_requeue_preempted``), unlike
-        ``stop_node``, which is final. False when the step is not running here."""
-        task = self._node_tasks.get((execution_id, node_id))
+        """Make room for a more urgent step; this one is queued again (``_requeue_preempted``), unlike after
+        ``stop_node``, which is final. False when the step is not running here.
+
+        A step that can resume (its job has ``resume_from``: training) is asked to checkpoint and end, through the
+        same control as a user's stop, which its trainer answers by saving a checkpoint; it has
+        ``COMPUTE_PREEMPTION_GRACE_SECONDS`` to end before it is cancelled (ISS-0450). Any other step is cancelled at
+        once, since it would start over anyway."""
+        key = (execution_id, node_id)
+        task = self._node_tasks.get(key)
         if task is None or task.done():
             return False
-        self._preempted.add((execution_id, node_id))
+        if key in self._preempted:
+            return True  # already asked; it is saving its checkpoint
+        self._preempted.add(key)
         controls.apply(node_key(execution_id, node_id), "stop")
-        task.cancel()
+        node = self._running_steps.get(key)
+        grace = settings.COMPUTE_PREEMPTION_GRACE_SECONDS
+        if node is None or not _can_resume(node) or grace <= 0:
+            task.cancel()
+            return True
+        node.metadata["queue_reason"] = "Preempted by a more urgent step: saving a checkpoint, then queued again"
+        self._preempt_timers[key] = asyncio.get_running_loop().call_later(grace, self._end_grace, key)
+        logger.info("Asked step %s to checkpoint and make room for a more urgent step (%ss)", node.name, grace)
         return True
+
+    def _end_grace(self, key: tuple[Any, ...]) -> None:
+        """The preempted step did not end within its grace: cancel it (it is queued again all the same)."""
+        self._preempt_timers.pop(key, None)
+        task = self._node_tasks.get(key)
+        if key not in self._preempted or task is None or task.done():
+            return
+        node = self._running_steps.get(key)
+        if node is not None:
+            node.metadata["preempt_cancelled"] = True
+        logger.warning("Preempted step %s did not end within its grace period; cancelling it",
+                       node.name if node is not None else key)
+        task.cancel()
+
+    def _end_preempt_timer(self, key: tuple[Any, ...]) -> None:
+        timer = self._preempt_timers.pop(key, None)
+        if timer is not None:
+            timer.cancel()
 
     def _requeue_preempted(self, node: PipelineNode, execution_id: UUID) -> None:
         """Put a preempted step back to pending; a training step continues from its latest checkpoint."""
@@ -605,14 +653,19 @@ class PipelineExecutor:
         node.start_time = None
         node.end_time = None
         node.error = None
+        node.metadata.pop("output", None)  # of a step that ended early on the preemption; not for downstream steps
+        cancelled = bool(node.metadata.pop("preempt_cancelled", False))
         resume = None
         config = getattr(node.job, "config", None)
-        if config is not None and hasattr(config, RESUME_FIELD):
+        if _can_resume(node):
             resume = checkpoint_resume_dir(config, None)
             if resume:
                 setattr(config, RESUME_FIELD, resume)
         node.metadata.setdefault("preemptions", []).append(
-            {"at": datetime.now(UTC).isoformat(), "resume_from": resume}
+            {"at": datetime.now(UTC).isoformat(), "resume_from": resume, "cancelled": cancelled}
+        )
+        node.metadata["queue_reason"] = (
+            f"Preempted by a more urgent step; queued again{' to resume from its checkpoint' if resume else ''}"
         )
         logger.info("Step %s was preempted and is queued again (resume_from=%s)", node.name, resume)
 
@@ -724,6 +777,7 @@ class PipelineExecutor:
                 func=self._run_node_task,
                 args=(node, execution_id, pipeline),
                 retry_config=node.config.retry_policy,
+                should_retry=lambda: controls.node_state(execution_id, node.id) != STOPPED,
             )
 
             node.status = NodeStatus.COMPLETED

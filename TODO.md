@@ -49,7 +49,7 @@ Rules:
 - [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
   Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
   with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
-- [ ] Pause-to-checkpoint as a gentler preemption (ISS-0450). The Compute screen's quotas and cloud machines and the
+- [x] Pause-to-checkpoint as a gentler preemption (ISS-0450), also when a more urgent step waits for a unit; branch `feat/preempt-to-checkpoint`. The Compute screen's quotas and cloud machines and the
   Lambda and RunPod targets are built (D23 phases 3 and 7).
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
