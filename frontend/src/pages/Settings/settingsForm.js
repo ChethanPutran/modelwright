@@ -1,11 +1,20 @@
 // Pure helpers of the Settings form: which edited values to send, and the backend's validation errors by field key.
 // Limits are not checked here: the backend validates (PATCH /settings/runtime) and its 422 names the field.
 
-// The edited values of editable fields that differ from the value in effect, as numbers ({ KEY: value }).
+// The edited values of editable fields that differ from the value in effect ({ KEY: value }): numbers for number fields,
+// true / false for a boolean, the chosen value for a choice (a choice is compared with a value waiting for a restart).
 export function changedValues(fields, drafts) {
   const changes = {};
   for (const field of fields) {
     if (!field.editable || !(field.key in drafts)) continue;
+    if (field.type === 'boolean') {
+      if (Boolean(drafts[field.key]) !== Boolean(field.value)) changes[field.key] = Boolean(drafts[field.key]);
+      continue;
+    }
+    if (field.type === 'choice') {
+      if (drafts[field.key] !== (field.pending ?? field.value)) changes[field.key] = drafts[field.key];
+      continue;
+    }
     const text = String(drafts[field.key]).trim();
     const value = text === '' ? NaN : Number(text);
     if (value !== field.value) changes[field.key] = Number.isNaN(value) ? text : value;
