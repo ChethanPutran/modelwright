@@ -318,7 +318,11 @@ class ModelStudioController:
     def _prepare_inspection(self, graph_id: str, request: dict[str, Any], project_id: str) -> dict[str, Any]:
         """Check the request and store the queued record; raises InspectionError with what to change."""
         from backend.core.engines.datasets.store import DatasetError
-        from backend.core.pipeline.engine.artifact_resolver import ArtifactResolutionError, check_input_path
+        from backend.core.pipeline.engine.artifact_resolver import (
+            ArtifactResolutionError,
+            check_input_path,
+            check_input_project,
+        )
 
         if not 1 <= request["batch_size"] <= MODEL_STUDIO.max_inspection_batch:
             raise InspectionError(f"batch_size must be between 1 and {MODEL_STUDIO.max_inspection_batch}")
@@ -331,6 +335,7 @@ class ModelStudioController:
         if request.get("checkpoint"):
             try:
                 check_input_path(request["checkpoint"], "checkpoint")
+                check_input_project(request["checkpoint"], "checkpoint", project_id)
             except ArtifactResolutionError as exc:
                 raise InspectionError(str(exc)) from exc
         revision = request.get("revision") or self.store.get(graph_id)["revision"]

@@ -22,13 +22,12 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any, Protocol
 
 from backend.core.engines.ml.serving.candidates import candidate_name
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT
 from backend.core.engines.ml.serving.metrics import ROUTING_PATH, ROUTING_TOKEN_HEADER
-from backend.core.features.deployment.deployer import get_deployer
+from backend.core.features.deployment.deployer import deployment_root, get_deployer
 from backend.core.features.deployment.deployments import (
     ROUTING_TOKEN_SUFFIX,
     Deployments,
@@ -39,6 +38,7 @@ from backend.core.features.deployment.deployments import (
 )
 from backend.core.features.deployment.kubernetes import candidate_service_url
 from backend.core.features.deployment.model_http import ModelServerUnreachableError
+from backend.core.tenancy.projects import project_of
 
 HTTP_ERROR = 400
 
@@ -78,7 +78,7 @@ def _kubernetes_options(step: dict[str, Any]) -> dict[str, str]:
 
 def routing_token(step: dict[str, Any]) -> str:
     """The deployment's routing token, or TrafficError when it was deployed before rollouts existed."""
-    token = secret_file(str(step["job_id"]), ROUTING_TOKEN_SUFFIX)
+    token = secret_file(step, ROUTING_TOKEN_SUFFIX)
     if not token:
         if is_kubernetes(step):
             raise TrafficError(
@@ -130,7 +130,6 @@ class DockerTraffic:
     ) -> str:
         """Build and start the candidate; returns the URL the replicas forward to."""
         from backend.core.engines.ml.serving.deploy import DeploymentError
-        from backend.core.platform.config import settings
 
         routing_token(step)  # fail before a long image build
         settings_of = step.get("settings") or {}
@@ -149,7 +148,7 @@ class DockerTraffic:
                 "registry": str(settings_of.get("image_registry") or ""),
                 **_kubernetes_options(step),
             }
-        context_root = (Path(settings.DATA_STORAGE_PATH) / "deployments").resolve()
+        context_root = deployment_root(project_of(step))
         deployment_id = str(step["job_id"])
         try:
             started = await asyncio.to_thread(

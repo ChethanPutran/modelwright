@@ -9,7 +9,11 @@ from pathlib import Path
 
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
 from backend.core.features.data_pipelines.rows import RunContext, RunStopped, StepError
-from backend.core.pipeline.engine.artifact_resolver import ArtifactResolutionError, check_input_path
+from backend.core.pipeline.engine.artifact_resolver import (
+    ArtifactResolutionError,
+    check_input_path,
+    check_input_project,
+)
 from backend.core.tenancy.projects import project_of
 
 PAUSE_POLL_SECONDS = 0.5
@@ -21,7 +25,8 @@ def make_context(
     checkpoint: Callable[[], None],
     sample_rows: int | None,
 ) -> RunContext:
-    """A context whose sources read only this project's datasets and the folders steps may read (ISS-0027)."""
+    """A context whose sources read only this project's datasets, outputs and the folders steps may read (ISS-0027,
+    ISS-0416)."""
 
     def dataset_path(dataset_id: str) -> Path:
         try:
@@ -39,6 +44,7 @@ def make_context(
         resolved = (path if path.is_absolute() else Path(settings.RUNTIME_PATH) / path).resolve()
         try:
             check_input_path(str(resolved), "path")
+            check_input_project(str(resolved), "path", project_id)  # another project's outputs (ISS-0416)
         except ArtifactResolutionError as exc:
             raise StepError(str(exc), field="path") from exc
         owner = datasets.find_by_path(str(resolved))

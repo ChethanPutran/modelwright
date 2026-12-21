@@ -27,10 +27,17 @@ CONFIDENT_REASON = "The suggestion model's most likely class."
 def load_model(model_path: str, dataset_meta: dict[str, Any]) -> Any:
     """The suggestion model, loaded; LabelingError when it is not a loadable classifier for this dataset's items."""
     from backend.core.engines.ml.runtime import graph_runtime
-    from backend.core.pipeline.engine.artifact_resolver import ArtifactResolutionError, check_input_path
+    from backend.core.pipeline.engine.artifact_resolver import (
+        ArtifactResolutionError,
+        check_input_path,
+        check_input_project,
+    )
+    from backend.core.tenancy.projects import project_of
 
     try:
         check_input_path(model_path, "suggestion_model")
+        # The task's dataset is of the task's project, so its model must not be another project's (ISS-0416).
+        check_input_project(model_path, "suggestion_model", project_of(dataset_meta))
     except ArtifactResolutionError as exc:
         raise LabelingError(str(exc)) from exc
     if not graph_runtime.is_graph_model(model_path):

@@ -54,5 +54,6 @@ None.
 
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/pipeline_engine/test_project_path_readers.py`
 
 <!-- module-facts:end -->

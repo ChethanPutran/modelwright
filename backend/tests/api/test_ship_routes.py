@@ -386,21 +386,21 @@ def test_deployments_join_steps_with_containers(client: TestClient, trained: dic
 
 
 def test_an_older_deployment_is_upgraded_in_place_with_a_new_routing_token(client: TestClient) -> None:
+    from backend.core.features.deployment.deployer import deployment_root
     from backend.core.features.deployment.deployments import ROUTING_TOKEN_SUFFIX, secret_file
 
-    assert secret_file(DEPLOY_ID, ROUTING_TOKEN_SUFFIX) is None  # deployed before rollouts existed
+    step = {"job_id": DEPLOY_ID, "project_id": VISION}
+    assert secret_file(step, ROUTING_TOKEN_SUFFIX) is None  # deployed before rollouts existed
     upgraded = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/routing-token")
     assert upgraded.status_code == 200 and upgraded.json()["deployment_id"] == DEPLOY_ID
-    token = secret_file(DEPLOY_ID, ROUTING_TOKEN_SUFFIX)
+    token = secret_file(step, ROUTING_TOKEN_SUFFIX)
     (sent,) = FAKE_DEPLOYER.upgraded
     assert token and sent["routing_token"] == token and sent["api_key"] == "" and sent["deployment_id"] == DEPLOY_ID
     again = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/routing-token")
-    assert again.status_code == 200 and secret_file(DEPLOY_ID, ROUTING_TOKEN_SUFFIX) != token  # rotated
+    assert again.status_code == 200 and secret_file(step, ROUTING_TOKEN_SUFFIX) != token  # rotated
     other = client.post(f"/api/v1/deployment/deployments/{DEPLOY_ID}/routing-token", headers=OTHER_HEADERS)
     assert other.status_code == 404
-    from backend.core.platform.config import settings
-
-    (Path(settings.DATA_STORAGE_PATH).resolve() / "deployments" / f"{DEPLOY_ID}.{ROUTING_TOKEN_SUFFIX}").unlink()
+    (deployment_root(VISION) / f"{DEPLOY_ID}.{ROUTING_TOKEN_SUFFIX}").unlink()
     assert client.get("/api/v1/deployment/deployments", headers=OTHER_HEADERS).json() == []
     assert client.get(f"/api/v1/deployment/deployments/{DEPLOY_ID}", headers=OTHER_HEADERS).status_code == 404
 
