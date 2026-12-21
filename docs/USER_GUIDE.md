@@ -42,6 +42,21 @@ the assistant only proposes drafts, and you still accept each step on the canvas
 `mw status [run]`, `mw logs <run> --tail 50`, `mw models`, `mw datasets` and `mw deployments`. The pipeline page's Code
 view (format Python) writes the same pipeline as SDK code. The API & SDK screen shows snippets for your project.
 
+## Adding a machine as a worker
+
+With `ORCHESTRATION_BACKEND=shared_memory`, Compute > Register Machine gives a one-time join command. Run it on the new
+machine within the token's lifetime, with the Redis host replaced by an address that machine can reach (in the Compose
+stack Redis is called `redis` and is not published; ISS-0487). Add `-d` to run the worker in the background:
+
+```bash
+REDIS_URL=redis://:<password>@<server>:6379/0 MW_JOIN_TOKEN=<token> \
+  python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker -d
+```
+
+It prints the process id and its log file (`pipeline-worker.log` under `LOG_PATH`), keeps running after the terminal is
+closed, and refuses to start a second copy. Stop it with `kill <pid>`. Once registered, restart it without
+`MW_JOIN_TOKEN`. The same flag works for `coordinator` and `worker`.
+
 ## Classroom and federated learning
 
 `/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and
