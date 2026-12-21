@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
-from tests.model_studio.test_training_programs import _csv, vae_package
+from .test_training_programs import _csv, vae_package
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.distributed import DistributedTrainingError
