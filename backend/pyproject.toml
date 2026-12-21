@@ -46,6 +46,7 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "sentence-transformers>=6.1.0",
     "sentencepiece==0.2.1",
+    "skops>=0.15.0",
     "sqlalchemy==2.0.23",
     "sympy>=1.13",
     "tokenizers==0.22.2",
@@ -59,6 +60,10 @@ dependencies = [
 # (PyPI wheels, which bundle CUDA on Linux). Without either, torch still comes in through peft from PyPI.
 cpu = ["torch==2.14.0"]
 cu = ["torch==2.14.0"]
+boosting = [
+    "lightgbm>=4.7.0",
+    "xgboost>=3.4.1",
+]
 
 [project.scripts]
 backend = "backend:main"

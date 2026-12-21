@@ -21,13 +21,14 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.data import split_indices
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.modalities.timeseries.windows import is_window_table
-from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
 from backend.core.engines.ml.tasks.metrics import (
     classification_metrics,
     forecasting_metrics,
@@ -108,6 +109,8 @@ def evaluate_graph_model(
 ) -> dict[str, Any]:
     import torch
 
+    if estimator_runtime.is_estimator_model(model_path):  # a scikit-learn estimator graph
+        return evaluate_estimator_model(model_path, dataset_path, report)
     report = report or (lambda p, m: None)
     report(5, f"Loading graph model {model_path}")
     gm = graph_runtime.load(model_path)
@@ -179,6 +182,10 @@ def evaluate_graph_model(
 def headline(result: dict[str, Any]) -> str:
     """One line for the run summary."""
     m = result["metrics"]
+    if result["task"] == "clustering":
+        return f"{m['clusters_used']} clusters, silhouette {m.get('silhouette', 'n/a')} on {m['evaluated_samples']} rows"
+    if result["task"] == "embedding":
+        return f"{m['n_features_out']} output features on {m['evaluated_samples']} rows"
     where = f"{m['evaluated_samples']} {result['split']} samples"
     if result["task"] == "classification":
         return f"accuracy {m['accuracy']}, macro F1 {m['macro_f1']} on {where}"
