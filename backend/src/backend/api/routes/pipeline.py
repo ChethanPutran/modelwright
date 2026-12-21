@@ -147,14 +147,14 @@ async def _require_paths_in_project(pipeline_json: dict[str, Any] | None, http_r
     project_id = current_project(http_request)
     uploads = os.path.normpath(os.path.abspath(get_dataset_controller().store.root))
     for raw in _literal_paths(pipeline_json):
-        if settings.INPUT_PATH_CHECK and is_private_runtime_path(Path(raw).expanduser().resolve()):
+        # String normalisation only: this is a policy check and reads nothing; the step's own input checks
+        # (artifact_resolver.check_input_path and check_input_project) resolve links before anything is read.
+        path = os.path.normpath(os.path.abspath(os.path.expanduser(raw)))
+        if settings.INPUT_PATH_CHECK and is_private_runtime_path(Path(path)):
             raise HTTPException(status_code=400, detail=f"{raw} is a platform file no step may read")
-        owner = path_project(Path(raw).expanduser().resolve())
+        owner = path_project(Path(path))
         if owner is not None and owner != project_id:
             raise HTTPException(status_code=400, detail=f"{raw} is in another project's output folder")
-        # String normalisation only: this is a policy check and reads nothing; the step's own input check
-        # (artifact_resolver.check_input_path) resolves links before anything is read.
-        path = os.path.normpath(os.path.abspath(os.path.expanduser(raw)))
         if path.startswith(uploads + os.sep):
             dataset_id = path[len(uploads) + 1 :].split(os.sep, 1)[0]
             try:
