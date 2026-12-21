@@ -64,8 +64,10 @@ import {
 import { elkLayout } from './layout.js';
 import { createStudioStore } from './store.js';
 import { projectStorageKey } from '../../services/project.js';
-import { CanvasZoomControls, DesignIcon, InspectorPane, PageHeading, SegmentedControl, ZOOM_DURATION_MS } from '../../components/ui';
+import { CanvasZoomControls, DesignIcon, InspectorPane, PageHeading, SegmentedControl, ZOOM_DURATION_MS, useConfirm } from '../../components/ui';
 import { formatBytes, formatCount } from '../../utils/format';
+import { runGuardedDelete } from '../../utils/plannedAction';
+import { firstView } from './firstView.js';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { ShareOutlined, FileDownloadOutlined } from '@mui/icons-material';
@@ -117,18 +119,13 @@ function Studio({ graphId }) {
   const routeGraphId = (graphId ?? params.graphId) === 'new' ? undefined : graphId ?? params.graphId;
   const flow = useReactFlow();
   const canvasRef = useRef(null);
-  // A graph that fits the canvas is shown at 100 % where its layout puts it; a larger one is fitted to the canvas.
+  // The first view of a graph (firstView.js): 100 % when it fits, else fitted, but not below a readable zoom.
   const showGraph = useCallback(() => {
     const el = canvasRef.current;
     const all = flow.getNodes();
-    if (el && all.length) {
-      const b = flow.getNodesBounds(all);
-      if (b.x >= 0 && b.y >= 0 && b.x + b.width <= el.clientWidth && b.y + b.height <= el.clientHeight) {
-        flow.setViewport({ x: 0, y: 0, zoom: 1 });
-        return;
-      }
-    }
-    flow.fitView(FIT_VIEW);
+    const view = el && all.length ? firstView(flow.getNodesBounds(all), { width: el.clientWidth, height: el.clientHeight }) : { fit: true };
+    if (view.viewport) flow.setViewport(view.viewport);
+    else flow.fitView(FIT_VIEW);
   }, [flow]);
 
   const [catalog, setCatalog] = useState(null);
@@ -183,6 +180,7 @@ function Studio({ graphId }) {
   // Collaborating (the Comments or History tab): the live room's presence is drawn on the canvas and in the toolbar.
   const collaborating = mode === 'graph' && (panel === 'comments' || panel === 'history');
   const [toast, setToast] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
   // The live room of a stored graph (ISS-0121): others' edits arrive as operations, presence as frames.
   const setComments = comments.setData;
   const onLiveEvent = useCallback(
@@ -1141,17 +1139,23 @@ function Studio({ graphId }) {
               })
               .catch((err) => setToast({ severity: 'error', text: errorText(err) }))
           }
-          onDelete={(id) =>
-            apiService
-              .deleteModelGraph(id)
-              .then(() => {
-                setSaved((s) => ({ ...s, items: s.items.filter((g) => g.id !== id) }));
-                if (doc.graphId === id) setMeta({ graphId: null, dirty: true });
-              })
-              .catch((err) => setToast({ severity: 'error', text: errorText(err) }))
-          }
+          onDelete={async (id) => {
+            const name = saved.items.find((g) => g.id === id)?.name || id;
+            if (!(await confirm({
+              title: `Delete ${name}?`,
+              message: 'The graph and its revisions are deleted. Recipes bound to it keep their settings but lose the graph.',
+              confirmLabel: 'Delete', destructive: true,
+            }))) return;
+            const result = await runGuardedDelete((force) => apiService.deleteModelGraph(id, force), confirm, `Deleted ${name}.`);
+            if (result.severity === 'success') {
+              setSaved((s) => ({ ...s, items: s.items.filter((g) => g.id !== id) }));
+              if (doc.graphId === id) setMeta({ graphId: null, dirty: true });
+            }
+            setToast({ severity: result.severity, text: result.text });
+          }}
         />
       )}
+      {confirmDialog}
       <Snackbar open={Boolean(toast)} autoHideDuration={4000} onClose={() => setToast(null)}>
         {toast ? (
           <Alert severity={toast.severity} onClose={() => setToast(null)} variant="filled">

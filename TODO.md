@@ -31,16 +31,16 @@ Rules:
 - [ ] Storage browsing is not yet checked against a real AWS S3 bucket, with a secret holding other keys than the platform's, or with auth on (a viewer is refused); GCS and Azure are not browsable (ISS-0467).
 - [ ] Still not browser-tested: Batch Inference beyond loading; Automations edit of triggers and conditions, and a schedule
   firing on its own; Rollouts; deployment API keys and Try it; Compute machine rename and remove against shared workers (ISS-0411).
-- [ ] Cosmetics seen 2026-12-21, not fixed: Restart on a deployment and Stop on a sweep act at once with no confirmation
-  (Remove and Delete ask); the Monitoring latency chart draws nothing while there is a single data point; the automation header
+- [x] Restart on a deployment and Stop on a sweep now ask first (ISS-0514, branch `fix/ui-cosmetics`).
+- [ ] Cosmetics seen 2026-12-21, not fixed: the Monitoring latency chart draws nothing while there is a single data point; the automation header
   shows a raw user UUID after "runs as"; the cron field clips "Every day at…"; the Setting list of a sweep offers settings
   that cannot be searched (Data type, Target column, Resume from); the alert text says "for 5 minutes" but measures the last
   5 minutes as one window, so a short burst opens it; a model server's "cannot identify image file <_io.BytesIO …>" leaks a
   Python repr.
-- [ ] Cosmetics seen, not fixed: the Model Studio first view of a graph is tiny, sidebar counts stay stale until you
-  navigate, the Runs loss chart labels steps as epochs.
-- [ ] Delete guard (ISS-0384, ISS-0394): the Model Studio open dialog shows the refusal without Delete anyway, and a model
-  graph a registered model was exported from is not guarded.
+- [x] The Model Studio first view of a graph is readable and the sidebar counts follow navigation (ISS-0514).
+- [ ] Cosmetics seen, not fixed: the Runs loss chart labels steps as epochs.
+- [x] The Model Studio open dialog asks first and offers Delete anyway (ISS-0514).
+- [ ] Delete guard (ISS-0384, ISS-0394): a model graph a registered model was exported from is not guarded.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base

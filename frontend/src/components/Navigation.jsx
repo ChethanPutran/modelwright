@@ -84,7 +84,11 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   const navigate = useNavigate();
   // Item counts and the status lines under the sections (GET /workspace/sidebar).
   const loadSummary = useCallback(() => apiService.getSidebarSummary(), []);
-  const summary = useApiData(loadSummary).data;
+  const summaryLoad = useApiData(loadSummary);
+  const summary = summaryLoad.data;
+  // Counts change when a screen creates or deletes something, so they are read again on every navigation.
+  const reloadSidebar = summaryLoad.reload;
+  useEffect(() => { reloadSidebar(); }, [location.pathname, reloadSidebar]);
   const counts = summary?.counts || {};
 
   // Until a project is opened every route shows the projects page (ISS-0057).

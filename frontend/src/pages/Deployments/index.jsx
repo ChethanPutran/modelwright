@@ -80,10 +80,16 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const loader = useCallback(() => getDeployment(deploymentId), [deploymentId]);
   const { data, error } = useApiData(loader);
 
+  const [confirm, confirmDialog] = useConfirm();
   const restart = async () => {
+    const ok = await confirm({
+      title: 'Restart this deployment?',
+      message: 'All its replicas are restarted. Requests in flight fail and the endpoint is unavailable until they are healthy again.',
+      confirmLabel: 'Restart', destructive: true,
+    });
+    if (!ok) return;
     setNotice(await runAction(() => restartDeployment(deploymentId), 'Restarting all replicas.'));
   };
-  const [confirm, confirmDialog] = useConfirm();
   const remove = async () => {
     const cloud = data && data.summary.target !== 'docker';
     const failed = data?.summary?.status === 'failed';
