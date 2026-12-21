@@ -63,8 +63,10 @@ def explain_inputs(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> 
     parents: dict[str, list[str]] = {}
     for edge in edges:
         parents.setdefault(str(edge["target"]), []).append(str(edge["source"]))
-    labels = {s["id"]: {f["key"]: f.get("label") for f in [*s.get("fields", []), *s.get("advancedFields", [])]}
-              for s in stage_catalog()}
+    labels = {
+        s["id"]: {f["key"]: f.get("label") for f in [*s.get("fields", []), *s.get("advancedFields", [])]}
+        for s in stage_catalog()
+    }
     result: dict[str, list[StepInput]] = {}
     for node_id, node in by_id.items():
         stage = str(node.get("type"))
@@ -79,21 +81,42 @@ def explain_inputs(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> 
             ref = parse_artifact_ref(current)
             source = ref.stage_id if ref and ref.stage_id in by_id and ref.stage_id != node_id else None
             if source is None and not ref and current:
-                items.append(StepInput(field=key, label=label, kind=kind, required=required, status="literal",
-                                       literal=str(current)))
+                items.append(
+                    StepInput(
+                        field=key, label=label, kind=kind, required=required, status="literal", literal=str(current)
+                    )
+                )
                 continue
             if source is None:
-                source = next((a for a in ancestors if a in by_id and kind in _kinds_of(str(by_id[a].get("type")))), None)
+                source = next(
+                    (a for a in ancestors if a in by_id and kind in _kinds_of(str(by_id[a].get("type")))), None
+                )
                 # Whether an optional artifact exists (a tokenizer of Featurize, say) is known only at run time, so it
                 # is claimed only when an arrow joins the two steps.
                 if source is not None and not required and source not in direct:
                     source = None
             if source is None:
-                items.append(StepInput(field=key, label=label, kind=kind, required=required,
-                                       status="missing" if required else "optional"))
+                items.append(
+                    StepInput(
+                        field=key,
+                        label=label,
+                        kind=kind,
+                        required=required,
+                        status="missing" if required else "optional",
+                    )
+                )
                 continue
-            items.append(StepInput(field=key, label=label, kind=kind, required=required, status="wired",
-                                   source_id=source, source_name=str(by_id[source].get("name") or source),
-                                   direct=source in direct))
+            items.append(
+                StepInput(
+                    field=key,
+                    label=label,
+                    kind=kind,
+                    required=required,
+                    status="wired",
+                    source_id=source,
+                    source_name=str(by_id[source].get("name") or source),
+                    direct=source in direct,
+                )
+            )
         result[node_id] = items
     return result

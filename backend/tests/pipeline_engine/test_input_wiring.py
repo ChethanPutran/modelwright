@@ -10,8 +10,12 @@ def node(node_id: str, stage: str, **settings: Any) -> dict[str, Any]:
 
 
 CHAIN_EDGES = [{"source": "f", "target": "g"}, {"source": "g", "target": "t"}, {"source": "t", "target": "e"}]
-CHAIN = [node("f", "featurize", dataset_path="/data/series.csv"), node("g", "model_graph"), node("t", "training"),
-         node("e", "evaluation")]
+CHAIN = [
+    node("f", "featurize", dataset_path="/data/series.csv"),
+    node("g", "model_graph"),
+    node("t", "training"),
+    node("e", "evaluation"),
+]
 
 
 def by_field(items: list[Any]) -> dict[str, Any]:
@@ -20,7 +24,11 @@ def by_field(items: list[Any]) -> dict[str, Any]:
 
 def test_training_takes_its_dataset_from_the_featurize_step_behind_the_model_graph() -> None:
     wired = by_field(explain_inputs(CHAIN, CHAIN_EDGES)["t"])
-    assert (wired["dataset_path"].status, wired["dataset_path"].source_id, wired["dataset_path"].direct) == ("wired", "f", False)
+    assert (wired["dataset_path"].status, wired["dataset_path"].source_id, wired["dataset_path"].direct) == (
+        "wired",
+        "f",
+        False,
+    )
     assert (wired["graph_artifact"].source_id, wired["graph_artifact"].direct) == ("g", True)
 
 
@@ -38,8 +46,12 @@ def test_evaluation_takes_the_trained_model_and_a_typed_path_stays_literal() -> 
 
 def test_a_stage_reference_wins_and_a_missing_required_input_is_reported() -> None:
     steps = explain_inputs(
-        [node("a", "featurize", dataset_path="/d.csv"), node("b", "featurize", dataset_path="/e.csv"),
-         node("t", "training", dataset_path="@stage:a:data"), node("lone", "evaluation")],
+        [
+            node("a", "featurize", dataset_path="/d.csv"),
+            node("b", "featurize", dataset_path="/e.csv"),
+            node("t", "training", dataset_path="@stage:a:data"),
+            node("lone", "evaluation"),
+        ],
         [{"source": "b", "target": "t"}],
     )
     assert by_field(steps["t"])["dataset_path"].source_id == "a"
