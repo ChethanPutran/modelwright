@@ -113,7 +113,7 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 | Scheduling, allocation and release | Done (memory based) |
 | Utilisation monitoring | Partial: `/system/resources`; per-machine history (5-minute samples, 62 days) and a cross-project step queue on the Compute screen (`core/pipeline/compute`); per step, GPU memory and utilisation, CPU and RAM sampled every 5 s while any step runs, with the peaks and the machine kept on the run's steps (`core/pipeline/step_resources`, `core/pipeline/compute/metering.py`, ISS-0091; limits ISS-0139) |
 | Failed or disconnected workers, checkpoint recovery | Missing |
-| Cloud GPUs, remote machines, edge devices, heterogeneous hardware | Missing (a remote machine can join the shared Redis queue with a one-time registration token; verdicts and results are signed per machine, registrations can be revoked and required, `core/pipeline/compute/join.py`, ISS-0186; no node agent, Redis ACLs still the boundary, ISS-0202) |
+| Cloud GPUs, remote machines, edge devices, heterogeneous hardware | Missing (a remote machine can join the shared Redis queue with a one-time registration token; verdicts and results are signed per machine, registrations can be revoked and required, a machine can be renamed and a lost one removed (ISS-0391), `core/pipeline/compute/join.py`, ISS-0186; no node agent, Redis ACLs still the boundary, ISS-0202) |
 | Cost tracking | Partial: monthly GPU-hours metered from each step's machine and GPU count, per-machine rates, budget state and a budget alert event (`core/pipeline/compute/costs.py`, `metering.py`, `GET /compute/costs`, ISS-0185); no hard budget limit, no usage records table, no wasted-cost split (ISS-0201) |
 
 ## Module G: Experiment management (about 20%)

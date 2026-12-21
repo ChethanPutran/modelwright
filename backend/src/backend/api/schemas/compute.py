@@ -60,6 +60,13 @@ class Machine(Contract):
     registered: bool | None = Field(
         None, description="joined with a registration token that is not revoked; None in local mode"
     )
+    editable: bool = Field(False, description="its display name can be changed (shared workers only)")
+    removable: bool = Field(False, description="it stopped reporting and can be removed")
+
+
+class MachineEdit(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "lab server 2"}
+    name: str | None = Field(None, description="display name; empty or null goes back to the machine_id")
 
 
 class MachineHardware(Contract):
