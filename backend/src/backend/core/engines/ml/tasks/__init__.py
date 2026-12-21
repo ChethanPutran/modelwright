@@ -59,6 +59,14 @@ TASKS.register(
     "gan",
     Task("gan", "Generative adversarial network", ("generator_loss", "discriminator_loss"), (), ("image", "tabular")),
 )
+TASKS.register(
+    "vae",
+    Task("vae", "Variational autoencoder", ("loss", "recon", "kl"), (), ("image", "tabular")),
+)
+TASKS.register(
+    "diffusion",
+    Task("diffusion", "Diffusion (DDPM)", ("loss", "moment_gap"), (), ("image", "tabular")),
+)
 
 
 def get_task(name: str | None = None) -> Task:

@@ -28,6 +28,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.records import resolve_split
+from backend.core.engines.ml.training.optim import EMA, build_optimizer, determinism, make_ema
+from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 
 from .corpus import load_texts
@@ -44,6 +46,7 @@ CAUSAL_TYPES = {"gpt", "gpt2", "causal", "llama", "opt", "generation", "clm"}
 MASKED_TYPES = {"bert", "roberta", "distilbert", "masked", "mlm", "encoder"}
 DEFAULT_CAUSAL_MODEL = "distilgpt2"
 DEFAULT_MASKED_MODEL = "distilbert-base-uncased"
+EMA_FILE = "ema.pt"
 MIN_TEXTS_FOR_VALIDATION_SPLIT = 5  # fewer training texts than this: no validation split is carved out
 
 
@@ -70,10 +73,11 @@ class LMTrainingParams:
     weight_decay: float = 0.0
     warmup_ratio: float = 0.05
     seed: int = 42
-    optimizer: str = "adamw"  # adamw | sgd | adafactor
+    optimizer: str = "adamw"  # any of ml.training.options.OPTIMIZER_NAMES
     scheduler: str = "linear"  # linear | cosine | constant (after warmup)
     grad_clip: float = 1.0  # 0 = off
     mixed_precision: str = "no"  # no | fp16 (GPU only) | bf16
+    extras: OptimExtras = field(default_factory=OptimExtras)  # EMA, per-group learning rates, determinism
     early_stopping_patience: int = 0  # evaluations without a lower eval loss (0 = off)
     target_metric: str = ""  # eval_loss | eval_perplexity: stop once it reaches target_value (empty = no target)
     target_op: str = "<="
@@ -262,11 +266,18 @@ def _precision(mode: str, use_cpu: bool) -> tuple[dict[str, Any], str | None]:
 
 
 def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
+    with determinism(params.extras.deterministic) as determinism_state:
+        summary = _train_language_model(params, hooks)
+    summary["determinism"] = determinism_state
+    return summary
+
+
+def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     import torch
     from transformers import DataCollatorForLanguageModeling, Trainer, TrainerCallback, TrainingArguments, set_seed
 
     run_hooks = hooks or RunHooks()
-    for name, value, allowed in (("optimizer", params.optimizer, OPTIMIZERS), ("scheduler", params.scheduler, SCHEDULERS),
+    for name, value, allowed in (("optimizer", params.optimizer, OPTIMIZER_NAMES), ("scheduler", params.scheduler, SCHEDULERS),
                                  ("mixed_precision", params.mixed_precision, ("no", "fp16", "bf16"))):
         if value not in allowed:
             raise ValueError(f"Unknown {name} {value!r}; use one of {', '.join(allowed)}")
@@ -326,6 +337,7 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
     if params.resume_from and resume_checkpoint is None:
         raise ValueError(f"No checkpoint to resume from in {params.resume_from} (it keeps one only when stopped)")
     precision, precision_note = _precision(params.mixed_precision, use_cpu)
+    ema: EMA | None = None
 
     class Live(TrainerCallback):
         def _wait_if_paused(self, control: Any) -> None:
@@ -350,9 +362,13 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
                     run_hooks.report(None, "Training resumed", {})
 
         def on_step_end(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+            if ema is not None:
+                ema.update(kwargs["model"])
             self._wait_if_paused(control)
 
         def on_save(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+            if ema is not None:
+                torch.save(ema.state_dict(), Path(args.output_dir) / f"checkpoint-{state.global_step}" / EMA_FILE)
             run_hooks.checkpoint_saved()
 
         def on_evaluate(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
@@ -389,6 +405,15 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
                 msg += f" · eval loss {logs['eval_loss']:.3f} (ppl {entry['eval_perplexity']})"
             run_hooks.report(pct, msg, {"step": state.global_step, "max_steps": state.max_steps, "last": entry})
 
+    # Torch optimizers the HF Trainer does not name, or per-group learning rates, are built here; HF makes the schedule.
+    custom_optimizer = None
+    hf_optim = OPTIMIZERS.get(params.optimizer)
+    if hf_optim is None or (params.extras.lr_multipliers and params.optimizer != "adafactor"):
+        custom_optimizer = build_optimizer(
+            params.optimizer, model, params.learning_rate, params.weight_decay, True, params.extras.lr_multipliers
+        )
+    elif params.extras.lr_multipliers:
+        raise ValueError("lr_multipliers is not available with adafactor; pick another optimizer")
     args = TrainingArguments(
         output_dir=str(out_dir / "checkpoints"),
         per_device_train_batch_size=params.batch_size,
@@ -396,7 +421,7 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
         gradient_accumulation_steps=params.gradient_accumulation_steps,
         learning_rate=params.learning_rate,
         weight_decay=params.weight_decay,
-        optim=OPTIMIZERS[params.optimizer],
+        optim=hf_optim or OPTIMIZERS["adamw"],
         lr_scheduler_type=SCHEDULERS[params.scheduler],
         max_grad_norm=params.grad_clip,
         warmup_steps=int(max_steps * params.warmup_ratio),
@@ -415,8 +440,12 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
         dataloader_num_workers=0,
         disable_tqdm=True,
     )
+    ema = make_ema(model, params.extras.ema_decay)
+    if ema is not None and resume_checkpoint is not None and (resume_checkpoint / EMA_FILE).is_file():
+        ema.load_state_dict(torch.load(resume_checkpoint / EMA_FILE, map_location="cpu", weights_only=True))
     trainer = Trainer(
-        model=model, args=args, train_dataset=train_ds, eval_dataset=val_ds, data_collator=collator, callbacks=[Live()]
+        model=model, args=args, train_dataset=train_ds, eval_dataset=val_ds, data_collator=collator, callbacks=[Live()],
+        optimizers=(custom_optimizer, None),
     )
 
     run_hooks.report(
@@ -428,6 +457,8 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
     started = time.time()
     train_out = trainer.train(resume_from_checkpoint=str(resume_checkpoint) if resume_checkpoint else None)
     train_seconds = time.time() - started - run_state["paused_seconds"]
+    if ema is not None:  # evaluation and the saved model use the averaged weights
+        cast("nn.Module", trainer.model).load_state_dict(ema.shadow)
 
     metrics: dict[str, Any] = {
         "train_loss": round(train_out.training_loss, 4),
@@ -483,6 +514,8 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
         "resumed_from": str(resume_checkpoint) if resume_checkpoint else None,
         "checkpoint": str(latest_checkpoint(out_dir)) if run_state["stopped"] and latest_checkpoint(out_dir) else None,
         "precision": params.mixed_precision if not precision_note else "no",
+        "optimizer": params.optimizer,
+        "ema_decay": params.extras.ema_decay,
         **({"precision_note": precision_note} if precision_note else {}),
         "history": history[-200:],
         "samples": samples,

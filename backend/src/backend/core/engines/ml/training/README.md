@@ -14,21 +14,25 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 - `__init__.py`: Training: the stage config models (backends and registries follow, docs/architecture/modality-generalization.md).
 - `config.py`: Training stage config: the single source of its defaults and limits.
+- `distributed.py`: Multi-process training (DDP, FSDP) driven through ``RunHooks``.
 - `finetuning_config.py`: Fine-tuning stage config: the single source of its defaults and limits.
+- `optim.py`: Optimizer building blocks shared by the graph, GAN, program and language-model trainers.
+- `options.py`: Optimisation and distribution options shared by every trainer (single source of their defaults and limits).
+- `programs.py`: Training programs: the plugin API of the training stage, and the generic loop that runs them.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
 - `targets.py`: A training target: stop once an evaluation metric reaches a threshold (D22 §4.6).
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `finetuning_config.FinetuningConfig`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
+`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
 
 ### Depends on
 
-No other backend package.
+`engines.ml.runtime`
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -36,6 +40,9 @@ None.
 
 ### Tests
 
+- `backend/tests/model_studio/test_distributed_training.py`
+- `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 
 <!-- module-facts:end -->

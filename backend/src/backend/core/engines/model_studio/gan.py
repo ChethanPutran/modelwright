@@ -12,6 +12,7 @@ with ``graph_runtime.load``; the discriminator's weights are kept next to it.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import time
@@ -27,6 +28,8 @@ from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
+from backend.core.engines.ml.training.options import OptimExtras
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.trainer import build_module
@@ -50,6 +53,11 @@ class GanTrainingParams:
     discriminator_steps: int = 1  # discriminator updates per generator update
     seed: int = 42
     device: str = "auto"
+    optimizer: str = "adam"  # any torch optimizer of ml.training.options (Adam gets beta1 = 0.5 here)
+    weight_decay: float = 0.0
+    mixed_precision: str = "no"  # no | fp16 | bf16
+    gradient_accumulation_steps: int = 1  # batches per update; needs discriminator_steps = 1
+    extras: OptimExtras = field(default_factory=OptimExtras)  # EMA (of the generator), param groups, determinism
 
 
 @dataclass
@@ -144,11 +152,32 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
 
 def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Train the generator and discriminator; returns paths, losses and history. Honours pause and stop."""
+    with determinism(params.extras.deterministic) as determinism_state:
+        return _train_gan(params, hooks or RunHooks(), determinism_state)
+
+
+def _adversarial_optimizer(params: GanTrainingParams, module: Any) -> Any:
+    try:
+        optimizer = build_optimizer(
+            params.optimizer, module, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
+            params.extras.lr_multipliers,
+        )
+    except ValueError as exc:
+        raise GraphTrainingError(str(exc)) from exc
+    for group in optimizer.param_groups:
+        if "betas" in group:
+            group["betas"] = (0.5, group["betas"][1])
+    return optimizer
+
+
+def _train_gan(params: GanTrainingParams, hooks: RunHooks, determinism_state: dict[str, Any]) -> dict[str, Any]:
     import torch
     from safetensors.torch import save_file
 
-    hooks = hooks or RunHooks()
     started = time.time()
+    accumulation = params.gradient_accumulation_steps
+    if accumulation > 1 and params.discriminator_steps != 1:
+        raise GraphTrainingError("Gradient accumulation needs discriminator_steps = 1")
     torch.manual_seed(params.seed)
     np.random.seed(params.seed)
 
@@ -176,12 +205,13 @@ def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[
         drop_last=len(x) > params.batch_size,
         generator=torch.Generator().manual_seed(params.seed),
     )
-    total_steps = max(1, len(loader)) * params.num_epochs
+    total_steps = math.ceil(max(1, len(loader)) / accumulation) * params.num_epochs
     if params.max_steps:
         total_steps = min(total_steps, params.max_steps)
-    betas = (0.5, 0.999)
-    opt_g = torch.optim.Adam(generator.parameters(), lr=params.learning_rate, betas=betas)
-    opt_d = torch.optim.Adam(discriminator.parameters(), lr=params.learning_rate, betas=betas)
+    opt_g = _adversarial_optimizer(params, generator)
+    opt_d = _adversarial_optimizer(params, discriminator)
+    amp_g, amp_d = Amp(params.mixed_precision, device), Amp(params.mixed_precision, device)
+    ema = make_ema(generator, params.extras.ema_decay)
     bce = torch.nn.BCEWithLogitsLoss()
     noise_gen = torch.Generator(device="cpu").manual_seed(params.seed + 1)
 
@@ -210,6 +240,8 @@ def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[
     for epoch in range(1, params.num_epochs + 1):
         d_total = g_total = real_total = fake_total = 0.0
         batches = 0
+        opt_d.zero_grad()
+        opt_g.zero_grad()
         for (real,) in loader:
             if check_control():
                 stopped = True
@@ -217,23 +249,37 @@ def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[
             real = real.to(device)
             n = real.shape[0]
             ones, zeros = torch.ones(n, device=device), torch.zeros(n, device=device)
+            window = min(accumulation, len(loader) - (batches // accumulation) * accumulation)
+            boundary = (batches + 1) % accumulation == 0 or batches == len(loader) - 1
             for _ in range(params.discriminator_steps):
-                opt_d.zero_grad()
-                fake = generator(noise(n)).detach()
-                real_logits, fake_logits = logits(real), logits(fake)
-                d_loss = bce(real_logits, ones) + bce(fake_logits, zeros)
-                d_loss.backward()
-                opt_d.step()
-            opt_g.zero_grad()
-            g_loss = bce(logits(generator(noise(n))), ones)
-            g_loss.backward()
-            opt_g.step()
+                if accumulation == 1:
+                    opt_d.zero_grad()
+                with amp_d.autocast():
+                    fake = generator(noise(n)).detach()
+                    real_logits, fake_logits = logits(real), logits(fake)
+                    d_loss = bce(real_logits, ones) + bce(fake_logits, zeros)
+                amp_d.backward(d_loss / window)
+                if boundary:
+                    amp_d.step(opt_d)
+                    opt_d.zero_grad()
+            if accumulation == 1:
+                opt_g.zero_grad()
+            discriminator.requires_grad_(False)  # the generator's loss must not add to the discriminator's gradients
+            with amp_g.autocast():
+                g_loss = bce(logits(generator(noise(n))), ones)
+            amp_g.backward(g_loss / window)
+            discriminator.requires_grad_(True)
+            if boundary:
+                amp_g.step(opt_g)
+                opt_g.zero_grad()
+                if ema:
+                    ema.update(generator)
             d_total += float(d_loss)
             g_total += float(g_loss)
             real_total += float(torch.sigmoid(real_logits).mean())
             fake_total += float(torch.sigmoid(fake_logits).mean())
             batches += 1
-            step += 1
+            step += boundary
             if step >= total_steps:
                 break
         if batches:
@@ -255,7 +301,7 @@ def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[
             break
 
     generator.eval()
-    with torch.no_grad():
+    with torch.no_grad(), ema.applied(generator) if ema else contextlib.nullcontext():
         samples = generator(noise(min(len(x), 1024))).cpu().numpy().reshape(-1, int(np.prod(spec.sample_shape)))
     real_flat = x.reshape(len(x), -1)
     moment_gap = float(
@@ -264,7 +310,8 @@ def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[
 
     out_dir = Path(params.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    save_file({k: v.contiguous() for k, v in generator.state_dict().items()}, str(out_dir / "weights.safetensors"))
+    generator_weights = ema.shadow if ema else generator.state_dict()
+    save_file({k: v.contiguous() for k, v in generator_weights.items()}, str(out_dir / "weights.safetensors"))
     save_file(
         {k: v.contiguous() for k, v in discriminator.state_dict().items()}, str(out_dir / "discriminator.safetensors")
     )
@@ -298,6 +345,12 @@ def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[
         "stopped_early": stopped,
         "seconds": round(time.time() - started - paused, 2),
         "device": device.type,
+        "optimizer": params.optimizer,
+        "precision": amp_g.mode,
+        **({"precision_note": amp_g.note} if amp_g.note else {}),
+        "gradient_accumulation_steps": accumulation,
+        "ema_decay": params.extras.ema_decay,
+        "determinism": determinism_state,
     }
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
     hooks.report(100, "GAN training finished" + (" (stopped)" if stopped else ""), rounded)

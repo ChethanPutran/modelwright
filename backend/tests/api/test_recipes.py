@@ -157,7 +157,7 @@ def test_the_form_has_the_catalog_fields_that_apply_to_the_model_family(client: 
     graph = _create(client, settings={"model_type": "graph"}).json()
     form = client.get(f"/api/v1/recipes/{graph['id']}/form").json()
     keys = {f["key"] for s in form for f in s["fields"]}
-    assert "validation_split" in keys and "mixed_precision" not in keys
+    assert {"validation_split", "mixed_precision", "ema_decay"} <= keys and "warmup_ratio" not in keys
     optimizer = next(f for s in form for f in s["fields"] if f["key"] == "optimizer")
     assert optimizer["control"] == "select" and {o["value"] for o in optimizer["options"]} >= {"adamw", "sgd"}
 

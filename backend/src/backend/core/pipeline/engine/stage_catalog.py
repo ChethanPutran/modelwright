@@ -409,6 +409,7 @@ def _training() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
     from backend.core.engines.ml.tasks import TASKS
     from backend.core.engines.ml.training.config import TrainingConfig as C
+    from backend.core.engines.ml.training.programs import PROGRAMS
 
     lm = {"model_type": LM_FAMILIES}
     graph = {"model_type": [GRAPH_FAMILY]}
@@ -500,7 +501,13 @@ def _training() -> dict[str, Any]:
                     _opt("classification", "Classification (cross-entropy)"),
                     _opt("regression", "Regression (MSE)"),
                     _opt("gan", "GAN (this graph generates; needs a 'discriminator' submodel)"),
+                    *[_opt(p.name, f"{p.label}: {p.summary}", disabled=not p.available)
+                      for p in map(PROGRAMS.get, PROGRAMS) if p.name not in ("supervised", "gan")],
                 ],
+            ),
+            _field(
+                "program_options", "Program settings", "text", default=_default(C, "program_options"), showWhen=graph,
+                helperText=C.model_fields["program_options"].description, columns="one",
             ),
             _field(
                 "target_column",
@@ -574,7 +581,13 @@ def _training() -> dict[str, Any]:
                 default=_default(C, "optimizer"),
                 options=[
                     _opt("adamw", "AdamW"),
+                    _opt("adam", "Adam"),
                     _opt("sgd", "SGD (momentum 0.9)"),
+                    _opt("rmsprop", "RMSprop"),
+                    _opt("adagrad", "Adagrad"),
+                    _opt("adamax", "Adamax"),
+                    _opt("nadam", "NAdam"),
+                    _opt("radam", "RAdam"),
                     _opt("adafactor", "Adafactor (language models)"),
                 ],
             ),
@@ -621,9 +634,58 @@ def _training() -> dict[str, Any]:
                 "Mixed precision",
                 "select",
                 default=_default(C, "mixed_precision"),
-                showWhen=lm,
                 helperText=C.model_fields["mixed_precision"].description,
                 options=[_opt("no", "Off (fp32)"), _opt("bf16", "bf16"), _opt("fp16", "fp16 (GPU)")],
+            ),
+            _field(
+                "gradient_accumulation_steps", "Gradient accumulation (batches per update)", "number", min=1, max=128,
+                default=_default(C, "gradient_accumulation_steps"),
+            ),
+            _field(
+                "ema_decay", "EMA decay (0 = off)", "number", min=0, max=0.99999, step=0.001,
+                default=_default(C, "ema_decay"), helperText=C.model_fields["ema_decay"].description,
+            ),
+            _field(
+                "no_decay_bias_norm", "No weight decay on biases and norms", "boolean",
+                default=_default(C, "no_decay_bias_norm"), helperText=C.model_fields["no_decay_bias_norm"].description,
+            ),
+            _field(
+                "lr_multipliers", "Learning-rate multipliers per parameter group", "text",
+                default=_default(C, "lr_multipliers"), helperText=C.model_fields["lr_multipliers"].description,
+                columns="one",
+            ),
+            _field(
+                "deterministic", "Deterministic algorithms", "boolean", default=_default(C, "deterministic"),
+                helperText=C.model_fields["deterministic"].description,
+            ),
+            _field(
+                "distributed_strategy", "Distributed training", "select", default=_default(C, "distributed_strategy"),
+                helperText=C.model_fields["distributed_strategy"].description, showWhen=graph,
+                options=[_opt("none", "Single process"), _opt("ddp", "DDP (data parallel)"),
+                         _opt("fsdp", "FSDP (sharded)")],
+            ),
+            _field(
+                "num_processes", "Processes on this node (one per GPU)", "number", min=1, max=64,
+                default=_default(C, "num_processes"), showWhen=graph,
+            ),
+            _field(
+                "num_nodes", "Nodes", "number", min=1, max=64, default=_default(C, "num_nodes"), showWhen=graph,
+                helperText=C.model_fields["num_nodes"].description,
+            ),
+            _field(
+                "node_rank", "This node's rank", "number", min=0, max=63, default=_default(C, "node_rank"),
+                showWhen=graph, helperText=C.model_fields["node_rank"].description,
+            ),
+            _field(
+                "master_addr", "Master address (multi-node)", "text", default=_default(C, "master_addr"), showWhen=graph,
+            ),
+            _field(
+                "master_port", "Master port (multi-node)", "number", min=1024, max=65535,
+                default=_default(C, "master_port"), showWhen=graph,
+            ),
+            _field(
+                "distributed_backend", "Distributed backend", "select", default=_default(C, "distributed_backend"),
+                showWhen=graph, options=[_opt("auto", "Auto"), _opt("nccl", "NCCL (GPU)"), _opt("gloo", "Gloo (CPU)")],
             ),
             _field(
                 "checkpoint_steps", "Checkpoint every N steps (0 = on stop only)", "number", min=0,

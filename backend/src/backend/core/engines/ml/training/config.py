@@ -7,11 +7,19 @@ from typing import Any, Literal
 import torch
 from pydantic import BaseModel, Field
 
+from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
+
 
 class OptimizerType(StrEnum):
     ADAM = "adam"
     ADAMW = "adamw"
     SGD = "sgd"
+    RMSPROP = "rmsprop"
+    ADAGRAD = "adagrad"
+    ADAMAX = "adamax"
+    NADAM = "nadam"
+    RADAM = "radam"
+    ADAFACTOR = "adafactor"
 
 
 class SchedulerType(StrEnum):
@@ -80,11 +88,6 @@ class TrainingParameters:
     fp16: bool = False
     fp16_opt_level: str = "O1"
 
-    # Distributed training
-    local_rank: int = -1
-    distributed: bool = False
-    n_gpu: int = 1
-
     # Checkpointing
     output_dir: str = "./outputs"
     overwrite_output_dir: bool = True
@@ -120,8 +123,8 @@ class TrainingParameters:
         }
 
 
-class TrainingConfig(BaseModel):
-    """Training configuration model"""
+class TrainingConfig(OptimExtras, DistributedConfig):
+    """Training configuration model (optimisation extras and distribution options come from the mixins)"""
     device: str = Field(
         default="cuda" if torch.cuda.is_available() else "cpu",
         description="Device for training",
@@ -134,7 +137,9 @@ class TrainingConfig(BaseModel):
         default="", description="Id of a training recipe; its settings, model and dataset are applied at run start"
     )
     recipe_revision: str = Field(default="latest", description="'latest', or the recipe revision number to pin")
-    optimizer: Literal["adamw", "sgd", "adafactor"] = Field(default="adamw", description="adamw | sgd (momentum 0.9) | adafactor (LM only)")
+    optimizer: Literal["adamw", "adam", "sgd", "rmsprop", "adagrad", "adamax", "nadam", "radam", "adafactor"] = Field(
+        default="adamw", description="Torch optimizers (sgd uses momentum 0.9); adafactor is for language models only"
+    )
     batch_size: int = Field(default=8, ge=1, le=128, description="Batch size for training")
     learning_rate: float = Field(
         default=5e-5, ge=1e-6, le=1.0, description="Learning rate for training"
@@ -166,7 +171,10 @@ class TrainingConfig(BaseModel):
     normalization_path: str = Field(
         default="", description="Fitted feature statistics from a Featurize step (tabular graphs); empty = fitted on the train split here"
     )
-    graph_task: str = Field(default="auto", description="auto | classification | regression | gan")
+    graph_task: str = Field(default="auto", description="auto | classification | regression | a training program: gan | vae | diffusion (ml.training.programs)")
+    program_options: str = Field(
+        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), discriminator_steps (GAN)"
+    )
     target_column: str = Field(default="", description="Label column for CSV/Parquet data (empty = last column)")
     weight_decay: float = Field(default=0.01, ge=0, le=1, description="AdamW weight decay")
     scheduler: Literal["cosine", "linear", "constant"] = Field(default="cosine", description="Learning-rate schedule after warmup")
@@ -176,7 +184,7 @@ class TrainingConfig(BaseModel):
     target_metric: Literal["", "eval_loss", "eval_perplexity", "val_loss", "val_accuracy"] = Field(default="", description="Stop as soon as this evaluation metric reaches the target (eval_* for language models, val_* for graph models; empty = no target). The step's budget (max steps or epochs) still applies")
     target_op: Literal["<=", ">="] = Field(default="<=", description="Compare the metric with the target value: at most or at least")
     target_value: float = Field(default=0.0, description="Target value of the metric")
-    mixed_precision: Literal["no", "fp16", "bf16"] = Field(default="no", description="LM mixed precision; fp16 needs a GPU, bf16 works on CPU too")
+    mixed_precision: Literal["no", "fp16", "bf16"] = Field(default="no", description="Mixed precision (language models and graphs); fp16 needs a GPU, bf16 works on CPU too")
     checkpoint_steps: int = Field(default=0, ge=0, description="LM: save a checkpoint every N steps (0 = only when the step is stopped); graphs checkpoint every epoch")
     save_total_limit: int = Field(default=2, ge=1, le=50, description="Checkpoints kept (LM)")
     resume_from: str = Field(default="", description="Output folder of a stopped training step: continue from its last checkpoint")

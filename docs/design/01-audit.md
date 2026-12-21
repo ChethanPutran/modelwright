@@ -95,11 +95,11 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 | Item | Status | Notes |
 |---|---|---|
 | Learning rate, batch size, epochs and max steps, gradient accumulation, seed | Done | |
-| Optimizer and scheduler choice, mixed precision, gradient clipping, early stopping, checkpointing | Done (single process) | Both trainers honour optimizer, schedule, gradient clipping and early stopping; language models also warmup and fp16/bf16. Checkpoints on stop (and every N steps for LMs) with resume from the Runs tab (d13 §9). No distributed or async checkpoints |
-| Custom loss, custom training loop | Missing | |
+| Optimizer and scheduler choice, mixed precision, gradient clipping, early stopping, checkpointing | Done | Nine torch optimizers (adamw, adam, sgd, rmsprop, adagrad, adamax, nadam, radam; adafactor for LMs), parameter groups (no decay on biases and norms, per-pattern learning-rate multipliers), AMP (fp16 with GradScaler, bf16; CPU-safe fallback recorded in the run), gradient accumulation and EMA of weights in the graph, GAN, program and language-model trainers (`ml/training/{options,optim}.py`); determinism switch recorded in the run. Checkpoints on stop with resume |
+| Custom loss, custom training loop | Partial | Objective graphs are the custom loss. Training-program plugin API (`ml/training/programs.py`: `TrainingProgram` setup/step/evaluate/state_dict/save, `PROGRAMS` registry): supervised and GAN registered as runner programs (they keep their own loops, adapters in `model_studio/programs.py`); VAE and DDPM diffusion are loop programs (`model_studio/generative.py`) listed in the stage; flow matching registered `available=False`. Not built: loading programs from user plugins |
 | Single CPU | Done | |
 | Single GPU | Untested | The code path exists; the development machine is CPU only |
-| Multi-GPU, multi-node, DDP, FSDP, tensor and pipeline parallelism | Missing | |
+| Multi-GPU, multi-node, DDP, FSDP, tensor and pipeline parallelism | Partial | DDP and FSDP (FSDP2 `fully_shard`) for graph training and the loop programs, spawned per rank (`ml/training/distributed.py`): sampler sharding, rank-0 reporting and checkpoints, pause/stop agreed across ranks. Tested on CPU with two gloo processes (DDP, FSDP, stop, resume). Multi-node config (nodes, node rank, master address and port) is wired but untested on hardware, as are NCCL/GPU runs. FSDP checkpoints keep weights, not optimizer state; EMA is refused under FSDP; GAN and supervised-with-custom-components and language models do not train across processes yet. Tensor and pipeline parallelism missing |
 | Federated learning | Missing | |
 
 ## Module F: Compute and resource orchestration (about 25%)
