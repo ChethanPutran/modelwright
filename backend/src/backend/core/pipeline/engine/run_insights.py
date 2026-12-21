@@ -713,14 +713,17 @@ def _best_metric(points: list[dict[str, Any]]) -> str:
 
 
 def checkpoint_list(
-    snapshot: dict[str, Any], step: dict[str, Any], policy: RetentionPolicy | None = None
+    snapshot: dict[str, Any],
+    step: dict[str, Any],
+    policy: RetentionPolicy | None = None,
+    project_used_bytes: int | None = None,
 ) -> dict[str, Any]:
     """``CheckpointList`` of one training step: the checkpoints on disk ranked by the step's validation metric.
 
     With the project's retention ``policy`` active, checkpoints are ranked by its metric, the policy is the one shown
     and the checkpoints it pruned (``checkpoints/retention.json``) are listed as pruned. Without one, the retention
     block describes what the trainers do by default (keep the last ``save_total_limit`` while training, keep them
-    after the step only when it was stopped). A project quota and project-wide usage are not tracked (ISS-0094)."""
+    after the step only when it was stopped). ``project_used_bytes`` is the project-wide usage the caller added up (ISS-0136); a project quota is not tracked."""
     points = _series(step)
     active = policy is not None and policy.is_active
     metric = policy.metric if policy is not None and active else _best_metric(points)
@@ -791,7 +794,7 @@ def checkpoint_list(
         },
         "storage_used_bytes": kept_bytes,
         "project_quota_bytes": None,
-        "project_used_bytes": None,
+        "project_used_bytes": project_used_bytes,
         "promote_target": None,  # the screen picks the registry model; there is no default per run
     }
 

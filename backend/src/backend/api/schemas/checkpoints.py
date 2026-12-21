@@ -159,6 +159,13 @@ class CheckpointListRetention(Contract):
     policy_label: str | None = Field(None, description="The policy in words ('best 3 by val_acc + last')")
 
 
+class CheckpointSweep(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"steps": 4, "checkpoints": 11, "freed_bytes": 1181116006}
+    steps: int = Field(description="training steps that lost checkpoints")
+    checkpoints: int
+    freed_bytes: int
+
+
 class CheckpointRetentionPolicy(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "keep_best": 3,
@@ -172,6 +179,9 @@ class CheckpointRetentionPolicy(Contract):
     mode: Literal["max", "min"]
     keep_last: bool
     quota_bytes: int | None = Field(None, description="read only in PUT")
+    swept: CheckpointSweep | None = Field(
+        None, description="read only: what applying the policy to existing runs deleted (PUT with apply_to_existing)"
+    )
 
 
 class CheckpointPromoteRequest(Contract):

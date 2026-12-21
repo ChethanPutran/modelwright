@@ -256,7 +256,7 @@ def test_checkpoints_lists_the_folders_on_disk_and_ranks_them(client: TestClient
     retention = listing["retention"]
     assert retention["kept"] == 2 and retention["kept_bytes"] > 0 and retention["pruned"] == 0  # none pruned yet
     assert retention["includes"] == ["optimizer", "weights"]
-    assert listing["promote_target"] is None and listing["project_used_bytes"] is None
+    assert listing["promote_target"] is None and listing["project_used_bytes"] >= retention["kept_bytes"]
     assert _get(client, f"{RUN_A}/checkpoints").json()["items"] == []
 
 

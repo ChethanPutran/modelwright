@@ -23,10 +23,11 @@ cycle.
 - `promote.py`: Promoting a training checkpoint to a model version (d21 "Checkpoints": "Promote to model").
 - `service.py`: What the checkpoint routes call: the project's retention policy (read, validated write) and the policy as the Checkpoints screen and the training handler use it.
 - `store.py`: Per-project settings (table ``project_settings``, migration 0013): one row per project, a column per setting.
+- `sweep.py`: Checkpoint retention across a project's existing runs: apply a policy to steps that finished before it was saved, and add up the checkpoints on disk (the project's usage, ISS-0136).
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`
+`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.project_used_bytes`, `sweep.sweep_runs`
 
 ### Depends on
 

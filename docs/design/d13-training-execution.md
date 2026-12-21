@@ -497,6 +497,9 @@ compares across trials.
   `keep_best` checkpoints ranked by one charted metric and, with `keep_last`, the newest. Without a saved policy, the
   old behaviour stays: nothing is kept after a completed step (a stopped step keeps its checkpoint to resume).
   Writing the policy needs the maintainer role (`auth.action_for`).
+  `PUT ...?apply_to_existing=true` also prunes the project's finished training steps now (`sweep.sweep_runs`; a running
+  step is never touched, a step that did not complete keeps its newest checkpoint) and answers `swept`; the
+  Checkpoints list's `project_used_bytes` adds up the checkpoints on disk of the project's recent runs (ISS-0513).
 - The LM training handler reads the policy when a step starts. With an active policy, the trainer's
   `save_total_limit` rotation and end-of-run cleanup are off; instead `RunHooks.checkpoint_saved` prunes after every
   save (always keeping the newest, which a stopped run resumes from) and the handler prunes once more when the step

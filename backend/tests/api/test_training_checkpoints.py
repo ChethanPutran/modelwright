@@ -76,6 +76,9 @@ class StoreOrchestrator:
     async def execution_snapshot(self, execution_id: str) -> dict[str, Any] | None:
         return await self.run_store.get(str(execution_id))
 
+    async def list_executions_with_history(self, limit: int, project_id: str | None = None) -> list[dict[str, Any]]:
+        return await self.run_store.list(limit=limit, project_id=project_id)
+
 
 @pytest.fixture
 def out_dir(tmp_path: Path) -> Path:
@@ -147,10 +150,17 @@ def client(
 
 def test_retention_policy_is_per_project_and_validated(client: TestClient) -> None:
     default = client.get("/api/v1/checkpoints/retention").json()
-    assert default == {"keep_best": 0, "metric": "val_loss", "mode": "min", "keep_last": False, "quota_bytes": None}
+    assert default == {
+        "keep_best": 0,
+        "metric": "val_loss",
+        "mode": "min",
+        "keep_last": False,
+        "quota_bytes": None,
+        "swept": None,
+    }
     policy = {"keep_best": 2, "metric": "val_accuracy", "mode": "max", "keep_last": True, "quota_bytes": 5}
     saved = client.put("/api/v1/checkpoints/retention", json=policy)
-    assert saved.status_code == 200 and saved.json() == {**policy, "quota_bytes": None}
+    assert saved.status_code == 200 and saved.json() == {**policy, "quota_bytes": None, "swept": None}
     assert client.get("/api/v1/checkpoints/retention").json()["keep_best"] == 2
     assert client.get("/api/v1/checkpoints/retention", headers=OTHER).json()["keep_best"] == 0
     assert client.put("/api/v1/checkpoints/retention", json={**policy, "metric": "f9"}).status_code == 400
@@ -268,3 +278,44 @@ def test_promoting_a_graph_checkpoint_registers_a_servable_graph_model(
     exported = tmp_path / "models" / "promoted" / run_id / "train" / "ck_10"
     assert graph_runtime.is_graph_model(exported)
     assert (exported / graph_runtime.WEIGHTS_FILE).is_file() and not (exported / "checkpoints").exists()
+
+
+def test_saving_a_policy_can_prune_the_checkpoints_of_finished_runs(client: TestClient, out_dir: Path) -> None:
+    policy = {"keep_best": 1, "metric": "val_accuracy", "mode": "max", "keep_last": False}
+    # Without the flag only later runs are affected.
+    assert client.put("/api/v1/checkpoints/retention", json=policy).json()["swept"] is None
+    assert len(list((out_dir / "checkpoints").glob("checkpoint-*"))) == 3
+    saved = client.put("/api/v1/checkpoints/retention", params={"apply_to_existing": True}, json=policy).json()
+    # The run failed, so its newest checkpoint (the one it resumes from) stays next to the best one.
+    assert sorted(p.name for p in (out_dir / "checkpoints").glob("checkpoint-*")) == ["checkpoint-20", "checkpoint-30"]
+    assert saved["swept"]["steps"] == 1 and saved["swept"]["checkpoints"] == 1 and saved["swept"]["freed_bytes"] > 0
+    listing = client.get(f"/api/v1/pipelines/executions/{RUN}/checkpoints").json()
+    assert listing["retention"]["pruned"] == 1
+    # Another project's runs are not touched.
+    other = client.put("/api/v1/checkpoints/retention", params={"apply_to_existing": True}, json=policy, headers=OTHER)
+    assert other.json()["swept"] == {"steps": 0, "checkpoints": 0, "freed_bytes": 0}
+
+
+def test_a_running_step_is_never_swept_and_usage_adds_up_the_project(
+    client: TestClient, stores: dict[str, Any], out_dir: Path, tmp_path: Path
+) -> None:
+    other_out = tmp_path / "other"
+    for step in (10, 20):
+        _checkpoint(other_out, step)
+    live = {**_step(other_out), "status": "running"}
+    run = {
+        "execution_id": RUN[:-1] + "2",
+        "pipeline_name": "retina",
+        "project_id": "default",
+        "run_number": 2,
+        "status": "running",
+        "started_at": "2026-12-18T11:00:00+00:00",
+        "steps": [live],
+    }
+    client.portal.call(stores["runs"].save, run)
+    one_run = client.get(f"/api/v1/pipelines/executions/{RUN}/checkpoints").json()
+    assert one_run["storage_used_bytes"] > 0 and one_run["project_used_bytes"] > one_run["storage_used_bytes"]
+    policy = {"keep_best": 0, "metric": "val_loss", "mode": "min", "keep_last": False}
+    swept = client.put("/api/v1/checkpoints/retention", params={"apply_to_existing": True}, json=policy).json()["swept"]
+    assert swept["checkpoints"] == 2  # the failed run keeps only its newest; the running step is untouched
+    assert len(list((other_out / "checkpoints").glob("checkpoint-*"))) == 2
