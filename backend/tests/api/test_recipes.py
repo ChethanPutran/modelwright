@@ -333,7 +333,7 @@ def test_the_form_carries_the_stage_defaults_and_a_graph_recipe_defaults_to_the_
 
     text = rows()
     assert text["batch_size"]["default"] is not None and text["model_type"]["default"] != "graph"
-    assert rows(graph_bound=True)["model_type"]["default"] == "graph"
+    assert "model_type" not in rows(graph_bound=True)  # the bound graph decides the family
 
 
 def test_a_stage_form_describes_api_fed_selects_and_multiselects(client: TestClient) -> None:
@@ -355,3 +355,119 @@ def test_the_target_column_of_a_graph_recipe_is_marked_for_column_suggestions() 
     rows = {f["key"]: f for section in recipes.recipe_form({}, graph_bound=True) for f in section["fields"]}
     assert rows["target_column"]["columns"] == "one"
     assert rows["learning_rate"]["columns"] is None
+
+
+def _pipeline_document(dataset_path: str) -> dict[str, Any]:
+    return {
+        "nodes": [
+            {
+                "id": "pre1",
+                "type": "preprocessing",
+                "settings": {"dataset_path": dataset_path, "chunk_size_words": 120},
+            },
+            {
+                "id": "train1",
+                "type": "training",
+                "settings": {"num_epochs": 4, "learning_rate": 0.001, "model_name": ""},
+            },
+            {"id": "eval1", "type": "evaluation", "settings": {"recipe_revision": "latest", "run_if": ""}},
+            {"id": "draft1", "type": "training", "draft": True, "settings": {"num_epochs": 99}},
+        ],
+        "edges": [],
+    }
+
+
+def test_a_recipe_is_made_from_a_saved_pipeline(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.features.workspace import store as workspace_store
+
+    dataset_id = _dataset(client)
+    root = dataset_routes._controller.store.root
+    document = _pipeline_document(str(root / dataset_id / "corpus.jsonl"))
+
+    class Workspace:
+        async def get_definition(self, project_id: str, definition_id: str) -> dict[str, Any]:
+            if definition_id != "pl_1":
+                raise workspace_store.DefinitionNotFoundError("No saved pipeline")
+            return {"document": document, "revision": 3}
+
+    monkeypatch.setattr(workspace_store, "get_workspace_store", lambda: Workspace())
+    made = client.post("/api/v1/recipes/from-pipeline", json={"name": "from pl", "pipeline_id": "pl_1"})
+    assert made.status_code == 201, made.text
+    recipe = made.json()
+    assert recipe["settings"] == {"num_epochs": 4, "learning_rate": 0.001}  # only what differs from the defaults
+    assert recipe["dataset_id"] == dataset_id and recipe["dataset_version"] == "v1"
+    assert recipe["stages"] == {
+        "preprocessing": {"chunk_size_words": 120}
+    }  # evaluation held nothing; the draft was ignored
+    assert client.post("/api/v1/recipes/from-pipeline", json={"name": "x", "pipeline_id": "nope"}).status_code == 404
+
+
+def test_a_graph_pipeline_takes_the_target_column_from_its_featurize_step() -> None:
+    from backend.core.features.training.from_pipeline import recipe_parts
+
+    document = {
+        "nodes": [
+            {"id": "f", "type": "featurize", "settings": {"target_column": "y"}},
+            {"id": "g", "type": "model_graph", "settings": {"model_graph": "mg_1", "graph_revision": ""}},
+            {"id": "t", "type": "training", "settings": {"model_type": "graph", "graph_task": "regression"}},
+        ],
+        "edges": [],
+    }
+    parts, _ = recipe_parts(document, lambda _p: None)
+    assert parts["settings"]["target_column"] == "y" and parts["bindings"]["model_graph_id"] == "mg_1"
+    assert parts["bindings"]["graph_revision"] is None
+
+
+def test_a_pipeline_without_training_cannot_seed_a_recipe() -> None:
+    from backend.core.features.training.from_pipeline import recipe_parts
+    from backend.core.features.training.recipes import RecipeError
+
+    with pytest.raises(RecipeError, match="no Training step"):
+        recipe_parts({"nodes": [{"id": "a", "type": "evaluation", "settings": {}}], "edges": []}, lambda _p: None)
+
+
+def _csv(folder: Path) -> Path:
+    (folder / "t.csv").write_text("a,b\n1,2\n")
+    return folder / "t.csv"
+
+
+def test_a_graph_recipe_is_not_asked_for_the_model_family_and_takes_the_dataset_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keys = [f["key"] for s in recipes.recipe_form({}, True) for f in s["fields"]]
+    assert not {"model_type", "modality", "learning_task"} & set(keys) and "graph_task" in keys
+    assert "model_type" in [f["key"] for s in recipes.recipe_form({}, False) for f in s["fields"]]
+    store = DatasetStore(tmp_path / "uploads", 2**20)
+    meta = store.create(
+        "t.csv",
+        "default",
+        _csv,
+        {"target": {"column": "b", "task": "regression"}},
+    )
+    controller = recipe_controller.RecipeController(RecipeStore(tmp_path / "r2"))
+    monkeypatch.setattr(dataset_routes, "_controller", DatasetController(store))
+    bindings = {"model_graph_id": "mg_1", "dataset_id": meta["id"]}
+    assert controller._with_dataset_target({}, bindings, "default") == {
+        "target_column": "b",
+        "graph_task": "regression",
+    }
+    typed = controller._with_dataset_target({"target_column": "a"}, bindings, "default")
+    assert typed["target_column"] == "a"  # what the recipe says wins
+    assert controller._with_dataset_target({}, {"dataset_id": meta["id"]}, "default") == {}  # not a graph recipe
+
+
+def test_a_recipe_that_something_uses_is_deleted_only_when_forced(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.controllers import dependents
+
+    async def used(_project: str, _recipe: str) -> list[dict[str, str]]:
+        return [{"kind": "pipeline", "id": "pl_1", "name": "Gamma"}]
+
+    monkeypatch.setattr(dependents, "users_of_recipe", used)
+    recipe_id = _create(client).json()["id"]
+    refused = client.delete(f"/api/v1/recipes/{recipe_id}")
+    assert refused.status_code == 409 and "Gamma" in refused.json()["detail"]
+    assert client.get(f"/api/v1/recipes/{recipe_id}").status_code == 200
+    assert client.delete(f"/api/v1/recipes/{recipe_id}", params={"force": "true"}).status_code == 204
+    assert client.get(f"/api/v1/recipes/{recipe_id}").status_code == 404

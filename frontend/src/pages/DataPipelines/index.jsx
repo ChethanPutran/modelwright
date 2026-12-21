@@ -5,7 +5,7 @@ import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableH
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { Panel, ToolbarActions, useConfirm } from '../../components/ui';
-import { errorText, runAction } from '../../utils/plannedAction';
+import { errorText, runAction, runGuardedDelete } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipelines, saveDataPipeline } from './api';
 import Can from '../../components/ui/Can.jsx';
@@ -47,7 +47,7 @@ export default function DataPipelines() {
       confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;
-    setNotice(await runAction(() => deleteDataPipeline(p.id), `Deleted ${p.name}.`));
+    setNotice(await runGuardedDelete((force) => deleteDataPipeline(p.id, force), confirm, `Deleted ${p.name}.`));
     setVersion((v) => v + 1);
   };
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };

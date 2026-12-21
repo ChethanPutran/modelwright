@@ -582,7 +582,7 @@ Notes:
 - Components whose implementation is more than one PyTorch call (for example `CausalSelfAttention`, `TimestepEmbedding`, `UNetResBlock`, `SelectiveScan`) ship a **source template**: their class source is copied into the exported project's `components/` folder so exported code has no platform dependency ([d12](d12-codegen-and-sync.md)).
 - Library coverage per spec category (MLP, CNN, RNN, attention, SSM, diffusion blocks, flow matching, GAN/VAE helpers, GNN via PyG-style message passing, point cloud, embeddings, norms, activations, losses, math) is a catalogue task listed in [d03-feature-breakdown.md](d03-feature-breakdown.md); losses are components but are placed in **objective graphs** referenced by the recipe, not in the architecture, to respect spec constraint 6.
 
-### 9.x Classical estimators (`estimator.*`, ISS-0393 to ISS-0397)
+### 9.x Classical estimators (`estimator.*`, ISS-0395 to ISS-0399)
 
 Status note (2026-12-21, `core/engines/model_studio/estimators.py`). The `estimator` category adds 24 components over
 scikit-learn: scalers and PCA (transforms), linear, ridge, lasso, elastic net, logistic regression, decision trees, random

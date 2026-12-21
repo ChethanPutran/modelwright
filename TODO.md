@@ -28,8 +28,8 @@ Rules:
   Compute machine rename and remove against shared workers (ISS-0391).
 - [ ] Cosmetics seen, not fixed: the Model Studio first view of a graph is tiny, sidebar counts stay stale until you
   navigate, the Runs loss chart labels steps as epochs.
-- [ ] Delete guard (ISS-0384): no "delete anyway" option, and a model graph a registered model was exported from is
-  not guarded.
+- [ ] Delete guard (ISS-0384, ISS-0394): the Model Studio open dialog shows the refusal without Delete anyway, and a model
+  graph a registered model was exported from is not guarded.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
@@ -79,12 +79,12 @@ Rules:
   `feat/live-loss-charts`.
 - [x] Resume a stopped training step from its last checkpoint. Branch `feat/training-controls`.
 
-- [ ] Recipe from a pipeline (ISS-0392): `POST /recipes/from-pipeline` and a "Create recipe" action on the Pipeline
+- [x] Recipe from a pipeline (ISS-0392): `POST /recipes/from-pipeline` and a "Create recipe" action on the Pipeline
   Canvas, seeded from the Training step, the bound graph and dataset, and one `stages` entry per other stage in it.
-- [ ] Recipe form without repeated questions (ISS-0392): a graph-bound recipe stores `model_type: graph` and hides
+- [x] Recipe form without repeated questions (ISS-0392): a graph-bound recipe stores `model_type: graph` and hides
   Model family; the dataset's target setting prefills Target column and Task.
-- [ ] Recipe sections for stages the attached pipeline lacks shown as unused, and a pipeline stage the recipe does not
-  cover flagged (extends the existing recipe check, D22 §4.4).
+- [x] Recipe sections for stages the attached pipeline lacks shown as unused, and pipeline steps the recipe does not cover
+  flagged (ISS-0394).
 
 ## Data (d11)
 - [x] Test split in preprocessing (ISS-0013). Branch `feat/data-stages`.
@@ -122,7 +122,7 @@ Rules:
 - [x] Classical ML estimators as a component family (`estimator.*`: scikit-learn, optional xgboost and lightgbm), with
   validation (`E-EST-*`), code generation, a fit trainer with stop and cross-validation, evaluation and a torch-free
   server (d09 §9.x). Branch `feat/model-studio-estimators`.
-- [ ] Estimator follow-ups (ISS-0393 to ISS-0397): imputer and encoder transforms, interruptible xgboost and lightgbm
+- [ ] Estimator follow-ups (ISS-0395 to ISS-0399): imputer and encoder transforms, interruptible xgboost and lightgbm
   fits, a project export and code sync for estimator graphs, CalibratedClassifierCV for SVC before scikit-learn 1.11.
 - [x] MGIR schema and validator with shape inference for the first component set (MLP, CNN, RNN, attention, norms,
   activations; losses still to come as objective graphs). Branch `feat/model-studio`.

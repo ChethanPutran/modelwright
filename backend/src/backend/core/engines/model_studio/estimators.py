@@ -1,4 +1,4 @@
-"""Classical ML estimators as Model Studio components (``estimator.*``, d09 §9.x, ISS-0393 to ISS-0397).
+"""Classical ML estimators as Model Studio components (``estimator.*``, d09 §9.x, ISS-0395 to ISS-0399).
 
 Every neural-network component lowers to differentiable PyTorch and is trained by gradient descent. A scikit-learn
 style estimator is fitted in one call and has no autograd, epochs or checkpoints, so an *estimator graph* is a separate

@@ -1,12 +1,12 @@
 // The recipe checked against a saved pipeline (D22 §4.4): what fits, what does not, and one action to drop the
 // settings the training stage no longer accepts. A check reports; only the button changes the recipe.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, Button, NativeSelect, Typography } from '@mui/material';
 import useApiData from '../../hooks/useApiData';
 import Can from '../../components/ui/Can.jsx';
 import { checkRecipe, listSavedPipelines, tidyRecipe } from './api';
 
-export default function RecipeCheckPanel({ recipeId, onChanged }) {
+export default function RecipeCheckPanel({ recipeId, onChanged, onReport }) {
   const pipelines = useApiData(listSavedPipelines, 'recipe-check-pipelines');
   const [pipelineId, setPipelineId] = useState('');
   const [version, setVersion] = useState(0);
@@ -15,6 +15,8 @@ export default function RecipeCheckPanel({ recipeId, onChanged }) {
   const list = Array.isArray(pipelines.data) ? pipelines.data : [];
   const r = report.data;
   const stageGone = Object.entries(r?.orphaned_stage_settings || {});
+  // The stage entries the checked pipeline has no step for are shown as unused where they are edited.
+  useEffect(() => { onReport?.(r ? r.unused_stages || [] : []); }, [r, onReport]);
 
   const tidy = async () => {
     try {
@@ -48,6 +50,16 @@ export default function RecipeCheckPanel({ recipeId, onChanged }) {
           )}
           {stageGone.map(([stage, keys]) => <Box key={stage} sx={{ fontSize: 12 }}>The {stage} stage no longer accepts: {keys.join(', ')}.</Box>)}
           {r.invalid_settings && <Box sx={{ fontSize: 12 }}>{r.invalid_settings}</Box>}
+        </Alert>
+      )}
+      {r && (r.unused_stages?.length > 0 || r.uncovered_steps?.length > 0) && (
+        <Alert severity="info">
+          {r.unused_stages.length > 0 && <Box sx={{ fontSize: 12 }}>Settings kept but unused by this pipeline (it has no such step): {r.unused_stages.join(', ')}.</Box>}
+          {r.uncovered_steps.length > 0 && (
+            <Box sx={{ fontSize: 12 }}>
+              Steps this recipe holds no settings for, so they run on their own settings: {r.uncovered_steps.map((s) => s.name || s.node).join(', ')}.
+            </Box>
+          )}
         </Alert>
       )}
       {(r?.orphaned_settings.length > 0 || stageGone.length > 0) && (

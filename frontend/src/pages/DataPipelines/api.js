@@ -17,7 +17,7 @@ export const runPreview = (id, nodeId, sampleRows) =>
 /** Columns reaching a step, from the document as edited (saved or not). */
 export const listInputColumns = (document, nodeId) =>
   apiService.request('/data-pipelines/columns', { method: 'POST', data: { document, node_id: nodeId } });
-export const deleteDataPipeline = (id) => apiService.request(path(id), { method: 'DELETE' });
+export const deleteDataPipeline = (id, force = false) => apiService.request(path(id), { method: 'DELETE', params: force ? { force: true } : undefined });
 export const buildDataset = (id) => apiService.request(`${path(id)}/builds`, { method: 'POST' });
 
 /** URL of a preview's sample file (an image), for <img src>. */
