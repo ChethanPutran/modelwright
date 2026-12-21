@@ -52,9 +52,9 @@ def _messy(root: Path) -> Path:
     )
 
 
-def test_the_modality_is_registered_and_only_featurizable_until_a_trainer_exists() -> None:
+def test_image_text_is_featurizable_and_trainable_while_its_siblings_wait_for_a_trainer() -> None:
     modality = get_modality("image_text")
-    assert modality.available and not modality.trainable
+    assert modality.available and modality.trainable
     assert modality.featurize is not None and modality.load_dataset is None
 
 

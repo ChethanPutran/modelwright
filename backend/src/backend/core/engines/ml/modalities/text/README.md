@@ -28,7 +28,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Used by other packages (its public interface)
 
-`corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.PreprocessOptions`, `preprocess.preprocess`, `preprocess_spark.SparkOptions`, `preprocess_spark.preprocess_spark`, `preprocessing_config.ENGINES`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.objective_for`, `trainer.train_language_model`
+`corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.PreprocessOptions`, `preprocess.preprocess`, `preprocess_spark.SparkOptions`, `preprocess_spark.preprocess_spark`, `preprocessing_config.ENGINES`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
 
 ### Depends on
 
@@ -36,7 +36,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `engines.ml.inference`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `engines.ml.inference`, `engines.ml.modalities.image_text`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

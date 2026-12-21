@@ -47,5 +47,6 @@ None.
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/ml/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

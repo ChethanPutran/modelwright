@@ -492,6 +492,7 @@ def _training() -> dict[str, Any]:
 
     lm = {"model_type": LM_FAMILIES}
     graph = {"model_type": [GRAPH_FAMILY]}
+    vlm = {"model_type": ["vlm"]}
     own_retention = {"checkpoint_retention": ["step"]}
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     return {
@@ -537,7 +538,7 @@ def _training() -> dict[str, Any]:
                     _opt(GRAPH_FAMILY, "Custom graph (Model Studio)"),
                     _opt("t5", "T5 / BART (encoder-decoder)", disabled=True),
                     _opt("vit", "Vision Transformer", disabled=True),
-                    _opt("vlm", "Vision-language model", disabled=True),
+                    _opt("vlm", "Vision-language model (LoRA fine-tune; image and caption data)"),
                 ],
             ),
             _field(
@@ -613,6 +614,21 @@ def _training() -> dict[str, Any]:
                 showWhen=lm,
                 placeholder="e.g., distilgpt2 (empty = from scratch with the pipeline tokenizer)",
             ),
+            _field(
+                "model_name",
+                "Pretrained vision-language model",
+                "text",
+                showWhen=vlm,
+                placeholder="e.g., HuggingFaceTB/SmolVLM-256M-Instruct, or a local folder",
+                helperText="Any image-text-to-text model with a processor; the vision encoder stays frozen",
+                columns="one",
+            ),
+            _field("vlm_prompt", "Prompt", "text", default=_default(C, "vlm_prompt"), showWhen=vlm, columns="one",
+                   helperText=C.model_fields["vlm_prompt"].description),
+            _field("lora_r", "LoRA rank", "number", min=1, max=256, default=_default(C, "lora_r"), showWhen=vlm,
+                   helperText=C.model_fields["lora_r"].description),
+            _field("train_projector", "Train the projector", "boolean", default=_default(C, "train_projector"),
+                   showWhen=vlm, helperText=C.model_fields["train_projector"].description),
             _field(
                 "dataset_path",
                 "Training Dataset",

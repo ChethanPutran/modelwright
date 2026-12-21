@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.common.job_models import TrainingJob
 from backend.core.engines.ml.modalities import get_modality
+from backend.core.engines.ml.modalities.image_text.trainer import VLMTrainingParams, train_vlm
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, objective_for, train_language_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
@@ -35,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 PLACEHOLDER_NAMES = {"", "default_model", "default", "none"}
 GRAPH_MODEL_TYPE = "graph"  # a Model Studio graph instead of a language model
+VLM_MODEL_TYPE = "vlm"  # a pretrained vision-language model, fine-tuned with LoRA on image-caption pairs (D24)
 
 
 def _extras(c: Any) -> OptimExtras:
@@ -87,6 +89,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             if not dataset:
                 raise ValueError("No training data: connect a preprocessing step or set dataset_path")
             check_task(c.modality, c.learning_task)
+            if c.modality == "image_text" or job.train_model_config.model_type == VLM_MODEL_TYPE:
+                return await self._train_vlm(job, dataset)
             if c.modality != "text" and job.train_model_config.model_type != GRAPH_MODEL_TYPE:
                 label = get_modality(c.modality).label
                 raise ValueError(f"{label} data trains through a custom graph: set the model family to Custom graph")
@@ -152,6 +156,60 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             logger.error("Training failed: %s", e)
             await self._mark_failed(job, str(e))
             raise
+
+    async def _train_vlm(self, job: TrainingJob, dataset: str) -> dict[str, Any]:
+        """Fine-tune a pretrained vision-language model on an image-text dataset (ml/modalities/image_text/trainer.py)."""
+        c = job.config
+        if c.modality != "image_text" or job.train_model_config.model_type != VLM_MODEL_TYPE:
+            raise ValueError("Vision-language models train on the Image and caption data type: set both the data type and "
+                             "the model family to the vision-language options")
+        if not c.learning_task:
+            c.learning_task = "image_captioning"
+        model_name = _model_name(job)
+        if not model_name:
+            raise ValueError("Set the pretrained vision-language model (a Hub id or a local folder)")
+        if _distribution(c).is_distributed:
+            raise ValueError("Distributed training is not available for vision-language models yet")
+        out_dir = (Path(c.output_model_path) if c.output_model_path
+                   else project_output_path(settings.MODEL_STORAGE_PATH, "training", job_project(job), str(job.job_id))).resolve()
+        c.output_model_path = str(out_dir)
+        policy = await _retention_policy(job)
+        series: list[dict[str, Any]] = job.metadata.setdefault(METRIC_SERIES_KEY, [])
+        params = VLMTrainingParams(
+            dataset_path=dataset, output_dir=str(out_dir), model_name=model_name, prompt=c.vlm_prompt,
+            learning_rate=c.learning_rate, num_epochs=c.num_epochs, max_steps=c.max_steps, batch_size=c.batch_size,
+            gradient_accumulation_steps=c.gradient_accumulation_steps, max_length=c.max_length,
+            weight_decay=c.weight_decay, warmup_ratio=c.warmup_ratio, scheduler=c.scheduler, grad_clip=c.grad_clip,
+            mixed_precision=c.mixed_precision, seed=c.seed, lora_r=c.lora_r, lora_alpha=c.lora_alpha,
+            lora_dropout=c.lora_dropout, train_projector=c.train_projector, validation_split=c.validation_split,
+            early_stopping_patience=c.early_stopping_patience, target_metric=c.target_metric, target_op=c.target_op,
+            target_value=c.target_value, checkpoint_steps=c.checkpoint_steps,
+            save_total_limit=None if policy.is_active else c.save_total_limit, keep_checkpoints=policy.is_active,
+            resume_from=c.resume_from or None, device="cpu" if c.device == "cpu" else "auto",
+        )
+        control = self._control_for(job)
+
+        def on_checkpoint() -> None:
+            if policy.is_active:
+                _prune(out_dir, series, policy, keep_newest=True)
+
+        result: dict[str, Any] = await self._run_with_progress(
+            job, lambda report: train_vlm(
+                params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control, checkpoint_saved=on_checkpoint)))
+        if policy.is_active and not result.get("stopped_early"):
+            await asyncio.to_thread(_prune, out_dir, series, policy, False)
+        await enforce_project_quota(str(job.metadata.get("project_id") or "default"))
+        m = result["metrics"]
+        result.update({"success": True, "dataset_path": dataset,
+                       "summary": f"vision-language model {model_name}, {result['parameters']['trainable']:,} of "
+                                  f"{result['parameters']['total']:,} params trained, train loss {m['train_loss']}"
+                                  + (f", validation perplexity {m['eval_perplexity']}" if "eval_perplexity" in m else "")
+                                  + _run_note(result)})
+        c.output_model_path = result["model_path"]
+        job.metrics = m
+        job.result = result
+        await self._mark_completed(job, result)
+        return result
 
     async def _train_program(self, job: TrainingJob, c: Any, package: dict[str, Any], dataset: str, out_dir: Path,
                              control: Any, library: list[Component]) -> dict[str, Any]:

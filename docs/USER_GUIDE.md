@@ -195,6 +195,16 @@ Open **Datasets**, pick a dataset and choose **Statistics**. What you see depend
 
 The profile reads at most the first 200,000 rows or 100,000 records and says so when it did.
 
+## Image-caption data and vision-language models
+
+Import an image dataset from the Hub with a caption column (**Data → Sources**, the import's `caption_column`; a licence that is not clearly open needs `accept_license`), or lay out a folder yourself: `images/` plus `manifest.jsonl` with one `{"image": "images/a.jpg", "caption": "..."}` per line. Video-and-caption (`videos/`), audio-and-transcript (`audio/`, field `transcript`) and image-and-boxes (`images/` plus `annotations.jsonl`) datasets use the same idea.
+
+1. Add a **Featurize** step, set *Data type* to **Image and caption**. It drops rows with a missing or unreadable image or an empty caption, shortens long captions, removes duplicates, scales large images down and assigns a validation split by image. The summary says how many rows were dropped and why.
+2. Add a **Training** step: *Data type* **Image and caption**, *Model family* **Vision-language model**, and a pretrained model (a Hub id such as `HuggingFaceTB/SmolVLM-256M-Instruct`, or a folder). The vision encoder stays frozen; LoRA adapters train the language side and, by default, the projector. The loss counts only the caption. Stop and resume work as for language models.
+3. Pick the GPUs with `CUDA_VISIBLE_DEVICES` when you start the backend or the worker. On the CPU a small model trains, slowly.
+
+Serving a captioning model and scoring captions come next (D24 phase 4).
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:
