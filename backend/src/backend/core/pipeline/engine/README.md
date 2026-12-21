@@ -143,6 +143,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
+- `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_input_wiring.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`
 - `backend/tests/pipeline_engine/test_job_cancel_routes.py`

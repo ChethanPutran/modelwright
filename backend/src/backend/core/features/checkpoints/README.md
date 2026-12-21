@@ -28,7 +28,7 @@ cycle.
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `enforce.enforce_project_quota`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.CheckpointStoreError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `promote.promoted_from`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.add_results`, `sweep.enforce_quota`, `sweep.project_used_bytes`, `sweep.sweep_runs`
+`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `apply.apply_retention_logged`, `enforce.enforce_project_quota`, `enforce.project_policy`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.CheckpointStoreError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `promote.promoted_from`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.add_results`, `sweep.enforce_quota`, `sweep.project_used_bytes`, `sweep.sweep_runs`
 
 ### Depends on
 
