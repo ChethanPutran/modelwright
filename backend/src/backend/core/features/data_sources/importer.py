@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets.store import DatasetStore, DatasetTooLargeError, safe_filename
-from backend.core.features.data_sources import hub, image_folder
+from backend.core.features.data_sources import connectors, hub, image_folder
 from backend.core.platform.job_progress import JobProgress
 
 logger = logging.getLogger(__name__)
@@ -111,4 +111,40 @@ async def import_dataset(
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     logger.info("Imported %s (%s) as dataset %s %s", ref, files[0].config, meta["id"], meta.get("version"))
+    return meta
+
+
+async def import_with_connector(
+    connector: connectors.DatasetConnector,
+    store: DatasetStore,
+    provider_id: str,
+    ref: str,
+    name: str,
+    project_id: str,
+    progress: JobProgress,
+) -> dict[str, Any]:
+    """Fetch a dataset of a Kaggle, OpenML or torchvision connector into staging and store it; returns the new
+    dataset's metadata. The size cap is checked as the connector reports bytes; a stopped job removes its staging."""
+    ref = connector.check_ref(ref)
+    staging = store.root / STAGING / progress.job_id
+    folder_name = safe_filename(Path(name).stem or name)
+
+    def check(done: int) -> None:
+        if done > store.max_bytes:
+            raise DatasetTooLargeError(f"{ref} is over the {store.max_bytes // 2**20} MB dataset limit")
+        progress.update(min(DOWNLOAD_SHARE, DOWNLOAD_SHARE * done / store.max_bytes), f"Fetched {done / 2**20:.0f} MB")
+
+    try:
+        progress.update(0.0, f"Fetching {ref} from {provider_id}")
+        extra = await asyncio.to_thread(connector.fetch, ref, staging / folder_name, staging / ".scratch", check)
+        progress.update(DOWNLOAD_SHARE + CONVERT_SHARE, "Storing the dataset")
+
+        def build(folder: Path) -> Path:
+            return Path(shutil.move(str(staging / folder_name), str(folder / folder_name)))
+
+        provenance = {"imported_from": {"provider": provider_id, "ref": ref, **extra}}
+        meta = await asyncio.to_thread(store.create, name, project_id, build, provenance)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    logger.info("Imported %s from %s as dataset %s %s", ref, provider_id, meta["id"], meta.get("version"))
     return meta

@@ -280,6 +280,8 @@ def _featurize() -> dict[str, Any]:
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
     video = {"modality": ["video"]}
+    clouds = {"modality": ["point_cloud"]}
+    shapes = {"modality": ["point_cloud", "graph"]}
     return {
         "id": "featurize",
         "name": "Featurize",
@@ -368,6 +370,14 @@ def _featurize() -> dict[str, Any]:
                 step=0.1,
                 default=_default(C, "clip_seconds"),
                 showWhen=audio,
+            ),
+            _field(
+                "n_points", "Points per cloud", "number", min=16, max=65536, default=_default(C, "n_points"),
+                showWhen=clouds, helperText=C.model_fields["n_points"].description,
+            ),
+            _field(
+                "radial_bins", "Histogram bins", "number", min=2, max=64, default=_default(C, "radial_bins"),
+                showWhen=shapes, helperText=C.model_fields["radial_bins"].description,
             ),
             _field(
                 "frames_per_clip",

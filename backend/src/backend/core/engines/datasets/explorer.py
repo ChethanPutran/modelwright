@@ -421,8 +421,8 @@ def _check(cid: str, title: str, method: str, count: int, noun: str, has_items: 
 
 
 def quality_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
-    """The checks that can be computed exactly for the dataset's kind; near-duplicates, label noise and leakage need
-    models and are not run (ISS-0095)."""
+    """The checks that can be computed exactly for the dataset's kind; label noise needs a model and is not run (ISS-0095);
+    train/test leakage of image folders with a split column is."""
     if meta.get("kind") == "image_folder":
         unlabelled = sum(1 for _, label in _images(meta) if label is None)
         return [
@@ -440,6 +440,7 @@ def quality_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
             _check(
                 "missing_labels", "Missing labels", "images outside a class folder", unlabelled, "unlabelled", False
             ),
+            *_split_leakage_checks(meta),
         ]
     records = _records(Path(meta["path"]))
     checks: list[dict[str, Any]] = []
@@ -452,6 +453,34 @@ def quality_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
             _check("empty_records", "Empty records", "blank record lines", empty, "empty records", False),
         ]
     return checks + _profile_checks(meta)
+
+
+def _split_leakage_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
+    """Train/test leakage of an image folder whose ``manifest.csv`` has a ``train`` and a ``test`` split: test images
+    with an identical or perceptually near twin (dHash, Hamming <= 4) in train, or a patient/subject on both sides.
+    Folders without that split column have nothing to compare."""
+    from backend.core.engines.ml.evaluation import diagnostics, leakage
+
+    root = Path(meta["path"])
+    rows = diagnostics.read_manifest(root)
+    train = [f for f, r in rows.items() if r.get("split") == "train"][: diagnostics.MAX_HASHED]
+    test = [f for f, r in rows.items() if r.get("split") == "test"]
+    if not train or not test:
+        return []
+    overlap = leakage.hash_overlap([leakage.dhash(root / f) for f in train], [leakage.dhash(root / f) for f in test])
+    group = leakage.group_column(sorted({c for r in rows.values() for c in r}))
+    shared = leakage.group_overlap([rows[f].get(group) for f in train], [rows[f].get(group) for f in test]) if group else []
+    count = len(overlap["exact"]) + len(overlap["near"]) + len(shared)
+    return [
+        _check(
+            "split_leakage",
+            "Train/test leakage",
+            f"test images with a twin in train (dHash, Hamming <= {leakage.HAMMING_MAX}) or a shared {group or 'group'}",
+            count,
+            "leaking test samples",
+            False,
+        )
+    ]
 
 
 def _profile_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:

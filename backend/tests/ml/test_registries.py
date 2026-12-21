@@ -87,3 +87,49 @@ def test_graph_backend_registers_from_model_studio_and_tasks_are_checked():
         check_task("text", "classification")
     with pytest.raises(UnknownEntryError):
         check_task("text", "nope")
+
+
+def test_graph_and_point_cloud_modalities_featurize_tiny_data(tmp_path):
+    import json
+
+    import numpy as np
+    import pandas as pd
+
+    from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
+    from backend.core.engines.ml.modalities.graph.modality import read_graph
+
+    graphs = tmp_path / "graphs"
+    for label, edges in (("ring", [[i, (i + 1) % 6] for i in range(6)]), ("star", [[0, i] for i in range(1, 6)])):
+        for n in range(2):
+            (graphs / label).mkdir(parents=True, exist_ok=True)
+            payload = {"edges": edges + ([[1, 1]] if n else []), "x": [[float(i), 1.0] for i in range(6)]}
+            (graphs / label / f"{n}.json").write_text(json.dumps(payload))
+    (tmp_path / "list.edges").write_text("# a path\n0 1\n1 2\n")
+    assert read_graph(tmp_path / "list.edges")[:2][0] == 3
+    assert read_graph(graphs / "ring" / "1.json")[0] == 6  # a self loop is dropped
+    graph = get_modality("graph").require("featurize")
+    cfg = FeaturizeConfig(modality="graph", radial_bins=4)
+    stats = graph(str(graphs), tmp_path / "g_out", cfg)
+    table = pd.read_csv(stats["output_path"])
+    assert len(table) == 4 and set(table["label"]) == {"ring", "star"} and "x_mean_1" in table
+    ring = table[table["label"] == "ring"].iloc[0]
+    assert ring["n_edges"] == 6 and ring["deg_max"] == 2 and ring["components"] == 1
+
+    rng = np.random.default_rng(0)
+    clouds = tmp_path / "clouds"
+    for label, scale in (("flat", (1.0, 1.0, 0.01)), ("tall", (0.1, 0.1, 1.0))):
+        (clouds / label).mkdir(parents=True)
+        for n in range(2):
+            np.save(clouds / label / f"{n}.npy", rng.normal(size=(200, 3)) * scale)
+    (clouds / "flat" / "t.xyz").write_text("x y z\n" + "\n".join(f"{a} {b} 0.0" for a, b in rng.normal(size=(30, 2))))
+    cloud = get_modality("point_cloud").require("featurize")
+    cfg = FeaturizeConfig(modality="point_cloud", n_points=64, seed=3)
+    first = cloud(str(clouds), tmp_path / "c_out", cfg)
+    again = cloud(str(clouds), tmp_path / "c_out2", cfg)
+    a, b = pd.read_csv(first["output_path"]), pd.read_csv(again["output_path"])
+    assert a.equals(b)  # the seed fixes the sampling
+    flat, tall = a[a["label"] == "flat"], a[a["label"] == "tall"]
+    assert flat["planarity"].mean() > tall["planarity"].mean() or flat["linearity"].mean() < tall["linearity"].mean()
+    assert np.load(tmp_path / "c_out" / "clouds" / "flat" / "0.npy").shape == (64, 3)
+    with pytest.raises(Exception, match="no point clouds"):
+        cloud(str(clouds / "flat"), tmp_path / "x", cfg)

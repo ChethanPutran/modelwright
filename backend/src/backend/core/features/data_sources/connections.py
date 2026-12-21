@@ -4,9 +4,14 @@
   (``S3_ENDPOINT_URL``, ``S3_REGION``). Credentials come from the connection's secret (value
   ``ACCESS_KEY_ID:SECRET_ACCESS_KEY``, read through the secret store so the read is logged; the secret must allow the
   ``data_collection`` stage), or from the artifact store's own keys when the connection names no secret.
+- **gcs**: the bucket is read (``gs://bucket/prefix``) with ``google-cloud-storage``; the secret holds a service
+  account's JSON key, or none to use the server's default credentials.
+- **azure**: the container is read (``az://container/prefix``) with ``azure-storage-blob``; the secret holds the
+  account's connection string.
 - **local**: the folder exists and can be read (and written, for read-write connections).
 
-Other providers are not built: their connections report an error saying so. Checks run in threads with short
+Both SDKs are imported only when a check runs without an injected client; a missing one is reported as the
+connection's error. Checks run in threads with short
 timeouts, so a dead endpoint costs seconds, not minutes.
 """
 
@@ -35,6 +40,20 @@ def s3_location(uri: str) -> tuple[str, str]:
     bucket, _, prefix = uri[len("s3://") :].partition("/")
     if not bucket:
         raise ValueError("The S3 URI names no bucket")
+    return bucket, prefix
+
+
+def location(provider_id: str, uri: str) -> tuple[str, str]:
+    """``(bucket or container, prefix)`` of an S3, GCS or Azure URI; ValueError when it does not fit the provider."""
+    if provider_id == "s3":
+        return s3_location(uri)
+    schemes = {"gcs": ("gs://",), "azure": ("az://", "azure://")}[provider_id]
+    scheme = next((x for x in schemes if uri.startswith(x)), None)
+    if scheme is None:
+        raise ValueError(f"A {provider_id.upper()} connection's URI starts with {schemes[0]}")
+    bucket, _, prefix = uri[len(scheme) :].partition("/")
+    if not bucket:
+        raise ValueError(f"The {provider_id.upper()} URI names no bucket or container")
     return bucket, prefix
 
 
@@ -79,6 +98,55 @@ def check_s3(row: StorageConnectionRow, credentials: str | None, client: Any = N
     return "connected", None, ACCESS_NOTES.get(row.access)
 
 
+def check_gcs(row: StorageConnectionRow, credentials: str | None, client: Any = None) -> Check:
+    """Status of a GCS connection; ``client`` replaces the ``google.cloud.storage.Client`` (tests)."""
+    try:
+        bucket, prefix = location("gcs", row.uri)
+        if client is None:
+            import json
+
+            from google.cloud import storage
+
+            client = (
+                storage.Client.from_service_account_info(json.loads(credentials)) if credentials else storage.Client()
+            )
+        client.get_bucket(bucket)
+        if prefix:
+            next(iter(client.list_blobs(bucket, prefix=prefix, max_results=1)), None)
+    except ValueError as exc:  # a bad URI, or a secret that is not JSON
+        return "error", str(exc), None
+    except ImportError:
+        return "error", "The google-cloud-storage package is not installed on the server", None
+    except Exception as exc:  # noqa: BLE001  # the SDK's errors are many; the check must report, not raise
+        logger.warning("GCS check of %s failed: %s", row.uri, type(exc).__name__)
+        return "error", f"GCS refused the check ({type(exc).__name__})", None
+    return "connected", None, ACCESS_NOTES.get(row.access)
+
+
+def check_azure(row: StorageConnectionRow, credentials: str | None, client: Any = None) -> Check:
+    """Status of an Azure Blob connection; ``client`` replaces the ``BlobServiceClient`` (tests)."""
+    try:
+        container, prefix = location("azure", row.uri)
+        if client is None:
+            if not credentials:
+                return "error", "An Azure connection needs a secret holding the account's connection string", None
+            from azure.storage.blob import BlobServiceClient
+
+            client = BlobServiceClient.from_connection_string(credentials, connection_timeout=CONNECT_TIMEOUT_S)
+        folder = client.get_container_client(container)
+        folder.get_container_properties()
+        if prefix:
+            next(iter(folder.list_blobs(name_starts_with=prefix)), None)
+    except ValueError as exc:
+        return "error", str(exc), None
+    except ImportError:
+        return "error", "The azure-storage-blob package is not installed on the server", None
+    except Exception as exc:  # noqa: BLE001  # the SDK's errors are many; the check must report, not raise
+        logger.warning("Azure check of %s failed: %s", row.uri, type(exc).__name__)
+        return "error", f"Azure refused the check ({type(exc).__name__})", None
+    return "connected", None, ACCESS_NOTES.get(row.access)
+
+
 def check_local(row: StorageConnectionRow) -> Check:
     folder = Path(row.uri).expanduser()
     if not folder.is_dir():
@@ -94,6 +162,10 @@ def check(row: StorageConnectionRow, credentials: str | None) -> Check:
     """The live status of one connection (blocking: call in a thread)."""
     if row.provider_id == "s3":
         return check_s3(row, credentials)
+    if row.provider_id == "gcs":
+        return check_gcs(row, credentials)
+    if row.provider_id == "azure":
+        return check_azure(row, credentials)
     if row.provider_id == "local":
         return check_local(row)
     return "error", f"{row.provider_id} connections are not supported yet", None
