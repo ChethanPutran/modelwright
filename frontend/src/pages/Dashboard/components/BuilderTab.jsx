@@ -303,9 +303,17 @@ export const BuilderTab = ({
   const effectiveSelected = nodes.some((n) => n.id === selectedId) ? selectedId : runningId !== dismissedRunId ? runningId : null;
   const selected = nodes.find((n) => n.id === effectiveSelected) || null;
   const nameOf = (id) => nodes.find((n) => n.id === id)?.name || id;
+  // What feeds the selected step: each arrow into it (an edge of a saved pipeline names no field: the backend fills the
+  // step's input from the step before it), then any input typed in as a path or id.
+  const literalInputs = (selectedDef) => (!selected || !selectedDef ? [] : [...(selectedDef.fields || []), ...(selectedDef.advancedFields || [])]
+    .filter((f) => f.type === 'artifact' && selected.settings?.[f.key] && !String(selected.settings[f.key]).startsWith('@stage:'))
+    .map((f) => ({ input: f.label || f.key, literal: String(selected.settings[f.key]) })));
   const wired = selected
-    ? edges.filter((e) => e.target === selected.id && (e.input || e.inputs?.length))
-      .map((e) => ({ input: e.input || e.inputs.join(', '), fromId: e.source, fromName: nameOf(e.source) }))
+    ? [
+      ...edges.filter((e) => e.target === selected.id)
+        .map((e) => ({ input: e.input || e.inputs?.join(', ') || 'Output of the step before', fromId: e.source, fromName: nameOf(e.source) })),
+      ...literalInputs(defOf(selected.type)),
+    ]
     : [];
 
   /* ---------------- Run state for the toolbar and dock ---------------- */
