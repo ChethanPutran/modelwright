@@ -303,6 +303,10 @@ Principle: **the control plane only reads manifests (JSON)**. Shape rules and sc
   servers join a separate `models` network (`DEPLOY_NETWORK`) shared only with the runner, which health-checks them
   there by container name; their ports are published on 127.0.0.1 (ISS-0049). An earlier version used the host network
   and the docker0 address, which host firewalls such as ufw blocked. Without the setting the API uses Docker directly (development).
+  Stacks that share one Docker daemon (prod and dev on a server) set different `DEPLOY_STACK` names: model containers,
+  images and rollout networks carry it as the `llm-platform.stack` label, and the deployer lists, restarts, upgrades and
+  removes only containers with its own value. Containers without the label (made before the setting) belong to the stack
+  that leaves it empty (ISS-0488).
 
 **Straightforward** individually; **Substantial engineering** as a pipeline.
 

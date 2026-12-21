@@ -42,7 +42,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Settings read
 
-`DEPLOY_NETWORK`, `S3_ACCESS_KEY_ID`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_SECRET_ACCESS_KEY`
+`DEPLOY_NETWORK`, `DEPLOY_STACK`, `S3_ACCESS_KEY_ID`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_SECRET_ACCESS_KEY`
 
 ### Tests
 
@@ -51,6 +51,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/federated/test_federated.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`

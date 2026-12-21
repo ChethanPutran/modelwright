@@ -38,12 +38,13 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Settings read
 
-`DEPLOY_NETWORK`
+`DEPLOY_NETWORK`, `DEPLOY_STACK`
 
 ### Tests
 
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
+- `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/monitoring/test_monitoring_units.py`

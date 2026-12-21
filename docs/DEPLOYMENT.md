@@ -16,6 +16,13 @@ The model server image is the same everywhere: `GET /health`, `GET /info`, `POST
 `POST /generate` or `POST /fill-mask` (language models). The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
+## Two stacks on one Docker host
+
+When prod and dev (or any two stacks) share a Docker daemon, give them different `DEPLOY_STACK` values in their `.env`
+(and different `DEPLOY_NETWORK` names and host ports). Each deployer then lists, restarts, upgrades and removes only the
+model containers labelled with its own stack name. Model containers made before the setting have no stack label: they
+stay with the stack that leaves `DEPLOY_STACK` empty, so set the name on the other stack (ISS-0488).
+
 ## Seeding a deployment on the Compose stack
 
 `docker compose exec backend python -m backend.seed --deploy` trains the demo model on the workers, builds the model

@@ -27,6 +27,8 @@ from backend.core.engines.ml.serving.deploy import (
     _published_port,
     build_image,
     network_name,
+    stack_containers,
+    stack_labels,
     wait_healthy,
 )
 
@@ -48,8 +50,8 @@ def _ensure_network(client: Any, deployment_id: str) -> str:
     try:
         network = client.networks.get(name)
     except docker.errors.NotFound:
-        network = client.networks.create(name, driver="bridge", labels={LABEL: deployment_id})
-    for container in client.containers.list(filters={"label": f"{LABEL}={deployment_id}"}):
+        network = client.networks.create(name, driver="bridge", labels={LABEL: deployment_id, **stack_labels()})
+    for container in stack_containers(client, deployment_id, all=False):
         if container.labels.get(ROLE_LABEL) == CANDIDATE_ROLE:
             continue
         joined = (container.attrs.get("NetworkSettings") or {}).get("Networks") or {}
@@ -101,7 +103,7 @@ def start_candidate(
         name=name,
         network=network,
         ports={f"{CONTAINER_PORT}/tcp": (bind_address, port)},
-        labels={LABEL: deployment_id, ROLE_LABEL: CANDIDATE_ROLE, VERSION_LABEL: str(version)},
+        labels={LABEL: deployment_id, ROLE_LABEL: CANDIDATE_ROLE, VERSION_LABEL: str(version), **stack_labels()},
         mem_limit=memory_limit,
         nano_cpus=int(cpus * 1e9),
         environment={"NUM_THREADS": str(max(1, int(cpus))), **({"API_KEY": api_key} if api_key else {})},
@@ -125,7 +127,7 @@ def stop_candidate(deployment_id: str, version: int | None = None) -> dict[str, 
 
     client = _client()
     removed = []
-    for container in client.containers.list(all=True, filters={"label": f"{LABEL}={deployment_id}"}):
+    for container in stack_containers(client, deployment_id):
         labels = container.labels
         if labels.get(ROLE_LABEL) != CANDIDATE_ROLE:
             continue
