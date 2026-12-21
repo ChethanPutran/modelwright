@@ -31,3 +31,22 @@ test('an uploaded dataset is found by the path in the data input', async () => {
   assert.equal(uploadedDatasetOf(datasets, { dataset_path: '/elsewhere' }), null);
   assert.equal(uploadedDatasetOf(datasets, {}), null);
 });
+
+test('a step fed by an arrow gets its data source through the wiring, across steps that pass data on', async () => {
+  const { dataSourceOf } = await import('../src/utils/dataInput.js');
+  const chain = [
+    { id: 'dp-1', type: 'data_pipeline', config: { pipeline_id: 'dpl_1' } },
+    { id: 'pre-1', type: 'preprocessing', config: {} },
+    { id: 'feat-1', type: 'featurize', config: {} },
+    { id: 'col-1', type: 'data_collection', config: {} },
+  ];
+  const arrows = { 'feat-1': 'pre-1', 'pre-1': 'dp-1', 'feat-2': 'col-1' };
+  const sourceOf = (id) => arrows[id] || null;
+
+  assert.deepEqual(dataSourceOf(chain, {}, { sourceOf, stepId: 'feat-1' }), { pipelineId: 'dpl_1' });
+  assert.deepEqual(dataSourceOf(chain, { dataset_path: '/var/data/x.csv' }, { sourceOf, stepId: 'feat-1' }), { path: '/var/data/x.csv' });
+  assert.equal(dataSourceOf(chain, {}, { sourceOf, stepId: 'feat-2' }), null);
+  assert.equal(dataSourceOf(chain, {}, { stepId: 'feat-1' }), null);
+  const fromUpload = [{ id: 'pre-2', type: 'preprocessing', config: { dataset_path: '/var/data/up.csv' } }];
+  assert.deepEqual(dataSourceOf(fromUpload, { dataset_path: '@stage:pre-2:clean_data' }), { path: '/var/data/up.csv' });
+});

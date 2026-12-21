@@ -19,9 +19,12 @@ from backend.api.routes import model_studio as studio_routes
 from backend.api.routes import pipeline as pipeline_routes
 from backend.api.routes import projects as project_routes
 from backend.api.routes import workspace as workspace_routes
+from backend.controllers import recipe_controller
 from backend.controllers.dataset_controller import DatasetController
+from backend.controllers.recipe_controller import RecipeController
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.store import ModelGraphStore
+from backend.core.features.training.recipes import RecipeStore
 from backend.core.features.workspace import store as workspace_store
 from backend.core.pipeline.engine.metric_series import headline_metric
 from backend.core.pipeline.engine.run_store import RunStore
@@ -122,6 +125,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(studio_routes._controller, "store", ModelGraphStore(tmp_path / "graphs"))
     monkeypatch.setattr(dataset_routes, "_controller", DatasetController(DatasetStore(tmp_path / "uploads", 2**20)))
     monkeypatch.setattr(controller_deps, "get_orchestrator", lambda: ORCHESTRATOR)
+    monkeypatch.setattr(recipe_controller, "_controller", RecipeController(RecipeStore(tmp_path / "recipes")))
     store = RunStore(settings.RUN_STORE_URL)
     asyncio.run(store.start())
     ORCHESTRATOR.run_store = store
@@ -188,6 +192,20 @@ def test_saved_pipeline_round_trip_with_revisions_and_conflicts(client: TestClie
     assert client.delete(path).status_code == 204
     assert client.get(path).status_code == 404
     assert client.delete(path).status_code == 404
+
+
+def test_saving_moves_a_training_steps_hyperparameters_into_a_recipe(client: TestClient) -> None:
+    nodes = [DOCUMENT["nodes"][0], {**DOCUMENT["nodes"][1], "settings": {"num_epochs": 7}}]
+    document = {**DOCUMENT, "nodes": nodes}
+    saved = client.post("/api/v1/pipelines/definitions", json={"name": "retina", "document": document}).json()
+    train = saved["document"]["nodes"][1]["settings"]
+    assert "num_epochs" not in train and train["recipe_revision"] == "latest"
+    recipe = recipe_controller.get_recipe_controller().store.get(train["recipe"], "default")
+    assert recipe["name"] == "retina · Train" and recipe["settings"] == {"num_epochs": 7}
+    path = f"/api/v1/pipelines/definitions/{saved['id']}"
+    again = client.put(path, json={"name": "retina", "document": saved["document"], "base_revision": 1}).json()
+    assert again["document"]["nodes"][1]["settings"] == train  # nothing left to move: no second recipe
+    assert len(recipe_controller.get_recipe_controller().store.list("default")) == 1
 
 
 def test_the_pipeline_page_lists_revisions_and_its_nodes(client: TestClient) -> None:

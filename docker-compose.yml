@@ -75,6 +75,7 @@ services:
       DEPLOY_RUNNER_URL: http://deploy-runner:8100
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       ARTIFACT_STORE: s3
+      PLUGINS_ALLOW_DIRECTORY: ${PLUGINS_ALLOW_DIRECTORY:-false}  # folder plugins under var/plugins run in this process
       S3_ENDPOINT_URL: http://object-store:8333
       S3_BUCKET: ${S3_BUCKET:-modelwright}  # stacks from before the rename keep theirs with S3_BUCKET=llm-platform
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (see the top of this file)}
@@ -124,6 +125,7 @@ services:
       DEPLOY_RUNNER_URL: http://deploy-runner:8100
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       ARTIFACT_STORE: s3
+      PLUGINS_ALLOW_DIRECTORY: ${PLUGINS_ALLOW_DIRECTORY:-false}  # folder plugins under var/plugins run in this process
       S3_ENDPOINT_URL: http://object-store:8333
       S3_BUCKET: ${S3_BUCKET:-modelwright}  # stacks from before the rename keep theirs with S3_BUCKET=llm-platform
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (see the top of this file)}

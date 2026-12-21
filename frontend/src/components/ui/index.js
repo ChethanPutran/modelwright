@@ -69,3 +69,4 @@ export { default as useConfirm } from './useConfirm';
 export { default as FormDialog } from './FormDialog';
 export { default as Can } from './Can';
 export { default as ActionButton } from './ActionButton';
+export { default as CanvasZoomControls, ZOOM_DURATION_MS } from './CanvasZoomControls';

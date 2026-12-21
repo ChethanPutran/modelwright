@@ -1,6 +1,7 @@
 // The pipeline inspector (Workspace design): the selected step's name and run status, its settings as a compact
-// label / control grid (the stage catalog's `inspector` form, else its main fields), the inputs wired into it, what
-// it produces, and what the scheduler reserved for it. `children` replace the body (the add-stage form).
+// label / control grid (the stage catalog's `inspector` form, else its main fields; a Training step only its
+// stepFields, as its hyperparameters are the recipe's), the inputs wired into it, what it produces, and what the
+// scheduler reserved for it. `children` replace the body (the add-stage form).
 import { useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { SegmentedControl } from '../../../../components/ui';
@@ -24,9 +25,20 @@ const CARD_SX = { display: 'flex', justifyContent: 'space-between', p: '6px 8px'
 
 // A select whose choices come from the API (the catalog's `optionsUrl`, which the stage definitions turn into
 // `fetch_endpoint`) is loaded here; one with fixed `options` needs no request.
-function Control({ field, value, onChange, id, locked }) {
+function Control({ field, value, onChange, id, locked, columns = [] }) {
   const dynamic = !field.options?.length && typeof field.fetch_endpoint === 'function';
   const loaded = useApiData(() => (dynamic ? field.fetch_endpoint() : null), dynamic ? `inspector-options|${field.key}` : null);
+  // A column setting (target, time) chooses from the columns of the data the step reads, once they are known.
+  if (field.columns && columns.length) {
+    const names = columns.map((c) => c.name);
+    return (
+      <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}>
+        <option value="">{field.placeholder || 'Choose…'}</option>
+        {value && !names.includes(value) && <option value={value}>{`${value} (not in the data)`}</option>}
+        {columns.map((c) => <option key={c.name} value={c.name}>{c.type ? `${c.name} · ${c.type}` : c.name}</option>)}
+      </Box>
+    );
+  }
   if ((field.type === 'select' || field.type === 'multiselect') && field.as !== 'input') {
     const options = dynamic ? (Array.isArray(loaded.data) ? loaded.data : []) : field.options || [];
     return (
@@ -60,12 +72,43 @@ function Toggle({ field, value, onChange, id, locked }) {
   );
 }
 
-function WiredInputs({ wired, onSelect }) {
+// What can feed an input instead of the arrow: `choices` ([{ value, label, group }]) from inputChoices. The empty value
+// leaves it to the arrow into the step.
+function InputPicker({ w, choices, onChange }) {
+  const groups = [...new Set(choices.map((c) => c.group))];
+  const arrowLabel = w.fromId && !w.explicit ? `From the arrow: ${w.fromName}` : w.status === 'missing' ? 'Choose…' : 'From the arrow';
+  const value = w.value || '';
+  return (
+    <Box component="select" aria-label={w.input} value={value} onChange={(e) => onChange(e.target.value)}
+      sx={{ ...CONTROL_SX, maxWidth: 170, color: w.status === 'missing' && !value ? 'error.main' : 'text.primary' }}>
+      <option value="">{arrowLabel}</option>
+      {value && !choices.some((c) => c.value === value) && <option value={value}>{w.literal || value}</option>}
+      {groups.map((g) => (
+        <optgroup key={g} label={g}>
+          {choices.filter((c) => c.group === g).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </optgroup>
+      ))}
+    </Box>
+  );
+}
+
+function WiredInputs({ wired, onSelect, inputChoices, onInputChange }) {
   if (!wired.length) return null;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <Box component="span" sx={fieldLabelSx}>Inputs</Box>
-      {wired.map((w) => (
+      {wired.map((w) => (w.field && inputChoices && onInputChange ? (
+        <Box key={w.field} sx={{ ...CARD_SX, alignItems: 'center', gap: '6px' }}>
+          <span>{w.input}</span>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
+            <InputPicker w={w} choices={inputChoices(w.field)} onChange={(v) => onInputChange(w.field, v)} />
+            {w.fromId && (
+              <ButtonBase disableRipple aria-label={`Open ${w.fromName}`} title={`Open ${w.fromName}`} onClick={() => onSelect(w.fromId)}
+                sx={{ color: 'info.main', fontSize: 12, fontFamily: 'inherit', lineHeight: 'normal' }}>›</ButtonBase>
+            )}
+          </Box>
+        </Box>
+      ) : (
         <Box key={`${w.input}-${w.fromId || w.literal || w.status}`} sx={CARD_SX}>
           <span>{w.input}</span>
           {w.fromId && (
@@ -82,12 +125,14 @@ function WiredInputs({ wired, onSelect }) {
           )}
           {!w.fromId && !w.literal && w.status === 'optional' && <Box component="span" sx={{ color: 'text.secondary' }}>not used</Box>}
         </Box>
-      ))}
+      )))}
     </Box>
   );
 }
 
-export default function StageInspector({ node, def, wired = [], resources, onSelect, onChange, actions, children }) {
+export default function StageInspector({
+  node, def, wired = [], resources, onSelect, onChange, actions, children, inputChoices = null, inputColumns = [],
+}) {
   const [section, setSection] = useState('settings');
   const { title, values, controls, toggles } = inspectorFields(def, node?.settings);
   const status = inspectorStatus(node?.run);
@@ -120,14 +165,14 @@ export default function StageInspector({ node, def, wired = [], resources, onSel
           <SegmentedControl variant="plain" fill ariaLabel="Inspector section" value={section} options={SECTIONS} onChange={setSection} />
           {section === 'settings' && (
             <>
-              <WiredInputs wired={wired} onSelect={onSelect} />
+              <WiredInputs wired={wired} onSelect={onSelect} inputChoices={inputChoices} onInputChange={(key, v) => set(key)(v)} />
               {controls.length > 0 && (
                 <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 10px', alignItems: 'center' }}>
                   <Box component="span" sx={{ ...fieldLabelSx, gridColumn: '1 / -1' }}>{title}</Box>
                   {controls.map((f) => (
                     <Box key={f.key} sx={{ display: 'contents' }}>
                       <label htmlFor={`insp-${f.key}`}>{f.label}</label>
-                      <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />
+                      <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} columns={inputColumns} />
                     </Box>
                   ))}
                 </Box>
@@ -135,6 +180,11 @@ export default function StageInspector({ node, def, wired = [], resources, onSel
               {toggles.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {toggles.map((f) => <Toggle key={f.key} id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />)}
+                </Box>
+              )}
+              {def?.stepFields && !recipeId && (
+                <Box sx={{ color: 'text.secondary' }}>
+                  The hyperparameters come from the recipe the step names; with none, the defaults are used.
                 </Box>
               )}
               {recipe.data && [...controls, ...toggles].some((f) => owned.has(f.key)) && (
@@ -146,7 +196,7 @@ export default function StageInspector({ node, def, wired = [], resources, onSel
             </>
           )}
           {section === 'inputs' && (wired.length
-            ? <WiredInputs wired={wired} onSelect={onSelect} />
+            ? <WiredInputs wired={wired} onSelect={onSelect} inputChoices={inputChoices} onInputChange={(key, v) => set(key)(v)} />
             : <Box component="span" sx={{ color: 'text.secondary' }}>Nothing is wired into this step.</Box>)}
           {section === 'outputs' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

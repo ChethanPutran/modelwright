@@ -14,8 +14,38 @@ test('nodes without a position are placed by level; saved positions are kept', (
 
 test('edges run across a row, down a column, or down then across', () => {
   assert.deepEqual(m.edgeSides({ x: 16, y: 40 }, { x: 186, y: 40 }), { from: 'right', to: 'left' });
-  assert.deepEqual(m.edgeSides({ x: 186, y: 40 }, { x: 186, y: 190 }), { from: 'bottom', to: 'top' });
-  assert.deepEqual(m.edgeSides({ x: 186, y: 190 }, { x: 356, y: 340 }), { from: 'bottom', to: 'left' });
+  assert.deepEqual(m.edgeSides({ x: 186, y: 40 }, { x: 186, y: 190 }), { from: 'right', to: 'left' });
+  assert.deepEqual(m.edgeSides({ x: 186, y: 190 }, { x: 356, y: 340 }), { from: 'right', to: 'left' });
+});
+
+// Every line starts at the source's output dot (right edge, 33 px down) and ends at the target's input dot (left edge).
+const ends = (d) => {
+  const points = d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number));
+  return { first: points[0], last: points[points.length - 1], points };
+};
+
+test('lines run from the output dot to the input dot, whatever the layout', () => {
+  const layouts = [
+    [{ x: 16, y: 40 }, { x: 186, y: 40 }], // same row, forward
+    [{ x: 16, y: 40 }, { x: 170, y: 40 }], // same row, cards close together
+    [{ x: 16, y: 40 }, { x: 170, y: 120 }], // close together, next row
+    [{ x: 16, y: 40 }, { x: 186, y: 190 }], // next row, forward
+    [{ x: 186, y: 40 }, { x: 186, y: 190 }], // straight below
+    [{ x: 356, y: 40 }, { x: 16, y: 40 }], // same row, backwards
+    [{ x: 356, y: 190 }, { x: 16, y: 40 }], // up and backwards
+  ];
+  for (const [a, b] of layouts) {
+    for (const path of [m.edgePath(a, b), m.impliedPath(a, b)]) {
+      const { first, last, points } = ends(path);
+      assert.deepEqual(first, [a.x + m.NODE_W, a.y + 33], path);
+      assert.deepEqual(last, [b.x, b.y + 33], path);
+      for (let i = 1; i < points.length; i += 1) {  // only right angles
+        assert.ok(points[i][0] === points[i - 1][0] || points[i][1] === points[i - 1][1], path);
+      }
+      assert.ok(points[1][0] > first[0], `leaves the dot to the right: ${path}`);
+      assert.ok(points[points.length - 2][0] < last[0] || points.length === 2, `enters the dot from the left: ${path}`);
+    }
+  }
 });
 
 test('status texts follow the design', () => {
@@ -55,4 +85,19 @@ test('a builder pipeline is saved as a document with placed nodes and its input 
     ['prep', { a: 1 }, { x: 16, y: 40 }],
     ['train', {}, { x: 186, y: 40 }],
   ]);
+});
+
+test('a Training step shows its data, model and recipe, not the recipe\'s hyperparameters', async () => {
+  const { stepOnly } = await import('../src/utils/stageConfig.js');
+  const def = {
+    id: 'training',
+    stepFields: ['model_name', 'dataset_path', 'recipe'],
+    fields: [{ key: 'model_name' }, { key: 'dataset_path', type: 'artifact' }, { key: 'recipe' }],
+    advancedFields: [{ key: 'num_epochs' }, { key: 'learning_rate' }],
+  };
+  const shown = m.inspectorFields(def, {});
+  assert.deepEqual(shown.controls.map((f) => f.key), ['model_name', 'recipe']);
+  assert.deepEqual(stepOnly(def).advancedFields, []);
+  const other = { id: 'evaluation', fields: [{ key: 'a' }], advancedFields: [{ key: 'b' }] };
+  assert.equal(stepOnly(other), other);
 });

@@ -7,25 +7,38 @@ const parseArtifact = (value) => {
   const m = typeof value === 'string' ? /^@stage:([^:]+):(.+)$/.exec(value) : null;
   return m ? { stageId: m[1], outputName: m[2] } : null;
 };
-const DATA_INPUT_KEYS = ['dataset_path', 'dataset', 'input_path'];
+export const DATA_INPUT_KEYS = ['dataset_path', 'dataset', 'input_path'];
 // Steps that read a dataset and write one with the same columns.
 const PASS_THROUGH = new Set(['featurize', 'preprocessing', 'data_processing']);
 
-/** The `pipeline_id` of the Data pipeline step the data of `config` comes from, or null. `stages` is the builder's
- * pipeline (each `{ id, type, config }`). */
-export function dataPipelineIdOf(stages, config) {
+/** Where the data of `config` comes from: `{ pipelineId }` (a Data pipeline step), `{ path }` (a dataset path typed in
+ * or chosen), or null when that is not known before a run (web collection, a missing step, a loop). `stages` is the
+ * builder's pipeline (each `{ id, type, config }`). A step whose data input is empty reads what the arrow into it
+ * brings: `sourceOf(stepId)` names that step (the backend's wiring), starting from `stepId` for `config` itself. */
+export function dataSourceOf(stages, config, { sourceOf = null, stepId = null } = {}) {
   const seen = new Set();
   let current = config;
+  let currentId = stepId;
   for (;;) {
-    const key = DATA_INPUT_KEYS.find((k) => parseArtifact(current?.[k]));
-    const ref = key ? parseArtifact(current[key]) : null;
-    const upstream = ref && stages.find((s) => s.id === ref.stageId);
+    const key = DATA_INPUT_KEYS.find((k) => current?.[k]);
+    const value = key ? current[key] : null;
+    const ref = parseArtifact(value);
+    if (value && !ref) return { path: String(value) };
+    const upstreamId = ref ? ref.stageId : sourceOf && currentId ? sourceOf(currentId) : null;
+    const upstream = upstreamId && stages.find((s) => s.id === upstreamId);
     if (!upstream || seen.has(upstream.id)) return null;
-    if (upstream.type === 'data_pipeline') return upstream.config?.pipeline_id || null;
+    if (upstream.type === 'data_pipeline') return upstream.config?.pipeline_id ? { pipelineId: upstream.config.pipeline_id } : null;
     if (!PASS_THROUGH.has(upstream.type)) return null;
     seen.add(upstream.id);
     current = upstream.config;
+    currentId = upstream.id;
   }
+}
+
+/** The `pipeline_id` of the Data pipeline step the data of `config` comes from, or null (references only). */
+export function dataPipelineIdOf(stages, config) {
+  const key = DATA_INPUT_KEYS.find((k) => parseArtifact(config?.[k]));
+  return key ? dataSourceOf(stages, { [key]: config[key] })?.pipelineId || null : null;
 }
 
 const FIELD_OF_DATA = DATA_INPUT_KEYS;

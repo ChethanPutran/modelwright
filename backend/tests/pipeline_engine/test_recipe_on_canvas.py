@@ -188,3 +188,55 @@ def test_a_trial_of_a_saved_pipeline_pins_the_recipe_and_leaves_other_steps_alon
     assert by_id["t"]["config"] == {"recipe": "rc1", "recipe_revision": "2", "recipe_overrides": {"learning_rate": 0.1}}
     assert by_id["p"]["config"] == {"x": 1}
     assert out["origin"] == {"pipeline_id": "pl1", "pipeline_revision": 3}
+
+
+def test_a_training_step_shows_its_data_model_and_recipe_and_not_hyperparameters() -> None:
+    from backend.core.features.training import step_recipe
+    from backend.core.pipeline.engine.stage_catalog import stage_catalog
+
+    training = next(s for s in stage_catalog() if s["id"] == "training")
+    keys = step_recipe.step_keys()
+    assert {"dataset_path", "model_name", "model_graph", "recipe", "recipe_revision", "run_if"} <= keys
+    assert not keys & {"num_epochs", "learning_rate", "batch_size", "optimizer"}
+    assert "inspector" not in training  # the inspector shows the step's own fields
+    assert [s["id"] for s in stage_catalog() if s.get("stepFields")] == ["training"]
+
+
+def test_hyperparameters_on_an_old_training_step_move_into_a_new_recipe(recipes: RecipeController) -> None:
+    from backend.core.features.training import step_recipe
+
+    def create(name: str, settings: dict[str, Any]) -> dict[str, Any]:
+        return recipes.store.create(name, settings, {}, PROJECT)
+
+    named = _make(recipes)
+    document = {
+        "nodes": [
+            {"id": "prep", "type": "preprocessing", "settings": {"lowercase": True}},
+            {"id": "train", "type": "training", "name": "Train",
+             "settings": {"model_name": "gpt2", "num_epochs": 7, "learning_rate": 0.01, "run_if": "", "batch_size": None}},
+            {"id": "named", "type": "training", "settings": {"recipe": named["id"], "num_epochs": 4}},
+            {"id": "bare", "type": "training", "settings": {"model_name": "gpt2"}},
+        ],
+        "edges": [],
+    }
+    moved, created = step_recipe.move_to_recipes(document, "lm", create)
+    assert len(created) == 1
+    nodes = {n["id"]: n for n in moved["nodes"]}
+    assert nodes["train"]["settings"] == {"model_name": "gpt2", "run_if": "", "recipe": created[0], "recipe_revision": "latest"}
+    recipe = recipes.store.get(created[0], PROJECT)
+    assert recipe["name"] == "lm · Train" and recipe["settings"] == {"num_epochs": 7, "learning_rate": 0.01}
+    # a step that names a recipe, one with nothing to move and other stages are left as they were
+    assert nodes["named"] == document["nodes"][2] and nodes["bare"] == document["nodes"][3]
+    assert nodes["prep"] == document["nodes"][0]
+    # saving again moves nothing: the step holds no hyperparameters any more
+    assert step_recipe.move_to_recipes(moved, "lm", create) == (moved, [])
+
+
+def test_values_a_recipe_refuses_stay_on_the_step(recipes: RecipeController) -> None:
+    from backend.core.features.training import step_recipe
+
+    document = {"nodes": [{"id": "t", "type": "training", "settings": {"num_epochs": -3}}], "edges": []}
+    moved, created = step_recipe.move_to_recipes(
+        document, "lm", lambda n, s: recipes.store.create(n, s, {}, PROJECT)
+    )
+    assert (moved, created) == (document, [])

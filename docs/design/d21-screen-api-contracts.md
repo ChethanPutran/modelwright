@@ -316,7 +316,7 @@ Pipeline canvas: saved pipeline with stage palette, node statuses of the latest 
 
 | Endpoint | What the screen uses |
 |---|---|
-| `GET /pipelines/stages` | Palette items and inspector forms: id, name, color, fields, advancedFields, produces. The response is `{stages, palette}`: `palette` is the left column's groups (Data, Model, Ship) with rows naming a catalog stage, or a planned row (stage null, note 'coming soon'); a stage may carry `inspector` {title, fields[{key, label, as?}]}, the compact settings grid the inspector draws (training: Hyperparameters). Resources still need the extension below. |
+| `GET /pipelines/stages` | Palette items and inspector forms: id, name, color, fields, advancedFields, produces. The response is `{stages, palette}`: `palette` is the left column's groups (Data, Model, Ship) with rows naming a catalog stage, or a planned row (stage null, note 'coming soon'); a stage may carry `inspector` {title, fields[{key, label, as?}]}, the compact settings grid the inspector draws, and `stepFields`, the keys the builder shows on the step (training: its data, model and recipe; its hyperparameters are the recipe's, D22 §4.3). Resources still need the extension below. |
 | `POST /pipelines/validate` | Validate button and Problems tab: valid, errors, warnings. |
 | `POST /pipelines/execute` | Run: config.pipeline_json; response execution_id, status. Extended with pipeline_id below. |
 | `GET /pipelines/executions/{execution_id}/status` | Node badges and header 'Running · step 4 of 8 · 06:12': status, steps[].status/progress/message/summary/started_at, completed_nodes. |

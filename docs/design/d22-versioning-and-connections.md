@@ -86,6 +86,14 @@ For each step the job builder computes its configuration as, lowest to highest:
 
 **As built (phase 2, training step):** the canvas step names a recipe with `recipe` and `recipe_revision` (`latest` or a number) in its own settings, and `RecipeController.resolve_stage` applies it in `PipelineController` before the run is built, so every launcher shares it. For the keys a recipe holds, the recipe replaces the step's values (a canvas value does not shadow it; a per-key override on the step is open, §10). Revisions are stored in full so one can be pinned. The resolved revision is written back into the stored document, so a re-run repeats it, and the run records `recipe_binding` with `requested` and the revision used. Any stage can take a recipe: the recipe's `stages` map holds an entry per stage type and, as `stage@node_id`, per step; the step's entry wins over the type's, and a sweep trial's `recipe_overrides` win over both.
 
+**The Training step holds no hyperparameters (2026-12-21, ISS-0490):** the builder shows a Training step's input data,
+its model and its recipe only; the catalog lists them as the stage's `stepFields`, and its hyperparameters
+(`advancedFields`) stay in the catalog because the recipe form and its validation are built from them. Saving a
+pipeline (`POST`/`PUT /pipelines/definitions`) moves the non-default hyperparameters of a Training step that names no
+recipe into a new recipe of the project, named `<pipeline> · <step>`, and points the step at its latest revision
+(`core/features/training/step_recipe.py`); values the recipe would refuse stay on the step. A run of a document that
+was never saved still takes the step's own values.
+
 Inputs wired from upstream steps (`dataset_path`, `tokenizer_path`, a model) are not settings: they win over any recipe binding of the same name, as the resolver does today. Resolution happens in one function used by the canvas run, recipe Run, sweeps and the API, so they cannot drift. A deleted recipe, a revision that no longer exists, or settings that no longer validate fail that step with a readable message naming the node and field (like `ArtifactResolutionError`).
 
 ### 4.4 A recipe whose pipeline changes

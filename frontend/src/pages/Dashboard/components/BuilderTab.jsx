@@ -37,6 +37,9 @@ import {
   describeMissing,
 } from '../../../utils/pipelineDependencies';
 import { findCycle, getPipelineEdges, getStageLevels } from '../../../utils/pipelineEdges';
+import { getAvailableArtifacts } from '../../../utils/artifacts';
+import { DATA_INPUT_KEYS } from '../../../utils/dataInput';
+import { useInputColumns, useUploadedDatasets } from './builder/useInputData';
 import {
   canRunStage as canRunStageUtil,
   getUpstreamStageIds,
@@ -334,6 +337,8 @@ export const BuilderTab = ({
   const wired = !selected ? [] : needsOf
     ? needsOf.map((i) => ({
       input: i.label, kind: i.kind, status: i.status, required: i.required, fromId: i.source_id, fromName: i.source_name, literal: i.literal, through: i.source_id && !i.direct,
+      // The setting behind the input, which the inspector lets the user change (empty: the arrow decides).
+      field: i.field, value: selected.settings?.[i.field] || '', explicit: Boolean(selected.settings?.[i.field]),
     }))
     : [
       ...edges.filter((e) => e.target === selected.id)
@@ -781,6 +786,24 @@ export const BuilderTab = ({
   );
   const inspectorNode = selected && pendingSettings?.id === selected.id ? { ...selected, settings: pendingSettings.settings } : selected;
 
+  // What can feed each input of the selected step (another step's output of a kind the input accepts, or an uploaded
+  // dataset), and the columns of the data it reads, followed along the arrows when its data input is empty.
+  const dataStages = saved ? savedStages : pipeline;
+  const datasets = useUploadedDatasets();
+  const dataSourceOfStep = (id) => wiring.data?.[id]?.find((i) => DATA_INPUT_KEYS.includes(i.field) && i.source_id)?.source_id || null;
+  const inputColumns = useInputColumns(dataStages, inspectorNode?.settings || {}, datasets, { sourceOf: dataSourceOfStep, stepId: inspectorNode?.id || null });
+  const inputChoices = (fieldKey) => {
+    const def = defOf(selected?.type);
+    const field = [...(def?.fields || []), ...(def?.advancedFields || [])].find((f) => f.key === fieldKey);
+    const accept = field?.accept || [];
+    const fromSteps = getAvailableArtifacts(dataStages)
+      .filter((a) => a.stageId !== selected?.id && (!accept.length || accept.includes(a.kind)))
+      .map((a) => ({ value: a.value, label: `${a.stageName} · ${a.outputLabel}`, group: 'Steps' }));
+    const takesData = !accept.length || accept.some((k) => k === 'raw_data' || k === 'clean_data');
+    const fromDatasets = takesData ? datasets.map((d) => ({ value: d.path, label: d.name, group: 'Uploaded datasets' })) : [];
+    return [...fromSteps, ...fromDatasets];
+  };
+
   /* --------------------------- Render ------------------------ */
 
   if (assistant) {
@@ -892,6 +915,8 @@ export const BuilderTab = ({
         node={inspectorNode}
         def={selected ? defOf(selected.type) : null}
         wired={wired}
+        inputChoices={inputChoices}
+        inputColumns={inputColumns.columns}
         resources={selected?.run?.resources}
         onSelect={(id) => setSelectedId(id)}
         onChange={changeSettings}
