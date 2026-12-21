@@ -252,6 +252,7 @@ def test_checkpoints_lists_the_folders_on_disk_and_ranks_them(client: TestClient
     assert listing["items"][0]["is_last"] and listing["items"][0]["epoch"] == 2
     assert listing["metric"] == "val_accuracy" and listing["best_checkpoint_id"] == "ck_20"
     assert listing["items"][0]["metrics"]["val_accuracy"] == 0.7
+    assert listing["metric_history"] == [[1.0, 0.6], [2.0, 0.7], [3.0, 0.68]]  # by epoch, not by step (10, 20, 30)
     retention = listing["retention"]
     assert retention["kept"] == 2 and retention["kept_bytes"] > 0 and retention["pruned"] == 0  # none pruned yet
     assert retention["includes"] == ["optimizer", "weights"]
