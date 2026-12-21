@@ -230,6 +230,18 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("COMPUTE_RAY_ADDRESS", "Ray address", "text", "For ORCHESTRATION_BACKEND=ray."),
                         f("COMPUTE_CLOUD_SSH_KEY_PATH", "Cloud GPU SSH key file", "path", "Private key used to start workers on provisioned GPU machines."),
                         f("COMPUTE_CLOUD_SSH_USER", "Cloud GPU SSH user", "text"),
+                        f("COMPUTE_LAMBDA_API_KEY", "Lambda Cloud API key", "secret"),
+                        f(
+                            "COMPUTE_LAMBDA_SSH_KEY_NAME",
+                            "Lambda SSH key name",
+                            "text",
+                            "Name of the SSH key registered at Lambda whose private key is the cloud GPU SSH key file.",
+                        ),
+                        f("COMPUTE_LAMBDA_API_URL", "Lambda Cloud API", "text"),
+                        f("COMPUTE_RUNPOD_API_KEY", "RunPod API key", "secret"),
+                        f("COMPUTE_RUNPOD_API_URL", "RunPod API", "text"),
+                        f("COMPUTE_RUNPOD_CLOUD", "RunPod cloud", "text", "SECURE or COMMUNITY."),
+                        f("COMPUTE_RUNPOD_DISK_GB", "RunPod container disk (GB)", "number"),
                         f(
                             "COMPUTE_WORKER_PACKAGE",
                             "Worker package",
@@ -264,6 +276,21 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "Where PySpark preprocessing runs: spark://host:7077, yarn or k8s://...; empty = a local "
                             "Spark inside the worker.",
                         ),
+                        f(
+                            "COMPUTE_KUBERNETES_CONTEXT",
+                            "Kubernetes context",
+                            "text",
+                            "kubeconfig context of the cluster a kubernetes node runs its worker pods in; empty = the "
+                            "in-cluster service account, else the current context.",
+                        ),
+                        f("COMPUTE_KUBERNETES_NAMESPACE", "Kubernetes namespace", "text", "Namespace of the worker pods."),
+                        f(
+                            "COMPUTE_KUBERNETES_DRAIN_SECONDS",
+                            "Kubernetes drain time (s)",
+                            "number",
+                            "How long a stopping worker pod may finish its step before it is killed.",
+                        ),
+                        f("COMPUTE_KUBERNETES_PULL_SECRET", "Kubernetes image pull secret", "text"),
                         f("SPARK_CONF", "Spark settings", "list", "spark.key=value entries passed to every Spark job."),
                     ],
                 ),

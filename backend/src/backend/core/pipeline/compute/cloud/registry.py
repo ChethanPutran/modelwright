@@ -5,14 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeTarget
+from backend.core.pipeline.compute.cloud.lambda_cloud import LambdaCloudTarget
+from backend.core.pipeline.compute.cloud.runpod import RunPodTarget
 from backend.core.pipeline.compute.cloud.ssh_gpu import SshGpuTarget
 
-CLOUD_COMPUTE_TARGETS: dict[str, type[CloudComputeTarget]] = {t.id: t for t in (SshGpuTarget,)}
-# Designed, not built: listed as "coming soon" and refused clearly if forced.
-PLANNED_TARGETS: dict[str, str] = {
-    "lambda": "Lambda Cloud GPU instances",
-    "runpod": "RunPod pods",
+CLOUD_COMPUTE_TARGETS: dict[str, type[CloudComputeTarget]] = {
+    t.id: t for t in (SshGpuTarget, LambdaCloudTarget, RunPodTarget)
 }
+# Designed, not built: listed as "coming soon" and refused clearly if forced.
+PLANNED_TARGETS: dict[str, str] = {}
 
 
 def get_target(target_id: str, **dependencies: Any) -> CloudComputeTarget:
@@ -40,10 +41,11 @@ def catalog() -> list[dict[str, Any]]:
                 "state": "available" if state.available else "unavailable",
                 "reason": state.reason,
                 "required_settings": list(target.required_settings),
+                "fields": [dict(f) for f in target.fields],
             }
         )
     rows.extend(
-        {"id": i, "label": label, "state": "coming_soon", "reason": "", "required_settings": []}
+        {"id": i, "label": label, "state": "coming_soon", "reason": "", "required_settings": [], "fields": []}
         for i, label in PLANNED_TARGETS.items()
     )
     return rows

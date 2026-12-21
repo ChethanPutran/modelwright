@@ -36,9 +36,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import cast
 
+from backend.core.pipeline.compute.agent.launchers import CONTAINER_RUNTIMES
 from backend.core.pipeline.compute.agent.launchers.base import Handle, Launcher, LauncherUnavailableError
 from backend.core.pipeline.compute.environments import python_for
-from backend.core.pipeline.compute.nodes import KNOWN_POOLS, ComputeUnit, GpuInfo, Node, Runtime, auto_layout
+from backend.core.pipeline.compute.nodes import KNOWN_POOLS, ComputeUnit, GpuInfo, Node, NodeKind, Runtime, auto_layout
 from backend.core.pipeline.compute.plan import (
     AgentHeartbeat,
     AsyncKeyValue,
@@ -180,7 +181,10 @@ class NodeAgent:
         docker = self.launchers.get(Runtime.DOCKER.value)
         ready = bool(docker is not None and docker.availability().available)
         gpus = bool(ready and getattr(docker, "gpus_supported", lambda: False)())
-        runtime = resolve_runtime(plan.node.runtime, plan.units, docker_ready=ready, docker_gpus=gpus).value
+        kubernetes = plan.node.kind == NodeKind.KUBERNETES
+        runtime = resolve_runtime(
+            plan.node.runtime, plan.units, docker_ready=ready, docker_gpus=gpus, kubernetes_node=kubernetes
+        ).value
         if runtime != self.runtime:
             logger.info("Node %s runs its units with the %s runtime (configured: %s)", self.node_id, runtime,
                         plan.node.runtime.value)
@@ -308,7 +312,7 @@ class NodeAgent:
             if not available.available:
                 raise LauncherUnavailableError(f"the {runtime} runtime is not set up: {available.reason}")
             # A container brings its own Python; a process needs the environment's interpreter on this node.
-            python = self.python if runtime == Runtime.DOCKER.value else python_for(unit.environment, self.python)
+            python = self.python if runtime in CONTAINER_RUNTIMES else python_for(unit.environment, self.python)
             if python is None:
                 raise LauncherUnavailableError(
                     f"environment {unit.environment!r} has no interpreter on this node (COMPUTE_ENVIRONMENT_PYTHONS)"
@@ -437,9 +441,9 @@ def detect_gpus() -> list[GpuInfo]:
 def stop_units(node_id: str | None = None, launcher: Launcher | None = None) -> int:
     """Drain every worker an agent of ``node_id`` started that still runs (``runner node-agent --stop-units``):
     the way to stop a node's units once its agent is stopped. Returns how many were asked to stop."""
-    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, ProcessLauncher
+    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, KubernetesLauncher, ProcessLauncher
 
-    launchers: list[Launcher] = [launcher] if launcher else [ProcessLauncher(), DockerLauncher()]
+    launchers: list[Launcher] = [launcher] if launcher else [ProcessLauncher(), DockerLauncher(), KubernetesLauncher()]
     stopped = 0
     for each in launchers:
         found = each.adopt_all(node_id or socket.gethostname())
@@ -455,14 +459,18 @@ async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
 
     from redis.asyncio import Redis
 
-    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, ProcessLauncher
+    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, KubernetesLauncher, ProcessLauncher
     from backend.core.platform.config import settings
     from backend.core.platform.storage.artifact_store import get_artifact_store
 
     redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     channel = PlanChannel(cast("AsyncKeyValue", redis))
     process = ProcessLauncher()
-    launchers: dict[str, Launcher] = {process.id: process, DockerLauncher.id: DockerLauncher()}
+    launchers: dict[str, Launcher] = {
+        process.id: process,
+        DockerLauncher.id: DockerLauncher(),
+        KubernetesLauncher.id: KubernetesLauncher(),
+    }
     agent = NodeAgent(node_id or socket.gethostname(), process, channel, layout=layout, launchers=launchers)
     agent.checks = await node_checks(settings.REDIS_URL, get_artifact_store(), Path(settings.RUNTIME_PATH) / "temp")
     for check in agent.checks:

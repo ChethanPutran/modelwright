@@ -49,8 +49,8 @@ Rules:
 - [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
   Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
   with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
-- [ ] Compute screen UI for quotas and cloud machines; cloud providers that create instances (Lambda, RunPod) behind
-  `CloudComputeTarget`; pause-to-checkpoint as a gentler preemption (ISS-0450, ISS-0453).
+- [ ] Pause-to-checkpoint as a gentler preemption (ISS-0450). The Compute screen's quotas and cloud machines and the
+  Lambda and RunPod targets are built (D23 phases 3 and 7).
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
 - [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a
@@ -254,8 +254,9 @@ Rules:
 - [x] Phase 4: Docker runtime and engine environments (ISS-0417; #233).
 - [x] Phase 5a, 5b: gang scheduling and multi-node DDP and FSDP placed by the platform (ISS-0417; #234).
 - [ ] Phase 5c: DeepSpeed as a `distributed_strategy` in its own environment (needs DeepSpeed and GPUs to prove).
-- [x] Phase 6: the PySpark preprocessing engine, local and on a configured cluster (ISS-0417; branch `feat/compute-pyspark-engine`).
-- [ ] Phase 7: Kubernetes launcher and cloud provider targets.
+- [x] Phase 6: the PySpark preprocessing engine, local and on a configured cluster (ISS-0417; #236).
+- [x] Phase 7: the kubernetes launcher and the Lambda and RunPod cloud targets (ISS-0417, ISS-0453; branch `feat/compute-kubernetes-launcher`).
+- [ ] Prove the Lambda and RunPod targets with real accounts, and the kubernetes runtime on a GPU cluster (ISS-0453).
 - [ ] Worker package: publish the wheel and define a worker-only extra (ISS-0415).
 
 

@@ -56,7 +56,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Settings read
 
-`ARTIFACT_STORE`, `COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_ENVIRONMENT_IMAGES`, `COMPUTE_ENVIRONMENT_PYTHONS`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_RAY_ADDRESS`, `COMPUTE_WORKER_IMAGE`, `COMPUTE_WORKER_PACKAGE`, `LOG_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `USER_CONFIG_PATH`
+`ARTIFACT_STORE`, `COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_ENVIRONMENT_IMAGES`, `COMPUTE_ENVIRONMENT_PYTHONS`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_KUBERNETES_CONTEXT`, `COMPUTE_KUBERNETES_DRAIN_SECONDS`, `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_KUBERNETES_PULL_SECRET`, `COMPUTE_LAMBDA_API_KEY`, `COMPUTE_LAMBDA_API_URL`, `COMPUTE_LAMBDA_SSH_KEY_NAME`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_RAY_ADDRESS`, `COMPUTE_RUNPOD_API_KEY`, `COMPUTE_RUNPOD_API_URL`, `COMPUTE_RUNPOD_CLOUD`, `COMPUTE_RUNPOD_DISK_GB`, `COMPUTE_WORKER_IMAGE`, `COMPUTE_WORKER_PACKAGE`, `LOG_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -66,12 +66,14 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/execution/test_cloud_compute.py`
+- `backend/tests/execution/test_cloud_providers.py`
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/shared_memory/test_compute_nodes.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
+- `backend/tests/shared_memory/test_kubernetes_launcher.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`

@@ -11,7 +11,7 @@ from __future__ import annotations
 import importlib.util
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
@@ -32,7 +32,9 @@ class Availability(BaseModel):
 class ProvisionSpec(BaseModel):
     """What the admin asks for: which machine and what it costs."""
 
-    host: str = Field(min_length=1, description="Address of the GPU machine the target logs in to")
+    host: str = Field(default="", description="Address of the GPU machine the target logs in to (ssh)")
+    instance_type: str = Field(default="", max_length=120, description="Provider machine or GPU type (lambda, runpod)")
+    region: str = Field(default="", max_length=80, description="Provider region or data center (lambda, runpod)")
     user: str = Field(default="", description="Login user; empty uses COMPUTE_CLOUD_SSH_USER")
     gpu_count: int = Field(default=1, ge=1, le=64)
     gpu_hour_rate: float = Field(default=0.0, ge=0, description="Price per GPU-hour, feeds the cost report")
@@ -50,6 +52,7 @@ class CloudMachine(BaseModel):
     gpu_hour_rate: float
     label: str = ""
     process_id: str = Field(default="", description="The worker process on the machine, to stop it again")
+    instance_id: str = Field(default="", description="The provider's instance or pod, to delete it again")
     registration_id: str = ""
     status: str = "running"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -62,6 +65,9 @@ class CloudComputeTarget(ABC):
     label: ClassVar[str]
     required_settings: ClassVar[tuple[str, ...]] = ()
     required_package: ClassVar[str | None] = None
+    # The ProvisionSpec fields this target asks for besides GPUs, price and label, for the Compute screen's form:
+    # {key, label, required, placeholder, helperText}.
+    fields: ClassVar[tuple[dict[str, Any], ...]] = ()
 
     @classmethod
     def availability(cls) -> Availability:

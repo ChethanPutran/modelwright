@@ -103,15 +103,16 @@ def test_failures_are_clear(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         asyncio.run(
             provision_machine("ssh", ProvisionSpec(host="h"), FakeRegistrations(), "u", store, client=FakeSsh())
         )  # type: ignore[arg-type]
-    with pytest.raises(CloudComputeConfigError, match="planned"):
-        registry.get_target("runpod")
     with pytest.raises(CloudComputeConfigError, match="Unknown"):
         registry.get_target("nope")
     assert store.all() == []
 
 
-def test_catalog_lists_available_unavailable_and_planned_targets(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_catalog_lists_the_targets_with_their_state_and_fields(monkeypatch: pytest.MonkeyPatch) -> None:
     rows = {r["id"]: r for r in registry.catalog()}
-    assert rows["runpod"]["state"] == "coming_soon" and rows["ssh"]["state"] in ("available", "unavailable")
+    assert set(rows) == {"ssh", "lambda", "runpod"} and rows["ssh"]["state"] in ("available", "unavailable")
+    assert [f["key"] for f in rows["ssh"]["fields"]] == ["host", "user"]
+    assert [f["key"] for f in rows["lambda"]["fields"]] == ["instance_type", "region"]
+    assert rows["runpod"]["state"] == "available" and "COMPUTE_RUNPOD_API_KEY" in rows["runpod"]["required_settings"]
     monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
     assert {r["id"]: r for r in registry.catalog()}["ssh"]["state"] == "unavailable"

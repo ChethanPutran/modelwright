@@ -67,6 +67,9 @@ boosting = [
 spark = [
     "pyspark>=4.0",
 ]
+kubernetes = [
+    "kubernetes>=31",
+]
 
 [project.scripts]
 backend = "backend:main"

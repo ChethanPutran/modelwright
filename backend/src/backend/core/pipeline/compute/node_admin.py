@@ -29,8 +29,11 @@ RUNTIME_LABELS = {
 
 # What a built runtime needs on the node itself (the agent reports a unit it cannot start as failed, with the reason).
 RUNTIME_NEEDS = {
-    Runtime.AUTO: "docker when the plan sets hard limits and Docker is set up on the node, else process",
+    Runtime.AUTO: "kubernetes on a node of a Kubernetes cluster; docker when the plan sets hard limits and Docker is "
+    "set up on the node; else process",
     Runtime.DOCKER: "Docker, COMPUTE_WORKER_IMAGE and, for GPUs, the NVIDIA container toolkit on the node",
+    Runtime.KUBERNETES: "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the kubernetes extra, "
+    "COMPUTE_WORKER_IMAGE, ARTIFACT_STORE=s3 and, for GPUs, the NVIDIA device plugin",
 }
 
 

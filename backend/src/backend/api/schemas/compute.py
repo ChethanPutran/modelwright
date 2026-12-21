@@ -429,12 +429,16 @@ class CloudComputeTargetInfo(Contract):
         "state": "available",
         "reason": "",
         "required_settings": ["COMPUTE_CLOUD_SSH_KEY_PATH"],
+        "fields": [{"key": "host", "label": "Host", "required": True, "placeholder": "203.0.113.20"}],
     }
     id: str
     label: str
     state: Literal["available", "unavailable", "coming_soon"]
     reason: str
     required_settings: list[str]
+    fields: list[dict[str, Any]] = Field(
+        default_factory=list, description="The request fields this target asks for (key, label, required, ...)"
+    )
 
 
 class CloudProvisionRequest(Contract):
@@ -447,7 +451,9 @@ class CloudProvisionRequest(Contract):
         "label": "A10 spot",
     }
     provider: str
-    host: str = Field(min_length=1)
+    host: str = Field("", description="ssh: the machine's address")
+    instance_type: str = Field("", max_length=120, description="lambda: instance type; runpod: GPU type")
+    region: str = Field("", max_length=80, description="lambda: region; runpod: data center id (optional)")
     user: str = ""
     gpu_count: int = Field(default=1, ge=1, le=64)
     gpu_hour_rate: float = Field(default=0.0, ge=0)
@@ -645,8 +651,9 @@ class ComputeRuntime(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "kubernetes",
         "label": "Kubernetes pods",
-        "available": False,
-        "reason": "the kubernetes runtime is planned (D23 phase 7)",
+        "available": True,
+        "reason": "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the kubernetes extra, "
+        "COMPUTE_WORKER_IMAGE, ARTIFACT_STORE=s3 and, for GPUs, the NVIDIA device plugin",
     }
     id: Literal["auto", "process", "docker", "kubernetes"]
     label: str
