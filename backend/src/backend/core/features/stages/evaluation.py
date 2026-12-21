@@ -25,7 +25,6 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
     async def execute(self, job: EvaluationJob) -> dict[str, Any]:
         await self._mark_started(job)
         c = job.config
-        p = c.additional_params or {}
         try:
             if not c.model_path or not c.dataset_path:
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
@@ -37,8 +36,8 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             else:
                 result = await self._run_with_progress(
                     job, lambda report: evaluate_language_model(
-                        c.model_path, c.dataset_path, max_length=int(p.get("max_length", 128)),
-                        batch_size=int(p.get("batch_size", 8)), max_batches=c.max_batches,
+                        c.model_path, c.dataset_path, max_length=c.max_length,
+                        batch_size=c.batch_size, max_batches=c.max_batches,
                         prompts=c.prompt_list(), report=lambda pr, m: report(pr, m)))
             report_path = project_output_path(
                 settings.DATA_STORAGE_PATH, "evaluations", job_project(job), f"{job.job_id}.json"

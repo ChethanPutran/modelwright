@@ -889,6 +889,14 @@ def _evaluation() -> dict[str, Any]:
                 "max_batches", "Max batches", "number", min=1, max=100_000, default=_default(C, "max_batches"),
                 helperText=C.model_fields["max_batches"].description,
             ),
+            _field(
+                "max_length", "Sequence length (tokens)", "number", min=8, max=8192, default=_default(C, "max_length"),
+                helperText=C.model_fields["max_length"].description,
+            ),
+            _field(
+                "batch_size", "Batch size", "number", min=1, max=1024, default=_default(C, "batch_size"),
+                helperText=C.model_fields["batch_size"].description,
+            ),
             _field("fail_on_criteria", "Fail the step when a criterion is not met", "boolean",
                    default=_default(C, "fail_on_criteria"), helperText=C.model_fields["fail_on_criteria"].description),
         ],

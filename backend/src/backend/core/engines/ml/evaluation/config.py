@@ -26,6 +26,10 @@ class EvaluationConfig(BaseModel):
         description="Language models: prompts to generate sample text from, one per line "
         "(empty = the first words of the first and last evaluation texts)",
     )
+    max_length: int = Field(
+        default=128, ge=8, le=8192, description="Language models: tokens per evaluation sequence (longer texts are cut)"
+    )
+    batch_size: int = Field(default=8, ge=1, le=1024, description="Language models: sequences scored together")
     max_batches: int = Field(
         default=50, ge=1, le=100_000, description="Language models: the most evaluation batches scored for perplexity"
     )
