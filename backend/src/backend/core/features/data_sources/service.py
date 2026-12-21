@@ -251,6 +251,24 @@ class DataSourceService:
                 raise DataSourceNotFoundError(str(exc)) from exc
         return (name or "").strip() or ref.rsplit("/", 1)[-1]
 
+    async def _check_caption_import(
+        self, provider_id: str, ref: str, token: str | None, body: dict[str, Any]
+    ) -> str | None:
+        """The licence of a dataset about to be imported with captions; refuses one that is not clearly open unless the
+        request accepts it (D24 §4). Hugging Face datasets only."""
+        if provider_id != "huggingface":
+            raise DataSourceError("Captions can be imported from Hugging Face datasets only")
+        async with self.http_factory(token) as http:
+            info = await hub.details(http, ref)
+        license_id = info.get("license")
+        verdict = hub.assessment(license_id, bool(info.get("gated")))
+        if verdict["level"] != "good" and not body.get("accept_license"):
+            raise DataSourceError(
+                f"{verdict['text']} ({license_id or 'none stated'}). Read the dataset card, then import again "
+                "with accept_license set to confirm you may use it"
+            )
+        return str(license_id) if license_id else None
+
     async def start_import(
         self, provider_id: str, project_id: str, body: dict[str, Any], user_id: str
     ) -> dict[str, Any]:
@@ -271,6 +289,8 @@ class DataSourceService:
                 token = await self.secrets(project_id, str(body["token_secret"]), f"Hub import of {ref}")
             except PermissionError as exc:
                 raise DataSourceError(f"The {provider_id} credentials (token) cannot be read: {exc}") from exc
+        caption_column = str(body["caption_column"]) if body.get("caption_column") else None
+        license_id = await self._check_caption_import(provider_id, ref, token, body) if caption_column else None
         job_id = str(uuid.uuid4())
         row = await self.store.start_import(project_id, provider_id, ref, config, splits, job_id)
         job_config = HubImportConfig(
@@ -281,6 +301,8 @@ class DataSourceService:
             splits=splits,
             name=name,
             token_secret=str(body["token_secret"]) if token is not None else None,
+            caption_column=caption_column,
+            license=license_id,
             import_id=row.id,
         )
         try:
@@ -407,7 +429,16 @@ async def run_import(
     else:
         async with http_factory(token) as http:
             meta = await importer.import_dataset(
-                http, datasets, config.ref, config.config, config.splits, config.name, config.project_id, progress
+                http,
+                datasets,
+                config.ref,
+                config.config,
+                config.splits,
+                config.name,
+                config.project_id,
+                progress,
+                config.caption_column,
+                config.license,
             )
     return {
         "summary": f"Imported {config.ref} as {meta['name']} {meta.get('version')}",

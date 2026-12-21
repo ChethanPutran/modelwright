@@ -2,7 +2,7 @@
 
 Purpose: decide how the platform collects image-caption data (from the Hugging Face Hub and by scraping), stores it, and fine-tunes and serves a vision-language model (VLM), before any code. Gap check of 2026-12-21: every scraper collects text, no image-text modality or dataset format exists, and the only training backend is `hf-transformers` for text.
 
-Status: design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
+Status: phase 1 built (Hub caption import, ISS-0519); phases 2 to 6 are design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
 
 ---
 
@@ -72,7 +72,7 @@ Scraping personal images at scale raises privacy and copyright questions this pl
 | Phase | Content | GPU needed to prove |
 |---|---|---|
 | 0 | This note | no |
-| 1 | Hub caption import: caption mode in `image_folder.py`, `manifest.jsonl`, licence gate, limits, tests with a fake Hub | no |
+| 1 (built) | Hub caption import: caption mode in `image_folder.py`, `manifest.jsonl`, licence gate, limits, tests with a fake Hub | no |
 | 2 | `image_text` modality and format: reader, featurize (processor-free tiny path for tests), dataset preview, `available=False` task and backend | no |
 | 3 | `image_captioning` task and `hf-vlm` backend: LoRA trainer, config, catalog entry, tiny-model tests | tiny model on CPU; real model on a GPU unit |
 | 4 | Serving route `/caption`, VLM evaluation, batch inference | tiny model on CPU |

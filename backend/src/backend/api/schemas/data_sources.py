@@ -76,6 +76,16 @@ class HubImportRequest(Contract):
         "or the Kaggle login USERNAME:API_KEY "
         "(the secret must be allowed for the data_collection stage)",
     )
+    caption_column: str | None = Field(
+        None,
+        description="import the image column with this text column (a string or a list of strings) as an "
+        "image-text dataset of (image, caption) pairs instead of a labelled image folder",
+    )
+    accept_license: bool = Field(
+        False,
+        description="an image-text import of a dataset whose licence is not clearly open (none stated, "
+        "non-commercial, restricted) needs this to be true",
+    )
 
 
 class HubItemDetails(Contract):

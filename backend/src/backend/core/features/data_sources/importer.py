@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets.store import DatasetStore, DatasetTooLargeError, safe_filename
-from backend.core.features.data_sources import connectors, hub, image_folder, storage_browser
+from backend.core.features.data_sources import connectors, hub, image_folder, image_text, storage_browser
 from backend.core.features.data_sources.models import DataSourceError
 from backend.core.platform.job_progress import JobProgress
 
@@ -29,23 +29,39 @@ DOWNLOAD_SHARE, CONVERT_SHARE = 90.0, 8.0  # progress of downloading, then of wr
 
 
 def _as_image_folder(
-    files: list[hub.ParquetFile], downloaded: list[Path], staging: Path, folder_name: str, progress: JobProgress
+    files: list[hub.ParquetFile],
+    downloaded: list[Path],
+    staging: Path,
+    folder_name: str,
+    progress: JobProgress,
+    ref: str = "",
+    caption_column: str | None = None,
+    license_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """Replace the staged Parquet folder by an image folder when the files have an image column; returns its counts
-    (None: a table dataset, left as it is)."""
+    """Replace the staged Parquet folder by an image folder (or, with ``caption_column``, an image-text dataset) when
+    the files have an image column; returns its counts (None: a table dataset, left as it is)."""
     import pyarrow.parquet as pq
 
     columns = image_folder.image_columns(pq.read_schema(downloaded[0]))
     if columns is None:
+        if caption_column:
+            raise DataSourceError(f"{ref} has no image column, so it cannot be imported with captions")
         return None
     images = f"{folder_name}.images"
 
     def check(done: int, total: int) -> None:
         progress.update(DOWNLOAD_SHARE + CONVERT_SHARE * done / max(total, 1), f"Writing images ({done:,}/{total:,})")
 
-    counts = image_folder.write_image_folder(
-        [(f.split, path) for f, path in zip(files, downloaded, strict=True)], columns, staging / images, check
-    )
+    pairs = [(f.split, path) for f, path in zip(files, downloaded, strict=True)]
+    try:
+        if caption_column:
+            counts = image_text.write_image_text(
+                pairs, caption_column, staging / images, check, source=f"huggingface:{ref}", license_id=license_id
+            )
+        else:
+            counts = image_folder.write_image_folder(pairs, columns, staging / images, check)
+    except image_folder.ImageImportError as exc:
+        raise DataSourceError(str(exc)) from exc
     shutil.rmtree(staging / folder_name, ignore_errors=True)
     shutil.move(str(staging / images), str(staging / folder_name))
     return counts
@@ -60,8 +76,11 @@ async def import_dataset(
     name: str,
     project_id: str,
     progress: JobProgress,
+    caption_column: str | None = None,
+    license_id: str | None = None,
 ) -> dict[str, Any]:
-    """Download and store the dataset; returns the new dataset's metadata (with ``version``)."""
+    """Download and store the dataset; returns the new dataset's metadata (with ``version``). With
+    ``caption_column`` an image column is stored with its captions as an ``image_text`` dataset."""
     files = await hub.parquet_files(http, ref, config, splits)
     total = sum(f.size for f in files)
     if total > store.max_bytes:
@@ -94,7 +113,7 @@ async def import_dataset(
             if done_before > store.max_bytes:
                 raise DatasetTooLargeError(f"The download grew past the {store.max_bytes // 2**20} MB limit")
         images = await asyncio.to_thread(
-            _as_image_folder, files, downloaded, staging, folder_name, progress
+            _as_image_folder, files, downloaded, staging, folder_name, progress, ref, caption_column, license_id
         )
         progress.update(DOWNLOAD_SHARE + CONVERT_SHARE, "Storing the dataset")
 
