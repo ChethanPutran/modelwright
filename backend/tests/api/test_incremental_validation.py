@@ -7,7 +7,7 @@ import random
 from typing import Any
 
 from fastapi.testclient import TestClient
-from tests.api.studio_app import studio_app
+from .studio_app import studio_app
 
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.validator import NodeCache, analyze, downstream_nodes, report
