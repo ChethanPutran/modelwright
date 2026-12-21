@@ -56,10 +56,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# PyTorch build. Pick one: `uv sync --extra cpu` (CPU wheels, ~200 MB; Docker and CI) or `uv sync --extra cu`
-# (PyPI wheels, which bundle CUDA on Linux). Without either, torch still comes in through peft from PyPI.
+# PyTorch build. Pick one: `uv sync --extra cpu` (CPU wheels, ~200 MB; Docker and CI) or `uv sync --extra gpu`
+# (PyPI wheels, which bundle CUDA on Linux; `cu` is the same build under its older name). Without either, torch
+# still comes in through peft from PyPI. Pin the GPUs a run may use with CUDA_VISIBLE_DEVICES.
 cpu = ["torch==2.14.0"]
 cu = ["torch==2.14.0"]
+gpu = ["torch==2.14.0"]
 boosting = [
     "lightgbm>=4.7.0",
     "xgboost>=3.4.1",
@@ -96,12 +98,16 @@ ignore_missing_imports = true
 pretty = false
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cu" }]]
+conflicts = [
+    [{ extra = "cpu" }, { extra = "cu" }],
+    [{ extra = "cpu" }, { extra = "gpu" }],
+]
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },
+    { index = "pypi-torch", extra = "gpu" },
 ]
 
 [[tool.uv.index]]
