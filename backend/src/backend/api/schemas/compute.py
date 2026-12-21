@@ -187,10 +187,14 @@ class ComputeCostReport(Contract):
 class MachineRegistration(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "command": "REDIS_URL=redis://***@10.0.4.2:6379/0 MW_JOIN_TOKEN=mwj_9c… python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker",
+        "install_command": "python3 -m venv mw-worker && . mw-worker/bin/activate && pip install 'backend[cu] @ https://files.example.com/backend-0.1.0-py3-none-any.whl'",
         "token_expires_at": "2026-12-18T12:42:00Z",
         "instructions": "Run this on the new machine from a checkout with the backend installed.",
     }
     command: str = Field(description="shell command to run on the new machine")
+    install_command: str = Field(
+        default="", description="installs the worker package first (empty: COMPUTE_WORKER_PACKAGE is not set)"
+    )
     token_expires_at: datetime
     instructions: str
 

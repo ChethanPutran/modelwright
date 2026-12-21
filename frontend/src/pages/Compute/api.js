@@ -13,3 +13,9 @@ export const revokeRegistration = (id) =>
 export const renameMachine = (id, name) =>
   apiService.request(`/compute/machines/${encodeURIComponent(id)}`, { method: 'PATCH', data: { name } });
 export const removeMachine = (id) => apiService.request(`/compute/machines/${encodeURIComponent(id)}`, { method: 'DELETE' });
+// Cloud GPU machines the platform starts workers on (SSH target): GET/POST /compute/cloud/machines.
+export const getCloudTargets = () => apiService.request('/compute/cloud/targets');
+export const listCloudMachines = () => apiService.request('/compute/cloud/machines');
+export const provisionCloudMachine = (body) => apiService.request('/compute/cloud/machines', { method: 'POST', data: body });
+export const terminateCloudMachine = (id) =>
+  apiService.request(`/compute/cloud/machines/${encodeURIComponent(id)}`, { method: 'DELETE' });

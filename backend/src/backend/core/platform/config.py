@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     # logs in as. The key is a path, never the key itself.
     COMPUTE_CLOUD_SSH_KEY_PATH: str = ""
     COMPUTE_CLOUD_SSH_USER: str = "ubuntu"
+    # What a machine installs to run a worker instead of checking out the repository: a pip requirement for the
+    # backend package, e.g. "backend[cu] @ https://host/backend-0.1.0-py3-none-any.whl" (built with `uv build --wheel`).
+    COMPUTE_WORKER_PACKAGE: str = ""
 
     # ---------------------------------------------------------
     # Database

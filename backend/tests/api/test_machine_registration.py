@@ -97,6 +97,16 @@ def test_registration_returns_a_command_with_a_one_time_token_and_masks_the_redi
     assert len(events) == 2 and events[0]["resource_id"].startswith("mr_")
 
 
+def test_registration_offers_an_install_command_when_a_worker_package_is_set(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _register(client)[0]["install_command"] == ""
+    monkeypatch.setattr(settings, "COMPUTE_WORKER_PACKAGE", "backend[cu] @ https://files.example.com/backend-0.1.0.whl")
+    body, _ = _register(client)
+    assert body["install_command"].endswith("pip install 'backend[cu] @ https://files.example.com/backend-0.1.0.whl'")
+    assert "no checkout needed" in body["instructions"]
+
+
 def test_registration_needs_shared_workers(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
     refused = client.post("/api/v1/compute/machines/registrations")
