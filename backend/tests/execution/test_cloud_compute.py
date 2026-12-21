@@ -45,18 +45,28 @@ def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_provision_starts_the_worker_with_a_join_token_and_prices_the_machine(tmp_path: Path) -> None:
     ssh, store = FakeSsh(), CloudMachineStore(tmp_path / "m.json")
     machine = asyncio.run(
-        provision_machine("ssh", ProvisionSpec(host="203.0.113.5", gpu_hour_rate=1.5), FakeRegistrations(), "u1", store, client=ssh)  # type: ignore[arg-type]
+        provision_machine(
+            "ssh", ProvisionSpec(host="203.0.113.5", gpu_hour_rate=1.5), FakeRegistrations(), "u1", store, client=ssh
+        )  # type: ignore[arg-type]
     )
-    assert machine.machine_id == "gpu-box-1" and machine.process_id == "4242" and machine.registration_id.startswith("mr_")
+    assert (
+        machine.machine_id == "gpu-box-1" and machine.process_id == "4242" and machine.registration_id.startswith("mr_")
+    )
     start = ssh.commands[1]
-    assert "MW_JOIN_TOKEN=mwj_" in start and "redis://:pw@10.0.0.2" in start  # the platform's own command keeps the password
+    assert (
+        "MW_JOIN_TOKEN=mwj_" in start and "redis://:pw@10.0.0.2" in start
+    )  # the platform's own command keeps the password
     assert store.all()[0].gpu_hour_rate == 1.5
 
 
-def test_cost_report_rates_include_provisioned_machines_and_settings_win(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cost_report_rates_include_provisioned_machines_and_settings_win(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     store = CloudMachineStore(tmp_path / "m.json")
     asyncio.run(
-        provision_machine("ssh", ProvisionSpec(host="h", gpu_hour_rate=1.5), FakeRegistrations(), "u1", store, client=FakeSsh())  # type: ignore[arg-type]
+        provision_machine(
+            "ssh", ProvisionSpec(host="h", gpu_hour_rate=1.5), FakeRegistrations(), "u1", store, client=FakeSsh()
+        )  # type: ignore[arg-type]
     )
     from backend.core.pipeline.compute.cloud import provisioning
 
@@ -69,7 +79,9 @@ def test_cost_report_rates_include_provisioned_machines_and_settings_win(tmp_pat
 def test_terminate_stops_the_worker_and_keeps_the_price(tmp_path: Path) -> None:
     ssh, store = FakeSsh(), CloudMachineStore(tmp_path / "m.json")
     machine = asyncio.run(
-        provision_machine("ssh", ProvisionSpec(host="h", gpu_hour_rate=2.0), FakeRegistrations(), "u1", store, client=ssh)  # type: ignore[arg-type]
+        provision_machine(
+            "ssh", ProvisionSpec(host="h", gpu_hour_rate=2.0), FakeRegistrations(), "u1", store, client=ssh
+        )  # type: ignore[arg-type]
     )
     done = asyncio.run(terminate_machine(machine.id, store, client=ssh))
     assert ssh.commands[-1] == "kill 4242" and done.status == "terminated"
@@ -81,10 +93,16 @@ def test_terminate_stops_the_worker_and_keeps_the_price(tmp_path: Path) -> None:
 def test_failures_are_clear(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store = CloudMachineStore(tmp_path / "m.json")
     with pytest.raises(CloudComputeError, match=r"exit 1.*boom"):
-        asyncio.run(provision_machine("ssh", ProvisionSpec(host="h"), FakeRegistrations(), "u", store, client=FakeSsh(fail_on="hostname")))  # type: ignore[arg-type]
+        asyncio.run(
+            provision_machine(
+                "ssh", ProvisionSpec(host="h"), FakeRegistrations(), "u", store, client=FakeSsh(fail_on="hostname")
+            )
+        )  # type: ignore[arg-type]
     monkeypatch.setattr(settings, "COMPUTE_CLOUD_SSH_KEY_PATH", "")
     with pytest.raises(CloudComputeConfigError, match="COMPUTE_CLOUD_SSH_KEY_PATH"):
-        asyncio.run(provision_machine("ssh", ProvisionSpec(host="h"), FakeRegistrations(), "u", store, client=FakeSsh()))  # type: ignore[arg-type]
+        asyncio.run(
+            provision_machine("ssh", ProvisionSpec(host="h"), FakeRegistrations(), "u", store, client=FakeSsh())
+        )  # type: ignore[arg-type]
     with pytest.raises(CloudComputeConfigError, match="planned"):
         registry.get_target("runpod")
     with pytest.raises(CloudComputeConfigError, match="Unknown"):

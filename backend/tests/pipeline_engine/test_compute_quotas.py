@@ -16,9 +16,7 @@ from backend.core.platform.config import settings
 
 
 def _pipeline(node_type: NodeType = NodeType.MODEL_TRAINING, memory_gb: float = 1.0) -> tuple[Pipeline, PipelineNode]:
-    node = PipelineNode(
-        id="n", name="Train", type=node_type, config=NodeConfig(resources={"memory_gb": memory_gb})
-    )
+    node = PipelineNode(id="n", name="Train", type=node_type, config=NodeConfig(resources={"memory_gb": memory_gb}))
     pipeline = Pipeline(name="q")
     pipeline.add_node(node)
     return pipeline, node
@@ -102,7 +100,9 @@ def test_quota_overrides_persist_and_fall_back_to_defaults(tmp_path: Path, monke
     assert reread.clear("p1") and QuotaGate(store=reread).effective("p1").memory_gb == 0
 
 
-def test_preemption_picks_lower_priority_steps_in_the_same_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_preemption_picks_lower_priority_steps_in_the_same_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(settings, "COMPUTE_PREEMPTION", True)
     gate = _gate(tmp_path)
     gate.store.set("p1", ProjectQuota(max_concurrent_steps=1))
@@ -144,7 +144,12 @@ def test_executor_fails_a_refused_step_with_the_reason_and_marks_waiting_ones(tm
     pipeline = Pipeline(name="q")
     for node_id, memory in (("big", 8.0), ("a", 1.0), ("b", 1.0)):
         pipeline.add_node(
-            PipelineNode(id=node_id, name=node_id, type=NodeType.DATA_PROCESSING, config=NodeConfig(resources={"memory_gb": memory}))
+            PipelineNode(
+                id=node_id,
+                name=node_id,
+                type=NodeType.DATA_PROCESSING,
+                config=NodeConfig(resources={"memory_gb": memory}),
+            )
         )
     failed: list[str] = []
     results: dict = {}

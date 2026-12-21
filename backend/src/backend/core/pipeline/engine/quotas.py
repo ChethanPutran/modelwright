@@ -25,7 +25,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationError
@@ -33,6 +33,9 @@ from pydantic import BaseModel, Field, ValidationError
 from backend.core.engines.runs.models import Pipeline, PipelineNode
 from backend.core.pipeline.engine.scheduler import node_requirements
 from backend.core.platform.config import settings
+
+if TYPE_CHECKING:
+    from backend.core.pipeline.engine.run_store import RunStore
 
 logger = logging.getLogger(__name__)
 
@@ -177,13 +180,15 @@ UsageProvider = Callable[[], Awaitable[MonthUsage]]
 Preemptor = Callable[[UUID, str], bool]
 
 
-async def month_usage_from_run_history() -> MonthUsage:
-    """The month's GPU-hours per project and cost, from the run history (the Compute cost report)."""
+async def month_usage_from_run_history(run_store: RunStore | None) -> MonthUsage:
+    """The month's GPU-hours per project and cost, from the run history (the Compute cost report). Without a run store
+    there is no history, so nothing is counted."""
+    if run_store is None:
+        return MonthUsage()
     from backend.core.pipeline.compute.costs import cost_report, current_month
     from backend.core.pipeline.compute.samples import get_sample_store
-    from backend.dependencies.ship import get_run_store
 
-    report = await cost_report(current_month(), get_run_store(), get_sample_store(), {})
+    report = await cost_report(current_month(), run_store, get_sample_store(), {})
     return MonthUsage(
         gpu_hours={row["project_id"]: row["gpu_hours"] for row in report["by_project"]},
         total_cost=report["total"],
@@ -201,7 +206,8 @@ class QuotaGate:
         preemptor: Preemptor | None = None,
     ) -> None:
         self.store = store or QuotaStore()
-        self.usage_provider = usage_provider or month_usage_from_run_history
+        self._run_store_getter: Callable[[], RunStore | None] = lambda: None
+        self.usage_provider = usage_provider or self._usage_from_run_history
         self.preemptor = preemptor
         self._executions: dict[UUID, _Execution] = {}
         self._claims: dict[tuple[UUID, str], StepClaim] = {}
@@ -307,14 +313,15 @@ class QuotaGate:
             )
         return ""
 
-    def victims(
-        self, priority: int, *, project: str | None, slots_over: int, memory_to_free: float
-    ) -> list[StepClaim]:
+    def victims(self, priority: int, *, project: str | None, slots_over: int, memory_to_free: float) -> list[StepClaim]:
         """Lower-priority running steps (of ``project``, or any when None) to stop so ``slots_over`` steps and
         ``memory_to_free`` GB are freed: least urgent first, newest first. Empty when they cannot free enough."""
         pool = sorted(
-            (c for c in self._claims.values()
-             if c.priority > priority and not c.preempting and (project is None or c.project_id == project)),
+            (
+                c
+                for c in self._claims.values()
+                if c.priority > priority and not c.preempting and (project is None or c.project_id == project)
+            ),
             key=lambda c: (-c.priority, -c.started_at),
         )
         chosen: list[StepClaim] = []
@@ -349,9 +356,19 @@ class QuotaGate:
                 stopped = True
                 logger.warning(
                     "Preempting step %s of project %s (priority %s) for a more urgent step",
-                    claim.node_name, claim.project_id, claim.priority,
+                    claim.node_name,
+                    claim.project_id,
+                    claim.priority,
                 )
         return stopped
+
+    def bind_run_store(self, getter: Callable[[], RunStore | None]) -> None:
+        """Where the default usage provider reads the run history (the orchestrator owns the store; the engine layer
+        must not import the API dependencies)."""
+        self._run_store_getter = getter
+
+    async def _usage_from_run_history(self) -> MonthUsage:
+        return await month_usage_from_run_history(self._run_store_getter())
 
     def priority_of(self, execution_id: UUID) -> int | None:
         found = self._executions.get(execution_id)

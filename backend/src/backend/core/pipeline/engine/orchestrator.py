@@ -1567,6 +1567,7 @@ class PipelineOrchestrator:
             store = RunStore(run_store_url())
             await store.start()
             self.run_store = store
+            get_quota_gate().bind_run_store(lambda: self.run_store)
         except (SQLAlchemyError, ImportError, OSError, ValueError) as exc:  # run without history rather than fail
             logger.error("Run store unavailable, run history will not survive a restart: %s", exc)
         logger.info("Pipeline orchestrator started")

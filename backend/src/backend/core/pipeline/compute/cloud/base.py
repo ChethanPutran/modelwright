@@ -67,7 +67,9 @@ class CloudComputeTarget(ABC):
     def availability(cls) -> Availability:
         """Whether this target can be used here (its client package is installed)."""
         if cls.required_package and importlib.util.find_spec(cls.required_package) is None:
-            return Availability(available=False, reason=f"Install the {cls.required_package} package to use {cls.label}")
+            return Availability(
+                available=False, reason=f"Install the {cls.required_package} package to use {cls.label}"
+            )
         return Availability(available=True)
 
     @abstractmethod

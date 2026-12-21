@@ -47,7 +47,9 @@ def checkpoint_resume_dir(config: Any, default_output_dir: Path | None = None) -
 
     ``config`` is a job's config (a model or a dict); the folder is its ``output_model_path`` or ``default_output_dir``.
     """
-    configured = config.get("output_model_path") if isinstance(config, dict) else getattr(config, "output_model_path", "")
+    configured = (
+        config.get("output_model_path") if isinstance(config, dict) else getattr(config, "output_model_path", "")
+    )
     folder = Path(configured) if configured else default_output_dir
     if folder is None:
         return None

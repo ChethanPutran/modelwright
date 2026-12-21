@@ -34,7 +34,13 @@ class FakeRay:
         self.cancelled.append(handle)
 
     def nodes(self) -> list[dict[str, Any]]:
-        return [{"NodeManagerHostname": "ray-1", "Alive": True, "Resources": {"CPU": 8.0, "GPU": 2.0, "memory": 32 * 1024**3}}]
+        return [
+            {
+                "NodeManagerHostname": "ray-1",
+                "Alive": True,
+                "Resources": {"CPU": 8.0, "GPU": 2.0, "memory": 32 * 1024**3},
+            }
+        ]
 
     def shutdown(self) -> None:
         self.shut = True

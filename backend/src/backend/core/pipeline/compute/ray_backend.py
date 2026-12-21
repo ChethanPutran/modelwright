@@ -176,5 +176,3 @@ def cluster_machines(client: RayClient) -> list[dict[str, Any]]:
             }
         )
     return machines
-
-

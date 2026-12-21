@@ -49,7 +49,10 @@ def _training_payload(output: Path, with_resume_field: bool = True) -> dict[str,
     config: dict[str, Any] = {"output_model_path": str(output)}
     if with_resume_field:
         config["resume_from"] = ""
-    return {"node_type": "model_training", "job": {"kind": "node_proxy", "data": {"job_id": "j1", "config": config, "metadata": {}}}}
+    return {
+        "node_type": "model_training",
+        "job": {"kind": "node_proxy", "data": {"job_id": "j1", "config": config, "metadata": {}}},
+    }
 
 
 def _config(payload: dict[str, Any]) -> dict[str, Any]:
