@@ -8,7 +8,7 @@ import { Panel, StatusDot, ToolbarActions, smallButtonSx, useConfirm } from '../
 import Can from '../../components/ui/Can.jsx';
 import useApiData from '../../hooks/useApiData';
 import { formatAgo } from '../../utils/format';
-import { runAction } from '../../utils/plannedAction';
+import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import { createDefinition, deleteDefinition, getDefinition, listDefinitions, saveDefinition } from '../Dashboard/components/builder/api';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
@@ -41,7 +41,7 @@ export default function Pipelines() {
       confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;
-    setNotice(await runAction(() => deleteDefinition(p.id), `Deleted ${p.name}.`));
+    setNotice(await runGuardedDelete((force) => deleteDefinition(p.id, force), confirm, `Deleted ${p.name}.`));
     list.reload();
   };
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };

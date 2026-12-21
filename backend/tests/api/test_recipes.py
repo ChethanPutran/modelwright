@@ -454,3 +454,20 @@ def test_a_graph_recipe_is_not_asked_for_the_model_family_and_takes_the_dataset_
     typed = controller._with_dataset_target({"target_column": "a"}, bindings, "default")
     assert typed["target_column"] == "a"  # what the recipe says wins
     assert controller._with_dataset_target({}, {"dataset_id": meta["id"]}, "default") == {}  # not a graph recipe
+
+
+def test_a_recipe_that_something_uses_is_deleted_only_when_forced(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.controllers import dependents
+
+    async def used(_project: str, _recipe: str) -> list[dict[str, str]]:
+        return [{"kind": "pipeline", "id": "pl_1", "name": "Gamma"}]
+
+    monkeypatch.setattr(dependents, "users_of_recipe", used)
+    recipe_id = _create(client).json()["id"]
+    refused = client.delete(f"/api/v1/recipes/{recipe_id}")
+    assert refused.status_code == 409 and "Gamma" in refused.json()["detail"]
+    assert client.get(f"/api/v1/recipes/{recipe_id}").status_code == 200
+    assert client.delete(f"/api/v1/recipes/{recipe_id}", params={"force": "true"}).status_code == 204
+    assert client.get(f"/api/v1/recipes/{recipe_id}").status_code == 404

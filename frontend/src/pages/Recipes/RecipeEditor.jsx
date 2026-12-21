@@ -33,6 +33,7 @@ export default function RecipeEditor({ recipeId }) {
   const [edits, setEdits] = useState(null);
   const [yamlEdit, setYamlEdit] = useState(null);
   const [stageEdits, setStageEdits] = useState(null);
+  const [unusedStages, setUnusedStages] = useState([]);
   const stages = stageEdits ?? (r?.stages || {});
   const settings = edits ?? (r?.settings || {});
   // The estimate follows unsaved form values; null asks for the saved revision.
@@ -88,8 +89,8 @@ export default function RecipeEditor({ recipeId }) {
           <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
         </Box>
       )}
-      <RecipeStagesPanel stages={stages} onChange={setStageEdits} columns={columns} />
-      <RecipeCheckPanel recipeId={recipeId} onChanged={recipe.reload} />
+      <RecipeStagesPanel stages={stages} onChange={setStageEdits} columns={columns} unused={unusedStages} />
+      <RecipeCheckPanel recipeId={recipeId} onChanged={recipe.reload} onReport={setUnusedStages} />
       <EstimatePanel
         estimate={estimate.data}
         loading={estimate.loading}

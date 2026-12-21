@@ -8,7 +8,7 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { FormDialog, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
-import { runAction } from '../../utils/plannedAction';
+import { runGuardedDelete } from '../../utils/plannedAction';
 import { createRecipe, deleteRecipe, getRecipeCreateForm, listRecipes } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -29,7 +29,7 @@ export default function RecipeList() {
       confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;
-    setNotice(await runAction(() => deleteRecipe(r.id), `Deleted ${r.name}.`));
+    setNotice(await runGuardedDelete((force) => deleteRecipe(r.id, force), confirm, `Deleted ${r.name}.`));
     recipes.reload();
   };
   return (

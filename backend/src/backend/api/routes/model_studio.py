@@ -318,11 +318,15 @@ async def save_graph(
 
 @graphs_router.delete("/{graph_id}", status_code=204)
 async def delete_graph(
-    graph_id: str, request: Request, controller: ModelStudioController = Depends(get_model_studio_controller)
+    graph_id: str,
+    request: Request,
+    controller: ModelStudioController = Depends(get_model_studio_controller),
+    force: bool = Query(False, description="delete although something uses it (the users are then left pointing at nothing)"),
 ) -> Response:
-    """Delete a model graph; refused with 409 (naming them) while a saved pipeline or a recipe uses it."""
+    """Delete a model graph; refused with 409 (naming them) while a saved pipeline or a recipe uses it, unless
+    ``force`` is set."""
     users = await dependents.users_of_graph(current_project(request), graph_id)
-    if users:
+    if users and not force:
         raise HTTPException(status_code=409, detail=dependents.refusal("model graph", users))
     try:
         await controller.delete_graph(graph_id)

@@ -23,6 +23,17 @@ def _settings_of(node: dict[str, Any]) -> dict[str, Any]:
     return found if isinstance(found, dict) else {}
 
 
+# Steps whose settings a recipe does not hold: training is the recipe itself, the others point at something else.
+NOT_COVERED = {"training", "model_graph", "data_pipeline"}
+
+
+def _has_settings(stage: str) -> bool:
+    try:
+        return bool(stage_fields(stage))
+    except RecipeError:
+        return False
+
+
 def check_recipe(
     recipe: dict[str, Any], document: dict[str, Any], pipeline_revision: int | None = None
 ) -> dict[str, Any]:
@@ -75,6 +86,19 @@ def check_recipe(
         gone = sorted(set(held_settings) - accepted)
         if gone:
             orphaned_stages[stage] = gone
+    types_here = {n.get("type") for n in nodes}
+    unused = sorted(
+        k for k in entries if (split_stage_key(k)[1] not in ids if split_stage_key(k)[1] else split_stage_key(k)[0] not in types_here)
+    )
+    covered = {k for k in entries}
+    uncovered = [
+        {"node": n.get("id"), "name": n.get("name"), "type": n.get("type")}
+        for n in nodes
+        if n.get("type") not in NOT_COVERED
+        and n.get("type") not in {split_stage_key(k)[0] for k in covered if split_stage_key(k)[1] is None}
+        and f"{n.get('type')}@{n.get('id')}" not in covered
+        and _has_settings(str(n.get("type")))
+    ]
     problems = [*incompatible, *unbound, *missing_nodes]
     if not uses:
         problems.insert(0, {"node": None, "name": None, "problem": "no training step of this pipeline uses the recipe"})
@@ -87,5 +111,7 @@ def check_recipe(
         "problems": problems,
         "orphaned_settings": orphaned,
         "orphaned_stage_settings": orphaned_stages,
+        "unused_stages": unused,
+        "uncovered_steps": uncovered,
         "invalid_settings": invalid,
     }
