@@ -72,7 +72,7 @@ export default function FailedRun() {
         ].filter(Boolean).join(' · ') : null}
         beside={f && <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'error.main', lineHeight: 'normal' }}><Box component="span" sx={dot('error.main')} />Failed</Box>}
       >
-        <Button variant="outlined" component={RouterLink} to="/dashboard?tab=logs">Open Full Logs</Button>
+        <Button variant="outlined" component={RouterLink} to={`/dashboard?tab=logs&run=${encodeURIComponent(executionId)}`}>Open Full Logs</Button>
         <Button variant="outlined" disabled={!f} onClick={() => navigator.clipboard?.writeText(`${f.error_type}: ${f.message}`)}>Copy Error</Button>
         {primary && <Can action="write" what="apply a fix"><Button variant="contained" disabled={action.busy} onClick={() => applyFix(primary)}>{primary.button_label || primary.title}</Button></Can>}
       </PageHeading>

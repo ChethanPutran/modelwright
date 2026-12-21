@@ -1,6 +1,7 @@
 """Pause / resume / stop for pipelines, steps and individual scrapers."""
 
 import asyncio
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -170,3 +171,38 @@ async def test_stopping_the_pipeline_marks_unfinished_steps_cancelled():
 
     assert {n.status for n in pipeline.nodes.values()} == {NodeStatus.CANCELLED}
     assert events and events[0]["cancelled"] is True
+
+
+def test_a_run_refused_before_it_starts_is_kept_as_a_failed_run(tmp_path: Path) -> None:
+    """ISS-0498: Runs lists it, its failure page names the step and reason, and its log holds the reason."""
+    from types import SimpleNamespace
+
+    from backend.core.pipeline.engine import run_insights
+    from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+    from backend.core.pipeline.engine.run_store import RunStore
+
+    async def scenario() -> None:
+        store = RunStore(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+        await store.start()
+        owner = SimpleNamespace(run_store=store, active_executions={})
+        owner._next_run_number = lambda project_id: PipelineOrchestrator._next_run_number(owner, project_id)
+        document = {
+            "name": "lm",
+            "nodes": [{"id": "prep", "name": "Preprocess", "type": "preprocessing"},
+                      {"id": "train", "name": "Train", "type": "training"}],
+        }
+        run_id = await PipelineOrchestrator.record_refused_run(
+            owner, document, "Train -> Training Dataset: no upstream step produces clean_data", "p_x", "pl_1"
+        )
+        assert run_id is not None
+        [listed] = await store.list(10, project_id="p_x")
+        assert (listed["execution_id"], listed["status"], listed["pipeline_name"]) == (run_id, "failed", "lm")
+        assert listed["run_number"] == 1 and listed["pipeline_id"] == "pl_1"
+        assert "refused before it started" in listed["error"]
+        failed = run_insights.failed_step(listed)
+        assert failed is not None and failed["node_id"] == "train"  # the step the reason names
+        assert [s["status"] for s in listed["steps"]] == ["pending", "failed"]
+        assert any("no upstream step produces clean_data" in line for line in await store.logs(run_id))
+        await store.close()
+
+    asyncio.run(scenario())

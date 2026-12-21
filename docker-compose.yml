@@ -21,6 +21,9 @@
 # so workers that do not share ./var can fetch their inputs (d16). It needs S3 keys you choose:
 #
 #   S3_ACCESS_KEY_ID=platform S3_SECRET_ACCESS_KEY=$(openssl rand -hex 24) DEPLOY_RUNNER_TOKEN=... docker compose up
+#
+# The API, coordinator and workers report this machine as MACHINE_NAME (default modelwright-server) on the Compute
+# screen; their hostname is set to it so a restart does not make it a new machine.
 
 services:
   redis:
@@ -56,6 +59,8 @@ services:
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
     command: ["python", "-m", "backend.core.pipeline.engine.orchestration.runner", "coordinator"]
+    # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
+    hostname: ${MACHINE_NAME:-modelwright-server}
     environment:
       REDIS_URL: redis://redis:6379/0
     depends_on:
@@ -70,6 +75,8 @@ services:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
     # Runs pipeline nodes. Scale with --scale worker=N.
     command: ["python", "-m", "backend.core.pipeline.engine.orchestration.runner", "pipeline-worker"]
+    # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
+    hostname: ${MACHINE_NAME:-modelwright-server}
     environment:
       REDIS_URL: redis://redis:6379/0
       DEPLOY_RUNNER_URL: http://deploy-runner:8100
@@ -112,6 +119,8 @@ services:
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
+    hostname: ${MACHINE_NAME:-modelwright-server}
     environment:
       REDIS_URL: redis://redis:6379/0
       PIPELINE_WORKERS: "4"

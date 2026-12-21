@@ -67,6 +67,14 @@ class FakeOrchestrator:
     async def path_projects(self, path: str) -> set[str]:
         return {p for out, p in self.outputs.items() if path == out or path.startswith(out + "/")}
 
+    refused: list[tuple[str, str]] = []  # (reason, project) of each run refused before it started
+
+    async def record_refused_run(
+        self, pipeline_json: dict[str, Any], reason: str, project_id: str, pipeline_id: Any = None, origin: Any = None
+    ) -> str:
+        self.refused.append((reason, project_id))
+        return "refused-run"
+
 
 class FakeController:
     orchestrator = FakeOrchestrator()
@@ -271,6 +279,8 @@ def test_jobs_websockets_and_paths_stay_in_their_project(admin_token: str, tmp_p
 
         crossing = run(dataset["path"])
         assert crossing.status_code == 400 and "another project" in crossing.text
+        # a refused run is kept in the run history, so Runs lists it with the reason (ISS-0498)
+        assert FakeOrchestrator.refused and "another project" in FakeOrchestrator.refused[-1][0]
         crossing = run(str(tmp_path / "models" / "run-b" / "model.safetensors"))
         assert crossing.status_code == 400 and "another project's run" in crossing.text
 

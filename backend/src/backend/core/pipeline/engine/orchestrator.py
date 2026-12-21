@@ -747,6 +747,64 @@ class PipelineOrchestrator:
             run["pipeline_kind"] = pipeline_kind(run.get("steps") or [])
         return merged[:limit]
 
+    async def record_refused_run(
+        self,
+        pipeline_json: dict[str, Any],
+        reason: str,
+        project_id: str,
+        pipeline_id: str | None = None,
+        origin: dict[str, Any] | None = None,
+    ) -> str | None:
+        """Keep a run the server refused to start (a check or validation failed before any step ran) in the run
+        history as a failed run, so Runs lists it and its failure page and log say why. The step the reason names
+        (by id or name), else the first, is the failed one; the others are recorded as not run. Returns the run id,
+        or None without a run store."""
+        if self.run_store is None:
+            return None
+        nodes = [n for n in pipeline_json.get("nodes") or [] if isinstance(n, dict) and n.get("id")]
+        named = next(
+            (n for n in nodes if str(n["id"]) in reason or (n.get("name") and str(n["name"]) in reason)),
+            nodes[0] if nodes else None,
+        )
+        message = f"The run was refused before it started: {reason}"
+        now = datetime.now(UTC).isoformat()
+        execution_id = str(uuid4())
+        origin = origin or {}
+        snapshot = {
+            "execution_id": execution_id,
+            "pipeline_name": str(pipeline_json.get("name") or "Pipeline"),
+            "pipeline_id": pipeline_id,
+            "project_id": project_id,
+            "run_number": await self._next_run_number(project_id),
+            "status": "failed",
+            "started_at": now,
+            "ended_at": now,
+            "nodes": len(nodes),
+            "completed_nodes": [],
+            "failed_nodes": [str(named["id"])] if named else [],
+            "error": message,
+            "refused": True,
+            "pipeline_revision": origin.get("pipeline_revision"),
+            "steps": [
+                {
+                    "node_id": str(n["id"]),
+                    "name": n.get("name") or n["id"],
+                    "type": n.get("type"),
+                    "status": "failed" if n is named else "pending",
+                    "error": message if n is named else None,
+                }
+                for n in nodes
+            ],
+        }
+        try:
+            await self.run_store.save(snapshot)
+            await self.run_store.append_log(execution_id, message, "error", str(named["id"]) if named else None)
+        except Exception:  # history must never hide the refusal itself
+            logger.exception("Could not record the refused run of %s", snapshot["pipeline_name"])
+            return None
+        logger.warning("Run of %s refused: %s (recorded as %s)", snapshot["pipeline_name"], reason, execution_id)
+        return execution_id
+
     async def _next_run_number(self, project_id: str) -> int:
         """The next per-project run number: one more than the highest number among stored and live runs."""
         live = [c.run_number or 0 for c in self.active_executions.values() if c.project_id == project_id]

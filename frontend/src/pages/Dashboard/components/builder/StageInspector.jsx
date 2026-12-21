@@ -3,6 +3,7 @@
 // stepFields, as its hyperparameters are the recipe's), the inputs wired into it, what it produces, and what the
 // scheduler reserved for it. `children` replace the body (the add-stage form).
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { SegmentedControl } from '../../../../components/ui';
 import useApiData from '../../../../hooks/useApiData';
@@ -131,7 +132,7 @@ function WiredInputs({ wired, onSelect, inputChoices, onInputChange }) {
 }
 
 export default function StageInspector({
-  node, def, wired = [], resources, onSelect, onChange, actions, children, inputChoices = null, inputColumns = [],
+  node, def, wired = [], resources, onSelect, onChange, actions, children, inputChoices = null, inputColumns = [], runId = null,
 }) {
   const [section, setSection] = useState('settings');
   const { title, values, controls, toggles } = inspectorFields(def, node?.settings);
@@ -162,6 +163,17 @@ export default function StageInspector({
             <Typography component="h2" sx={{ fontSize: 15, fontWeight: 700, lineHeight: 'normal' }}>{node.name}</Typography>
             <Box component="span" sx={{ color: TONE[status.tone] }}>{`${status.mark} ${status.text}`}</Box>
           </Box>
+          {node.run?.status === 'failed' && (
+            <Box role="alert" sx={{ display: 'flex', flexDirection: 'column', gap: '6px', p: '8px 10px', border: 1, borderColor: 'error.main', borderRadius: '6px', bgcolor: 'background.paper' }}>
+              <Box component="span" sx={{ color: 'error.main', wordBreak: 'break-word' }}>{node.error || 'This step failed.'}</Box>
+              {runId && (
+                <Box sx={{ display: 'flex', gap: '12px' }}>
+                  <Box component={RouterLink} to={`/dashboard?tab=logs&run=${encodeURIComponent(runId)}`} sx={{ color: 'info.main' }}>View logs</Box>
+                  <Box component={RouterLink} to={`/runs/${encodeURIComponent(runId)}/failure?step=${encodeURIComponent(node.id)}`} sx={{ color: 'info.main' }}>Why it failed</Box>
+                </Box>
+              )}
+            </Box>
+          )}
           <SegmentedControl variant="plain" fill ariaLabel="Inspector section" value={section} options={SECTIONS} onChange={setSection} />
           {section === 'settings' && (
             <>

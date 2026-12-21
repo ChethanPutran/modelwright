@@ -744,7 +744,8 @@ export const BuilderTab = ({
       notify(`Cannot run: ${blocking.length} problem${blocking.length > 1 ? 's' : ''} (see Problems)`, 'error');
       return;
     }
-    onRun();
+    // A run the server refuses says why in the log: show it.
+    Promise.resolve(onRun()).then((result) => { if (result && !result.ok) setDockTab('log'); });
   }, [saved, definition, onCloseDefinition, problems, onRun, notify, cascadeActive]);
 
   const handleValidate = useCallback(() => {
@@ -918,6 +919,7 @@ export const BuilderTab = ({
         inputChoices={inputChoices}
         inputColumns={inputColumns.columns}
         resources={selected?.run?.resources}
+        runId={saved ? definition.latest_run?.execution_id || null : executionId || null}
         onSelect={(id) => setSelectedId(id)}
         onChange={changeSettings}
         actions={saved ? savedActions : stageActions}
