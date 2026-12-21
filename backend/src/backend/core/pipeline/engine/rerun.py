@@ -14,7 +14,7 @@ from typing import Any
 
 from backend.common.enums import NodeType
 from backend.core.pipeline.engine.artifact_resolver import OUTPUT_FIELDS
-from backend.core.pipeline.engine.run_insights import HF_CHECKPOINT_RE, training_step
+from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, HF_CHECKPOINT_RE, training_step
 
 REUSED_KEY = "reused"  # node.metadata key: {"execution_id": ..., "outputs": {...}, "summary": ...}
 SEEDED_STAGES = ("training", "finetuning")
@@ -103,6 +103,8 @@ def checkpoint_output_dir(checkpoint: dict[str, Any]) -> str | None:
     if not isinstance(uri, str) or not uri:
         return None
     path = Path(uri)
+    if (path / GRAPH_CHECKPOINT_FILE).is_file():
+        return str(path)  # a graph's best-k copy: the graph trainer resumes from the checkpoint.pt in that folder
     return str(path.parent.parent if HF_CHECKPOINT_RE.match(path.name) else path.parent)
 
 

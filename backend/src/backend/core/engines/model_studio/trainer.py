@@ -25,6 +25,7 @@ import json
 import logging
 import math
 import random
+import shutil
 import time
 import types
 from dataclasses import asdict, dataclass, field
@@ -84,6 +85,7 @@ class GraphTrainingParams:
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
     checkpoint_every_epochs: int = 1  # write checkpoint.pt every N epochs (0 = only when stopped)
     keep_checkpoint: bool = False  # keep checkpoint.pt (the last epoch's) after the run completes
+    keep_epoch_checkpoints: bool = False  # also copy each checkpoint to checkpoints/checkpoint-<step>/ (best-k retention)
     mixed_precision: str = "no"  # no | fp16 | bf16 (falls back to fp32 on a device that cannot)
     gradient_accumulation_steps: int = 1
     extras: OptimExtras = field(default_factory=OptimExtras)
@@ -92,6 +94,7 @@ class GraphTrainingParams:
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
+EPOCH_CHECKPOINTS_DIR = "checkpoints"  # checkpoint-<step>/checkpoint.pt copies, ranked and pruned by retention
 MAX_SIZE_FILES = 2000  # image files whose sizes go into the input reference (headers only)
 
 
@@ -435,6 +438,12 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             },
             checkpoint_path,
         )
+        if params.keep_epoch_checkpoints:
+            # A copy, not a link: the next save rewrites checkpoint.pt in place.
+            kept = out_dir / EPOCH_CHECKPOINTS_DIR / f"checkpoint-{step}"
+            kept.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(checkpoint_path, kept / CHECKPOINT_FILE)
+            hooks.checkpoint_saved()
 
     resumed_from = ""
     if params.resume_from:

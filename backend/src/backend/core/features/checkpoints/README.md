@@ -43,5 +43,6 @@ None.
 ### Tests
 
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/model_studio/test_graph_best_checkpoints.py`
 
 <!-- module-facts:end -->

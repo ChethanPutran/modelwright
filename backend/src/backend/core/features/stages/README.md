@@ -60,6 +60,7 @@ No other backend package.
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
