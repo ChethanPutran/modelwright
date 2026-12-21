@@ -7,6 +7,7 @@ The token is shown once, in the command; the database keeps its hash and the mac
 from __future__ import annotations
 
 import secrets
+import shlex
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -25,9 +26,22 @@ class RegistrationUnavailableError(RuntimeError):
     """Machines can join only when steps run on shared workers."""
 
 
-def _instructions(has_credentials: bool) -> str:
+def install_command() -> str:
+    """Install the worker package into a fresh virtual environment, or "" when no package is configured."""
+    package = settings.COMPUTE_WORKER_PACKAGE.strip()
+    if not package:
+        return ""
+    return f"python3 -m venv mw-worker && . mw-worker/bin/activate && pip install {shlex.quote(package)}"
+
+
+def _instructions(has_credentials: bool, has_package: bool) -> str:
+    where = (
+        "Run the install command once on the new machine (no checkout needed), then the join command"
+        if has_package
+        else "Run this on the new machine from a checkout with the backend installed"
+    )
     text = (
-        f"Run this on the new machine from a checkout with the backend installed, within {TOKEN_TTL_MINUTES} minutes. "
+        f"{where}, within {TOKEN_TTL_MINUTES} minutes. "
         "The token works once. Replace the Redis host if the new machine reaches Redis by another address."
     )
     if has_credentials:
@@ -59,5 +73,6 @@ async def create_registration(
         "registration_id": registration_id,
         "command": f"REDIS_URL={redis_url} {JOIN_TOKEN_ENV}={token} {WORKER_COMMAND}",
         "token_expires_at": expires_at,
-        "instructions": _instructions(redis_url != settings.REDIS_URL),
+        "install_command": install_command(),
+        "instructions": _instructions(redis_url != settings.REDIS_URL, bool(settings.COMPUTE_WORKER_PACKAGE.strip())),
     }

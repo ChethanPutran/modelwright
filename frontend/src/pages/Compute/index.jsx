@@ -17,6 +17,7 @@ import { formatTime } from '../../utils/format';
 import {
   getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, removeMachine, renameMachine, revokeRegistration,
 } from './api';
+import CloudMachines from './CloudMachines';
 import MachinesTable from './MachinesTable';
 import QueueTable from './QueueTable';
 import RegistrationsTable from './RegistrationsTable';
@@ -169,6 +170,8 @@ export default function Compute() {
         </Panel>
       </Box>
 
+      <CloudMachines onChanged={reload} onMessage={setMessage} />
+
       <Panel variant="card" title="Machine registrations" sx={{ pb: '6px' }}>
         {registrations.error
           ? <Alert severity="error" sx={{ mx: 2, mb: 1.5 }}>Could not list registrations: {registrations.error}</Alert>
@@ -188,7 +191,8 @@ export default function Compute() {
         <DialogTitle>Register a machine</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ mb: 1.5 }}>{registration?.instructions}</Typography>
-          <CodeBlock title="Command" code={registration?.command || ''} />
+          {registration?.install_command && <CodeBlock title="1. Install the worker (once per machine)" code={registration.install_command} />}
+          <CodeBlock title={registration?.install_command ? '2. Join' : 'Command'} code={registration?.command || ''} />
           <Typography variant="caption" color="text.secondary">
             The join token expires {formatTime(registration?.token_expires_at)}.
           </Typography>

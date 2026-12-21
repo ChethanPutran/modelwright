@@ -212,6 +212,13 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("COMPUTE_RAY_ADDRESS", "Ray address", "text", "For ORCHESTRATION_BACKEND=ray."),
                         f("COMPUTE_CLOUD_SSH_KEY_PATH", "Cloud GPU SSH key file", "path", "Private key used to start workers on provisioned GPU machines."),
                         f("COMPUTE_CLOUD_SSH_USER", "Cloud GPU SSH user", "text"),
+                        f(
+                            "COMPUTE_WORKER_PACKAGE",
+                            "Worker package",
+                            "text",
+                            "pip requirement a new machine installs to run a worker without the repository "
+                            "(a wheel URL from `uv build --wheel`, or a package index name).",
+                        ),
                     ],
                 ),
             ],
