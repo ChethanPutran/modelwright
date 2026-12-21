@@ -363,3 +363,55 @@ HubSearchResult.model_rebuild()
 HubSearchResultAssessment.model_rebuild()
 HubSearchResultImported.model_rebuild()
 StorageConnection.model_rebuild()
+
+
+class StorageEntry(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "name": "train",
+        "path": "my-data/train",
+        "kind": "folder",
+        "size_bytes": None,
+        "modified_at": None,
+    }
+    name: str = Field(description="the file or folder name")
+    path: str = Field(description="relative to the connection's root; send it back to open or import")
+    kind: Literal["folder", "file"]
+    size_bytes: int | None = Field(None, description="files only")
+    modified_at: datetime | None = Field(None, description="files only")
+
+
+class StorageListing(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "connection_id": "sc_1a2b3c",
+        "root": "s3://llm-platform/my-data",
+        "path": "train",
+        "entries": [
+            StorageEntry.EXAMPLE,
+            {
+                "name": "labels.csv",
+                "path": "train/labels.csv",
+                "kind": "file",
+                "size_bytes": 20480,
+                "modified_at": "2026-12-20T10:15:00Z",
+            },
+        ],
+        "next_cursor": None,
+    }
+    connection_id: str
+    root: str = Field(description="the connection's URI")
+    path: str = Field(description="the folder listed; empty is the root")
+    entries: list[StorageEntry] = Field(description="folders, then files, of this page")
+    next_cursor: str | None = Field(None, description="send as `cursor` for the next page; null at the end")
+
+
+class StorageImportRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "paths": ["train", "labels.csv"],
+        "dataset_id": None,
+        "name": "retina-raw",
+    }
+    paths: list[str] = Field(
+        min_length=1, max_length=500, description="files and folders picked, relative to the connection's root"
+    )
+    dataset_id: str | None = Field(None, description="add as a new version of this dataset; null = new dataset")
+    name: str | None = Field(None, description="new dataset name; default is the connection's last folder")

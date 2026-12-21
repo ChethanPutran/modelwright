@@ -34,7 +34,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 - `__init__.py`: (no module docstring)
 - `config.py`: Dataset loading configuration.
-- `data_job_configs.py`: Configs of the data jobs started from the data screens (ISS-0200): a Hub import, scoring a labeling task's items with its suggestion model, and saving a labeling task's labels as a new dataset version.
+- `data_job_configs.py`: Configs of the data jobs started from the data screens (ISS-0200): a Hub or storage-connection import, scoring a labeling task's items with its suggestion model, and saving a labeling task's labels as a new dataset version.
 - `explorer.py`: What the Datasets and Dataset Explorer screens show of an uploaded dataset (d21 "Datasets", "DatasetExplorer").
 - `pipeline_build_config.py`: Config of a data-pipeline build job: one saved revision of a data pipeline, in its project (stage config).
 - `profile.py`: Statistics of an uploaded dataset that need no model and no task: what a table, a time series or a text corpus holds.

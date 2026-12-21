@@ -22,8 +22,21 @@ from typing import Any, Protocol
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.data_job_configs import HubImportConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
-from backend.core.features.data_sources import connection_rules, connections, connectors, hub, importer, providers
-from backend.core.features.data_sources.models import DataSourceError, DataSourceNotFoundError
+from backend.core.features.data_sources import (
+    connection_rules,
+    connections,
+    connectors,
+    hub,
+    importer,
+    providers,
+    storage_browser,
+)
+from backend.core.features.data_sources.models import (
+    DataSourceError,
+    DataSourceNotFoundError,
+    HubUnreachableError,
+    ProviderUnavailableError,
+)
 from backend.core.features.data_sources.store import DataSourceStore, aware
 from backend.core.platform.job_progress import JobProgress, JobStarter
 
@@ -71,6 +84,10 @@ async def secret_exists(project_id: str, name: str) -> bool:
     return True
 
 
+# (provider id, connection URI, credentials) -> a source to browse or read
+SourceFactory = Callable[[str, str, str | None], storage_browser.StorageSource]
+
+
 class DataSourceService:
     def __init__(
         self,
@@ -81,6 +98,7 @@ class DataSourceService:
         secrets: SecretReader = read_secret,
         secret_check: Callable[[str, str], Awaitable[bool]] = secret_exists,
         connector_factory: connectors.ConnectorFactory = connectors.make_connector,
+        source_factory: SourceFactory = storage_browser.make_source,
     ) -> None:
         self.store = store
         self.datasets = datasets
@@ -89,6 +107,7 @@ class DataSourceService:
         self.secrets = secrets
         self.secret_check = secret_check
         self.connector_factory = connector_factory
+        self.source_factory = source_factory
 
     @staticmethod
     def providers() -> list[dict[str, Any]]:
@@ -271,6 +290,86 @@ class DataSourceService:
             raise
         return {"job_id": job_id, "execution_id": started.get("execution_id")}
 
+    # ---------------------------------------------------------------- browsing a connection
+
+    async def _connection(self, project_id: str, connection_id: str) -> Any:
+        row = await self.store.connection(project_id, connection_id)
+        if row is None:
+            raise DataSourceNotFoundError(f"No storage connection {connection_id!r} in this project")
+        return row
+
+    async def browse(
+        self, project_id: str, connection_id: str, path: str, cursor: str | None, limit: int
+    ) -> dict[str, Any]:
+        """One page of the folders and files at ``path`` (relative to the connection's root)."""
+        row = await self._connection(project_id, connection_id)
+        path = storage_browser.clean_path(path)
+        credentials = await self._credentials(row, f"browse of {row.uri}")
+        try:
+            source = await asyncio.to_thread(self.source_factory, row.provider_id, row.uri, credentials)
+            entries, more = await asyncio.to_thread(source.children, path, cursor, limit)
+        except DataSourceError:
+            raise
+        except ValueError as exc:  # a connection URI that no longer parses
+            raise DataSourceError(str(exc)) from exc
+        except Exception as exc:  # the S3 client raises many types; report them as a failed listing
+            logger.warning("Listing %s at %r failed: %s", row.uri, path, type(exc).__name__)
+            raise HubUnreachableError(f"The storage could not be listed ({type(exc).__name__}): {exc}") from exc
+        return {
+            "connection_id": row.id,
+            "root": row.uri,
+            "path": path,
+            "entries": [
+                {"name": e.name, "path": e.path, "kind": e.kind, "size_bytes": e.size, "modified_at": e.modified}
+                for e in entries
+            ],
+            "next_cursor": more,
+        }
+
+    async def _credentials(self, row: Any, reader: str) -> str | None:
+        if not row.secret_name:
+            return None
+        try:
+            return await self.secrets(row.project_id, row.secret_name, reader)
+        except PermissionError as exc:
+            raise DataSourceError(f"The connection's secret cannot be read: {exc}") from exc
+
+    async def start_storage_import(
+        self, project_id: str, connection_id: str, body: dict[str, Any], user_id: str
+    ) -> dict[str, Any]:
+        """Start the job that copies the picked files and folders of a connection into a dataset; returns
+        ``{job_id}``. Paths are checked here; the listing, the size cap and the copy run in the job."""
+        row = await self._connection(project_id, connection_id)
+        if row.provider_id not in ("s3", "local"):
+            raise ProviderUnavailableError(
+                f"Importing from a {row.provider_id} connection is not available yet; S3 and local folders are"
+            )
+        paths = list(dict.fromkeys(storage_browser.clean_path(str(p)) for p in body.get("paths") or []))
+        if not paths:
+            raise DataSourceError("Pick at least one file or folder")
+        if any(not p for p in paths) and len(paths) > 1:
+            paths = [""]  # the whole root already holds everything else
+        name = await asyncio.to_thread(self._import_name, project_id, row.uri, body.get("dataset_id"), body.get("name"))
+        await self._credentials(row, f"import from {row.uri}")  # fail now, not in the job, when it cannot be read
+        job_id = str(uuid.uuid4())
+        record = await self.store.start_import(project_id, row.provider_id, row.uri, None, [], job_id)
+        job_config = HubImportConfig(
+            project_id=project_id,
+            provider_id=row.provider_id,
+            ref=row.uri,
+            name=name,
+            token_secret=row.secret_name,
+            import_id=record.id,
+            connection_id=row.id,
+            paths=paths,
+        )
+        try:
+            started = await self.jobs.start_data_job(job_config, f"Import from {row.uri}", project_id, user_id, job_id)
+        except Exception:
+            await self.store.finish_import(record.id, "failed", None, None)
+            raise
+        return {"job_id": job_id, "execution_id": started.get("execution_id")}
+
 
 async def run_import(
     config: HubImportConfig,
@@ -279,15 +378,27 @@ async def run_import(
     http_factory: HttpFactory = polite_http,
     secrets: SecretReader = read_secret,
     connector_factory: connectors.ConnectorFactory = connectors.make_connector,
+    source_factory: SourceFactory = storage_browser.make_source,
 ) -> dict[str, Any]:
     """The work of a ``dataset_import`` job: read the token (if any), download and store the dataset; returns the
-    new dataset's id and version with a summary."""
+    new dataset's id and version with a summary. With ``connection_id`` it copies the picked files of a storage
+    connection instead."""
     token: str | None = None
     if config.token_secret:
         try:
             token = await secrets(config.project_id, config.token_secret, f"Hub import of {config.ref}")
         except PermissionError as exc:
             raise DataSourceError(f"The {config.provider_id} credentials (token) cannot be read: {exc}") from exc
+    if config.connection_id:
+        source = await asyncio.to_thread(source_factory, config.provider_id, config.ref, token)
+        meta = await importer.import_from_storage(
+            source, datasets, config.provider_id, config.ref, config.paths, config.name, config.project_id, progress
+        )
+        return {
+            "summary": f"Imported {meta.get('files', 0)} file(s) from {config.ref} as {meta['name']} {meta.get('version')}",
+            "dataset_id": meta["id"],
+            "dataset_version": meta.get("version") or "",
+        }
     if config.provider_id in providers.CONNECTOR_HUBS:
         connector = await asyncio.to_thread(connector_factory, config.provider_id, token)
         meta = await importer.import_with_connector(

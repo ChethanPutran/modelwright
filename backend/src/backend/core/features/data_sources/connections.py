@@ -57,7 +57,7 @@ def location(provider_id: str, uri: str) -> tuple[str, str]:
     return bucket, prefix
 
 
-def _s3_client(credentials: str | None) -> Any:
+def s3_client(credentials: str | None) -> Any:
     import boto3
     from botocore.config import Config
 
@@ -84,7 +84,7 @@ def check_s3(row: StorageConnectionRow, credentials: str | None, client: Any = N
 
     try:
         bucket, prefix = s3_location(row.uri)
-        client = client or _s3_client(credentials)
+        client = client or s3_client(credentials)
         client.head_bucket(Bucket=bucket)
         if prefix:
             client.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=1)

@@ -71,6 +71,12 @@ An automation can watch a deployment's model: **Model inputs changed** fires whe
 
 A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
 
+## Importing files from connected storage
+
+Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3** or a local folder, and enter the location (`s3://bucket/prefix`, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection).
+
+Click a connected row to browse it: open folders, tick the files and folders you want (the ticks stay while you move between folders), and choose **Import…**. Folders are copied whole and keep their layout; one ticked file becomes a one-file dataset. Choose a new name, or add the picks as a new version of a dataset; a version holds exactly what you picked that time. The whole selection must fit the dataset size limit, which is checked before anything is downloaded, and the job can be stopped from Jobs. Browsing and importing need the write role, because they read through the connection's stored credentials. Google Cloud Storage and Azure connections are checked but cannot be browsed yet.
+
 ## Dataset statistics
 
 Open **Datasets**, pick a dataset and choose **Statistics**. What you see depends on the kind of data:
