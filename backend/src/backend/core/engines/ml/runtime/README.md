@@ -18,6 +18,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
+- `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
 
 ### Used by other packages (its public interface)
 
@@ -25,7 +26,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Depends on
 
-No other backend package.
+`platform.config`
 
 ### Imported by
 
@@ -33,13 +34,14 @@ No other backend package.
 
 ### Settings read
 
-None.
+`S3_ACCESS_KEY_ID`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_SECRET_ACCESS_KEY`
 
 ### Tests
 
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_forecasting.py`
+- `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`

@@ -20,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.common.job_models import BaseJob, DatasetImportJob, LabelingSuggestionsJob, LabelingVersionJob
 from backend.core.engines.datasets.store import DatasetStore, default_dataset_store
-from backend.core.features.data_sources import connections
+from backend.core.features.data_sources import connections, connectors
 from backend.core.features.data_sources import service as data_sources
 from backend.core.features.data_sources.store import DataSourceStore
 from backend.core.features.labeling import jobs as labeling_jobs
@@ -55,6 +55,7 @@ async def _read_secret(project_id: str, name: str, reader: str) -> str:
 # The Hub client and secret reader of imports; tests replace them (a fake Hub, a fake secret store).
 hub_http: data_sources.HttpFactory = data_sources.polite_http
 read_secret: data_sources.SecretReader = _read_secret
+connector_factory: connectors.ConnectorFactory = connectors.make_connector
 # Where datasets are read and written (the uploads store); tests point it at their own.
 dataset_store: Callable[[], DatasetStore] = default_dataset_store
 
@@ -150,7 +151,7 @@ class DatasetImportHandler(DataJobHandler[DatasetImportJob]):
         try:
             result = await self._run_work(
                 job,
-                lambda progress: data_sources.run_import(config, progress, dataset_store(), hub_http, read_secret),
+                lambda progress: data_sources.run_import(config, progress, dataset_store(), hub_http, read_secret, connector_factory),
                 hold_on_pause=False,
             )
             status = "completed"

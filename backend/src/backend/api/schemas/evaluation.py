@@ -287,6 +287,10 @@ class LeakageCheck(Contract):
     status: Literal["passed", "failed", "not_run"]
     method: str = Field(description="e.g. 'perceptual hash, Hamming distance <= 4'")
     duplicates: int = Field(description="test samples near-duplicate to a training sample")
+    exact: int = Field(0, description="of those, identical to a training sample")
+    near: int = Field(0, description="of those, near-duplicates (not identical)")
+    shared_groups: int = Field(0, description="group values (patient, subject) present in both training and test")
+    examples: list[str] = Field(default_factory=list, description="a few test samples that leak")
 
 
 class PerClassMetrics(Contract):

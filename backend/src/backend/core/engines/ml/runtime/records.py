@@ -87,9 +87,14 @@ def load_records(path: str | Path, split: str | None = None, limit: int | None =
     Load records from a file or directory. For a preprocessed dataset
     directory, `split` picks train/validation (default: all splits).
     """
-    p = Path(path)
     if not str(path):
         raise CorpusError("No input data given")
+    if str(path).startswith(("s3://", "hf://")):  # streamed, never copied whole to disk (streaming.py)
+        from backend.core.engines.ml.runtime import streaming
+
+        stream = streaming.open_stream(str(path), split)
+        return streaming.take(stream, limit) if stream is not None else []
+    p = Path(path)
     if not p.exists():
         raise CorpusError(f"Input data not found: {p}")
     files: list[Path]

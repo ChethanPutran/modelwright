@@ -78,6 +78,12 @@ Rules:
 - [x] Dataset upload screen (the `POST /preprocessing/upload` endpoint exists). `/datasets` page and API. Branch `feat/data-stages`.
 - [x] Import from the Hugging Face Hub as a data-collection source (`huggingface`, dataset viewer API). Branch `feat/data-stages`.
 - [x] Show `stats.json` (document counts, duplicates removed, lengths) in the step details. Branch `feat/data-stages`.
+- [x] Connectors: Kaggle, OpenML, torchvision datasets; GCS and Azure Blob connection checks (ISS-0391).
+- [x] Evaluation slices and train/test leakage (exact, near-duplicate, group) for image-folder classifiers; dataset `split_leakage` check (ISS-0112, ISS-0392).
+- [x] Streaming record sources (`s3://` platform bucket shards, `hf://`) behind `load_records` (ISS-0394).
+- [x] Synthetic rows: the `synthesize` data-pipeline step (table, text, image).
+- [x] `graph` and `point_cloud` modalities featurized into descriptor tables (ISS-0393).
+- [ ] Leakage and slices for table and text evaluation; storage browsing and import from GCS/Azure/S3 connections; a native graph/point-cloud network; epoch-wise streaming training.
 
 ## Evaluation and deployment (d07, d18)
 - [x] Batch inference stage (run a stored model over a dataset). Branch `feat/batch-inference`.
