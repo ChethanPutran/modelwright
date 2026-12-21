@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import secrets
 import shlex
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 
 from backend.core.pipeline.compute.cloud.base import (
     CloudComputeConfigError,
@@ -34,14 +34,19 @@ class SshClient(Protocol):
 
 
 class ParamikoClient:
-    """The real client (paramiko)."""
+    """The real client (paramiko). ``accept_new_host_key``: trust the key of a machine this platform has just created
+    through its provider's API (its address came from that API); otherwise the host must be in known_hosts."""
+
+    def __init__(self, accept_new_host_key: bool = False) -> None:
+        self.accept_new_host_key = accept_new_host_key
 
     def run(self, host: str, user: str, key_path: str, command: str) -> tuple[int, str, str]:
         import paramiko  # lazy: the platform runs without it
 
         client = paramiko.SSHClient()
         client.load_system_host_keys()
-        client.set_missing_host_key_policy(paramiko.RejectPolicy())
+        policy = paramiko.AutoAddPolicy() if self.accept_new_host_key else paramiko.RejectPolicy()
+        client.set_missing_host_key_policy(policy)
         try:
             client.connect(host, username=user, key_filename=key_path, timeout=SSH_TIMEOUT_SECONDS)
             _stdin, stdout, stderr = client.exec_command(command, timeout=SSH_TIMEOUT_SECONDS)
@@ -57,6 +62,17 @@ class SshGpuTarget(CloudComputeTarget):
     label: ClassVar[str] = "GPU machine over SSH"
     required_settings: ClassVar[tuple[str, ...]] = ("COMPUTE_CLOUD_SSH_KEY_PATH",)
     required_package: ClassVar[str | None] = "paramiko"
+    fields: ClassVar[tuple[dict[str, Any], ...]] = (
+        {
+            "key": "host",
+            "label": "Host",
+            "required": True,
+            "placeholder": "203.0.113.20",
+            "helperText": "Must already be in the API host's known_hosts; the worker package or repository must be "
+            "installed there.",
+        },
+        {"key": "user", "label": "User", "required": False, "helperText": "Empty uses COMPUTE_CLOUD_SSH_USER."},
+    )
 
     def __init__(self, client: SshClient | None = None) -> None:
         self._client = client
@@ -78,6 +94,8 @@ class SshGpuTarget(CloudComputeTarget):
         return out.strip()
 
     def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
+        if not spec.host:
+            raise CloudComputeConfigError("Give the address of the GPU machine (host)")
         user, key = self._login(spec)
         hostname = self._run(spec.host, user, key, "hostname")
         # The command starts the node agent (its machine id is the hostname); it runs detached and prints its pid.

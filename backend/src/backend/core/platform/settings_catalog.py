@@ -230,6 +230,18 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("COMPUTE_RAY_ADDRESS", "Ray address", "text", "For ORCHESTRATION_BACKEND=ray."),
                         f("COMPUTE_CLOUD_SSH_KEY_PATH", "Cloud GPU SSH key file", "path", "Private key used to start workers on provisioned GPU machines."),
                         f("COMPUTE_CLOUD_SSH_USER", "Cloud GPU SSH user", "text"),
+                        f("COMPUTE_LAMBDA_API_KEY", "Lambda Cloud API key", "secret"),
+                        f(
+                            "COMPUTE_LAMBDA_SSH_KEY_NAME",
+                            "Lambda SSH key name",
+                            "text",
+                            "Name of the SSH key registered at Lambda whose private key is the cloud GPU SSH key file.",
+                        ),
+                        f("COMPUTE_LAMBDA_API_URL", "Lambda Cloud API", "text"),
+                        f("COMPUTE_RUNPOD_API_KEY", "RunPod API key", "secret"),
+                        f("COMPUTE_RUNPOD_API_URL", "RunPod API", "text"),
+                        f("COMPUTE_RUNPOD_CLOUD", "RunPod cloud", "text", "SECURE or COMMUNITY."),
+                        f("COMPUTE_RUNPOD_DISK_GB", "RunPod container disk (GB)", "number"),
                         f(
                             "COMPUTE_WORKER_PACKAGE",
                             "Worker package",

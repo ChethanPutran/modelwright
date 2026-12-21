@@ -84,7 +84,7 @@ function AddComputeDialog({ onClose, onAddThisMachine, onRegister }) {
         <ChoiceCard title="Another server" selected={choice === 'server'} onSelect={() => setChoice('server')}
           description="Get a one-time command to run on it. Its agent then reports here under Discovered; add it to choose its workers." />
         <ChoiceCard title="A GPU machine over SSH" selected={choice === 'ssh'} onSelect={() => setChoice('ssh')}
-          description="Use Provision over SSH below: the platform logs in and starts the agent for you." />
+          description="Use Provision… below: the platform starts the agent over SSH or at a cloud provider." />
         <ChoiceCard title="A cloud provider" tag="coming soon" disabled selected={false} onSelect={() => {}}
           description="Create machines at a GPU cloud and attach them (D23 phase 7)." />
       </DialogContent>

@@ -91,6 +91,16 @@ class Settings(BaseSettings):
     # logs in as. The key is a path, never the key itself.
     COMPUTE_CLOUD_SSH_KEY_PATH: str = ""
     COMPUTE_CLOUD_SSH_USER: str = "ubuntu"
+    # Cloud GPU providers (D23 phase 7b): Lambda instances are created through its API and bootstrapped over SSH with
+    # COMPUTE_CLOUD_SSH_KEY_PATH (whose public key is registered at Lambda as COMPUTE_LAMBDA_SSH_KEY_NAME); RunPod pods
+    # run COMPUTE_WORKER_IMAGE with the join command. Both install nothing else: the worker must reach Redis.
+    COMPUTE_LAMBDA_API_KEY: str = ""
+    COMPUTE_LAMBDA_API_URL: str = "https://cloud.lambda.com/api/v1"
+    COMPUTE_LAMBDA_SSH_KEY_NAME: str = ""
+    COMPUTE_RUNPOD_API_KEY: str = ""
+    COMPUTE_RUNPOD_API_URL: str = "https://api.runpod.io/v2"
+    COMPUTE_RUNPOD_CLOUD: Literal["SECURE", "COMMUNITY"] = "SECURE"
+    COMPUTE_RUNPOD_DISK_GB: int = Field(default=50, ge=1, le=4096)
     # What a machine installs to run a worker instead of checking out the repository: a pip requirement for the
     # backend package, e.g. "backend[cu] @ https://host/backend-0.1.0-py3-none-any.whl" (built with `uv build --wheel`).
     COMPUTE_WORKER_PACKAGE: str = ""

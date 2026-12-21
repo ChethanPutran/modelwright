@@ -1,4 +1,4 @@
-// Provision over SSH (POST /compute/cloud/machines): the platform logs in to a GPU machine and starts a worker that joins
+// Provision a GPU machine (POST /compute/cloud/machines): over SSH, or created at a provider (Lambda, RunPod); its worker joins
 // the shared queue. Lists the machines it started and stops their workers. Targets come from GET /compute/cloud/targets.
 import { useState } from 'react';
 import {
@@ -12,7 +12,7 @@ import { errorText, runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import { getCloudTargets, listCloudMachines, provisionCloudMachine, terminateCloudMachine } from './api';
 
-const EMPTY = { host: '', user: '', gpu_count: 1, gpu_hour_rate: 0, label: '' };
+const EMPTY = { gpu_count: 1, gpu_hour_rate: 0, label: '' };
 
 export default function CloudMachines({ onChanged, onMessage }) {
   const targets = useApiData(getCloudTargets);
@@ -27,7 +27,12 @@ export default function CloudMachines({ onChanged, onMessage }) {
   const list = targets.data || [];
   const chosen = list.find((t) => t.id === (provider || list.find((x) => x.state === 'available')?.id));
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const valid = chosen?.state === 'available' && form.host.trim() && Number(form.gpu_count) >= 1 && Number(form.gpu_hour_rate) >= 0;
+  // The target's own fields (host and user over SSH, instance type and region at a provider) come from the backend.
+  const fields = chosen?.fields || [];
+  const text = (key) => String(form[key] ?? '').trim();
+  const valid = chosen?.state === 'available' && fields.every((f) => !f.required || text(f.key))
+    && Number(form.gpu_count) >= 1 && Number(form.gpu_hour_rate) >= 0;
+  const where = text('host') || text('instance_type') || chosen?.label;
 
   const submit = async () => {
     setBusy(true);
@@ -35,15 +40,14 @@ export default function CloudMachines({ onChanged, onMessage }) {
     try {
       await provisionCloudMachine({
         provider: chosen.id,
-        host: form.host.trim(),
-        user: form.user.trim(),
+        ...Object.fromEntries(fields.map((f) => [f.key, text(f.key)])),
         gpu_count: Number(form.gpu_count),
         gpu_hour_rate: Number(form.gpu_hour_rate),
         label: form.label.trim(),
       });
       setOpen(false);
       setForm(EMPTY);
-      onMessage({ severity: 'success', text: `Started a worker on ${form.host.trim()}. It appears under Machines once it reports.` });
+      onMessage({ severity: 'success', text: `Started a worker on ${where}. It appears under Machines once it reports.` });
       machines.reload();
       onChanged();
     } catch (err) {
@@ -56,7 +60,9 @@ export default function CloudMachines({ onChanged, onMessage }) {
   const terminate = async (m) => {
     const ok = await confirm({
       title: `Stop the worker on ${m.label || m.host}?`,
-      message: 'The worker process is killed over SSH. Its price still applies to the steps it already ran.',
+      message: m.provider === 'ssh'
+        ? 'The worker process is stopped over SSH. Its price still applies to the steps it already ran.'
+        : `The ${m.provider} machine is deleted (its step is queued again). Its price still applies to the steps it already ran.`,
       confirmLabel: 'Stop worker', destructive: true,
     });
     if (!ok) return;
@@ -68,18 +74,18 @@ export default function CloudMachines({ onChanged, onMessage }) {
   return (
     <Panel
       variant="card"
-      title="Provisioned over SSH"
-      actions={<Can action="write" platform what="provision a machine"><Button size="small" variant="outlined" onClick={() => setOpen(true)}>Provision over SSH…</Button></Can>}
+      title="Provisioned GPU machines"
+      actions={<Can action="write" platform what="provision a machine"><Button size="small" variant="outlined" onClick={() => setOpen(true)}>Provision…</Button></Can>}
       sx={{ pb: '6px' }}
     >
       {machines.error && <Alert severity="error" sx={{ mx: 2, mb: 1.5 }}>Could not list provisioned machines: {machines.error}</Alert>}
       {!machines.error && !(machines.data || []).length && (
         <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
-          No machines started by the platform yet. Provision over SSH… logs in to a GPU machine and starts a worker.
+          No machines started by the platform yet. Provision… starts a worker on a GPU machine over SSH or at a cloud provider.
         </Typography>
       )}
       {(machines.data || []).length > 0 && (
-        <Table size="small" aria-label="Machines provisioned over SSH" sx={compactTableSx}>
+        <Table size="small" aria-label="Provisioned GPU machines" sx={compactTableSx}>
           <TableHead>
             <TableRow>
               <TableCell>Machine</TableCell><TableCell>Host</TableCell><TableCell>Target</TableCell><TableCell>GPUs</TableCell>
@@ -111,7 +117,7 @@ export default function CloudMachines({ onChanged, onMessage }) {
       )}
 
       <Dialog open={open} onClose={() => !busy && setOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Provision over SSH</DialogTitle>
+        <DialogTitle>Provision a GPU machine</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {targets.error && <Alert severity="error">Could not load targets: {targets.error}</Alert>}
@@ -126,9 +132,10 @@ export default function CloudMachines({ onChanged, onMessage }) {
             {chosen?.state === 'unavailable' && chosen.required_settings.length > 0 && (
               <Alert severity="info">Set {chosen.required_settings.join(', ')} in backend/.env and restart the API.</Alert>
             )}
-            <TextField label="Host" size="small" required value={form.host} onChange={set('host')} placeholder="203.0.113.20"
-                       helperText="Must already be in the API host's known_hosts; the worker package or repository must be installed there." />
-            <TextField label="User" size="small" value={form.user} onChange={set('user')} helperText="Empty uses COMPUTE_CLOUD_SSH_USER." />
+            {fields.map((f) => (
+              <TextField key={f.key} label={f.label} size="small" required={f.required} value={form[f.key] ?? ''}
+                         onChange={set(f.key)} placeholder={f.placeholder} helperText={f.helperText} />
+            ))}
             <Stack direction="row" spacing={2}>
               <TextField label="GPUs" size="small" type="number" value={form.gpu_count} onChange={set('gpu_count')}
                          slotProps={{ htmlInput: { min: 1, max: 64 } }} sx={{ flex: 1 }} />
