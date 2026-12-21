@@ -15,6 +15,7 @@ export function editableUnit(unit) {
     pools: [...(unit.pools || [])],
     rate: unit.rate ?? null,
     desired: unit.desired || 'running',
+    project_ids: [...(unit.project_ids || [])],
   };
 }
 
@@ -86,5 +87,6 @@ export function unitSpecs(units) {
     pools: POOLS.filter((p) => u.pools.includes(p)),
     rate: num(u.rate),
     desired: u.desired,
+    project_ids: [...new Set((u.project_ids || []).filter(Boolean))],
   }));
 }
