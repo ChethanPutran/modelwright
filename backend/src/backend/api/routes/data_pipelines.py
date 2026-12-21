@@ -25,6 +25,7 @@ from backend.api.schemas.data_pipelines import (
     DataStepSpec,
 )
 from backend.api.schemas.pipelines import PipelineCode
+from backend.controllers import dependents
 from backend.controllers.data_pipeline_controller import DataPipelineController
 from backend.core.features.data_pipelines import (
     FRAMEWORKS,
@@ -148,7 +149,11 @@ async def update_data_pipeline(
 async def delete_data_pipeline(
     data_pipeline_id: str, request: Request, service: DataPipelineService = Depends(get_data_pipeline_service)
 ) -> Response:
-    """Delete the pipeline and its cached previews; datasets it built are kept."""
+    """Delete the pipeline and its cached previews; datasets it built are kept. Refused with 409 while a saved
+    pipeline has a Data pipeline step on it."""
+    users = await dependents.users_of_data_pipeline(current_project(request), data_pipeline_id)
+    if users:
+        raise HTTPException(status_code=409, detail=dependents.refusal("data pipeline", users))
     try:
         await service.delete(current_project(request), data_pipeline_id)
     except DefinitionNotFoundError as exc:
