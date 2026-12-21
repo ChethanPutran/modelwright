@@ -913,10 +913,14 @@ async def update_definition(
 
 
 @router.delete("/definitions/{pipeline_id}", status_code=204)
-async def delete_definition(pipeline_id: str, http_request: HttpRequest) -> None:
-    """Delete a saved pipeline; its runs are kept. Refused with 409 while an automation runs it."""
+async def delete_definition(
+    pipeline_id: str,
+    http_request: HttpRequest,
+    force: bool = Query(False, description="delete although something uses it (the users are then left pointing at nothing)"),
+) -> None:
+    """Delete a saved pipeline; its runs are kept. Refused with 409 while an automation runs it, unless ``force`` is set."""
     users = await dependents.users_of_pipeline(current_project(http_request), pipeline_id)
-    if users:
+    if users and not force:
         raise HTTPException(status_code=409, detail=dependents.refusal("pipeline", users))
     try:
         await get_workspace_store().delete_definition(current_project(http_request), pipeline_id)

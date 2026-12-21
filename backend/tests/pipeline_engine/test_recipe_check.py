@@ -44,3 +44,24 @@ def test_settings_the_stage_no_longer_accepts_are_listed() -> None:
     assert report["orphaned_settings"] == ["removed_option"] and report["ok"] is False
     bad = {**RECIPE, "settings": {"learning_rate": -5}}
     assert "learning_rate" in str(check_recipe(bad, _doc())["invalid_settings"])
+
+
+def test_stages_the_pipeline_lacks_are_unused_and_stages_the_recipe_lacks_are_flagged() -> None:
+    recipe = {
+        **RECIPE,
+        "stages": {"tokenization": {"vocab_size": 100}, "preprocessing@gone": {"chunk_size_words": 100}},
+    }
+    doc = _doc(
+        {"id": "t", "type": "training", "settings": {"recipe": "rc1"}},
+        {"id": "p", "type": "preprocessing", "name": "Prep", "settings": {}},
+        {"id": "e", "type": "evaluation", "name": "Eval", "settings": {}},
+        {"id": "g", "type": "model_graph", "settings": {}},
+    )
+    report = check_recipe(recipe, doc)
+    assert report["unused_stages"] == ["preprocessing@gone", "tokenization"]
+    assert [s["node"] for s in report["uncovered_steps"]] == [
+        "p",
+        "e",
+    ]  # training and the model graph are never flagged
+    covered = check_recipe({**RECIPE, "stages": {"preprocessing": {"chunk_size_words": 100}}}, doc)
+    assert [s["node"] for s in covered["uncovered_steps"]] == ["e"] and covered["unused_stages"] == []

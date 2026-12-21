@@ -157,13 +157,16 @@ async def search(
     filters: str | None = Query(None, description="comma-separated HubFilter ids"),
     limit: int = Query(20, ge=1, le=MAX_RESULTS),
     cursor: str | None = Query(None, description="from next_cursor"),
+    token_secret: str | None = Query(None, description="project secret with the hub's credentials (Kaggle)"),
     project_id: str = Depends(auth.current_project),
     service: DataSourceService = Depends(get_data_source_service),
 ) -> dict[str, Any]:
     """Hub search results with downloads, licence and a usability assessment; imported ones say so."""
     chosen = [f for f in (filters or "").split(",") if f]
     try:
-        return await service.search(provider_id, project_id, q.strip(), type, sort, chosen, limit, cursor)
+        return await service.search(
+            provider_id, project_id, q.strip(), type, sort, chosen, limit, cursor, token_secret
+        )
     except DataSourceError as exc:
         raise _http_error(exc) from exc
 
@@ -172,11 +175,13 @@ async def search(
 async def item_details(
     provider_id: str,
     ref: str = Query(..., description="e.g. 'eye-research/aptos-2019-blindness'"),
+    token_secret: str | None = Query(None, description="project secret with the hub's credentials (Kaggle)"),
+    project_id: str = Depends(auth.current_project),
     service: DataSourceService = Depends(get_data_source_service),
 ) -> dict[str, Any]:
     """Configs, splits, columns and Parquet size of a Hub dataset, for the Import dialog."""
     try:
-        return await service.details(provider_id, ref)
+        return await service.details(provider_id, ref, project_id, token_secret)
     except DataSourceError as exc:
         raise _http_error(exc) from exc
 

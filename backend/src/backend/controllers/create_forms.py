@@ -234,7 +234,7 @@ def connection_form() -> CreateForm:
                 label="Location",
                 type="text",
                 required=True,
-                help="s3://bucket/prefix, or an absolute folder under the data or input folders",
+                help="s3://bucket/prefix, gs://bucket/prefix, az://container/prefix, or an absolute folder under the data or input folders",
             ),
             FormField(
                 key="access",

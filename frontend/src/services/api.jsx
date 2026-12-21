@@ -743,8 +743,8 @@ class APIService {
     });
   }
 
-  deleteModelGraph(graphId) {
-    return this.request(`/model-graphs/${encodeURIComponent(graphId)}`, { method: 'DELETE' });
+  deleteModelGraph(graphId, force = false) {
+    return this.request(`/model-graphs/${encodeURIComponent(graphId)}`, { method: 'DELETE', params: force ? { force: true } : undefined });
   }
 
   getModelGraphRevisions(graphId) {

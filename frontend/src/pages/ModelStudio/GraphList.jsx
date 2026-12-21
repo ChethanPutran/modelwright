@@ -9,7 +9,7 @@ import Can from '../../components/ui/Can.jsx';
 import useApiData from '../../hooks/useApiData';
 import { apiService } from '../../services/api';
 import { formatAgo } from '../../utils/format';
-import { runAction } from '../../utils/plannedAction';
+import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 
@@ -50,7 +50,7 @@ export default function ModelGraphs() {
       confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;
-    setNotice(await runAction(() => apiService.deleteModelGraph(g.id), `Deleted ${g.name}.`));
+    setNotice(await runGuardedDelete((force) => apiService.deleteModelGraph(g.id, force), confirm, `Deleted ${g.name}.`));
     list.reload();
   };
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };

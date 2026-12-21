@@ -582,6 +582,22 @@ Notes:
 - Components whose implementation is more than one PyTorch call (for example `CausalSelfAttention`, `TimestepEmbedding`, `UNetResBlock`, `SelectiveScan`) ship a **source template**: their class source is copied into the exported project's `components/` folder so exported code has no platform dependency ([d12](d12-codegen-and-sync.md)).
 - Library coverage per spec category (MLP, CNN, RNN, attention, SSM, diffusion blocks, flow matching, GAN/VAE helpers, GNN via PyG-style message passing, point cloud, embeddings, norms, activations, losses, math) is a catalogue task listed in [d03-feature-breakdown.md](d03-feature-breakdown.md); losses are components but are placed in **objective graphs** referenced by the recipe, not in the architecture, to respect spec constraint 6.
 
+### 9.x Classical estimators (`estimator.*`, ISS-0395 to ISS-0399)
+
+Status note (2026-12-21, `core/engines/model_studio/estimators.py`). The `estimator` category adds 24 components over
+scikit-learn: scalers and PCA (transforms), linear, ridge, lasso, elastic net, logistic regression, decision trees, random
+forests, histogram gradient boosting, SVC and SVR, k-NN, Gaussian naive Bayes, k-means, and optional xgboost and lightgbm
+classifiers and regressors. Parameters, defaults and limits come from the Pydantic models in `estimator_config.py`.
+Ports: input `x` (`float [B, F]`); a classifier outputs `pred` (`int64 [B]`) and `proba` (`[B, C]`), a regressor `pred`,
+k-means `labels` and `transform` (`[B, k]`), a transform `out`. Parameter count is n/a (0) statically; the trainer reports the
+fitted size. An estimator graph is one chain (transforms, then at most one model) and cannot contain neural-network
+components (`E-EST-001`): estimators have no autograd, epochs or checkpoints, so code generation emits a scikit-learn
+`Pipeline` (`build_model()`, `run(model, x)`) instead of PyTorch, the dry run fits the pipeline on random rows, and
+`train_graph` hands the graph to `estimator_trainer.py`. The target is the dataset's target column, not a port. Models
+are saved with skops (`model.skops`, SHA-256 in `spec.json`, loaded only after the hash and an allow-list of types
+check; never pickle) and run by `ml/runtime/estimator_runtime.py`, which evaluation, batch inference and the
+torch-free `/predict` server share.
+
 ## 10. Versioning and migration
 
 Three independent version axes:
@@ -648,6 +664,14 @@ Compilation (`torch.compile` graph breaks) and JAX targets are not covered. Late
 | `W-MEM-101` | warning | Estimated peak memory > 90% of smallest device in run spec | memory problems |
 | `E-MEM-001` | error | Parameters + optimizer state alone exceed device memory with chosen strategy | memory problems |
 | `W-CUSTOM-101` | info | Custom node without shape function; shapes unchecked until dry-run | custom operations |
+| `E-EST-001` | error | A neural-network component in an estimator graph (estimators and gradient-trained layers cannot share a graph) | estimator graphs |
+| `E-EST-002` | error | Estimator graph is not one chain: more than one model, a model that is not last, a branch, or a `__` in a node id | estimator graphs |
+| `E-EST-003` | error | Estimator graph output not from the last step, or not exactly one input | estimator graphs |
+| `E-EST-004` | error | Estimator needs an optional package that is not installed (xgboost, lightgbm) | estimator graphs |
+| `E-EST-005` | error | Classifier on a regression target (or the reverse), or several target columns; raised by the trainer | estimator graphs |
+| `E-EST-006` | error | Estimators train on tables, not image folders; raised by the trainer | estimator graphs |
+| `W-EST-101` | warning | Scale-sensitive estimator (SVM, k-NN, linear, k-means, PCA) with no scaler before it | estimator graphs |
+| `W-EST-102` | warning | An objective graph is ignored by an estimator graph | estimator graphs |
 | `E-DRYRUN-001` | error | Dry-run failed (traceback mapped to node) | ground truth |
 | `W-DRYRUN-101` | warning | Dry-run shape disagrees with static rule (component bug) | ground truth |
 

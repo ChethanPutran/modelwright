@@ -200,7 +200,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             scheduler=c.scheduler, grad_clip=c.grad_clip, early_stopping_patience=c.early_stopping_patience,
             target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
             validation_split=c.validation_split, seed=c.seed, device="cpu" if c.device == "cpu" else "auto",
-            resume_from=c.resume_from, normalization_path=c.normalization_path,
+            resume_from=c.resume_from, normalization_path=c.normalization_path, cv_folds=c.cv_folds,
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
             extras=_extras(c), distributed=_distribution(c),
         )

@@ -59,6 +59,8 @@ MODALITIES.register("image", "backend.core.engines.ml.modalities.image.modality:
 MODALITIES.register("timeseries", "backend.core.engines.ml.modalities.timeseries.modality:TIMESERIES")
 MODALITIES.register("audio", "backend.core.engines.ml.modalities.audio.modality:AUDIO")
 MODALITIES.register("video", "backend.core.engines.ml.modalities.video.modality:VIDEO")
+MODALITIES.register("graph", "backend.core.engines.ml.modalities.graph.modality:GRAPH")
+MODALITIES.register("point_cloud", "backend.core.engines.ml.modalities.point_cloud.modality:POINT_CLOUD")
 
 
 def get_modality(name: str | None = None) -> Modality:

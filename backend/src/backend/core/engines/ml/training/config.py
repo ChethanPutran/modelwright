@@ -176,6 +176,7 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), discriminator_steps (GAN)"
     )
     target_column: str = Field(default="", description="Label column for CSV/Parquet data (empty = last column)")
+    cv_folds: int = Field(default=0, ge=0, le=20, description="Estimator graphs (scikit-learn): k-fold cross-validation on the training split (0 = off)")
     weight_decay: float = Field(default=0.01, ge=0, le=1, description="AdamW weight decay")
     scheduler: Literal["cosine", "linear", "constant"] = Field(default="cosine", description="Learning-rate schedule after warmup")
     warmup_ratio: float = Field(default=0.05, ge=0, le=0.5, description="Share of steps spent warming the learning rate up (LM)")

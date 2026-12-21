@@ -85,6 +85,7 @@ class GraphTrainingParams:
     gradient_accumulation_steps: int = 1
     extras: OptimExtras = field(default_factory=OptimExtras)
     distributed: DistributedConfig = field(default_factory=DistributedConfig)
+    cv_folds: int = 0  # estimator graphs only: k-fold cross-validation on the train split (0 or 1 = off)
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
@@ -224,7 +225,15 @@ def _feature_statistics(x: Any, train_idx: Any, spec: Any, normalization_path: s
 def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Train the graph; returns paths, metrics and history. Honours pause and stop through ``hooks.control``.
 
-    With ``params.distributed`` set (and more than one process) the run is spawned across ranks (DDP or FSDP)."""
+    A scikit-learn graph is fitted by its own trainer. Otherwise, with ``params.distributed`` set (and more than one
+    process) the run is spawned across ranks (DDP or FSDP)."""
+    from backend.core.engines.model_studio import estimators
+
+    if estimators.is_estimator_package(ModelPackage.model_validate(params.package)):
+        from backend.core.engines.model_studio.estimator_trainer import train_estimator
+
+        return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
+
     hooks = hooks or RunHooks()
     if distributed.current() is None and params.distributed.is_distributed:
         return distributed.launch(_train_graph, params, params.distributed, hooks)

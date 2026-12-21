@@ -14,7 +14,7 @@ export const getRecipeForm = (id) => apiService.request(`${recipe(id)}/form`);
 /** The New Recipe dialog's fields. */
 export const getRecipeCreateForm = () => apiService.request('/recipes/forms/create');
 export const createRecipe = (body) => apiService.request('/recipes', { method: 'POST', data: body });
-export const deleteRecipe = (id) => apiService.request(recipe(id), { method: 'DELETE' });
+export const deleteRecipe = (id, force = false) => apiService.request(recipe(id), { method: 'DELETE', params: force ? { force: true } : undefined });
 /** The recipe checked against a saved pipeline (D22 §4.4): { ok, steps_using_recipe, problems, orphaned_settings, invalid_settings }. */
 export const checkRecipe = (id, pipelineId) => apiService.request(`${recipe(id)}/check`, { params: { pipeline_id: pipelineId } });
 /** A new revision without the settings the training stage no longer accepts. */
@@ -30,3 +30,6 @@ export const getStages = () => apiService.getStageCatalog();
 /** Columns of the dataset a recipe is bound to (name, type, missing, common values), for settings that name a column. */
 export const getDatasetColumns = (id, version) =>
   apiService.request(`/datasets/${encodeURIComponent(id)}/columns`, { params: version ? { version } : undefined });
+/** A recipe seeded from a saved pipeline: its Training step, graph, dataset and the settings of its other stages. */
+export const createRecipeFromPipeline = (name, pipelineId) =>
+  apiService.request('/recipes/from-pipeline', { method: 'POST', data: { name, pipeline_id: pipelineId } });

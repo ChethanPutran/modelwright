@@ -280,6 +280,8 @@ def _featurize() -> dict[str, Any]:
     image = {"modality": ["image"]}
     audio = {"modality": ["audio"]}
     video = {"modality": ["video"]}
+    clouds = {"modality": ["point_cloud"]}
+    shapes = {"modality": ["point_cloud", "graph"]}
     return {
         "id": "featurize",
         "name": "Featurize",
@@ -368,6 +370,14 @@ def _featurize() -> dict[str, Any]:
                 step=0.1,
                 default=_default(C, "clip_seconds"),
                 showWhen=audio,
+            ),
+            _field(
+                "n_points", "Points per cloud", "number", min=16, max=65536, default=_default(C, "n_points"),
+                showWhen=clouds, helperText=C.model_fields["n_points"].description,
+            ),
+            _field(
+                "radial_bins", "Histogram bins", "number", min=2, max=64, default=_default(C, "radial_bins"),
+                showWhen=shapes, helperText=C.model_fields["radial_bins"].description,
             ),
             _field(
                 "frames_per_clip",
@@ -694,6 +704,11 @@ def _training() -> dict[str, Any]:
             _field(
                 "save_total_limit", "Checkpoints kept", "number", min=1, max=50,
                 default=_default(C, "save_total_limit"), showWhen=lm,
+            ),
+            _field(
+                "cv_folds", "Cross-validation folds (estimator graphs, 0 = off)", "number", min=0, max=20,
+                default=_default(C, "cv_folds"), showWhen=graph,
+                helperText=C.model_fields["cv_folds"].description,
             ),
             _field(
                 "resume_from", "Resume from (output folder of a stopped run)", "text",

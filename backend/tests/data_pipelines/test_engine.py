@@ -303,3 +303,52 @@ def test_yaml_lists_steps_in_run_order_with_inputs() -> None:
     text = graph.yaml_text("prep", document)
     assert text.index("id: src") < text.index("id: clean") < text.index("id: out")
     assert "inputs:\n  - split\n  - aug" in text
+
+
+def test_synthesize_makes_seeded_noisy_copies_of_train_rows_only(store: DatasetStore, tmp_path: Path) -> None:
+    table = tmp_path / "rows.csv"
+    with table.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["score", "city", "note"])
+        writer.writerows([[10 + i * 3, "Oslo" if i % 2 else "Rome", f"the quick brown fox number {i} jumps"] for i in range(30)])
+
+    def document(**settings_: Any) -> dict[str, Any]:
+        return {
+            "nodes": [
+                node("src", "table_file", path=str(table)),
+                node("split", "split", train=0.7, validation=0.15, test=0.15),
+                node("syn", "synthesize", **settings_),
+            ],
+            "edges": edges(("src", "split"), ("split", "syn")),
+        }
+
+    first = engine.run_graph(document(copies=2, noise=0.2, seed=5), "syn", context(store))
+    assert first.error is None, first.error
+    rows = first.rows("syn")
+    made = [r for r in rows if r.variant == "synthetic"]
+    train = [r for r in first.rows("split") if r.fields["split"] == "train"]
+    assert len(made) == 2 * len(train) and all(r.fields["split"] == "train" and r.fields["synthetic"] == 1 for r in made)
+    assert all(isinstance(r.fields["score"], int) for r in made) and any(r.fields["score"] != 10 for r in made)
+    again = engine.run_graph(document(copies=2, noise=0.2, seed=5), "syn", context(store))
+    assert [r.fields for r in again.rows("syn")] == [r.fields for r in rows]
+    other = engine.run_graph(document(copies=2, noise=0.2, seed=6), "syn", context(store))
+    assert [r.fields for r in other.rows("syn")] != [r.fields for r in rows]
+
+    text = engine.run_graph(document(method="text_edit", column="note", word_dropout=0.3, apply_to="all"), "syn", context(store))
+    edited = [r for r in text.rows("syn") if r.variant == "synthetic"]
+    assert len(edited) == 30 and all(r.fields["note"].split() for r in edited)
+    missing = engine.run_graph(document(method="text_edit"), "syn", context(store))
+    assert isinstance(missing.error, StepError) and missing.error.field == "column"
+    no_images = engine.run_graph(document(method="image_augment"), "syn", context(store))
+    assert isinstance(no_images.error, StepError) and no_images.error.field == "method"
+
+
+def test_synthesize_augments_images_and_is_listed_in_the_catalog(store: DatasetStore, tmp_path: Path) -> None:
+    dataset_id = upload_folder(store, image_folder(tmp_path / "pets"))
+    doc = {
+        "nodes": [node("src", "image_folder", dataset_id=dataset_id), node("syn", "synthesize", method="image_augment", apply_to="all")],
+        "edges": edges(("src", "syn")),
+    }
+    run = engine.run_graph(doc, "syn", context(store))
+    assert run.error is None and len([r for r in run.rows("syn") if r.variant == "synthetic"]) == 7
+    assert any(s["id"] == "synthesize" and not s["disabled"] for s in step_catalog())

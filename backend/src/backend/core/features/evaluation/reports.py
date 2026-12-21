@@ -38,7 +38,7 @@ PREVIOUS_VERSION = "previous_version"
 
 LEAKAGE_NOT_RUN = {
     "status": "not_run",
-    "method": "the evaluation stage does not check for train/test near-duplicates yet",
+    "method": "the leakage check runs for image-folder classifiers; this report has none",
     "duplicates": 0,
 }
 
@@ -243,11 +243,10 @@ class EvaluationReports:
             "per_class": per_class,
             "insights": _insights(report),
             "confusion_matrix": {"labels": matrix["labels"], "matrix": matrix["matrix"]} if matrix else None,
-            # Slices need per-sample metadata (camera, quality, ...) that datasets do not carry yet (ISS-0112).
-            "slices": [],
+            "slices": report.get("slices") or [],
             "mistakes_preview": [self._mistake(report_id, m) for m in mistakes[:MISTAKES_PREVIEW]],
             "mistakes_total": int(report.get("mistakes_total", len(mistakes))),
-            "leakage_check": LEAKAGE_NOT_RUN,
+            "leakage_check": report.get("leakage_check") or LEAKAGE_NOT_RUN,
             "report_uri": str(step["outputs"]["report_path"]),
         }
 

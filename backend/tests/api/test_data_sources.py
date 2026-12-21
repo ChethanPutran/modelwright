@@ -11,6 +11,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -123,6 +124,14 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
 
     monkeypatch.setattr(data_jobs, "hub_http", http)
     monkeypatch.setattr(data_jobs, "read_secret", read_secret)
+    made: list[tuple[str, str | None]] = []  # (provider, credentials) of every connector the service made
+    fakes: dict[str, Any] = {}
+
+    def connector_factory(provider_id: str, credentials: str | None) -> Any:
+        made.append((provider_id, credentials))
+        return fakes[provider_id]
+
+    monkeypatch.setattr(data_jobs, "connector_factory", connector_factory)
     app = FastAPI()
 
     @app.middleware("http")
@@ -135,7 +144,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
         async def secret_check(project_id: str, name: str) -> bool:
             return name in secrets
 
-        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret, secret_check)
+        service = DataSourceService(get_data_source_store(), datasets, harness.jobs, http, read_secret, secret_check, connector_factory)
         app.dependency_overrides[get_data_source_service] = lambda: service
         yield {
             "client": client,
@@ -145,6 +154,8 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
             "datasets": datasets,
             "tmp": tmp_path,
             "secrets": secrets,
+            "connectors": fakes,
+            "made": made,
         }
     asyncio.run(reset_data_source_store())
 
@@ -158,9 +169,9 @@ def _wait(env: dict[str, Any], job_id: str) -> dict[str, Any]:
 def test_providers_say_what_is_built(env: dict[str, Any]) -> None:
     providers = {p["id"]: p for p in env["client"].get(f"{URL}/providers").json()}
     assert providers["huggingface"]["status"] == "available" and providers["huggingface"]["sort_options"]
-    assert providers["kaggle"]["status"] == "coming_soon" and providers["kaggle"]["note"]
-    assert providers["s3"]["kind"] == "storage" and providers["gcs"]["status"] == "coming_soon"
-    assert env["client"].get(f"{URL}/kaggle/search", params={"q": "x"}).status_code == 501
+    assert all(providers[p]["status"] == "available" for p in ("kaggle", "openml", "torchvision", "gcs", "azure"))
+    assert providers["s3"]["kind"] == "storage" and providers["zenodo"]["status"] == "coming_soon"
+    assert env["client"].get(f"{URL}/zenodo/search", params={"q": "x"}).status_code == 501
     assert env["client"].get(f"{URL}/nope/filters").status_code == 404
 
 
@@ -312,7 +323,7 @@ def test_an_image_dataset_is_imported_as_an_image_folder(env: dict[str, Any]) ->
 
 def test_a_gated_import_reads_its_token_from_the_secret_store(env: dict[str, Any]) -> None:
     refused = env["client"].post(f"{URL}/huggingface/imports", json={"ref": REF, "splits": [], "token_secret": "hf"})
-    assert refused.status_code == 422 and "token cannot be read" in refused.text
+    assert refused.status_code == 422 and "cannot be read" in refused.text
     env["secrets"]["hf"] = "hf_secret_token"
     accepted = env["client"].post(f"{URL}/huggingface/imports", json={"ref": REF, "splits": [], "token_secret": "hf"})
     assert _wait(env, accepted.json()["job_id"])["status"] == "completed"
@@ -361,13 +372,13 @@ def test_connections_are_checked_live(env: dict[str, Any]) -> None:
     asyncio.run(store.add_connection("default", "local", str(folder), "read_write", None, "asha"))
     asyncio.run(store.add_connection("default", "local", str(env["tmp"] / "gone"), "read_only", None, "asha"))
     asyncio.run(store.add_connection("default", "s3", "s3://retina-raw", "read_only", "S3_KEYS", "asha"))
-    asyncio.run(store.add_connection("default", "gcs", "gs://bucket", "read_only", None, "asha"))
+    asyncio.run(store.add_connection("default", "azure", "az://box", "read_only", None, "asha"))
     listed = env["client"].get(f"{URL}/connections").json()
     assert [(c["provider_id"], c["status"]) for c in listed] == [
         ("local", "connected"),
         ("local", "error"),
         ("s3", "error"),
-        ("gcs", "error"),
+        ("azure", "error"),
     ]
     assert listed[0]["status_note"] == "local folder" and "cannot be read" in listed[2]["detail"]
     assert env["client"].get(f"{URL}/connections", headers={"X-Project-Id": "other"}).json() == []
@@ -405,7 +416,9 @@ def test_connection_requests_are_validated(env: dict[str, Any]) -> None:
     def post(**body: Any) -> Any:
         return client.post(f"{URL}/connections", json={"access": "read_only", **body})
 
-    assert post(provider_id="gcs", uri="gs://b").status_code == 422  # listed but not built
+    assert post(provider_id="gcs", uri="s3://b").status_code == 422  # the URI must fit the provider
+    assert post(provider_id="azure", uri="gs://b").status_code == 422
+    assert post(provider_id="gcs", uri="gs://b", secret_name="NOPE").status_code == 422
     assert post(provider_id="huggingface", uri="x").status_code == 422  # a hub, not storage
     assert post(provider_id="s3", uri="https://x").status_code == 422
     assert post(provider_id="local", uri="relative/dir").status_code == 422
@@ -425,7 +438,7 @@ def test_connection_requests_are_validated(env: dict[str, Any]) -> None:
 def test_connection_form_lists_the_built_storage_kinds(env: dict[str, Any]) -> None:
     form = env["client"].get(f"{URL}/forms/connection").json()
     fields = {f["key"]: f for f in form["fields"]}
-    assert [o["value"] for o in fields["provider_id"]["options"]] == ["s3", "local"]
+    assert [o["value"] for o in fields["provider_id"]["options"]] == ["s3", "local", "gcs", "azure"]
     assert [o["value"] for o in fields["access"]["options"]] == ["read_only", "read_write"]
     assert fields["secret_name"]["source"] == "secrets"
 
@@ -455,3 +468,179 @@ def test_s3_check_uses_head_bucket_and_reports_refusals() -> None:
     assert check_s3(row, None, FakeS3(True))[1] == "S3 refused the check (403)"
     bad = StorageConnectionRow(id="sc_2", project_id="default", provider_id="s3", uri="http://x", access="read_only")
     assert check_s3(bad, None, FakeS3(False))[0] == "error"
+
+
+class FakeKaggleApi:
+    """The slice of ``KaggleApi`` the connector uses."""
+
+    def __init__(self) -> None:
+        self.downloads: list[str] = []
+
+    def dataset_list(self, search: str | None = None, page: int = 1) -> list[Any]:
+        item = SimpleNamespace(ref="zynicide/wine-reviews", title="Wine", subtitle="130k reviews", download_count=7, total_bytes=51, license_name="CC BY-NC-SA 4.0")
+        return [item] if not search or search in "wine" else []
+
+    def dataset_list_files(self, ref: str) -> Any:
+        return SimpleNamespace(files=[SimpleNamespace(name="reviews.csv", total_bytes=51)])
+
+    def dataset_download_files(self, ref: str, path: str, unzip: bool, quiet: bool) -> None:
+        self.downloads.append(ref)
+        (Path(path) / "reviews.csv").write_text("id,points\n1,90\n2,88\n")
+
+
+def test_kaggle_search_details_and_import_use_the_secret(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.connectors import KaggleConnector
+
+    api = FakeKaggleApi()
+    env["connectors"]["kaggle"] = KaggleConnector(api)
+    env["secrets"]["KAGGLE_LOGIN"] = "asha:key123"
+    client = env["client"]
+
+    page = client.get(f"{URL}/kaggle/search", params={"q": "wine", "token_secret": "KAGGLE_LOGIN"}).json()
+    assert page["items"][0]["ref"] == "zynicide/wine-reviews" and page["items"][0]["assessment"]["level"] == "warning"
+    assert env["made"][0] == ("kaggle", "asha:key123")
+    assert client.get(f"{URL}/kaggle/search", params={"q": "wine", "token_secret": "MISSING"}).status_code == 422
+    assert client.get(f"{URL}/kaggle/filters").json() == []
+    details = client.get(f"{URL}/kaggle/details", params={"ref": "zynicide/wine-reviews", "token_secret": "KAGGLE_LOGIN"})
+    assert details.json()["columns"] == [{"name": "reviews.csv", "type": "file"}]
+    assert client.get(f"{URL}/kaggle/details", params={"ref": "no spaces", "token_secret": "KAGGLE_LOGIN"}).status_code == 422
+
+    accepted = client.post(
+        f"{URL}/kaggle/imports",
+        json={"ref": "zynicide/wine-reviews", "splits": [], "name": "wine", "token_secret": "KAGGLE_LOGIN"},
+    )
+    assert accepted.status_code == 202, accepted.text
+    record = _wait(env, accepted.json()["job_id"])
+    assert record["status"] == "completed", record
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    assert meta["imported_from"]["provider"] == "kaggle" and api.downloads == ["zynicide/wine-reviews"]
+    assert (Path(meta["path"]) / "reviews.csv").is_file()
+    hit = client.get(f"{URL}/kaggle/search", params={"q": "wine", "token_secret": "KAGGLE_LOGIN"}).json()["items"][0]
+    assert hit["imported"]["dataset_id"] == meta["id"]
+
+
+def test_a_connector_import_over_the_size_cap_fails_and_cleans_up(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.connectors import KaggleConnector
+
+    api = FakeKaggleApi()
+    api.dataset_list_files = lambda ref: SimpleNamespace(files=[SimpleNamespace(name="big", total_bytes=2**30)])  # type: ignore[method-assign]
+    env["connectors"]["kaggle"] = KaggleConnector(api)
+    accepted = env["client"].post(f"{URL}/kaggle/imports", json={"ref": "a/b", "splits": [], "name": "big"})
+    record = _wait(env, accepted.json()["job_id"])
+    assert record["status"] == "failed" and "limit" in record["error"] and api.downloads == []
+    assert not any((env["datasets"].root / ".imports").glob("*/*"))
+
+
+def test_openml_search_and_import_write_one_parquet_table(env: dict[str, Any]) -> None:
+    import pandas as pd
+
+    from backend.core.features.data_sources.connectors import OpenMLConnector
+
+    frame = pd.DataFrame({"x": [1.0, 2.0, 3.0], "class": ["a", "b", "a"]})
+
+    class Dataset:
+        name, default_target_attribute, licence, features = "iris", "class", "Public", {}
+
+        def get_data(self, dataset_format: str, target: str | None) -> tuple[Any, ...]:
+            return frame, None, None, None
+
+    listing = pd.DataFrame({"did": [61, 62], "name": ["iris", "wine"], "NumberOfInstances": [150, 178], "NumberOfFeatures": [5, 14]})
+    api = SimpleNamespace(
+        datasets=SimpleNamespace(
+            list_datasets=lambda **kw: listing, get_dataset=lambda did, download_data=True: Dataset()
+        )
+    )
+    env["connectors"]["openml"] = OpenMLConnector(api)
+    client = env["client"]
+    items = client.get(f"{URL}/openml/search", params={"q": "IRI"}).json()["items"]
+    assert [i["ref"] for i in items] == ["61"] and "150 rows" in items[0]["description"]
+    assert client.post(f"{URL}/openml/imports", json={"ref": "iris", "splits": []}).status_code == 422
+    accepted = client.post(f"{URL}/openml/imports", json={"ref": "61", "splits": [], "name": "iris"})
+    record = _wait(env, accepted.json()["job_id"])
+    assert record["status"] == "completed", record
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    assert meta["kind"] == "table" and meta["imported_from"]["target"] == "class"
+    assert len(pq.read_table(next(Path(meta["path"]).rglob("*.parquet")))) == 3
+
+
+def test_torchvision_dataset_becomes_an_image_folder(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.connectors import TorchvisionConnector
+
+    class FakeMnist:
+        classes = ["0 - zero", "1 - one"]
+
+        def __init__(self, root: str, train: bool, download: bool) -> None:
+            assert download and Path(root).name == ".scratch"
+            self.n = 3 if train else 1
+
+        def __len__(self) -> int:
+            return self.n
+
+        def __getitem__(self, index: int) -> tuple[Image.Image, int]:
+            return Image.new("L", (4, 4), index * 40), index % 2
+
+    env["connectors"]["torchvision"] = TorchvisionConnector(SimpleNamespace(MNIST=FakeMnist))
+    client = env["client"]
+    assert next(i["ref"] for i in client.get(f"{URL}/torchvision/search", params={"q": "mni"}).json()["items"]) == "MNIST"
+    assert client.get(f"{URL}/torchvision/details", params={"ref": "MNIST"}).json()["configs"][0]["splits"][1]["rows"] == 10000
+    assert client.post(f"{URL}/torchvision/imports", json={"ref": "Nope", "splits": []}).status_code == 422
+    record = _wait(env, client.post(f"{URL}/torchvision/imports", json={"ref": "MNIST", "splits": [], "name": "mnist"}).json()["job_id"])
+    assert record["status"] == "completed", record
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    rows = list(csv.DictReader((Path(meta["path"]) / "manifest.csv").open()))
+    assert len(rows) == 4 and {r["split"] for r in rows} == {"train", "test"}
+    assert (Path(meta["path"]) / rows[0]["file"]).is_file() and meta["imported_from"]["images"] == 4
+
+
+def test_gcs_check_reads_the_bucket_and_reports_refusals() -> None:
+    from backend.core.features.data_sources.connections import check_gcs
+
+    class Bucketless:
+        def __init__(self, fail: bool) -> None:
+            self.fail, self.calls = fail, []
+
+        def get_bucket(self, name: str) -> None:
+            self.calls.append(name)
+            if self.fail:
+                raise PermissionError("403 forbidden")
+
+        def list_blobs(self, bucket: str, prefix: str, max_results: int) -> list[str]:
+            self.calls.append(prefix)
+            return []
+
+    row = StorageConnectionRow(id="sc_1", project_id="d", provider_id="gcs", uri="gs://raw/fundus", access="read_write")
+    ok = Bucketless(False)
+    assert check_gcs(row, None, ok) == ("connected", None, "read and write") and ok.calls == ["raw", "fundus"]
+    assert check_gcs(row, None, Bucketless(True))[1] == "GCS refused the check (PermissionError)"
+    bad = StorageConnectionRow(id="sc_2", project_id="d", provider_id="gcs", uri="s3://x", access="read_only")
+    assert check_gcs(bad, None, Bucketless(False))[0] == "error"
+
+
+def test_azure_check_reads_the_container_and_reports_refusals() -> None:
+    from backend.core.features.data_sources.connections import check_azure
+
+    class Container:
+        def __init__(self, fail: bool) -> None:
+            self.fail, self.prefixes = fail, []
+
+        def get_container_properties(self) -> None:
+            if self.fail:
+                raise ConnectionError("no route")
+
+        def list_blobs(self, name_starts_with: str) -> list[str]:
+            self.prefixes.append(name_starts_with)
+            return []
+
+    class Service:
+        def __init__(self, fail: bool) -> None:
+            self.container = Container(fail)
+
+        def get_container_client(self, name: str) -> Container:
+            assert name == "box"
+            return self.container
+
+    row = StorageConnectionRow(id="sc_1", project_id="d", provider_id="azure", uri="az://box/raw", access="read_only")
+    service = Service(False)
+    assert check_azure(row, None, service) == ("connected", None, "read only") and service.container.prefixes == ["raw"]
+    assert check_azure(row, None, Service(True))[1] == "Azure refused the check (ConnectionError)"
+    assert check_azure(row, None)[1].startswith("An Azure connection needs a secret")
