@@ -71,6 +71,7 @@ READ_ONLY_POSTS = (
     "/model-studio/codegen",
     "/model-studio/code-sync",
     "/pipelines/validate",
+    "/pipelines/inputs",
     "/settings/validate",
     "/tokenization/encode",
     "/tokenization/decode",

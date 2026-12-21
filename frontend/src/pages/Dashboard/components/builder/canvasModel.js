@@ -67,6 +67,17 @@ export function edgePath(a, b, kind = 'stage') {
   return `M${a.x + w} ${a.y + mid} L${mx} ${a.y + mid} L${mx} ${b.y + mid} L${b.x} ${b.y + mid}`;
 }
 
+/** The path of an implied arrow (a step reads from a step no arrow joins to it): across a row it dips below the cards
+ * in between, otherwise it is an ordinary line. */
+export function impliedPath(a, b, kind = 'stage') {
+  if (a.y !== b.y) return edgePath(a, b, kind);
+  const { w, h } = SHAPES[kind] || SHAPES.stage;
+  const ax = a.x + w / 2;
+  const bx = b.x + w / 2;
+  const y = a.y + h;
+  return `M${ax} ${y} L${ax} ${y + 34} L${bx} ${y + 34} L${bx} ${y}`;
+}
+
 /** The canvas nodes of a builder pipeline (local stages). */
 export function nodesFromStages(stages) {
   return stages.map((s) => ({

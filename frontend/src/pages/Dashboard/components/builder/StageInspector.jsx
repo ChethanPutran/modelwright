@@ -64,13 +64,23 @@ function WiredInputs({ wired, onSelect }) {
   if (!wired.length) return null;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <Box component="span" sx={fieldLabelSx}>Wired inputs</Box>
+      <Box component="span" sx={fieldLabelSx}>Inputs</Box>
       {wired.map((w) => (
-        <Box key={`${w.input}-${w.fromId || w.literal}`} sx={CARD_SX}>
+        <Box key={`${w.input}-${w.fromId || w.literal || w.status}`} sx={CARD_SX}>
           <span>{w.input}</span>
-          {w.fromId
-            ? <ButtonBase disableRipple onClick={() => onSelect(w.fromId)} sx={{ color: 'info.main', fontSize: 12, fontFamily: 'inherit', lineHeight: 'normal' }}>{`${w.fromName} ›`}</ButtonBase>
-            : <Box component="span" title={w.literal} sx={{ color: 'text.secondary', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.literal}</Box>}
+          {w.fromId && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+              <ButtonBase disableRipple onClick={() => onSelect(w.fromId)} sx={{ color: 'info.main', fontSize: 12, fontFamily: 'inherit', lineHeight: 'normal' }}>{`${w.fromName} ›`}</ButtonBase>
+              {w.through && <Box component="span" sx={{ color: 'text.secondary', fontSize: 11 }}>dashed arrow: read through the steps between</Box>}
+            </Box>
+          )}
+          {!w.fromId && w.literal && (
+            <Box component="span" title={w.literal} sx={{ color: 'text.secondary', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.literal}</Box>
+          )}
+          {!w.fromId && !w.literal && w.status === 'missing' && (
+            <Box component="span" sx={{ color: 'error.main' }}>{`No step supplies ${w.kind || 'this'}`}</Box>
+          )}
+          {!w.fromId && !w.literal && w.status === 'optional' && <Box component="span" sx={{ color: 'text.secondary' }}>not used</Box>}
         </Box>
       ))}
     </Box>

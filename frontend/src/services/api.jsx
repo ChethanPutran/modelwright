@@ -804,6 +804,11 @@ class APIService {
     });
   }
 
+  // Which step supplies each input of each step of a pipeline document {nodes, edges}.
+  explainPipelineInputs(document) {
+    return this.request('/pipelines/inputs', { method: 'POST', data: document });
+  }
+
   validatePipeline(pipelineJson) {
     return this.request('/pipelines/validate', {
       method: 'POST',

@@ -8,7 +8,7 @@ import 'reactflow/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { categoryColor } from '../../DataPipelines/categories';
-import { NODE_H, NODE_W, edgeActive, edgePath, edgeSides, runningDetail, statusLine } from './builder/canvasModel';
+import { NODE_H, NODE_W, edgeActive, edgePath, edgeSides, impliedPath, runningDetail, statusLine } from './builder/canvasModel';
 
 export const DRAFT_W = 160;
 
@@ -151,7 +151,10 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         sourceHandle: `s-${from}`,
         targetHandle: `t-${to}`,
         type: 'elbow',
-        data: { active: edgeActive(a.run, b.run), draft, d: edgePath(placed[e.source], placed[e.target], draft ? 'draft' : 'stage') },
+        // An implied arrow (a step reads from a step no arrow joins to it) is shown, never selected or deleted.
+        selectable: !e.implied,
+        deletable: !e.implied,
+        data: { active: edgeActive(a.run, b.run), draft, implied: Boolean(e.implied), d: (e.implied ? impliedPath : edgePath)(placed[e.source], placed[e.target], draft ? 'draft' : 'stage') },
       };
     }));
   }, [edges, byId, placed, setEdges]);
@@ -179,6 +182,8 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
           ...e,
           style: e.data.draft
             ? { stroke: theme.palette.assistant.line, strokeWidth: 1.6, strokeDasharray: '5 4' }
+            : e.data.implied
+              ? { stroke: theme.palette.graph.edge, strokeWidth: 1.6, strokeDasharray: '2 4', opacity: 0.85 }
             : { stroke: e.data.active ? theme.palette.primary.main : theme.palette.graph.edge, strokeWidth: 2 },
         }))}
         nodeTypes={NODE_TYPES}
