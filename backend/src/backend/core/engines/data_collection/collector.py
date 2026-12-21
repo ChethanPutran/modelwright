@@ -38,6 +38,7 @@ class MultiSourceCollector:
         config: DataCollectionConfig,
         on_snapshot: SnapshotCallback | None = None,
         control: Callable[[str | None], str | None] | None = None,
+        image_dir: Path | None = None,
     ) -> None:
         """
         `control(scraper_id)` returns "paused", "stopped" or None for one
@@ -57,6 +58,12 @@ class MultiSourceCollector:
             "hf_config": config.hf_config,
             "hf_split": config.hf_split,
             "hf_text_field": config.hf_text_field,
+            "image_dir": str(image_dir) if image_dir else "",
+            "image_pages": config.image_pages,
+            "allow_unlicensed": config.allow_unlicensed,
+            "min_image_side": config.min_image_side,
+            "max_image_bytes": config.max_image_bytes,
+            "image_filter": config.image_filter,
             **config.additional_params,
         }
         self.ctx = CollectionContext(config.topic, config.limit, self.tracker, settings)

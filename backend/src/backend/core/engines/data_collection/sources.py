@@ -9,6 +9,7 @@ live status through the shared ``CollectionTracker``:
     web          web           sources cited by Wikipedia on the topic, then related links (max_depth)
     gutenberg    book          Gutendex/catalog search + full book text from a mirror
     openlibrary  book          Open Library search + work descriptions
+    images       images        image-caption pairs: Wikimedia Commons, or the pages listed in ``image_pages`` (D24 §4)
 
 Crawling is polite: per-scraper rate limit and concurrency cap, retries with
 backoff on 429/5xx, robots.txt checks for general web pages, and a
@@ -27,6 +28,7 @@ import socket
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
@@ -40,6 +42,18 @@ from aiohttp.abc import AbstractResolver, ResolveResult
 from bs4 import BeautifulSoup
 
 from .base import Document
+from .images import (
+    MAX_PAGE_BYTES,
+    UNLICENSED,
+    ImageRejected,
+    NearDuplicates,
+    check_image,
+    commons_images,
+    get_filter,
+    opted_out,
+    page_images,
+    page_license,
+)
 from .progress import CANCELLED, DONE, FAILED, FETCHING, PAUSED, SEARCHING, STOPPED, WAITING, CollectionTracker
 
 logger = logging.getLogger(__name__)
@@ -145,6 +159,19 @@ class HttpError(RuntimeError):
     def __init__(self, url: str, status: int) -> None:
         super().__init__(f"HTTP {status} for {url}")
         self.status = status
+
+
+class ResponseTooLarge(RuntimeError):
+    """The body of a response is over the byte cap the caller set (never retried)."""
+
+
+@dataclass(frozen=True)
+class RawResponse:
+    """A response kept as bytes, with what a caller needs to judge it (``as_bytes=True`` of ``PoliteHttpClient.request``)."""
+
+    body: bytes
+    content_type: str
+    headers: dict[str, str]
 
 
 class BlockedAddressError(aiohttp.ClientConnectionError):
@@ -314,8 +341,10 @@ class PoliteHttpClient:
         max_bytes: int | None = None,
         timeout: float | None = None,
         retries: int | None = None,
+        as_bytes: bool = False,
     ) -> tuple[Any, str]:
-        """GET a URL. Returns (body, final_url); body is text or parsed JSON."""
+        """GET a URL. Returns (body, final_url); body is text or parsed JSON, or a ``RawResponse``
+        with ``as_bytes=True`` (which needs ``max_bytes`` and raises ``ResponseTooLarge`` above it)."""
         last_exc: Exception | None = None
         retries = self._retries if retries is None else retries
         req_timeout = aiohttp.ClientTimeout(total=timeout) if timeout else None
@@ -334,6 +363,8 @@ class PoliteHttpClient:
                             continue
                         if resp.status != HTTPStatus.OK:
                             raise HttpError(url, resp.status)
+                        if as_bytes:
+                            return await _read_raw(resp, max_bytes), str(resp.url)
                         if as_json:
                             return await resp.json(content_type=None), str(resp.url)
                         if max_bytes:
@@ -351,6 +382,25 @@ class PoliteHttpClient:
                         continue
                     raise
         raise last_exc or RuntimeError(f"Request failed: {url}")
+
+
+async def _read_raw(resp: aiohttp.ClientResponse, max_bytes: int | None) -> RawResponse:
+    if not max_bytes:
+        raise ValueError("raw responses need max_bytes")
+    if resp.content_length is not None and resp.content_length > max_bytes:
+        raise ResponseTooLarge(f"{resp.url} is {resp.content_length} bytes, over the {max_bytes} byte cap")
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in resp.content.iter_chunked(64 * 1024):
+        size += len(chunk)
+        if size > max_bytes:
+            raise ResponseTooLarge(f"{resp.url} is over the {max_bytes} byte cap")
+        chunks.append(chunk)
+    return RawResponse(
+        body=b"".join(chunks),
+        content_type=resp.headers.get("Content-Type", ""),
+        headers={k.lower(): v for k, v in resp.headers.items()},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -397,9 +447,12 @@ class CollectionContext:
             except TimeoutError:
                 pass
 
-    async def accept(self, doc: Document) -> tuple[bool, str]:
-        """Add a document unless it is a duplicate or the overall limit is reached."""
-        fingerprint = hashlib.sha1(re.sub(r"\s+", " ", doc.content[:5000]).strip().lower().encode()).hexdigest()
+    async def accept(self, doc: Document, fingerprint: str | None = None) -> tuple[bool, str]:
+        """Add a document unless it is a duplicate or the overall limit is reached. Duplicates are found by the
+        text, or by ``fingerprint`` when the caller has a better key (an image, whose caption may repeat)."""
+        fingerprint = fingerprint or hashlib.sha1(
+            re.sub(r"\s+", " ", doc.content[:5000]).strip().lower().encode()
+        ).hexdigest()
         async with self._lock:
             if self.limit_reached.is_set():
                 return False, "overall limit reached"
@@ -1166,7 +1219,210 @@ class HuggingFaceScraper(SourceScraper):
                 break
 
 
+# ---------------------------------------------------------------------------
+# Images with captions (D24 §4)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ImageCandidate:
+    url: str
+    caption: str
+    license: str
+    page: str
+    author: str = ""
+    title: str = ""
+    check_robots: bool = False  # general web pages: robots.txt decides; Commons is read through its API
+
+
+class ImageScraper(SourceScraper):
+    """
+    Collects (image, caption) pairs into ``<image_dir>/images`` for an ``image_text`` dataset. Without
+    ``image_pages`` it searches Wikimedia Commons, whose API states each file's licence; with it, it reads those
+    pages (``<img>`` with a ``<figcaption>`` or ``alt`` text). Pages are fetched only where ``robots.txt`` allows and
+    skipped when they or their images say ``noai`` / ``noimageai``. Items with no stated licence are dropped unless the
+    run sets ``allow_unlicensed``. Every image must be a decodable jpeg, png or webp within the byte and dimension
+    limits, pass the configured ``ImageFilter`` (a filter that cannot load stops the run), and not repeat an earlier
+    one by content hash or perceptual hash.
+    """
+
+    id, name, kind = "images", "Image-caption pairs", "images"
+    min_chars = 8
+    COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+    MAX_CANDIDATES = 500
+
+    def __init__(self, ctx: CollectionContext, quota: int) -> None:
+        super().__init__(ctx, quota)
+        s = ctx.settings
+        if not s.get("image_dir"):
+            raise ValueError("The image scraper needs an output folder (image_dir)")
+        self.images_dir = Path(str(s["image_dir"])) / "images"
+        self.pages = [str(u) for u in s.get("image_pages") or []]
+        self.allow_unlicensed = bool(s.get("allow_unlicensed", False))
+        self.min_side = int(s.get("min_image_side", 128))
+        self.max_side = int(s.get("max_image_side", 8000))
+        self.max_bytes = int(s.get("max_image_bytes", 5_000_000))
+        self.filter = get_filter(str(s.get("image_filter", "default")))  # raises when it cannot be used
+        self._near = NearDuplicates(int(s.get("near_duplicate_distance", 3)))
+        self._robots: dict[str, robotparser.RobotFileParser | None] = {}
+        self._warned_unlicensed = False
+
+    async def _robots_allow(self, url: str) -> bool:
+        parts = urlparse(url)
+        base = f"{parts.scheme}://{parts.netloc}"
+        if base not in self._robots:
+            parser = robotparser.RobotFileParser()
+            try:
+                text, _ = await self.http.request(f"{base}/robots.txt", max_bytes=200_000, timeout=6, retries=0)
+                parser.parse(text.splitlines())
+                self._robots[base] = parser
+            except (HttpError, aiohttp.ClientError, TimeoutError):
+                logger.debug("No readable robots.txt at %s", base, exc_info=True)
+                self._robots[base] = None  # no readable robots.txt: allowed
+        robots = self._robots[base]
+        return robots is None or robots.can_fetch(USER_AGENT, url)
+
+    async def _skip(self, what: str, reason: str) -> None:
+        await self.report(f"Skipped {what}: {reason}", inc_rejected=1)
+
+    async def _page_candidates(self, page_url: str) -> list[ImageCandidate]:
+        if not await self._robots_allow(page_url):
+            await self._skip(page_url, "robots.txt disallows it")
+            return []
+        response, final_url = await self.http.request(page_url, as_bytes=True, max_bytes=MAX_PAGE_BYTES)
+        html = BeautifulSoup(response.body.decode("utf-8", errors="replace"), "html.parser")
+        if opted_out(response.headers.get("x-robots-tag"), html):
+            await self._skip(page_url, "the page opts out of AI use (noai)")
+            return []
+        license_id = page_license(html)
+        return [
+            ImageCandidate(img.url, img.caption, license_id, final_url, check_robots=True)
+            for img in page_images(html, final_url)
+        ]
+
+    async def _commons_candidates(self) -> list[ImageCandidate]:
+        want = min(self.MAX_CANDIDATES, max(20, self.quota * 3))
+        params: dict[str, Any] = {
+            "action": "query",
+            "generator": "search",
+            "gsrnamespace": 6,
+            "gsrsearch": f"{self.ctx.topic} filetype:bitmap",
+            "gsrlimit": min(50, want),
+            "prop": "imageinfo",
+            "iiprop": "url|size|mime|extmetadata",
+            "iiurlwidth": 1024,
+            "format": "json",
+        }
+        found: list[ImageCandidate] = []
+        while len(found) < want:
+            data, _ = await self.http.request(self.COMMONS_API, as_json=True, params=params)
+            found += [
+                ImageCandidate(c.url, c.caption, c.license, c.page, c.author, c.title)
+                for c in commons_images(data)
+            ]
+            more = data.get("continue")
+            if not more:
+                break
+            params = {**params, **more}
+        return found[:want]
+
+    async def collect(self) -> None:
+        if self.pages:
+            await self.report(activity=f"Reading {len(self.pages)} listed pages", state=SEARCHING)
+            candidates: list[ImageCandidate] = []
+            for page in self.pages:
+                await self.checkpoint()
+                try:
+                    candidates += await self._page_candidates(page)
+                except (HttpError, ResponseTooLarge, aiohttp.ClientError, TimeoutError) as exc:
+                    await self.report(f"Could not read {page}: {describe_error(exc)}", level="warning", inc_errors=1)
+        else:
+            await self.report(activity=f'Searching Wikimedia Commons for "{self.ctx.topic}"', state=SEARCHING)
+            candidates = await self._commons_candidates()
+        await self.report(f"Found {len(candidates)} images", found=len(candidates), state=FETCHING)
+        await self.fetch_each(candidates, self._fetch_image)
+
+    async def _fetch_image(self, item: ImageCandidate) -> None:
+        await self.report(activity=f"Downloading image: {item.title or item.caption[:60]}", current_url=item.url)
+        await self.report(inc_attempted=1)
+        if item.license == UNLICENSED:
+            if not self.allow_unlicensed:
+                await self._skip(item.url, "no licence is stated (allow_unlicensed is off)")
+                return
+            if not self._warned_unlicensed:
+                self._warned_unlicensed = True
+                await self.report(
+                    "Keeping images with no stated licence (allow_unlicensed): you are responsible for the rights",
+                    level="warning",
+                )
+        if item.check_robots and not await self._robots_allow(item.url):
+            await self._skip(item.url, "robots.txt disallows it")
+            return
+        try:
+            response, _ = await self.http.request(item.url, as_bytes=True, max_bytes=self.max_bytes)
+        except ResponseTooLarge as exc:
+            await self._skip(item.url, str(exc))
+            return
+        if opted_out(response.headers.get("x-robots-tag")):
+            await self._skip(item.url, "the image opts out of AI use (noai)")
+            return
+        try:
+            image = await asyncio.to_thread(
+                check_image,
+                response.body,
+                response.content_type,
+                min_side=self.min_side,
+                max_side=self.max_side,
+                filter_=self.filter,
+            )
+        except ImageRejected as exc:
+            await self._skip(item.url, str(exc))
+            return
+        digest = hashlib.sha256(image.data).hexdigest()
+        if self._near.add(image.dhash):
+            await self._skip(item.url, "it repeats an earlier image")
+            return
+        if self.should_stop():
+            return
+        file_name = f"{digest[:32]}{image.suffix}"
+        doc = Document(
+            id=hashlib.md5(f"{self.id}:{digest}".encode()).hexdigest(),
+            content=item.caption,
+            metadata={
+                "title": item.title or item.caption[:80],
+                "url": item.page or item.url,
+                "image": f"images/{file_name}",
+                "image_url": item.url,
+                "license": item.license,
+                "author": item.author,
+                "width": image.width,
+                "height": image.height,
+                "topic": self.ctx.topic,
+                "scraper": self.id,
+                "kind": self.kind,
+            },
+            source=self.id,
+            timestamp=datetime.now(UTC),
+        )
+        accepted, _reason = await self.ctx.accept(doc, fingerprint=digest)
+        if not accepted:
+            await self.report(inc_rejected=1)
+            return
+        self.images_dir.mkdir(parents=True, exist_ok=True)
+        (self.images_dir / file_name).write_bytes(image.data)
+        self.collected += 1
+        await self.report(inc_collected=1, inc_characters=len(item.caption), quota=self.ctx.effective_quota(self))
+
+
 SCRAPER_CLASSES = {
     cls.id: cls
-    for cls in (WikipediaScraper, ArxivScraper, WebScraper, GutenbergScraper, OpenLibraryScraper, HuggingFaceScraper)
+    for cls in (
+        WikipediaScraper,
+        ArxivScraper,
+        WebScraper,
+        GutenbergScraper,
+        OpenLibraryScraper,
+        HuggingFaceScraper,
+        ImageScraper,
+    )
 }

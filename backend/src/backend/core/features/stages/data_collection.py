@@ -5,6 +5,7 @@ from typing import Any
 
 from backend.common.job_models import DataCollectionJob
 from backend.core.engines.data_collection.collector import MultiSourceCollector, save_documents
+from backend.core.engines.data_collection.images import write_manifest
 from backend.core.pipeline.engine.control import controls, step_scope
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
@@ -49,7 +50,15 @@ class DataCollectionHandler(BaseHandler[DataCollectionJob]):
                     return controls.node_state(scope_exec, scope_node)
                 return controls.scraper_state(scope_exec, scope_node, scraper_id)
 
-            collector = MultiSourceCollector(config, on_snapshot=publish, control=control)
+            images_run = config.resolved_sources() == ["images"]
+            dataset_dir = (
+                project_output_path(settings.DATA_STORAGE_PATH, "raw", job_project(job), f"{job_id}_images").resolve()
+                if images_run
+                else None
+            )
+            if dataset_dir is not None:
+                dataset_dir.mkdir(parents=True, exist_ok=True)
+            collector = MultiSourceCollector(config, on_snapshot=publish, control=control, image_dir=dataset_dir)
             result = await collector.run()
 
             if not result.documents:
@@ -58,8 +67,15 @@ class DataCollectionHandler(BaseHandler[DataCollectionJob]):
                 )
                 raise RuntimeError(f"No documents collected for '{config.topic}' ({errors})")
 
-            output_path = project_output_path(settings.DATA_STORAGE_PATH, "raw", job_project(job), f"{job_id}.json").resolve()
-            save_documents(result.documents, output_path)
+            if dataset_dir is not None:
+                # An image run's output is the image_text dataset folder (images/ + manifest.jsonl).
+                write_manifest(result.documents, dataset_dir)
+                output_path = dataset_dir
+            else:
+                output_path = project_output_path(
+                    settings.DATA_STORAGE_PATH, "raw", job_project(job), f"{job_id}.json"
+                ).resolve()
+                save_documents(result.documents, output_path)
 
             result_payload = {
                 "success": True,

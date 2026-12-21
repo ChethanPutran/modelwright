@@ -81,6 +81,7 @@ def _data_collection() -> dict[str, Any]:
         "web": "search + crawl",
         "book": "books",
         "dataset": "dataset import",
+        "images": "images with captions",
     }
     sources = [_opt(sid, f"{cls.name} ({kind_label.get(cls.kind, cls.kind)})") for sid, cls in SCRAPER_CLASSES.items()]
     default_sources = [s for s in ("wikipedia", "arxiv", "web") if s in SCRAPER_CLASSES]
@@ -129,6 +130,17 @@ def _data_collection() -> dict[str, Any]:
                 max=20,
                 default=_default(C, "requests_per_second"),
             ),
+            _field("image_pages", "Pages to read images from", "text", placeholder="one URL per line (empty = Wikimedia Commons)",
+                   helperText=C.model_fields["image_pages"].description, showWhen={"sources": ["images"]}),
+            _field("allow_unlicensed", "Keep images with no stated licence", "boolean",
+                   default=_default(C, "allow_unlicensed"), helperText=C.model_fields["allow_unlicensed"].description,
+                   showWhen={"sources": ["images"]}),
+            _field("min_image_side", "Smallest image side (pixels)", "number", min=16, max=4096,
+                   default=_default(C, "min_image_side"), showWhen={"sources": ["images"]}),
+            _field("image_filter", "Safety filter", "select",
+                   options=[_opt("default", "Decode and size only"), _opt("nsfw", "NSFW classifier (loads a Hub model)")],
+                   default=_default(C, "image_filter"), helperText=C.model_fields["image_filter"].description,
+                   showWhen={"sources": ["images"]}),
             *[
                 _field(key, label, "text", default=_default(C, key), placeholder=hint,
                        helperText=C.model_fields[key].description, showWhen={"sources": ["huggingface"]})

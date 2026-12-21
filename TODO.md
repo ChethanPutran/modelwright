@@ -270,9 +270,10 @@ multi-node, PySpark).
 - [x] Design document for image-text data and VLM training (`docs/design/d24-vision-language-models.md`): phases 1 to 6 below follow its §7, one PR each.
 - [x] Image-caption datasets from the Hugging Face Hub: `caption_column` on the Hub import writes an `image_text`
   dataset (D24 phase 1, ISS-0519).
-- [ ] Image scraper (`SourceScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`):
-  image URLs with alt text or nearby text as captions, robots.txt and licence handling, size and type limits,
-  deduplication, unsafe-content filtering, `checkpoint()` in loops, a test with a fake HTTP client.
+- [x] Image scraper (`ImageScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`, ISS-0523):
+  Wikimedia Commons or listed pages, captions from figcaption or alt text, robots.txt and licence handling, size and
+  type limits, content and perceptual deduplication, a fail-closed safety filter, a test with a fake HTTP client.
+  Not yet: a live run against Commons, and the `nsfw` filter on its real model.
 - [x] Image-text modality and dataset format (`core/engines/ml/modalities/image_text/`): reader, featurize stage and
   explorer preview and its siblings video-text, audio-text and image-annotation (D24 phase 2, ISS-0520).
 - [ ] Multimodal examples (several typed inputs per row: image, audio, video, text): a `multimodal` dataset format and
