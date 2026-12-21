@@ -3,7 +3,7 @@
 // GET /pipelines/executions; the header facts (seed, commit, who started it) and the epoch and memory figures come
 // from GET /pipelines/executions/{id} (RunDetail, d21), the chart from the run's stored metrics. A project without runs
 // shows the Runs empty state (EmptyStates design) instead. A failed run links to its FailedRun screen.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ProjectEmptyScreen from '../../../components/ProjectEmptyScreen';
@@ -12,6 +12,7 @@ import PageHeading from '../../../components/ui/PageHeading';
 import DiscussionButton from '../../../components/collaboration/DiscussionButton';
 import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
+import { LIVE_RUN_STATES } from '../../../hooks/usePipelineRuns';
 import { apiService } from '../../../services/api';
 import { deleteRun, getMetrics, getRun, listRuns } from '../api';
 import { utcDate } from '../time';
@@ -36,6 +37,7 @@ const ACTIVE = new Set(['running', 'paused', 'pending']);
 const KEEP = { all: () => true, active: (r) => ACTIVE.has(r.status), failed: (r) => r.status === 'failed' };
 // The design's small list-pane filter: 11 px segments, 2 px 8 px.
 const filterSx = { '& .MuiToggleButton-root': { px: '8px' } };
+const RUN_POLL_MS = 2000;
 const fixed3 = (v) => (typeof v === 'number' ? v.toFixed(3) : '—');
 const last = (points) => (points?.length ? points[points.length - 1][1] : null);
 
@@ -58,6 +60,22 @@ export default function RunsView({ onOpenInBuilder }) {
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
+
+  // A run that has not finished changes under the screen: refresh the list, the run and its metrics while one is live,
+  // and while the run asked for (?run=, just started) is not in the list yet. The data on screen stays until the
+  // refreshed data arrives, so nothing flickers.
+  const runsLoaded = runs.data != null;
+  const anyLive = (runs.data || []).some((r) => LIVE_RUN_STATES.has(r.status) || r.status === 'queued' || r.status === 'paused');
+  const waitingForRun = runsLoaded && Boolean(params.get('run')) && !run;
+  const keepFresh = anyLive || waitingForRun;
+  const { reload: reloadRuns } = runs;
+  const { reload: reloadDetail } = detail;
+  const { reload: reloadMetrics } = metrics;
+  useEffect(() => {
+    if (!keepFresh) return undefined;
+    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); }, RUN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics]);
 
   const d = detail.data;
   const step = trainingStep(run?.steps);
@@ -127,7 +145,7 @@ export default function RunsView({ onOpenInBuilder }) {
         })}
         selectedId={chosenId}
         onSelect={(id) => setParams((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true })}
-        loading={runs.loading}
+        loading={runs.loading && !runs.data}
         empty="No runs yet. Build a pipeline and press Run."
         footer={<Button variant="outlined" component={RouterLink} to="/compare" fullWidth sx={{ fontSize: 12 }}>Compare selected runs…</Button>}
         footerSx={{ borderTop: 0, p: 0, m: 'auto 12px 14px' }}
@@ -159,7 +177,7 @@ export default function RunsView({ onOpenInBuilder }) {
           )}
         </PageHeading>
       )}
-      {(runs.loading || detail.loading) && <LinearProgress />}
+      {((runs.loading && !runs.data) || (detail.loading && !detail.data)) && <LinearProgress />}
       {runs.error && <Alert severity="error">{runs.error}</Alert>}
       {deleteError && <Alert severity="error" onClose={() => setDeleteError(null)}>{deleteError}</Alert>}
       {confirmDialog}
