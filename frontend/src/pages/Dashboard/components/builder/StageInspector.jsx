@@ -66,9 +66,11 @@ function WiredInputs({ wired, onSelect }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <Box component="span" sx={fieldLabelSx}>Wired inputs</Box>
       {wired.map((w) => (
-        <Box key={`${w.input}-${w.fromId}`} sx={CARD_SX}>
+        <Box key={`${w.input}-${w.fromId || w.literal}`} sx={CARD_SX}>
           <span>{w.input}</span>
-          <ButtonBase disableRipple onClick={() => onSelect(w.fromId)} sx={{ color: 'info.main', fontSize: 12, fontFamily: 'inherit', lineHeight: 'normal' }}>{`${w.fromName} ›`}</ButtonBase>
+          {w.fromId
+            ? <ButtonBase disableRipple onClick={() => onSelect(w.fromId)} sx={{ color: 'info.main', fontSize: 12, fontFamily: 'inherit', lineHeight: 'normal' }}>{`${w.fromName} ›`}</ButtonBase>
+            : <Box component="span" title={w.literal} sx={{ color: 'text.secondary', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.literal}</Box>}
         </Box>
       ))}
     </Box>
