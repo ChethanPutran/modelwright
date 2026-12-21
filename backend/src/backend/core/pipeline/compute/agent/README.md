@@ -18,7 +18,7 @@ heartbeat. Start it with ``python -m backend.core.pipeline.engine.orchestration.
 
 - `__init__.py`: The node agent (D23 §5.1): a small supervisor on every node that runs the node's compute units as workers.
 - `agent.py`: The node agent's reconcile loop (D23 §5.1, §5.3, §9.1).
-- `launchers/`: How a node starts its units (D23 §7): one launcher per runtime. ``process`` and ``docker`` are built; ``kubernetes`` is planned (phase 7). ``auto`` resolves per node (§7.4): ``docker`` when the plan needs hard limits and Docker can run it, else ``process``.
+- `launchers/`: How a node starts its units (D23 §7): one launcher per runtime (``process``, ``docker``, ``kubernetes``). ``auto`` resolves per node (§7.4): ``kubernetes`` for a node of a Kubernetes cluster, ``docker`` when the plan needs hard limits and Docker can run it, else ``process``.
 
 ### Used by other packages (its public interface)
 
@@ -34,11 +34,12 @@ heartbeat. Start it with ``python -m backend.core.pipeline.engine.orchestration.
 
 ### Settings read
 
-`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `REDIS_URL`, `RUNTIME_PATH`
+`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_KUBERNETES_CONTEXT`, `COMPUTE_KUBERNETES_DRAIN_SECONDS`, `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_KUBERNETES_PULL_SECRET`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `REDIS_URL`, `RUNTIME_PATH`
 
 ### Tests
 
 - `backend/tests/shared_memory/test_compute_runtimes.py`
+- `backend/tests/shared_memory/test_kubernetes_launcher.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 
 <!-- module-facts:end -->

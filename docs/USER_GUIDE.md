@@ -90,6 +90,20 @@ the step, then stop), Start and Stop now act on one worker. `Check reachability`
 from the platform; each agent reports the same checks from its machine. With nodes on other machines, set
 `ARTIFACT_STORE=s3` so a step finds its inputs.
 
+Cloud GPU machines: `Provision…` in "Provisioned GPU machines" starts a worker over SSH on a machine you already have,
+or creates one: a Lambda Cloud instance (instance type and region; needs `COMPUTE_LAMBDA_API_KEY`, the SSH key
+registered at Lambda as `COMPUTE_LAMBDA_SSH_KEY_NAME` with its private key in `COMPUTE_CLOUD_SSH_KEY_PATH`, and
+`COMPUTE_WORKER_PACKAGE`, which the instance installs) or a RunPod pod (GPU type, optional data center; needs
+`COMPUTE_RUNPOD_API_KEY` and a `COMPUTE_WORKER_IMAGE` RunPod can pull). The machine must reach Redis. `Stop…` deletes a
+created machine; its price per GPU-hour stays on the steps it ran.
+
+Kubernetes: a node of kind `kubernetes` runs its workers as pods (runtime "Automatic" or "Kubernetes pods"). Run its
+agent where it can reach the cluster's API, with `uv sync --extra kubernetes`, `COMPUTE_KUBERNETES_CONTEXT` (empty = the
+in-cluster service account or the current kubeconfig context), `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_WORKER_IMAGE`
+and `ARTIFACT_STORE=s3` (pods share no disk with the platform). GPUs come from the cluster's NVIDIA device plugin: a
+worker's GPU list gives only how many it gets. Stopping a worker lets it finish its step for up to
+`COMPUTE_KUBERNETES_DRAIN_SECONDS`.
+
 Each step goes to a worker whose pools fit it: training, evaluation, optimization and batch inference to `gpu`,
 deployment to `deploy`, the rest to `cpu`; an idle GPU worker also takes CPU steps (Settings > Pipelines, "Idle GPU
 workers take CPU steps"). A step's Advanced fields can name a pool, a number of GPUs or a node. A step waits, with the

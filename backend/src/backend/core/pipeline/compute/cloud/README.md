@@ -14,8 +14,10 @@ Cloud GPU machines that join the shared worker queue (d21 "Compute").
 
 - `__init__.py`: Cloud GPU machines that join the shared worker queue (d21 "Compute").
 - `base.py`: The interface every cloud compute target implements, and the records it works with.
+- `lambda_cloud.py`: Lambda Cloud GPU instances (D23 phase 7b): create an instance through Lambda's API, wait until it is active, then start the worker on it over SSH like the ``ssh`` target; terminating stops the worker and deletes the instance.
 - `provisioning.py`: Provision a cloud GPU machine and keep the record of it (``compute_cloud_machines.json`` next to the quotas).
 - `registry.py`: The cloud compute targets by id and whether each can be used here (like the deployment targets' registry).
+- `runpod.py`: RunPod pods (D23 phase 7b): a pod of the worker image runs the join command as its command, so the machine joins like any registered one without SSH; terminating deletes the pod (its worker's step is queued again by lease recovery).
 - `ssh_gpu.py`: A GPU machine reached over SSH (a rented cloud instance, a lab server): the target logs in with the key file ``COMPUTE_CLOUD_SSH_KEY_PATH``, reads the hostname (the worker's machine id) and starts the pipeline worker with the one-time join command. ``paramiko`` is imported when a client is first needed; tests pass a fake ``SshClient``.
 
 ### Used by other packages (its public interface)
@@ -32,10 +34,11 @@ Cloud GPU machines that join the shared worker queue (d21 "Compute").
 
 ### Settings read
 
-`COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `USER_CONFIG_PATH`
+`COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_LAMBDA_API_KEY`, `COMPUTE_LAMBDA_API_URL`, `COMPUTE_LAMBDA_SSH_KEY_NAME`, `COMPUTE_RUNPOD_API_KEY`, `COMPUTE_RUNPOD_API_URL`, `COMPUTE_RUNPOD_CLOUD`, `COMPUTE_RUNPOD_DISK_GB`, `COMPUTE_WORKER_IMAGE`, `USER_CONFIG_PATH`
 
 ### Tests
 
 - `backend/tests/execution/test_cloud_compute.py`
+- `backend/tests/execution/test_cloud_providers.py`
 
 <!-- module-facts:end -->
