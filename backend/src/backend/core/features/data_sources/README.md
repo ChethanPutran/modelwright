@@ -31,7 +31,7 @@ folder) and ``service``.
 
 ### Used by other packages (its public interface)
 
-`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `get_data_source_store`, `providers`, `reset_data_source_store`, `store.get_data_source_store`
+`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `connections`, `connectors`, `get_data_source_store`, `providers`, `reset_data_source_store`, `service`, `store.DataSourceStore`, `store.get_data_source_store`
 
 ### Depends on
 
@@ -39,7 +39,7 @@ folder) and ``service``.
 
 ### Imported by
 
-`api.routes`, `controllers`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
