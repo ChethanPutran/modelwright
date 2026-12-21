@@ -160,7 +160,7 @@ def test_retention_policy_is_per_project_and_validated(client: TestClient) -> No
     }
     policy = {"keep_best": 2, "metric": "val_accuracy", "mode": "max", "keep_last": True, "quota_bytes": 5}
     saved = client.put("/api/v1/checkpoints/retention", json=policy)
-    assert saved.status_code == 200 and saved.json() == {**policy, "quota_bytes": None, "swept": None}
+    assert saved.status_code == 200 and saved.json() == {**policy, "quota_bytes": 5, "swept": None}
     assert client.get("/api/v1/checkpoints/retention").json()["keep_best"] == 2
     assert client.get("/api/v1/checkpoints/retention", headers=OTHER).json()["keep_best"] == 0
     assert client.put("/api/v1/checkpoints/retention", json={**policy, "metric": "f9"}).status_code == 400
@@ -377,3 +377,60 @@ def test_promote_registers_nothing_when_the_upload_fails(
     )
     assert response.status_code == 503 and "artifact store" in response.json()["detail"]
     assert client.portal.call(stores["registry"].get_model, "default", "retina")["versions"] == []
+
+
+def test_the_quota_is_saved_with_the_policy_cleared_with_null_and_validated(client: TestClient) -> None:
+    policy = {"keep_best": 2, "metric": "val_accuracy", "mode": "max", "keep_last": True}
+    url = "/api/v1/checkpoints/retention"
+    assert client.put(url, json={**policy, "quota_bytes": 1000}).json()["quota_bytes"] == 1000
+    assert client.get(url).json()["quota_bytes"] == 1000
+    assert client.get(url, headers=OTHER).json()["quota_bytes"] is None
+    assert client.put(url, json={**policy, "quota_bytes": 0}).status_code == 400
+    assert client.put(url, json={**policy, "quota_bytes": 2**60}).status_code == 400
+    listing = client.get(f"/api/v1/pipelines/executions/{RUN}/checkpoints").json()
+    assert listing["project_quota_bytes"] == 1000 and listing["retention"]["policy"]["quota_bytes"] == 1000
+    assert client.put(url, json={**policy, "quota_bytes": None}).json()["quota_bytes"] is None
+    assert client.get(url).json()["keep_best"] == 2
+
+
+def test_saving_over_the_quota_deletes_the_oldest_finished_checkpoints_but_not_the_resume_point(
+    client: TestClient, stores: dict[str, Any], out_dir: Path, tmp_path: Path
+) -> None:
+    done_out = tmp_path / "done"
+    for step in (10, 20):
+        _checkpoint(done_out, step)
+    done = {"execution_id": RUN[:-1] + "3", "pipeline_name": "retina", "project_id": "default", "run_number": 3,
+            "status": "completed", "started_at": "2026-12-19T11:00:00+00:00",
+            "steps": [{**_step(done_out), "status": "completed"}]}
+    client.portal.call(stores["runs"].save, done)
+    used = client.get(f"/api/v1/pipelines/executions/{RUN}/checkpoints").json()["project_used_bytes"]
+    policy = {"keep_best": 5, "metric": "val_loss", "mode": "min", "keep_last": True}
+    # Room for one checkpoint fewer than there are: the oldest one goes.
+    quota = used - 100
+    saved = client.put(
+        "/api/v1/checkpoints/retention", params={"apply_to_existing": True}, json={**policy, "quota_bytes": quota}
+    ).json()
+    assert saved["swept"]["checkpoints"] >= 1 and saved["swept"]["freed_bytes"] >= 100
+    remaining = client.get(f"/api/v1/pipelines/executions/{RUN}/checkpoints").json()["project_used_bytes"]
+    assert remaining <= quota
+    # The failed run's newest checkpoint is its resume point; it survives even a tiny quota.
+    client.put("/api/v1/checkpoints/retention", params={"apply_to_existing": True}, json={**policy, "quota_bytes": 1})
+    assert (out_dir / "checkpoints" / "checkpoint-30").is_dir()
+    assert not (done_out / "checkpoints").exists() or not list((done_out / "checkpoints").glob("checkpoint-*"))
+
+
+def test_a_step_ending_over_the_quota_prunes_the_oldest_checkpoints(
+    client: TestClient, out_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.checkpoints.enforce import enforce_project_quota
+    from backend.core.features.checkpoints.store import reset_project_settings_store
+
+    monkeypatch.setattr(settings, "RUN_STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+    client.portal.call(reset_project_settings_store)
+    policy = {"keep_best": 5, "metric": "val_loss", "mode": "min", "keep_last": True}
+    client.put("/api/v1/checkpoints/retention", json={**policy, "quota_bytes": 1})
+    assert len(list((out_dir / "checkpoints").glob("checkpoint-*"))) == 3  # saving alone deletes nothing
+    client.portal.call(enforce_project_quota, "default")
+    assert [p.name for p in (out_dir / "checkpoints").glob("checkpoint-*")] == ["checkpoint-30"]
+    client.portal.call(enforce_project_quota, "p_other")  # another project, no quota: a no-op
+    client.portal.call(reset_project_settings_store)

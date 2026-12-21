@@ -500,6 +500,10 @@ compares across trials.
   `PUT ...?apply_to_existing=true` also prunes the project's finished training steps now (`sweep.sweep_runs`; a running
   step is never touched, a step that did not complete keeps its newest checkpoint) and answers `swept`; the
   Checkpoints list's `project_used_bytes` adds up the checkpoints on disk of the project's recent runs (ISS-0513).
+- A project **quota** (`quota_bytes` in the same `PUT`, null for none; stored with the policy) caps the checkpoints across
+  the project's recent runs: when a training step ends over it, or on a save with `apply_to_existing`, the oldest
+  checkpoints of finished steps are deleted until the project fits. A running step, the resume point of a step that did
+  not complete and a graph's rolling `checkpoint.pt` are never deleted, so the project can stay over quota (ISS-0517).
 - The LM training handler reads the policy when a step starts. With an active policy, the trainer's
   `save_total_limit` rotation and end-of-run cleanup are off; instead `RunHooks.checkpoint_saved` prunes after every
   save (always keeping the newest, which a stopped run resumes from) and the handler prunes once more when the step

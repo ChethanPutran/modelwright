@@ -1,7 +1,7 @@
 """Per-project settings (table ``project_settings``, migration 0013): one row per project, a column per setting.
 
-Today the only setting is the checkpoint retention policy; a project without a row (or with a null policy) uses
-``DEFAULT_POLICY``.
+Today the settings are the checkpoint retention policy and, in the same JSON value under ``quota_bytes``, the project's
+checkpoint quota; a project without a row (or with a null policy) uses ``DEFAULT_POLICY`` and has no quota.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ class ProjectSettingsRow(Base):
 
 
 def _policy(stored: dict[str, Any] | None) -> RetentionPolicy:
-    if not stored:
+    if not stored or "keep_best" not in stored:  # nothing saved, or only a quota
         return DEFAULT_POLICY
     try:
         return RetentionPolicy(
@@ -54,6 +54,33 @@ class ProjectSettingsStore(MigratedStore):
             row = await session.get(ProjectSettingsRow, project_id)
             return _policy(row.checkpoint_retention if row else None)
 
+    async def quota(self, project_id: str) -> int | None:
+        """The project's checkpoint quota in bytes; None when it has none."""
+        await self.ready()
+        async with self._session() as session:
+            row = await session.get(ProjectSettingsRow, project_id)
+            value = (row.checkpoint_retention or {}).get("quota_bytes") if row else None
+            return value if isinstance(value, int) and value > 0 else None
+
+    async def set_quota(self, project_id: str, quota_bytes: int | None, user: str | None) -> None:
+        """Save (or with None, remove) the project's checkpoint quota; the retention policy is kept."""
+        await self.ready()
+        now = datetime.now(UTC)
+        async with self._session() as session, session.begin():
+            row = await session.get(ProjectSettingsRow, project_id)
+            if row is None:
+                row = ProjectSettingsRow(project_id=project_id, updated_at=now)
+                session.add(row)
+            stored = dict(row.checkpoint_retention or {})
+            if quota_bytes is None:
+                stored.pop("quota_bytes", None)
+            else:
+                stored["quota_bytes"] = quota_bytes
+            row.checkpoint_retention = stored or None
+            row.updated_at = now
+            row.updated_by = user
+        logger.info("Checkpoint quota of project %s set to %s", project_id, quota_bytes)
+
     async def set_retention(self, project_id: str, policy: RetentionPolicy, user: str | None) -> RetentionPolicy:
         """Save the project's checkpoint retention policy."""
         await self.ready()
@@ -63,7 +90,7 @@ class ProjectSettingsStore(MigratedStore):
             if row is None:
                 row = ProjectSettingsRow(project_id=project_id, updated_at=now)
                 session.add(row)
-            row.checkpoint_retention = policy.to_dict()
+            row.checkpoint_retention = {**(row.checkpoint_retention or {}), **policy.to_dict()}  # keeps the quota
             row.updated_at = now
             row.updated_by = user
         logger.info("Checkpoint retention of project %s set to %s", project_id, policy.label())

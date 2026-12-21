@@ -102,9 +102,16 @@ def prune(
 
     ``checkpoints`` are the step's checkpoints on disk (``uri`` is their folder or file)."""
     keep = kept_ids(checkpoints, policy, keep_newest)
+    return delete_checkpoints(output_dir, [c for c in checkpoints if c["id"] not in keep], policy, policy.label())
+
+
+def delete_checkpoints(
+    output_dir: Path, doomed: list[dict[str, Any]], policy: RetentionPolicy, reason: str
+) -> list[dict[str, Any]]:
+    """Delete these checkpoints and record them in the step's ledger (``reason`` is logged: the policy or the quota)."""
     pruned: list[dict[str, Any]] = []
-    for checkpoint in checkpoints:
-        if checkpoint["id"] in keep or not checkpoint.get("uri"):
+    for checkpoint in doomed:
+        if not checkpoint.get("uri"):
             continue
         path = Path(str(checkpoint["uri"]))
         try:
@@ -130,5 +137,5 @@ def prune(
         )
     if pruned:
         _write_ledger(output_dir, policy, [*read_ledger(output_dir), *pruned])
-        logger.info("Pruned %d checkpoint(s) in %s (%s)", len(pruned), output_dir, policy.label())
+        logger.info("Pruned %d checkpoint(s) in %s (%s)", len(pruned), output_dir, reason)
     return pruned

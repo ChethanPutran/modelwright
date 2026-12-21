@@ -717,13 +717,14 @@ def checkpoint_list(
     step: dict[str, Any],
     policy: RetentionPolicy | None = None,
     project_used_bytes: int | None = None,
+    project_quota_bytes: int | None = None,
 ) -> dict[str, Any]:
     """``CheckpointList`` of one training step: the checkpoints on disk ranked by the step's validation metric.
 
     With the project's retention ``policy`` active, checkpoints are ranked by its metric, the policy is the one shown
     and the checkpoints it pruned (``checkpoints/retention.json``) are listed as pruned. Without one, the retention
     block describes what the trainers do by default (keep the last ``save_total_limit`` while training, keep them
-    after the step only when it was stopped). ``project_used_bytes`` is the project-wide usage the caller added up (ISS-0136); a project quota is not tracked."""
+    after the step only when it was stopped). ``project_used_bytes`` is the project-wide usage the caller added up (ISS-0136); ``project_quota_bytes`` is the project's quota."""
     points = _series(step)
     active = policy is not None and policy.is_active
     metric = policy.metric if policy is not None and active else _best_metric(points)
@@ -783,7 +784,7 @@ def checkpoint_list(
         "best_checkpoint_id": best["id"] if best else None,
         "items": sorted([*items, *pruned], key=lambda c: c["step"], reverse=True),
         "retention": {
-            "policy": {**shown, "quota_bytes": None},
+            "policy": {**shown, "quota_bytes": project_quota_bytes},
             "kept": len(items),
             "kept_bytes": kept_bytes,
             "pruned": len(pruned),
@@ -793,7 +794,7 @@ def checkpoint_list(
             "policy_label": policy_label,
         },
         "storage_used_bytes": kept_bytes,
-        "project_quota_bytes": None,
+        "project_quota_bytes": project_quota_bytes,
         "project_used_bytes": project_used_bytes,
         "promote_target": None,  # the screen picks the registry model; there is no default per run
     }

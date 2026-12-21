@@ -23,6 +23,7 @@ from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 from backend.core.features.checkpoints import DEFAULT_POLICY, RetentionPolicy
 from backend.core.features.checkpoints.apply import apply_retention
+from backend.core.features.checkpoints.enforce import enforce_project_quota
 from backend.core.features.checkpoints.store import get_project_settings_store
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
@@ -135,6 +136,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                                      checkpoint_saved=on_checkpoint)))
             if policy.is_active and not result.get("stopped_early"):
                 await asyncio.to_thread(_prune, out_dir, series, policy, False)
+            await enforce_project_quota(str(job.metadata.get("project_id") or "default"))
             m = result["metrics"]
             result.update({"success": True, "dataset_path": dataset,
                            "summary": f"{result['init']} {result['objective']} model, "
@@ -243,6 +245,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
         result: dict[str, Any] = await self._run_with_progress(job, train)
         if params.keep_epoch_checkpoints and not result.get("stopped_early"):
             await asyncio.to_thread(_prune, out_dir, series, policy, False)
+        await enforce_project_quota(str(job.metadata.get("project_id") or "default"))
         m = result["metrics"]
         headline = ", ".join(f"{k} {v}" for k, v in m.items() if k in ("val_accuracy", "val_r2", "val_loss"))
         result.update({

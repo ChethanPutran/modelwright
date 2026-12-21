@@ -20,6 +20,7 @@ cycle.
 
 - `__init__.py`: Training checkpoints: the project's retention policy, pruning a step's checkpoints by it, and promoting a checkpoint to a model version.
 - `apply.py`: Applying a retention policy to one training step's output folder (called by the training handler).
+- `enforce.py`: Keeping a project within its checkpoint quota after a training step ends (ISS-0136).
 - `promote.py`: Promoting a training checkpoint to a model version (d21 "Checkpoints": "Promote to model").
 - `service.py`: What the checkpoint routes call: the project's retention policy (read, validated write) and the policy as the Checkpoints screen and the training handler use it.
 - `store.py`: Per-project settings (table ``project_settings``, migration 0013): one row per project, a column per setting.
@@ -27,7 +28,7 @@ cycle.
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.CheckpointStoreError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `promote.promoted_from`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.project_used_bytes`, `sweep.sweep_runs`
+`DEFAULT_POLICY`, `RetentionPolicy`, `apply.apply_retention`, `enforce.enforce_project_quota`, `promote.CheckpointNotFoundError`, `promote.CheckpointPromoteError`, `promote.CheckpointStoreError`, `promote.find_checkpoint`, `promote.promote_checkpoint`, `promote.promoted_from`, `service.CheckpointService`, `service.RetentionPolicyError`, `store.get_project_settings_store`, `store.reset_project_settings_store`, `sweep.add_results`, `sweep.enforce_quota`, `sweep.project_used_bytes`, `sweep.sweep_runs`
 
 ### Depends on
 

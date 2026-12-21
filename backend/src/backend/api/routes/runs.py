@@ -228,7 +228,8 @@ async def get_checkpoints(
         raise HTTPException(status_code=404, detail="The run has no such training step")
     policy = await checkpoints.policy(project_id)
     used = await asyncio.to_thread(project_used_bytes, await _history(project_id, controller))
-    return await asyncio.to_thread(run_insights.checkpoint_list, snapshot, step, policy, used)
+    quota = await checkpoints.quota(project_id)
+    return await asyncio.to_thread(run_insights.checkpoint_list, snapshot, step, policy, used, quota)
 
 
 @router.post(
