@@ -42,7 +42,8 @@ def _instructions(has_credentials: bool, has_package: bool) -> str:
     )
     text = (
         f"{where}, within {TOKEN_TTL_MINUTES} minutes. "
-        "The token works once. Replace the Redis host if the new machine reaches Redis by another address."
+        "The token works once. Replace the Redis host if the new machine reaches Redis by another address. "
+        "Add -d to run the worker in the background."
     )
     if has_credentials:
         text += " The Redis password is hidden (***): fill it in from the server's REDIS_URL."

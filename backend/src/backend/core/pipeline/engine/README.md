@@ -98,7 +98,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Settings read
 
-`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `USER_CONFIG_PATH`
+`COMPUTE_CRASH_RESUME_MAX_ATTEMPTS`, `COMPUTE_CURRENCY`, `COMPUTE_ENFORCE_BUDGET`, `COMPUTE_PREEMPTION`, `COMPUTE_QUOTA_GPU_HOURS_MONTH`, `COMPUTE_QUOTA_MAX_CONCURRENT_STEPS`, `COMPUTE_QUOTA_MEMORY_GB`, `COMPUTE_REQUIRE_REGISTRATION`, `DATA_STORAGE_PATH`, `INPUT_PATH_CHECK`, `INPUT_PATH_ROOTS`, `LOG_PATH`, `MODEL_STORAGE_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -174,6 +174,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
+- `backend/tests/shared_memory/test_runner.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
 

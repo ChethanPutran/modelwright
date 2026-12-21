@@ -43,6 +43,13 @@ Submit a sample task:
 python -m app.core.engine/orchestration.runner submit-demo
 ```
 
+## Running in the background
+
+`-d` / `--detach` (coordinator, worker, pipeline-worker) starts the same command again in its own session, appends its
+output to `<mode>[-<worker-id>].log` under `LOG_PATH`, writes the pid next to it, and returns once the process has
+survived a short start-up check (otherwise it prints the end of the log and exits with 1). A second `-d` start is
+refused while the recorded process runs.
+
 ## Extending It
 
 - Add handlers in `runner.py` or register them from your own integration layer.
@@ -81,7 +88,7 @@ python -m app.core.engine/orchestration.runner submit-demo
 
 ### Settings read
 
-`COMPUTE_REQUIRE_REGISTRATION`, `REDIS_URL`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`
+`COMPUTE_REQUIRE_REGISTRATION`, `LOG_PATH`, `REDIS_URL`, `SHARED_MEMORY_LEASE_SECONDS`, `SHARED_MEMORY_NODE_TIMEOUT_SECONDS`
 
 ### Tests
 
@@ -91,5 +98,6 @@ python -m app.core.engine/orchestration.runner submit-demo
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
+- `backend/tests/shared_memory/test_runner.py`
 
 <!-- module-facts:end -->
