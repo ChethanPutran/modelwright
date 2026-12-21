@@ -43,7 +43,7 @@ const statText = (s) => {
 export default function PreviewPane({ pipelineId, preview, nodeTitle, problems = [] }) {
   const [view, setView] = useState('samples');
   return (
-    <Box component="section" aria-label="Preview" sx={{ borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal' }}>
+    <Box component="section" aria-label="Preview" sx={{ flexShrink: 0, maxHeight: '40%', overflowY: 'auto', borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{`Preview after "${nodeTitle}"`}</Typography>
         <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>

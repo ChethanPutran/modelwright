@@ -109,7 +109,7 @@ export default function DataGraph({ specs, readOnly = false, ...props }) {
   const categories = [...new Set(specs.map((s) => s.category))];
   const empty = !(props.document?.nodes || []).length;
   return (
-    <Box sx={{ flexGrow: 1, position: 'relative', minHeight: 470, minWidth: 0, bgcolor: 'background.canvas' }} data-testid="data-graph">
+    <Box sx={{ flexGrow: 1, position: 'relative', minHeight: 0, overflow: 'hidden', minWidth: 0, bgcolor: 'background.canvas' }} data-testid="data-graph">
       <ReactFlowProvider>
         <Canvas specs={specs} readOnly={readOnly} {...props} />
       </ReactFlowProvider>
