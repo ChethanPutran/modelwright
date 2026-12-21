@@ -873,7 +873,10 @@ def _evaluation() -> dict[str, Any]:
                 accept=["clean_data", "raw_data"],
                 helperText="Empty = previous data step (validation split)",
             ),
-            _field("prompts", "Sample prompts (one per line)", "text", placeholder="e.g., Volcanoes are"),
+            _field(
+                "prompts", "Sample prompts (one per line)", "textarea", placeholder="e.g., Volcanoes are", rows=3,
+                default=_default(C, "prompts"), helperText=C.model_fields["prompts"].description,
+            ),
             _field(
                 "criteria", "Pass criteria", "text", default="", placeholder="e.g. accuracy >= 0.9, macro_f1 >= 0.85",
                 helperText=C.model_fields["criteria"].description,
@@ -882,7 +885,10 @@ def _evaluation() -> dict[str, Any]:
             ),
         ],
         "advancedFields": [
-            _field("max_batches", "Max batches", "number", min=1, default=50),
+            _field(
+                "max_batches", "Max batches", "number", min=1, max=100_000, default=_default(C, "max_batches"),
+                helperText=C.model_fields["max_batches"].description,
+            ),
             _field("fail_on_criteria", "Fail the step when a criterion is not met", "boolean",
                    default=_default(C, "fail_on_criteria"), helperText=C.model_fields["fail_on_criteria"].description),
         ],
