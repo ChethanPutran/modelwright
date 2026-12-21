@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi import Request as HttpRequest
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
@@ -186,8 +186,13 @@ async def execute_pipeline(
         origin["pipeline_revision"] = saved.get("revision")
         pipeline_json = pipeline_json or definitions.pipeline_json(saved["name"], saved["document"])
     _require_deploy_role_for_deployments(pipeline_json, http_request)
-    await _require_graphs_in_project(pipeline_json, http_request)
-    await _require_paths_in_project(pipeline_json, http_request)
+    try:
+        await _require_graphs_in_project(pipeline_json, http_request)
+        await _require_paths_in_project(pipeline_json, http_request)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_400_BAD_REQUEST:  # the pipeline itself is wrong: keep the refused run, so Runs shows why
+            await _record_refused_run(pipeline_json, str(exc.detail), http_request, request.pipeline_id, origin)
+        raise
     try:
         result = await controller.execute_pipeline(
             user_id=request.user_id,
@@ -207,10 +212,28 @@ async def execute_pipeline(
         return response
         
     except ValueError as e:
+        await _record_refused_run(pipeline_json, str(e), http_request, request.pipeline_id, origin)
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         logger.error(f"Failed to execute pipeline: {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+async def _record_refused_run(
+    pipeline_json: dict[str, Any] | None,
+    reason: str,
+    http_request: HttpRequest,
+    pipeline_id: str | None,
+    origin: dict[str, Any],
+) -> None:
+    """A run refused before it started, kept in the run history (``record_refused_run``)."""
+    from backend.dependencies.controller import get_orchestrator
+
+    if not pipeline_json:
+        return
+    await get_orchestrator().record_refused_run(
+        pipeline_json, reason, current_project(http_request), pipeline_id, origin
+    )
 
 
 @router.post("/add", response_model=JobCreationResponse)

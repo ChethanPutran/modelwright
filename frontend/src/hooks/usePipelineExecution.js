@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { apiService } from '../services/api';
 import { useWebSocketContext } from '../context/useWebSocketContext';
 import { usePersistentState } from './usePersistentState';
+import { errorText } from '../utils/plannedAction';
 
 const EXECUTE_METHOD = {
   data_collection: 'executeDataCollectionJob',
@@ -171,8 +172,10 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
 
       return { ok: true, executionId: execId };
     } catch (err) {
-      log('error', `Execution failed: ${err.message || 'Unknown error'}`);
-      return { ok: false, reason: err.message };
+      // The API client throws the response body ({ detail }), not an Error: read the reason from it.
+      const reason = errorText(err);
+      log('error', `Execution failed: ${reason}`);
+      return { ok: false, reason };
     } finally {
       setIsRunning(false);
     }
@@ -201,15 +204,16 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
         );
         return { ok: true, executionId: execId };
       } catch (err) {
-        log('error', `Stage ${stage.name} failed: ${err.message}`);
+        const reason = errorText(err);
+        log('error', `Stage ${stage.name} failed: ${reason}`);
         setPipeline((prev) =>
           prev.map((s) =>
             s.id === stageId
-              ? { ...s, status: 'failed', error: err.message }
+              ? { ...s, status: 'failed', error: reason }
               : s
           )
         );
-        return { ok: false, reason: err.message };
+        return { ok: false, reason };
       }
     },
     [pipeline, executeStageJob, setPipeline, log]

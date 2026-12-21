@@ -64,3 +64,32 @@ export function planConnection({ source, target, stages, edges, defs }) {
   const outputName = from.config?.__output_names?.[free.kind] || free.kind;
   return { ok: true, field: free.field, value: `@stage:${from.id}:${outputName}` };
 }
+
+/**
+ * A saved pipeline's steps as the local builder keeps them: there an arrow is the input of the step it points to (an
+ * `@stage:` reference in one of its artifact fields), so each saved edge becomes that reference, chosen as drawing the
+ * arrow by hand would (`planConnection`). An input that already holds a value is never overwritten; an edge that
+ * cannot be expressed so is left out of the result and listed in `skipped`.
+ */
+export function wireSavedEdges(stages, savedEdges, defs) {
+  let out = stages.map((s) => ({ ...s, config: { ...(s.config || {}) } }));
+  const drawn = [];
+  const skipped = [];
+  for (const edge of savedEdges || []) {
+    const to = out.find((s) => s.id === edge.target);
+    const already = to && Object.values(to.config).some((v) => typeof v === 'string' && v.startsWith(`@stage:${edge.source}:`));
+    if (already) {
+      drawn.push({ source: edge.source, target: edge.target });
+      continue;
+    }
+    const plan = planConnection({ source: edge.source, target: edge.target, stages: out, edges: drawn, defs });
+    const current = plan.ok ? to.config[plan.field.key] : undefined;
+    if (!plan.ok || (current !== undefined && current !== null && current !== '')) {
+      skipped.push(edge);
+      continue;
+    }
+    out = out.map((s) => (s.id === edge.target ? { ...s, config: { ...s.config, [plan.field.key]: plan.value } } : s));
+    drawn.push({ source: edge.source, target: edge.target });
+  }
+  return { stages: out, skipped };
+}

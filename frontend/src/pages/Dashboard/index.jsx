@@ -24,6 +24,7 @@ import { rehydrateJobs } from '../../utils/rehydrateJobs';
 import { getPipelineEdges } from '../../utils/pipelineEdges';
 import { documentFromStages } from './components/builder/canvasModel';
 import { createDefinition } from './components/builder/api';
+import { wireSavedEdges } from './components/builder/connect';
 
 import { useWebSocketContext } from '../../context/useWebSocketContext';
 import { useStatistics } from '../../hooks/useStatistics';
@@ -151,7 +152,8 @@ const Dashboard = () => {
     }
     else if (result.reason === 'empty')
       notify('Please add stages to the pipeline first', 'warning');
-    else notify('Pipeline execution failed', 'error');
+    else notify(`Pipeline execution failed: ${result.reason || 'no reason given'}`, 'error');
+    return result;
   }, [execution, notify, pipeline, runs, setRunStages, setCurrentTab]);
 
   // Saved twice: in this browser's history, and as a saved pipeline of the project (POST /pipelines/definitions).
@@ -283,8 +285,10 @@ const Dashboard = () => {
         const def = STAGE_DEFINITIONS.find((d) => d.id === n.type);
         return { id: n.id, type: n.type, name: n.name, description: `${def.name} stage`, config: n.settings || {}, color: def.color, position: n.position, summary: n.summary, status: 'pending', progress: 0, definitionId: definition.id };
       });
+      // The saved arrows become the inputs of the steps they point to, which is how the builder keeps an arrow.
+      const wired = wireSavedEdges(stages, definition?.document?.edges, STAGE_DEFINITIONS);
       notify(`Copying "${definition.name}" into the builder…`, 'info');
-      const rehydrated = await rehydrateJobs(stages);
+      const rehydrated = await rehydrateJobs(wired.stages);
       setPipeline(rehydrated);
       if (routePipelineId) {
         navigate('/dashboard?tab=builder', { replace: true });
@@ -296,7 +300,8 @@ const Dashboard = () => {
         }, { replace: true });
       }
       const skipped = (definition?.document?.nodes || []).length - known.length;
-      notify(`Copied into the builder${skipped ? ` (${skipped} step${skipped > 1 ? 's' : ''} without a builder stage left out)` : ''}: press Run to start it`, 'success');
+      const arrows = wired.skipped.length;
+      notify(`Copied into the builder${skipped ? ` (${skipped} step${skipped > 1 ? 's' : ''} without a builder stage left out)` : ''}${arrows ? ` (${arrows} arrow${arrows > 1 ? 's' : ''} could not be kept: their step already has that input set)` : ''}: press Run to start it`, arrows ? 'warning' : 'success');
     },
     [notify, setPipeline, setSearchParams, routePipelineId, navigate]
   );
