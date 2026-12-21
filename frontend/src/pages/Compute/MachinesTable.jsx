@@ -4,6 +4,9 @@ import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@m
 import { StatusDot, compactTableSx } from '../../components/ui';
 import UsageMeter from '../../components/ui/UsageMeter';
 import { formatAgo } from '../../utils/format';
+import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import ActionButton from '../../components/ui/ActionButton.jsx';
+import Can from '../../components/ui/Can.jsx';
 
 const METERS = [['cpu_percent', 'CPU'], ['memory_percent', 'RAM'], ['gpu_percent', 'GPU'], ['vram_percent', 'VRAM']];
 // Presentation only: the tone of a machine state.
@@ -26,7 +29,7 @@ function hardwareText(hw) {
   return parts.join(' · ');
 }
 
-export default function MachinesTable({ machines }) {
+export default function MachinesTable({ machines, onRename, onRemove }) {
   if (!machines.length) {
     return <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No machines have reported yet.</Typography>;
   }
@@ -38,6 +41,7 @@ export default function MachinesTable({ machines }) {
           <TableCell>Hardware</TableCell>
           <TableCell>Status</TableCell>
           {METERS.map(([key, label]) => <TableCell key={key} sx={{ width: '13%' }}>{label}</TableCell>)}
+          <TableCell sx={{ width: 84 }} />
         </TableRow>
       </TableHead>
       <TableBody>
@@ -63,6 +67,10 @@ export default function MachinesTable({ machines }) {
                 </TableCell>
               );
             })}
+            <TableCell sx={{ whiteSpace: 'nowrap' }}>
+              {m.editable && <Can action="write" platform what="rename a machine"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${m.name}`} sx={{ mr: 0.5 }} onClick={() => onRename(m)} /></Can>}
+              {m.removable && <Can action="write" platform what="remove a machine"><ActionButton icon={DeleteOutline} label="Remove…" color="error" aria-label={`Remove ${m.name}`} onClick={() => onRemove(m)} /></Can>}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

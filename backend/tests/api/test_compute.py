@@ -57,6 +57,13 @@ def test_local_mode_lists_this_machine(client: TestClient) -> None:
     assert machine["worker_count"] == 1 and machine["active_steps"] == 0
 
 
+def test_local_machine_cannot_be_renamed_or_removed_over_the_api(client: TestClient) -> None:
+    machine_id = hardware.machine_id()
+    assert client.get("/api/v1/compute/machines").json()[0]["editable"] is False
+    assert client.patch(f"/api/v1/compute/machines/{machine_id}", json={"name": "x"}).status_code == 409
+    assert client.delete(f"/api/v1/compute/machines/{machine_id}").status_code == 409
+
+
 def test_the_real_snapshot_reads_this_machine() -> None:
     found = hardware.snapshot()
     assert found["hardware"]["cpu_count"] >= 1 and found["hardware"]["memory_gb"] > 0
@@ -76,13 +83,72 @@ def test_shared_memory_machines_come_from_worker_heartbeats(monkeypatch: pytest.
         async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
             return beats
 
+        async def machine_names(self) -> dict[str, str]:
+            return {"lab-2": "Lab server 2"}
+
     orchestrator = SimpleNamespace(node_dispatcher=SimpleNamespace(store=Store()), active_executions={})
     found = {m["id"]: m for m in asyncio.run(service.machines(orchestrator))}
+    assert found["lab-2"]["name"] == "Lab server 2" and found["old-box"]["name"] == "old-box"
+    assert found["old-box"]["removable"] is True and found["lab-2"]["removable"] is False
     assert found["lab-2"]["status"] == "online" and found["lab-2"]["worker_count"] == 2
     assert found["lab-2"]["active_steps"] == 1 and found["lab-2"]["hardware"]["memory_gb"] == 32.0
     assert found["old-box"]["status"] == "lost" and found["old-box"]["usage"] is None
     assert found["old-box"]["hardware"]["cpu_count"] is None
     assert asyncio.run(service.machines(SimpleNamespace(node_dispatcher=None))) == []
+
+
+def _shared_orchestrator(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dict[str, str], list[str]]:
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "shared_memory")
+    now = datetime.now(UTC)
+    beats = [
+        WorkerHeartbeat(worker_id="w1", machine_id="lab-2", last_seen=now, metadata=SNAPSHOT),
+        WorkerHeartbeat(worker_id="w3", machine_id="old-box", last_seen=now - timedelta(hours=1), metadata={}),
+    ]
+    names: dict[str, str] = {}
+    deleted: list[str] = []
+
+    class Store:
+        async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
+            return beats
+
+        async def machine_names(self) -> dict[str, str]:
+            return names
+
+        async def set_machine_name(self, machine_id: str, name: str | None) -> None:
+            if name:
+                names[machine_id] = name
+            else:
+                names.pop(machine_id, None)
+
+        async def delete_machine(self, machine_id: str) -> int:
+            deleted.append(machine_id)
+            return 1
+
+    return SimpleNamespace(node_dispatcher=SimpleNamespace(store=Store()), active_executions={}), names, deleted
+
+
+def test_a_machine_can_be_renamed_and_a_lost_one_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    orchestrator, names, deleted = _shared_orchestrator(monkeypatch)
+    asyncio.run(service.rename_machine(orchestrator, "lab-2", "  Lab two "))
+    assert names == {"lab-2": "Lab two"}
+    asyncio.run(service.rename_machine(orchestrator, "lab-2", ""))
+    assert names == {}
+    assert asyncio.run(service.remove_machine(orchestrator, "old-box")) == 1 and deleted == ["old-box"]
+
+
+def test_an_online_or_unknown_machine_is_not_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    orchestrator, _, deleted = _shared_orchestrator(monkeypatch)
+    with pytest.raises(service.MachineError, match="online"):
+        asyncio.run(service.remove_machine(orchestrator, "lab-2"))
+    with pytest.raises(service.MachineNotFoundError):
+        asyncio.run(service.remove_machine(orchestrator, "nope"))
+    assert deleted == []
+
+
+def test_local_mode_has_nothing_to_edit_or_remove(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
+    with pytest.raises(service.MachineError, match="local mode"):
+        asyncio.run(service.remove_machine(SimpleNamespace(), "x"))
 
 
 def test_utilization_series_come_from_stored_samples(client: TestClient) -> None:

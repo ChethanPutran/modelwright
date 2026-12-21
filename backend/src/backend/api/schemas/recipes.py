@@ -177,6 +177,12 @@ class RecipeWrite(Contract):
     yaml: str | None = Field(None, description="exactly one of settings / yaml")
 
 
+class RecipeFromPipeline(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "Forecast TS recipe", "pipeline_id": "pl_a3af2bd8f62e"}
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    pipeline_id: str = Field(description="a saved pipeline of the project; it needs a Training step")
+
+
 class RecipeEstimate(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "basis": "dry_run",

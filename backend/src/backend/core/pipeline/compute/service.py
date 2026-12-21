@@ -23,6 +23,8 @@ from backend.core.platform.config import settings
 
 logger = logging.getLogger(__name__)
 
+MAX_MACHINE_NAME = 64
+
 HEARTBEAT_LOST_SECONDS = 60
 
 BACKENDS: list[dict[str, str]] = [
@@ -58,6 +60,59 @@ def _running_steps(orchestrator: Any) -> int:
     )
 
 
+class MachineError(ValueError):
+    """The machine cannot be changed that way; the message says why."""
+
+
+class MachineNotFoundError(LookupError):
+    """No machine with that id has reported."""
+
+
+async def _names(store: Any) -> dict[str, str]:
+    try:
+        names: dict[str, str] = await store.machine_names()
+    except RedisError as exc:
+        logger.error("Could not read machine names from Redis: %s", exc)
+        return {}
+    return names
+
+
+def _shared_store(orchestrator: Any) -> Any:
+    if settings.ORCHESTRATION_BACKEND == "local":
+        raise MachineError("This API process is the only machine in local mode; there is nothing to change")
+    store = getattr(getattr(orchestrator, "node_dispatcher", None), "store", None)
+    if store is None:
+        raise MachineError("The shared worker queue is not available")
+    return store
+
+
+async def _known(store: Any, machine_id: str) -> list[Any]:
+    beats = [b for b in await store.list_worker_heartbeats() if b.machine_id == machine_id]
+    if not beats:
+        raise MachineNotFoundError(f"No machine {machine_id!r} has reported")
+    return beats
+
+
+async def rename_machine(orchestrator: Any, machine_id: str, name: str | None) -> None:
+    """Set the display name of a machine (``None`` or empty restores its machine_id)."""
+    store = _shared_store(orchestrator)
+    await _known(store, machine_id)
+    clean = (name or "").strip()
+    if len(clean) > MAX_MACHINE_NAME:
+        raise MachineError(f"A machine name is at most {MAX_MACHINE_NAME} characters")
+    await store.set_machine_name(machine_id, clean or None)
+
+
+async def remove_machine(orchestrator: Any, machine_id: str) -> int:
+    """Forget a machine that stopped reporting. One that is online would report again, so it is refused."""
+    store = _shared_store(orchestrator)
+    beats = await _known(store, machine_id)
+    now = datetime.now(UTC).timestamp()
+    if any(now - b.last_seen.timestamp() < HEARTBEAT_LOST_SECONDS for b in beats):
+        raise MachineError("The machine is online; stop its worker first, then remove it once it shows as lost")
+    return int(await store.delete_machine(machine_id))
+
+
 async def machines(orchestrator: Any) -> list[dict[str, Any]]:
     """The machines that run steps, with hardware, heartbeat state and current usage."""
     if settings.ORCHESTRATION_BACKEND == "local":
@@ -70,6 +125,8 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
                 "status": "online",
                 "last_heartbeat_at": datetime.now(UTC),
                 **found,
+                "editable": False,
+                "removable": False,
                 "worker_count": 1,
                 "active_steps": _running_steps(orchestrator),
             }
@@ -87,6 +144,7 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
     except RedisError as exc:
         logger.error("Could not read worker heartbeats from Redis: %s", exc)
         return []
+    names = await _names(store)
     now = datetime.now(UTC).timestamp()
     grouped: dict[str, list[Any]] = {}
     for beat in heartbeats:
@@ -99,7 +157,7 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
         out.append(
             {
                 "id": mid,
-                "name": mid,
+                "name": names.get(mid, mid),
                 "status": "online" if online else "lost",
                 "last_heartbeat_at": latest.last_seen,
                 "hardware": {
@@ -108,6 +166,8 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
                     "gpus": hardware.get("gpus") or [],
                 },
                 "usage": (latest.metadata.get("usage") or None) if online else None,
+                "editable": True,
+                "removable": not online,
                 "worker_count": len(beats),
                 "active_steps": sum(
                     b.active_tasks for b in beats if now - b.last_seen.timestamp() < HEARTBEAT_LOST_SECONDS

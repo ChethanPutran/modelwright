@@ -607,3 +607,18 @@ async def _redeem_until_cancelled(store, registrations, join):
     while True:
         await join.redeem_pending(store, registrations)
         await asyncio.sleep(0.2)
+
+
+@pytest.mark.asyncio
+async def test_a_machine_is_forgotten_with_its_workers_and_name(redis_db):
+    from backend.core.pipeline.engine.orchestration.models import WorkerHeartbeat
+
+    store = SharedMemoryStore(REDIS_URL)
+    await store.write_heartbeat(WorkerHeartbeat(worker_id="wa", machine_id="box-a"))
+    await store.write_heartbeat(WorkerHeartbeat(worker_id="wb", machine_id="box-b"))
+    await store.set_machine_name("box-a", "Box A")
+    assert await store.machine_names() == {"box-a": "Box A"}
+    assert await store.delete_machine("box-a") == 1
+    assert [b.machine_id for b in await store.list_worker_heartbeats()] == ["box-b"]
+    assert await store.machine_names() == {}
+    await store.set_machine_name("box-b", "")

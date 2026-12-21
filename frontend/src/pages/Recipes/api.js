@@ -30,3 +30,6 @@ export const getStages = () => apiService.getStageCatalog();
 /** Columns of the dataset a recipe is bound to (name, type, missing, common values), for settings that name a column. */
 export const getDatasetColumns = (id, version) =>
   apiService.request(`/datasets/${encodeURIComponent(id)}/columns`, { params: version ? { version } : undefined });
+/** A recipe seeded from a saved pipeline: its Training step, graph, dataset and the settings of its other stages. */
+export const createRecipeFromPipeline = (name, pipelineId) =>
+  apiService.request('/recipes/from-pipeline', { method: 'POST', data: { name, pipeline_id: pipelineId } });

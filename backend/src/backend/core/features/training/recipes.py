@@ -439,6 +439,10 @@ def recipe_form(settings: dict[str, Any], graph_bound: bool = False) -> list[dic
     defaults = {k: f.get("default") for k, f in fields.items()}
     if graph_bound:
         defaults["model_type"] = "graph"
+        # The bound graph decides the family, and the data it reads is described by the Featurize step and the dataset,
+        # so a graph recipe is not asked for the family, the data type or the task of a language model.
+        for key in ("model_type", "modality", "learning_task"):
+            fields.pop(key, None)
     placed = {k for _, keys in FORM_SECTIONS for k in keys}
     sections = [*FORM_SECTIONS, ("Other", tuple(k for k in fields if k not in placed))]
     out = []
