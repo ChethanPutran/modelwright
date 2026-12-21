@@ -271,7 +271,7 @@ Pipeline stages follow the same rule. That makes them idempotent: re-running a s
 | Resume | Clears the key | Soft: clears the key. Release: re-queue → admission → restore from checkpoint |
 | Stop | Final; trainer stops at the next step; model saved | Same, plus an optional "stop without saving". Allocation released |
 | (new) Checkpoint now | n/a | Runner saves at the next step boundary |
-| (new) Preempt | n/a | Scheduler-initiated release pause with a grace deadline |
+| (new) Preempt | Built (ISS-0450): the step's stop control makes its trainer checkpoint and end within `COMPUTE_PREEMPTION_GRACE_SECONDS` (else it is cancelled); the executor queues it again to resume from the checkpoint ([d23](d23-compute-nodes-and-workers.md) §8.6) | Scheduler-initiated release pause with a grace deadline |
 | (new) Change priority / move pool | n/a | Changes queue position; for a running job, takes effect on the next restart |
 
 Controls are recorded in Postgres (an audit trail: who paused what, when) and pushed through Redis and the gateway to agents ([d14](d14-distributed-orchestration.md) §3.2). Inside multi-rank jobs, rank 0 broadcasts the decision ([d13](d13-training-execution.md) §4.3).

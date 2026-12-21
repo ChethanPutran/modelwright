@@ -6,6 +6,7 @@ import asyncio
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
@@ -245,6 +246,48 @@ def test_a_waiting_step_shows_why_and_a_step_on_a_lost_unit_is_placed_again(monk
     first = store.enqueued[0][1]
     assert store.tasks[first.task_id].state == TaskState.CANCELLED
     assert placement.get_placer().waiting["gpu"] == 0 and placement.get_placer().claims == {}
+
+
+def test_a_more_urgent_step_asks_the_step_on_its_unit_to_checkpoint_and_then_takes_the_unit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """ISS-0450: with preemption on, a waiting step of the same project and a more urgent priority has the step on
+    the only fitting unit asked (once) to checkpoint and end; when that step's task ends, the unit is its."""
+    from backend.core.pipeline.engine import quotas
+    from backend.core.platform.config import settings
+
+    store = FakeStore([_beat("box/gpu0", "box/gpu0", ["gpu"], [0])])
+    dispatcher = _dispatcher(store, monkeypatch)
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: {"job_id": str(job.job_id)})
+    monkeypatch.setattr(settings, "COMPUTE_PREEMPTION", True)
+    gate = quotas.QuotaGate(store=quotas.QuotaStore(tmp_path / "quotas.json"))
+    monkeypatch.setattr(quotas, "_gate", gate)
+    low, high = uuid4(), uuid4()
+    gate.register_execution(low, "p1", priority=4)
+    gate.register_execution(high, "p1", priority=0)
+    asked: list[tuple[UUID, str]] = []
+    gate.preemptor = lambda execution_id, node_id: asked.append((execution_id, node_id)) or True
+    store.hang_on = {unit_stream("box/gpu0")}
+    background = SimpleNamespace(job_id=uuid4(), execution_id=low, node_id="train", metadata={"compute": {}})
+    urgent = SimpleNamespace(job_id=uuid4(), execution_id=high, node_id="urgent", metadata={"compute": {}})
+
+    async def scenario() -> tuple[Any, Any]:
+        first = asyncio.create_task(dispatcher.dispatch("model_training", background))
+        await asyncio.sleep(0.05)
+        second = asyncio.create_task(dispatcher.dispatch("model_training", urgent))
+        await asyncio.sleep(0.05)
+        assert asked == [(low, "train")]
+        assert "saving a checkpoint" in urgent.metadata["placement_wait"]["reason"]
+        await asyncio.sleep(0.05)
+        assert asked == [(low, "train")]  # asked once, not on every placement attempt
+        # The step saves its checkpoint and ends; its unit goes to the urgent step.
+        store.hang_on = set()
+        task = store.enqueued[0][1]
+        task.mark_succeeded({"result": {"ok": "checkpointed"}, "job": None})
+        return await asyncio.wait_for(first, 5), await asyncio.wait_for(second, 5)
+
+    assert asyncio.run(scenario()) == ({"ok": "checkpointed"}, {"ok": unit_stream("box/gpu0")})
+    assert placement.get_placer().claims == {}
 
 
 # -- unit streams on a real Redis --------------------------------------------------------------------------------

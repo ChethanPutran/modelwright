@@ -116,6 +116,13 @@ then the older one. To guarantee a project capacity, pick it in a worker's "Proj
 worker then runs only that project's steps. Default limits per project (concurrent steps, GPU-hours per month,
 memory) are on the same Settings group; a project can override them from Compute.
 
+With "Preempt lower-priority steps" on (same Settings group), a more urgent step that cannot start makes room by
+preempting a less urgent one: of its own project when it waits for a worker or for the project's quota, of any project
+when the machine's memory is short. A training step is asked to save a
+checkpoint and end; it has the "Preemption grace" (120 seconds by default) before it is cancelled, then waits in the
+queue again and continues from that checkpoint. Other steps are cancelled at once and start over. The step's history
+lists each preemption.
+
 A node's workers run as processes (the default) or as Docker containers, picked with "Runtime" in `Edit workers…`.
 Containers give hard CPU and memory limits and their own filesystem; they need Docker on the node, the NVIDIA container
 toolkit for GPUs, and `COMPUTE_WORKER_IMAGE` (an image built from `backend/Dockerfile`, with `TORCH_EXTRA=cu` for GPUs)

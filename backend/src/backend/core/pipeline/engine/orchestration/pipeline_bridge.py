@@ -215,6 +215,7 @@ class SharedMemoryNodeDispatcher:
         self.coordinator: DistributedOrchestrationCoordinator | None = None
         self._progress_task: asyncio.Task[None] | None = None
         self._jobs: dict[str, Any] = {}  # job id -> the API's job, while its node runs remotely
+        self._task_steps: dict[str, tuple[Any, str]] = {}  # task id -> (execution id, node id), for preemption
         self._registered_workers: set[str] = set()  # workers seen with an active registration (early check only)
         self._plans: tuple[float, list[Any]] = (0.0, [])  # stored node plans, cached (D23 placement)
 
@@ -290,11 +291,15 @@ class SharedMemoryNodeDispatcher:
                     unit_id = await self._place(requirements, task, meta)
                 except PlacementError as exc:
                     raise RemoteNodeError(str(exc)) from exc
+                node_id = getattr(job, "node_id", None)
+                if execution_id is not None and node_id:
+                    self._task_steps[str(task.task_id)] = (execution_id, str(node_id))
                 try:
                     await self.store.enqueue_task(task, stream=unit_stream(unit_id) if unit_id else None)
                     logger.info("Dispatched %s node as task %s to %s", node_type, task.task_id, unit_id or "any worker")
                     final = await self._wait(node_type, task, unit_id)
                 finally:
+                    self._task_steps.pop(str(task.task_id), None)
                     get_placer().release(unit_id, str(task.task_id))
                 if final.state in TERMINAL_STATES:
                     break
@@ -346,6 +351,7 @@ class SharedMemoryNodeDispatcher:
         task_id = str(task.task_id)
         placer.enter(task_id, requirements)
         waiting = False
+        preempted: str | None = None  # the task asked to give up its unit for this step, while it still runs
         try:
             while True:
                 live, legacy = units_from_heartbeats(await self.store.list_worker_heartbeats())
@@ -355,6 +361,13 @@ class SharedMemoryNodeDispatcher:
                     if decision.unit_id is not None:
                         gpus = next((u.gpus for u in [*live, *planned] if u.unit_id == decision.unit_id), 0)
                         placer.claim(decision.unit_id, task_id, gpus)
+                    if preempted is not None and preempted not in placer.running:
+                        preempted = None
+                    if decision.wait and settings.COMPUTE_PREEMPTION and preempted is None:
+                        victim = placer.victim(requirements, live, planned)
+                        preempted = victim if victim is not None and self._preempt_task(victim) else None
+                    if decision.wait and preempted is not None:
+                        decision.reason += "; a lower-priority step is saving a checkpoint to give up its unit"
                 if not decision.wait:
                     meta.pop(PLACEMENT_WAIT_KEY, None)
                     if decision.unit_id is not None:
@@ -370,6 +383,19 @@ class SharedMemoryNodeDispatcher:
             placer.leave(task_id)
             if waiting:
                 placer.waiting[requirements.pool] -= 1
+
+    def _preempt_task(self, task_id: str) -> bool:
+        """Ask the step running as ``task_id`` to checkpoint and give up its unit (the executor's ``preempt_node``,
+        which queues it again to resume from the checkpoint; ISS-0450). False when this process does not run it."""
+        from backend.core.pipeline.engine.quotas import get_quota_gate
+
+        step = self._task_steps.get(task_id)
+        preemptor = get_quota_gate().preemptor
+        if step is None or preemptor is None or not preemptor(*step):
+            return False
+        get_placer().mark_preempting(task_id)
+        logger.warning("Preempting task %s (step %s) for a more urgent step waiting for its unit", task_id, step[1])
+        return True
 
     # -- multi-node steps (D23 §8.4) ------------------------------------------------------------------------------
 

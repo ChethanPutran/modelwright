@@ -97,9 +97,11 @@ class RetryHandler:
         func: Callable[..., T],
         args: tuple[Any, ...],
         kwargs: dict[str, Any] | None = None,
-        retry_config: dict[str, Any] | None = None
+        retry_config: dict[str, Any] | None = None,
+        should_retry: Callable[[], bool] = lambda: True,
     ) -> T:
-        """Execute function with retry logic"""
+        """Execute function with retry logic; ``should_retry()`` False ends it at the first failure (a step that was
+        stopped or preempted ended on purpose and must not start again here)."""
         
         kwargs = kwargs or {}
         retry_config = retry_config or {}
@@ -134,6 +136,9 @@ class RetryHandler:
                 # Check if exception is retryable
                 if not self._is_retryable_exception(e, retryable_exceptions):
                     logger.error(f"Non-retryable exception: {e}")
+                    raise
+                if not should_retry():
+                    logger.info("Not retrying %s: it was stopped (%s)", func.__name__, e)
                     raise
                 
                 if attempt >= max_retries:
