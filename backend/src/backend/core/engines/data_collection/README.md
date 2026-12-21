@@ -40,12 +40,13 @@ Network collection goes through `PoliteHttpClient` (rate limits, timeouts, no pr
 - `base.py`: The collected document model.
 - `collector.py`: Runs several source scrapers concurrently for one topic.
 - `config.py`: Data collection settings: sources, limits and per-scraper options.
+- `images.py`: Helpers of the image scraper (D24 §4): reading pages, licences and opt-outs, validating and fingerprinting images, and the pluggable safety filter. Pure functions and small classes, so they are tested without a network; the scraper itself (``ImageScraper``) is in ``sources.py`` beside the other scrapers.
 - `progress.py`: Live status of a multi-scraper data collection run.
 - `sources.py`: Source scrapers that run together in one data collection job.
 
 ### Used by other packages (its public interface)
 
-`collector.MultiSourceCollector`, `collector.save_documents`, `config.BaseConfig`, `config.DataCollectionConfig`, `sources.BlockedAddressError`, `sources.HttpError`, `sources.PoliteHttpClient`, `sources.SCRAPER_CLASSES`
+`collector.MultiSourceCollector`, `collector.save_documents`, `config.BaseConfig`, `config.DataCollectionConfig`, `images.write_manifest`, `sources.BlockedAddressError`, `sources.HttpError`, `sources.PoliteHttpClient`, `sources.SCRAPER_CLASSES`
 
 ### Depends on
 
@@ -63,6 +64,7 @@ Network collection goes through `PoliteHttpClient` (rate limits, timeouts, no pr
 
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_runtime_settings.py`
+- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_collection/test_progress_labels.py`
 - `backend/tests/data_uploads/test_data_stages.py`

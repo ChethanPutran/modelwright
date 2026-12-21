@@ -197,6 +197,8 @@ The profile reads at most the first 200,000 rows or 100,000 records and says so 
 
 ## Image-caption data and vision-language models
 
+Collect pairs with a **Data collection** step whose only scraper is **Image-caption pairs**: it searches Wikimedia Commons for the topic (every file states its licence), or reads the pages you list under *Pages to read images from* (captions come from `figcaption` or `alt` text). It follows `robots.txt`, skips pages and images that say `noai`/`noimageai`, keeps only jpeg, png and webp within the size limits, drops duplicates, and keeps items with no stated licence only if you tick *Keep images with no stated licence*. Collecting images raises copyright and privacy questions the platform cannot settle for you; the licensed Commons source is the safe default. *Safety filter* **NSFW classifier** also runs a Hub model on every image and stops the run if it cannot load. The step's output is an image-caption dataset.
+
 Import an image dataset from the Hub with a caption column (**Data → Sources**, the import's `caption_column`; a licence that is not clearly open needs `accept_license`), or lay out a folder yourself: `images/` plus `manifest.jsonl` with one `{"image": "images/a.jpg", "caption": "..."}` per line. Video-and-caption (`videos/`), audio-and-transcript (`audio/`, field `transcript`) and image-and-boxes (`images/` plus `annotations.jsonl`) datasets use the same idea.
 
 1. Add a **Featurize** step, set *Data type* to **Image and caption**. It drops rows with a missing or unreadable image or an empty caption, shortens long captions, removes duplicates, scales large images down and assigns a validation split by image. The summary says how many rows were dropped and why.
