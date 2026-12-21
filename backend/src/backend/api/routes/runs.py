@@ -31,6 +31,7 @@ from backend.core.features.checkpoints.promote import (
     promote_checkpoint,
 )
 from backend.core.features.checkpoints.service import CheckpointService
+from backend.core.features.checkpoints.sweep import project_used_bytes
 from backend.core.features.registry.service import ModelRegistry
 from backend.core.features.registry.store import RegistryNotFoundError
 from backend.core.pipeline.engine import run_diff, run_insights
@@ -225,7 +226,8 @@ async def get_checkpoints(
     if step is None:
         raise HTTPException(status_code=404, detail="The run has no such training step")
     policy = await checkpoints.policy(project_id)
-    return await asyncio.to_thread(run_insights.checkpoint_list, snapshot, step, policy)
+    used = await asyncio.to_thread(project_used_bytes, await _history(project_id, controller))
+    return await asyncio.to_thread(run_insights.checkpoint_list, snapshot, step, policy, used)
 
 
 @router.post(

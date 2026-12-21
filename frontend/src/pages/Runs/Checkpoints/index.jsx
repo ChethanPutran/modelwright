@@ -200,10 +200,13 @@ export default function Checkpoints() {
         <RetentionDialog
           metrics={metricKeys}
           onClose={() => setDialog(null)}
-          onSave={async (policy) => {
+          onSave={async (policy, applyToExisting) => {
             setDialog(null);
-            const { quota_bytes: _quota, ...body } = policy;
-            if (await action.run(() => saveRetention(body), 'Retention saved; it applies to new runs.')) list.reload();
+            const { quota_bytes: _quota, swept: _swept, ...body } = policy;
+            const done = (saved) => (saved?.swept
+              ? `Retention saved; ${saved.swept.checkpoints} checkpoint(s) deleted from existing runs, ${size(saved.swept.freed_bytes)} freed.`
+              : 'Retention saved; it applies to new runs.');
+            if (await action.run(() => saveRetention(body, applyToExisting), done)) list.reload();
           }}
         />
       )}

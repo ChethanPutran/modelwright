@@ -45,7 +45,9 @@ export const getMetrics = (id, nodeId) => apiService.request(`${run(id)}/metrics
 /** Every checkpoint of the run's training step, kept and pruned, with the retention summary. */
 export const getCheckpoints = (id, nodeId) => apiService.request(`${run(id)}/checkpoints`, { params: { node_id: nodeId || undefined } });
 export const getRetention = () => apiService.request('/checkpoints/retention');
-export const saveRetention = (policy) => apiService.request('/checkpoints/retention', { method: 'PUT', data: policy });
+/** Save the policy; `applyToExisting` also prunes the checkpoints of the project's finished runs (the answer's `swept`). */
+export const saveRetention = (policy, applyToExisting = false) =>
+  apiService.request('/checkpoints/retention', { method: 'PUT', data: policy, params: applyToExisting ? { apply_to_existing: true } : undefined });
 export const promoteCheckpoint = (id, checkpointId, body) =>
   apiService.request(`${run(id)}/checkpoints/${encodeURIComponent(checkpointId)}/promote`, { method: 'POST', data: body });
 /** Re-run the pipeline with settings overrides, from a checkpoint, or deterministically (RerunRequest). */

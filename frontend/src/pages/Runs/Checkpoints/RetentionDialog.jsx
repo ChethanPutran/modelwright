@@ -9,6 +9,7 @@ import Can from '../../../components/ui/Can.jsx';
 export default function RetentionDialog({ metrics, onClose, onSave }) {
   const current = useApiData(getRetention);
   const [edit, setEdit] = useState(null);
+  const [applyToExisting, setApplyToExisting] = useState(false);
   const policy = edit ?? current.data;
   const set = (patch) => setEdit({ ...policy, ...patch });
   return (
@@ -28,12 +29,16 @@ export default function RetentionDialog({ metrics, onClose, onSave }) {
             <option value="min">the lowest value</option>
           </TextField>
           <FormControlLabel control={<Checkbox checked={policy.keep_last} onChange={(e) => set({ keep_last: e.target.checked })} />} label="Also keep the last checkpoint" />
+          <FormControlLabel
+            control={<Checkbox checked={applyToExisting} onChange={(e) => setApplyToExisting(e.target.checked)} />}
+            label="Also prune the checkpoints of this project's finished runs (deletes files)"
+          />
           {policy.quota_bytes != null && <Typography variant="caption" color="text.secondary">Project quota: {formatBytes(policy.quota_bytes)}</Typography>}
         </DialogContent>
       )}
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Can action="deploy" what="change the retention policy"><Button variant="contained" disabled={!policy} onClick={() => onSave(policy)}>Save</Button></Can>
+        <Can action="deploy" what="change the retention policy"><Button variant="contained" disabled={!policy} onClick={() => onSave(policy, applyToExisting)}>Save</Button></Can>
       </DialogActions>
     </Dialog>
   );
