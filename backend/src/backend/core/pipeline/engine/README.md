@@ -91,7 +91,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
 
 ### Imported by
 
@@ -134,6 +134,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
+- `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_artifacts_tab.py`

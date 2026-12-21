@@ -288,7 +288,7 @@ def test_a_paused_run_validates_against_the_run_detail_contract() -> None:
     assert RunDetail.model_validate({**RunDetail.EXAMPLE, "control": "paused"}).control == "paused"
 
 
-def test_a_graph_checkpoint_is_not_offered_for_promotion(tmp_path: Path) -> None:
+def test_a_graph_checkpoint_without_a_finished_model_folder_is_not_offered_for_promotion(tmp_path: Path) -> None:
     from backend.core.pipeline.engine.run_insights import scan_checkpoints
 
     (tmp_path / "checkpoints" / "checkpoint-10").mkdir(parents=True)
