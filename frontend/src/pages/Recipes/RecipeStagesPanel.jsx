@@ -10,7 +10,7 @@ import RecipeForm from './RecipeForm';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline } from '@mui/icons-material';
 
-function StageForm({ stage, name, settings, onChange, onRemove, columns }) {
+function StageForm({ stage, name, settings, onChange, onRemove, columns, unused }) {
   const form = useApiData(() => getStageForm(stage, settings), `stage-form|${stage}|${JSON.stringify(settings)}`);
   // The form is asked for again after each edit (which fields apply depends on the values); keep showing the last
   // one meanwhile, so the controls do not vanish and lose focus while it loads.
@@ -18,9 +18,9 @@ function StageForm({ stage, name, settings, onChange, onRemove, columns }) {
   if (form.data && form.data !== last) setLast(form.data);
   const sections = form.data || last;
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: 1 }}>
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: 1, opacity: unused ? 0.6 : 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>{name}</Typography>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>{name}{unused && <Typography component="span" sx={{ fontSize: 11, color: 'warning.main', ml: 1 }}>unused by the checked pipeline</Typography>}</Typography>
         <Can action="write" what="edit a recipe"><ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={onRemove}/></Can>
       </Box>
       {!sections && !form.error && <LinearProgress />}
@@ -30,7 +30,7 @@ function StageForm({ stage, name, settings, onChange, onRemove, columns }) {
   );
 }
 
-export default function RecipeStagesPanel({ stages, onChange, columns }) {
+export default function RecipeStagesPanel({ stages, onChange, columns, unused = [] }) {
   const catalog = useApiData(getStages, 'recipe-stages|catalog');
   const [adding, setAdding] = useState('');
   const [stepId, setStepId] = useState('');
@@ -50,7 +50,7 @@ export default function RecipeStagesPanel({ stages, onChange, columns }) {
         A step of that type that names this recipe takes these settings when the pipeline runs. Give a step id to set one step only; it wins over the entry for the whole type.
       </Typography>
       {held.map((id) => (
-        <StageForm key={id} stage={id} name={nameOf(id)} settings={stages[id]} columns={columns}
+        <StageForm key={id} stage={id} name={nameOf(id)} settings={stages[id]} columns={columns} unused={unused.includes(id)}
           onChange={(next) => onChange({ ...stages, [id]: next })}
           onRemove={() => onChange(Object.fromEntries(Object.entries(stages).filter(([k]) => k !== id)))} />
       ))}
