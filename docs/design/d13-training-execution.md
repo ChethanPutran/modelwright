@@ -508,7 +508,8 @@ compares across trials.
   keeps recorded edges when it saves the run again. A graph checkpoint (`checkpoint.pt`, training state) is exported
   as a graph model: the step's finished model folder (`model.py`, `graph.json`, `spec.json`, input reference, without the
   resume point and best-k copies) with the checkpoint's weights as `weights.safetensors`, refused when the graph revision
-  differs or the step never wrote its folder; `metrics.json` keeps the split and names the checkpoint (ISS-0137).
+  differs or the step never wrote its folder; `metrics.json` keeps the split and names the checkpoint (ISS-0137). A run
+  with a weight average promotes the averaged weights, as its own model serves them (ISS-0512).
 
 ### 14.3 Recipe estimate (`core/features/training/estimate.py`)
 

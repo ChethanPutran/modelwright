@@ -82,6 +82,19 @@ def graph_checkpoint_file(source: Path) -> Path | None:
     return inside if inside.is_file() else None
 
 
+def checkpoint_weights(state: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """The weights a graph checkpoint is served with, and which they are: the EMA average when the run kept one (the
+    trainer serves the averaged weights too), else the training weights."""
+    weights: dict[str, Any] = state["model"]
+    shadow = (state.get("ema") or {}).get("shadow") or {}
+    if shadow:
+        averaged = {k.removeprefix("module."): v for k, v in shadow.items()}
+        if set(averaged) == set(weights):
+            return averaged, "ema"
+        logger.warning("The checkpoint's weight average does not match its model; promoting the training weights")
+    return weights, "training"
+
+
 def export_graph_checkpoint(
     checkpoint_file: Path, model_dir: Path, destination: Path, checkpoint: dict[str, Any]
 ) -> Path:
@@ -107,11 +120,13 @@ def export_graph_checkpoint(
     shutil.rmtree(staging, ignore_errors=True)
     shutil.copytree(model_dir, staging, ignore=lambda folder, names: (
         [n for n in names if n in GRAPH_TRAINING_STATE] if Path(folder) == model_dir else []))
-    weights = state["model"]
+    weights, kind = checkpoint_weights(state)
     save_file({k: v.contiguous() for k, v in weights.items()}, str(staging / graph_runtime.WEIGHTS_FILE))
     trained.update({
         "metrics": checkpoint.get("metrics") or {},
-        "promoted_from": {"checkpoint": checkpoint.get("id"), "epoch": state.get("epoch"), "step": state.get("step")},
+        "promoted_from": {
+            "checkpoint": checkpoint.get("id"), "epoch": state.get("epoch"), "step": state.get("step"), "weights": kind,
+        },
     })
     (staging / "metrics.json").write_text(json.dumps(trained, indent=2, default=str), encoding="utf-8")
     staging.replace(destination)
