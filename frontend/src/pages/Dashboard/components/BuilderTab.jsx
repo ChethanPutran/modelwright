@@ -274,7 +274,7 @@ export const BuilderTab = ({
     if (cycle) out.push({ severity: 'error', message: `Circular dependency: ${cycle.map((id) => pipeline.find((s) => s.id === id)?.name ?? id).join(' → ')}. Break the loop before running.` });
     brokenRefs.forEach(({ stage, fieldLabel }) => out.push({ severity: 'error', message: `${stage.name} → ${fieldLabel} points at an output that no longer exists` }));
     invalidStages.forEach(({ stage, missing }) => out.push({ severity: 'warning', message: `${stage.name} needs ${describeMissing(missing)}` }));
-    pipeline.filter((s) => !s.jobId).forEach((s) => out.push({ severity: 'error', message: `${s.name} has no backend job: remove and add it again` }));
+    pipeline.filter((s) => !s.jobId && defOf(s.type)?.startApi).forEach((s) => out.push({ severity: 'error', message: `${s.name} has no backend job: remove and add it again` }));
     return out;
   }, [saved, cycle, brokenRefs, invalidStages, pipeline]);
 

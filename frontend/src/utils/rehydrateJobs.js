@@ -30,6 +30,10 @@ export const rehydrateJobs = async (pipeline) => {
           error: `Unknown stage type "${stage.type}"`,
         };
       }
+      // A stage that runs only inside a pipeline (Featurize, Data pipeline, Release) has no standalone job to register.
+      if (!creator && !def.startApi) {
+        return { ...stage, jobId: null, status: 'pending', progress: 0, result: null, error: null };
+      }
       if (!creator) {
         return {
           ...stage,
