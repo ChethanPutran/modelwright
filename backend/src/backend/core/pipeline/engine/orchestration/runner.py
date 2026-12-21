@@ -229,6 +229,12 @@ def main() -> None:
         "plus a CPU worker (auto)",
     )
     parser.add_argument(
+        "--stop-units",
+        action="store_true",
+        help="node-agent: drain the workers an agent of this node started (each finishes its step), then exit; "
+        "stop the agent first so it does not start them again",
+    )
+    parser.add_argument(
         "-d", "--detach", action="store_true", help="Run in the background; output goes to a log file under LOG_PATH"
     )
     args = parser.parse_args()
@@ -278,6 +284,11 @@ def main() -> None:
         pin_gpus(gpus)  # before anything can initialise CUDA
         cap_gpu_memory(fraction)
         asyncio.run(run_pipeline_worker(args.worker_id, args.machine_id, pools, gpus, args.unit_id))
+    elif args.mode == "node-agent" and args.stop_units:
+        from backend.core.pipeline.compute.agent.agent import stop_units
+
+        stopped = stop_units(args.node_id)
+        sys.stdout.write(f"Asked {stopped} worker(s) to finish their step and stop.\n")  # CLI output
     elif args.mode == "node-agent":
         asyncio.run(run_node_agent(args.node_id, args.layout or "single"))
     else:

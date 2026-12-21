@@ -34,7 +34,10 @@ const lineSx = { display: 'flex', gap: '8px', alignItems: 'center' };
 const applyNote = (field) => [
   field.requires_restart ? 'Takes effect after a restart.' : 'Applies when saved.',
   field.overridden ? 'Saved here; overrides backend/.env.' : '',
+  field.pending !== null && field.pending !== undefined ? `Saved: ${optionLabel(field, field.pending)}; restart the API to apply it.` : '',
 ].filter(Boolean).join(' ');
+
+const optionLabel = (field, value) => (field.options || []).find((o) => o.value === value)?.label || String(value);
 
 function EditableNumber({ field, draft, error, onDraft }) {
   const range = [field.min, field.max].every((v) => v !== null && v !== undefined) ? `${field.min}–${field.max}` : '';
@@ -56,9 +59,34 @@ function EditableNumber({ field, draft, error, onDraft }) {
   );
 }
 
+// An editable choice or on/off setting (radio buttons or a checkbox) with how and when it applies.
+function EditableChoice({ field, draft, error, onDraft }) {
+  const chosen = draft ?? field.pending ?? field.value;
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {field.type === 'boolean' ? (
+        <Box component="label" sx={lineSx}>
+          <input type="checkbox" checked={Boolean(draft ?? field.value)} onChange={(e) => onDraft(field.key, e.target.checked)} />
+          {field.help || 'On'}
+        </Box>
+      ) : field.options.map((o) => (
+        <Box component="label" key={o.value} sx={lineSx}>
+          <input type="radio" name={field.key} checked={chosen === o.value} onChange={() => onDraft(field.key, o.value)} />
+          {o.label}{o.value === field.value && field.pending ? ' (running now)' : ''}
+        </Box>
+      ))}
+      {error && <Box component="span" role="alert" sx={{ ...hintSx, color: 'error.main' }}>{error}</Box>}
+      <Box component="span" sx={hintSx}>{[field.type === 'boolean' ? '' : field.help, applyNote(field)].filter(Boolean).join(' ')}</Box>
+    </Box>
+  );
+}
+
 function Control({ field, draft, error, onDraft }) {
   if (field.editable && field.type === 'number') {
     return <EditableNumber field={field} draft={draft} error={error} onDraft={onDraft} />;
+  }
+  if (field.editable && (field.type === 'choice' || field.type === 'boolean')) {
+    return <EditableChoice field={field} draft={draft} error={error} onDraft={onDraft} />;
   }
   const title = `Set by ${field.key} in backend/.env`;
   if (field.type === 'choice') {

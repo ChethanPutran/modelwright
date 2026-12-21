@@ -1,5 +1,6 @@
 // The run's steps on one timeline (the design's Step | Timeline | Time table): a dot per state, each step's bar over
-// the run's span (to now plus the time the running step has left), and how long it ran.
+// the run's span (to now plus the time the running step has left), how long it ran, and the compute unit or machine it
+// ran on (D23 §11) under its name.
 import { Box } from '@mui/material';
 import { timelineBars } from '../../../utils/format';
 import { minutesSeconds, stepSeconds } from './runText';
@@ -20,7 +21,15 @@ export default function StepTable({ steps, etaSeconds, now }) {
         return (
           <Box key={step.node_id} role="row" sx={{ ...grid, py: '7px', fontSize: 12, borderBottom: 1, borderColor: 'background.rowLine' }}>
             <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: dot }} />{step.name}
+              <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: dot, flexShrink: 0 }} />
+              <Box component="span" sx={{ minWidth: 0 }}>
+                {step.name}
+                {step.ran_on && (
+                  <Box component="span" title={`Ran on ${step.ran_on}`} sx={{ display: 'block', fontSize: 10, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {step.ran_on}
+                  </Box>
+                )}
+              </Box>
             </Box>
             <Box component="span" sx={{ position: 'relative', height: 10, bgcolor: 'background.note', borderRadius: '5px' }}>
               {left !== null && (

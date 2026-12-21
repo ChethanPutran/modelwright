@@ -192,6 +192,10 @@ def queue(orchestrator: Any, project_names: dict[str, str]) -> list[dict[str, An
             paused = controls.node_state(ctx.execution_id, node.id) == PAUSED
             job = node.job
             node_type = str(getattr(node.type, "value", node.type))
+            meta = getattr(job, "metadata", None) or {}
+            found = meta.get("placement_wait")
+            wait: dict[str, Any] = found if isinstance(found, dict) else {}
+            unit = meta.get("placed_unit")
             entries.append(
                 {
                     "job_id": str(getattr(job, "job_id", None) or f"{ctx.execution_id}:{node.id}"),
@@ -202,9 +206,22 @@ def queue(orchestrator: Any, project_names: dict[str, str]) -> list[dict[str, An
                     "project_id": ctx.project_id,
                     "project_name": project_names.get(ctx.project_id, ctx.project_id),
                     "state": "paused" if paused else "running" if running else "queued",
-                    "machine_id": machine_id() if running and local else None,
+                    "machine_id": machine_id() if running and local else (unit.split("/")[0] if unit else None),
                     "reserved_memory_gb": node_requirements(node, ctx.pipeline)[1],
                     "queued_at": ctx.start_time,
+                    "pool": wait.get("pool") or _pool_of(node_type, (getattr(node, "metadata", None) or {}).get("compute")),
+                    "unit_id": unit if not wait else None,
+                    "waiting_reason": wait.get("reason"),
                 }
             )
     return entries
+
+
+def _pool_of(node_type: str, compute: dict[str, Any] | None) -> str | None:
+    """The pool a step goes to (D23 §8.1), or None when its compute settings cannot be read."""
+    from backend.core.pipeline.engine.placement import step_requirements
+
+    try:
+        return step_requirements(node_type, compute).pool
+    except ValueError:
+        return None

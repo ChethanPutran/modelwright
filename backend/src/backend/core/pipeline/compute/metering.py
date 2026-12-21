@@ -31,6 +31,7 @@ from backend.core.pipeline.execution.gpus import GpuDevice, gpu_devices
 logger = logging.getLogger(__name__)
 
 PLACEMENT_KEY = "placement"
+GPU_SHARE_ENV = "MW_GPU_MEMORY_FRACTION"  # set by the node agent for a unit on a shared GPU
 PEAK_KEY = "resource_peak"
 METERING_KEYS = (PLACEMENT_KEY, PEAK_KEY)
 GIB = 1024**3
@@ -64,8 +65,11 @@ def visible_devices(devices: list[GpuDevice], visible: str | None) -> list[GpuDe
     return [d for d in devices if d.index in wanted]
 
 
-def placement(node_type: str, machine_id: str | None = None, worker_id: str | None = None) -> dict[str, Any]:
-    """Where a step of ``node_type`` runs now (blocking: NVML and /proc reads)."""
+def placement(
+    node_type: str, machine_id: str | None = None, worker_id: str | None = None, unit_id: str | None = None
+) -> dict[str, Any]:
+    """Where a step of ``node_type`` runs now (blocking: NVML and /proc reads): also its compute unit and, on a GPU
+    shared between units, the unit's memory fraction (``gpu_share``, the share of the GPU it is billed for, D23 §11)."""
     gpus: list[dict[str, Any]] = []
     if node_type in GPU_STEP_TYPES:
         found = visible_devices(gpu_devices(torch_fallback=False), os.environ.get(VISIBLE_DEVICES_ENV))
@@ -76,7 +80,19 @@ def placement(node_type: str, machine_id: str | None = None, worker_id: str | No
         "ram_gb": round(psutil.virtual_memory().total / GIB, 1),
         "gpus": gpus,
         "gpu_count": len(gpus),
+        "unit_id": unit_id,
+        "gpu_share": _gpu_share(),
     }
+
+
+def _gpu_share() -> float | None:
+    raw = os.environ.get(GPU_SHARE_ENV)
+    try:
+        share = float(raw) if raw else None
+    except ValueError:
+        logger.warning("Ignoring %s=%r: not a number", GPU_SHARE_ENV, raw)
+        return None
+    return share if share is not None and 0 < share <= 1 else None
 
 
 def _node_type(job: Any) -> str:
@@ -86,7 +102,10 @@ def _node_type(job: Any) -> str:
 
 
 def with_metering(
-    execute: Callable[[Any], Awaitable[Any]], machine_id: str | None = None, worker_id: str | None = None
+    execute: Callable[[Any], Awaitable[Any]],
+    machine_id: str | None = None,
+    worker_id: str | None = None,
+    unit_id: str | None = None,
 ) -> Callable[[Any], Awaitable[Any]]:
     """``execute`` that records the step's placement and samples its resources (see the module docstring)."""
     from backend.core.pipeline.step_resources import ResourceSampler, get_step_resource_store, step_reached
@@ -96,7 +115,7 @@ def with_metering(
         if not isinstance(meta, dict):
             return await execute(job)
         try:
-            meta[PLACEMENT_KEY] = await asyncio.to_thread(placement, _node_type(job), machine_id, worker_id)
+            meta[PLACEMENT_KEY] = await asyncio.to_thread(placement, _node_type(job), machine_id, worker_id, unit_id)
         except (OSError, psutil.Error) as exc:  # metering must never stop a step
             logger.warning("Could not record where step %s runs: %s", getattr(job, "node_id", None), exc)
         execution_id, node_id = getattr(job, "execution_id", None), getattr(job, "node_id", None)

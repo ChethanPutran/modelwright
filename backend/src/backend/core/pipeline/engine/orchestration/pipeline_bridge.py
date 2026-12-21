@@ -35,12 +35,13 @@ from uuid import UUID
 from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
+from backend.core.pipeline.engine.placement import get_placer
 from backend.core.platform.config import settings
 from backend.core.tenancy.secrets.runtime import with_secrets
 
 from .coordinator import DistributedOrchestrationCoordinator
 from .models import OrchestrationTask, TaskState
-from .shared_memory import SharedMemoryStore
+from .shared_memory import SharedMemoryStore, unit_stream
 from .worker import SharedMemoryWorker
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,14 @@ PROGRESS_CHANNEL = "shared-memory:progress"
 TERMINAL_STATES = {TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED}
 # How often a step is sent again after workers of unregistered machines took it (COMPUTE_REQUIRE_REGISTRATION).
 MAX_REASSIGNMENTS = 3
+# The job metadata the Placer reads (the step's compute settings and node resources) and writes (D23 §8).
+COMPUTE_KEY = "compute"
+NODE_RESOURCES_KEY = "node_resources"
+PLACEMENT_WAIT_KEY = "placement_wait"
+PLACED_UNIT_KEY = "placed_unit"
+# How often a waiting step asks the Placer again, and how long stored plans are cached between asks.
+PLACEMENT_RETRY_SECONDS = 2.0
+PLANS_CACHE_SECONDS = 15.0
 
 # Fields copied from the worker's copy of a job back onto the API's copy.
 _SYNCED_JOB_FIELDS = ("status", "progress", "result", "error", "metrics", "started_at", "completed_at")
@@ -188,6 +197,7 @@ class SharedMemoryNodeDispatcher:
         self._progress_task: asyncio.Task[None] | None = None
         self._jobs: dict[str, Any] = {}  # job id -> the API's job, while its node runs remotely
         self._registered_workers: set[str] = set()  # workers seen with an active registration (early check only)
+        self._plans: tuple[float, list[Any]] = (0.0, [])  # stored node plans, cached (D23 placement)
 
     async def start(self) -> None:
         self.store = SharedMemoryStore(self.redis_url)
@@ -233,7 +243,14 @@ class SharedMemoryNodeDispatcher:
         if self.store is None:
             raise RuntimeError("SharedMemoryNodeDispatcher.start() has not been called")
 
+        from backend.core.pipeline.engine.placement import PlacementError, step_requirements
+
         execution_id = getattr(job, "execution_id", None)
+        meta = job.metadata if isinstance(getattr(job, "metadata", None), dict) else {}
+        try:
+            requirements = step_requirements(node_type, meta.get(COMPUTE_KEY), meta.get(NODE_RESOURCES_KEY))
+        except ValueError as exc:
+            raise RemoteNodeError(f"{node_type} node has invalid compute settings: {exc}") from exc
         self._jobs[str(job.job_id)] = job
         try:
             for _ in range(MAX_REASSIGNMENTS + 1):
@@ -246,20 +263,31 @@ class SharedMemoryNodeDispatcher:
                     lease_seconds=self.lease_seconds,
                     tags=[f"node_type:{node_type}", f"execution:{execution_id}"],
                 )
-                await self.store.enqueue_task(task)
-                logger.info("Dispatched %s node as task %s", node_type, task.task_id)
-                final = await self._wait(node_type, task)
+                try:
+                    unit_id = await self._place(requirements, task, meta)
+                except PlacementError as exc:
+                    raise RemoteNodeError(str(exc)) from exc
+                try:
+                    await self.store.enqueue_task(task, stream=unit_stream(unit_id) if unit_id else None)
+                    logger.info("Dispatched %s node as task %s to %s", node_type, task.task_id, unit_id or "any worker")
+                    final = await self._wait(node_type, task, unit_id)
+                finally:
+                    get_placer().release(unit_id, str(task.task_id))
                 if final.state in TERMINAL_STATES:
                     break
-                logger.warning(
-                    "Worker %s took task %s but its machine is not registered; sending the step again",
-                    final.assigned_worker, task.task_id,
-                )
+                if unit_id is not None and await self._unit_lost(unit_id):
+                    logger.warning("Unit %s stopped reporting while it had task %s; placing the step again",
+                                   unit_id, task.task_id)
+                else:
+                    logger.warning(
+                        "Worker %s took task %s but its machine is not registered; sending the step again",
+                        final.assigned_worker, task.task_id,
+                    )
                 await self._cancel(task.task_id)
             else:
                 raise RemoteNodeError(
-                    f"{node_type} node was taken {MAX_REASSIGNMENTS + 1} times by workers of unregistered machines; "
-                    "register them (Compute > Register Machine) or stop them"
+                    f"{node_type} node was sent {MAX_REASSIGNMENTS + 1} times without finishing: its units stopped "
+                    "reporting, or workers of unregistered machines took it (register them or stop them)"
                 )
         finally:
             self._jobs.pop(str(job.job_id), None)
@@ -281,11 +309,75 @@ class SharedMemoryNodeDispatcher:
             raise RemoteNodeError(f"{node_type} node was cancelled (task {final.task_id})")
         raise RemoteNodeError(final.error or f"{node_type} node failed (task {final.task_id})")
 
-    async def _wait(self, node_type: str, task: OrchestrationTask) -> OrchestrationTask:
+    async def _place(self, requirements: Any, task: OrchestrationTask, meta: dict[str, Any]) -> str | None:
+        """The unit the step goes to (None: the shared stream). Waits while every fitting unit is busy or not running,
+        keeping the reason in the job's metadata for the queue view; raises PlacementError if none could ever fit."""
+        from backend.core.pipeline.engine.placement import units_from_heartbeats, units_from_plans
+
+        if self.store is None:
+            raise RuntimeError("The shared-memory dispatcher is not started")
+        placer = get_placer()
+        waiting = False
+        try:
+            while True:
+                live, legacy = units_from_heartbeats(await self.store.list_worker_heartbeats())
+                planned = units_from_plans(await self._stored_plans())
+                async with placer.lock:
+                    decision = placer.choose(requirements, live, planned, legacy)
+                    if decision.unit_id is not None:
+                        placer.claim(decision.unit_id, str(task.task_id))
+                if not decision.wait:
+                    meta.pop(PLACEMENT_WAIT_KEY, None)
+                    if decision.unit_id is not None:
+                        meta[PLACED_UNIT_KEY] = decision.unit_id
+                    return decision.unit_id
+                if not waiting:
+                    waiting = True
+                    placer.waiting[requirements.pool] += 1
+                    logger.info("Task %s %s", task.task_id, decision.reason)
+                meta[PLACEMENT_WAIT_KEY] = {"pool": requirements.pool, "reason": decision.reason}
+                await asyncio.sleep(PLACEMENT_RETRY_SECONDS)
+        finally:
+            if waiting:
+                placer.waiting[requirements.pool] -= 1
+
+    async def _stored_plans(self) -> list[Any]:
+        """The node plans in the run-store database (cached briefly); none when it cannot be read."""
+        read_at, plans = self._plans
+        now = asyncio.get_running_loop().time()
+        if read_at and now - read_at < PLANS_CACHE_SECONDS:
+            return plans
+        from backend.core.pipeline.compute.node_store import get_node_store
+
+        try:
+            store = get_node_store()
+            plans = []
+            for node in await store.nodes():
+                found = await store.get(node.id)
+                if found is not None:
+                    plans.append((found[0], found[1]))
+        except Exception as exc:  # noqa: BLE001 - placement goes on with live units only
+            logger.warning("Could not read the compute node plans: %s", exc)
+            plans = []
+        self._plans = (now, plans)
+        return plans
+
+    async def _unit_lost(self, unit_id: str) -> bool:
+        from backend.core.pipeline.engine.placement import UNIT_HEARTBEAT_LOST_SECONDS
+
+        if self.store is None:
+            return False
+        now = datetime.now().timestamp()
+        for beat in await self.store.list_worker_heartbeats():
+            if (beat.metadata or {}).get("unit_id") == unit_id:
+                return now - beat.last_seen.timestamp() >= UNIT_HEARTBEAT_LOST_SECONDS
+        return True
+
+    async def _wait(self, node_type: str, task: OrchestrationTask, unit_id: str | None = None) -> OrchestrationTask:
         try:
             if self.timeout_seconds:
-                return await asyncio.wait_for(self._wait_for(task.task_id), self.timeout_seconds)
-            return await self._wait_for(task.task_id)
+                return await asyncio.wait_for(self._wait_for(task.task_id, unit_id), self.timeout_seconds)
+            return await self._wait_for(task.task_id, unit_id)
         except TimeoutError:
             await self._cancel(task.task_id)
             raise RemoteNodeError(
@@ -295,8 +387,10 @@ class SharedMemoryNodeDispatcher:
             await asyncio.shield(self._cancel(task.task_id))
             raise
 
-    async def _wait_for(self, task_id: UUID) -> OrchestrationTask:
-        """The task once it is finished, or while running on an unregistered worker (registration required)."""
+    async def _wait_for(self, task_id: UUID, unit_id: str | None = None) -> OrchestrationTask:
+        """The task once it is finished, while running on an unregistered worker (registration required), or while
+        its unit has stopped reporting (it is then placed again)."""
+        checked = asyncio.get_running_loop().time()
         while True:
             if self.store is None:
                 raise RuntimeError("The shared-memory dispatcher is not started")
@@ -310,6 +404,11 @@ class SharedMemoryNodeDispatcher:
                 and not await self._is_registered_worker(task.assigned_worker)
             ):
                 return task
+            now = asyncio.get_running_loop().time()
+            if unit_id is not None and task is not None and now - checked >= PLACEMENT_RETRY_SECONDS:
+                checked = now
+                if await self._unit_lost(unit_id):
+                    return task
             await asyncio.sleep(self.poll_interval_seconds)
 
     async def _is_registered_worker(self, worker_id: str | None) -> bool:
@@ -483,9 +582,13 @@ class NodeTaskError(RuntimeError):
 
 
 def make_node_task_handler(
-    handlers: dict[str, Any], machine_id: str | None = None, worker_id: str | None = None
+    handlers: dict[str, Any],
+    machine_id: str | None = None,
+    worker_id: str | None = None,
+    unit_id: str | None = None,
 ) -> Callable[[OrchestrationTask], Awaitable[dict[str, Any]]]:
-    """Worker task handler that runs a pipeline node with its stage handler (metered as ``machine_id``)."""
+    """Worker task handler that runs a pipeline node with its stage handler (metered as ``machine_id`` and, for a
+    node agent's worker, ``unit_id``)."""
 
     async def run_node(task: OrchestrationTask) -> dict[str, Any]:
         node_type = task.payload.get("node_type")
@@ -496,7 +599,9 @@ def make_node_task_handler(
         from backend.core.pipeline.compute.metering import with_metering
         from backend.core.platform.storage.step_artifacts import with_artifacts
 
-        execute = with_metering(with_artifacts(with_secrets(getattr(handler, "execute", handler))), machine_id, worker_id)
+        execute = with_metering(
+            with_artifacts(with_secrets(getattr(handler, "execute", handler))), machine_id, worker_id, unit_id
+        )
         key = str(getattr(job, "job_id", ""))
         _running_jobs[key] = job
         thread = asyncio.ensure_future(asyncio.to_thread(_run_handler_in_own_loop, execute, job))
@@ -564,5 +669,5 @@ def build_pipeline_worker(
         gpus=gpus,
         unit_id=unit_id,
     )
-    worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers, worker.machine_id, worker.worker_id))
+    worker.register_handler(NODE_TASK_NAME, make_node_task_handler(handlers, worker.machine_id, worker.worker_id, unit_id))
     return worker

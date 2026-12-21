@@ -1,4 +1,4 @@
-// Steps running or waiting in every project, with the memory each one reserves.
+// Steps running or waiting in every project: the pool and compute unit of each (D23), why it waits, and its memory.
 import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { StatusDot, compactTableSx, statusLabel } from '../../components/ui';
 
@@ -16,7 +16,8 @@ export default function QueueTable({ queue }) {
           <TableCell>Job</TableCell>
           <TableCell>Project</TableCell>
           <TableCell>State</TableCell>
-          <TableCell>Machine</TableCell>
+          <TableCell>Pool</TableCell>
+          <TableCell>Runs on</TableCell>
           <TableCell align="right">Reserved</TableCell>
         </TableRow>
       </TableHead>
@@ -25,8 +26,12 @@ export default function QueueTable({ queue }) {
           <TableRow key={q.job_id}>
             <TableCell>{q.label}</TableCell>
             <TableCell>{q.project_name}</TableCell>
-            <TableCell><StatusDot status={TONE[q.state] || q.state} label={statusLabel(q.state)} variant="inline" /></TableCell>
-            <TableCell>{q.machine_id || '—'}</TableCell>
+            <TableCell>
+              <StatusDot status={TONE[q.state] || q.state} label={statusLabel(q.state)} variant="inline" />
+              {q.waiting_reason && <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{q.waiting_reason}</Typography>}
+            </TableCell>
+            <TableCell>{q.pool || '—'}</TableCell>
+            <TableCell>{q.unit_id || q.machine_id || '—'}</TableCell>
             <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
               {`${Number(q.reserved_memory_gb).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`}
             </TableCell>

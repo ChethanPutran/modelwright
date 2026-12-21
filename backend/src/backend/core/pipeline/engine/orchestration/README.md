@@ -80,7 +80,7 @@ refused while the recorded process runs.
 
 ### Used by other packages (its public interface)
 
-`models.OrchestrationTask`, `pipeline_bridge.NODE_TASK_NAME`, `pipeline_bridge.RemoteNodeError`, `pipeline_bridge.make_node_task_handler`, `pipeline_bridge.serialize_job`
+`models.OrchestrationTask`, `pipeline_bridge.NODE_TASK_NAME`, `pipeline_bridge.RemoteNodeError`, `pipeline_bridge.make_node_task_handler`, `pipeline_bridge.serialize_job`, `runner.DetachError`, `runner.detach`
 
 ### Depends on
 
@@ -103,6 +103,7 @@ refused while the recorded process runs.
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
+- `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/shared_memory/test_runner.py`
 
 <!-- module-facts:end -->

@@ -33,3 +33,14 @@ test('422 details are keyed by field; other errors go under the empty key', () =
     '': 'Your role (viewer) does not allow this (admin)',
   });
 });
+
+test('booleans and choices are sent as values; a choice waiting for a restart counts as chosen', () => {
+  const more = [
+    { key: 'COMPUTE_IDLE_GPU_TAKES_CPU', type: 'boolean', editable: true, value: true },
+    { key: 'ORCHESTRATION_BACKEND', type: 'choice', editable: true, value: 'local', pending: 'shared_memory' },
+  ];
+  assert.deepEqual(m.changedValues(more, { COMPUTE_IDLE_GPU_TAKES_CPU: false }), { COMPUTE_IDLE_GPU_TAKES_CPU: false });
+  assert.deepEqual(m.changedValues(more, { COMPUTE_IDLE_GPU_TAKES_CPU: true }), {});
+  assert.deepEqual(m.changedValues(more, { ORCHESTRATION_BACKEND: 'shared_memory' }), {});
+  assert.deepEqual(m.changedValues(more, { ORCHESTRATION_BACKEND: 'local' }), { ORCHESTRATION_BACKEND: 'local' });
+});

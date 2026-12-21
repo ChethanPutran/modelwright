@@ -218,3 +218,30 @@ def test_queue_route_and_admin_only(client: TestClient, monkeypatch: pytest.Monk
     for path in ("backends", "machines", "utilization", "queue", "costs"):
         assert client.get(f"/api/v1/compute/{path}", headers=as_dev).status_code == 403
     assert client.post("/api/v1/compute/machines/registrations", headers=as_dev).status_code == 403
+
+
+def test_queue_shows_the_pool_the_unit_and_why_a_step_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "shared_memory")
+    waiting = _node("train", NodeStatus.RUNNING, 18.0)
+    waiting.job = SimpleNamespace(
+        job_id="j1",
+        job_type=None,
+        metadata={"placement_wait": {"pool": "gpu", "reason": "waiting for a unit (pool gpu): 2 matching busy"}},
+    )
+    placed = _node("eval", NodeStatus.RUNNING, 1.0)
+    placed.job = SimpleNamespace(job_id="j2", job_type=None, metadata={"placed_unit": "lab-box-1/gpu1"})
+    cleaning = _node("clean", NodeStatus.PENDING, 1.0)
+    cleaning.type = SimpleNamespace(value="data_processing")
+    ctx = SimpleNamespace(
+        execution_id="c1d2e3f4-0000-4000-8000-000000000013",
+        status="running",
+        run_number=13,
+        project_id="p_1a2b3c4d5e6f",
+        start_time=datetime.now(UTC),
+        pipeline=SimpleNamespace(nodes={"train": waiting, "eval": placed, "clean": cleaning}),
+    )
+    entries = {e["node_id"]: e for e in service.queue(SimpleNamespace(active_executions={1: ctx}), {})}
+    assert entries["train"]["pool"] == "gpu" and "2 matching busy" in entries["train"]["waiting_reason"]
+    assert entries["train"]["unit_id"] is None
+    assert entries["eval"]["unit_id"] == "lab-box-1/gpu1" and entries["eval"]["machine_id"] == "lab-box-1"
+    assert entries["clean"]["pool"] == "cpu" and entries["clean"]["waiting_reason"] is None

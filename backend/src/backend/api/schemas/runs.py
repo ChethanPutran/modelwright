@@ -118,7 +118,7 @@ class RunDetail(Contract):
     previous_execution_id: str | None = Field(None, description="previous run of the same pipeline, for 'vs run #11'")
     previous_number: int | None = Field(None)
     origin: RunDetailOrigin | None = Field(None)
-    machine: str | None = Field(None, description="worker/compute target label")
+    machine: str | None = Field(None, description="The compute units or machines its steps ran on (D23 §11)")
     pipeline_revision: int | None = Field(
         None, description="revision of the saved pipeline the run started from; null for an ad hoc or older run"
     )
@@ -286,6 +286,7 @@ class RunStep(Contract):
         "config_hash": None,
         "fingerprint": None,
         "signals": None,
+        "ran_on": None,
     }
     node_id: str
     name: str
@@ -315,6 +316,7 @@ class RunStep(Contract):
     signals: dict[str, Any] | None = Field(
         None, description="how the step ended, for gates and automations: target_met, stop_reason (D22 §4.6)"
     )
+    ran_on: str | None = Field(None, description="The compute unit (D23) or machine the step ran on, when recorded")
 
 
 class RunDiffHeader(Contract):

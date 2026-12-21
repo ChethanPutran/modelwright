@@ -301,6 +301,10 @@ def test_two_units_on_one_host_are_one_machine_with_two_workers(monkeypatch: pyt
 
     class Store:
         consumer_group = "shared-memory-workers"
+        streams: ClassVar[list[str]] = []
+
+        def use_unit_stream(self, unit_id: str) -> None:
+            self.streams.append(unit_id)
 
         async def write_heartbeat(self, heartbeat: WorkerHeartbeat) -> None:
             beats.append(heartbeat)
@@ -330,6 +334,7 @@ def test_two_units_on_one_host_are_one_machine_with_two_workers(monkeypatch: pyt
         asyncio.run(worker._heartbeat_loop())
 
     assert [b.metadata["unit_id"] for b in beats] == [f"{NODE}/w0", f"{NODE}/w1"]
+    assert Store.streams == [f"{NODE}/w0", f"{NODE}/w1"]  # each unit's worker reads its own stream
     assert beats[1].metadata["pinned_gpus"] == [1] and beats[1].metadata["pools"] == ["gpu"]
     orchestrator = SimpleNamespace(node_dispatcher=SimpleNamespace(store=Store()), active_executions={})
     (machine,) = asyncio.run(service.machines(orchestrator))
@@ -400,3 +405,40 @@ def test_a_hard_stop_kills_the_process_group_and_stale_state_is_not_adopted(tmp_
         other.wait()
     gone = Handle(unit.id, other.pid, adopted=True)
     assert launcher.status(gone) == EXIT_CODE_UNKNOWN
+
+
+def test_restart_clears_a_crash_loop_and_restarts_a_running_worker_without_counting_a_crash() -> None:
+    launcher, clock = FakeLauncher(), Clock()
+    agent = _agent(launcher, clock)
+    w0 = ComputeUnit.make(NODE, "w0", gpus=[0])
+    plan = _plan(w0)
+    agent.reconcile(plan)
+    for _ in range(CRASH_LOOP_LIMIT):
+        launcher.exit(agent, w0.id, code=3)
+        agent.reconcile(plan)
+        clock.now += 61
+        agent.reconcile(plan)
+    assert agent.units[w0.id].state == UnitState.CRASH_LOOP
+
+    agent.apply_actions({w0.id: "restart"})
+    agent.reconcile(plan)
+    entry = agent.units[w0.id]
+    assert entry.state == UnitState.RUNNING and not entry.crashes
+
+    agent.apply_actions({w0.id: "restart"})  # running: killed, then started again, not a crash
+    assert launcher.stopped[-1] == (w0.id, False)
+    launcher.exit(agent, w0.id, code=-9)
+    agent.reconcile(plan)
+    assert entry.state == UnitState.RUNNING and not entry.crashes
+    agent.apply_actions({w0.id: "stop_now", "x/y": "explode"})
+    assert launcher.stopped[-1] == (w0.id, False)
+
+
+def test_stop_units_drains_the_workers_an_earlier_agent_left_running() -> None:
+    from backend.core.pipeline.compute.agent.agent import stop_units
+
+    launcher = FakeLauncher()
+    w0, w1 = ComputeUnit.make(NODE, "w0"), ComputeUnit.make(NODE, "w1")
+    launcher.adoptable = [(Handle(w0.id, 41, adopted=True), w0), (Handle(w1.id, 42, adopted=True), w1)]
+    assert stop_units(NODE, launcher) == 2
+    assert launcher.stopped == [(w0.id, True), (w1.id, True)]
