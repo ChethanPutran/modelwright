@@ -26,6 +26,7 @@ from backend.api.schemas.graph_comments import (
 )
 from backend.api.schemas.inspections import AttentionMap, Inspection, InspectionRequest
 from backend.api.schemas.model_studio import GraphDiff, GraphRun, ModalityTasks
+from backend.controllers import dependents
 from backend.controllers.model_studio_controller import WORKING_COPY, ModelStudioController
 from backend.core.engines.model_studio.codegen import CodegenError
 from backend.core.engines.model_studio.config import GraphTarget
@@ -317,8 +318,12 @@ async def save_graph(
 
 @graphs_router.delete("/{graph_id}", status_code=204)
 async def delete_graph(
-    graph_id: str, controller: ModelStudioController = Depends(get_model_studio_controller)
+    graph_id: str, request: Request, controller: ModelStudioController = Depends(get_model_studio_controller)
 ) -> Response:
+    """Delete a model graph; refused with 409 (naming them) while a saved pipeline or a recipe uses it."""
+    users = await dependents.users_of_graph(current_project(request), graph_id)
+    if users:
+        raise HTTPException(status_code=409, detail=dependents.refusal("model graph", users))
     try:
         await controller.delete_graph(graph_id)
     except GraphNotFoundError as exc:

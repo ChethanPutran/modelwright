@@ -21,7 +21,7 @@ from backend.api.schemas.recipes import (
     RecipeSummary,
     RecipeWrite,
 )
-from backend.controllers import create_forms
+from backend.controllers import create_forms, dependents
 from backend.controllers.recipe_controller import get_recipe_controller
 from backend.core.features.training import recipes
 from backend.core.features.training.recipes import RecipeError, RecipeNotFoundError
@@ -131,9 +131,14 @@ async def save_recipe(recipe_id: str, body: RecipeWrite, request: Request) -> di
 
 @router.delete("/{recipe_id}", status_code=204)
 async def delete_recipe(recipe_id: str, request: Request) -> Response:
-    """Delete a recipe and its revision history; runs it started are kept."""
+    """Delete a recipe and its revision history; runs it started are kept. Refused with 409 while a saved pipeline
+    names it."""
+    project_id = current_project(request)
+    users = await dependents.users_of_recipe(project_id, recipe_id)
+    if users:
+        raise HTTPException(status_code=409, detail=dependents.refusal("recipe", users))
     try:
-        record = await get_recipe_controller().delete(recipe_id, current_project(request))
+        record = await get_recipe_controller().delete(recipe_id, project_id)
     except RecipeNotFoundError as exc:
         raise _not_found(recipe_id) from exc
     annotate(request, resource_label=str(record.get("name") or recipe_id), summary="recipe deleted")

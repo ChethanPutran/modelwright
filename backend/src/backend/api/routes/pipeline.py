@@ -39,6 +39,7 @@ from backend.api.schemas.pipelines import (
     PipelineDefinitionWrite,
     PipelineDocument,
 )
+from backend.controllers import dependents
 from backend.controllers.pipeline_controller import PipelineController
 from backend.core.engines.datasets.store import DatasetError
 from backend.core.features.workspace import definitions
@@ -913,7 +914,10 @@ async def update_definition(
 
 @router.delete("/definitions/{pipeline_id}", status_code=204)
 async def delete_definition(pipeline_id: str, http_request: HttpRequest) -> None:
-    """Delete a saved pipeline; its runs are kept."""
+    """Delete a saved pipeline; its runs are kept. Refused with 409 while an automation runs it."""
+    users = await dependents.users_of_pipeline(current_project(http_request), pipeline_id)
+    if users:
+        raise HTTPException(status_code=409, detail=dependents.refusal("pipeline", users))
     try:
         await get_workspace_store().delete_definition(current_project(http_request), pipeline_id)
     except DefinitionNotFoundError as exc:
