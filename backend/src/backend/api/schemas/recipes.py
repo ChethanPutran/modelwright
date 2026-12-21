@@ -15,11 +15,23 @@ class ExecutionAccepted(Contract):
     execution_id: str
 
 
+class RecipeRevisionInfo(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"revision": 8, "saved_at": "2026-12-17T16:40:00Z", "viewable": True}
+    revision: int
+    saved_at: datetime | None = Field(None)
+    viewable: bool = Field(description="kept in full, so it can be opened (revisions saved before that cannot)")
+
+
 class Recipe(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "rc_resnet18_ft",
         "name": "ResNet-18 fine-tune",
         "revision": 9,
+        "current_revision": 9,
+        "revisions": [
+            {"revision": 9, "saved_at": "2026-12-18T09:12:00Z", "viewable": True},
+            {"revision": 8, "saved_at": "2026-12-17T16:40:00Z", "viewable": True},
+        ],
         "sha256": "41ab07c3e9f2...",
         "model_graph_id": "mg_retina_resnet18",
         "model_graph_name": "retina-resnet18",
@@ -62,7 +74,9 @@ class Recipe(Contract):
     }
     id: str
     name: str
-    revision: int
+    revision: int = Field(description="the revision shown: the current one, or the one asked for with ?revision=")
+    current_revision: int | None = Field(None, description="the recipe's newest revision")
+    revisions: list[RecipeRevisionInfo] = Field(default_factory=list, description="revisions kept, newest first")
     sha256: str = Field(description="hash of the settings, used by the run record")
     model_graph_id: str | None = Field(None)
     model_graph_name: str | None = Field(None, description="Display name of the bound Model Studio graph")

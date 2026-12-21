@@ -109,6 +109,8 @@ class RecipeController:
             "id": record["id"],
             "name": record["name"],
             "revision": record["revision"],
+            "current_revision": record.get("current_revision", record["revision"]),
+            "revisions": recipes.revision_list(record),
             "sha256": record["sha256"],
             "model_graph_id": record.get("model_graph_id"),
             "model_graph_name": graph_name,
@@ -130,8 +132,9 @@ class RecipeController:
     async def list_recipes(self, project_id: str) -> list[dict[str, Any]]:
         return await asyncio.to_thread(self.store.list, project_id)
 
-    async def get(self, recipe_id: str, project_id: str) -> dict[str, Any]:
-        record = await asyncio.to_thread(self.store.get, recipe_id, project_id)
+    async def get(self, recipe_id: str, project_id: str, revision: str | None = None) -> dict[str, Any]:
+        """The recipe, or as it was at ``revision`` (empty or "latest" = now); ``RecipeError`` for an unknown one."""
+        record = await asyncio.to_thread(self.store.get_revision, recipe_id, project_id, revision)
         return await asyncio.to_thread(self.view, record)
 
     async def create(self, body: dict[str, Any], project_id: str) -> dict[str, Any]:
@@ -229,8 +232,8 @@ class RecipeController:
     async def delete(self, recipe_id: str, project_id: str) -> dict[str, Any]:
         return await asyncio.to_thread(self.store.delete, recipe_id, project_id)
 
-    async def form(self, recipe_id: str, project_id: str) -> list[dict[str, Any]]:
-        record = await asyncio.to_thread(self.store.get, recipe_id, project_id)
+    async def form(self, recipe_id: str, project_id: str, revision: str | None = None) -> list[dict[str, Any]]:
+        record = await asyncio.to_thread(self.store.get_revision, recipe_id, project_id, revision)
         return await asyncio.to_thread(
             recipes.recipe_form, record.get("settings") or {}, bool(record.get("model_graph_id"))
         )

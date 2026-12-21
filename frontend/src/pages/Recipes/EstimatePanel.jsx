@@ -63,7 +63,7 @@ export default function EstimatePanel({ estimate, loading, error, onApply }) {
               </Box>
             ))}
           </Box>
-          {e.suggestions.map((s) => (
+          {onApply && e.suggestions.map((s) => (
             <ButtonBase key={s.text} onClick={() => onApply(s.settings_patch)} title="Apply this change to the form"
                         sx={{ display: 'block', textAlign: 'left', fontFamily: 'inherit', p: '10px 12px', borderRadius: '8px', bgcolor: 'background.tint', color: 'info.main', lineHeight: 1.45, fontSize: 12 }}>
               {s.text}

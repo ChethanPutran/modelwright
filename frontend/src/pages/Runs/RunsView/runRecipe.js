@@ -31,5 +31,10 @@ export function recipeText(facts) {
   ].filter(Boolean).join(' · ');
 }
 
+/** The recipe editor at the revision the run used (read only when it is not the newest). */
+export function recipeLink(binding) {
+  return `/recipes/${encodeURIComponent(binding.id)}?revision=${encodeURIComponent(binding.revision)}`;
+}
+
 /** The rerun request that repeats the run with the same recipe revision: every step runs again. */
 export const RERUN_SAME_RECIPE = Object.freeze({ reuse_completed_steps: false });

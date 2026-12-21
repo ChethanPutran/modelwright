@@ -6,7 +6,7 @@ and ``core/features/training/recipes.py``. Recipes belong to the request's proje
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
@@ -31,6 +31,10 @@ from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
+
+
+# A past revision to read; empty or "latest" = the current one.
+RevisionQuery = Annotated[str | None, Query(description="a past revision to read (empty or 'latest' = the current one)")]
 
 
 def _not_found(recipe_id: str) -> HTTPException:
@@ -74,12 +78,16 @@ async def get_create_form() -> CreateForm:
 
 
 @router.get("/{recipe_id}", response_model=Recipe)
-async def get_recipe(recipe_id: str, request: Request) -> dict[str, Any]:
-    """A recipe with its settings, YAML, bindings and edits since its last run."""
+async def get_recipe(
+    recipe_id: str, request: Request, revision: RevisionQuery = None
+) -> dict[str, Any]:
+    """A recipe with its settings, YAML, bindings and edits since its last run; with ``revision``, as it was then."""
     try:
-        return await get_recipe_controller().get(recipe_id, current_project(request))
+        return await get_recipe_controller().get(recipe_id, current_project(request), revision)
     except RecipeNotFoundError as exc:
         raise _not_found(recipe_id) from exc
+    except RecipeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/stage-forms/{stage}", response_model=list[RecipeFormSection])
@@ -163,12 +171,16 @@ async def delete_recipe(
 
 
 @router.get("/{recipe_id}/form", response_model=list[RecipeFormSection])
-async def get_recipe_form(recipe_id: str, request: Request) -> list[dict[str, Any]]:
-    """The editor's form: the training stage catalog's fields that apply to this recipe, in sections."""
+async def get_recipe_form(
+    recipe_id: str, request: Request, revision: RevisionQuery = None
+) -> list[dict[str, Any]]:
+    """The editor's form: the training stage catalog's fields that apply to this recipe (or one of its revisions)."""
     try:
-        return await get_recipe_controller().form(recipe_id, current_project(request))
+        return await get_recipe_controller().form(recipe_id, current_project(request), revision)
     except RecipeNotFoundError as exc:
         raise _not_found(recipe_id) from exc
+    except RecipeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/{recipe_id}/run", response_model=ExecutionAccepted, status_code=202)
