@@ -292,6 +292,44 @@ def test_graph_server_predicts_images(
 
 # ------------------------------------------------------------------------------------------------------------------
 # Pipeline handlers and wiring
+def test_training_records_macro_scores_each_epoch(classifier: tuple[Path, Path]) -> None:
+    model, _ = classifier
+    trained = json.loads((model / "metrics.json").read_text())
+    for key in ("val_macro_f1", "val_macro_precision", "val_macro_recall", "val_weighted_f1"):
+        assert 0 <= trained["metrics"][key] <= 1 and key in trained["history"][-1]
+
+
+@pytest.mark.asyncio
+async def test_evaluation_pass_criteria_gate_the_step(
+    classifier: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.common.job_models import EvaluationJob
+    from backend.core.features.stages.evaluation import CriteriaNotMetError, EvaluationHandler
+    from backend.core.platform.config import settings
+
+    monkeypatch.setattr(settings, "DATA_STORAGE_PATH", tmp_path / "data")
+    model, data = classifier
+
+    met = EvaluationJob()
+    met.config.model_path, met.config.dataset_path = str(model), str(data)
+    met.config.criteria = "accuracy >= 0.5, macro_precision > 0"
+    result = await EvaluationHandler().execute(met)
+    assert result["criteria_passed"] is True and result["summary"].endswith("; criteria met")
+    assert json.loads(Path(result["report_path"]).read_text())["criteria"][1]["metric"] == "macro_precision"
+
+    missed = EvaluationJob()
+    missed.config.model_path, missed.config.dataset_path = str(model), str(data)
+    missed.config.criteria = "accuracy >= 1.01"
+    with pytest.raises(CriteriaNotMetError, match=r"accuracy is .*, wanted >= 1\.01"):
+        await EvaluationHandler().execute(missed)
+
+    recorded = EvaluationJob()  # not failing: the result says so, and a later step's run_if reads criteria_passed
+    recorded.config.model_path, recorded.config.dataset_path = str(model), str(data)
+    recorded.config.criteria, recorded.config.fail_on_criteria = "accuracy >= 1.01", False
+    result = await EvaluationHandler().execute(recorded)
+    assert result["criteria_passed"] is False and "criteria not met: accuracy is" in result["summary"]
+
+
 # ------------------------------------------------------------------------------------------------------------------
 
 

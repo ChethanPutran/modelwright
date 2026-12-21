@@ -25,7 +25,7 @@ with stride 1 that is the one-step naive error of the series the windows came fr
 
 ### Used by other packages (its public interface)
 
-`TASKS`, `check_task`, `metrics.classification_metrics`, `metrics.forecasting_metrics`, `metrics.mistakes`, `metrics.naive_scale`, `metrics.regression_metrics`
+`TASKS`, `check_task`, `metrics.classification_metrics`, `metrics.classification_scores`, `metrics.forecasting_metrics`, `metrics.mistakes`, `metrics.naive_scale`, `metrics.regression_metrics`
 
 ### Depends on
 
@@ -33,7 +33,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.evaluation`, `features.stages`, `pipeline.engine`
+`engines.ml.evaluation`, `engines.model_studio`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -43,6 +43,7 @@ None.
 
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/ml/test_audio.py`
+- `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_video.py`

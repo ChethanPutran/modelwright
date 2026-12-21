@@ -208,13 +208,70 @@ export function inspectorFields(catalogDef, settings) {
   const recipeFields = (def.advancedFields || [])
     .filter((f) => (f.key === 'recipe' || f.key === 'recipe_revision') && !picked.some((p) => p.key === f.key))
     .map((f) => ({ ...f, as: 'control' }));
-  const shown = [...picked, ...recipeFields].filter((f) => fieldShown(f, values));
+  // Every step can be gated (run_if, an advanced field of every stage): the inspector shows it with the main settings.
+  const taken = new Set([...picked, ...recipeFields].map((f) => f.key));
+  const rest = (def.advancedFields || []).filter((f) => f.type !== 'artifact' && !taken.has(f.key));
+  const gate = rest.filter((f) => f.key === 'run_if').map((f) => ({ ...f, as: 'control' }));
+  const shown = [...picked, ...recipeFields, ...gate].filter((f) => fieldShown(f, values));
+  // The other advanced settings (compute placement, stage options) go in a folded "Advanced" section.
+  const advanced = rest
+    .filter((f) => f.key !== 'run_if' && fieldShown(f, values))
+    .map((f) => ({ ...f, as: f.type === 'boolean' || f.type === 'checkbox' ? 'toggle' : 'control' }));
   return {
     title: spec?.title || 'Settings',
     values,
     controls: shown.filter((f) => f.as !== 'toggle'),
     toggles: shown.filter((f) => f.as === 'toggle'),
+    advanced,
   };
+}
+
+const ANCESTOR_REF = /^[^\s<>=!.]+$/;
+
+/**
+ * What a step's "Run only if" can read: the `conditionOutputs` of the catalog entries of the steps that run before it
+ * (its ancestors through `edges`), as `{ value: '<step>.<path>', label, type }`. A step is named by its name when that
+ * is one word and unique, else by its id (the backend accepts both).
+ */
+export function conditionChoices(nodeId, nodes, edges, defs) {
+  const ancestors = []; // nearest first: the step a gate usually reads (an evaluation) is listed before older ones
+  const queue = [nodeId];
+  while (queue.length) {
+    const id = queue.shift();
+    (edges || []).forEach((e) => {
+      if (e.target === id && e.source !== nodeId && !ancestors.includes(e.source)) {
+        ancestors.push(e.source);
+        queue.push(e.source);
+      }
+    });
+  }
+  const count = (name) => (nodes || []).filter((n) => n.name === name).length;
+  return ancestors.map((id) => (nodes || []).find((n) => n.id === id)).filter(Boolean).flatMap((n) => {
+    const def = (defs || []).find((d) => d.id === n.type);
+    const ref = n.name && ANCESTOR_REF.test(n.name) && count(n.name) === 1 ? n.name : n.id;
+    return (def?.conditionOutputs || []).map((o) => ({ value: `${ref}.${o.path}`, label: `${n.name || n.id}: ${o.label}`, type: o.type }));
+  });
+}
+
+const HAS_OP = /(==|!=|<=|>=|<|>)/;
+
+/** The candidates that match the part of `text` being written (after the last `separator`); none once it has an operator. */
+export function suggestionMatches(text, candidates, separator, limit = 40) {
+  const part = separator ? String(text ?? '').split(separator).pop() : String(text ?? '');
+  const token = part.trim().toLowerCase();
+  if (HAS_OP.test(part)) return [];
+  return (candidates || [])
+    .filter((c) => !token || c.value.toLowerCase().includes(token) || (c.label || '').toLowerCase().includes(token))
+    .slice(0, limit);
+}
+
+/** `text` with the part being written replaced by `candidate` (a number gets ` >= ` to finish with a value). */
+export function applySuggestion(text, candidate, separator) {
+  const insert = candidate.type === 'number' ? `${candidate.value} >= ` : candidate.value;
+  if (!separator) return insert;
+  const parts = String(text ?? '').split(separator);
+  parts[parts.length - 1] = `${parts.length > 1 ? ' ' : ''}${insert}`;
+  return parts.join(separator);
 }
 
 // The assistant's draft steps in a snake: four to a row, every other row right to left (Assistant design).

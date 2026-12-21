@@ -29,7 +29,7 @@ const reaches = (from, to, edges) => {
 /**
  * @param {{source: string, target: string, stages: Array, edges: Array, defs: Array}} args
  *   stages: [{ id, type, name, config }], edges: [{ source, target }], defs: the stage catalog.
- * @returns {{ok: false, message: string} | {ok: true, field: object|null, value: string|null}}
+ * @returns {{ok: false, message: string} | {ok: true, field: object|null, value: string|null, orderOnly?: boolean}}
  *   `field` and `value` name the target's input a local (unsaved) pipeline must set to `@stage:<id>:<output>`.
  */
 export function planConnection({ source, target, stages, edges, defs }) {
@@ -49,10 +49,13 @@ export function planConnection({ source, target, stages, edges, defs }) {
   const produced = (fromDef.produces || []).map((p) => p.kind);
   if (!produced.length) return { ok: false, message: `${from.name} produces nothing a later step can use.` };
   const inputs = artifactFields(toDef);
-  if (!inputs.length) return { ok: false, message: `${to.name} takes no input from other steps.` };
   const fits = inputs
     .map((f) => ({ field: f, kind: produced.find((k) => (f.accept || []).some((a) => family(a) === family(k))) }))
     .filter((c) => c.kind);
+  // A step later steps can be gated on (an evaluation: its run_if reads the pass criteria) may precede any step: the
+  // arrow then carries no data and only orders the two.
+  if (!fits.length && fromDef.gatesLaterSteps) return { ok: true, field: null, value: null, orderOnly: true };
+  if (!inputs.length) return { ok: false, message: `${to.name} takes no input from other steps.` };
   if (!fits.length) {
     return {
       ok: false,
@@ -83,8 +86,9 @@ export function wireSavedEdges(stages, savedEdges, defs) {
       continue;
     }
     const plan = planConnection({ source: edge.source, target: edge.target, stages: out, edges: drawn, defs });
-    const current = plan.ok ? to.config[plan.field.key] : undefined;
-    if (!plan.ok || (current !== undefined && current !== null && current !== '')) {
+    // An order-only arrow (from an evaluation, §4.7 of D22) feeds no input, so a local pipeline cannot keep it.
+    const current = plan.ok && !plan.orderOnly ? to.config[plan.field.key] : undefined;
+    if (!plan.ok || plan.orderOnly || (current !== undefined && current !== null && current !== '')) {
       skipped.push(edge);
       continue;
     }

@@ -6,6 +6,9 @@ from __future__ import annotations
 METRIC_LABELS = {
     "accuracy": "Accuracy",
     "macro_f1": "Macro F1",
+    "macro_precision": "Macro precision",
+    "macro_recall": "Macro recall",
+    "weighted_f1": "Weighted F1",
     "loss": "Loss",
     "rmse": "RMSE",
     "mae": "MAE",
@@ -14,7 +17,7 @@ METRIC_LABELS = {
     "perplexity": "Perplexity",
     "token_accuracy": "Token accuracy",
 }
-HIGHER_IS_BETTER = {"accuracy", "macro_f1", "r2", "token_accuracy"}
+HIGHER_IS_BETTER = {"accuracy", "macro_f1", "macro_precision", "macro_recall", "weighted_f1", "r2", "token_accuracy"}
 HEADLINE_METRICS = {
     "classification": ("accuracy", "macro_f1"),
     "regression": ("rmse", "r2"),

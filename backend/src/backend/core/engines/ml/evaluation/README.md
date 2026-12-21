@@ -15,6 +15,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 - `__init__.py`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
 - `config.py`: Evaluation stage config: the single source of its defaults and limits.
+- `criteria.py`: Pass criteria of an evaluation step: ``accuracy >= 0.9, macro_f1 >= 0.85`` checked against the step's metrics.
 - `diagnostics.py`: Slices and the leakage check of an evaluated image-folder classifier (ISS-0112), from the folder's files.
 - `estimator_model.py`: Evaluate a model trained from a Model Studio estimator graph (scikit-learn) on a table.
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
@@ -24,7 +25,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Used by other packages (its public interface)
 
-`config.EvaluationConfig`, `diagnostics`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`
+`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`
 
 ### Depends on
 
@@ -41,6 +42,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/model_studio/test_estimators.py`

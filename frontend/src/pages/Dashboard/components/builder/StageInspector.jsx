@@ -9,7 +9,7 @@ import { SegmentedControl } from '../../../../components/ui';
 import useApiData from '../../../../hooks/useApiData';
 import { getRecipe } from '../../../Recipes/api';
 import { fieldLabelSx } from '../../../../components/ui/compactStyles';
-import { inspectorFields, inspectorStatus, resourcesText, settingText } from './canvasModel';
+import { applySuggestion, inspectorFields, inspectorStatus, resourcesText, settingText, suggestionMatches } from './canvasModel';
 
 export const BUILDER_INSPECTOR_WIDTH = 280;
 
@@ -24,11 +24,73 @@ const CONTROL_SX = {
 
 const CARD_SX = { display: 'flex', justifyContent: 'space-between', p: '6px 8px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '6px' };
 
+// A condition or criteria box that suggests what can be written: the catalog's `suggestions` (metric names), or for
+// "Run only if" (`suggest: 'step_outputs'`) the outputs of the steps before this one. A pick replaces the part being
+// written (after the last `separator`); a number output is followed by ` >= ` so only the value is left to type.
+function SuggestInput({ field, value, onChange, id, locked, choices }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const text = settingText(value);
+  const candidates = field.suggest === 'step_outputs' ? choices : field.suggestions || [];
+  const matches = open && !locked ? suggestionMatches(text, candidates, field.separator) : [];
+  const pick = (c) => {
+    onChange(applySuggestion(text, c, field.separator));
+    setActive(0);
+  };
+  const onKeyDown = (e) => {
+    if (!matches.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length);
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      pick(matches[Math.min(active, matches.length - 1)]);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  };
+  const empty = field.suggest === 'step_outputs' && !candidates.length;
+  return (
+    <Box sx={{ position: 'relative' }}>
+      <Box component="input" id={id} disabled={locked} value={text} autoComplete="off" role="combobox"
+        aria-expanded={matches.length > 0} aria-autocomplete="list" aria-controls={`${id}-list`}
+        placeholder={field.placeholder || (empty ? 'Draw an arrow from an earlier step' : 'Type or pick…')}
+        sx={{ ...CONTROL_SX, p: '0 6px', boxSizing: 'border-box', width: '100%' }}
+        onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(0); }} />
+      {matches.length > 0 && (
+        <Box component="ul" id={`${id}-list`} role="listbox" sx={{
+          position: 'absolute', zIndex: 10, top: 26, right: 0, width: 'max(100%, 240px)', boxSizing: 'border-box', maxHeight: 220,
+          overflowY: 'auto', overflowX: 'hidden', m: 0, p: '2px 0',
+          listStyle: 'none', bgcolor: 'background.paper', border: 1, borderColor: 'line.frame', borderRadius: '5px', boxShadow: 2,
+        }}
+        >
+          {matches.map((c, i) => (
+            <Box component="li" key={c.value} role="option" aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); pick(c); }}
+              sx={{
+                p: '3px 8px', cursor: 'pointer', bgcolor: i === active ? 'action.hover' : 'transparent',
+                '& > span': { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+              }}
+            >
+              <Box component="span" sx={{ fontFamily: 'monospace' }} title={c.value}>{c.value}</Box>
+              {c.label && <Box component="span" sx={{ color: 'text.secondary', fontSize: 11 }}>{c.label}</Box>}
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 // A select whose choices come from the API (the catalog's `optionsUrl`, which the stage definitions turn into
 // `fetch_endpoint`) is loaded here; one with fixed `options` needs no request.
-function Control({ field, value, onChange, id, locked, columns = [] }) {
+function Control({ field, value, onChange, id, locked, columns = [], choices = [] }) {
   const dynamic = !field.options?.length && typeof field.fetch_endpoint === 'function';
   const loaded = useApiData(() => (dynamic ? field.fetch_endpoint() : null), dynamic ? `inspector-options|${field.key}` : null);
+  if (field.suggest || field.suggestions) {
+    return <SuggestInput field={field} value={value} onChange={onChange} id={id} locked={locked} choices={choices} />;
+  }
   // A column setting (target, time) chooses from the columns of the data the step reads, once they are known.
   if (field.columns && columns.length) {
     const names = columns.map((c) => c.name);
@@ -133,9 +195,10 @@ function WiredInputs({ wired, onSelect, inputChoices, onInputChange }) {
 
 export default function StageInspector({
   node, def, wired = [], resources, onSelect, onChange, actions, children, inputChoices = null, inputColumns = [], runId = null,
+  conditionChoices = [],
 }) {
   const [section, setSection] = useState('settings');
-  const { title, values, controls, toggles } = inspectorFields(def, node?.settings);
+  const { title, values, controls, toggles, advanced = [] } = inspectorFields(def, node?.settings);
   const status = inspectorStatus(node?.run);
   // A step that names a recipe takes the settings the recipe holds from it at run start (D22 §4.1), so they are shown
   // locked here: change them in the recipe, or save a new revision of it.
@@ -184,7 +247,7 @@ export default function StageInspector({
                   {controls.map((f) => (
                     <Box key={f.key} sx={{ display: 'contents' }}>
                       <label htmlFor={`insp-${f.key}`}>{f.label}</label>
-                      <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} columns={inputColumns} />
+                      <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} columns={inputColumns} choices={conditionChoices} />
                     </Box>
                   ))}
                 </Box>
@@ -192,6 +255,23 @@ export default function StageInspector({
               {toggles.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {toggles.map((f) => <Toggle key={f.key} id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />)}
+                </Box>
+              )}
+              {advanced.length > 0 && (
+                <Box component="details" sx={{ '& > summary': { cursor: 'pointer', ...fieldLabelSx } }}>
+                  <Box component="summary">Advanced</Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 10px', alignItems: 'center', mt: '8px' }}>
+                    {advanced.map((f) => (f.as === 'toggle' ? (
+                      <Box key={f.key} sx={{ gridColumn: '1 / -1' }}>
+                        <Toggle id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />
+                      </Box>
+                    ) : (
+                      <Box key={f.key} sx={{ display: 'contents' }}>
+                        <label htmlFor={`insp-${f.key}`} title={f.helperText}>{f.label}</label>
+                        <Control id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} columns={inputColumns} choices={conditionChoices} />
+                      </Box>
+                    )))}
+                  </Box>
                 </Box>
               )}
               {def?.stepFields && !recipeId && (
