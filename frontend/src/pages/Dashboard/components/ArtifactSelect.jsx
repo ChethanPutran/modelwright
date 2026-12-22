@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import {
   FormControl, InputLabel, Select, MenuItem, FormHelperText,
-  ListSubheader, Box, Chip, Typography,
+  ListSubheader, Box, Chip, Typography, TextField, Divider,
 } from '@mui/material';
+import { SERVER_PATH, isTypedPath } from '../../../utils/serverPath';
 
 export const ArtifactSelect = ({
   label,
@@ -39,6 +40,10 @@ export const ArtifactSelect = ({
   const selected = compatible.find((a) => a.value === value);
   // An uploaded dataset is chosen by its server path, which a stage reads as it reads any literal path.
   const chosenDataset = datasets.find((d) => d.path === value);
+  // A path typed by hand: a model or dataset placed under the runtime folder outside the platform.
+  const typed = isTypedPath(value, { artifacts: compatible, datasets });
+  const showPathField = typed;
+  const pathText = value === SERVER_PATH ? '' : (value ?? '');
 
   return (
     <FormControl fullWidth error={error} disabled={disabled} sx={{ mb: 2 }}>
@@ -53,6 +58,13 @@ export const ArtifactSelect = ({
               <Typography component="span" color="text.disabled" variant="body2">
                 — select an upstream output —
               </Typography>
+            );
+          }
+          if (typed) {
+            return (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip size="small" label="Server path" />
+              </Box>
             );
           }
           if (chosenDataset) {
@@ -115,7 +127,21 @@ export const ArtifactSelect = ({
             </MenuItem>
           )),
         ]}
+
+        <Divider />
+        <MenuItem value={SERVER_PATH}>Server path…</MenuItem>
       </Select>
+      {showPathField ? (
+        <TextField
+          size="small"
+          sx={{ mt: 1 }}
+          value={pathText}
+          onChange={(e) => onChange({ target: { value: e.target.value || SERVER_PATH } })}
+          placeholder="/app/var/models/my-model"
+          label="Path on the server"
+          disabled={disabled}
+        />
+      ) : null}
       {helperText ? <FormHelperText>{helperText}</FormHelperText> : null}
     </FormControl>
   );
