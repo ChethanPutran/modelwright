@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib import robotparser
 from urllib.parse import quote, urljoin, urlparse
 
@@ -45,8 +45,10 @@ from .base import Document
 from .images import (
     MAX_PAGE_BYTES,
     UNLICENSED,
+    CommonsApiError,
     ImageRejected,
     NearDuplicates,
+    check_commons_answer,
     check_image,
     commons_images,
     get_filter,
@@ -1250,6 +1252,8 @@ class ImageScraper(SourceScraper):
     min_chars = 8
     COMMONS_API = "https://commons.wikimedia.org/w/api.php"
     MAX_CANDIDATES = 500
+    COMMONS_BUSY_RETRIES = 3
+    COMMONS_BUSY_WAIT_SECONDS = 10.0  # the search backend says "too busy" in bursts; waiting a little clears it
 
     def __init__(self, ctx: CollectionContext, quota: int) -> None:
         super().__init__(ctx, quota)
@@ -1300,6 +1304,20 @@ class ImageScraper(SourceScraper):
             for img in page_images(html, final_url)
         ]
 
+    async def _commons_answer(self, params: dict[str, Any]) -> dict[str, Any]:
+        for attempt in range(self.COMMONS_BUSY_RETRIES + 1):
+            await self.checkpoint()
+            data, _ = await self.http.request(self.COMMONS_API, as_json=True, params=params)
+            try:
+                check_commons_answer(data)
+                return cast("dict[str, Any]", data)
+            except CommonsApiError as exc:
+                if "busy" not in exc.code or attempt == self.COMMONS_BUSY_RETRIES:
+                    raise
+                await self.report(f"{exc}; retrying", level="warning")
+                await asyncio.sleep(self.COMMONS_BUSY_WAIT_SECONDS * (attempt + 1))
+        raise AssertionError("unreachable")  # pragma: no cover
+
     async def _commons_candidates(self) -> list[ImageCandidate]:
         want = min(self.MAX_CANDIDATES, max(20, self.quota * 3))
         params: dict[str, Any] = {
@@ -1315,7 +1333,7 @@ class ImageScraper(SourceScraper):
         }
         found: list[ImageCandidate] = []
         while len(found) < want:
-            data, _ = await self.http.request(self.COMMONS_API, as_json=True, params=params)
+            data = await self._commons_answer(params)
             found += [
                 ImageCandidate(c.url, c.caption, c.license, c.page, c.author, c.title)
                 for c in commons_images(data)

@@ -265,6 +265,22 @@ class CommonsImage:
     title: str
 
 
+class CommonsApiError(RuntimeError):
+    """Commons answered with an API error (HTTP 200 and an ``error`` body); ``code`` tells a busy search from a bad request."""
+
+    def __init__(self, code: str, info: str) -> None:
+        super().__init__(f"Wikimedia Commons refused the search ({code}): {info}")
+        self.code = code
+
+
+def check_commons_answer(data: dict[str, Any]) -> None:
+    """Raise ``CommonsApiError`` for an ``error`` answer. Commons reports a busy search this way with status 200, which
+    the page loop would otherwise read as "no more results"."""
+    error = data.get("error")
+    if error:
+        raise CommonsApiError(str(error.get("code", "unknown")), str(error.get("info", "")))
+
+
 def commons_images(data: dict[str, Any]) -> list[CommonsImage]:
     """The images of one Commons API ``query`` answer (generator search with ``imageinfo`` and ``extmetadata``)."""
     out: list[CommonsImage] = []
