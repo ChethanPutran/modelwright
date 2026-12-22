@@ -396,3 +396,50 @@ async def test_the_stage_output_is_the_image_text_dataset_folder(web, monkeypatc
     folder = Path(result["output_path"])
     assert folder.is_dir() and accepts(folder)
     assert [p.caption for p in read_pairs(folder)] == ["A gradient going right"]
+
+
+BUSY = {"error": {"code": "cirrussearch-too-busy-error", "info": "Search is currently too busy."}}
+
+
+def commons_sequence(monkeypatch, answers):
+    """Answer each Commons API call with the next of ``answers`` (the picture downloads with the picture itself)."""
+    calls: list[str] = []
+    answers = list(answers)
+
+    async def request(self, url, *, as_json=False, as_bytes=False, **kwargs):
+        calls.append(url)
+        if url == sources_module.ImageScraper.COMMONS_API:
+            return answers.pop(0), url
+        if url.endswith("robots.txt"):
+            raise HttpError(url, 404)
+        return raw(picture("right")), url
+
+    monkeypatch.setattr(sources_module.PoliteHttpClient, "request", request)
+    monkeypatch.setattr(sources_module.ImageScraper, "COMMONS_BUSY_WAIT_SECONDS", 0.0)
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_a_busy_commons_search_is_retried_not_read_as_no_results(monkeypatch, tmp_path):
+    answer = commons_answer([("a", "https://up/a.png", "A gradient going right", "CC0")])
+    calls = commons_sequence(monkeypatch, [BUSY, BUSY, answer])
+    _collector, result = await run(config(), tmp_path)
+    assert [d.content for d in result.documents] == ["A gradient going right"]
+    assert calls.count(sources_module.ImageScraper.COMMONS_API) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_commons_error_fails_the_scraper_with_the_reason(monkeypatch, tmp_path):
+    bad = {"error": {"code": "badvalue", "info": "Unrecognized value for parameter"}}
+    calls = commons_sequence(monkeypatch, [bad])
+    _collector, result = await run(config(), tmp_path)
+    scraper = result.snapshot["scrapers"][0]
+    assert scraper["state"] == "failed" and "badvalue" in scraper["last_error"]
+    assert calls.count(sources_module.ImageScraper.COMMONS_API) == 1  # a bad request is not retried
+
+
+@pytest.mark.asyncio
+async def test_a_commons_search_busy_every_time_gives_up_with_the_reason(monkeypatch, tmp_path):
+    commons_sequence(monkeypatch, [BUSY] * (sources_module.ImageScraper.COMMONS_BUSY_RETRIES + 1))
+    _collector, result = await run(config(), tmp_path)
+    assert "too-busy" in result.snapshot["scrapers"][0]["last_error"]

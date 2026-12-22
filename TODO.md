@@ -273,7 +273,7 @@ multi-node, PySpark).
 - [x] Image scraper (`ImageScraper` in `core/engines/data_collection/sources.py`, through `PoliteHttpClient`, ISS-0523):
   Wikimedia Commons or listed pages, captions from figcaption or alt text, robots.txt and licence handling, size and
   type limits, content and perceptual deduplication, a fail-closed safety filter, a test with a fake HTTP client.
-  Not yet: a live run against Commons, and the `nsfw` filter on its real model.
+  Verified live on 2026-12-22 against Commons and the real `nsfw` classifier (ISS-0526, ISS-0527).
 - [x] Image-text modality and dataset format (`core/engines/ml/modalities/image_text/`): reader, featurize stage and
   explorer preview and its siblings video-text, audio-text and image-annotation (D24 phase 2, ISS-0520).
 - [ ] Multimodal examples (several typed inputs per row: image, audio, video, text): a `multimodal` dataset format and
