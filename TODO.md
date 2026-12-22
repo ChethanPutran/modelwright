@@ -254,7 +254,7 @@ Rules:
 - [x] Phase 3: fair share between projects, default quotas, reservations, two-project concurrency test (ISS-0417; #232).
 - [x] Phase 4: Docker runtime and engine environments (ISS-0417; #233).
 - [x] Phase 5a, 5b: gang scheduling and multi-node DDP and FSDP placed by the platform (ISS-0417; #234).
-- [ ] Phase 5c: DeepSpeed as a `distributed_strategy` in its own environment (needs DeepSpeed and GPUs to prove).
+- [x] Phase 5c: DeepSpeed ZeRO-1/2 for the vision-language trainer (ISS-0534). [ ] The text and graph trainers, ZeRO-3 and DeepSpeed checkpoints.
 - [x] Phase 6: the PySpark preprocessing engine, local and on a configured cluster (ISS-0417; #236).
 - [x] Phase 7: the kubernetes launcher and the Lambda and RunPod cloud targets (ISS-0417, ISS-0453; branch `feat/compute-kubernetes-launcher`).
 - [ ] Prove the Lambda and RunPod targets with real accounts, and the kubernetes runtime on a GPU cluster (ISS-0453).
@@ -287,5 +287,5 @@ multi-node, PySpark).
 - [x] The VLM trainer on a real pretrained model on a GPU (2026-12-22, ISS-0521): `HuggingFaceTB/SmolVLM-256M-Instruct`, LoRA r=8 plus projector (9.5M of 259M parameters), bf16 on one RTX A6000, 240 synthetic shape-and-colour images, 120 steps in 276 s: validation loss 0.0001 and 6 of 6 sample captions exact. CI runs a tiny model on the CPU. A real photo dataset is still untried. Several GPUs: see the next item.
 - [x] Serving and evaluation (ISS-0522): `/caption` model server route, BLEU-4/CIDEr evaluation, batch inference over images and a Try-it panel with image and prompt. The Docker image was built and a real SmolVLM model captioned and scored through it on 2026-12-22 (ISS-0525).
 - [x] Several GPUs for one VLM run (ISS-0524): DDP over the GPUs of one node, proved on two RTX A6000 (GPUs 1 and 2) with the same SmolVLM run: same quality, no speedup at this size. Needs `NCCL_P2P_DISABLE=1` on this host.
-- [ ] DeepSpeed (D23 5c), FSDP for a VLM, multi-node VLM runs and PySpark cleaning of caption text: need real GPU clusters to prove; tracked in D23 and D24 phase 6b.
+- [x] FSDP, DeepSpeed and multi-node for a VLM (ISS-0533, ISS-0534). [ ] PySpark cleaning of caption text, FSDP/DeepSpeed checkpoints and resume (ISS-0533), and a multi-machine GPU run.
 - [ ] Small LLM at larger scale: multi-node training, DeepSpeed and PySpark corpus cleaning (D23 phases 5 and 6).

@@ -9,8 +9,8 @@ loads like the base model, and a few captions are generated as a sample.
 
 With ``distributed`` set (strategy ``ddp``, ``num_processes`` > 1) the run is spawned across ranks, one per GPU: each
 rank holds the model, takes its slice of every global batch (``batch_size`` is per rank), gradients are averaged by
-DDP, and rank 0 evaluates, saves and reports. ``fsdp`` is refused: the frozen base and the LoRA adapters would need
-a per-module wrapping policy that is not built.
+DDP, and rank 0 evaluates, saves and reports. ``fsdp`` shards the whole model; ``deepspeed`` runs ZeRO stage 1 or 2
+(optimizer state, and gradients, sharded; parameters whole). Both write no checkpoints (ISS-0533) and save one whole model.
 
 The loop is written out (no ``Trainer``) so stop, pause and resume behave as in the other trainers: every
 ``checkpoint_steps`` and when stopped it writes ``checkpoints/checkpoint-<step>`` (adapter, projector, optimizer,
@@ -24,7 +24,6 @@ import logging
 import math
 import shutil
 import time
-from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -245,15 +244,31 @@ def _load_checkpoint(model: Any, optimizer: Any, scheduler: Any, folder: Path) -
     return int(saved["step"]), list(saved.get("history") or [])
 
 
+def _unsharded(params: VLMTrainingParams, lora_config: Any, state: dict[str, Any], device: Any) -> Any:
+    """A whole, unsharded PEFT model holding the trained weights gathered from a Fully Sharded run (rank 0 saves and
+    samples from it, as a single-process run would)."""
+    from peft import get_peft_model
+    from transformers import AutoModelForImageTextToText
+
+    base: Any = AutoModelForImageTextToText.from_pretrained(params.model_name)
+    rebuilt = get_peft_model(base, lora_config)
+    rebuilt.load_state_dict(state)
+    return rebuilt.to(device)
+
+
 def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
-    """Train the model; with ``params.distributed`` set, across one process per GPU."""
+    """Train the model; with ``params.distributed`` set, across one process per GPU (of every node: run the same step on
+    each machine with its own ``node_rank``, the shared ``master_addr``/``master_port`` and an output folder all nodes reach)."""
     from backend.core.engines.ml.training import distributed
 
     if params.distributed.is_distributed:
-        if params.distributed.distributed_strategy != "ddp":
-            raise ValueError("Vision-language models train on several GPUs with ddp; fsdp is not supported")
-        if params.distributed.num_nodes > 1:
-            raise ValueError("Vision-language models train on the GPUs of one node; set nodes to 1")
+        if params.distributed.distributed_strategy in ("fsdp", "deepspeed") and params.resume_from:
+            raise ValueError(
+                f"A {params.distributed.distributed_strategy} run cannot resume from a checkpoint yet: it writes none "
+                "(ISS-0533); leave resume_from empty"
+            )
+        if params.distributed.distributed_strategy == "deepspeed" and params.mixed_precision == "fp16":
+            raise ValueError("DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)")
         if distributed.current() is None:
             return distributed.launch(_train_vlm, params, params.distributed, hooks or RunHooks())
     return _train_vlm(params, hooks or RunHooks())
@@ -299,12 +314,10 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     targets = lora_targets(model)
     if not targets:
         raise ValueError(f"{params.model_name} has no language-side linear layers LoRA can adapt")
-    model = get_peft_model(
-        model,
-        LoraConfig(
-            r=params.lora_r, lora_alpha=params.lora_alpha, lora_dropout=params.lora_dropout, target_modules=targets
-        ),
+    lora_config = LoraConfig(
+        r=params.lora_r, lora_alpha=params.lora_alpha, lora_dropout=params.lora_dropout, target_modules=targets
     )
+    model = get_peft_model(model, lora_config)
     if params.train_projector:
         for name, p in model.named_parameters():
             if _side(name) == "projector" and "lora_" not in name:
@@ -312,6 +325,18 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     model.to(device)
     counts = _counts(model)
     batcher = PairBatcher(processor, model.get_base_model(), params.prompt, params.max_length)
+    is_fsdp = ctx is not None and ctx.strategy == "fsdp"
+    is_ds = ctx is not None and ctx.strategy == "deepspeed"
+    no_checkpoints = is_fsdp or is_ds  # their state is sharded or engine-held: nothing to resume from (ISS-0533)
+    wrapped: Any = model  # what the forward pass goes through: the DDP wrapper or the sharded model on several ranks
+    if is_ds:
+        model.float()  # one dtype for ZeRO's flat buffers; bf16 is applied by autocast
+    if is_fsdp and ctx is not None:
+        # FSDP2 swaps every parameter for a sharded one in place, so it comes before the optimizer is built, and it
+        # wants one dtype per shard group: a bf16 base model with fp32 LoRA weights is held in fp32 while sharded (the
+        # model saved afterwards is rebuilt in its original dtypes, see _unsharded)
+        model.float()
+        wrapped = distributed.wrap_model(model, ctx)
 
     per_step = params.batch_size * params.gradient_accumulation_steps * world
     planned = math.ceil(math.ceil(len(train_pairs) / per_step) * params.num_epochs)
@@ -323,7 +348,13 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
         params.scheduler, optimizer, num_warmup_steps=int(max_steps * params.warmup_ratio), num_training_steps=max_steps
     )
     scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype == torch.float16 and use_cuda)
-    wrapped: Any = model  # what the forward pass goes through: the DDP wrapper on several ranks
+    engine: Any = None
+    if is_ds:
+        engine, optimizer, scheduler = distributed.deepspeed_engine(
+            model, trainable, optimizer, scheduler, params.distributed.zero_stage,
+            micro_batch=params.batch_size, accumulation=params.gradient_accumulation_steps, clip=params.grad_clip,
+        )
+        wrapped = engine
 
     start = 0
     history: list[dict[str, Any]] = []
@@ -343,8 +374,8 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
         return float(box.item())
 
     def evaluate() -> float:
-        if ctx is not None and not is_main:
-            return agreed(0.0)  # rank 0 scores the validation split and shares the loss
+        if ctx is not None and not is_main and not is_fsdp:
+            return agreed(0.0)  # rank 0 scores the validation split and shares the loss (a sharded model needs every rank)
         model.eval()
         total, n = 0.0, 0
         with torch.no_grad():
@@ -367,8 +398,12 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
         f"Training {counts['trainable']:,} of {counts['total']:,} parameters for {max_steps} steps on {device.type.upper()}",
         {},
     )
-    if ctx is not None:
+    if ctx is not None and not is_fsdp and not is_ds:
         wrapped = distributed.wrap_model(model, ctx)
+    if is_ds:
+        run.report(10, f"DeepSpeed ZeRO-{params.distributed.zero_stage}: checkpoints are not written, so a stop cannot be resumed (ISS-0533)", {})
+    if is_fsdp:
+        run.report(10, "Fully Sharded run: checkpoints are not written, so a stop cannot be resumed (ISS-0533)", {})
     stream = _stream(train_pairs, params.batch_size, params.seed, rank, world)
     for _ in range(start * params.gradient_accumulation_steps):  # the batches an earlier run consumed
         next(stream)
@@ -394,24 +429,29 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
             _, chunk = next(stream)
             inputs = {k: v.to(device) for k, v in batcher.batch(chunk).items()}
             last_micro = micro == params.gradient_accumulation_steps - 1
-            # DDP averages gradients on the backward of the last micro-batch only.
-            sync = nullcontext() if ctx is None or last_micro else wrapped.no_sync()
-            with sync:
+            # gradients are reduced across ranks on the backward of the last micro-batch only
+            with distributed.accumulating(wrapped, ctx, last_micro):
                 with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-                    loss = wrapped(**inputs).loss / params.gradient_accumulation_steps
-                scaler.scale(loss).backward()
+                    raw_loss = wrapped(**inputs).loss
+                loss = raw_loss / params.gradient_accumulation_steps
+                if engine is not None:  # the engine divides by the accumulation steps and steps at the boundary
+                    engine.backward(raw_loss)
+                    engine.step()
+                else:
+                    scaler.scale(loss).backward()
             accumulated += float(loss.detach())
         if ctx is not None:  # the mean over ranks, for the reported loss
             box = torch.tensor([accumulated], dtype=torch.float64, device=device)
             dist.all_reduce(box)
             accumulated = float(box.item()) / world
-        if params.grad_clip:
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(trainable, params.grad_clip)
-        scaler.step(optimizer)
-        scaler.update()
-        scheduler.step()
-        optimizer.zero_grad(set_to_none=True)
+        if engine is None:
+            if params.grad_clip:
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(trainable, params.grad_clip)
+            scaler.step(optimizer)
+            scaler.update()
+            scheduler.step()
+            optimizer.zero_grad(set_to_none=True)
         step += 1
         last_loss = accumulated
         entry: dict[str, Any] = {"step": step, "loss": round(accumulated, 4), "lr": scheduler.get_last_lr()[0]}
@@ -432,12 +472,12 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
             f" · eval loss {entry['eval_loss']:.3f}" if "eval_loss" in entry else ""
         )
         run.report(10 + 80 * step / max_steps, message, {"step": step, "max_steps": max_steps, "last": entry})
-        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps and is_main:
+        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps and is_main and not no_checkpoints:
             _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history)
             run.checkpoint_saved()
         if state["target"] or state["early"]:
             break
-    if state["stopped"] and is_main:  # a checkpoint to resume from
+    if state["stopped"] and is_main and not no_checkpoints:  # a checkpoint to resume from
         _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history)
         run.checkpoint_saved()
     train_seconds = time.time() - started - state["paused"]
@@ -452,6 +492,10 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
         eval_loss = evaluate()
         metrics.update(eval_loss=round(eval_loss, 4), eval_perplexity=round(math.exp(min(20, eval_loss)), 2))
 
+    if is_fsdp:
+        full = distributed.full_state_dict(model, ctx)  # a collective: every rank takes part
+        if is_main:
+            model = _unsharded(params, lora_config, full, device)
     if not is_main:
         dist.barrier()  # rank 0 saves and samples; the others wait, then end together
         return {}

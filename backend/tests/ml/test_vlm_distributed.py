@@ -3,11 +3,13 @@ model: the GPU path needs hardware (it was run on two RTX A6000 cards; see the T
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+import torch
 
 from backend.core.engines.ml.modalities.image_text.data import Pair
 from backend.core.engines.ml.modalities.image_text.trainer import VLMTrainingParams, _stream, train_vlm
@@ -85,15 +87,66 @@ def test_a_stop_reaches_every_rank_and_the_run_resumes(tiny: Path, tmp_path: Pat
     assert resumed["metrics"]["steps"] == 8 and not resumed["stopped_early"]
 
 
-def test_unsupported_distribution_is_refused(tiny: Path, tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="fsdp is not supported"):
-        train_vlm(_params(tiny, tmp_path, distributed=DistributedConfig(distributed_strategy="fsdp", num_processes=2)))
-    with pytest.raises(ValueError, match="one node"):
-        train_vlm(
-            _params(
-                tiny, tmp_path, distributed=DistributedConfig(distributed_strategy="ddp", num_processes=2, num_nodes=2)
-            )
+def test_two_nodes_train_one_model_together(tiny: Path, tmp_path: Path) -> None:
+    """Two single-process "nodes" on one host, as the same step started on two machines: node 0 rendezvouses, both
+    train the same steps, node 0 reports and writes the model, node 1 reports nothing."""
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    def node(rank: int) -> dict[str, Any]:
+        distributed = DistributedConfig(
+            distributed_strategy="ddp", num_processes=1, num_nodes=2, node_rank=rank,
+            master_addr="127.0.0.1", master_port=port, distributed_backend="gloo",
         )
+        return train_vlm(_params(tiny, tmp_path, distributed=distributed), RunHooks(report=lambda p, m, x: None))
+
+    with ThreadPoolExecutor(2) as pool:
+        first, second = pool.map(node, (0, 1))
+    assert first["distributed"]["world_size"] == 2 and first["distributed"]["num_nodes"] == 2
+    assert first["metrics"]["steps"] == 4 and second == {"reported_by_node_0": True}
+    assert any((tmp_path / "out").glob("*.safetensors"))
+
+
+def test_fsdp_trains_a_sharded_model_and_saves_the_whole_one(tiny: Path, tmp_path: Path) -> None:
+    from transformers import AutoModelForImageTextToText
+
+    reports: list[str] = []
+    fsdp = DistributedConfig(distributed_strategy="fsdp", num_processes=2, distributed_backend="gloo")
+    result = train_vlm(
+        _params(tiny, tmp_path, distributed=fsdp, gradient_accumulation_steps=2), RunHooks(report=lambda p, m, x: reports.append(m))
+    )
+    assert result["distributed"]["strategy"] == "fsdp" and result["distributed"]["world_size"] == 2
+    assert result["metrics"]["steps"] == 4 and result["parameters"]["trainable"] > 0
+    assert result["history"][-1]["loss"] < result["history"][0]["loss"] * 1.5
+    assert any("checkpoints are not written" in m for m in reports) and sum(m.startswith("Saving model") for m in reports) == 1
+    assert not (tmp_path / "out" / "checkpoints").exists()
+    # the saved folder is a whole model that loads and differs from the pretrained one where LoRA and the projector train
+    before = AutoModelForImageTextToText.from_pretrained(str(tiny)).state_dict()
+    after = AutoModelForImageTextToText.from_pretrained(str(tmp_path / "out")).state_dict()
+    changed = {k for k in before if k in after and not torch.equal(before[k], after[k])}
+    assert any("language_model" in k and "q_proj" in k for k in changed) and not any("vision_tower" in k for k in changed)
+    assert all(v.shape == after[k].shape for k, v in before.items() if k in after)  # whole tensors, not shards
+    assert len(result["samples"]) >= 1
+
+
+def test_fsdp_matches_ddp_on_the_same_data(tiny: Path, tmp_path: Path) -> None:
+    """The same seed, data and steps: sharding the model must not change what is learned."""
+    ddp = DistributedConfig(distributed_strategy="ddp", num_processes=2, distributed_backend="gloo")
+    fsdp = DistributedConfig(distributed_strategy="fsdp", num_processes=2, distributed_backend="gloo")
+    kept = {"lora_dropout": 0.0}
+    a = train_vlm(_params(tiny, tmp_path / "a", distributed=ddp, **kept))
+    b = train_vlm(_params(tiny, tmp_path / "b", distributed=fsdp, **kept))
+    assert [h["loss"] for h in a["history"]] == pytest.approx([h["loss"] for h in b["history"]], rel=1e-3)
+
+
+def test_a_fully_sharded_run_cannot_resume(tiny: Path, tmp_path: Path) -> None:
+    fsdp = DistributedConfig(distributed_strategy="fsdp", num_processes=2, distributed_backend="gloo")
+    with pytest.raises(ValueError, match="cannot resume"):
+        train_vlm(_params(tiny, tmp_path, distributed=fsdp, resume_from=str(tmp_path / "somewhere")))
 
 
 def test_the_catalog_offers_the_distribution_fields_for_the_vlm_family() -> None:
@@ -103,3 +156,29 @@ def test_the_catalog_offers_the_distribution_fields_for_the_vlm_family() -> None
     fields = {f["key"]: f for f in [*training["fields"], *training["advancedFields"]]}
     assert "vlm" in fields["distributed_strategy"]["showWhen"]["model_type"]
     assert "vlm" in fields["num_processes"]["showWhen"]["model_type"]
+
+
+def test_deepspeed_is_refused_for_resume_and_fp16_and_needs_its_package(tiny: Path, tmp_path: Path) -> None:
+    ds = DistributedConfig(distributed_strategy="deepspeed", num_processes=2, distributed_backend="gloo")
+    with pytest.raises(ValueError, match="cannot resume"):
+        train_vlm(_params(tiny, tmp_path, distributed=ds, resume_from=str(tmp_path / "somewhere")))
+    with pytest.raises(ValueError, match="fp16"):
+        train_vlm(_params(tiny, tmp_path, distributed=ds, mixed_precision="fp16"))
+    from backend.core.engines.ml.training import distributed
+
+    if importlib.util.find_spec("deepspeed") is None:
+        with pytest.raises(RuntimeError, match="deepspeed"):
+            distributed.deepspeed_engine(torch.nn.Linear(1, 1), [], None, None, 2, 1, 1, 0.0)
+
+
+def test_deepspeed_has_its_own_environment_and_is_offered_in_the_catalog() -> None:
+    from backend.core.pipeline.compute.environments import environment_of
+    from backend.core.pipeline.engine.stage_catalog import stage_catalog
+
+    assert environment_of("training", {"distributed_strategy": "deepspeed"}) == "deepspeed"
+    assert environment_of("training", {"distributed_strategy": "ddp"}) == "base"
+    training = next(s for s in stage_catalog() if s["id"] == "training")
+    fields = {f["key"]: f for f in [*training["fields"], *training["advancedFields"]]}
+    option = next(o for o in fields["distributed_strategy"]["options"] if o["value"] == "deepspeed")
+    assert not option.get("disabled")
+    assert fields["zero_stage"]["default"] == 2
