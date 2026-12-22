@@ -64,7 +64,7 @@ def _http_error(exc: Exception) -> HTTPException:
 
 @router.get("/providers", response_model=list[DataSourceProvider], responses=_example(DATA_SOURCE_PROVIDERS_EXAMPLE))
 async def list_providers() -> list[dict[str, Any]]:
-    """Hubs and storage kinds with their availability (only the Hugging Face Hub, S3 and local folders are built)."""
+    """Hubs and storage kinds with their availability (the hubs, S3, GCS, Azure, Hugging Face buckets and local folders are built)."""
     return DataSourceService.providers()
 
 

@@ -187,7 +187,7 @@ def _wait(env: dict[str, Any], job_id: str) -> dict[str, Any]:
 def test_providers_say_what_is_built(env: dict[str, Any]) -> None:
     providers = {p["id"]: p for p in env["client"].get(f"{URL}/providers").json()}
     assert providers["huggingface"]["status"] == "available" and providers["huggingface"]["sort_options"]
-    assert all(providers[p]["status"] == "available" for p in ("kaggle", "openml", "torchvision", "gcs", "azure"))
+    assert all(providers[p]["status"] == "available" for p in ("kaggle", "openml", "torchvision", "gcs", "azure", "hf_bucket"))
     assert providers["s3"]["kind"] == "storage" and providers["zenodo"]["status"] == "coming_soon"
     assert env["client"].get(f"{URL}/zenodo/search", params={"q": "x"}).status_code == 501
     assert env["client"].get(f"{URL}/nope/filters").status_code == 404
@@ -534,7 +534,7 @@ def test_connection_requests_are_validated(env: dict[str, Any]) -> None:
 def test_connection_form_lists_the_built_storage_kinds(env: dict[str, Any]) -> None:
     form = env["client"].get(f"{URL}/forms/connection").json()
     fields = {f["key"]: f for f in form["fields"]}
-    assert [o["value"] for o in fields["provider_id"]["options"]] == ["s3", "local", "gcs", "azure"]
+    assert [o["value"] for o in fields["provider_id"]["options"]] == ["s3", "local", "gcs", "azure", "hf_bucket"]
     assert [o["value"] for o in fields["access"]["options"]] == ["read_only", "read_write"]
     assert fields["secret_name"]["source"] == "secrets"
 
@@ -1092,3 +1092,161 @@ def test_a_stopped_storage_import_is_cancelled_and_leaves_no_staging(env: dict[s
     assert record["status"] == "cancelled", record
     assert not any((env["datasets"].root / ".imports").glob("*/*"))
     assert [r.status for r in portal.call(get_data_source_store().imports, "default")] == ["cancelled"]
+
+
+# ------------------------------------------------------------------ Hugging Face buckets
+
+
+class FakeHfBucket:
+    """The few ``HfApi`` bucket calls a connection makes, over a dict of path -> bytes. Listings are full paths from
+    the bucket root, like the real API. A recursive listing matches ``prefix`` by string start (so ``data`` also lists
+    ``data2/...``), the worst case the source must filter."""
+
+    def __init__(self, files: dict[str, bytes], private: bool = False, down: bool = False) -> None:
+        self.files, self.private, self.down = files, private, down
+        self.tokens: list[Any] = []
+        self.downloads: list[str] = []
+
+    def _gate(self, token: Any) -> None:
+        import httpx
+        from huggingface_hub.errors import HfHubHTTPError
+
+        self.tokens.append(token)
+        if self.down:
+            raise httpx.ConnectError("unreachable")
+        if self.private and not token:
+            raise HfHubHTTPError("not found", response=httpx.Response(404, request=httpx.Request("GET", "https://hf.co")))
+
+    def bucket_info(self, bucket_id: str, *, token: Any = None) -> SimpleNamespace:
+        self._gate(token)
+        return SimpleNamespace(id=bucket_id)
+
+    def list_bucket_tree(self, bucket_id: str, prefix: str | None = None, *, recursive: bool | None = None, token: Any = None) -> Iterator[Any]:
+        self._gate(token)
+        base = (prefix or "").rstrip("/")
+        seen: set[str] = set()
+        for path in sorted(self.files):
+            if recursive:
+                if path.startswith(base):  # a string match: "data" also lists "data2/..." (the source filters it out)
+                    yield SimpleNamespace(type="file", path=path, size=len(self.files[path]), mtime=None, uploaded_at=None)
+                continue
+            if base and not path.startswith(base + "/"):
+                continue
+            rest = path[len(base) :].lstrip("/")
+            if "/" not in rest:
+                yield SimpleNamespace(type="file", path=path, size=len(self.files[path]), mtime=None, uploaded_at=None)
+            else:
+                folder = (base + "/" if base else "") + rest.split("/")[0]
+                if folder not in seen:
+                    seen.add(folder)
+                    yield SimpleNamespace(type="directory", path=folder, uploaded_at=None)
+
+    def get_bucket_paths_info(self, bucket_id: str, paths: list[str], *, token: Any = None) -> Iterator[Any]:
+        self._gate(token)
+        for path in paths:
+            if path in self.files:
+                yield SimpleNamespace(type="file", path=path, size=len(self.files[path]))
+
+    def download_bucket_files(self, bucket_id: str, files: list[tuple[str, str]], *, raise_on_missing_files: bool = False, token: Any = None) -> None:
+        self._gate(token)
+        for source, target in files:
+            self.downloads.append(source)
+            Path(target).write_bytes(self.files[source])
+
+
+def _hf_files() -> dict[str, bytes]:
+    return {
+        "data/labels.csv": b"id,label\n1,circle\n",
+        "data/train/circle/a.png": b"AAA",
+        "data/train/square/b.png": b"BBBB",
+        "data/notes.txt": b"hello",
+        "data2/other.txt": b"not in the connection",
+        "top.txt": b"x",
+    }
+
+
+def _hf_row(uri: str = "hf://buckets/asha/retina/data", access: str = "read_only") -> StorageConnectionRow:
+    return StorageConnectionRow(id="sc_1", project_id="default", provider_id="hf_bucket", uri=uri, access=access)
+
+
+def test_a_hugging_face_bucket_uri_names_a_namespace_and_a_bucket() -> None:
+    from backend.core.features.data_sources import connection_rules
+    from backend.core.features.data_sources.connections import hf_bucket_location
+    from backend.core.features.data_sources.models import DataSourceError
+
+    assert hf_bucket_location("hf://buckets/chethansputran222/modelwright") == ("chethansputran222/modelwright", "")
+    assert hf_bucket_location("hf://buckets/asha/retina/raw/train/") == ("asha/retina", "raw/train")
+    for bad in ("s3://asha/retina", "hf://buckets/asha", "hf://buckets//retina", "hf://datasets/asha/retina", "hf://buckets/"):
+        with pytest.raises(ValueError, match=r"Hugging Face bucket|bucket URI"):
+            hf_bucket_location(bad)
+        with pytest.raises(DataSourceError):
+            connection_rules.check_uri("hf_bucket", bad)
+    assert connection_rules.check_uri("hf_bucket", " hf://buckets/asha/retina/ ") == "hf://buckets/asha/retina"
+    connection_rules.check_secret_use("hf_bucket", "HF_TOKEN")  # a token secret is allowed
+
+
+def test_the_hugging_face_bucket_check_reads_the_bucket_anonymously_unless_a_secret_is_named() -> None:
+    from backend.core.features.data_sources.connections import check_hf_bucket
+
+    public = FakeHfBucket(_hf_files())
+    assert check_hf_bucket(_hf_row(), None, public) == ("connected", None, "read only")
+    assert public.tokens == [False, False]  # bucket_info and the listing under the folder: never the server's token
+    private = FakeHfBucket(_hf_files(), private=True)
+    status, detail, _ = check_hf_bucket(_hf_row(access="read_write"), None, private)
+    assert status == "error" and "(404)" in str(detail) and "needs a secret holding a token" in str(detail)
+    assert check_hf_bucket(_hf_row(access="read_write"), "hf_secret_value", private) == ("connected", None, "read and write")
+    assert private.tokens[-1] == "hf_secret_value"
+    assert check_hf_bucket(_hf_row(), None, FakeHfBucket({}, down=True))[1] == "Hugging Face cannot be reached: ConnectError"
+    assert check_hf_bucket(_hf_row("s3://x"), None, public)[0] == "error"
+
+
+def test_a_hugging_face_source_lists_a_page_at_a_time_inside_its_folder() -> None:
+    from backend.core.features.data_sources.storage_browser import HfBucketSource
+
+    source = HfBucketSource(FakeHfBucket(_hf_files()), "asha/retina", "data", False)
+    first, cursor = source.children("", None, 2)
+    assert [(e.kind, e.path) for e in first] == [("file", "labels.csv"), ("file", "notes.txt")] and cursor == "2"
+    rest, cursor = source.children("", cursor, 2)
+    assert [(e.kind, e.path) for e in rest] == [("folder", "train")] and cursor is None  # data2/ is not in the folder
+    inner, _ = source.children("train", None, 10)
+    assert [(e.kind, e.path, e.name) for e in inner] == [("folder", "train/circle", "circle"), ("folder", "train/square", "square")]
+    entry = source.children("", None, 1)[0][0]
+    assert entry.size == len(_hf_files()["data/labels.csv"])
+
+
+def test_a_hugging_face_source_walks_and_reads_files_with_paths_relative_to_its_folder(tmp_path: Path) -> None:
+    from backend.core.features.data_sources.storage_browser import HfBucketSource
+
+    api = FakeHfBucket(_hf_files())
+    source = HfBucketSource(api, "asha/retina", "data", "tok")
+    assert sorted(source.walk("")) == [("labels.csv", 18), ("notes.txt", 5), ("train/circle/a.png", 3), ("train/square/b.png", 4)]
+    assert sorted(source.walk("train/circle")) == [("train/circle/a.png", 3)]
+    assert list(source.walk("notes.txt")) == [("notes.txt", 5)]
+    seen: list[int] = []
+    assert source.read("train/square/b.png", tmp_path / "out" / "b.png", seen.append) == 4
+    assert (tmp_path / "out" / "b.png").read_bytes() == b"BBBB" and seen == [4]
+    assert api.downloads == ["data/train/square/b.png"] and set(map(str, api.tokens)) == {"tok"}
+
+
+def test_a_hugging_face_bucket_connection_is_added_checked_browsed_and_imported(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import HfBucketSource
+
+    uri = "hf://buckets/asha/retina/data"
+    env["secrets"]["HF_TOKEN"] = "hf_secretvalue"
+    env["sources"][uri] = HfBucketSource(FakeHfBucket(_hf_files(), private=True), "asha/retina", "data", "hf_secretvalue")
+    client = env["client"]
+    added = client.post(f"{URL}/connections", json={"provider_id": "hf_bucket", "uri": uri, "access": "read_only", "secret_name": "HF_TOKEN"})
+    assert added.status_code == 201, added.text
+    assert "hf_secretvalue" not in added.text
+    cid = added.json()["id"]
+    page = client.get(f"{URL}/connections/{cid}/objects", params={"path": "train"})
+    assert page.status_code == 200 and [e["path"] for e in page.json()["entries"]] == ["train/circle", "train/square"]
+    assert env["reads"][-1] == (uri, "hf_secretvalue")
+    record = _import(env, cid, paths=["train", "labels.csv"], name="retina-raw")
+    assert record["status"] == "completed", record
+    root = Path(env["datasets"].get(record["metrics"]["dataset_id"])["path"])
+    assert sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()) == [
+        "labels.csv", "train/circle/a.png", "train/square/b.png",
+    ]
+    bad = client.post(f"{URL}/connections", json={"provider_id": "hf_bucket", "uri": "hf://buckets/asha", "access": "read_only"})
+    assert bad.status_code in (400, 422) and "namespace" in bad.text
