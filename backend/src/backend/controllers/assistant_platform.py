@@ -8,7 +8,7 @@ import asyncio
 import logging
 from typing import Any
 
-from backend.controllers.pipeline_controller import PipelineController
+from backend.controllers.pipeline_controller import PipelineController, problem_text
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.store import GraphNotFoundError, ModelGraphStore
@@ -69,9 +69,9 @@ class AssistantPlatform:
         except GraphNotFoundError:
             return None
 
-    async def validate(self, pipeline_json: dict[str, Any]) -> list[str]:
+    async def validate(self, project_id: str, pipeline_json: dict[str, Any]) -> list[str]:
         try:
-            await PipelineController(self.orchestrator).validate_pipeline(pipeline_json)
-        except (ValueError, KeyError, TypeError) as exc:
+            result = await PipelineController(self.orchestrator).validate_pipeline(pipeline_json, project_id)
+        except (KeyError, TypeError) as exc:  # a document too malformed to read
             return [str(exc)]
-        return []
+        return [problem_text(p) for p in result["problems"]]

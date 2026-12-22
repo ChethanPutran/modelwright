@@ -65,7 +65,7 @@ class FakePlatform:
     async def graph(self, project_id: str, graph_id: str) -> dict[str, Any] | None:
         return None
 
-    async def validate(self, pipeline_json: dict[str, Any]) -> list[str]:
+    async def validate(self, project_id: str, pipeline_json: dict[str, Any]) -> list[str]:
         return []
 
 

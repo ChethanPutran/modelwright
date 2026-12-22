@@ -3,6 +3,7 @@ import { apiService } from '../services/api';
 import { useWebSocketContext } from '../context/useWebSocketContext';
 import { usePersistentState } from './usePersistentState';
 import { errorText } from '../utils/plannedAction';
+import { pipelineJsonOf } from '../utils/pipelineValidation';
 
 const EXECUTE_METHOD = {
   data_collection: 'executeDataCollectionJob',
@@ -139,19 +140,7 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
       // Run the whole pipeline once. Each node carries its stage's job_id, so
       // the backend executes the registered jobs in dependency order; starting
       // them individually here as well would run every stage twice.
-      const pipelineJson = {
-        nodes: pipeline.map((s) => ({
-          id: s.id,
-          type: s.type,
-          name: s.name,
-          config: s.config,
-          job_id: s.jobId,
-        })),
-        edges: pipeline.slice(1).map((_, i) => ({
-          source: pipeline[i].id,
-          target: pipeline[i + 1].id,
-        })),
-      };
+      const pipelineJson = pipelineJsonOf(pipeline);
 
       // A pipeline copied from a saved one (every stage carries its id) is recorded as a run of it.
       const definitionIds = new Set(pipeline.map((s) => s.definitionId || null));

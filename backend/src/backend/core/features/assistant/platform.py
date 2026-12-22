@@ -24,6 +24,6 @@ class Platform(Protocol):
         """A Model Studio graph of the project (name, nodes, edges); None when unknown or another project's."""
         ...
 
-    async def validate(self, pipeline_json: dict[str, Any]) -> list[str]:
-        """Problems of a pipeline definition (POST /pipelines/validate); empty when it is valid."""
+    async def validate(self, project_id: str, pipeline_json: dict[str, Any]) -> list[str]:
+        """Problems of a pipeline definition in the project (POST /pipelines/validate); empty when it is valid."""
         ...

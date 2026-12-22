@@ -309,7 +309,7 @@ class Toolbox:
         canvas = self._canvas()
         if not canvas["nodes"]:
             return {"valid": False, "errors": ["The canvas has no steps yet"]}
-        errors = await self.platform.validate(canvas)
+        errors = await self.platform.validate(self.project_id, canvas)
         self._evidence("validation", "Canvas valid" if not errors else f"Validation: {errors[0]}")
         return {"valid": not errors, "errors": errors}
 

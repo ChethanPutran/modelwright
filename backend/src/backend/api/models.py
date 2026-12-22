@@ -289,6 +289,14 @@ class FinetuningResponse(ResponseBase):
     pass
 
 
+class ValidationProblem(BaseModel):
+    """One reason a run of the pipeline would be refused."""
+    step_id: str | None = Field(None, description="The step it is about; None for the whole pipeline")
+    step: str | None = Field(None, description="The step's name")
+    field: str | None = Field(None, description="The setting it is about (dotted for a nested one)")
+    message: str
+
+
 class ValidationResponse(ResponseBase):
     """Response model for pipeline validation."""
     valid: bool = Field(
@@ -296,6 +304,9 @@ class ValidationResponse(ResponseBase):
     )
     errors: list[str] | None = Field(
         None, description="List of validation errors if the configuration is invalid"
+    )
+    problems: list[ValidationProblem] = Field(
+        default_factory=list, description="Every problem found, by step and setting (the same as errors, structured)"
     )
     nodes: int | None = Field(
         None, description="Number of nodes in the pipeline configuration"

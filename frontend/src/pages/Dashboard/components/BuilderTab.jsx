@@ -21,6 +21,7 @@ import { NODE_H, NODE_W, conditionChoices, draftCanvas, elapsed, nodesFromDefini
 import { centredPosition } from '../../../utils/alignGuides';
 import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
+import { pipelineJsonOf, validationBody, validationProblems } from '../../../utils/pipelineValidation';
 import { planConnection } from './builder/connect';
 import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -281,7 +282,25 @@ export const BuilderTab = ({
   const invalidStages = useMemo(() => findInvalidStages(pipeline), [pipeline]);
   const cycle = useMemo(() => findCycle(pipeline), [pipeline]);
 
-  const problems = useMemo(() => {
+  // The server's check of what a run would be refused for (POST /pipelines/validate, ISS-0538), kept with the document
+  // it checked: an edit makes it stale, and a stale check is not shown.
+  const [serverCheck, setServerCheck] = useState(null);
+  const validationKey = useMemo(
+    () => JSON.stringify(saved ? definition.document : pipelineJsonOf(pipeline)),
+    [saved, definition, pipeline],
+  );
+  const serverProblems = useMemo(
+    () => (serverCheck?.key === validationKey ? serverCheck.problems : []),
+    [serverCheck, validationKey],
+  );
+  const validateOnServer = useCallback(async () => {
+    const response = await apiService.validatePipeline(validationBody({ definition: saved ? definition : null, pipeline }));
+    const found = validationProblems(response);
+    setServerCheck({ key: validationKey, problems: found });
+    return found;
+  }, [saved, definition, pipeline, validationKey]);
+
+  const localProblems = useMemo(() => {
     if (saved) return [];
     const out = [];
     if (cycle) out.push({ severity: 'error', message: `Circular dependency: ${cycle.map((id) => pipeline.find((s) => s.id === id)?.name ?? id).join(' → ')}. Break the loop before running.` });
@@ -290,6 +309,7 @@ export const BuilderTab = ({
     pipeline.filter((s) => !s.jobId && defOf(s.type)?.startApi).forEach((s) => out.push({ severity: 'error', message: `${s.name} has no backend job: remove and add it again` }));
     return out;
   }, [saved, cycle, brokenRefs, invalidStages, pipeline]);
+  const problems = useMemo(() => [...localProblems, ...serverProblems], [localProblems, serverProblems]);
 
   /* ---------------- Canvas model ---------------- */
 
@@ -301,6 +321,7 @@ export const BuilderTab = ({
   const nodes = useMemo(() => {
     const cycleIds = new Set(cycle || []);
     const brokenIds = new Set(brokenRefs.map(({ stage }) => stage.id));
+    const invalidIds = new Set(serverProblems.map((p) => p.stepId).filter(Boolean));
     const raw = saved ? nodesFromDefinition(definition) : nodesFromStages(pipeline);
     return placeNodes(raw.map((n) => ({
       ...n,
@@ -308,9 +329,9 @@ export const BuilderTab = ({
       // The connection dots: a step takes input from others only through an artifact field, and hands on what it produces.
       hasInput: defOf(n.type) ? [...(defOf(n.type).fields || []), ...(defOf(n.type).advancedFields || [])].some((f) => f.type === 'artifact') : true,
       hasOutput: defOf(n.type) ? (defOf(n.type).produces || []).length > 0 : true,
-      problem: cycleIds.has(n.id) ? 'cycle' : brokenIds.has(n.id) ? 'broken' : null,
+      problem: cycleIds.has(n.id) ? 'cycle' : invalidIds.has(n.id) ? 'invalid' : brokenIds.has(n.id) ? 'broken' : null,
     })), edges);
-  }, [saved, definition, pipeline, edges, cycle, brokenRefs]);
+  }, [saved, definition, pipeline, edges, cycle, brokenRefs, serverProblems]);
 
   // Which step supplies each input of each step, resolved by the backend as a run resolves it (a step may read from
   // steps that no arrow joins to it: the canvas draws those as dashed arrows and the inspector lists every input).
@@ -744,7 +765,10 @@ export const BuilderTab = ({
 
   /* --------------------------- Run gate ---------------------- */
 
-  const handleRunGuarded = useCallback(() => {
+  const [checking, setChecking] = useState(false);
+  const plural = (n) => `${n} problem${n > 1 ? 's' : ''}`;
+
+  const handleRunGuarded = useCallback(async () => {
     if (saved) {
       onCloseDefinition?.(definition);
       return;
@@ -753,20 +777,46 @@ export const BuilderTab = ({
       notify('A cascade is already running', 'warning');
       return;
     }
-    const blocking = problems.filter((p) => p.severity === 'error');
+    const blocking = localProblems.filter((p) => p.severity === 'error');
     if (blocking.length) {
       setDockTab('problems');
-      notify(`Cannot run: ${blocking.length} problem${blocking.length > 1 ? 's' : ''} (see Problems)`, 'error');
+      notify(`Cannot run: ${plural(blocking.length)} (see Problems)`, 'error');
+      return;
+    }
+    // The server checks the run before it starts it: a pipeline it would refuse is not sent (ISS-0538).
+    setChecking(true);
+    let refused = [];
+    try {
+      refused = await validateOnServer();
+    } catch (err) {
+      // The check itself failed (server unreachable): run anyway, /execute checks the same and refuses with the reason.
+      notify(`Could not check the pipeline before running: ${errorText(err)}`, 'warning');
+    } finally {
+      setChecking(false);
+    }
+    if (refused.length) {
+      setDockTab('problems');
+      notify(`Cannot run: ${plural(refused.length)} (see Problems)`, 'error');
       return;
     }
     // A run the server refuses says why in the log: show it.
     Promise.resolve(onRun()).then((result) => { if (result && !result.ok) setDockTab('log'); });
-  }, [saved, definition, onCloseDefinition, problems, onRun, notify, cascadeActive]);
+  }, [saved, definition, onCloseDefinition, localProblems, validateOnServer, onRun, notify, cascadeActive]);
 
-  const handleValidate = useCallback(() => {
+  const handleValidate = useCallback(async () => {
     setDockTab('problems');
-    notify(problems.length ? `${problems.length} problem${problems.length > 1 ? 's' : ''} found` : 'No problems found', problems.length ? 'warning' : 'success');
-  }, [problems, notify]);
+    setChecking(true);
+    let found;
+    try {
+      found = [...localProblems, ...(await validateOnServer())];
+    } catch (err) {
+      notify(`Could not validate: ${errorText(err)}`, 'error');
+      return;
+    } finally {
+      setChecking(false);
+    }
+    notify(found.length ? `${plural(found.length)} found` : 'No problems found', found.length ? 'warning' : 'success');
+  }, [localProblems, validateOnServer, notify]);
 
   const handleControl = useCallback(async (action) => {
     const id = run?.execution_id;
@@ -831,7 +881,8 @@ export const BuilderTab = ({
           subtitle={conversation?.title || 'Assistant'}
           onValidate={handleValidate}
           onRun={handleRunGuarded}
-          runDisabled={pipeline.length === 0 || isRunning || cascadeActive}
+          checking={checking}
+          runDisabled={pipeline.length === 0 || isRunning || cascadeActive || checking}
           runIcon={false}
         />
         {drafts.nodes.length > 0 && (
@@ -892,7 +943,8 @@ export const BuilderTab = ({
         onSave={saveDefinition}
         onValidate={handleValidate}
         onRun={handleRunGuarded}
-        runDisabled={saved ? false : pipeline.length === 0 || isRunning || cascadeActive}
+        checking={checking}
+        runDisabled={checking || (saved ? false : pipeline.length === 0 || isRunning || cascadeActive)}
         onAssistant={saved ? null : () => openAssistant(true)}
       >
         <Button variant="outlined" onClick={() => setBrowsing(true)}>Saved Pipelines…</Button>

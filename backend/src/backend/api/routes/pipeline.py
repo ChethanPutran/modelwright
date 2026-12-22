@@ -24,6 +24,7 @@ from backend.api.models import (
     ListJobsResponse,
     LogsResponse,
     StatisticsResponse,
+    ValidationProblem,
     ValidationResponse,
 )
 from backend.api.run_logs import LogEntryPage, LogSearchResult, StepLogSummary
@@ -40,7 +41,7 @@ from backend.api.schemas.pipelines import (
     PipelineDocument,
 )
 from backend.controllers import dependents
-from backend.controllers.pipeline_controller import PipelineController
+from backend.controllers.pipeline_controller import PipelineController, problem_text
 from backend.core.engines.datasets.store import DatasetError
 from backend.core.features.workspace import definitions
 from backend.core.features.workspace.people import actor_of
@@ -723,37 +724,49 @@ async def explain_pipeline_inputs(document: PipelineDocument) -> dict[str, list[
 @router.post("/validate", response_model=ValidationResponse)
 async def validate_pipeline(
     pipeline_json: dict[str, Any],
+    http_request: HttpRequest,
     controller: PipelineController = Depends(get_pipeline_controller)
 ) -> ValidationResponse:
     """
     Validate a pipeline definition
-    
-    Checks if a pipeline definition is valid without executing it.
+
+    Everything ``POST /execute`` would refuse the run for, without starting it: the project, path and role checks of
+    the run, then every step's settings (all of them, not only the first that fails) and the graph. The body is the
+    ``pipeline_json`` that ``/execute`` takes; ``{"name", "document"}`` for a saved pipeline's document as edited on
+    the canvas (settings under ``settings``); or ``{"pipeline_id": ...}`` for the latest revision of a saved pipeline.
     """
+    if isinstance(pipeline_json.get("document"), dict) and not pipeline_json.get("nodes"):
+        pipeline_json = definitions.pipeline_json(str(pipeline_json.get("name") or "Pipeline"), pipeline_json["document"])
+    elif pipeline_json.get("pipeline_id") and not pipeline_json.get("nodes"):
+        saved = await _definition_or_404(str(pipeline_json["pipeline_id"]), http_request)
+        pipeline_json = definitions.pipeline_json(saved["name"], saved["document"])
+    problems: list[dict[str, Any]] = []
     try:
-        result = await controller.validate_pipeline(pipeline_json)
-        return ValidationResponse(
-            valid=True,
-            message="Pipeline definition is valid",
-            user_id=None,
-            status="success",
-            errors=None,
-            tags=[],
-            nodes=result.get("nodes", 0),
-            edges=result.get("edges", 0)
-        )
-    except Exception as e:  # any failure to build the pipeline means "invalid", with the reason
-        logger.info("Pipeline definition is invalid: %s", e, exc_info=True)
-        return ValidationResponse(
-            valid=False,
-            message="Pipeline definition is invalid",
-            errors=[str(e)],
-            user_id=None,
-            status="error",
-            tags=[],
-            nodes=len(pipeline_json.get("nodes", [])),
-            edges=len(pipeline_json.get("edges", []))
-        )
+        _require_deploy_role_for_deployments(pipeline_json, http_request)
+        await _require_graphs_in_project(pipeline_json, http_request)
+        await _require_paths_in_project(pipeline_json, http_request)
+    except HTTPException as exc:
+        if exc.status_code not in (status.HTTP_400_BAD_REQUEST, status.HTTP_403_FORBIDDEN):
+            raise
+        problems.append({"step_id": None, "step": None, "field": None, "message": str(exc.detail)})
+    try:
+        result = await controller.validate_pipeline(pipeline_json, current_project(http_request))
+    except (KeyError, TypeError) as exc:  # a document too malformed to read (a node without an id)
+        logger.info("Pipeline definition is unreadable: %s", exc, exc_info=True)
+        result = {"problems": [{"step_id": None, "step": None, "field": None, "message": f"Unreadable pipeline: {exc}"}]}
+    problems.extend(result["problems"])
+    valid = not problems
+    return ValidationResponse(
+        valid=valid,
+        message="Pipeline definition is valid" if valid else "Pipeline definition is invalid",
+        user_id=None,
+        status="success" if valid else "error",
+        errors=[problem_text(p) for p in problems] or None,
+        problems=[ValidationProblem(**p) for p in problems],
+        tags=[],
+        nodes=len(pipeline_json.get("nodes") or []),
+        edges=len(pipeline_json.get("edges") or []),
+    )
 
 
 # ---------------------------------------------------------------- controls
