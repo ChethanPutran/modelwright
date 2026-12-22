@@ -108,6 +108,7 @@ def test_units_in_plans_that_are_not_running_make_a_step_wait_not_fail() -> None
     planned = units_from_plans([(Node(id="far"), [ComputeUnit.make("far", "gpu0", gpus=[0], pools=["gpu"])])])
     decision = Placer().choose(step_requirements("model_training"), [CPU0], planned)
     assert decision.wait and "not running" in decision.reason
+    assert "start it on the Compute screen" in decision.reason  # nothing runs them: the reason says what to do
 
 
 def test_best_fit_prefers_the_node_asked_for_and_the_fewest_spare_gpus() -> None:
@@ -344,3 +345,33 @@ def test_a_units_worker_takes_only_the_steps_sent_to_its_unit(redis_db: str) -> 
         return sorted(seen)
 
     assert asyncio.run(scenario()) == ["box/cpu0:0", "box/cpu0:2", "box/gpu0:1"]
+
+
+def test_a_waiting_step_says_so_in_the_run_log_and_again_when_it_is_placed(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = FakeStore([_beat("box/gpu0", "box/gpu0", ["gpu"], [0])])
+    dispatcher = _dispatcher(store, monkeypatch)
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: {"job_id": str(job.job_id)})
+    monkeypatch.setattr(pipeline_bridge, "PLACEMENT_REMINDER_SECONDS", 0.03)
+    lines: list[tuple[str | None, dict[str, Any]]] = []
+
+    async def reporter(execution_id: str, node_id: str | None, job_id: str, data: dict[str, Any]) -> None:
+        lines.append((node_id, data))
+
+    from backend.core.pipeline.engine.handlers import base_handler
+
+    monkeypatch.setattr(base_handler, "stage_reporter", reporter)
+    job = SimpleNamespace(job_id=uuid4(), execution_id="run-1", node_id="eval", metadata={"compute": {}})
+
+    async def scenario() -> Any:
+        placement.get_placer().claim("box/gpu0", "someone-else")  # busy: the step waits
+        running = asyncio.create_task(dispatcher.dispatch("model_training", job))
+        await asyncio.sleep(0.12)
+        placement.get_placer().release("box/gpu0", "someone-else")
+        return await asyncio.wait_for(running, 5)
+
+    asyncio.run(scenario())
+    messages = [data["message"] for node, data in lines if node == "eval"]
+    assert messages[0].startswith("Not started yet: waiting for a unit") and "busy" in messages[0]
+    assert any(m.startswith("Still waiting after") for m in messages[1:-1])
+    assert messages[-1].startswith("Placed after") and "box/gpu0" in messages[-1]
+    assert all(data["level"] == "warning" for _, data in lines[:-1]) and lines[-1][1]["level"] == "info"

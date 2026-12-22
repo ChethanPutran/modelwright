@@ -26,6 +26,7 @@ import dataclasses
 import inspect
 import json
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from enum import Enum
@@ -63,6 +64,8 @@ PLACED_UNIT_KEY = "placed_unit"
 PLACED_UNITS_KEY = "placed_units"  # every unit of a multi-node step, rank 0 first
 # How often a waiting step asks the Placer again, and how long stored plans are cached between asks.
 PLACEMENT_RETRY_SECONDS = 2.0
+# How often a step that keeps waiting for a unit says so again in the run's log, so the log shows it is still alive.
+PLACEMENT_REMINDER_SECONDS = 30.0
 PLANS_CACHE_SECONDS = 15.0
 
 # Fields copied from the worker's copy of a job back onto the API's copy.
@@ -288,7 +291,7 @@ class SharedMemoryNodeDispatcher:
                     tags=[f"node_type:{node_type}", f"execution:{execution_id}"],
                 )
                 try:
-                    unit_id = await self._place(requirements, task, meta)
+                    unit_id = await self._place(requirements, task, meta, job)
                 except PlacementError as exc:
                     raise RemoteNodeError(str(exc)) from exc
                 node_id = getattr(job, "node_id", None)
@@ -340,7 +343,25 @@ class SharedMemoryNodeDispatcher:
             raise RemoteNodeError(f"{node_type} node was cancelled (task {final.task_id})")
         raise RemoteNodeError(final.error or f"{node_type} node failed (task {final.task_id})")
 
-    async def _place(self, requirements: Any, task: OrchestrationTask, meta: dict[str, Any]) -> str | None:
+    async def _announce(self, job: Any, message: str, level: str = "info") -> None:
+        """Put one line in the step's log and send it to the run page, so a step that is not running yet says why
+        (the reporter is the one every handler uses; a failure to report never stops the step)."""
+        from backend.core.pipeline.engine.handlers import base_handler
+
+        execution_id = getattr(job, "execution_id", None)
+        if job is None or not execution_id or base_handler.stage_reporter is None:
+            return
+        try:
+            await base_handler.stage_reporter(
+                str(execution_id), getattr(job, "node_id", None), str(job.job_id),
+                {"node_status": "queued", "message": message, "level": level},
+            )
+        except Exception:
+            logger.debug("Could not report the placement of %s", getattr(job, "job_id", None), exc_info=True)
+
+    async def _place(
+        self, requirements: Any, task: OrchestrationTask, meta: dict[str, Any], job: Any = None
+    ) -> str | None:
         """The unit the step goes to (None: the shared stream). Waits while every fitting unit is busy or not running,
         keeping the reason in the job's metadata for the queue view; raises PlacementError if none could ever fit."""
         from backend.core.pipeline.engine.placement import units_from_heartbeats, units_from_plans
@@ -351,6 +372,7 @@ class SharedMemoryNodeDispatcher:
         task_id = str(task.task_id)
         placer.enter(task_id, requirements)
         waiting = False
+        waited_since = last_said = 0.0
         preempted: str | None = None  # the task asked to give up its unit for this step, while it still runs
         try:
             while True:
@@ -372,11 +394,20 @@ class SharedMemoryNodeDispatcher:
                     meta.pop(PLACEMENT_WAIT_KEY, None)
                     if decision.unit_id is not None:
                         meta[PLACED_UNIT_KEY] = decision.unit_id
+                    if waiting:
+                        await self._announce(job, f"Placed after {time.monotonic() - waited_since:.0f}s: {decision.reason}")
                     return decision.unit_id
                 if not waiting:
                     waiting = True
+                    waited_since = last_said = time.monotonic()
                     placer.waiting[requirements.pool] += 1
                     logger.info("Task %s %s", task.task_id, decision.reason)
+                    await self._announce(job, f"Not started yet: {decision.reason}", "warning")
+                elif time.monotonic() - last_said >= PLACEMENT_REMINDER_SECONDS:
+                    last_said = time.monotonic()
+                    await self._announce(
+                        job, f"Still waiting after {last_said - waited_since:.0f}s: {decision.reason}", "warning"
+                    )
                 meta[PLACEMENT_WAIT_KEY] = {"pool": requirements.pool, "reason": decision.reason}
                 await asyncio.sleep(PLACEMENT_RETRY_SECONDS)
         finally:

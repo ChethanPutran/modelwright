@@ -139,7 +139,10 @@ const Dashboard = () => {
   const handleRun = useCallback(async () => {
     const result = await execution.run();
     if (result.ok) {
-      notify('Pipeline execution started successfully!', 'success');
+      notify(
+        result.executionId ? 'Pipeline started. Showing its live log.' : 'Pipeline execution started successfully!',
+        'success',
+      );
       if (result.executionId) {
         setRunStages((prev) => {
           // keep the 30 most recent runs
@@ -148,13 +151,15 @@ const Dashboard = () => {
         });
       }
       runs.refresh();
-      setCurrentTab(1);
+      // Open the run's log, which says what each step is doing, including that it is waiting for a compute unit.
+      if (result.executionId) navigate(`/dashboard?tab=logs&run=${encodeURIComponent(result.executionId)}`);
+      else setCurrentTab(1);
     }
     else if (result.reason === 'empty')
       notify('Please add stages to the pipeline first', 'warning');
     else notify(`Pipeline execution failed: ${result.reason || 'no reason given'}`, 'error');
     return result;
-  }, [execution, notify, pipeline, runs, setRunStages, setCurrentTab]);
+  }, [execution, notify, pipeline, runs, setRunStages, setCurrentTab, navigate]);
 
   // Saved twice: in this browser's history, and as a saved pipeline of the project (POST /pipelines/definitions).
   const handleSave = useCallback(
