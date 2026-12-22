@@ -67,11 +67,11 @@ def referenced_secrets(generators: dict[str, dict[str, Any]]) -> list[str]:
 
 
 def calls_model(generators: dict[str, dict[str, Any]]) -> bool:
-    """Whether a generator calls a model (its preview waits longer)."""
+    """Whether a generator calls a model or fits one to a table (its preview waits longer)."""
     from backend.core.engines.data_generation import GENERATOR_KINDS
 
     return any(
-        (kind := GENERATOR_KINDS.get(str((entry.get("document") or {}).get("kind")))) is not None and kind.calls_model
+        (kind := GENERATOR_KINDS.get(str((entry.get("document") or {}).get("kind")))) is not None and (kind.calls_model or kind.fits_model)
         for entry in generators.values()
     )
 

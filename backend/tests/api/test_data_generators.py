@@ -124,7 +124,8 @@ def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any) ->
     client, _ = env
     kinds = {k["id"]: k for k in client.get(f"{API}/kinds").json()}
     assert kinds["tabular.classification"]["available"] and kinds["tabular.classification"]["default_document"]
-    assert not kinds["tabular.ctgan"]["available"] and kinds["tabular.ctgan"]["default_document"] is None
+    assert not kinds["image.diffusion"]["available"] and kinds["image.diffusion"]["default_document"] is None
+    assert kinds["tabular.fitted"]["available"] and kinds["tabular.fitted"]["fits_model"] and not kinds["tabular.fitted"]["calls_model"]
     assert kinds["text.llm"]["calls_model"] and kinds["text.llm"]["warning"]
     schema = kinds["tabular.schema"]["fields"][0]
     assert schema["type"] == "rows" and schema["default"][0]["name"] == "age"
@@ -428,3 +429,32 @@ def test_fidelity_utility_spot_checks_and_exclusions_of_a_run(env: Any) -> None:
     cleared = client.post(f"{API}/{gid}/exclusions", json={"keys": [], "remove": True, "base_revision": 2}).json()
     assert cleared["document"]["exclusions"] == [] and cleared["revision"] == 3
     assert client.post(f"{API}/{gid}/exclusions", json={"keys": ["not-a-key"], "base_revision": 3}).status_code == 422
+
+
+def test_a_fitted_generator_learns_from_a_dataset_and_its_run_reports_the_fit(env: Any) -> None:
+    """D25 phase 4a: rows drawn from a model fitted to a project table, compared with it by the fidelity verifier."""
+    client, controller = env
+    source = _kind(client, "tabular.classification")["default_document"]
+    real = client.post(API, json={"name": "real-source", "document": {**source, "seed": 11}}).json()
+    client.post(f"{API}/{real['id']}/runs", json={"rows": 500, "dataset_name": "churn-real"})
+    real_id = controller.run()["dataset_id"]
+
+    kind = _kind(client, "tabular.fitted")
+    field = next(f for f in kind["fields"] if f["key"] == "dataset_id")
+    assert field["optionsFrom"] == "datasets"
+    document = kind["default_document"]
+    document["settings"].update({"dataset_id": real_id, "method": "gaussian_copula"})
+    document["verifiers"].append({"id": "fidelity", "settings": {"dataset_id": real_id}})
+    created = client.post(API, json={"name": "like-churn", "document": document})
+    assert created.status_code == 201, created.text
+    gid = created.json()["id"]
+    assert client.get(f"{API}/{gid}/estimate").status_code == 400  # a fit costs no money: there is no estimate
+    client.post(f"{API}/{gid}/runs", json={"rows": 300, "dataset_name": "like-churn"})
+    result = controller.run()
+    assert result["rows"] > 200
+    report = client.get(f"{API}/{gid}/runs/ex-2/report").json()
+    fitted = report["generation"]["fitted"]
+    assert fitted["method"] == "gaussian_copula" and fitted["train_rows"] == 500 and "label" in fitted["columns"]
+    assert report["verifier_metrics"]["fidelity"]["score"] > 0.8
+    bad = client.post(API, json={"name": "x", "document": {**document, "settings": {**document["settings"], "method": "nope"}}})
+    assert bad.status_code == 400 and bad.json()["detail"]["field"].startswith("settings")

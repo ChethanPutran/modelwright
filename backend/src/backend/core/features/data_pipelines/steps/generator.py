@@ -24,6 +24,7 @@ from backend.core.engines.data_generation import (
     generate,
     parse,
 )
+from backend.core.engines.data_generation.kinds.fitted_table import columns_of as fitted_columns
 from backend.core.features.data_pipelines.rows import ImageRef, Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt
 from backend.core.features.data_pipelines.steps.sources import (
@@ -106,26 +107,28 @@ def _latest_dataset(node_id: str, entry: dict[str, Any], ctx: RunContext) -> Ste
 
 
 def _references(
-    node_id: str, parsed: ParsedGenerator, ctx: RunContext
+    node_id: str, parsed: ParsedGenerator, ctx: RunContext, whole: bool = True
 ) -> tuple[dict[tuple[str, str], list[str]], dict[str, list[dict[str, Any]]]]:
-    """What the verifier chain compares against, every row: texts by (dataset id, column) for decontamination and
-    rows by dataset id for fidelity (``Verifier.reference``)."""
+    """What the generator and its verifier chain compare with or learn from, every row (the sampled rows when ``whole``
+    is false): texts by (dataset id, column) for decontamination and rows by dataset id for fidelity and for kinds
+    that learn from a table (``reference``)."""
     texts: dict[tuple[str, str], list[str]] = {}
     tables: dict[str, list[dict[str, Any]]] = {}
-    whole = dataclasses.replace(ctx, sample_rows=None)
+    source = dataclasses.replace(ctx, sample_rows=None) if whole else ctx
     loaded: dict[str, StepResult] = {}
 
     def rows_of(dataset_id: str) -> StepResult:
         if dataset_id not in loaded:
             entry = {"name": "the reference dataset", "latest_dataset_id": dataset_id}
-            loaded[dataset_id] = _latest_dataset(node_id, entry, whole)
+            loaded[dataset_id] = _latest_dataset(node_id, entry, source)
         return loaded[dataset_id]
 
-    for verifier, settings in parsed.verifiers:
+    wants = [(parsed.kind.reference, parsed.settings)] + [(v.reference, s) for v, s in parsed.verifiers]
+    for reference, settings in wants:
         dataset_id = getattr(settings, "dataset_id", "")
-        if not dataset_id or verifier.reference is None:
+        if not dataset_id or reference is None:
             continue
-        if verifier.reference == "rows":
+        if reference == "rows":
             if dataset_id not in tables:
                 tables[dataset_id] = [dict(row.fields) for row in rows_of(dataset_id).rows]
             continue
@@ -139,9 +142,14 @@ def _references(
     return texts, tables
 
 
-def _columns_row(parsed: ParsedGenerator) -> StepResult:
-    """One empty row with the kind's columns: what a column lookup needs, without paying for a model call."""
-    columns = parsed.settings.columns() if hasattr(parsed.settings, "columns") else []
+def _columns_row(node_id: str, parsed: ParsedGenerator, ctx: RunContext) -> StepResult:
+    """One empty row with the kind's columns: what a column lookup needs, without paying for a model call or fitting
+    one. A kind that learns from a table takes the columns from (a sample of) that table."""
+    if parsed.kind.fits_model:
+        _, tables = _references(node_id, parsed, ctx, whole=False)
+        columns = fitted_columns(parsed.settings, tables.get(parsed.settings.dataset_id, []))
+    else:
+        columns = parsed.settings.columns() if hasattr(parsed.settings, "columns") else []
     mark = parsed.document.output.mark_column
     fields: dict[str, Any] = {column: "" for column in columns} | ({mark: 1} if mark else {})
     return StepResult([Row(id="g0", fields=fields, variant="synthetic")], outputs="columns only")
@@ -155,11 +163,12 @@ def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: 
         parsed = parse(entry["document"])
     except GeneratorError as exc:
         raise StepError(f"{entry['name']}: {exc}", node_id, "generator_id") from exc
-    if ctx.columns_only and parsed.kind.calls_model:
-        return _columns_row(parsed)
+    slow = parsed.kind.calls_model or parsed.kind.fits_model
+    if ctx.columns_only and slow:
+        return _columns_row(node_id, parsed, ctx)
     count = min(s.rows, ctx.sample_rows) if ctx.sample_rows is not None else s.rows
-    if ctx.sample_rows is not None and parsed.kind.calls_model:
-        count = min(count, DEFAULT_PREVIEW_ROWS)  # a preview of a paid model stays small
+    if ctx.sample_rows is not None and slow:
+        count = min(count, DEFAULT_PREVIEW_ROWS)  # a preview of a paid or heavy model stays small
     work_dir = ctx.work_dir / node_id if ctx.work_dir is not None else None
 
     def secret(name: str) -> str:
@@ -170,6 +179,7 @@ def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: 
 
     gen_ctx = GenerationContext(
         seed=parsed.document.seed,
+        preview=ctx.sample_rows is not None,
         checkpoint=ctx.checkpoint,
         work_dir=work_dir,
         secret=secret,

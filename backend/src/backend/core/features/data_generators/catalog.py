@@ -42,6 +42,7 @@ def kind_catalog() -> list[dict[str, Any]]:
                 "disabled_note": kind.disabled_note,
                 "warning": kind.warning,
                 "calls_model": kind.calls_model,
+                "fits_model": kind.fits_model,
                 "default_document": default_document(kind) if kind.available else None,
                 "limits": LIMITS,
             }

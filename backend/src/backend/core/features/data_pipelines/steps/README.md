@@ -30,7 +30,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Depends on
 
-`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`
 
 ### Imported by
 
@@ -42,6 +42,7 @@ None.
 
 ### Tests
 
+- `backend/tests/data_pipelines/test_generator_fitted_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 
