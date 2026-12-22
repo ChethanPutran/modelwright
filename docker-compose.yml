@@ -94,6 +94,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Opt in with `docker compose --profile agent up -d`. The node agent owns this machine's compute units (the plan
+  # on the Compute screen: one worker per unit) and restarts them. Without it a step placed on a planned unit waits
+  # for ever, and the run log says so. It starts the units as child processes, so a container recreate restarts
+  # them too. For GPUs add a device reservation in an override file and build with TORCH_EXTRA=cu.
+  node-agent:
+    extends:
+      service: worker
+    profiles: ["agent"]
+    command:
+      - python
+      - -m
+      - backend.core.pipeline.engine.orchestration.runner
+      - node-agent
+      - --node-id
+      - ${MACHINE_NAME:-modelwright-server}
+      - --layout
+      - auto
+
   deploy-runner:
     build:
       context: ./backend

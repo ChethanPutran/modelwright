@@ -58,5 +58,6 @@ None.
 - `backend/tests/pipeline_engine/test_metric_series.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
+- `backend/tests/shared_memory/test_placement.py`
 
 <!-- module-facts:end -->

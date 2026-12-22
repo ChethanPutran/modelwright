@@ -333,7 +333,10 @@ class Placer:
             running = [unit for unit in fitting if unit.online]
             state = "busy" if running else "not running"
             count = len(running or fitting)
-            return Decision(wait=True, reason=f"waiting for a unit ({req.describe()}): {count} matching {state}")
+            hint = "; no node agent is running them, start it on the Compute screen" if not running else ""
+            return Decision(
+                wait=True, reason=f"waiting for a unit ({req.describe()}): {count} matching {state}{hint}"
+            )
         if legacy_workers:
             return Decision(shared=True, reason="no compute unit fits; sent to workers without an agent")
         raise PlacementError(f"No compute unit can run this step ({req.describe()}): {self._why(req, pool, known)}")
