@@ -15,11 +15,14 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { formatPercent, sinceText } from '../../utils/metricFormat';
 import {
-  getDeployment, getStageCatalog, listDeployments, removeDeployment, restartDeployment, upgradeDeployment,
+  getDeployment, getStageCatalog, listDeployments, removeDeployment, restartDeployment, startDeployment, stopDeployment,
+  upgradeDeployment,
 } from './api';
 import { deploymentLine, deploymentTitle, replicaLine } from './format';
+import { stopStart } from './keys';
 import TryIt from './TryIt';
 import LiveLogs from './LiveLogs';
+import Keys from './Keys';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
@@ -80,8 +83,9 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const navigate = useNavigate();
   const [notice, setNotice] = useState(null);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
   const loader = useCallback(() => getDeployment(deploymentId), [deploymentId]);
-  const { data, error } = useApiData(loader);
+  const { data, error, reload } = useApiData(loader);
 
   const [confirm, confirmDialog] = useConfirm();
   const restart = async () => {
@@ -92,6 +96,22 @@ function DeploymentDetail({ deploymentId, onChanged }) {
     });
     if (!ok) return;
     setNotice(await runAction(() => restartDeployment(deploymentId), 'Restarting all replicas.'));
+  };
+  const stopOrStart = async (action) => {
+    if (action === 'stop') {
+      const ok = await confirm({
+        title: 'Stop this deployment?',
+        message: 'Its containers are stopped but kept, with the image and the API keys; Start brings it back. Clients get no answers while it is stopped.',
+        confirmLabel: 'Stop', destructive: true,
+      });
+      if (!ok) return;
+      setNotice(await runAction(() => stopDeployment(deploymentId), 'Stopped. Start brings it back.'));
+    } else {
+      setNotice({ severity: 'info', text: 'Starting: waiting for the model server to become healthy…' });
+      setNotice(await runAction(() => startDeployment(deploymentId), 'Started.'));
+    }
+    onChanged();
+    reload();
   };
   const remove = async () => {
     const cloud = data && data.summary.target !== 'docker';
@@ -145,11 +165,18 @@ function DeploymentDetail({ deploymentId, onChanged }) {
         )}
         <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
         {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><ActionButton icon={SystemUpdateAltOutlined} label="Upgrade…" onClick={upgrade}/></Can>}
+        {data?.api_key_required && <Button variant="outlined" onClick={() => setKeysOpen(true)}>API keys</Button>}
+        {data && stopStart(data.summary) && (
+          <Can action="deploy" what="stop or start a deployment">
+            <Button variant="outlined" onClick={() => stopOrStart(stopStart(data.summary))}>{stopStart(data.summary) === 'stop' ? 'Stop' : 'Start'}</Button>
+          </Can>
+        )}
         <Can action="deploy" what="restart a deployment"><Button variant="outlined" onClick={restart}>Restart</Button></Can>
         <Can action="deploy" what="remove a deployment"><ActionButton icon={DeleteOutline} label="Remove…" color="error" onClick={remove}/></Can>
       </ToolbarActions>
       {confirmDialog}
       <LiveLogs deploymentId={deploymentId} open={logsOpen} onClose={() => setLogsOpen(false)} />
+      <Keys deploymentId={deploymentId} open={keysOpen} onClose={() => setKeysOpen(false)} />
     </>
   );
   if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;
@@ -179,7 +206,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
         )}
         <Box sx={{ flexGrow: 1 }} />
         <Box component="span" sx={{ color: 'text.secondary' }}>
-          {data.api_key_required ? 'API key required · rotate in Access' : 'No API key required'}
+          {data.api_key_required ? 'API key required · create per-user keys under API keys' : 'No API key required'}
         </Box>
       </Box>
 

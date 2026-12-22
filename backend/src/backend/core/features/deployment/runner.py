@@ -64,6 +64,10 @@ class DeployRequest(BaseModel):
     bind_address: Literal["127.0.0.1", "0.0.0.0"] = "127.0.0.1"
     api_key: str = ""
     routing_token: str = ""
+    policy: dict[str, Any] = Field(default_factory=dict)  # serving limits and keys (serving/config.py serving_policy)
+    gpu: bool = False
+    gpu_count: int = Field(default=1, ge=1, le=8)
+    gpu_device_ids: str = Field(default="", pattern=r"^(\d+(,\d+)*)?$")
 
 
 class CandidateRequest(BaseModel):
@@ -186,6 +190,10 @@ async def deploy(req: DeployRequest) -> StreamingResponse:
                 bind_address=req.bind_address,
                 api_key=req.api_key,
                 routing_token=req.routing_token,
+                policy=req.policy or None,
+                gpu=req.gpu,
+                gpu_count=req.gpu_count,
+                gpu_device_ids=req.gpu_device_ids,
             )
         ),
         media_type="application/x-ndjson",
@@ -374,6 +382,9 @@ async def kubernetes(req: KubernetesRequest) -> StreamingResponse:
                 kube_context=req.kube_context,
                 api_key=req.api_key,
                 routing_token=req.routing_token,
+                policy=req.policy or None,
+                gpu=req.gpu,
+                gpu_count=req.gpu_count,
                 report=report,
             )
         ),
@@ -404,6 +415,24 @@ async def restart(deployment_id: str) -> dict[str, Any]:
     if not DEPLOYMENT_ID.match(deployment_id):
         raise HTTPException(status_code=422, detail="Invalid deployment id")
     return await asyncio.to_thread(restart, deployment_id)
+
+
+@app.post("/deployments/{deployment_id}/stop")
+async def stop(deployment_id: str) -> dict[str, Any]:
+    from backend.core.engines.ml.serving.deploy import stop_containers
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    return await asyncio.to_thread(stop_containers, deployment_id)
+
+
+@app.post("/deployments/{deployment_id}/start")
+async def start(deployment_id: str) -> dict[str, Any]:
+    from backend.core.engines.ml.serving.deploy import start_containers
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    return await asyncio.to_thread(start_containers, deployment_id)
 
 
 @app.post("/custom-tests")

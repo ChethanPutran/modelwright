@@ -49,6 +49,10 @@ else:
     if info.get("format") == "half_precision":
         model = model.float()
 model.eval()
+# GPU deployments set DEVICE=cuda (D26 §5.5). A dynamically quantized (int8) model only runs on the CPU.
+DEVICE = os.environ.get("DEVICE", "cpu") if info.get("format") != "quantized_state_dict" else "cpu"
+if DEVICE != "cpu":
+    model.to(DEVICE)
 MASKED = "MaskedLM" in type(model).__name__
 STARTED = time.time()
 summary_path = MODEL_DIR / "training_summary.json"
@@ -59,21 +63,7 @@ SUMMARY = json.loads(summary_path.read_text()) if summary_path.exists() else {}
 app = FastAPI(title="Modelwright model server")
 server_metrics.install(app)  # request counters, GET /metrics and the rollout traffic split
 
-# Optional API key (ISS-0024): set API_KEY in the container to require it on every route but /health.
-_API_KEY = os.environ.get("API_KEY", "")
-
-
-@app.middleware("http")
-async def require_api_key(request, call_next):
-    if _API_KEY and request.url.path != "/health":
-        import hmac
-
-        given = request.headers.get("x-api-key") or request.headers.get("authorization", "").removeprefix("Bearer ")
-        if not hmac.compare_digest(given.encode(), _API_KEY.encode()):
-            from fastapi.responses import JSONResponse
-
-            return JSONResponse({"detail": "Missing or wrong API key"}, status_code=401)
-    return await call_next(request)
+# API keys, rate limits and the other serving policy are enforced by server_metrics (D26 §5), not here.
 
 
 class GenerateRequest(BaseModel):
@@ -119,13 +109,14 @@ def model_info():
 def generate(req: GenerateRequest):
     if MASKED:
         raise HTTPException(400, "This is a masked language model; use /fill-mask")
-    enc = tok(req.prompt, return_tensors="pt")
+    enc = tok(req.prompt, return_tensors="pt").to(DEVICE)
     t = time.time()
     with torch.no_grad():
         out = model.generate(**enc, max_new_tokens=min(req.max_new_tokens, 512), do_sample=req.temperature > 0,
                              temperature=max(req.temperature, 1e-3), top_p=req.top_p,
                              repetition_penalty=req.repetition_penalty, no_repeat_ngram_size=3,
                              pad_token_id=tok.pad_token_id)
+    out = out.cpu()
     new = out[0][enc["input_ids"].shape[1]:]
     return {"prompt": req.prompt, "completion": tok.decode(new, skip_special_tokens=True),
             "text": tok.decode(out[0], skip_special_tokens=True), "tokens": int(new.shape[0]),
@@ -138,10 +129,10 @@ def fill_mask(req: FillMaskRequest):
         raise HTTPException(400, "This is a causal language model; use /generate")
     if tok.mask_token not in req.text:
         raise HTTPException(400, f"Put {tok.mask_token} in the text")
-    enc = tok(req.text, return_tensors="pt")
+    enc = tok(req.text, return_tensors="pt").to(DEVICE)
     with torch.no_grad():
-        logits = model(**enc).logits
-    pos = (enc["input_ids"][0] == tok.mask_token_id).nonzero()[0, 0]
+        logits = model(**enc).logits.cpu()
+    pos = (enc["input_ids"][0].cpu() == tok.mask_token_id).nonzero()[0, 0]
     top = logits[0, pos].softmax(-1).topk(req.top_k)
     return {"predictions": [{"token": tok.decode([int(i)]).strip(), "score": round(float(s), 4)}
                             for s, i in zip(top.values, top.indices)]}
@@ -159,7 +150,7 @@ def predict(req: PredictRequest):
 
 DOCKERFILE = """FROM python:3.12-slim
 ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN pip install torch=={torch} --index-url https://download.pytorch.org/whl/cpu \\
+RUN pip install torch=={torch}{torch_index} \\
  && pip install transformers=={transformers} safetensors fastapi==0.* "uvicorn[standard]"==0.*
 WORKDIR /app
 COPY server.py server_metrics.py /app/

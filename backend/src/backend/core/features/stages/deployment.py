@@ -9,7 +9,7 @@ from pydantic import SecretStr
 from backend.common.job_models import DeploymentJob
 from backend.core.engines.ml.serving.cloud.base import deploy_to_cloud
 from backend.core.engines.ml.serving.cloud.registry import get_target, is_cloud_target
-from backend.core.engines.ml.serving.config import PLANNED_TARGETS
+from backend.core.engines.ml.serving.config import PLANNED_TARGETS, serving_policy
 from backend.core.features.deployment.deployer import deployment_root, get_deployer
 from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX, new_secret_file
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
@@ -53,7 +53,9 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
                     c.model_path, deployment_id, context_root,
                     report=lambda p, m: report(p, m), should_stop=lambda: control() == "stopped",
                     replicas=c.replicas, host_port=c.host_port, memory_limit=c.memory_limit, cpus=c.cpus,
-                    bind_address=c.bind_address, api_key=api_key, routing_token=routing_token),
+                    bind_address=c.bind_address, api_key=api_key, routing_token=routing_token,
+                    policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count,
+                    gpu_device_ids=c.gpu_device_ids),
                 min_interval=2.0)
             result.update({"success": True, "model_path": c.model_path,
                            "summary": f"Serving at {result['endpoint']} ({len(result['containers'])} container(s))"
@@ -89,7 +91,8 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
                 report=lambda p, m: report(p, m), should_stop=lambda: control() == "stopped",
                 namespace=c.k8s_namespace, replicas=c.replicas, memory_limit=c.memory_limit, cpus=c.cpus,
                 service_type=c.k8s_service_type, registry=c.image_registry, apply=c.k8s_apply,
-                kube_context=c.kube_context, api_key=api_key, routing_token=routing_token),
+                kube_context=c.kube_context, api_key=api_key, routing_token=routing_token,
+                policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count),
             min_interval=2.0)
         where = "applied to" if result["applied"] else "written for"
         result.update({"success": True, "model_path": c.model_path,

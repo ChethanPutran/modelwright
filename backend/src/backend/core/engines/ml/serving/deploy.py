@@ -51,6 +51,9 @@ LEGACY_IMAGE_PREFIX = "llm-platform/model-"
 STACK_LABEL = "modelwright.stack"
 CONTAINER_PORT = 8000
 BUILD_LOG_INTERVAL_SECONDS = 5  # report a build log line at least this often
+# Where the image gets PyTorch: the CPU-only wheels, or (GPU) the default ones, which carry the CUDA libraries; the
+# driver comes from the host through the NVIDIA container runtime.
+TORCH_INDEX = {False: " --index-url https://download.pytorch.org/whl/cpu", True: ""}
 RESTART_TIMEOUT_SECONDS = 10  # how long a container may take to stop before Docker kills it
 
 
@@ -146,7 +149,8 @@ def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
     return out
 
 
-def build_context(model_path: str, context_dir: Path) -> Path:
+def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path:
+    """The Docker build context of a model server; ``gpu`` builds the image with the CUDA PyTorch wheels (language models)."""
     src = Path(model_path)
     if not src.is_dir():
         raise DeploymentError(f"Model directory not found: {model_path}")
@@ -171,6 +175,10 @@ def build_context(model_path: str, context_dir: Path) -> Path:
         server, dockerfile = VLM_SERVER_PY, VLM_DOCKERFILE
     else:
         server, dockerfile = SERVER_PY, DOCKERFILE
+    if gpu and server is not SERVER_PY:
+        raise DeploymentError(
+            "GPU serving is available for language models; graph, estimator and vision-language models serve on the CPU"
+        )
     (context_dir / "server.py").write_text(server.lstrip(), encoding="utf-8")
     (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
     extra = ""
@@ -183,7 +191,8 @@ def build_context(model_path: str, context_dir: Path) -> Path:
         versions.update(_estimator_versions(graph_runtime.read_json(src / graph_runtime.SPEC_FILE)))
         extra = versions.pop("extra_packages", "")
     (context_dir / "Dockerfile").write_text(
-        dockerfile.format(port=CONTAINER_PORT, extra_packages=extra, **versions), encoding="utf-8"
+        dockerfile.format(port=CONTAINER_PORT, extra_packages=extra, torch_index=TORCH_INDEX[gpu], **versions),
+        encoding="utf-8",
     )
     (context_dir / ".dockerignore").write_text("**/__pycache__\n", encoding="utf-8")
     _world_readable(context_dir)
@@ -215,6 +224,7 @@ def build_image(
     should_stop: Callable[[], bool] = lambda: False,
     tag: str | None = None,
     customize: Callable[[Path], None] | None = None,
+    gpu: bool = False,
 ) -> tuple[str, Any, Path]:
     """Build the model server image with the local Docker daemon; returns (tag, image, build context).
     ``deployment_id`` names the build context folder; ``tag`` defaults to ``image_tag(deployment_id)``.
@@ -222,7 +232,7 @@ def build_image(
     client = _client()
     tag = tag or image_tag(deployment_id)
     report(5, "Preparing Docker build context")
-    ctx = build_context(model_path, context_root / deployment_id)
+    ctx = build_context(model_path, context_root / deployment_id, gpu)
     if customize is not None:
         customize(ctx)
 
@@ -280,6 +290,10 @@ def deploy_model(
     api_key: str = "",
     network: str | None = None,
     routing_token: str = "",
+    policy: dict[str, Any] | None = None,
+    gpu: bool = False,
+    gpu_count: int = 1,
+    gpu_device_ids: str = "",
 ) -> dict[str, Any]:
     """Build the model image and run it. Ports bind to ``bind_address`` (loopback unless asked otherwise);
     with ``api_key`` every route but /health needs ``X-API-Key`` or a bearer token. ``routing_token`` lets the platform
@@ -296,8 +310,9 @@ def deploy_model(
     report = report or (lambda p, m: None)
     client = _client()
     short = deployment_id.replace("-", "")[:12]
-    tag, image, ctx = build_image(model_path, deployment_id, context_root, report, should_stop)
-
+    if gpu:
+        check_gpu_runtime(client)
+    tag, image, ctx = build_image(model_path, deployment_id, context_root, report, should_stop, gpu=gpu)
 
     containers = []
     ports = []
@@ -326,8 +341,11 @@ def deploy_model(
                 "NUM_THREADS": str(max(1, int(cpus))),
                 **({"API_KEY": api_key} if api_key else {}),
                 **({"ROUTING_TOKEN": routing_token} if routing_token else {}),
+                **({"POLICY_JSON": json.dumps(policy)} if policy else {}),
+                **({"DEVICE": "cuda"} if gpu else {}),
             },
             restart_policy={"Name": "unless-stopped"},
+            **({"device_requests": [gpu_request(gpu_count, gpu_device_ids)]} if gpu else {}),
         )
         containers.append(c)
         ports.append(port if port else _published_port(c))
@@ -360,6 +378,29 @@ def deploy_model(
         "bind_address": bind_address,
         "api_key_required": bool(api_key),
     }
+
+
+def check_gpu_runtime(client: Any) -> None:
+    """Refuse a GPU deployment on a Docker daemon without the NVIDIA runtime, with what to do about it."""
+    try:
+        runtimes = (client.info() or {}).get("Runtimes") or {}
+    except Exception as exc:
+        raise DeploymentError(f"Could not ask Docker whether it has GPUs: {exc}") from exc
+    if "nvidia" not in runtimes:
+        raise DeploymentError(
+            "This Docker daemon has no NVIDIA runtime: install the NVIDIA Container Toolkit (nvidia-ctk runtime "
+            "configure --runtime=docker) and restart Docker, or deploy without gpu"
+        )
+
+
+def gpu_request(count: int, device_ids: str) -> Any:
+    """Docker's request for GPUs: the listed host devices, or ``count`` of any."""
+    import docker.types
+
+    ids = [i for i in device_ids.split(",") if i]
+    if ids:
+        return docker.types.DeviceRequest(device_ids=ids, capabilities=[["gpu"]])
+    return docker.types.DeviceRequest(count=max(1, count), capabilities=[["gpu"]])
 
 
 def _replica_settings(container: Any) -> dict[str, Any]:
@@ -534,6 +575,40 @@ def restart(deployment_id: str) -> dict[str, Any]:
         c.restart(timeout=RESTART_TIMEOUT_SECONDS)
         restarted.append(c.name)
     return {"deployment_id": deployment_id, "restarted_containers": restarted}
+
+
+def _replicas_of(client: Any, deployment_id: str) -> list[Any]:
+    return [c for c in stack_containers(client, deployment_id) if container_label(c, ROLE_LABEL) != "candidate"]
+
+
+def stop_containers(deployment_id: str) -> dict[str, Any]:
+    """Stop the replicas of a deployment and keep them, their image and their settings (the Deployments screen's Stop).
+
+    Their restart policy is set to ``no`` so a Docker daemon restart does not bring a stopped deployment back."""
+    client = _client()
+    stopped = []
+    for c in _replicas_of(client, deployment_id):
+        c.update(restart_policy={"Name": "no"})
+        c.stop(timeout=RESTART_TIMEOUT_SECONDS)
+        stopped.append(c.name)
+    return {"deployment_id": deployment_id, "stopped_containers": stopped}
+
+
+def start_containers(deployment_id: str, health_timeout: float = 180.0) -> dict[str, Any]:
+    """Start the stopped replicas of a deployment again and wait until they answer /health."""
+    from backend.core.platform.config import settings
+
+    client = _client()
+    replicas = _replicas_of(client, deployment_id)
+    for c in replicas:
+        c.update(restart_policy={"Name": "unless-stopped"})
+        c.start()
+    probes = [
+        f"http://{c.name}:{CONTAINER_PORT}" if settings.DEPLOY_NETWORK else f"http://localhost:{_published_port(c)}"
+        for c in replicas
+    ]
+    wait_healthy(replicas, probes, health_timeout, lambda: False)
+    return {"deployment_id": deployment_id, "started_containers": [c.name for c in replicas]}
 
 
 def undeploy(deployment_id: str, remove_image: bool = False) -> dict[str, Any]:

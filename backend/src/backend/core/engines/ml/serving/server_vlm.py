@@ -33,21 +33,7 @@ SUMMARY = vlm_runtime.read_json(MODEL_DIR / vlm_runtime.SUMMARY_FILE)
 app = FastAPI(title="Modelwright captioning server")
 server_metrics.install(app)  # request counters, GET /metrics and the rollout traffic split
 
-# Optional API key (ISS-0024): set API_KEY in the container to require it on every route but /health.
-_API_KEY = os.environ.get("API_KEY", "")
-
-
-@app.middleware("http")
-async def require_api_key(request, call_next):
-    if _API_KEY and request.url.path != "/health":
-        import hmac
-
-        given = request.headers.get("x-api-key") or request.headers.get("authorization", "").removeprefix("Bearer ")
-        if not hmac.compare_digest(given.encode(), _API_KEY.encode()):
-            from fastapi.responses import JSONResponse
-
-            return JSONResponse({"detail": "Missing or wrong API key"}, status_code=401)
-    return await call_next(request)
+# API keys, rate limits and the other serving policy are enforced by server_metrics (D26 §5), not here.
 
 
 class CaptionRequest(BaseModel):

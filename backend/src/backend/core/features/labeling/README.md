@@ -31,7 +31,7 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Used by other packages (its public interface)
 
-`LabelingError`, `LabelingForbiddenError`, `LabelingNotFoundError`, `LabelingService`, `get_labeling_store`, `jobs`, `reset_labeling_store`, `service.LabelingService`, `store.LabelingStore`, `store.get_labeling_store`
+`LabelingError`, `LabelingForbiddenError`, `LabelingNotFoundError`, `LabelingService`, `get_labeling_store`, `reset_labeling_store`, `service.LabelingService`, `store.get_labeling_store`
 
 ### Depends on
 
@@ -39,7 +39,7 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.stages`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `dependencies`, `main`, `seed`
 
 ### Settings read
 

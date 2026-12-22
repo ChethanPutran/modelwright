@@ -47,17 +47,19 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `cloud_endpoints.py`: Cloud deployments as the Deployments screen uses them: live status, 'Try it' and delete of a managed endpoint.
 - `deployer.py`: Who touches Docker for deployments: this process, or the deploy runner (ISS-0028).
 - `deployments.py`: Deployments as the Deployments screen sees them: deployment steps of the project joined with their containers.
+- `inputs.py`: Stored inputs of a deployment (D26 §5.4): the requests its model servers sampled, as daily JSONL files.
+- `keys.py`: Per-user API keys of deployments (D26 §5.2; table ``deployment_keys``, migration 0034).
 - `kubernetes.py`: Kubernetes deployment target: the model server image plus a Deployment, a Service and (optionally) a Secret.
 - `model_http.py`: HTTP calls from the platform to one model server container or Kubernetes pod (ISS-0165).
 - `runner.py`: Deploy runner: the only process that talks to Docker (ISS-0028, d17).
 
 ### Used by other packages (its public interface)
 
-`deployer.deployment_root`, `deployer.get_deployer`, `deployments.API_KEY_SUFFIX`, `deployments.CANDIDATE_ROLE`, `deployments.DeploymentNotFoundError`, `deployments.DeploymentRequestError`, `deployments.Deployments`, `deployments.ROUTING_TOKEN_SUFFIX`, `deployments.api_key_for`, `deployments.is_applied`, `deployments.is_kubernetes`, `deployments.new_secret_file`, `deployments.secret_file`, `kubernetes.candidate_service_url`, `model_http.ModelServerUnreachableError`
+`deployer.deployment_root`, `deployer.get_deployer`, `deployments.API_KEY_SUFFIX`, `deployments.CANDIDATE_ROLE`, `deployments.DeploymentNotFoundError`, `deployments.DeploymentRequestError`, `deployments.Deployments`, `deployments.ROUTING_TOKEN_SUFFIX`, `deployments.api_key_for`, `deployments.is_applied`, `deployments.is_kubernetes`, `deployments.new_secret_file`, `deployments.push_policy`, `deployments.secret_file`, `inputs`, `keys.KeyLimitError`, `keys.KeyNotFoundError`, `keys.KeyStore`, `keys.get_key_store`, `kubernetes.candidate_service_url`, `model_http.ModelServerUnreachableError`
 
 ### Depends on
 
-`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`, `tenancy.projects`, `tenancy.secrets`
+`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -72,8 +74,13 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/deployment/test_deployment_keys.py`
 - `backend/tests/deployment/test_deployment_logs.py`
+- `backend/tests/deployment/test_gpu.py`
 - `backend/tests/deployment/test_runner_token.py`
+- `backend/tests/deployment/test_serving_policy.py`
+- `backend/tests/deployment/test_stop_start.py`
+- `backend/tests/deployment/test_stored_inputs.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`

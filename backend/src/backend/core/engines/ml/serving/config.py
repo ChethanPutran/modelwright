@@ -29,6 +29,31 @@ class DeploymentConfig(HubTokenMixin):
     require_api_key: bool = Field(
         default=False, description="Require an API key (X-API-Key or bearer) on every route but /health"
     )
+    gpu: bool = Field(
+        default=False, description="Serve on NVIDIA GPUs (language models; needs the NVIDIA container runtime or device plugin)"
+    )
+    gpu_count: int = Field(default=1, ge=1, le=8, description="GPUs per replica")
+    gpu_device_ids: str = Field(
+        default="", pattern=r"^(\d+(,\d+)*)?$", description="Pin the replicas to these host GPUs, e.g. 0,2 (Docker only); empty = any"
+    )
+    rate_limit_per_minute: int = Field(
+        default=0, ge=0, le=100_000, description="Requests a minute per API key (per client address without keys); 0 = off"
+    )
+    rate_limit_burst: int = Field(default=20, ge=1, le=10_000, description="Requests allowed at once before the rate applies")
+    max_concurrent: int = Field(default=0, ge=0, le=1_000, description="Requests running at once per replica; 0 = off")
+    queue_limit: int = Field(
+        default=32, ge=0, le=10_000, description="Requests waiting beyond max_concurrent; more are answered 503"
+    )
+    request_timeout_s: int = Field(default=60, ge=1, le=3_600, description="Seconds before a request is answered 504")
+    max_body_mb: int = Field(default=10, ge=1, le=512, description="Largest request body in MB; larger is answered 413")
+    cors_origins: list[str] = Field(
+        default_factory=list, description="Browser origins allowed to call the endpoint ('*' = any); empty = no CORS headers"
+    )
+    store_inputs: bool = Field(
+        default=False, description="Keep a sample of the requests (their bodies) to look at or test with later"
+    )
+    store_inputs_sample_rate: float = Field(default=0.1, ge=0.0, le=1.0, description="Share of requests kept")
+    store_inputs_retention_days: int = Field(default=30, ge=1, le=365, description="Days the kept requests are stored")
     deployment_target: str = Field(
         default="local",
         description="local (this machine's Docker), kubernetes, or a cloud target (cloud/registry.py CLOUD_TARGETS)",
@@ -78,6 +103,14 @@ class DeploymentConfig(HubTokenMixin):
             )
         return value
 
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _origins_from_text(cls, value: Any) -> Any:
+        """The builder sends one line of comma-separated origins; the API takes a list."""
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
+        return value
+
     @field_validator("cloud_endpoint_name")
     @classmethod
     def _endpoint_name(cls, value: str) -> str:
@@ -85,6 +118,17 @@ class DeploymentConfig(HubTokenMixin):
         if value and not ENDPOINT_NAME.match(value):
             raise ValueError(f"Endpoint name {value!r} must be lower case letters, digits and '-', up to 32 characters")
         return value
+
+
+POLICY_FIELDS = (
+    "rate_limit_per_minute", "rate_limit_burst", "max_concurrent", "queue_limit", "request_timeout_s", "max_body_mb",
+    "cors_origins", "store_inputs", "store_inputs_sample_rate",
+)
+
+
+def serving_policy(config: DeploymentConfig) -> dict[str, Any]:
+    """The limits a model server enforces (``metrics.py`` Policy), from the deployment's settings."""
+    return {"require_key": config.require_api_key, **{name: getattr(config, name) for name in POLICY_FIELDS}}
 
 
 # Listed in the UI so the roadmap is visible; not implemented. The cloud targets are in cloud/registry.py.

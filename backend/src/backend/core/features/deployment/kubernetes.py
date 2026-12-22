@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import threading
 from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,7 @@ NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 POD_NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")
 MAX_POD_NAME = 253
 NAME_LABEL = "app.kubernetes.io/name"
+GPU_RESOURCE = "nvidia.com/gpu"  # the NVIDIA device plugin's extended resource
 PART_OF_LABEL = "app.kubernetes.io/part-of"
 PART_OF = "modelwright"
 ROLE_LABEL = "modelwright/role"
@@ -95,6 +97,8 @@ def render_manifests(
     pull_policy: str = "IfNotPresent",
     routing_token: str = "",
     version: int | None = None,
+    policy: dict[str, Any] | None = None,
+    gpu: int = 0,
 ) -> list[dict[str, Any]]:
     """The objects to apply: Secret (with an API key or a routing token), Deployment and Service.
 
@@ -109,7 +113,15 @@ def render_manifests(
     memory = k8s_memory(memory_limit)
     env: list[dict[str, Any]] = [{"name": "NUM_THREADS", "value": str(max(1, int(cpus)))}]
     docs: list[dict[str, Any]] = []
-    secrets = {k: v for k, v in (("API_KEY", api_key), ("ROUTING_TOKEN", routing_token)) if v}
+    secrets = {
+        k: v
+        for k, v in (
+            ("API_KEY", api_key),
+            ("ROUTING_TOKEN", routing_token),
+            ("POLICY_JSON", json.dumps(policy) if policy else ""),  # holds the keys' hashes, so it is a Secret too
+        )
+        if v
+    }
     if secrets:
         docs.append({"apiVersion": "v1", "kind": "Secret", "metadata": meta, "type": "Opaque", "stringData": secrets})
         env.extend(
@@ -142,7 +154,7 @@ def render_manifests(
                                 "env": env,
                                 "resources": {
                                     "requests": {"cpu": str(min(cpus, 1.0)), "memory": memory},
-                                    "limits": {"cpu": str(cpus), "memory": memory},
+                                    "limits": {"cpu": str(cpus), "memory": memory, **({GPU_RESOURCE: str(gpu)} if gpu else {})},
                                 },
                                 "startupProbe": {**probe, "failureThreshold": 30},
                                 "readinessProbe": probe,
@@ -385,9 +397,13 @@ def deploy_kubernetes(
     should_stop: Callable[[], bool] = lambda: False,
     builder: Callable[..., tuple[str, Any, Path]] | None = None,
     routing_token: str = "",
+    policy: dict[str, Any] | None = None,
+    gpu: bool = False,
+    gpu_count: int = 1,
 ) -> dict[str, Any]:
     """Build (and push) the image, write the manifests, and apply them when asked."""
-    tag, image, ctx = (builder or build_image)(model_path, deployment_id, context_root, report, should_stop)
+    build = builder or partial(build_image, gpu=gpu)
+    tag, image, ctx = build(model_path, deployment_id, context_root, report, should_stop)
     reference = _push(image, tag, registry, report) if registry else tag
     docs = render_manifests(
         deployment_id,
@@ -400,6 +416,8 @@ def deploy_kubernetes(
         api_key=api_key,
         pull_policy="Always" if registry else "IfNotPresent",
         routing_token=routing_token,
+        policy=policy,
+        gpu=gpu_count if gpu else 0,
     )
     manifest = write_manifests(docs, context_root / f"{deployment_id}.k8s.yaml")
     report(85, f"Wrote {manifest}")
