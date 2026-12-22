@@ -22,6 +22,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 - `keys.py`: Row keys (D25 §8.12): the same row has the same key whether it comes from a generator or is read back from the CSV, JSONL or Parquet file a run wrote. The exclusion list and the fidelity verifier's copy check use them.
 - `records.py`: What a generator yields and what it may use while it runs.
 - `run.py`: Run a generator: generate the rows, then pass them through the verifier chain; count what each verifier dropped.
+- `tabular_synthesis.py`: Synthesisers fitted to a real table (D25 §8.13): a Gaussian copula (numpy and scipy) and a TVAE (PyTorch).
 - `utility.py`: Does training on generated rows help? (D25 §8.12): train on synthetic, test on real (TSTR), next to real-only and real + synthetic models, all scored on the same held-out real rows. Small fixed models; tables up to ``MAX_UTILITY_ROWS`` rows per side.
 - `kinds/`: The generator kinds, by id, in the catalog's order. Kinds without a ``generate`` function are listed as coming soon.
 - `llm/`: Language-model clients for text kinds (D25 §5): an OpenAI-compatible server or the Anthropic API, behind one ``LLMClient.complete`` call, with a cost cap (``Budget``), a response cache and a network check of base URLs.
@@ -29,7 +30,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `config.MAX_EXCLUSIONS`, `default_document`, `generate`, `keys.row_key`, `parse`, `utility.MAX_UTILITY_ROWS`, `utility.Task`, `utility.evaluate_utility`
+`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `config.MAX_EXCLUSIONS`, `default_document`, `generate`, `keys.row_key`, `kinds.fitted_table.columns_of`, `parse`, `utility.MAX_UTILITY_ROWS`, `utility.Task`, `utility.evaluate_utility`
 
 ### Depends on
 
@@ -46,9 +47,11 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 ### Tests
 
 - `backend/tests/data_generation/test_fidelity_utility.py`
+- `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_generators.py`
 - `backend/tests/data_generation/test_llm.py`
 - `backend/tests/data_generation/test_text_verifiers.py`
+- `backend/tests/data_pipelines/test_generator_fitted_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 

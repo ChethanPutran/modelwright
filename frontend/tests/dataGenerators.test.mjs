@@ -71,3 +71,12 @@ test('utility bars, verdict and row summaries', () => {
   assert.equal(doc.rowSummary({ a: 1, b: null, c: 'x' }), 'a: 1 · b: — · c: x');
   assert.ok(doc.rowSummary({ text: 'y'.repeat(500) }).length <= 160);
 });
+
+test('the generation summary covers a fit to a table and model calls', () => {
+  const fitted = { method: 'tvae', train_rows: 5000, columns: ['x', 'y', 'plan'], epochs: 30, loss: 3.3, device: 'cpu', skipped: { id: 'id' } };
+  assert.equal(doc.fittedText(fitted), 'TVAE fitted on 5,000 rows, 3 columns · 30 epochs, loss 3.3 · skipped id (ids or free text)');
+  assert.equal(doc.generationText({ fitted }), doc.fittedText(fitted));
+  assert.equal(doc.fittedText({ method: 'gaussian_copula', train_rows: 10, columns: ['a'], device: 'cuda', skipped: {} }), 'Gaussian copula fitted on 10 rows, 1 columns');
+  assert.match(doc.generationText({ requests: 2, input_tokens: 10, output_tokens: 5, cost: 0.5 }), /^2 requests · 10 tokens in, 5 out · \$0\.5000$/);
+  assert.equal(doc.generationText(null), '');
+});

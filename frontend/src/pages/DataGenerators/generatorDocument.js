@@ -59,17 +59,36 @@ const STOP_REASONS = {
 /** '$0.0123' (four places under a dollar), or '' when there is no cost (a kind that calls no model). */
 export const costText = (cost) => (typeof cost === 'number' ? `$${cost < 1 ? cost.toFixed(4) : cost.toFixed(2)}` : '');
 
-/** What a kind that calls a model did: requests (and cached answers), tokens, cost and why it stopped early. */
+const METHOD_LABELS = { gaussian_copula: 'Gaussian copula', tvae: 'TVAE' };
+
+/** What a kind that learns from a table did: the method, the rows and columns it learned, epochs and loss, skipped columns. */
+export function fittedText(fitted) {
+  if (!fitted) return '';
+  const method = METHOD_LABELS[fitted.method] || fitted.method;
+  const parts = [`${method} fitted on ${(fitted.train_rows ?? 0).toLocaleString()} rows, ${(fitted.columns || []).length} columns`];
+  if (fitted.epochs) parts.push(`${fitted.epochs} epochs, loss ${fitted.loss}${fitted.device === 'cuda' ? ' (GPU)' : ''}`);
+  const skipped = Object.keys(fitted.skipped || {});
+  if (skipped.length) parts.push(`skipped ${skipped.join(', ')} (ids or free text)`);
+  return parts.join(' · ');
+}
+
+/** What the kind did while generating: a fit to a table, and for a kind that calls a model its requests (and cached
+ * answers), tokens, cost and why it stopped early. */
 export function generationText(generation) {
   if (!generation) return '';
-  const requests = `${generation.requests ?? 0} request${generation.requests === 1 ? '' : 's'}`;
-  const cached = generation.cached ? ` (+${generation.cached} cached)` : '';
-  const tokens = `${(generation.input_tokens ?? 0).toLocaleString()} tokens in, ${(generation.output_tokens ?? 0).toLocaleString()} out`;
-  const parts = [`${requests}${cached}`, tokens, costText(generation.cost ?? 0)];
-  if (generation.failed_requests) parts.push(`${generation.failed_requests} failed`);
-  if (generation.unparseable_answer) parts.push(`${generation.unparseable_answer} unreadable`);
-  if (generation.stopped) parts.push(STOP_REASONS[generation.stopped] || `stopped: ${generation.stopped}`);
-  return parts.join(' · ');
+  const out = [];
+  if (generation.fitted) out.push(fittedText(generation.fitted));
+  if (generation.requests !== undefined) {
+    const requests = `${generation.requests} request${generation.requests === 1 ? '' : 's'}`;
+    const cached = generation.cached ? ` (+${generation.cached} cached)` : '';
+    const tokens = `${(generation.input_tokens ?? 0).toLocaleString()} tokens in, ${(generation.output_tokens ?? 0).toLocaleString()} out`;
+    const parts = [`${requests}${cached}`, tokens, costText(generation.cost ?? 0)];
+    if (generation.failed_requests) parts.push(`${generation.failed_requests} failed`);
+    if (generation.unparseable_answer) parts.push(`${generation.unparseable_answer} unreadable`);
+    if (generation.stopped) parts.push(STOP_REASONS[generation.stopped] || `stopped: ${generation.stopped}`);
+    out.push(parts.join(' · '));
+  }
+  return out.join(' · ');
 }
 
 /** Options of a field that names a project resource (`optionsFrom`), such as the decontamination verifier's dataset. */

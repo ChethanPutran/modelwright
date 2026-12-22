@@ -299,4 +299,5 @@ multi-node, PySpark).
 - [ ] Phase 2 leftovers: platform-model backend (a stored or deployed Modelwright model), language verifier (needs a language-ID dependency), few-shot examples sampled from a project dataset, `text.paraphrase` kind.
 - [x] Phase 3: fidelity verifier, TSTR utility evaluation, spot-check grid and exclusion list (`feat/data-generation-reports`).
 - [ ] Phase 3 leftovers: fidelity for text generators (embedding distance), utility for image and text-only datasets beyond TF-IDF, comparing utility across two runs in the Runs tab, an exclusion count with "Clear" in the editor header.
-- [ ] Phase 4: CTGAN/TVAE, diffusion images, TTS, VLM captions as GPU units.
+- [x] Phase 4a: tables learned from a real table: Gaussian copula and TVAE (`feat/data-generation-heavy`).
+- [ ] Phase 4b: diffusion images, TTS and VLM captions as GPU units (needs a choice of models and licences, and the `diffusers` and a TTS dependency); CTGAN with the `ctgan` package.

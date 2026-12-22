@@ -26,8 +26,11 @@ from backend.core.engines.data_generation.verifiers.checks import (
     check_validity,
 )
 
-# Kinds that call a model are tested with a fake client in test_llm.py.
-AVAILABLE = [kind for kind in GENERATOR_KINDS.values() if kind.available and not kind.calls_model]
+# Kinds that call a model are tested with a fake client in test_llm.py; kinds that learn from a table, with one in
+# test_fitted_table.py.
+AVAILABLE = [
+    kind for kind in GENERATOR_KINDS.values() if kind.available and not kind.calls_model and kind.reference is None
+]
 
 
 def _run(kind_id: str, rows: int, seed: int, work_dir: Path, **settings: object) -> list[dict]:

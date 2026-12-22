@@ -114,6 +114,7 @@ class GeneratorKindSpec(Contract):
     disabled_note: str | None = Field(None)
     warning: str | None = Field(None, description="shown beside the kind, e.g. a model provider's terms")
     calls_model: bool = Field(False, description="costs money or GPU time per row; previews stay small")
+    fits_model: bool = Field(False, description="learns from one of the project's tables first; previews stay small")
     default_document: dict[str, Any] | None = Field(None, description="the document of a new generator of this kind")
     limits: GeneratorLimits
 
