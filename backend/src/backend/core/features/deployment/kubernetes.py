@@ -402,7 +402,7 @@ def deploy_kubernetes(
     gpu_count: int = 1,
 ) -> dict[str, Any]:
     """Build (and push) the image, write the manifests, and apply them when asked."""
-    build = builder or partial(build_image, gpu=gpu)
+    build = builder or (partial(build_image, gpu=True) if gpu else build_image)  # CPU builds keep the old call
     tag, image, ctx = build(model_path, deployment_id, context_root, report, should_stop)
     reference = _push(image, tag, registry, report) if registry else tag
     docs = render_manifests(
