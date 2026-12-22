@@ -27,7 +27,7 @@ The generator kinds and verifiers themselves are ``core/engines/data_generation`
 
 ### Depends on
 
-`engines.data_generation`, `engines.datasets`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.workspace`, `platform.config`
+`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.tabular`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.workspace`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 

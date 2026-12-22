@@ -8,7 +8,7 @@ verifiers ``core/engines/data_generation``. The examples are a churn-like classi
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import Field
 
@@ -274,6 +274,76 @@ class GeneratorEstimate(Contract):
     cost_cap: float | None = Field(None, description="the generator's cost cap; null for none")
 
 
+_UTILITY: dict[str, Any] = {
+    "task": "classification",
+    "target": "label",
+    "metric": "macro_f1",
+    "test_rows": 1500,
+    "features": ["f0", "f1", "f2", "f3"],
+    "models": {
+        "synthetic": {"train_rows": 9812, "accuracy": 0.81, "macro_f1": 0.8},
+        "real": {"train_rows": 3500, "accuracy": 0.86, "macro_f1": 0.85},
+        "real_plus_synthetic": {"train_rows": 13312, "accuracy": 0.88, "macro_f1": 0.87},
+    },
+    "dataset_id": "ds_churn_real",
+    "dataset_name": "churn",
+    "evaluated_at": "2026-12-22T10:30:00Z",
+}
+
+
+class UtilityRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"dataset_id": "ds_churn_real", "target": "label", "task": "auto", "test_share": 0.3}
+    dataset_id: str = Field(min_length=1, description="a real dataset of this project; a share of it is the test set")
+    target: str = Field(min_length=1, max_length=200, description="the column to predict, in both datasets")
+    task: Literal["auto", "classification", "regression"] = "auto"
+    test_share: float = Field(0.3, ge=0.1, le=0.5, description="share of the real rows held out as the test set")
+
+
+class UtilityResult(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = _UTILITY
+    task: Literal["classification", "regression"]
+    target: str
+    metric: str = Field(description="the headline score: macro_f1 (classification) or r2 (regression)")
+    test_rows: int
+    features: list[str]
+    models: dict[str, dict[str, Any]] = Field(
+        description="synthetic, real and real_plus_synthetic: train_rows and scores (accuracy and macro_f1, or r2 and "
+        "mae), or an error when one could not be trained"
+    )
+    dataset_id: str
+    dataset_name: str | None = None
+    evaluated_at: datetime
+
+
+class SpotCheckRow(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"key": "3f9a0c1d2b4e5f60", "excluded": False, "fields": {"f0": 0.41, "label": 1}}
+    key: str = Field(description="the row's key (keys.row_key); exclusions list keys")
+    excluded: bool = Field(description="whether the generator already excludes this row")
+    fields: dict[str, Any]
+
+
+class SpotCheckSample(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "rows": [SpotCheckRow.EXAMPLE],
+        "total": 9812,
+        "columns": ["f0", "label"],
+        "seed": 0,
+    }
+    rows: list[SpotCheckRow]
+    total: int = Field(description="rows in the run's dataset")
+    columns: list[str]
+    seed: int
+
+
+class ExclusionsUpdate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"keys": ["3f9a0c1d2b4e5f60"], "base_revision": 3, "remove": False}
+    keys: list[Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]] = Field(
+        default_factory=list, max_length=1000, description="row keys from a spot-check sample"
+    )
+    base_revision: int = Field(ge=1, description="the revision you saw; 409 when it is no longer the latest")
+    remove: bool = Field(False, description="remove the keys instead of adding them; with no keys, clear the list")
+
+
 class GenerationReport(GeneratorRun):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         **_RUN,
@@ -283,6 +353,8 @@ class GenerationReport(GeneratorRun):
         "verifier_metrics": {"balance": {"label_counts": {"0": 4911, "1": 4901}}},
         "splits": {},
         "schema": [{"name": "label", "role": "label", "dtype": "int64", "shape": []}],
+        "utility": _UTILITY,
+        "exclusions": 0,
     }
     kind: str | None = Field(None)
     seed: int | None = Field(None)
@@ -293,6 +365,8 @@ class GenerationReport(GeneratorRun):
     )
     splits: dict[str, int]
     schema_: list[dict[str, Any]] = Field(alias="schema")
+    utility: UtilityResult | None = Field(None, description="the last utility evaluation of this run; null before one")
+    exclusions: int = Field(0, description="rows the generator excludes (marked bad in spot checks)")
 
 
 class GeneratorRevision(Contract):
