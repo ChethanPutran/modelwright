@@ -155,7 +155,8 @@ export default function DataGeneratorEditor() {
                 </Typography>
               )}
               {problem?.field?.startsWith('settings') && <Callout tone="warning">{problem.message}</Callout>}
-              <SchemaFields fields={settingsFields} values={doc.settings} onChange={(settings) => setDoc({ settings })} disabled={busy} />
+              <SchemaFields fields={settingsFields} values={doc.settings} onChange={(settings) => setDoc({ settings })} disabled={busy}
+                optionsFor={(field) => resourceOptions(field, datasets)} />
               {kind?.advanced_fields?.length > 0 && (
                 <Box><Button size="small" onClick={() => setAdvanced(!advanced)}>{advanced ? 'Hide advanced' : 'Advanced…'}</Button></Box>
               )}

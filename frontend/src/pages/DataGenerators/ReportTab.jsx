@@ -41,7 +41,7 @@ export default function ReportTab({ generatorId, executionId, revision, labelCol
         <StatTile dense label="Kept share" value={funnel.generated ? `${Math.round((100 * funnel.kept) / funnel.generated)}%` : '—'} />
       </Box>
       {r.generation && (
-        <Typography sx={{ fontSize: 12 }} aria-label="Model calls">{`Model calls: ${generationText(r.generation)}`}</Typography>
+        <Typography sx={{ fontSize: 12 }} aria-label="Generation">{`Generation: ${generationText(r.generation)}`}</Typography>
       )}
       {dropped.length > 0 && (
         <Box>
