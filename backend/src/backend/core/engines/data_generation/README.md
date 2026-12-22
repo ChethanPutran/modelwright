@@ -18,15 +18,18 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 - `__init__.py`: Data generation (D25): generator kinds per modality, verifiers, the generator document and the run.
 - `config.py`: Limits and defaults of data generation (D25): the single source the API, the generator step and the screen read.
 - `document.py`: A saved generator's document: which kind, its settings, the seed, the verifier chain and what a run writes.
+- `fidelity.py`: How close generated rows are to real ones (D25 §8.12): per-column distances, correlation drift and the distance of each generated row to its closest real row. Pure functions over pandas frames; the ``fidelity`` verifier calls them.
+- `keys.py`: Row keys (D25 §8.12): the same row has the same key whether it comes from a generator or is read back from the CSV, JSONL or Parquet file a run wrote. The exclusion list and the fidelity verifier's copy check use them.
 - `records.py`: What a generator yields and what it may use while it runs.
 - `run.py`: Run a generator: generate the rows, then pass them through the verifier chain; count what each verifier dropped.
+- `utility.py`: Does training on generated rows help? (D25 §8.12): train on synthetic, test on real (TSTR), next to real-only and real + synthetic models, all scored on the same held-out real rows. Small fixed models; tables up to ``MAX_UTILITY_ROWS`` rows per side.
 - `kinds/`: The generator kinds, by id, in the catalog's order. Kinds without a ``generate`` function are listed as coming soon.
 - `llm/`: Language-model clients for text kinds (D25 §5): an OpenAI-compatible server or the Anthropic API, behind one ``LLMClient.complete`` call, with a cost cap (``Budget``), a response cache and a network check of base URLs.
 - `verifiers/`: The verifiers, by id, in the catalog's order.
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `default_document`, `generate`, `parse`
+`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `config.MAX_EXCLUSIONS`, `default_document`, `generate`, `keys.row_key`, `parse`, `utility.MAX_UTILITY_ROWS`, `utility.Task`, `utility.evaluate_utility`
 
 ### Depends on
 
@@ -42,6 +45,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 ### Tests
 
+- `backend/tests/data_generation/test_fidelity_utility.py`
 - `backend/tests/data_generation/test_generators.py`
 - `backend/tests/data_generation/test_llm.py`
 - `backend/tests/data_generation/test_text_verifiers.py`

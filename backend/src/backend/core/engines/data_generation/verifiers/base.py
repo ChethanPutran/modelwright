@@ -34,3 +34,6 @@ class Verifier:
     settings: type[VerifierSettings]
     check: Check
     default_for: frozenset[str] = frozenset()  # modalities whose new generators get it in their chain
+    # What the run loads before it starts, from the dataset its settings name (``dataset_id``): "texts" (one column,
+    # GenerationContext.references) or "rows" (GenerationContext.reference_rows); None: nothing.
+    reference: str | None = None

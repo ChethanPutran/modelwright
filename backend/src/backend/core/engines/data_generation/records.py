@@ -47,6 +47,8 @@ class GenerationContext:
     rejected: dict[str, int] = field(default_factory=dict)
     # Texts of datasets a verifier compares against, by (dataset id, column), loaded before the run (decontamination).
     references: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    # Rows of datasets a verifier compares against, by dataset id, loaded before the run (fidelity).
+    reference_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     def folder(self) -> Path:
         if self.work_dir is None:

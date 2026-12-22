@@ -19,7 +19,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backends.py`: The backend registry: how a model is built and trained.
 - `hub.py`: The Hugging Face Hub as a place to store and to read models and datasets (D22, D24).
 - `hub_config.py`: Publish-dataset stage settings: upload a dataset to a Hugging Face Hub dataset repository (D24 §6.1).
-- `registry.py`: A small named registry shared by the modality, task and backend axes (docs/architecture/modality-generalization.md).
+- `registry.py`: (no module docstring)
 - `evaluation/`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
 - `federated/`: Federated learning engine: a server and simulated sites in one process (plain torch), plus an optional Flower backend.
 - `inference/`: Batch inference: a stored model over a dataset, written to predictions.jsonl.
@@ -40,7 +40,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Imported by
 
-`api.models`, `api.routes`, `api.schemas`, `common`, `config`, `controllers`, `engines.datasets`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.federated`, `features.inference`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `api.routes`, `api.schemas`, `common`, `config`, `controllers`, `engines.datasets`, `engines.model_studio`, `features.checkpoints`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.federated`, `features.inference`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 

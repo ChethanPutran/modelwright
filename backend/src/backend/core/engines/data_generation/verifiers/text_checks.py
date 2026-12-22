@@ -206,5 +206,6 @@ TEXT_VERIFIERS = [
         modalities=TEXT,
         settings=DecontaminationSettings,
         check=check_decontamination,
+        reference="texts",
     ),
 ]

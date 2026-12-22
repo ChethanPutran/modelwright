@@ -45,7 +45,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.optimization`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.optimization`, `engines.model_studio`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
