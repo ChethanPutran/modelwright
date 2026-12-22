@@ -29,7 +29,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 - `models.py`: Data-source tables (D22 §3.2, Alembic revision 0014) and the errors of the data-sources subsystem.
 - `providers.py`: The data-source providers the platform knows, and the search filters of the hubs it implements.
 - `service.py`: The data-sources service: the provider catalog, the project's storage connections with their live status, and Hugging Face Hub search, details and import.
-- `storage_browser.py`: Browsing and reading a storage connection: the folders and files under its root, for the Browse screen and for importing a selection as a dataset (S3 and local-folder connections; GCS and Azure connections are checked but not browsed yet).
+- `storage_browser.py`: Browsing and reading a storage connection: the folders and files under its root, for the Browse screen and for importing a selection as a dataset (S3, Hugging Face bucket and local-folder connections; GCS and Azure connections are checked but not browsed yet).
 - `store.py`: Persistence of storage connections and Hub imports (tables of revision 0014, in the run-store database).
 
 ### Used by other packages (its public interface)

@@ -111,6 +111,7 @@ Rules:
 - [x] Import from the Hugging Face Hub as a data-collection source (`huggingface`, dataset viewer API). Branch `feat/data-stages`.
 - [x] Show `stats.json` (document counts, duplicates removed, lengths) in the step details. Branch `feat/data-stages`.
 - [x] Connectors: Kaggle, OpenML, torchvision datasets; GCS and Azure Blob connection checks (ISS-0411).
+- [x] Hugging Face bucket connections (`hf://buckets/<namespace>/<name>`, ISS-0530): live check, browse and import, with a token secret for private buckets. Browsing real bucket content is not yet checked: the one bucket tried live was empty.
 - [x] Evaluation slices and train/test leakage (exact, near-duplicate, group) for image-folder classifiers; dataset `split_leakage` check (ISS-0112, ISS-0412).
 - [x] Streaming record sources (`s3://` platform bucket shards, `hf://`) behind `load_records` (ISS-0414).
 - [x] Synthetic rows: the `synthesize` data-pipeline step (table, text, image).

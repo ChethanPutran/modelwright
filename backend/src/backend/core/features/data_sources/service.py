@@ -362,9 +362,9 @@ class DataSourceService:
         """Start the job that copies the picked files and folders of a connection into a dataset; returns
         ``{job_id}``. Paths are checked here; the listing, the size cap and the copy run in the job."""
         row = await self._connection(project_id, connection_id)
-        if row.provider_id not in ("s3", "local"):
+        if row.provider_id not in ("s3", "local", "hf_bucket"):
             raise ProviderUnavailableError(
-                f"Importing from a {row.provider_id} connection is not available yet; S3 and local folders are"
+                f"Importing from a {row.provider_id} connection is not available yet; S3, Hugging Face buckets and local folders are"
             )
         paths = list(dict.fromkeys(storage_browser.clean_path(str(p)) for p in body.get("paths") or []))
         if not paths:

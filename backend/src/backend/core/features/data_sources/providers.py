@@ -1,7 +1,7 @@
 """The data-source providers the platform knows, and the search filters of the hubs it implements.
 
 Only what is built is ``available``: the Hugging Face Hub, Kaggle, OpenML and torchvision (search, details,
-import; ``connectors.py``) and the storage kinds a connection can be checked for (S3, GCS, Azure Blob, local). Other hubs and storage services are listed as ``coming_soon``
+import; ``connectors.py``) and the storage kinds a connection can be checked for (S3, GCS, Azure Blob, Hugging Face buckets, local). Other hubs and storage services are listed as ``coming_soon``
 with a note, so the screen shows them honestly instead of failing when used.
 """
 
@@ -45,11 +45,15 @@ PROVIDERS: list[dict[str, Any]] = [
     _provider("local", "Local folder", "Lo", "#636366", "storage", "available", None),
     _provider("gcs", "Google Cloud Storage", "GC", "#4285F4", "storage", "available", None),
     _provider("azure", "Azure Blob Storage", "Az", "#0078D4", "storage", "available", None),
+    _provider(
+        "hf_bucket", "Hugging Face bucket", "HF", "#E0A100", "storage", "available",
+        "A private bucket needs a secret holding a Hugging Face token",
+    ),
 ]
-CHECKED_STORAGE = {"s3", "local", "gcs", "azure"}
+CHECKED_STORAGE = {"s3", "local", "gcs", "azure", "hf_bucket"}
 # Hubs with their own connector (not the Hugging Face HTTP APIs), and storage kinds whose connection takes a secret.
 CONNECTOR_HUBS = {"kaggle", "openml", "torchvision"}
-SECRET_STORAGE = {"s3", "gcs", "azure"}
+SECRET_STORAGE = {"s3", "gcs", "azure", "hf_bucket"}
 
 
 def providers() -> list[dict[str, Any]]:

@@ -8,6 +8,9 @@
   account's JSON key, or none to use the server's default credentials.
 - **azure**: the container is read (``az://container/prefix``) with ``azure-storage-blob``; the secret holds the
   account's connection string.
+- **hf_bucket**: the bucket is read (``hf://buckets/<namespace>/<name>[/folder]``) with ``huggingface_hub``; the secret
+  holds a Hugging Face access token. Without a secret the bucket is read anonymously, so only a public bucket works:
+  the server's own Hugging Face token is never used for a project's connection.
 - **local**: the folder exists and can be read (and written, for read-write connections).
 
 Both SDKs are imported only when a check runs without an injected client; a missing one is reported as the
@@ -43,10 +46,26 @@ def s3_location(uri: str) -> tuple[str, str]:
     return bucket, prefix
 
 
+HF_BUCKET_SCHEME = "hf://buckets/"
+
+
+def hf_bucket_location(uri: str) -> tuple[str, str]:
+    """``("<namespace>/<name>", folder prefix)`` of ``hf://buckets/<namespace>/<name>[/folder]``."""
+    if not uri.startswith(HF_BUCKET_SCHEME):
+        raise ValueError(f"A Hugging Face bucket connection's URI starts with {HF_BUCKET_SCHEME}<namespace>/<name>")
+    namespace, name, folder = [*uri[len(HF_BUCKET_SCHEME) :].split("/", 2), "", ""][:3]
+    if not namespace or not name:
+        raise ValueError(f"The bucket URI needs a namespace and a name: {HF_BUCKET_SCHEME}<namespace>/<name>")
+    return f"{namespace}/{name}", folder.strip("/")
+
+
 def location(provider_id: str, uri: str) -> tuple[str, str]:
-    """``(bucket or container, prefix)`` of an S3, GCS or Azure URI; ValueError when it does not fit the provider."""
+    """``(bucket or container, prefix)`` of an S3, GCS, Azure or Hugging Face bucket URI; ValueError when it does not
+    fit the provider."""
     if provider_id == "s3":
         return s3_location(uri)
+    if provider_id == "hf_bucket":
+        return hf_bucket_location(uri)
     schemes = {"gcs": ("gs://",), "azure": ("az://", "azure://")}[provider_id]
     scheme = next((x for x in schemes if uri.startswith(x)), None)
     if scheme is None:
@@ -147,6 +166,32 @@ def check_azure(row: StorageConnectionRow, credentials: str | None, client: Any 
     return "connected", None, ACCESS_NOTES.get(row.access)
 
 
+def check_hf_bucket(row: StorageConnectionRow, credentials: str | None, api: Any = None) -> Check:
+    """Status of a Hugging Face bucket connection; ``api`` replaces the ``HfApi`` (tests). No secret means an
+    anonymous read (token ``False``): the server's own token is not lent to a project's connection."""
+    import httpx
+    from huggingface_hub import HfApi
+    from huggingface_hub.errors import HfHubHTTPError
+
+    try:
+        bucket_id, prefix = hf_bucket_location(row.uri)
+        api = api or HfApi()
+        token: str | bool = credentials or False
+        api.bucket_info(bucket_id, token=token)
+        if prefix:
+            next(iter(api.list_bucket_tree(bucket_id, prefix=prefix, recursive=False, token=token)), None)
+    except ValueError as exc:
+        return "error", str(exc), None
+    except HfHubHTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "error"
+        if status in (401, 403, 404):
+            return "error", f"Hugging Face cannot open the bucket ({status}): it is missing or private; a private bucket needs a secret holding a token", None
+        return "error", f"Hugging Face refused the check ({status})", None
+    except (httpx.HTTPError, OSError) as exc:
+        return "error", f"Hugging Face cannot be reached: {type(exc).__name__}", None
+    return "connected", None, ACCESS_NOTES.get(row.access)
+
+
 def check_local(row: StorageConnectionRow) -> Check:
     folder = Path(row.uri).expanduser()
     if not folder.is_dir():
@@ -166,6 +211,8 @@ def check(row: StorageConnectionRow, credentials: str | None) -> Check:
         return check_gcs(row, credentials)
     if row.provider_id == "azure":
         return check_azure(row, credentials)
+    if row.provider_id == "hf_bucket":
+        return check_hf_bucket(row, credentials)
     if row.provider_id == "local":
         return check_local(row)
     return "error", f"{row.provider_id} connections are not supported yet", None

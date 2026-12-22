@@ -1,6 +1,6 @@
 """Browsing and reading a storage connection: the folders and files under its root, for the Browse screen and for
-importing a selection as a dataset (S3 and local-folder connections; GCS and Azure connections are checked but not
-browsed yet).
+importing a selection as a dataset (S3, Hugging Face bucket and local-folder connections; GCS and Azure connections are
+checked but not browsed yet).
 
 A ``StorageSource`` works on paths relative to the connection's root (``s3://bucket/prefix`` or an absolute folder).
 Every path a caller sends passes ``clean_path`` first: no ``..``, no empty or absolute segments, so a request cannot
@@ -15,6 +15,7 @@ import os
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -152,6 +153,66 @@ class S3Source:
             body.close()
 
 
+class HfBucketSource:
+    """A Hugging Face bucket (and optional folder) read through ``HfApi`` (or a test double).
+
+    ``token`` is the connection's secret, or ``False`` for an anonymous read. A page is read by listing the folder from
+    the start and skipping to the cursor (the API streams a listing, it has no page token). ``read`` downloads a whole
+    file: the size cap was checked from the listing before the job began, and a stop takes effect between files."""
+
+    def __init__(self, api: Any, bucket_id: str, prefix: str, token: str | bool) -> None:
+        self.api, self.bucket_id, self.token = api, bucket_id, token
+        self.root = prefix.strip("/")
+
+    def _full(self, path: str) -> str:
+        return "/".join(p for p in (self.root, path) if p)
+
+    def _relative(self, full: str) -> str:
+        return full[len(self.root) :].lstrip("/") if self.root else full
+
+    def _inside(self, full: str, base: str) -> bool:
+        """Whether ``full`` is ``base`` or below it (the listing's prefix filter alone would match ``base2`` too)."""
+        return not base or full == base or full.startswith(base + "/")
+
+    def children(self, path: str, cursor: str | None, limit: int) -> tuple[list[Entry], str | None]:
+        folder = self._full(path)
+        offset = int(cursor) if cursor and cursor.isdigit() else 0
+        listing = self.api.list_bucket_tree(self.bucket_id, prefix=folder or None, recursive=False, token=self.token)
+        window = list(islice((i for i in listing if self._inside(i.path, folder) and i.path != folder), offset, offset + limit + 1))
+        entries = [
+            Entry(name=item.path.rsplit("/", 1)[-1], path=self._relative(item.path), kind="folder")
+            if item.type == "directory"
+            else Entry(
+                name=item.path.rsplit("/", 1)[-1],
+                path=self._relative(item.path),
+                kind="file",
+                size=int(item.size),
+                modified=item.mtime or item.uploaded_at,
+            )
+            for item in window[:limit]
+        ]
+        return entries, str(offset + limit) if len(window) > limit else None
+
+    def walk(self, path: str) -> Iterator[tuple[str, int]]:
+        full = self._full(path)
+        if path:
+            for info in self.api.get_bucket_paths_info(self.bucket_id, [full], token=self.token):
+                yield self._relative(info.path), int(info.size)
+                return
+        for item in self.api.list_bucket_tree(self.bucket_id, prefix=full or None, recursive=True, token=self.token):
+            if item.type == "file" and self._inside(item.path, full):
+                yield self._relative(item.path), int(item.size)
+
+    def read(self, path: str, dest: Path, on_chunk: Chunk) -> int:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        self.api.download_bucket_files(
+            self.bucket_id, [(self._full(path), str(dest))], raise_on_missing_files=True, token=self.token
+        )
+        written = dest.stat().st_size
+        on_chunk(written)
+        return written
+
+
 class LocalSource:
     """A folder on the machine the API runs on, kept inside its root (symlinks that point out are not followed)."""
 
@@ -219,10 +280,15 @@ def make_source(provider_id: str, uri: str, credentials: str | None = None) -> S
         except ValueError as exc:
             raise DataSourceError(str(exc)) from exc
         return S3Source(client, bucket, prefix)
+    if provider_id == "hf_bucket":
+        from huggingface_hub import HfApi
+
+        bucket_id, prefix = connections.hf_bucket_location(uri)
+        return HfBucketSource(HfApi(), bucket_id, prefix, credentials or False)
     if provider_id == "local":
         from backend.core.features.data_sources import connection_rules
 
         return LocalSource(Path(connection_rules.check_uri("local", uri)).expanduser())
     raise ProviderUnavailableError(
-        f"Browsing a {provider_id} connection is not available yet; S3 and local folders are"
+        f"Browsing a {provider_id} connection is not available yet; S3, Hugging Face buckets and local folders are"
     )
