@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import logging
 import multiprocessing
+import os
 import queue
 import socket
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, cast
@@ -194,6 +196,58 @@ def wrap_model(model: nn.Module, ctx: DistContext) -> nn.Module:
 
         fully_shard(model)
     return model
+
+
+def deepspeed_engine(
+    model: nn.Module,
+    trainable: list[nn.Parameter],
+    optimizer: Any,
+    scheduler: Any,
+    zero_stage: int,
+    micro_batch: int,
+    accumulation: int,
+    clip: float,
+) -> tuple[Any, Any, Any]:
+    """A DeepSpeed ZeRO engine (stage 1 or 2) around ``model`` using the caller's optimizer and scheduler.
+
+    The engine takes over backward, gradient accumulation, clipping, the optimizer and the scheduler step. DeepSpeed
+    lives in its own environment (``deepspeed`` extra), so it is imported here and a missing install says so."""
+    try:
+        import deepspeed
+    except ImportError as exc:
+        raise RuntimeError("The deepspeed strategy needs the deepspeed package (the deepspeed extra / environment)") from exc
+    ctx = current()
+    if ctx is not None:  # the launchers DeepSpeed knows set these; ours spawns the ranks itself
+        os.environ.setdefault("LOCAL_RANK", str(ctx.local_rank))
+    config: dict[str, Any] = {
+        "train_micro_batch_size_per_gpu": micro_batch,
+        "gradient_accumulation_steps": accumulation,
+        "gradient_clipping": clip or 0.0,
+        "zero_optimization": {"stage": zero_stage},
+        "zero_allow_untested_optimizer": True,
+        "steps_per_print": 10**9,
+    }
+    engine, opt, _, sched = deepspeed.initialize(
+        model=model, model_parameters=trainable, optimizer=optimizer, lr_scheduler=scheduler, config=config
+    )
+    return engine, opt, sched
+
+
+@contextmanager
+def accumulating(model: nn.Module, ctx: DistContext | None, sync: bool) -> Iterator[None]:
+    """Gradient accumulation: with ``sync`` False the backward inside the block does not reduce gradients across ranks
+    (DDP ``no_sync``; FSDP2 ``set_requires_gradient_sync``). Outside a distributed run it does nothing."""
+    if ctx is None or sync or ctx.strategy == "deepspeed":  # the DeepSpeed engine counts micro-batches itself
+        yield
+    elif ctx.strategy == "fsdp":
+        cast("Any", model).set_requires_gradient_sync(False)
+        try:
+            yield
+        finally:
+            cast("Any", model).set_requires_gradient_sync(True)
+    else:
+        with cast("Any", model).no_sync():
+            yield
 
 
 def full_state_dict(model: nn.Module, ctx: DistContext | None) -> dict[str, torch.Tensor]:

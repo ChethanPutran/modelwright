@@ -73,6 +73,9 @@ spark = [
 kubernetes = [
     "kubernetes>=31",
 ]
+deepspeed = [
+    "deepspeed>=0.20.3",
+]
 
 [project.scripts]
 backend = "backend:main"

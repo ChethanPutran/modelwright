@@ -776,8 +776,13 @@ def _training() -> dict[str, Any]:
                 helperText=C.model_fields["distributed_strategy"].description, showWhen=multi_process,
                 options=[_opt("none", "Single process"), _opt("ddp", "DDP (data parallel)"),
                          _opt("fsdp", "FSDP (sharded)"),
-                         _opt("deepspeed", "DeepSpeed", disabled=True,
-                              note="Coming soon: runs in its own engine environment (D23 phase 5c)")],
+                         _opt("deepspeed", "DeepSpeed (ZeRO)",
+                              note="Runs in its own engine environment; vision-language models only so far")],
+            ),
+            _field(
+                "zero_stage", "ZeRO stage", "select", default=_default(C, "zero_stage"),
+                helperText=C.model_fields["zero_stage"].description, showWhen=multi_process,
+                options=[_opt(1, "1 (optimizer state)"), _opt(2, "2 (optimizer state and gradients)")],
             ),
             _field(
                 "num_processes", "Processes on this node (one per GPU)", "number", min=1, max=64,

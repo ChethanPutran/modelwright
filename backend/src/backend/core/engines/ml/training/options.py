@@ -40,9 +40,14 @@ class OptimExtras(BaseModel):
 class DistributedConfig(BaseModel):
     """Multi-process training: one node with several GPUs (or CPU processes), or several nodes."""
 
-    distributed_strategy: Literal["none", "ddp", "fsdp"] = Field(
+    distributed_strategy: Literal["none", "ddp", "fsdp", "deepspeed"] = Field(
         default="none",
-        description="none | ddp (replicate the model) | fsdp (shard parameters, gradients and optimizer state)",
+        description="none | ddp (replicate the model) | fsdp (shard parameters, gradients and optimizer state) | "
+        "deepspeed (ZeRO; its own engine environment, vision-language models only so far)",
+    )
+    zero_stage: Literal[1, 2] = Field(
+        default=2,
+        description="DeepSpeed ZeRO stage: 1 shards the optimizer state, 2 also the gradients (parameters stay whole)",
     )
     num_processes: int = Field(default=1, ge=1, le=MAX_PROCESSES, description="Processes on this node (one per GPU)")
     num_nodes: int = Field(
