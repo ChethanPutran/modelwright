@@ -19,6 +19,7 @@ from backend.api.schemas.data_generators import (
     DataGeneratorSummary,
     DataGeneratorWrite,
     GenerationReport,
+    GeneratorEstimate,
     GeneratorKindSpec,
     GeneratorPreview,
     GeneratorPreviewRequest,
@@ -203,6 +204,21 @@ async def get_preview_file(
     return FileResponse(path, media_type="image/png")
 
 
+@router.get("/{generator_id}/estimate", response_model=GeneratorEstimate)
+async def estimate_run(
+    generator_id: str,
+    request: Request,
+    rows: int | None = Query(None, ge=1, description="null: the document's default_rows"),
+    service: DataGeneratorService = Depends(get_data_generator_service),
+) -> GeneratorEstimate:
+    """For kinds that call a model: requests, tokens and the most a run of ``rows`` rows of the saved generator can
+    cost (400 for kinds that call none)."""
+    try:
+        return GeneratorEstimate.model_validate(await service.estimate(current_project(request), generator_id, rows))
+    except (DefinitionNotFoundError, GeneratorError) as exc:
+        raise _http_error(exc) from exc
+
+
 @router.post("/{generator_id}/runs", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)
 async def start_run(
     generator_id: str,
@@ -214,7 +230,7 @@ async def start_run(
     """Generate: a job that generates the rows, verifies them and writes a new version of the dataset."""
     try:
         config = await service.run_config(
-            current_project(request), generator_id, body.rows, body.dataset_name, body.revision or 0
+            current_project(request), generator_id, body.rows, body.dataset_name, body.revision or 0, body.cost_cap
         )
     except (DefinitionNotFoundError, GeneratorError) as exc:
         raise _http_error(exc) from exc

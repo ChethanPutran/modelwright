@@ -42,6 +42,7 @@ None.
 
 ### Tests
 
+- `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 
 <!-- module-facts:end -->

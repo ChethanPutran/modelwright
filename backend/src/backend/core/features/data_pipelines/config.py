@@ -8,6 +8,8 @@ MAX_SAMPLE_ROWS = 1000
 PREVIEW_SAMPLES_SHOWN = 8
 # A preview stops with an error after this long; it runs on a sample, so this is generous.
 PREVIEW_TIME_LIMIT_SECONDS = 60.0
+# A preview whose generator calls a language model waits for its answers (a few requests of several seconds each).
+PREVIEW_MODEL_TIME_LIMIT_SECONDS = 180.0
 # The preview process is killed this long after the time limit (start-up of the process, and a step stuck in one
 # call that never reaches the time-limit check; ISS-0159).
 PREVIEW_KILL_GRACE_SECONDS = 15.0

@@ -84,6 +84,15 @@ class RunContext:
     # Generators the graph's generator steps name, looked up before the run (steps/generator.py, D25).
     generators: dict[str, dict[str, Any]] = field(default_factory=dict)
     work_dir: Path | None = None  # where steps may write files for this run (generated images); removed after it
+    # For generators that call a model: the project secrets their documents reference (read before the run; a name
+    # that could not be read maps to the reason in secret_errors), where answers are cached, in-step progress
+    # (node id, fraction 0-1, message) and, in tests, a fake model client.
+    secrets: dict[str, str] = field(default_factory=dict)
+    secret_errors: dict[str, str] = field(default_factory=dict)
+    cache_dir: Path | None = None
+    progress: Callable[[str, float, str], None] = lambda node_id, fraction, message: None
+    llm_client: Callable[[Any], Any] | None = None
+    columns_only: bool = False  # the run only finds the columns: steps that call a paid model must not
 
 
 def materialise(ref: ImageRef) -> Image.Image:

@@ -20,7 +20,7 @@ for running steps (``runtime``).
 
 ### Used by other packages (its public interface)
 
-`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `runtime.REFERENCE_PREFIX`, `runtime.step_secret`, `runtime.with_secrets`, `store.DUE_SOON_DAYS`, `store.MAX_VALUE_CHARS`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.SecretStore`, `store.get_secret_store`, `store.reset_secret_store`
+`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `runtime.REFERENCE_PREFIX`, `runtime.references`, `runtime.step_secret`, `runtime.with_secrets`, `store.DUE_SOON_DAYS`, `store.MAX_VALUE_CHARS`, `store.NAME_PATTERN`, `store.SecretAccessError`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.SecretStore`, `store.get_secret_store`, `store.reset_secret_store`
 
 ### Depends on
 
@@ -28,7 +28,7 @@ for running steps (``runtime``).
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.bundles`, `features.collaboration`, `features.data_sources`, `features.deployment`, `features.stages`, `pipeline.compute`, `pipeline.engine`, `pipeline.engine.orchestration`, `main`
+`api.routes`, `controllers`, `features.bundles`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.stages`, `pipeline.compute`, `pipeline.engine`, `pipeline.engine.orchestration`, `main`
 
 ### Settings read
 
@@ -39,5 +39,6 @@ for running steps (``runtime``).
 - `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_secret_rotation_policy.py`
 - `backend/tests/api/test_secrets.py`
+- `backend/tests/data_pipelines/test_generator_llm_step.py`
 
 <!-- module-facts:end -->

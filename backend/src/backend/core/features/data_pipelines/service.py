@@ -21,7 +21,7 @@ from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuil
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import graph
 from backend.core.features.data_pipelines.config import COLUMN_SAMPLE_ROWS, PREVIEW_TTL_SECONDS
-from backend.core.features.data_pipelines.generator_refs import lookup_generators
+from backend.core.features.data_pipelines.generator_refs import generator_job_extras, lookup_generators
 from backend.core.features.data_pipelines.preview import recorded_files
 from backend.core.features.data_pipelines.preview_worker import PREVIEW_SETTINGS, PreviewJob, run_preview
 from backend.core.features.data_pipelines.store import PreviewStore
@@ -167,6 +167,7 @@ class DataPipelineService:
             now=now,
             settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
             generators=generators,
+            **await generator_job_extras(project_id, generators, f"preview of {saved['name']}"),
         )
         try:
             result = await asyncio.to_thread(run_preview, job)
