@@ -193,6 +193,9 @@ class Settings(BaseSettings):
     # Ceiling on each scraper's request rate (requests per second, polite HTTP client): a run asking for more is held to
     # it. Editable from the Settings screen (runtime_settings.py, which also holds its limits).
     SCRAPER_MAX_REQUESTS_PER_SECOND: float = 20.0
+    # Data generators that call a language model (D25 phase 2) reach public HTTPS endpoints only, unless the endpoint's
+    # base URL starts with one of these (a local vLLM, Ollama or llama.cpp server, e.g. "http://localhost:8001/v1").
+    DATA_GENERATION_LLM_URLS: list[str] = []
 
     # Largest dataset upload (and the largest a zip may unpack to), in MB (ISS-0026).
     MAX_UPLOAD_MB: int = 1024

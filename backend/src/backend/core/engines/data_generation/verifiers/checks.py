@@ -14,6 +14,7 @@ from pydantic import Field
 
 from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext, GeneratorError
 from backend.core.engines.data_generation.verifiers.base import Verifier, VerifierSettings, VerifyResult
+from backend.core.engines.data_generation.verifiers.text_checks import TEXT_VERIFIERS
 
 ALL = frozenset({"tabular", "timeseries", "image", "text"})
 LABELLED = frozenset({"tabular", "image", "text"})
@@ -172,5 +173,6 @@ VERIFIERS: dict[str, Verifier] = {
             check=check_balance,
             default_for=LABELLED,
         ),
+        *TEXT_VERIFIERS,
     )
 }

@@ -98,13 +98,4 @@ KINDS = [
         label_field="label_column",
         generate=generate_templates,
     ),
-    GeneratorKind(
-        id="text.llm",
-        name="Written by a language model",
-        modality="text",
-        description="Examples written by an LLM from a topic taxonomy or a few of your own examples.",
-        settings=KindSettings,
-        output="table",
-        disabled_note="Coming soon (D25 phase 2)",
-    ),
 ]

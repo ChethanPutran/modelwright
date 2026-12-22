@@ -24,13 +24,29 @@ class GeneratedRecord:
     image: Path | None = None
 
 
+def _no_secret(name: str) -> str:
+    raise GeneratorError(f"secret://{name} is not available to this run", "settings")
+
+
 @dataclass
 class GenerationContext:
-    """The seed, the pause/stop/time check (call it in loops) and a folder for files (image kinds need one)."""
+    """The seed, the pause/stop/time check (call it in loops), a folder for files (image kinds need one) and, for
+    kinds that call a model, the run's secrets, response cache, cost cap, progress and an injectable client."""
 
     seed: int
     checkpoint: Callable[[], None] = lambda: None
     work_dir: Path | None = None
+    secret: Callable[[str], str] = _no_secret  # secret name -> value (read through the project's secret store)
+    cache_dir: Path | None = None  # where model responses are cached; None: no cache
+    max_cost: float | None = None  # the run's cost cap in the kind's currency; None: the kind's own cap only
+    progress: Callable[[float, str], None] = lambda fraction, message: None
+    llm_client: Callable[[Any], Any] | None = None  # settings -> client; tests pass a fake, None builds the real one
+    # What the kind measured (requests, tokens, cost, cache hits, why it stopped) and rows it rejected by reason; the
+    # run copies them into the result's metrics and funnel.
+    metrics: dict[str, Any] = field(default_factory=dict)
+    rejected: dict[str, int] = field(default_factory=dict)
+    # Texts of datasets a verifier compares against, by (dataset id, column), loaded before the run (decontamination).
+    references: dict[tuple[str, str], list[str]] = field(default_factory=dict)
 
     def folder(self) -> Path:
         if self.work_dir is None:

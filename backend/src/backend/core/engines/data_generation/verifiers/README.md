@@ -15,6 +15,7 @@ The verifiers, by id, in the catalog's order.
 - `__init__.py`: The verifiers, by id, in the catalog's order.
 - `base.py`: What a verifier is: a check over generated records that keeps, drops (with a reason) or flags each one.
 - `checks.py`: The verifiers of phase 1: validity (missing, non-finite, text length, images that do not decode), duplicates and label balance. Each drop is counted under a reason.
+- `text_checks.py`: Verifiers for generated text (D25 §6, phase 2): model refusals and boilerplate, near-duplicates (MinHash over word shingles, banded so only likely pairs are compared) and decontamination against an evaluation dataset (word n-gram overlap). A language check needs a language-identification dependency and is a follow-up.
 
 ### Used by other packages (its public interface)
 
@@ -35,5 +36,6 @@ None.
 ### Tests
 
 - `backend/tests/data_generation/test_generators.py`
+- `backend/tests/data_generation/test_text_verifiers.py`
 
 <!-- module-facts:end -->

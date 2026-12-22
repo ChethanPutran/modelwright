@@ -34,6 +34,9 @@ class GeneratorKind:
     label_field: str | None = None  # the settings field naming the label column, if the kind makes labels
     generate: Generate | None = None  # None: listed as coming soon, refused when saved or run
     disabled_note: str | None = None
+    warning: str | None = None  # shown beside the kind (e.g. a model provider's terms)
+    calls_model: bool = False  # costs money or GPU time per row: previews stay small and wait longer
+    estimate: Callable[[Any, int], dict[str, Any]] | None = None  # settings, rows -> requests, tokens, cost
 
     @property
     def available(self) -> bool:

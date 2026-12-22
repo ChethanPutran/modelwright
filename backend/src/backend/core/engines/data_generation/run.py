@@ -19,6 +19,7 @@ class GenerationResult:
     generated: int
     dropped: dict[str, int] = field(default_factory=dict)  # "verifier:reason" -> rows
     metrics: dict[str, Any] = field(default_factory=dict)  # verifier id -> its metrics
+    generation: dict[str, Any] = field(default_factory=dict)  # what the kind measured: requests, tokens, cost, stop
 
     def funnel(self) -> dict[str, Any]:
         return {"generated": self.generated, "kept": len(self.records), "dropped": dict(self.dropped)}
@@ -31,7 +32,10 @@ def generate(parsed: ParsedGenerator, rows: int, ctx: GenerationContext) -> Gene
     if parsed.kind.generate is None:
         raise GeneratorError(f"{parsed.kind.name} is not available yet", "kind")
     records = list(parsed.kind.generate(parsed.settings, rows, ctx))
-    result = GenerationResult(records=records, generated=len(records))
+    result = GenerationResult(records=records, generated=len(records) + sum(ctx.rejected.values()))
+    for reason, count in ctx.rejected.items():
+        result.dropped[f"generator:{reason}"] = count
+    result.generation = dict(ctx.metrics)
     for verifier, settings in parsed.verifiers:
         ctx.checkpoint()
         outcome = verifier.check(result.records, settings, ctx)

@@ -46,7 +46,7 @@ Network collection goes through `PoliteHttpClient` (rate limits, timeouts, no pr
 
 ### Used by other packages (its public interface)
 
-`collector.MultiSourceCollector`, `collector.save_documents`, `config.BaseConfig`, `config.DataCollectionConfig`, `images.write_manifest`, `sources.BlockedAddressError`, `sources.HttpError`, `sources.PoliteHttpClient`, `sources.SCRAPER_CLASSES`
+`collector.MultiSourceCollector`, `collector.save_documents`, `config.BaseConfig`, `config.DataCollectionConfig`, `images.write_manifest`, `sources.BlockedAddressError`, `sources.HttpError`, `sources.PoliteHttpClient`, `sources.SCRAPER_CLASSES`, `sources.is_public_address`
 
 ### Depends on
 
@@ -54,7 +54,7 @@ Network collection goes through `PoliteHttpClient` (rate limits, timeouts, no pr
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `engines.model_import`, `features.data_sources`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `engines.data_generation.llm`, `engines.model_import`, `features.data_sources`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
