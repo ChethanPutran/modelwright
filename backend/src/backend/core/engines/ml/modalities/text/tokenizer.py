@@ -45,6 +45,7 @@ def train_tokenizer(
     total_chars = sum(len(t) for t in texts)
     report(15, f"Training {kind} tokenizer (vocab {vocab_size}) on {len(texts)} texts, {total_chars:,} characters")
 
+    trainer: trainers.Trainer
     if kind == "bpe":
         tok = Tokenizer(models.BPE())
         tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
