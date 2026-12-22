@@ -1044,6 +1044,27 @@ def _data_pipeline() -> dict[str, Any]:
     }
 
 
+def _dataset_publish() -> dict[str, Any]:
+    from backend.core.engines.ml.hub_config import DatasetPublishConfig as C
+
+    return {
+        "id": "dataset_publish",
+        "name": "Publish dataset",
+        "color": "#f59e0b",
+        "produces": [],
+        "requires": [],
+        "fields": [
+            _field("dataset_path", "Dataset", "artifact", accept=["raw_data", "clean_data"],
+                   helperText=UPSTREAM_DATA),
+            _field("hub_repo", "Hugging Face dataset repository", "text", required=True, default="",
+                   helperText=C.model_fields["hub_repo"].description),
+            _field("hub_private", "Private repository", "boolean", default=_default(C, "hub_private"),
+                   helperText=C.model_fields["hub_private"].description),
+        ],
+        "advancedFields": [_field("description", "Commit message", "text", default="")],
+    }
+
+
 def _release() -> dict[str, Any]:
     from backend.core.engines.ml.serving.release_config import ReleaseConfig as C
 
@@ -1287,6 +1308,7 @@ BUILDERS = [
     _deployment,
     _batch_inference,
     _release,
+    _dataset_publish,
 ]
 
 
@@ -1321,7 +1343,7 @@ COMPUTE_FIELDS = [
 ]
 
 
-HUB_TOKEN_STAGES = ("evaluation", "batch_inference", "optimization", "deployment", "release")
+HUB_TOKEN_STAGES = ("evaluation", "batch_inference", "optimization", "deployment", "release", "dataset_publish")
 
 
 def _hub_token_field() -> dict[str, Any]:
@@ -1385,6 +1407,7 @@ PALETTE: list[dict[str, Any]] = [
             {"label": "Optimize", "stage": "optimization"},
             {"label": "Batch inference", "stage": "batch_inference"},
             {"label": "Release", "stage": "release"},
+            {"label": "Publish dataset", "stage": "dataset_publish"},
             {"label": "Deploy", "stage": "deployment"},
         ],
     },

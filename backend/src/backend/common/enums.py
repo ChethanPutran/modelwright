@@ -41,6 +41,7 @@ class JobType(Enum):
     MODEL_GRAPH = "model_graph"
     DATA_PIPELINE = "data_pipeline"
     RELEASE = "release"
+    DATASET_PUBLISH = "dataset_publish"
     # Data jobs started from the data screens, not the builder (ISS-0200): one-step runs on the orchestrator.
     DATASET_IMPORT = "dataset_import"
     LABELING_SUGGESTIONS = "labeling_suggestions"
@@ -91,6 +92,7 @@ class NodeType(Enum):
     MODEL_GRAPH = "model_graph"
     DATA_PIPELINE = "data_pipeline"
     RELEASE = "release"
+    DATASET_PUBLISH = "dataset_publish"
     DATASET_IMPORT = "dataset_import"
     LABELING_SUGGESTIONS = "labeling_suggestions"
     LABELING_DATASET_VERSION = "labeling_dataset_version"

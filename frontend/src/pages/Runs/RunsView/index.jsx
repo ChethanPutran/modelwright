@@ -1,11 +1,12 @@
 // The Runs screen (?tab=runs): recent model runs in the list pane (All, Active, Failed), and the chosen run on the
 // right: its headline figures, a metric chart by epoch and the step timeline. The list and the timeline are the real
-// GET /pipelines/executions; the header facts (seed, commit, who started it) and the epoch and memory figures come
+// GET /pipelines/executions, every kind of run (data, training, evaluation, release, deployment), narrowed by the kind
+// filter (?kind=, so another screen can link to its kind of run); the header facts (seed, commit, who started it) and the epoch and memory figures come
 // from GET /pipelines/executions/{id} (RunDetail, d21), the chart from the run's stored metrics. A project without runs
 // shows the Runs empty state (EmptyStates design) instead. A failed run links to its FailedRun screen. A run that a
 // recipe configured names it under the heading (RunRecipe), with a re-run that keeps the same recipe revision.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, LinearProgress } from '@mui/material';
+import { Alert, Box, Button, LinearProgress, MenuItem, Select } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { runLogsPath } from '../../../navigation/objectRoutes';
 import ProjectEmptyScreen from '../../../components/ProjectEmptyScreen';
@@ -23,6 +24,7 @@ import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
 import RunRecipe from './RunRecipe';
+import { hasKind, kindOptions } from './runKinds';
 import { RERUN_SAME_RECIPE } from './runRecipe';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
@@ -54,10 +56,18 @@ export default function RunsView({ onOpenInBuilder }) {
   const [filter, setFilter] = useState('all');
   // A paused run keeps status 'running' with control 'paused' (ISS-0254): show it as paused.
   const runs = useApiData(
-    () => listRuns(50).then((all) => all.filter((r) => r.pipeline_kind !== 'data').map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
+    () => listRuns(50).then((all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
     'runs',
   );
-  const shown = (runs.data || []).filter(KEEP[filter]);
+  const kind = params.get('kind') || 'all';
+  const kinds = kindOptions(runs.data);
+  const setKind = (next) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    if (next === 'all') n.delete('kind'); else n.set('kind', next);
+    n.delete('run');
+    return n;
+  }, { replace: true });
+  const shown = (runs.data || []).filter(KEEP[filter]).filter(hasKind(kind));
   const chosenId = params.get('run') || shown[0]?.execution_id || null;
   const run = (runs.data || []).find((r) => r.execution_id === chosenId) || null;
   const detail = useApiData(() => chosenId && getRun(chosenId), `run|${chosenId}`);
@@ -156,6 +166,18 @@ export default function RunsView({ onOpenInBuilder }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '18px', lineHeight: 'normal' }}>
       <MasterList
         title="Runs"
+        subtitle={(
+          <Select
+            variant="standard"
+            disableUnderline
+            value={kinds.some((o) => o.id === kind) ? kind : 'all'}
+            onChange={(e) => setKind(e.target.value)}
+            inputProps={{ 'aria-label': 'Kind of run' }}
+            sx={{ fontSize: 11, color: 'text.secondary', '& .MuiSelect-select': { py: 0 } }}
+          >
+            {kinds.map((o) => <MenuItem key={o.id} value={o.id} sx={{ fontSize: 12 }}>{o.label}</MenuItem>)}
+          </Select>
+        )}
         width={270}
         actions={<SegmentedControl variant="pill" ariaLabel="Filter" value={filter} onChange={setFilter} options={FILTERS} small sx={filterSx} />}
         items={shown.map((r) => {

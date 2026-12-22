@@ -20,6 +20,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `data_collection.py`: Data collection stage: run the job's scrapers in parallel and save the documents they collect.
 - `data_jobs.py`: Handlers of the data jobs started from the data screens (ISS-0200): a Hub import, labeling suggestions and saving labels as a dataset version.
 - `data_pipeline.py`: Build a data pipeline revision into a new dataset version (core/features/data_pipelines/build.py).
+- `dataset_publish.py`: Publish a dataset: upload the upstream dataset (a folder or a file) to a Hugging Face Hub dataset repository.
 - `deployment.py`: Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint.
 - `evaluation.py`: Evaluate a model on a dataset: a language model (loss, perplexity, token accuracy, samples), a graph model or a vision-language model (caption loss, BLEU-4, CIDEr, samples).
 - `featurize.py`: Turn raw data of a modality (a time series, image, audio or video folder) into what a trainer reads.

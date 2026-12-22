@@ -150,6 +150,7 @@ class EvaluationReports:
             "task": task_of(report),
             "headline": headline(report),
             "execution_id": step["execution_id"],
+            "node_id": step.get("node_id"),
             "run_number": step.get("run_number"),
             "created_at": _created_at(step),
         }

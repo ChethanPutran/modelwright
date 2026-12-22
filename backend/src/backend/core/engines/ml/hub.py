@@ -85,11 +85,43 @@ def hub_root(runtime_path: str | Path) -> Path:
 Downloader = Callable[..., str]
 
 
+@dataclass(frozen=True)
+class Pulled:
+    """A repository downloaded at one commit: where it is, and the commit (the revision as the Hub resolved it)."""
+
+    folder: Path
+    commit: str
+
+
+def resolve_commit(ref: HubRef, token: str | None = None, api: Any = None) -> str:
+    """The commit a revision (a branch, a tag or none = main) points to now, so the run can say what it used."""
+    try:
+        if api is None:
+            import huggingface_hub  # imported when used
+
+            api = huggingface_hub.HfApi()
+        sha = api.model_info(ref.repo_id, revision=ref.revision, token=token or False).sha
+    except ImportError as exc:
+        raise HubError("Reading from the Hub needs the Python package huggingface_hub") from exc
+    except Exception as exc:
+        raise HubError(_explain(exc, ref.repo_id, bool(token))) from exc
+    if not isinstance(sha, str) or not sha:
+        raise HubError(f"Hugging Face did not say which commit {ref.repo_id} is at")
+    return sha
+
+
 def pull_model(
-    ref: HubRef, runtime_path: str | Path, token: str | None = None, downloader: Downloader | None = None
-) -> Path:
-    """Download the repository (an interrupted download resumes) and return its folder under ``models/hub``."""
-    target = hub_root(runtime_path) / ref.folder
+    ref: HubRef,
+    runtime_path: str | Path,
+    token: str | None = None,
+    downloader: Downloader | None = None,
+    api: Any = None,
+) -> Pulled:
+    """Download the repository at the commit its revision points to (an interrupted download resumes) and return the
+    folder under ``models/hub`` with that commit. The folder is named by the commit, so two runs at different commits
+    do not overwrite each other's files."""
+    commit = resolve_commit(ref, token, api)
+    target = hub_root(runtime_path) / HubRef(ref.repo_id, commit).folder
     target.mkdir(parents=True, exist_ok=True)
     try:
         if downloader is None:
@@ -98,7 +130,7 @@ def pull_model(
             downloader = huggingface_hub.snapshot_download
         downloader(
             repo_id=ref.repo_id,
-            revision=ref.revision,
+            revision=commit,
             local_dir=str(target),
             token=token or False,  # False: anonymous, never the server's own token
             ignore_patterns=PULL_IGNORED,
@@ -107,8 +139,8 @@ def pull_model(
         raise HubError("Reading from the Hub needs the Python package huggingface_hub") from exc
     except Exception as exc:
         raise HubError(_explain(exc, ref.repo_id, bool(token))) from exc
-    logger.info("Pulled %s%s to %s", ref.repo_id, f"@{ref.revision}" if ref.revision else "", target)
-    return target
+    logger.info("Pulled %s at %s to %s", ref.repo_id, commit[:12], target)
+    return Pulled(target, commit)
 
 
 Uploader = Callable[..., Any]
@@ -123,11 +155,11 @@ def push_folder(
     message: str = "Uploaded from Modelwright",
     api: Any = None,
 ) -> str:
-    """Create the repository if needed and upload ``folder`` to it; returns the repository's URL."""
+    """Create the repository if needed and upload ``folder`` (a folder, or one file) to it; returns its URL."""
     if not REPO_ID.match(repo_id):
         raise ValueError(f"'{repo_id}' is not a Hub repository id: write owner/name")
-    if not folder.is_dir():
-        raise ValueError(f"Nothing to upload: {folder} is not a folder")
+    if not folder.exists():
+        raise ValueError(f"Nothing to upload: {folder} does not exist")
     if not token:
         raise HubError("Publishing to the Hub needs a token: set 'Hub token' to a secret holding one with write access")
     try:
@@ -136,13 +168,22 @@ def push_folder(
 
             api = HfApi(token=token)
         api.create_repo(repo_id, repo_type=repo_type, private=private, exist_ok=True)
-        api.upload_folder(
-            repo_id=repo_id,
-            folder_path=str(folder),
-            repo_type=repo_type,
-            commit_message=message,
-            ignore_patterns=PUSH_IGNORED,
-        )
+        if folder.is_file():
+            api.upload_file(
+                path_or_fileobj=str(folder),
+                path_in_repo=folder.name,
+                repo_id=repo_id,
+                repo_type=repo_type,
+                commit_message=message,
+            )
+        else:
+            api.upload_folder(
+                repo_id=repo_id,
+                folder_path=str(folder),
+                repo_type=repo_type,
+                commit_message=message,
+                ignore_patterns=PUSH_IGNORED,
+            )
     except ImportError as exc:
         raise HubError("Publishing to the Hub needs the Python package huggingface_hub") from exc
     except Exception as exc:

@@ -31,6 +31,7 @@ This folder holds the analysis and design for evolving this repository, today an
 | D23 | [Compute nodes, workers and how steps and projects use them](d23-compute-nodes-and-workers.md) | Draft: nodes and compute units, node agent, runtimes (process, Docker, Kubernetes, auto), step routing, engines, project parallelism and isolation |
 | D24 | [Image-text data and vision-language model training](d24-vision-language-models.md) | Design: image-caption datasets (Hub and scraped), the `image_text` format, LoRA fine-tuning of a pretrained VLM, serving and evaluation, phases |
 | D25 | [Data generation](d25-data-generation.md) | Design: a Data generators screen and `generator` source step; generating custom training data per modality, LLM backends, the verifier chain (validity, diversity, fidelity, utility), provenance and split safety, phases |
+| D26 | [Model serving](d26-model-serving.md) | Design: live deployment logs (startup log, then container output), per-user API keys, rate limits and throttling in the shared serving layer, stored inputs, GPU images, Stop and Start, a runtime registry with vLLM, an OpenAI-compatible API and one request and error shape, and Try it with the project's datasets |
 | — | [Issues](ISSUES.md) | Bugs, mismatches, gaps and debt (`ISS-NNNN`) |
 | — | [TODO](../../TODO.md) | Planned work that is not a defect |
 

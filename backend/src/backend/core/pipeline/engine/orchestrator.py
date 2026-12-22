@@ -35,7 +35,7 @@ from backend.core.pipeline.engine.optimizer import PipelineOptimizer
 from backend.core.pipeline.engine.plugins import NodeDispatcher, load_named
 from backend.core.pipeline.engine.quotas import get_quota_gate
 from backend.core.pipeline.engine.retry_handler import RetryHandler
-from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind
+from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind, run_kinds
 from backend.core.pipeline.engine.scheduler import PipelineScheduler, PriorityScheduler, node_requirements
 from backend.core.pipeline.engine.state_manager import PipelineStateManager, RedisStateStorage
 from backend.core.pipeline.execution.async_executor import AsyncExecutor
@@ -746,6 +746,7 @@ class PipelineOrchestrator:
         for run in merged[:limit]:  # entries are fresh dicts (snapshots), so they are annotated in place
             run["headline_metric"] = headline_metric(run.get("steps") or [])
             run["pipeline_kind"] = pipeline_kind(run.get("steps") or [])
+            run["run_kinds"] = run_kinds(run.get("steps") or [])
         return merged[:limit]
 
     async def record_refused_run(

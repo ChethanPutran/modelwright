@@ -62,7 +62,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `executor.py`: Pipeline executor: runs a pipeline's nodes in dependency order with scheduling, retries, pause and stop.
 - `fingerprints.py`: Hashes that say what a run and each of its steps were made of (D22 §5).
 - `gates.py`: ``run_if`` gates: a step that runs only when an upstream step's output says so (D22 §4.7).
-- `hub_models.py`: Models named ``hf://owner/name`` become local folders before a step runs (D24 §8).
+- `hub_models.py`: Models named ``hf://owner/name`` become local folders before a step runs (D24 §6.1).
 - `input_wiring.py`: Which step supplies each input of each step, before anything runs.
 - `job_builder.py`: Typed jobs for pipeline steps that arrive as plain settings (ISS-0191).
 - `job_view.py`: The compact, JSON-safe view of a job used by the Jobs list and stored in the run store's ``jobs`` table.

@@ -4,6 +4,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
+import { runLogsPath } from '../../navigation/objectRoutes';
 import { SegmentedControl, StatTile, ToolbarActions, designTileSx, useConfirm } from '../../components/ui';
 import MasterList from '../../components/ui/MasterList';
 import PageHeading from '../../components/ui/PageHeading';
@@ -136,6 +137,9 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const toolbar = (
     <>
       <ToolbarActions>
+        {data?.summary?.execution_id && (
+          <Button variant="outlined" title="The log of the run step that deployed it" onClick={() => navigate(runLogsPath(data.summary.execution_id, data.summary.node_id))}>Logs</Button>
+        )}
         <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
         {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><ActionButton icon={SystemUpdateAltOutlined} label="Upgrade…" onClick={upgrade}/></Can>}
         <Can action="deploy" what="restart a deployment"><Button variant="outlined" onClick={restart}>Restart</Button></Can>

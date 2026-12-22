@@ -1,5 +1,7 @@
-// The sidebar's sections (Overview, Data, Build, Train, Ship), as the Sidebar design draws them plus Data › Generators
-// (D25). A dashboard tab is addressed as /dashboard?tab=<key>. Screens without a sidebar row (OTHER_SCREENS) name the row they belong to,
+// The sidebar's sections (Overview and Runs, Data, Build, Train, Ship), as the Sidebar design draws them plus Data ›
+// Generators (D25); Runs sits at the top because it lists every kind of run (data, training, evaluation, release,
+// deployment), not only training. A dashboard tab is addressed as /dashboard?tab=<key>. Screens without a sidebar row
+// (OTHER_SCREENS) name the row they belong to,
 // as the designs highlight it. Pure data and functions, so it can be tested without React.
 
 export const DASHBOARD_TABS = ['builder', 'runs', 'history', 'jobs', 'logs', 'artifacts'];
@@ -7,7 +9,10 @@ export const DASHBOARD_TABS = ['builder', 'runs', 'history', 'jobs', 'logs', 'ar
 export const SECTIONS = [
   {
     label: '',
-    items: [{ id: 'overview', label: 'Overview', icon: 'overview', path: '/overview' }],
+    items: [
+      { id: 'overview', label: 'Overview', icon: 'overview', path: '/overview' },
+      { id: 'runs', label: 'Runs', icon: 'runs', path: '/dashboard', tab: 'runs' },
+    ],
   },
   {
     label: 'Data',
@@ -33,7 +38,6 @@ export const SECTIONS = [
     label: 'Train',
     items: [
       { id: 'recipes', label: 'Recipes', icon: 'recipes', path: '/recipes' },
-      { id: 'runs', label: 'Runs', icon: 'runs', path: '/dashboard', tab: 'runs' },
       { id: 'compare', label: 'Compare', icon: 'compare', path: '/compare' },
       { id: 'sweeps', label: 'Sweeps', icon: 'sweeps', path: '/sweeps' },
       { id: 'checkpoints', label: 'Checkpoints', icon: 'checkpoints', path: '/runs/latest/checkpoints' },
