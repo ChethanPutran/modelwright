@@ -192,7 +192,7 @@ Project dashboard: KPI tiles, headline metric per run chart, production model ca
 |---|---|
 | `GET /projects` | Header name, description, created_at for the current project (or the new GET /projects/{project_id} below). |
 | `GET /projects/{project_id}/members` | '4 members' count; Share… opens member management (PUT/DELETE members). |
-| `GET /pipelines/executions` | Recent runs table: execution_id, pipeline_name, status, started_at, ended_at (duration). Needs run_number and headline_metric (extension in Workspace/Overview below). |
+| `GET /pipelines/executions` | Recent runs table: execution_id, pipeline_name, status, started_at, ended_at (duration). Needs run_number and headline_metric (extension in Workspace/Overview below). Each run also carries `run_kinds`, the kinds of work its steps do (data, train, evaluate, optimize, release, deploy, inference, other; `run_store.STEP_KINDS`), behind the Runs screen's kind filter (`?kind=`, ISS-0539). |
 
 **Extends**
 

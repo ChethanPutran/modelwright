@@ -37,9 +37,11 @@ export default function LogsView({ executionId }) {
   const [picked, setPicked] = useState({ runId: null, nodeId: undefined });
   const runId = params.get('run') || executionId || runList[0]?.execution_id || null;
   const run = runList.find((r) => r.execution_id === runId) || null;
-  // The step shown: the one picked, else the running step (the whole run when none is running).
+  // The step shown: the one picked, else the one the link named (?step=, on that run), else the running step (the whole
+  // run when none is running).
   const runningStep = run?.steps?.find((st) => st.status === 'running')?.node_id || null;
-  const nodeId = picked.runId === runId && picked.nodeId !== undefined ? picked.nodeId : runningStep;
+  const linkedStep = params.get('run') === runId ? params.get('step') : null;
+  const nodeId = picked.runId === runId && picked.nodeId !== undefined ? picked.nodeId : linkedStep || runningStep;
   const live = LIVE_RUN_STATES.has(run?.status);
 
   const [level, setLevel] = useState('');

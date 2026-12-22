@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useNavigate, useParams } from 'react-router-dom';
+import { runLogsPath } from '../../navigation/objectRoutes';
 import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
 import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
 import PageHeading from '../../components/ui/PageHeading';
@@ -129,6 +130,9 @@ function Report({ reportId }) {
           { id: 'previous_version', label: data?.baseline?.model_version ? `vs v${data.baseline.model_version}` : 'vs previous' },
         ]}
       />
+      {data?.summary?.execution_id && (
+        <Button size="small" variant="outlined" title="The log of the run step that evaluated it" onClick={() => navigate(runLogsPath(data.summary.execution_id, data.summary.node_id))}>Logs</Button>
+      )}
       <Button size="small" variant="outlined" onClick={exportPdf}>Export PDF</Button>
       <ActionButton icon={ShareOutlined} label="Share…" onClick={share}/>
     </ToolbarActions>
