@@ -2,10 +2,20 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+# Data types whose featurizer can run as Spark jobs (D24 phase 6b); the others have one engine.
+SPARK_MODALITIES: tuple[str, ...] = ("image_text",)
+FeaturizeEngine = Literal["pandas", "pyspark"]
 
 
 class FeaturizeConfig(BaseModel):
+    engine: FeaturizeEngine = Field(
+        default="pandas",
+        description="pandas (one process) or pyspark (Spark jobs; for the data types that support it: image_text)",
+    )
+    spark_cores: int = Field(default=0, ge=0, le=512, description="PySpark local mode: worker threads (0 = all cores)")
+    spark_memory_gb: float = Field(default=0, ge=0, le=1024, description="PySpark: driver memory in GB (0 = Spark's default)")
     modality: str = Field(
         default="timeseries", description="Data type to featurize (see ml.modalities; those with a featurizer)"
     )
@@ -71,3 +81,11 @@ class FeaturizeConfig(BaseModel):
     # Video (modality "video"): sampled frames become an image folder (see ml/modalities/video/frames.py).
     frames_per_clip: int = Field(default=8, ge=1, le=256, description="Evenly spaced frames sampled from each clip")
     frame_size: int = Field(default=112, ge=8, le=1024, description="Side of the square frames written (pixels)")
+
+    @model_validator(mode="after")
+    def _engine_fits_the_data_type(self) -> "FeaturizeConfig":
+        if self.engine == "pyspark" and self.modality not in SPARK_MODALITIES:
+            raise ValueError(
+                f"The PySpark engine cleans {', '.join(SPARK_MODALITIES)} data; '{self.modality}' runs on one process"
+            )
+        return self

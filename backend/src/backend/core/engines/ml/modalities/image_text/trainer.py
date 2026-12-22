@@ -10,7 +10,7 @@ loads like the base model, and a few captions are generated as a sample.
 With ``distributed`` set (strategy ``ddp``, ``num_processes`` > 1) the run is spawned across ranks, one per GPU: each
 rank holds the model, takes its slice of every global batch (``batch_size`` is per rank), gradients are averaged by
 DDP, and rank 0 evaluates, saves and reports. ``fsdp`` shards the whole model; ``deepspeed`` runs ZeRO stage 1 or 2
-(optimizer state, and gradients, sharded; parameters whole). Both write no checkpoints (ISS-0533) and save one whole model.
+(optimizer state, and gradients, sharded; parameters whole). Both checkpoint and resume (every rank takes part; the output folder must be one all ranks reach; a DeepSpeed resume needs the same number of ranks) and save one whole model.
 
 The loop is written out (no ``Trainer``) so stop, pause and resume behave as in the other trainers: every
 ``checkpoint_steps`` and when stopped it writes ``checkpoints/checkpoint-<step>`` (adapter, projector, optimizer,
@@ -48,6 +48,7 @@ PROJECTOR_WORDS = ("projector", "connector", "merger")
 LORA_PREFERRED = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj", "qkv_proj", "c_attn")
 MIN_IMAGES_FOR_VALIDATION_SPLIT = 5
 ADAPTER_DIR, PROJECTOR_FILE, OPTIMIZER_FILE, STATE_FILE = "adapter", "projector.pt", "optimizer.pt", "state.json"
+SHARDED = ("fsdp", "deepspeed")  # strategies whose checkpoint every rank takes part in
 SCHEDULERS = ("linear", "cosine", "constant")
 
 
@@ -205,42 +206,85 @@ def _stream(pairs: list[Pair], batch_size: int, seed: int, rank: int = 0, world:
 
 
 def _save_checkpoint(
-    model: Any, optimizer: Any, scheduler: Any, step: int, root: Path, limit: int | None, history: list[dict[str, Any]]
+    model: Any,
+    optimizer: Any,
+    scheduler: Any,
+    step: int,
+    root: Path,
+    limit: int | None,
+    history: list[dict[str, Any]],
+    ctx: Any = None,
+    engine: Any = None,
 ) -> Path:
+    """Write ``checkpoint-<step>``. Single process and DDP: rank 0 calls it. FSDP and DeepSpeed: every rank calls it
+    (the state is sharded), and rank 0 writes the step, the history and removes old checkpoints."""
     import torch
 
+    from backend.core.engines.ml.training import distributed
+
+    strategy = ctx.strategy if ctx is not None else "none"
     target = root / f"checkpoint-{step}"
     target.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(str(target / ADAPTER_DIR))
-    projector = {n: p.detach().cpu() for n, p in model.named_parameters() if p.requires_grad and "lora_" not in n}
-    torch.save(projector, target / PROJECTOR_FILE)
-    torch.save({"optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict()}, target / OPTIMIZER_FILE)
-    (target / STATE_FILE).write_text(json.dumps({"step": step, "history": history[-200:]}), encoding="utf-8")
-    if limit:
-        found = sorted(
-            (p for p in root.glob("checkpoint-*") if p.name.split("-")[-1].isdigit()),
-            key=lambda p: int(p.name.split("-")[-1]),
-        )
-        for old in found[:-limit]:
-            shutil.rmtree(old, ignore_errors=True)
+    if strategy == "fsdp":
+        distributed.save_fsdp_state(model, optimizer, scheduler, target, ctx)
+    elif strategy == "deepspeed":
+        distributed.save_deepspeed_state(engine, target)
+    else:
+        model.save_pretrained(str(target / ADAPTER_DIR))
+        projector = {n: p.detach().cpu() for n, p in model.named_parameters() if p.requires_grad and "lora_" not in n}
+        torch.save(projector, target / PROJECTOR_FILE)
+        torch.save({"optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict()}, target / OPTIMIZER_FILE)
+    if ctx is not None and strategy in SHARDED:
+        torch.distributed.barrier()  # every shard is written before the step file says the checkpoint is whole
+    if ctx is None or ctx.rank == 0:
+        saved = {"step": step, "history": history[-200:], "strategy": strategy, "world_size": ctx.world_size if ctx else 1}
+        (target / STATE_FILE).write_text(json.dumps(saved), encoding="utf-8")
+        if limit:
+            found = sorted(
+                (p for p in root.glob("checkpoint-*") if p.name.split("-")[-1].isdigit()),
+                key=lambda p: int(p.name.split("-")[-1]),
+            )
+            for old in found[:-limit]:
+                shutil.rmtree(old, ignore_errors=True)
     return target
 
 
-def _load_checkpoint(model: Any, optimizer: Any, scheduler: Any, folder: Path) -> tuple[int, list[dict[str, Any]]]:
+def _load_checkpoint(
+    model: Any, optimizer: Any, scheduler: Any, folder: Path, ctx: Any = None, engine: Any = None
+) -> tuple[int, list[dict[str, Any]]]:
     import torch
     from peft import set_peft_model_state_dict
     from safetensors.torch import load_file
 
-    set_peft_model_state_dict(model, load_file(str(folder / ADAPTER_DIR / "adapter_model.safetensors")))
-    params = dict(model.named_parameters())
-    with torch.no_grad():
-        for name, value in torch.load(folder / PROJECTOR_FILE, map_location="cpu", weights_only=True).items():
-            if name in params:
-                params[name].copy_(value)
-    state = torch.load(folder / OPTIMIZER_FILE, map_location="cpu", weights_only=True)
-    optimizer.load_state_dict(state["optimizer"])
-    scheduler.load_state_dict(state["scheduler"])
+    from backend.core.engines.ml.training import distributed
+
+    strategy = ctx.strategy if ctx is not None else "none"
     saved = json.loads((folder / STATE_FILE).read_text(encoding="utf-8"))
+    written = saved.get("strategy", "none")
+    if (written in SHARDED or strategy in SHARDED) and written != strategy:
+        raise ValueError(
+            f"{folder.name} was written by a '{written}' run; resume it with the same distributed strategy "
+            f"(this run uses '{strategy}')"
+        )
+    if strategy == "deepspeed" and ctx is not None and int(saved.get("world_size", ctx.world_size)) != ctx.world_size:
+        raise ValueError(
+            f"{folder.name} was written by {saved['world_size']} processes; a DeepSpeed run resumes with the same "
+            f"number (this run has {ctx.world_size})"
+        )
+    if strategy == "fsdp":
+        distributed.load_fsdp_state(model, optimizer, scheduler, folder)
+    elif strategy == "deepspeed":
+        distributed.load_deepspeed_state(engine, folder)
+    else:
+        set_peft_model_state_dict(model, load_file(str(folder / ADAPTER_DIR / "adapter_model.safetensors")))
+        params = dict(model.named_parameters())
+        with torch.no_grad():
+            for name, value in torch.load(folder / PROJECTOR_FILE, map_location="cpu", weights_only=True).items():
+                if name in params:
+                    params[name].copy_(value)
+        state = torch.load(folder / OPTIMIZER_FILE, map_location="cpu", weights_only=True)
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
     return int(saved["step"]), list(saved.get("history") or [])
 
 
@@ -262,11 +306,6 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
     from backend.core.engines.ml.training import distributed
 
     if params.distributed.is_distributed:
-        if params.distributed.distributed_strategy in ("fsdp", "deepspeed") and params.resume_from:
-            raise ValueError(
-                f"A {params.distributed.distributed_strategy} run cannot resume from a checkpoint yet: it writes none "
-                "(ISS-0533); leave resume_from empty"
-            )
         if params.distributed.distributed_strategy == "deepspeed" and params.mixed_precision == "fp16":
             raise ValueError("DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)")
         if distributed.current() is None:
@@ -327,7 +366,7 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     batcher = PairBatcher(processor, model.get_base_model(), params.prompt, params.max_length)
     is_fsdp = ctx is not None and ctx.strategy == "fsdp"
     is_ds = ctx is not None and ctx.strategy == "deepspeed"
-    no_checkpoints = is_fsdp or is_ds  # their state is sharded or engine-held: nothing to resume from (ISS-0533)
+    sharded = is_fsdp or is_ds  # every rank takes part in a checkpoint
     wrapped: Any = model  # what the forward pass goes through: the DDP wrapper or the sharded model on several ranks
     if is_ds:
         model.float()  # one dtype for ZeRO's flat buffers; bf16 is applied by autocast
@@ -362,7 +401,7 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     if params.resume_from and resumed is None:
         raise ValueError(f"No checkpoint to resume from in {params.resume_from} (it keeps one only when stopped)")
     if resumed is not None:
-        start, history = _load_checkpoint(model, optimizer, scheduler, resumed)
+        start, history = _load_checkpoint(model, optimizer, scheduler, resumed, ctx, engine)
         run.report(8, f"Resuming from step {start}", {})
 
     def agreed(value: float) -> float:
@@ -400,10 +439,6 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     )
     if ctx is not None and not is_fsdp and not is_ds:
         wrapped = distributed.wrap_model(model, ctx)
-    if is_ds:
-        run.report(10, f"DeepSpeed ZeRO-{params.distributed.zero_stage}: checkpoints are not written, so a stop cannot be resumed (ISS-0533)", {})
-    if is_fsdp:
-        run.report(10, "Fully Sharded run: checkpoints are not written, so a stop cannot be resumed (ISS-0533)", {})
     stream = _stream(train_pairs, params.batch_size, params.seed, rank, world)
     for _ in range(start * params.gradient_accumulation_steps):  # the batches an earlier run consumed
         next(stream)
@@ -472,13 +507,15 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
             f" · eval loss {entry['eval_loss']:.3f}" if "eval_loss" in entry else ""
         )
         run.report(10 + 80 * step / max_steps, message, {"step": step, "max_steps": max_steps, "last": entry})
-        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps and is_main and not no_checkpoints:
-            _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history)
+        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps and (is_main or sharded):
+            _save_checkpoint(
+                model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history, ctx, engine
+            )
             run.checkpoint_saved()
         if state["target"] or state["early"]:
             break
-    if state["stopped"] and is_main and not no_checkpoints:  # a checkpoint to resume from
-        _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history)
+    if state["stopped"] and (is_main or sharded):  # a checkpoint to resume from
+        _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history, ctx, engine)
         run.checkpoint_saved()
     train_seconds = time.time() - started - state["paused"]
 

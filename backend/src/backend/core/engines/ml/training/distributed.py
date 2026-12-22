@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, cast
 
 import torch
@@ -215,7 +216,9 @@ def deepspeed_engine(
     try:
         import deepspeed
     except ImportError as exc:
-        raise RuntimeError("The deepspeed strategy needs the deepspeed package (the deepspeed extra / environment)") from exc
+        raise RuntimeError(
+            "The deepspeed strategy needs the deepspeed package (the deepspeed extra / environment)"
+        ) from exc
     ctx = current()
     if ctx is not None:  # the launchers DeepSpeed knows set these; ours spawns the ranks itself
         os.environ.setdefault("LOCAL_RANK", str(ctx.local_rank))
@@ -286,3 +289,50 @@ def summary(cfg: DistributedConfig) -> dict[str, Any]:
         "node_rank": cfg.node_rank,
         "backend": _backend_name(cfg),
     }
+
+
+# -- checkpoints of the sharded strategies (D24 phase 6b; ISS-0533) ----------------------------------------------------
+# Every rank calls these (they gather or write shards); the folder must be one all ranks reach (a shared output folder).
+FSDP_TRAINABLE_FILE = "trainable.pt"
+FSDP_OPTIMIZER_FILE = "optimizer.pt"
+DEEPSPEED_DIR = "deepspeed"
+DEEPSPEED_TAG = "engine"
+
+
+def save_fsdp_state(model: nn.Module, optimizer: Any, scheduler: Any, target: Path, ctx: DistContext) -> None:
+    """The trainable weights and the optimizer of an FSDP2 model, gathered whole (so the checkpoint does not depend on the
+    number of ranks) and written by rank 0 only."""
+    from torch.distributed.checkpoint.state_dict import StateDictOptions, get_model_state_dict, get_optimizer_state_dict
+
+    options = StateDictOptions(full_state_dict=True, cpu_offload=True, ignore_frozen_params=True)
+    trainable = get_model_state_dict(model, options=options)
+    optimizer_state = get_optimizer_state_dict(model, optimizer, options=options)
+    if ctx.rank == 0:
+        torch.save(
+            {k: cast("torch.Tensor", v).detach().cpu() for k, v in trainable.items()}, target / FSDP_TRAINABLE_FILE
+        )
+        torch.save({"optimizer": optimizer_state, "scheduler": scheduler.state_dict()}, target / FSDP_OPTIMIZER_FILE)
+
+
+def load_fsdp_state(model: nn.Module, optimizer: Any, scheduler: Any, folder: Path) -> None:
+    """Put a checkpoint's trainable weights and optimizer state into a sharded model; every rank reads the same files."""
+    from torch.distributed.checkpoint.state_dict import StateDictOptions, set_model_state_dict, set_optimizer_state_dict
+
+    trainable = torch.load(folder / FSDP_TRAINABLE_FILE, map_location="cpu", weights_only=True)
+    state = torch.load(folder / FSDP_OPTIMIZER_FILE, map_location="cpu", weights_only=True)
+    options = StateDictOptions(full_state_dict=True, strict=False)
+    set_model_state_dict(model, trainable, options=options)
+    set_optimizer_state_dict(model, optimizer, optim_state_dict=state["optimizer"], options=options)
+    scheduler.load_state_dict(state["scheduler"])
+
+
+def save_deepspeed_state(engine: Any, target: Path) -> None:
+    """DeepSpeed's own checkpoint (each rank writes its shard of the optimizer; the frozen weights are left out)."""
+    engine.save_checkpoint(str(target / DEEPSPEED_DIR), tag=DEEPSPEED_TAG, exclude_frozen_parameters=True)
+
+
+def load_deepspeed_state(engine: Any, folder: Path) -> None:
+    """Resume the engine (weights, sharded optimizer and the scheduler) from ``save_deepspeed_state``."""
+    path, _ = engine.load_checkpoint(str(folder / DEEPSPEED_DIR), tag=DEEPSPEED_TAG, load_module_strict=False)
+    if path is None:
+        raise RuntimeError(f"DeepSpeed found no checkpoint in {folder / DEEPSPEED_DIR}")

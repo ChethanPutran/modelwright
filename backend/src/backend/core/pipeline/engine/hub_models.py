@@ -5,7 +5,7 @@ reference) is readable. Every model input of the step that starts with ``hf://``
 ``<runtime>/models/hub/...`` off the event loop and replaced by that folder, so evaluation, batch inference,
 optimization and deployment read a Hub model like any other model folder.
 
-The run records which commit it used (ISS-0538): the revision is resolved to a commit first and that commit is
+The run records which commit it used (ISS-0541): the revision is resolved to a commit first and that commit is
 downloaded. The step's result carries ``hub_models`` ({field: repo, requested revision, commit}) and an entry in
 ``input_hashes`` for the field, hashed like any local model with the commit beside it, so the step fingerprint, the
 run comparison and the registry lineage see a Hub model like a local one."""

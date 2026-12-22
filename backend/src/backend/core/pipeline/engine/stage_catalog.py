@@ -316,6 +316,7 @@ GRAPH_FAMILY = "graph"
 
 def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.engines.ml.modalities.featurize_config import SPARK_MODALITIES
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
 
     modalities = [MODALITIES.get(n) for n in MODALITIES]
@@ -330,6 +331,7 @@ def _featurize() -> dict[str, Any]:
     audio_clips = {"modality": ["audio_text", "multimodal"]}
     typed_parts = {"modality": ["multimodal"]}
     captioned = {"modality": ["image_text", "video_text", "multimodal"]}
+    spark_clean = {"modality": list(SPARK_MODALITIES)}
     boxed = {"modality": ["image_text", "image_annotation", "multimodal"]}
     paired = {"modality": ["image_text", "video_text", "audio_text", "multimodal", "image_annotation"]}
     splitting = {"modality": ["tabular", "image_text", "video_text", "audio_text", "multimodal", "image_annotation"]}
@@ -399,6 +401,23 @@ def _featurize() -> dict[str, Any]:
             _field(
                 "image_size", "Image size (px)", "number", min=8, max=1024, default=_default(C, "image_size"),
                 showWhen=image,
+            ),
+            _field(
+                "engine", "Engine", "select", default=_default(C, "engine"),
+                options=[_opt(e, ENGINE_LABELS.get(e, e)) for e in ("pandas", "pyspark")],
+                helperText="PySpark cleans image-caption data as Spark jobs on compute units of the spark environment "
+                "(a local Spark in the worker, or the Spark cluster set in the settings); the output is the same",
+                showWhen=spark_clean,
+            ),
+            _field(
+                "spark_cores", "Spark cores (local mode)", "number", min=0, max=512, step=1,
+                default=_default(C, "spark_cores"), helperText="0 = every core of the unit",
+                showWhen={**spark_clean, "engine": ["pyspark"]},
+            ),
+            _field(
+                "spark_memory_gb", "Spark driver memory (GB)", "number", min=0, max=1024,
+                default=_default(C, "spark_memory_gb"), helperText="0 = Spark's default",
+                showWhen={**spark_clean, "engine": ["pyspark"]},
             ),
             _field(
                 "max_image_side", "Largest image side (px)", "number", min=32, max=2048,
