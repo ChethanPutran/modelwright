@@ -87,6 +87,9 @@ class InputHash(BaseModel):
     contract: dict[str, Any] | None = Field(
         default=None, description="what a consumer depends on (D22 §6.2): columns, classes or vocabulary; None if unread"
     )
+    commit: str | None = Field(
+        default=None, description="for a model read from the Hugging Face Hub: the commit it was downloaded at"
+    )
 
 
 def _listed_inputs(job: Any) -> dict[str, str]:

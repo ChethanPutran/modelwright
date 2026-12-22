@@ -85,11 +85,43 @@ def hub_root(runtime_path: str | Path) -> Path:
 Downloader = Callable[..., str]
 
 
+@dataclass(frozen=True)
+class Pulled:
+    """A repository downloaded at one commit: where it is, and the commit (the revision as the Hub resolved it)."""
+
+    folder: Path
+    commit: str
+
+
+def resolve_commit(ref: HubRef, token: str | None = None, api: Any = None) -> str:
+    """The commit a revision (a branch, a tag or none = main) points to now, so the run can say what it used."""
+    try:
+        if api is None:
+            import huggingface_hub  # imported when used
+
+            api = huggingface_hub.HfApi()
+        sha = api.model_info(ref.repo_id, revision=ref.revision, token=token or False).sha
+    except ImportError as exc:
+        raise HubError("Reading from the Hub needs the Python package huggingface_hub") from exc
+    except Exception as exc:
+        raise HubError(_explain(exc, ref.repo_id, bool(token))) from exc
+    if not isinstance(sha, str) or not sha:
+        raise HubError(f"Hugging Face did not say which commit {ref.repo_id} is at")
+    return sha
+
+
 def pull_model(
-    ref: HubRef, runtime_path: str | Path, token: str | None = None, downloader: Downloader | None = None
-) -> Path:
-    """Download the repository (an interrupted download resumes) and return its folder under ``models/hub``."""
-    target = hub_root(runtime_path) / ref.folder
+    ref: HubRef,
+    runtime_path: str | Path,
+    token: str | None = None,
+    downloader: Downloader | None = None,
+    api: Any = None,
+) -> Pulled:
+    """Download the repository at the commit its revision points to (an interrupted download resumes) and return the
+    folder under ``models/hub`` with that commit. The folder is named by the commit, so two runs at different commits
+    do not overwrite each other's files."""
+    commit = resolve_commit(ref, token, api)
+    target = hub_root(runtime_path) / HubRef(ref.repo_id, commit).folder
     target.mkdir(parents=True, exist_ok=True)
     try:
         if downloader is None:
@@ -98,7 +130,7 @@ def pull_model(
             downloader = huggingface_hub.snapshot_download
         downloader(
             repo_id=ref.repo_id,
-            revision=ref.revision,
+            revision=commit,
             local_dir=str(target),
             token=token or False,  # False: anonymous, never the server's own token
             ignore_patterns=PULL_IGNORED,
@@ -107,8 +139,8 @@ def pull_model(
         raise HubError("Reading from the Hub needs the Python package huggingface_hub") from exc
     except Exception as exc:
         raise HubError(_explain(exc, ref.repo_id, bool(token))) from exc
-    logger.info("Pulled %s%s to %s", ref.repo_id, f"@{ref.revision}" if ref.revision else "", target)
-    return target
+    logger.info("Pulled %s at %s to %s", ref.repo_id, commit[:12], target)
+    return Pulled(target, commit)
 
 
 Uploader = Callable[..., Any]
