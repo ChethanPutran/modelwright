@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Nothing built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phases 2 to 4 are not built. Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -185,6 +185,8 @@ The document saved per revision:
 
 ### 8.4 Runs
 
+> As built, a run is a data-pipeline build, not a new job type: see §8.10.
+
 - New `JobType.DATA_GENERATION` and `NodeType.DATA_GENERATION`, `DataGenerationJob` with `DataGenerationRunConfig(project_id, generator_id, revision, rows, dataset_name, cost_cap)`, `JobFactory.create_data_generation_job`, a handler registered in `handlers/registry.py`, and an entry in the scheduler's `DEFAULT_MEMORY_GB`. Like `DATASET_IMPORT` (ISS-0200), it is a one-step run started from a data screen and is not offered in the canvas stage catalog.
 - `DataGeneratorController.add_job` mirrors `DataPipelineController.add_job`: register the job, then `orchestrator.execute_job(..., pipeline_id=generator_id)`. Passing the generator id as `pipeline_id` lets the runs list filter executions by generator without a new table.
 - `build.py` runs: load the pinned revision → generate in batches → run the verifier chain → add `_synthetic` → write rows to a new dataset folder → `DatasetStore.register(...)` as a new version of the dataset named in `output.dataset_name` → write `generation_report.json` beside it → return `{dataset_id, version, rows_generated, rows_kept, dropped, cost}` as the step result.
@@ -198,6 +200,8 @@ The document saved per revision:
 - the response uses the same `DataSample`, `DatasetField` and `PipelineDiagnostic` shapes as data-pipeline previews, so the frontend reuses their preview pane.
 
 ### 8.6 The `generator` source step
+
+> As built: the step lives in `steps/generator.py`, `revision` 0 (not null) means latest, and a new Combine rows step mixes generated and real rows: see §8.10.
 
 A new `StepDef` in `data_pipelines/steps/sources.py`, category `source`:
 
@@ -240,6 +244,8 @@ Errors follow `data_pipelines.py`: 400 `{message, field}` for a bad document, 40
 
 ### 8.8 Provenance
 
+> As built, there is no `_synthetic` column: see §8.10.
+
 Each generated row gets a `_synthetic` field: `{"generator_id", "revision", "kind", "seed", "run": execution_id, "index"}`, plus `prompt_id` and `model` for LLM kinds. For tables it is a JSON column. For image folders it is a column in `manifest.csv` or `manifest.jsonl`. The dataset explorer counts it to show a synthetic share. Evaluation can exclude these rows or report on them separately (phase 3).
 
 ### 8.9 Backend tests
@@ -248,6 +254,16 @@ Each generated row gets a `_synthetic` field: `{"generator_id", "revision", "kin
 - `tests/data_generators/`: CRUD, revisions and 409 on conflict; project isolation; preview with an unsaved document; a run registers a dataset version and a report; delete refused while a data pipeline uses the generator.
 - `tests/data_pipelines/`: the `generator` step in preview and build; the `latest_dataset` mode; split keeps `_synthetic` rows in train.
 - API contract test: every route's response validates against its `EXAMPLE`.
+
+### 8.10 As built in phase 1 (differences from §8.1 to §8.8)
+
+- **Runs are data-pipeline builds.** No `JobType.DATA_GENERATION`, handler or controller was added. `DataGeneratorService.run_document()` makes a two-node data-pipeline document (`generator` → `write_dataset`) and the route starts it with `DataPipelineController.add_job(..., title="Generate <name>")`. `pipeline_id` is the generator id, so `produced_by.pipeline_id` of the dataset names the generator and the Runs tab filters the run history by it. Pause, resume, stop, progress, the memory reservation and dataset registration are those of a data-pipeline build.
+- **Packages.** `core/engines/data_generation/` holds `config.py`, `records.py`, `document.py` (the generator document and its parser), `run.py` (generate, then the verifier chain, with a funnel), `kinds/` and `verifiers/checks.py` (`validity`, `dedup`, `balance` in one module). No `provenance.py` or `report.py`: the funnel and verifier metrics are step `metrics`. `core/features/data_generators/` holds `catalog.py` and `service.py`. The step and its lookup are in `core/features/data_pipelines/steps/generator.py` and `generator_refs.py`.
+- **Generators reach the run before it starts.** `RunContext.generators` holds the pinned revisions (key `<id>@<revision>`, 0 = latest), looked up by `generator_refs.lookup_generators` for previews, column queries and builds, so the step needs no store access. `RunContext.work_dir` is where image kinds write their files: a temporary folder for previews, `<dataset>/.generated` for builds (removed after writing).
+- **Provenance.** Generated rows get `variant="synthetic"`, which the split step reads, and an optional 0/1 column named by `output.mark_column`. A per-row JSON column was not added: the tabular trainer drops only the target and would train on it. The run's funnel and verifier metrics are kept in the step's `metrics` (`node_stats` in `dataset.json`); `GET /data-generators/{id}/runs/{execution_id}/report` reads them back.
+- **Combine rows.** Several inputs to a step are merged by row id (an intersection), which cannot mix real and generated rows. The new `combine` step (`StepDef.appends_inputs`) appends its inputs and renames repeated ids to `<id>~in<k>`.
+- **Split.** `synthetic_rows: "train" | "any"` (default `train`) sends synthetic rows to train only when real rows are also present; Synthesize-step copies are synthetic too.
+- **Not built in phase 1:** the `api/planned` contract step (the real routes were written directly), the Datasets-list "Generator" badge and the explorer's synthetic share (§9.7), the unsaved-changes guard on leaving the editor, and a command-palette entry. They are TODO items.
 
 ## 9. Frontend design
 
