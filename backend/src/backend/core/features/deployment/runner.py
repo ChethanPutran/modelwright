@@ -293,6 +293,36 @@ async def pods(deployment_id: str, namespace: str, kube_context: str = "") -> li
     return found
 
 
+@app.get("/deployments/{deployment_id}/logs")
+def logs(
+    deployment_id: str,
+    target: Literal["docker", "kubernetes"] = "docker",
+    namespace: str = "default",
+    kube_context: str = "",
+    replica: str | None = None,
+    tail: int = 200,
+    follow: bool = False,
+) -> StreamingResponse:
+    """The model servers' output as JSON lines (``{}`` = heartbeat, so the API notices a closed stream); the
+    API's ``Deployer.logs`` reads it (D26 §4). The stream stops when the API closes the connection."""
+    from backend.core.features.deployment.deployer import LocalDeployer
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    stop = threading.Event()
+    kubernetes = {"namespace": namespace, "kube_context": kube_context} if target == "kubernetes" else None
+    lines = LocalDeployer().logs(deployment_id, kubernetes, replica, tail, follow, stop)
+
+    def frames() -> Iterator[bytes]:
+        try:
+            for entry in lines:
+                yield (json.dumps(entry or {}, default=str) + "\n").encode()
+        finally:
+            stop.set()
+
+    return StreamingResponse(frames(), media_type="application/x-ndjson")
+
+
 @app.post("/deployments/{deployment_id}/call")
 async def call(deployment_id: str, req: ModelCallRequest) -> dict[str, Any]:
     """Call one of the deployment's model servers; the answer carries the server's status code and body."""

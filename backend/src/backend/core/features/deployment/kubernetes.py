@@ -27,18 +27,24 @@ import logging
 import re
 import shutil
 import subprocess
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT, DeploymentError, build_image, push_image
+from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, MAX_TAIL, LogLine, merge_lines
+from backend.core.engines.ml.serving.logs import line as log_line
 
 logger = logging.getLogger(__name__)
 
 SERVER_UID = 10001  # the non-root user of the model server image (serving.py Dockerfiles)
 NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+# A pod name is a DNS subdomain: labels joined by dots.
+POD_NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")
+MAX_POD_NAME = 253
 NAME_LABEL = "app.kubernetes.io/name"
 PART_OF_LABEL = "app.kubernetes.io/part-of"
 PART_OF = "modelwright"
@@ -190,6 +196,14 @@ def _run_kubectl(args: list[str], timeout: float) -> subprocess.CompletedProcess
     return subprocess.run([kubectl, *args], capture_output=True, text=True, timeout=timeout, check=False)
 
 
+def _spawn_kubectl(args: list[str]) -> Any:
+    """Start ``kubectl args`` with its output piped (stdout and stderr together), for a log that is followed."""
+    kubectl = shutil.which("kubectl")
+    if kubectl is None:
+        raise DeploymentError("kubectl is not on the PATH: the pods' logs cannot be read here")
+    return subprocess.Popen([kubectl, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
 def _kubectl(args: list[str], context: str, timeout: float, run: Kubectl | None) -> str:
     """Run ``kubectl [--context c] args``; DeploymentError with its message when it fails."""
     done = (run or _run_kubectl)([*(["--context", context] if context else []), *args], timeout)
@@ -247,6 +261,48 @@ def list_pods(deployment_id: str, namespace: str, context: str = "", run: Kubect
         raise DeploymentError(f"kubectl get pods did not return JSON: {exc}") from exc
     views = [_pod_view(pod, deployment_id, namespace, context) for pod in items]
     return [v for v in views if v is not None]
+
+
+# ``kubectl logs --prefix``: "[pod/<pod>/<container>] " before each line.
+_POD_PREFIX = re.compile(r"^\[pod/([^/\]]+)/[^\]]*\]\s(.*)$", re.S)
+
+
+def _pod_line(_: str, raw: str) -> LogLine:
+    found = _POD_PREFIX.match(raw)
+    pod, rest = (found.group(1), found.group(2)) if found else ("", raw)
+    return log_line(pod, rest)
+
+
+def pod_logs(
+    deployment_id: str,
+    namespace: str,
+    context: str = "",
+    replica: str | None = None,
+    tail: int = DEFAULT_TAIL,
+    follow: bool = False,
+    stop: threading.Event | None = None,
+    popen: Callable[[list[str]], Any] = _spawn_kubectl,
+) -> Iterator[LogLine | None]:
+    """The output of a Kubernetes deployment's replica pods (``replica`` names one pod) through ``kubectl logs``, the
+    last ``tail`` lines of each; with ``follow``, then every new line until ``stop`` is set (``None`` = heartbeat)."""
+    if not NAME_PATTERN.match(namespace):
+        raise DeploymentError(f"Namespace {namespace!r} is not a valid Kubernetes name")
+    if replica and not (len(replica) <= MAX_POD_NAME and POD_NAME_PATTERN.match(replica)):
+        raise DeploymentError(f"Replica {replica!r} is not a valid pod name")
+    tail = max(1, min(int(tail), MAX_TAIL))
+    target = [f"pod/{replica}"] if replica else ["-l", f"{NAME_LABEL}={resource_name(deployment_id)}"]
+    args = [
+        *([f"--context={context}"] if context else []), "logs", "-n", namespace, *target,
+        "--prefix", "--timestamps", f"--tail={tail}", "--max-log-requests=16", *(["-f"] if follow else []),
+    ]
+    process = popen(args)
+    lines = merge_lines(
+        [("", process.stdout)], stop or threading.Event(), closers=[process.kill], parse=_pod_line
+    )
+    if follow:
+        yield from lines
+        return
+    yield from sorted((entry for entry in lines if entry is not None), key=lambda entry: entry["at"] or "")
 
 
 def start_candidate_kubernetes(
