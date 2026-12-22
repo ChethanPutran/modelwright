@@ -132,7 +132,7 @@ def test_pod_logs_read_kubectl_with_the_deployment_label_and_name_each_pod(monke
     seen: dict[str, Any] = {}
 
     class Process:
-        def __init__(self, args: list[str], **_: Any) -> None:
+        def __init__(self, args: list[str]) -> None:
             seen["args"] = args
             self.stdout = io.StringIO(
                 "[pod/llm-model-p1/server] 2026-12-22T07:00:02Z second\n"
