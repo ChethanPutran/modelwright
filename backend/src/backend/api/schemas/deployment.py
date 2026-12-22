@@ -220,3 +220,49 @@ DEPLOYMENTS_EXAMPLE: list[dict[str, Any]] = [
         "node_id": "deploy",
     },
 ]
+
+
+class DeploymentKey(Contract):
+    """A per-user API key of a deployment (D26 §5.2). The key itself is shown once, when it is created."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "9f2c41d07a3b8e15",
+        "deployment_id": "7f3a1c9e-2b44-4d1c-8a0e-5c3d9e1f7a20",
+        "name": "Alice's notebook",
+        "prefix": "mw_Qx3k",
+        "user_id": "u_1",
+        "user_name": "Alice",
+        "rate_limit_per_minute": 120,
+        "created_at": "2026-12-22T09:00:00Z",
+        "expires_at": "2027-03-22T09:00:00Z",
+        "last_used_at": None,
+        "revoked_at": None,
+        "state": "active",
+    }
+    id: str
+    deployment_id: str
+    name: str
+    prefix: str = Field(description="the first characters of the key, to recognise it in a list")
+    user_id: str
+    user_name: str
+    rate_limit_per_minute: int | None = Field(None, description="overrides the deployment's rate limit for this key")
+    created_at: datetime
+    expires_at: datetime | None = None
+    last_used_at: datetime | None = Field(None, description="last seen by a model server, to a minute's accuracy")
+    revoked_at: datetime | None = None
+    state: Literal["active", "expired", "revoked"]
+
+
+class CreateDeploymentKeyRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "Alice's notebook", "expires_in_days": 90, "rate_limit_per_minute": 120}
+    name: str = Field(min_length=1, max_length=120)
+    expires_in_days: int | None = Field(None, ge=1, le=3650, description="empty = never expires")
+    rate_limit_per_minute: int | None = Field(None, ge=1, le=100_000, description="empty = the deployment's limit")
+
+
+class CreatedDeploymentKey(DeploymentKey):
+    """The new key, with its secret once."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {**DeploymentKey.EXAMPLE, "key": "mw_Qx3kT0pAx2hZ-example-only", "applied_to": ["llm-model-7f3a1c9e2b44-0"]}
+    key: str = Field(description="the API key: send it as X-API-Key or as a bearer token; it cannot be shown again")
+    applied_to: list[str] = Field(description="the replicas that already accept it")

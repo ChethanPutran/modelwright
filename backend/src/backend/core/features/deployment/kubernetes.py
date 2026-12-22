@@ -95,6 +95,7 @@ def render_manifests(
     pull_policy: str = "IfNotPresent",
     routing_token: str = "",
     version: int | None = None,
+    policy: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """The objects to apply: Secret (with an API key or a routing token), Deployment and Service.
 
@@ -109,7 +110,15 @@ def render_manifests(
     memory = k8s_memory(memory_limit)
     env: list[dict[str, Any]] = [{"name": "NUM_THREADS", "value": str(max(1, int(cpus)))}]
     docs: list[dict[str, Any]] = []
-    secrets = {k: v for k, v in (("API_KEY", api_key), ("ROUTING_TOKEN", routing_token)) if v}
+    secrets = {
+        k: v
+        for k, v in (
+            ("API_KEY", api_key),
+            ("ROUTING_TOKEN", routing_token),
+            ("POLICY_JSON", json.dumps(policy) if policy else ""),  # holds the keys' hashes, so it is a Secret too
+        )
+        if v
+    }
     if secrets:
         docs.append({"apiVersion": "v1", "kind": "Secret", "metadata": meta, "type": "Opaque", "stringData": secrets})
         env.extend(
@@ -385,6 +394,7 @@ def deploy_kubernetes(
     should_stop: Callable[[], bool] = lambda: False,
     builder: Callable[..., tuple[str, Any, Path]] | None = None,
     routing_token: str = "",
+    policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build (and push) the image, write the manifests, and apply them when asked."""
     tag, image, ctx = (builder or build_image)(model_path, deployment_id, context_root, report, should_stop)
@@ -400,6 +410,7 @@ def deploy_kubernetes(
         api_key=api_key,
         pull_policy="Always" if registry else "IfNotPresent",
         routing_token=routing_token,
+        policy=policy,
     )
     manifest = write_manifests(docs, context_root / f"{deployment_id}.k8s.yaml")
     report(85, f"Wrote {manifest}")

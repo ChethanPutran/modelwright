@@ -34,6 +34,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.core.features.deployment.deployments import (
     CANDIDATE_ROLE,
+    DeploymentNotFoundError,
     DeploymentRequestError,
     Deployments,
     api_key_for,
@@ -143,6 +144,8 @@ class MetricsCollector:
             if not mine:
                 continue
             restarted = await self._collect_deployment(step, mine, now, live)
+            if restarted:
+                await self._give_keys_again(step)
             await self._watch(step, now, restarted)
             if not is_kubernetes(step):
                 await self._check_health(step, mine)
@@ -188,6 +191,7 @@ class MetricsCollector:
                 self._scrape_failures[name] = self._scrape_failures.get(name, 0) + 1
                 continue
             self._scrape_failures.pop(name, None)
+            await self._note_key_use(snapshot, deployment_id)
             replica = container.get("role") != CANDIDATE_ROLE
             if replica and isinstance(snapshot.get("input_sample"), list):
                 window.set_sample(name, snapshot["input_sample"])
@@ -214,6 +218,32 @@ class MetricsCollector:
                 deployment_id, candidate, minute, unreachable_forwards, unreachable_forwards, empty(), {}
             )
         return restarted
+
+    async def _note_key_use(self, snapshot: dict[str, Any], deployment_id: str) -> None:
+        """Record when each per-user key was last seen (the servers count them in ``/metrics``, D26 §5.2)."""
+        from backend.core.features.deployment.keys import get_key_store
+
+        for key_id, used in (snapshot.get("keys") or {}).items():
+            seen = (used or {}).get("last_used_at")
+            if key_id == "deployment" or not seen:
+                continue
+            try:
+                await get_key_store().note_use(str(key_id), datetime.fromtimestamp(float(seen), UTC))
+            except (SQLAlchemyError, ValueError, OSError) as exc:
+                logger.warning("Could not record the use of key %s of %s: %s", key_id, deployment_id, exc)
+
+    async def _give_keys_again(self, step: dict[str, Any]) -> None:
+        """A container Docker restarted starts from its deploy-time policy, which has no per-user keys: push them."""
+        from backend.core.features.deployment.deployments import push_policy
+        from backend.core.features.deployment.keys import get_key_store
+
+        project_id, deployment_id = str(step["project_id"]), str(step["job_id"])
+        try:
+            keys = await get_key_store().policy_keys(project_id, deployment_id)
+            if keys:
+                await push_policy(self.deployments, project_id, deployment_id, keys)
+        except (DeploymentRequestError, DeploymentNotFoundError, SQLAlchemyError) as exc:
+            logger.warning("Could not give deployment %s its keys after a restart: %s", deployment_id, exc)
 
     async def _check_health(self, step: dict[str, Any], containers: list[dict[str, Any]]) -> None:
         """Tell the deployment's people once when it turns unhealthy (and again only after it recovered)."""

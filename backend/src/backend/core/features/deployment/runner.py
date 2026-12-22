@@ -64,6 +64,7 @@ class DeployRequest(BaseModel):
     bind_address: Literal["127.0.0.1", "0.0.0.0"] = "127.0.0.1"
     api_key: str = ""
     routing_token: str = ""
+    policy: dict[str, Any] = Field(default_factory=dict)  # serving limits and keys (serving/config.py serving_policy)
 
 
 class CandidateRequest(BaseModel):
@@ -186,6 +187,7 @@ async def deploy(req: DeployRequest) -> StreamingResponse:
                 bind_address=req.bind_address,
                 api_key=req.api_key,
                 routing_token=req.routing_token,
+                policy=req.policy or None,
             )
         ),
         media_type="application/x-ndjson",
@@ -374,6 +376,7 @@ async def kubernetes(req: KubernetesRequest) -> StreamingResponse:
                 kube_context=req.kube_context,
                 api_key=req.api_key,
                 routing_token=req.routing_token,
+                policy=req.policy or None,
                 report=report,
             )
         ),

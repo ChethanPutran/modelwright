@@ -21,8 +21,11 @@ from backend.api.models import (
 )
 from backend.api.schemas.deployment import (
     DEPLOYMENTS_EXAMPLE,
+    CreatedDeploymentKey,
+    CreateDeploymentKeyRequest,
     DeploymentDeleteResponse,
     DeploymentDetail,
+    DeploymentKey,
     DeploymentSummary,
     DeploymentTryRequest,
     DeploymentTryResponse,
@@ -31,8 +34,16 @@ from backend.controllers.deployment_controller import DeploymentController
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, CloudCredentialsError
 from backend.core.engines.ml.serving.deploy import DeploymentError
 from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, MAX_TAIL
-from backend.core.features.deployment.deployments import DeploymentNotFoundError, DeploymentRequestError, Deployments
+from backend.core.features.deployment.deployments import (
+    DeploymentNotFoundError,
+    DeploymentRequestError,
+    Deployments,
+    push_policy,
+)
+from backend.core.features.deployment.keys import KeyLimitError, KeyNotFoundError, KeyStore, get_key_store
+from backend.core.tenancy.audit import events as audit_events
 from backend.core.tenancy.identity.auth import current_principal, current_project
+from backend.core.tenancy.identity.store import Principal
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 from backend.dependencies.controller import get_deployment_controller
 from backend.dependencies.ship import get_deployments
@@ -346,10 +357,17 @@ async def restart_deployment(
     deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
 ) -> dict[str, Any]:
     """Restart all replicas of a Docker deployment."""
+    project_id = current_project(http_request)
     try:
-        return await deployments.restart(current_project(http_request), deployment_id)
+        summary = await deployments.restart(project_id, deployment_id)
     except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError) as exc:
         raise _deployment_error(exc) from exc
+    # A restarted container starts from its deploy-time policy: give it the per-user keys again (until then it
+    # refuses them, never accepts more than it should).
+    _, problem = await _apply_keys(deployments, project_id, summary["deployment_id"], get_key_store())
+    if problem:
+        logger.warning("Deployment %s restarted, but its keys were not pushed: %s", deployment_id, problem)
+    return summary
 
 
 @router.post("/deployments/{deployment_id}/routing-token", response_model=DeploymentSummary)
@@ -393,3 +411,99 @@ async def delete_deployment(
         return await deployments.delete(current_project(http_request), deployment_id, remove_image)
     except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError, CloudConfigError) as exc:
         raise _deployment_error(exc) from exc
+
+
+# ---- Per-user API keys (D26 §5.2) ----
+
+
+def _key_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, KeyNotFoundError | DeploymentNotFoundError):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, KeyLimitError):
+        return HTTPException(status_code=409, detail=str(exc))
+    return _deployment_error(exc)
+
+
+async def _apply_keys(
+    deployments: Deployments, project_id: str, deployment_id: str, store: KeyStore
+) -> tuple[list[str], str | None]:
+    """Give the replicas the deployment's active keys; (the replicas that took them, why not when they could not)."""
+    try:
+        keys = await store.policy_keys(project_id, deployment_id)
+        return await push_policy(deployments, project_id, deployment_id, keys), None
+    except (DeploymentRequestError, DeploymentNotFoundError) as exc:
+        return [], str(exc)
+
+
+@router.get("/deployments/{deployment_id}/keys", response_model=list[DeploymentKey])
+async def list_deployment_keys(
+    deployment_id: str,
+    http_request: Request,
+    principal: Principal = Depends(current_principal),
+    deployments: Deployments = Depends(get_deployments),
+) -> list[dict[str, Any]]:
+    """The caller's keys of the deployment; an admin sees everyone's."""
+    project_id = current_project(http_request)
+    try:
+        await deployments.step(project_id, deployment_id)
+    except DeploymentNotFoundError as exc:
+        raise _key_error(exc) from exc
+    owner = None if principal.role == "admin" else (principal.user_id or principal.subject)
+    return await get_key_store().for_deployment(project_id, deployment_id, owner)
+
+
+@router.post("/deployments/{deployment_id}/keys", response_model=CreatedDeploymentKey, status_code=201)
+async def create_deployment_key(
+    deployment_id: str,
+    body: CreateDeploymentKeyRequest,
+    http_request: Request,
+    principal: Principal = Depends(current_principal),
+    deployments: Deployments = Depends(get_deployments),
+) -> dict[str, Any]:
+    """A new key for the caller. Only deployments made with ``require_api_key`` take per-user keys (their containers
+    check keys, and fail closed when they restart before getting this one)."""
+    project_id = current_project(http_request)
+    store = get_key_store()
+    try:
+        step = await deployments.step(project_id, deployment_id)
+        if not (step.get("settings") or {}).get("require_api_key"):
+            raise DeploymentRequestError("Per-user keys need a deployment made with require_api_key on")
+        view, key = await store.create(
+            project_id, str(step["job_id"]), principal.user_id or principal.subject, principal.name, body.name,
+            body.expires_in_days, body.rate_limit_per_minute,
+        )
+    except (KeyLimitError, DeploymentNotFoundError, DeploymentRequestError) as exc:
+        raise _key_error(exc) from exc
+    audit_events.annotate(
+        http_request, action="deployment_key_created", resource_id=deployment_id, resource_label=body.name,
+        summary=f"created the key {view['prefix']}… ({body.name})",
+    )
+    applied, _ = await _apply_keys(deployments, project_id, str(step["job_id"]), store)
+    return {**view, "key": key, "applied_to": applied}
+
+
+@router.delete("/deployments/{deployment_id}/keys/{key_id}", response_model=DeploymentKey)
+async def revoke_deployment_key(
+    deployment_id: str,
+    key_id: str,
+    http_request: Request,
+    principal: Principal = Depends(current_principal),
+    deployments: Deployments = Depends(get_deployments),
+) -> dict[str, Any]:
+    """Revoke a key (your own; an admin may revoke anyone's). The replicas stop accepting it at once."""
+    project_id = current_project(http_request)
+    store = get_key_store()
+    owner = None if principal.role == "admin" else (principal.user_id or principal.subject)
+    try:
+        step = await deployments.step(project_id, deployment_id)
+        view = await store.revoke(project_id, str(step["job_id"]), key_id, owner)
+    except (KeyNotFoundError, DeploymentNotFoundError) as exc:
+        raise _key_error(exc) from exc
+    audit_events.annotate(
+        http_request, action="deployment_key_revoked", resource_id=deployment_id, resource_label=view["name"],
+        summary=f"revoked the key {view['prefix']}… ({view['name']})",
+    )
+    _, problem = await _apply_keys(deployments, project_id, str(step["job_id"]), store)
+    if problem:
+        logger.warning("Key %s of deployment %s revoked, but the replicas were not told: %s", key_id, deployment_id, problem)
+    return view

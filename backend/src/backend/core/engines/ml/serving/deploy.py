@@ -280,6 +280,7 @@ def deploy_model(
     api_key: str = "",
     network: str | None = None,
     routing_token: str = "",
+    policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the model image and run it. Ports bind to ``bind_address`` (loopback unless asked otherwise);
     with ``api_key`` every route but /health needs ``X-API-Key`` or a bearer token. ``routing_token`` lets the platform
@@ -326,6 +327,7 @@ def deploy_model(
                 "NUM_THREADS": str(max(1, int(cpus))),
                 **({"API_KEY": api_key} if api_key else {}),
                 **({"ROUTING_TOKEN": routing_token} if routing_token else {}),
+                **({"POLICY_JSON": json.dumps(policy)} if policy else {}),
             },
             restart_policy={"Name": "unless-stopped"},
         )
