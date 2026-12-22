@@ -294,6 +294,8 @@ def test_the_publish_stage_is_in_the_catalog_and_takes_the_upstream_dataset() ->
     assert "hub_token" in {f["key"] for f in stage["advancedFields"]}
     assert INPUT_FIELDS["dataset_publish"] == [("config.dataset_path", "data", True)]
 
+
+@pytest.mark.asyncio
 async def test_the_run_record_keeps_both_the_hashed_dataset_and_the_hub_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
