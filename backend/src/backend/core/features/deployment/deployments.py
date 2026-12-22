@@ -532,6 +532,33 @@ class Deployments:
         logger.info("Restarted deployment %s: %s", step["job_id"], restarted["restarted_containers"])
         return await self._summary(project_id, step, await self._containers())
 
+    async def stop(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        """Stop the containers of a Docker deployment and keep them, their image and the keys (D26 §5.6)."""
+        step = await self._step(project_id, deployment_id)
+        self._check_stoppable(step)
+        if self.active_rollout and await self.active_rollout(str(step["job_id"])):
+            raise DeploymentRequestError("End the rollout before stopping the deployment")
+        stopped = await asyncio.to_thread(get_deployer().stop, str(step["job_id"]))
+        if not stopped.get("stopped_containers"):
+            raise DeploymentRequestError("The deployment has no containers to stop")
+        logger.info("Stopped deployment %s: %s", step["job_id"], stopped["stopped_containers"])
+        return await self._summary(project_id, step, await self._containers())
+
+    async def start(self, project_id: str, deployment_id: str) -> dict[str, Any]:
+        """Start a stopped Docker deployment again and wait until it is healthy."""
+        step = await self._step(project_id, deployment_id)
+        self._check_stoppable(step)
+        started = await asyncio.to_thread(get_deployer().start, str(step["job_id"]))
+        if not started.get("started_containers"):
+            raise DeploymentRequestError("The deployment has no containers to start; deploy it again")
+        logger.info("Started deployment %s: %s", step["job_id"], started["started_containers"])
+        return await self._summary(project_id, step, await self._containers())
+
+    @staticmethod
+    def _check_stoppable(step: dict[str, Any]) -> None:
+        if _target(step) != "docker" or step.get("status") != "completed":
+            raise DeploymentRequestError("Stop and Start are offered for deployments running in Docker")
+
     async def try_request(
         self, project_id: str, deployment_id: str, route: str | None, body: dict[str, Any]
     ) -> dict[str, Any]:

@@ -409,6 +409,24 @@ async def restart(deployment_id: str) -> dict[str, Any]:
     return await asyncio.to_thread(restart, deployment_id)
 
 
+@app.post("/deployments/{deployment_id}/stop")
+async def stop(deployment_id: str) -> dict[str, Any]:
+    from backend.core.engines.ml.serving.deploy import stop_containers
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    return await asyncio.to_thread(stop_containers, deployment_id)
+
+
+@app.post("/deployments/{deployment_id}/start")
+async def start(deployment_id: str) -> dict[str, Any]:
+    from backend.core.engines.ml.serving.deploy import start_containers
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    return await asyncio.to_thread(start_containers, deployment_id)
+
+
 @app.post("/custom-tests")
 async def custom_test(req: ContainerTestRequest) -> dict[str, Any]:
     """One custom component test in a T1 container; 503 when Docker or the image is not available here."""

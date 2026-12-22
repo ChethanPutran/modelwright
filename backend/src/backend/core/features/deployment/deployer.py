@@ -70,6 +70,8 @@ def _root_project(context_root: Path) -> str:
     root = context_root.resolve()
     return root.name if root.parent == legacy_deployment_root() else DEFAULT_PROJECT
 
+START_TIMEOUT_SECONDS = 240  # a started deployment loads its model before it answers /health
+
 
 class Deployer(Protocol):
     def deploy(
@@ -97,6 +99,10 @@ class Deployer(Protocol):
     def remove(self, deployment_id: str, remove_image: bool = False) -> dict[str, Any]: ...
 
     def restart(self, deployment_id: str) -> dict[str, Any]: ...
+
+    def stop(self, deployment_id: str) -> dict[str, Any]: ...
+
+    def start(self, deployment_id: str) -> dict[str, Any]: ...
 
     def start_candidate(
         self,
@@ -194,6 +200,16 @@ class LocalDeployer:
         from backend.core.engines.ml.serving.deploy import restart
 
         return restart(deployment_id)
+
+    def stop(self, deployment_id: str) -> dict[str, Any]:
+        from backend.core.engines.ml.serving.deploy import stop_containers
+
+        return stop_containers(deployment_id)
+
+    def start(self, deployment_id: str) -> dict[str, Any]:
+        from backend.core.engines.ml.serving.deploy import start_containers
+
+        return start_containers(deployment_id)
 
     def start_candidate(
         self,
@@ -371,6 +387,14 @@ class RunnerDeployer:
 
     def restart(self, deployment_id: str) -> dict[str, Any]:
         with self._request("POST", f"/deployments/{deployment_id}/restart") as response:
+            return dict(json.loads(response.read()))
+
+    def stop(self, deployment_id: str) -> dict[str, Any]:
+        with self._request("POST", f"/deployments/{deployment_id}/stop") as response:
+            return dict(json.loads(response.read()))
+
+    def start(self, deployment_id: str) -> dict[str, Any]:
+        with self._request("POST", f"/deployments/{deployment_id}/start", timeout=START_TIMEOUT_SECONDS) as response:
             return dict(json.loads(response.read()))
 
     def start_candidate(

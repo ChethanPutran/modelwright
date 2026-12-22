@@ -538,6 +538,40 @@ def restart(deployment_id: str) -> dict[str, Any]:
     return {"deployment_id": deployment_id, "restarted_containers": restarted}
 
 
+def _replicas_of(client: Any, deployment_id: str) -> list[Any]:
+    return [c for c in stack_containers(client, deployment_id) if container_label(c, ROLE_LABEL) != "candidate"]
+
+
+def stop_containers(deployment_id: str) -> dict[str, Any]:
+    """Stop the replicas of a deployment and keep them, their image and their settings (the Deployments screen's Stop).
+
+    Their restart policy is set to ``no`` so a Docker daemon restart does not bring a stopped deployment back."""
+    client = _client()
+    stopped = []
+    for c in _replicas_of(client, deployment_id):
+        c.update(restart_policy={"Name": "no"})
+        c.stop(timeout=RESTART_TIMEOUT_SECONDS)
+        stopped.append(c.name)
+    return {"deployment_id": deployment_id, "stopped_containers": stopped}
+
+
+def start_containers(deployment_id: str, health_timeout: float = 180.0) -> dict[str, Any]:
+    """Start the stopped replicas of a deployment again and wait until they answer /health."""
+    from backend.core.platform.config import settings
+
+    client = _client()
+    replicas = _replicas_of(client, deployment_id)
+    for c in replicas:
+        c.update(restart_policy={"Name": "unless-stopped"})
+        c.start()
+    probes = [
+        f"http://{c.name}:{CONTAINER_PORT}" if settings.DEPLOY_NETWORK else f"http://localhost:{_published_port(c)}"
+        for c in replicas
+    ]
+    wait_healthy(replicas, probes, health_timeout, lambda: False)
+    return {"deployment_id": deployment_id, "started_containers": [c.name for c in replicas]}
+
+
 def undeploy(deployment_id: str, remove_image: bool = False) -> dict[str, Any]:
     import docker.errors
 

@@ -370,6 +370,33 @@ async def restart_deployment(
     return summary
 
 
+@router.post("/deployments/{deployment_id}/stop", response_model=DeploymentSummary)
+async def stop_deployment(
+    deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
+) -> dict[str, Any]:
+    """Stop a Docker deployment's containers; they, the image and the keys are kept (Start brings it back)."""
+    try:
+        return await deployments.stop(current_project(http_request), deployment_id)
+    except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError) as exc:
+        raise _deployment_error(exc) from exc
+
+
+@router.post("/deployments/{deployment_id}/start", response_model=DeploymentSummary)
+async def start_deployment(
+    deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
+) -> dict[str, Any]:
+    """Start a stopped Docker deployment and wait for its health; per-user keys are given to it again."""
+    project_id = current_project(http_request)
+    try:
+        summary = await deployments.start(project_id, deployment_id)
+    except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError) as exc:
+        raise _deployment_error(exc) from exc
+    _, problem = await _apply_keys(deployments, project_id, summary["deployment_id"], get_key_store())
+    if problem:
+        logger.warning("Deployment %s started, but its keys were not pushed: %s", deployment_id, problem)
+    return summary
+
+
 @router.post("/deployments/{deployment_id}/routing-token", response_model=DeploymentSummary)
 async def reissue_routing_token(
     deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
