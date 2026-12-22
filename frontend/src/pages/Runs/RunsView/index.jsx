@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { runLogsPath } from '../../../navigation/objectRoutes';
 import ProjectEmptyScreen from '../../../components/ProjectEmptyScreen';
 import { MasterList, SegmentedControl, StatTile, designTileSx, useConfirm } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
@@ -192,6 +193,9 @@ export default function RunsView({ onOpenInBuilder }) {
           {run.status === 'failed' && (
             <Button variant="outlined" component={RouterLink} to={`/runs/${encodeURIComponent(run.execution_id)}/failure`}>Why It Failed</Button>
           )}
+          <Button variant="outlined" component={RouterLink} to={runLogsPath(run.execution_id)}>
+            {ACTIVE.has(run.status) ? 'Live logs' : 'Logs'}
+          </Button>
           <DiscussionButton target={{ kind: 'run', id: run.execution_id }} label={`Run #${run.run_number ?? ''} · ${run.pipeline_name}`} />
           <Button variant="outlined" onClick={() => onOpenInBuilder?.(run)}>Open in Canvas</Button>
           {!ACTIVE.has(run.status) && (

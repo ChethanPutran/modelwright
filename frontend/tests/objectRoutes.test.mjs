@@ -31,3 +31,8 @@ test('empty-state buttons open their screens, unknown targets open nothing', () 
   assert.equal(emptyStatePath('batch_inference'), '/batch-inference');
   assert.equal(emptyStatePath('somewhere'), null);
 });
+
+test('runLogsPath opens the Logs screen on one run', async () => {
+  const { runLogsPath } = await import('../src/navigation/objectRoutes.js');
+  assert.equal(runLogsPath('a b/1'), '/dashboard?tab=logs&run=a%20b%2F1');
+});

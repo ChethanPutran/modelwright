@@ -3,6 +3,9 @@
 
 const enc = encodeURIComponent;
 
+// The Logs screen opened on one run (follows it live while it runs).
+export const runLogsPath = (id) => `/dashboard?tab=logs&run=${enc(id)}`;
+
 const OBJECT_ROUTES = {
   run: (id) => `/dashboard?tab=runs&run=${enc(id)}`,
   sweep: () => '/dashboard?tab=runs',
