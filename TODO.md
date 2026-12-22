@@ -287,7 +287,7 @@ multi-node, PySpark).
 - [x] The VLM trainer on a real pretrained model on a GPU (2026-12-22, ISS-0521): `HuggingFaceTB/SmolVLM-256M-Instruct`, LoRA r=8 plus projector (9.5M of 259M parameters), bf16 on one RTX A6000, 240 synthetic shape-and-colour images, 120 steps in 276 s: validation loss 0.0001 and 6 of 6 sample captions exact. CI runs a tiny model on the CPU. A real photo dataset is still untried. Several GPUs: see the next item.
 - [x] Serving and evaluation (ISS-0522): `/caption` model server route, BLEU-4/CIDEr evaluation, batch inference over images and a Try-it panel with image and prompt. The Docker image was built and a real SmolVLM model captioned and scored through it on 2026-12-22 (ISS-0525).
 - [x] Several GPUs for one VLM run (ISS-0524): DDP over the GPUs of one node, proved on two RTX A6000 (GPUs 1 and 2) with the same SmolVLM run: same quality, no speedup at this size. Needs `NCCL_P2P_DISABLE=1` on this host.
-- [x] Store a model on the Hugging Face Hub (Release) and use `hf://` models in Evaluation, Batch inference, Optimization and Deployment (ISS-0537). [ ] A live run against huggingface.co, and pushing a dataset.
+- [x] Store a model on the Hugging Face Hub (Release) and use `hf://` models in Evaluation, Batch inference, Optimization and Deployment (ISS-0537). [x] Pushing a dataset (Publish dataset stage). [ ] A live run against huggingface.co.
 - [x] FSDP, DeepSpeed and multi-node for a VLM (ISS-0533, ISS-0534). [ ] PySpark cleaning of caption text, FSDP/DeepSpeed checkpoints and resume (ISS-0533), and a multi-machine GPU run.
 - [ ] Small LLM at larger scale: multi-node training, DeepSpeed and PySpark corpus cleaning (D23 phases 5 and 6).
 

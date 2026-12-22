@@ -9,7 +9,7 @@ import pytest
 
 from backend.common.job_models import EvaluationJob, ReleaseJob
 from backend.core.engines.ml import hub
-from backend.core.engines.ml.hub import HubError, HubRef, parse_ref, pull_model, push_folder
+from backend.core.engines.ml.hub import HubError, HubRef, Pulled, parse_ref, pull_model, push_folder, resolve_commit
 from backend.core.features.stages import release as release_module
 from backend.core.features.stages.release import ReleaseHandler
 from backend.core.pipeline.engine import hub_models
@@ -38,7 +38,19 @@ def test_references_name_a_repository_and_everything_else_is_not_one() -> None:
     assert "/" not in HubRef("a/b", "feat/x").folder
 
 
-def test_pull_downloads_under_the_hub_folder_anonymously_unless_a_token_is_given(tmp_path: Path) -> None:
+COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+
+
+class _InfoApi:
+    def __init__(self, sha: Any = COMMIT) -> None:
+        self.sha, self.asked = sha, []
+
+    def model_info(self, repo_id: str, **kw: Any) -> Any:
+        self.asked.append((repo_id, kw))
+        return type("Info", (), {"sha": self.sha})()
+
+
+def test_pull_downloads_the_resolved_commit_under_a_folder_named_by_it(tmp_path: Path) -> None:
     calls: list[dict[str, Any]] = []
 
     def fake(**kw: Any) -> str:
@@ -46,11 +58,20 @@ def test_pull_downloads_under_the_hub_folder_anonymously_unless_a_token_is_given
         Path(kw["local_dir"], "config.json").write_text("{}")
         return kw["local_dir"]
 
-    folder = pull_model(HubRef("acme/model", "v1"), tmp_path, None, fake)
-    assert folder == tmp_path / "models" / "hub" / "acme__model@v1" and (folder / "config.json").exists()
-    assert calls[0]["token"] is False and calls[0]["revision"] == "v1"
-    pull_model(HubRef("acme/model"), tmp_path, "hf_secret", fake)
-    assert calls[1]["token"] == "hf_secret"
+    api = _InfoApi()
+    pulled = pull_model(HubRef("acme/model", "v1"), tmp_path, None, fake, api)
+    assert pulled.commit == COMMIT and pulled.folder == tmp_path / "models" / "hub" / f"acme__model@{COMMIT}"
+    assert (pulled.folder / "config.json").exists()
+    assert calls[0]["revision"] == COMMIT and calls[0]["token"] is False  # pinned; anonymous
+    assert api.asked[0][1]["revision"] == "v1"
+    pull_model(HubRef("acme/model"), tmp_path, "hf_secret", fake, api)
+    assert calls[1]["token"] == "hf_secret" and api.asked[1][1]["revision"] is None
+
+
+def test_a_commit_the_hub_does_not_give_is_an_error() -> None:
+    assert resolve_commit(HubRef("acme/model"), None, _InfoApi()) == COMMIT
+    with pytest.raises(HubError, match="did not say which commit"):
+        resolve_commit(HubRef("acme/model"), None, _InfoApi(sha=None))
 
 
 def test_pull_errors_say_what_to_do_and_never_show_the_token(tmp_path: Path) -> None:
@@ -58,17 +79,17 @@ def test_pull_errors_say_what_to_do_and_never_show_the_token(tmp_path: Path) -> 
         raise _HubFailure(401)
 
     with pytest.raises(HubError, match="private: set 'Hub token'") as anonymous:
-        pull_model(HubRef("acme/model"), tmp_path, None, refuse)
+        pull_model(HubRef("acme/model"), tmp_path, None, refuse, _InfoApi())
     assert "hidden detail" not in str(anonymous.value)
     with pytest.raises(HubError, match="token may lack access") as with_token:
-        pull_model(HubRef("acme/model"), tmp_path, "hf_secret", refuse)
+        pull_model(HubRef("acme/model"), tmp_path, "hf_secret", refuse, _InfoApi())
     assert "hf_secret" not in str(with_token.value)
 
     def missing(**kw: Any) -> str:
         raise _HubFailure(404)
 
     with pytest.raises(HubError, match="no repository"):
-        pull_model(HubRef("acme/model"), tmp_path, None, missing)
+        pull_model(HubRef("acme/model"), tmp_path, None, missing, _InfoApi())
 
 
 class _Api:
@@ -96,7 +117,7 @@ def test_push_creates_a_private_repository_and_skips_checkpoints(tmp_path: Path)
 def test_push_refuses_a_bad_repository_a_missing_folder_and_a_missing_token(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="owner/name"):
         push_folder("nonsense", tmp_path, "t", api=_Api())
-    with pytest.raises(ValueError, match="not a folder"):
+    with pytest.raises(ValueError, match="does not exist"):
         push_folder("acme/model", tmp_path / "none", "t", api=_Api())
     with pytest.raises(HubError, match="needs a token"):
         push_folder("acme/model", tmp_path, "", api=_Api())
@@ -133,9 +154,12 @@ async def test_a_hub_model_becomes_a_local_folder_before_the_step_runs(
 ) -> None:
     seen: list[tuple[HubRef, str | None]] = []
 
-    def fake_pull(ref: HubRef, runtime: Any, token: str | None) -> Path:
+    def fake_pull(ref: HubRef, runtime: Any, token: str | None) -> Pulled:
         seen.append((ref, token))
-        return tmp_path / "pulled"
+        folder = tmp_path / "pulled"
+        folder.mkdir(exist_ok=True)
+        (folder / "config.json").write_text("{}")
+        return Pulled(folder, COMMIT)
 
     monkeypatch.setattr(hub_models, "pull_model", fake_pull)
     monkeypatch.setattr(hub_models, "step_secret", lambda name: f"value-of-{name}")
@@ -143,17 +167,27 @@ async def test_a_hub_model_becomes_a_local_folder_before_the_step_runs(
     job = _evaluation("hf://acme/model@v2", hub_token="secret://HF_TOKEN")
     seen_by_handler: list[str] = []
 
-    async def handler(j: Any) -> str:
+    async def handler(j: Any) -> dict[str, Any]:
         seen_by_handler.append(j.config.model_path)
-        return "ok"
+        return {"ok": True}
 
-    assert await hub_models.with_hub_models(handler)(job) == "ok"
+    result = await hub_models.with_hub_models(handler)(job)
     assert seen == [(HubRef("acme/model", "v2"), "value-of-HF_TOKEN")]
     assert seen_by_handler == [str(tmp_path / "pulled")]
+    # the run records the commit, and hashes the model like a local one
+    assert result["hub_models"]["config.model_path"] == {
+        "repo": "acme/model",
+        "requested": "v2",
+        "commit": COMMIT,
+        "folder": str(tmp_path / "pulled"),
+    }
+    entry = result["input_hashes"]["config.model_path"]
+    assert entry["commit"] == COMMIT and entry["path"] == f"hf://acme/model@{COMMIT}" and len(entry["sha256"]) == 64
+    assert job.metadata["hub_models"] == result["hub_models"]
 
-    plain = _evaluation("/var/models/m")  # not a Hub model: untouched, nothing downloaded
-    await hub_models.with_hub_models(handler)(plain)
-    assert seen_by_handler[-1] == "/var/models/m" and len(seen) == 1
+    plain = _evaluation("/var/models/m")  # not a Hub model: untouched, nothing downloaded, nothing recorded
+    untouched = await hub_models.with_hub_models(handler)(plain)
+    assert seen_by_handler[-1] == "/var/models/m" and len(seen) == 1 and "hub_models" not in untouched
 
 
 @pytest.mark.asyncio
@@ -215,3 +249,73 @@ def test_the_catalog_offers_the_hub_fields() -> None:
 def test_hub_fields_are_found_per_job_type() -> None:
     assert hub_models.hub_fields(_evaluation("x")) == ["config.model_path"]
     assert hub.PUSH_IGNORED
+
+
+@pytest.mark.asyncio
+async def test_a_dataset_is_published_to_a_hub_dataset_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.stages import dataset_publish as module
+
+    pushed: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(module, "push_folder", lambda *a: pushed.append(a) or "https://huggingface.co/datasets/acme/d")
+    monkeypatch.setattr(module, "step_secret", lambda name: "hf_secret")
+    job = build_job(
+        "dataset_publish", {"dataset_path": str(tmp_path), "hub_repo": "acme/d", "hub_token": "secret://HF_TOKEN"}
+    )
+    result = await module.DatasetPublishHandler().execute(job)  # type: ignore[arg-type]
+    assert result["hub_url"].endswith("datasets/acme/d") and result["private"] is True
+    assert pushed[0][:5] == ("acme/d", tmp_path, "hf_secret", "dataset", True)
+    for settings, message in (
+        ({"hub_repo": "acme/d", "hub_token": "secret://T"}, "needs a dataset"),
+        ({"dataset_path": "/d", "hub_token": "secret://T"}, "Hub repository"),
+        ({"dataset_path": "/d", "hub_repo": "acme/d"}, "Hub token"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            await module.DatasetPublishHandler().execute(build_job("dataset_publish", settings))  # type: ignore[arg-type]
+
+
+def test_a_single_file_is_uploaded_as_a_file(tmp_path: Path) -> None:
+    class FileApi(_Api):
+        def upload_file(self, **kw: Any) -> None:
+            self.uploaded.append(kw)
+
+    (tmp_path / "rows.jsonl").write_text("{}")
+    api = FileApi()
+    push_folder("acme/d", tmp_path / "rows.jsonl", "t", repo_type="dataset", api=api)
+    assert api.uploaded[0]["path_in_repo"] == "rows.jsonl"
+
+
+def test_the_publish_stage_is_in_the_catalog_and_takes_the_upstream_dataset() -> None:
+    from backend.core.pipeline.engine.artifact_resolver import INPUT_FIELDS
+
+    stage = next(s for s in stage_catalog() if s["id"] == "dataset_publish")
+    assert [f["key"] for f in stage["fields"]] == ["dataset_path", "hub_repo", "hub_private"]
+    assert "hub_token" in {f["key"] for f in stage["advancedFields"]}
+    assert INPUT_FIELDS["dataset_publish"] == [("config.dataset_path", "data", True)]
+
+
+@pytest.mark.asyncio
+async def test_the_run_record_keeps_both_the_hashed_dataset_and_the_hub_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under the artifact hook, which writes its own hashes into the result: the Hub model's entry must survive."""
+    from backend.core.platform.storage.step_artifacts import with_artifacts
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "rows.jsonl").write_text("{}\n")
+    model = tmp_path / "pulled"
+    model.mkdir()
+    (model / "config.json").write_text("{}")
+    monkeypatch.setattr(hub_models, "pull_model", lambda ref, runtime, token: Pulled(model, COMMIT))
+    job = _evaluation("hf://acme/model", dataset_path=str(data))
+    job.metadata["hash_inputs"] = {"config.model_path": "model", "config.dataset_path": "data"}
+
+    async def handler(j: Any) -> dict[str, Any]:
+        return {"ok": True}
+
+    result = await with_artifacts(hub_models.with_hub_models(handler))(job)
+    assert set(result["input_hashes"]) == {"config.model_path", "config.dataset_path"}
+    assert result["input_hashes"]["config.model_path"]["commit"] == COMMIT
+    assert result["hub_models"]["config.model_path"]["commit"] == COMMIT

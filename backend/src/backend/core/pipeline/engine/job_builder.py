@@ -19,6 +19,7 @@ from backend.core.engines.data_collection.config import DataCollectionConfig
 from backend.core.engines.datasets.config import DatasetConfig
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.ml.evaluation.config import EvaluationConfig
+from backend.core.engines.ml.hub_config import DatasetPublishConfig
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.ml.modalities.text.preprocessing_config import PreprocessingConfig
@@ -81,6 +82,9 @@ BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "batch_inference": _single(JobFactory.create_batch_inference_job, "batch_inference_config", BatchInferenceConfig),
     "model_graph": _single(JobFactory.create_model_graph_job, "model_graph_config", ModelGraphStageConfig),
     "release": _single(JobFactory.create_release_job, "release_config", ReleaseConfig),
+    "dataset_publish": _single(
+        JobFactory.create_dataset_publish_job, "dataset_publish_config", DatasetPublishConfig
+    ),
     "data_pipeline": _single(JobFactory.create_data_pipeline_job, "data_pipeline_config", DataPipelineBuildConfig),
 }
 
