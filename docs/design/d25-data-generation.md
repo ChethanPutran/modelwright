@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4 is not built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b (diffusion, TTS, VLM captions) is not built. Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -326,6 +326,23 @@ The editor shows the exclusion count with "Clear". The verifier chain shows `fid
 
 **Tests:** fidelity metrics on known distributions (same distribution scores high, shifted scores low, copies found); row keys equal across CSV, JSONL and Parquet round trips; exclusions dropped in a run; utility on a separable synthetic set beats chance and returns the three models; the routes (sample, exclusions with conflict, utility, report).
 
+### 8.13 Phase 4a: tables learned from a real table (as built)
+
+Phase 4 is split: 4a is the fitted tabular generator below; 4b (diffusion images, TTS, VLM captions as GPU units) waits for a choice of models, licences and dependencies.
+
+**Kind `tabular.fitted`** (`kinds/fitted_table.py`). Settings: `dataset_id` (a project table, `optionsFrom: datasets`), `method`, `columns` (empty = all), and for the TVAE `epochs`, `batch_size`, `hidden_dim`, `latent_dim`, `learning_rate`; `max_train_rows` (default 50,000, a seeded sample above that). Two new flags on `GeneratorKind`: `reference = "rows"` (the generator step loads the table into `GenerationContext.reference_rows` before the run, as it does for fidelity and decontamination) and `fits_model` (previews stay at 20 rows and get the longer time limit, but there is no cost, secret or estimate UI: `calls_model` stays for paid model calls).
+
+**Methods** (`tabular_synthesis.py`, numpy, scipy and the installed PyTorch; no new dependency):
+
+- **Gaussian copula:** every numeric column keeps its own distribution (sampled by quantile from the real values); categories take a random point inside their share of the unit interval; one correlation matrix of the normal scores (kept positive definite) carries the dependence between columns. Seconds on CPU.
+- **TVAE:** numeric columns standardised, categories one-hot, a small encoder and decoder (`hidden_dim`, `latent_dim`), squared error plus cross-entropy per category block plus the KL term; rows come from decoding draws of the prior and categories are sampled from the decoder's probabilities. Runs on the GPU when torch finds one. It checks pause and stop each epoch and reports progress.
+- **Column typing** (`plan_columns`): numeric when 95% of values parse as numbers, except whole numbers with at most 10 distinct values (flags, ratings), which are categories; a non-numeric column with more than 200 distinct values, or almost every value different, or long texts is an id or free text and is skipped (listed in the report). Whole-number columns come back as integers, values stay inside the real min and max, and the real share of missing values is kept (the default `validity` verifier then drops those rows and counts them).
+- CTGAN is listed as a disabled option ("needs the ctgan package"); a preview fits on at most 3,000 rows and 15 epochs.
+
+**Provenance and checks.** Rows are `variant="synthetic"` as for every kind. The fit's details (method, rows learned, columns, skipped columns, epochs, loss, device) are in `metrics.generation.fitted`, shown in the preview and the report. A fitted generator can resemble real rows, so the kind's description points to the `fidelity` verifier (phase 3), which compares with the same table and drops copies.
+
+**Differences from §4.** The Gaussian copula and TVAE are written here instead of using `ctgan` or `sdv` (a dependency and, for SDV, a licence to check); CTGAN follows with the package. Column lookups for a pipeline read a sample of the table, so a skipped id column is recognised by its share of distinct values.
+
 ## 9. Frontend design
 
 ### 9.1 Navigation and routes
@@ -452,7 +469,7 @@ Train:    Pipeline canvas → data_pipeline stage (or the dataset directly) → 
    No new dependency.
 2. **LLM text generation.** The three backends, taxonomy and few-shot prompts, secret names, cost cap, response cache; text verifiers (length, language, refusal, near-duplicate, decontamination); cost in the estimate and runs.
 3. **Fidelity and utility reports.** KS, correlation, nearest-neighbour; TSTR and the real vs real+synthetic comparison in Runs; spot-check grid and exclusion list. Designed in §8.12.
-4. **Heavy generators.** CTGAN/TVAE, diffusion images, TTS, VLM captions, as GPU units.
+4. **Heavy generators.** 4a: tables learned from a real table (Gaussian copula, TVAE; §8.13). 4b: diffusion images, TTS, VLM captions as GPU units; CTGAN with the `ctgan` package.
 5. **Later:** simulators as container sources (BlenderProc), differential-privacy synthesisers (research, D11 §6).
 
 ## 11. Open questions (defaults in brackets)
