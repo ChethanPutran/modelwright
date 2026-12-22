@@ -57,14 +57,14 @@ function StageNode({ data }) {
   const { node, selected, connectable } = data;
   const running = node.run?.status === 'running';
   const line = statusLine(node.run);
-  const problem = node.problem; // 'cycle' | 'broken' | null
+  const problem = node.problem; // 'cycle' | 'invalid' (the server refused its settings) | 'broken' | null
   const strong = running || selected;
   return (
     <Box
       sx={{
         position: 'relative', width: NODE_W, height: NODE_H, boxSizing: 'border-box', bgcolor: 'background.paper',
         border: strong ? '2px solid' : '1px solid', borderStyle: node.draft ? 'dashed' : 'solid', borderRadius: '10px',
-        borderColor: problem === 'cycle' ? 'error.main' : problem === 'broken' ? 'warning.main' : strong ? 'primary.main' : 'control',
+        borderColor: problem === 'cycle' || problem === 'invalid' ? 'error.main' : problem === 'broken' ? 'warning.main' : strong ? 'primary.main' : 'control',
         p: '9px 11px', display: 'flex', flexDirection: 'column', gap: '3px', lineHeight: 'normal', cursor: 'pointer',
         boxShadow: running ? (t) => `0 0 0 4px ${alpha(t.palette.primary.main, 0.18)}` : '0 1px 3px rgba(0,0,0,0.08)',
       }}

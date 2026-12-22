@@ -28,7 +28,7 @@ function RunChip({ run, cascadeRemaining }) {
 
 export default function BuilderToolbar({
   title, subtitle, view, onView, run, cascadeRemaining = 0, canControl, onPause, onStop, dirty, onSave,
-  onValidate, onRun, runDisabled, runIcon = true, onAssistant, discussion = null, children,
+  onValidate, onRun, runDisabled, checking = false, runIcon = true, onAssistant, discussion = null, children,
 }) {
   const active = run?.status === 'running' || cascadeRemaining > 0;
   return (
@@ -58,7 +58,7 @@ export default function BuilderToolbar({
             Assistant
           </Button></Can>
         )}
-        <Button variant="outlined" onClick={onValidate}>Validate</Button>
+        <Button variant="outlined" onClick={onValidate} disabled={checking}>{checking ? 'Checking…' : 'Validate'}</Button>
         <Can action="write" what="run a pipeline"><Button variant="contained" onClick={onRun} disabled={runDisabled} sx={{ gap: '6px' }}>
           {runIcon && <DesignIcon name="playFilled" size={11} sx={FILLED} />}
           Run

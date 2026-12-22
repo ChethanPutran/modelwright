@@ -317,7 +317,7 @@ Pipeline canvas: saved pipeline with stage palette, node statuses of the latest 
 | Endpoint | What the screen uses |
 |---|---|
 | `GET /pipelines/stages` | Palette items and inspector forms: id, name, color, fields, advancedFields, produces. The response is `{stages, palette}`: `palette` is the left column's groups (Data, Model, Ship) with rows naming a catalog stage, or a planned row (stage null, note 'coming soon'); a stage may carry `inspector` {title, fields[{key, label, as?}]}, the compact settings grid the inspector draws, and `stepFields`, the keys the builder shows on the step (training: its data, model and recipe; its hyperparameters are the recipe's, D22 §4.3). Resources still need the extension below. |
-| `POST /pipelines/validate` | Validate button and Problems tab: valid, errors, warnings. |
+| `POST /pipelines/validate` | Validate button and Problems tab, and the check Run makes before it calls execute (ISS-0538): valid, errors, and `problems` (step_id, step, field, message), every reason `/execute` would refuse the run (project, path and role checks, each step's settings, the graph). Body: the execute `pipeline_json`, a saved pipeline's `{name, document}` as edited on the canvas, or `{pipeline_id}`. |
 | `POST /pipelines/execute` | Run: config.pipeline_json; response execution_id, status. Extended with pipeline_id below. |
 | `GET /pipelines/executions/{execution_id}/status` | Node badges and header 'Running · step 4 of 8 · 06:12': status, steps[].status/progress/message/summary/started_at, completed_nodes. |
 | `POST /pipelines/executions/{execution_id}/{action}` | Pause/stop buttons next to the run status. |
@@ -334,7 +334,7 @@ Pipeline canvas: saved pipeline with stage palette, node statuses of the latest 
 | `POST /pipelines/execute` | accept pipeline_id (run a saved pipeline) and record it on the run | If pipeline_id is set and config.pipeline_json is empty, load the stored document. Store pipeline_id and a per-project run_number on the execution entry (_execution_entry and run store columns). |
 | `GET /pipelines/executions` | filter by pipeline_id; rows gain pipeline_id, run_number and headline_metric | run_store.list filter; latest run for the canvas is ?pipeline_id=...&limit=1. Response key 'executions' unchanged for compatibility. |
 | `GET /pipelines/stages` | each stage gains group, group_label, description and the scheduler's default resource reservation | stage_catalog.py builders: add group ('data','model','train','evaluate_ship') with group order in a top-level 'groups' list; resources from scheduler DEFAULT_MEMORY_GB per job type plus CPU/GPU needs from the stage config (device field). |
-| `POST /pipelines/validate` | return per-node diagnostics and the resolved input wiring (Inputs tab before a run) | Dry-run artifact_resolver over the graph (INPUT_FIELDS vs upstream NODE_OUTPUTS) without executing; collect ArtifactResolutionError per node as diagnostics instead of a single error string. Existing valid/errors/warnings kept. |
+| `POST /pipelines/validate` | return per-node diagnostics and the resolved input wiring (Inputs tab before a run) | Dry-run artifact_resolver over the graph (INPUT_FIELDS vs upstream NODE_OUTPUTS) without executing; collect ArtifactResolutionError per node as diagnostics instead of a single error string. Existing valid/errors/warnings kept. Settings problems per node are done (`problems`, ISS-0538); the input-wiring dry run is still to do. |
 
 **New (planned)**
 
@@ -857,7 +857,7 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
 - The mockup belongs to the Pipeline Canvas (sidebar 'canvas'), not Model Studio; should the Model Studio graph also get the assistant (context kind model_graph)?
 - Streaming replies (SSE or WebSocket) vs one 201 response: replies may take several seconds.
 - The draft uses stages that do not exist for images ('Remove bad files', 'Resize + augment', ResNet-18 fine-tuning: preprocessing is text-only per 01-audit). The assistant can only propose stages and options the catalog serves.
-- Per-step problems on the canvas: POST /pipelines/validate returns only a list of strings; a per-node issues field is a pipeline-group extension.
+- Per-step problems on the canvas: done for settings (ISS-0538): POST /pipelines/validate returns `problems` by step and field, and the canvas marks those steps.
 
 ## Data and training
 

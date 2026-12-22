@@ -85,10 +85,21 @@ BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
 }
 
 
+class StepSettingsError(ValueError):
+    """A step's settings do not fit its stage's config; ``problems`` holds each (field, message)."""
+
+    def __init__(self, step: str, problems: list[tuple[str, str]]) -> None:
+        self.step = step
+        self.problems = problems
+        listed = "; ".join(f"{field}: {message}" for field, message in problems)
+        super().__init__(f"Step {step!r} has invalid settings: {listed}")
+
+
 def build_job(stage: str, settings: Settings | None, name: str = "") -> BaseJob | None:
     """The typed job of a step, or None for a stage type this module does not know (a custom node).
 
-    Raises ValueError with the step's name and the invalid settings when they do not fit the stage's config.
+    Raises StepSettingsError (a ValueError) with the step's name and the invalid settings when they do not fit the
+    stage's config.
     """
     builder = BUILDERS.get(stage)
     if builder is None:
@@ -96,5 +107,5 @@ def build_job(stage: str, settings: Settings | None, name: str = "") -> BaseJob 
     try:
         return builder(dict(settings or {}))
     except ValidationError as exc:
-        problems = "; ".join(f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors())
-        raise ValueError(f"Step {name or stage!r} has invalid settings: {problems}") from exc
+        problems = [(".".join(str(p) for p in e["loc"]), e["msg"]) for e in exc.errors()]
+        raise StepSettingsError(name or stage, problems) from exc

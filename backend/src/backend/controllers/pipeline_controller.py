@@ -12,12 +12,24 @@ from backend.core.engines.runs.models import Pipeline
 from backend.core.features.data_pipelines import DocumentError
 from backend.core.features.workspace.store import DefinitionNotFoundError
 from backend.core.pipeline.engine.config import PipelineConfig
-from backend.core.pipeline.engine.job_builder import build_job
+from backend.core.pipeline.engine.job_builder import StepSettingsError, build_job
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.pipeline.engine.rerun import REUSED_KEY, STAGE_NODE_TYPES
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
+
+
+def _problem(step_id: Any, step: str | None, field: str | None, message: str) -> dict[str, Any]:
+    """One validation problem: of a step's field, of a step, or (no step) of the whole pipeline."""
+    return {"step_id": str(step_id) if step_id is not None else None, "step": step, "field": field, "message": message}
+
+
+def problem_text(problem: dict[str, Any]) -> str:
+    """A problem as one line: 'Step 'Release': model_name: String should match pattern ...'."""
+    where = f"Step {problem['step']!r}: " if problem.get("step") else ""
+    field = f"{problem['field']}: " if problem.get("field") else ""
+    return f"{where}{field}{problem['message']}"
 
 
 class PipelineController(BaseController):
@@ -66,30 +78,41 @@ class PipelineController(BaseController):
             logger.error(f"Failed to create pipeline job: {e}")
             raise
 
-    async def validate_pipeline(self, pipeline_json: dict[str, Any]) -> dict[str, Any]:
+    async def validate_pipeline(self, pipeline_json: dict[str, Any], project_id: str = DEFAULT_PROJECT) -> dict[str, Any]:
+        """What a run of this document would be refused for, without starting it.
+
+        The recipes and data pipelines its steps name are resolved as a run resolves them; then every step's settings
+        are checked against its stage's config (all steps, not only the first that fails); then, when the steps are
+        sound, the graph itself (unknown types, cycles). Returns ``valid``, ``problems`` (each with ``step_id``,
+        ``step``, ``field`` and ``message``; a problem of the whole pipeline has no step) and the node and edge counts.
         """
-        Validate a pipeline definition without executing it
-        
-        Args:
-            pipeline_json: Pipeline definition as a dictionary
-        
-        Returns:
-            Validation result
-        """
+        counts = {"nodes": len(pipeline_json.get("nodes") or []), "edges": len(pipeline_json.get("edges") or [])}
+        problems: list[dict[str, Any]] = []
+        try:
+            pipeline_json, _ = await self._with_recipes(pipeline_json, project_id)
+            pipeline_json = await self._with_data_pipelines(pipeline_json, project_id)
+        except ValueError as exc:  # an unknown recipe or data pipeline (RecipeError, DocumentError are ValueErrors)
+            problems.append(_problem(None, None, None, str(exc)))
+            return {"valid": False, "problems": problems, **counts}
+        for node in pipeline_json.get("nodes") or []:
+            if not isinstance(node, dict) or (node.get("metadata") or {}).get(REUSED_KEY):
+                continue
+            if node.get("job_id") or node.get("jobId"):
+                continue  # a job the stage's own route made: its settings were checked when it was created
+            name = str(node.get("name") or node.get("id") or "")
+            try:
+                build_job(str(node.get("type") or ""), node.get("config"), name)
+            except StepSettingsError as exc:
+                problems.extend(_problem(node.get("id"), name, field, message) for field, message in exc.problems)
+        if problems:
+            return {"valid": False, "problems": problems, **counts}
         try:
             pipeline = self._pipeline_from_definition(pipeline_json)
             self.orchestrator.pipeline_optimizer.optimize(pipeline)
-            return {
-                "valid": True,
-                "nodes": len(pipeline_json.get("nodes", [])),
-                "edges": len(pipeline_json.get("edges", [])),
-                "errors": []
-            }
-           
-            
-        except ValueError as e:
-            logger.error(f"Pipeline validation failed: {e}")
-            raise
+        except ValueError as exc:  # an unknown node type, an edge to a missing step, a cycle
+            logger.info("Pipeline definition is invalid: %s", exc)
+            problems.append(_problem(None, None, None, str(exc)))
+        return {"valid": not problems, "problems": problems, **counts}
 
     async def execute_pipeline_definition(
         self,
