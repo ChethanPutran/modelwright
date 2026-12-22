@@ -136,7 +136,9 @@ class KeyStore:
             session.add(row)
         return _view(row), key
 
-    async def for_deployment(self, project_id: str, deployment_id: str, user_id: str | None = None) -> list[dict[str, Any]]:
+    async def for_deployment(
+        self, project_id: str, deployment_id: str, user_id: str | None = None
+    ) -> list[dict[str, Any]]:
         """Keys of the deployment, newest first; ``user_id`` limits them to one user's."""
         await self.ready()
         query = select(DeploymentKeyRow).where(

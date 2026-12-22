@@ -196,7 +196,8 @@ def test_the_settings_become_the_policy_and_the_manifest_secret() -> None:
     config = DeploymentConfig(rate_limit_per_minute=120, max_concurrent=4, cors_origins=["*"], max_body_mb=3)
     policy = serving_policy(config)
     assert policy == {
-        "require_key": False, "rate_limit_per_minute": 120,
+        "require_key": False,
+        "rate_limit_per_minute": 120,
         "rate_limit_burst": 20,
         "max_concurrent": 4,
         "queue_limit": 32,
