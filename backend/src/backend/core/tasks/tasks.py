@@ -81,7 +81,7 @@ class Tasks:
     @staticmethod
     def get_task_models(task_type: TaskType) -> Any:
         # This is a placeholder implementation. In a real application, this might query a database or an external API.
-        return huggingface.list_models(task=task_type.value, limit=10)
+        return huggingface.list_models(pipeline_tag=task_type.value, limit=10)
     
     @staticmethod
     def get_task_categories() -> list[TaskCategory]:
