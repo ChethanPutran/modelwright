@@ -117,6 +117,8 @@ def build_dataset(
         "pipeline_id": config.pipeline_id,
         "pipeline_name": config.pipeline_name,
         "revision": str(config.revision),
+        "kind": config.producer_kind,
+        "synthetic_rows": sum(1 for row in rows if row.variant == "synthetic"),
     }
     try:
         content = folder / safe_filename(settings.dataset.strip())  # beside the store's meta.json, like an upload

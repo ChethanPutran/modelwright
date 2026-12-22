@@ -8,6 +8,7 @@ import Can from '../../components/ui/Can.jsx';
 import { errorText } from '../../utils/plannedAction';
 import { formatAgo } from '../../utils/format';
 import { controlRun, listRuns } from './api';
+import CompareRuns from './CompareRuns.jsx';
 import { costText } from './generatorDocument';
 
 const ACTIVE = ['running', 'queued', 'pending', 'paused'];
@@ -79,6 +80,7 @@ export default function RunsTab({ generatorId, refresh, onReport }) {
           </TableBody>
         </Table>
       )}
+      <CompareRuns generatorId={generatorId} runs={state.runs} />
     </Box>
   );
 }

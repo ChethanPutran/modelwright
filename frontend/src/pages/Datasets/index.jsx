@@ -15,6 +15,7 @@ import { setBuilderPrefill } from '../../utils/builderPrefill';
 import { formatBytes } from '../../utils/format';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
 import { builderTarget } from './builderTarget';
+import { producerInfo } from './producer';
 import DatasetStatistics from './DatasetStatistics';
 import ProfilePanels from './ProfilePanels';
 import VersionsTab from './Explorer/VersionsTab';
@@ -73,11 +74,13 @@ export default function Datasets() {
 
   const s = summary.data;
   const unit = UNIT[s?.modality] || 'items';
+  const made = producerInfo(s?.produced_by, s?.item_count);
   const subtitle = dataset ? [
     s?.item_count != null && `${s.item_count.toLocaleString('en-US')} ${unit}`,
     s?.class_count != null && `${s.class_count} ${s.class_noun || 'classes'}`,
     formatBytes(dataset.size_bytes),
-    `${s?.produced_by ? `built by ${s.produced_by.pipeline_name}` : 'uploaded'} ${monthDay(dataset.created_at)}`,
+    `${made ? `${made.verb} ${made.name}` : 'uploaded'} ${monthDay(dataset.created_at)}`,
+    made?.synthetic,
   ].filter(Boolean).join(' · ') : null;
 
   const upload = async (files) => {

@@ -390,6 +390,7 @@ class DataGeneratorService:
         return DataPipelineBuildConfig(
             pipeline_id=generator_id,
             pipeline_name=saved["name"],
+            producer_kind="data_generator",
             revision=saved["revision"],
             project_id=project_id,
             document=run_document(

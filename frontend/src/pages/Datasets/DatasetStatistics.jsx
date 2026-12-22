@@ -4,6 +4,7 @@ import { Alert, Box, Link } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { MeterRow, Panel, cardHeadSx } from '../../components/ui';
 import CheckList from '../../components/ui/CheckList';
+import { producerInfo } from './producer';
 
 const SPLIT_COLORS = ['primary.main', 'orange.main', 'secondary.main'];
 const note = { fontSize: 11, lineHeight: 'normal', color: 'text.secondary' };
@@ -75,7 +76,7 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
           </Box>
         )}
         <Box component="span" sx={note}>
-          {`Lineage: produced by ${producer ? producer.pipeline_name : 'nothing (uploaded)'}`}
+          {`Lineage: ${producer ? `${producerInfo(producer).verb} ${producer.pipeline_name}` : 'nothing (uploaded)'}`}
           {summary?.used_by_runs != null && ` · used by ${summary.used_by_runs} run${summary.used_by_runs === 1 ? '' : 's'}`}
           {' · '}
           <Link component={RouterLink} to="/artifacts" underline="none" sx={{ color: 'primary.dark' }}>See in Artifacts</Link>

@@ -216,6 +216,8 @@ def test_a_build_writes_a_new_dataset_version_with_its_provenance(store: Dataset
         "pipeline_id": "dp_1",
         "pipeline_name": "prep",
         "revision": "3",
+        "kind": "data_pipeline",
+        "synthetic_rows": 0,
     }
     root = Path(meta["path"])
     images = sorted(p for p in root.rglob("*.png"))
