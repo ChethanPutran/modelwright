@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from backend.core.engines.data_generation.config import DEFAULT_RUN_ROWS, MAX_ROWS_PER_RUN, MAX_SEED
+from backend.core.engines.data_generation.config import DEFAULT_RUN_ROWS, MAX_EXCLUSIONS, MAX_ROWS_PER_RUN, MAX_SEED
 from backend.core.engines.data_generation.kinds import GENERATOR_KINDS, GeneratorKind
 from backend.core.engines.data_generation.records import GeneratorError
 from backend.core.engines.data_generation.verifiers import VERIFIERS, Verifier
@@ -45,6 +45,11 @@ class GeneratorDocument(BaseModel):
     seed: int = Field(default=42, ge=0, le=MAX_SEED)
     verifiers: list[VerifierStep] = Field(default_factory=list, max_length=20)
     output: OutputSpec = Field(default_factory=OutputSpec)
+    exclusions: list[str] = Field(
+        default_factory=list,
+        max_length=MAX_EXCLUSIONS,
+        description="keys of rows marked bad in spot checks (keys.row_key); runs drop rows with these keys",
+    )
 
 
 @dataclass(frozen=True)

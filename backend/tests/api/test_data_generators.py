@@ -129,7 +129,7 @@ def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any) ->
     schema = kinds["tabular.schema"]["fields"][0]
     assert schema["type"] == "rows" and schema["default"][0]["name"] == "age"
     verifiers = {v["id"]: v for v in client.get(f"{API}/verifiers").json()}
-    assert set(verifiers) == {"validity", "dedup", "balance", "refusal", "near_dedup", "decontaminate"}
+    assert set(verifiers) == {"validity", "dedup", "balance", "refusal", "near_dedup", "decontaminate", "fidelity"}
     assert "timeseries" not in verifiers["balance"]["modalities"] and verifiers["refusal"]["modalities"] == ["text"]
 
 
@@ -379,3 +379,52 @@ def test_an_llm_generator_refuses_a_private_server_nobody_listed(env: Any) -> No
     preview = client.post(f"{API}/{created['id']}/previews", json={"rows": 5}).json()
     assert preview["funnel"] is None
     assert any("must use https" in d["message"] or "private network" in d["message"] for d in preview["diagnostics"])
+
+
+def test_fidelity_utility_spot_checks_and_exclusions_of_a_run(env: Any) -> None:
+    """D25 phase 3: a run compared with a real dataset, its utility evaluated, rows marked bad in a spot check and
+    left out of the next run."""
+    client, controller = env
+    source = _kind(client, "tabular.classification")["default_document"]
+    real_gen = client.post(API, json={"name": "real-source", "document": {**source, "seed": 7}}).json()
+    client.post(f"{API}/{real_gen['id']}/runs", json={"rows": 400, "dataset_name": "churn-real"})
+    real_id = controller.run()["dataset_id"]
+
+    document = {**source, "verifiers": [*source["verifiers"], {"id": "fidelity", "settings": {"dataset_id": real_id}}]}
+    created = client.post(API, json={"name": "churn", "document": document}).json()
+    gid = created["id"]
+    client.post(f"{API}/{gid}/runs", json={"rows": 300, "dataset_name": "churn-synth"})
+    controller.run()
+    report = client.get(f"{API}/{gid}/runs/ex-2/report").json()
+    fidelity = report["verifier_metrics"]["fidelity"]
+    assert fidelity["dataset_id"] == real_id and 0 < fidelity["score"] <= 1 and fidelity["columns"]
+    assert report["utility"] is None and report["exclusions"] == 0
+
+    response = client.post(f"{API}/{gid}/runs/ex-2/utility", json={"dataset_id": real_id, "target": "label"})
+    assert response.status_code == 200, response.text
+    utility = response.json()
+    assert set(utility["models"]) == {"synthetic", "real", "real_plus_synthetic"} and utility["test_rows"] == 120
+    assert client.get(f"{API}/{gid}/runs/ex-2/report").json()["utility"]["models"] == utility["models"]
+    own = client.get(f"{API}/{gid}/runs").json()[0]["dataset_id"]
+    refused = client.post(f"{API}/{gid}/runs/ex-2/utility", json={"dataset_id": own, "target": "label"})
+    assert refused.status_code == 400 and refused.json()["detail"]["field"] == "dataset_id"
+    no_target = client.post(f"{API}/{gid}/runs/ex-2/utility", json={"dataset_id": real_id, "target": "nope"})
+    assert no_target.status_code == 400 and no_target.json()["detail"]["field"] == "target"
+
+    sample = client.get(f"{API}/{gid}/runs/ex-2/sample", params={"rows": 5, "seed": 3}).json()
+    assert len(sample["rows"]) == 5 and sample["total"] == 300 and not any(r["excluded"] for r in sample["rows"])
+    marked = [r["key"] for r in sample["rows"][:2]]
+    updated = client.post(f"{API}/{gid}/exclusions", json={"keys": marked, "base_revision": 1})
+    assert updated.status_code == 200 and updated.json()["document"]["exclusions"] == marked
+    stale = client.post(f"{API}/{gid}/exclusions", json={"keys": marked, "base_revision": 1})
+    assert stale.status_code == 409
+    again = client.get(f"{API}/{gid}/runs/ex-2/sample", params={"rows": 5, "seed": 3}).json()
+    assert [r["excluded"] for r in again["rows"]] == [True, True, False, False, False]
+
+    client.post(f"{API}/{gid}/runs", json={"rows": 300, "dataset_name": "churn-synth"})
+    controller.run()
+    rerun = client.get(f"{API}/{gid}/runs/ex-3/report").json()
+    assert rerun["funnel"]["dropped"].get("excluded:marked_bad") == 2 and rerun["exclusions"] == 2
+    cleared = client.post(f"{API}/{gid}/exclusions", json={"keys": [], "remove": True, "base_revision": 2}).json()
+    assert cleared["document"]["exclusions"] == [] and cleared["revision"] == 3
+    assert client.post(f"{API}/{gid}/exclusions", json={"keys": ["not-a-key"], "base_revision": 3}).status_code == 422

@@ -26,8 +26,11 @@ from backend.core.engines.data_generation import (
     GeneratorError,
     parse,
 )
+from backend.core.engines.data_generation.config import MAX_EXCLUSIONS
+from backend.core.engines.data_generation.keys import row_key
+from backend.core.engines.data_generation.utility import MAX_UTILITY_ROWS, Task, evaluate_utility
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
-from backend.core.engines.datasets.store import DatasetError, DatasetStore
+from backend.core.engines.datasets.store import DatasetError, DatasetStore, safe_filename
 from backend.core.features.data_pipelines.config import PREVIEW_TTL_SECONDS
 from backend.core.features.data_pipelines.generator_refs import generator_job_extras, latest_dataset_id
 from backend.core.features.data_pipelines.preview import recorded_files
@@ -36,12 +39,16 @@ from backend.core.features.data_pipelines.steps.generator import STEP_ID, genera
 from backend.core.features.data_pipelines.store import PreviewStore
 from backend.core.features.data_pipelines.writer import MANIFEST
 from backend.core.features.workspace.store import DATA, GENERATOR, WorkspaceStore
+from backend.core.tenancy.projects import project_of
 
 logger = logging.getLogger(__name__)
 
 GENERATE_NODE = "generate"
 WRITE_NODE = "write"
 NAME_MAX = 120
+MAX_SAMPLE_ROWS = 100
+TABLE_FILES = ("data.csv", "data.jsonl", "data.parquet", "data.tsv")  # image folders are not spot-checked (D25 §8.12)
+TABLE_SUFFIXES = {".csv", ".jsonl", ".parquet", ".tsv"}
 
 
 class GeneratorNotFoundError(LookupError):
@@ -131,16 +138,52 @@ def run_entry(execution: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def load_frame(path: Path, max_rows: int) -> Any:
+    """The table of a dataset (its folder or table file) as a pandas frame of at most ``max_rows`` rows (a seeded sample
+    when it has more). GeneratorError when the dataset has no table."""
+    from backend.core.engines.ml.modalities.tabular.data import read_table
+
+    folder = path if path.is_dir() else path.parent
+    file = path if path.is_file() else next((folder / n for n in TABLE_FILES if (folder / n).is_file()), None)
+    if file is None and path.is_dir():  # an uploaded dataset: its first table file
+        file = next((f for f in sorted(path.iterdir()) if f.suffix.lower() in TABLE_SUFFIXES and f.is_file()), None)
+    if file is None:
+        raise GeneratorError(
+            "This dataset has no table (spot checks and utility work on tables, not image folders)", "dataset_id"
+        )
+    try:
+        frame = read_table(file)
+    except (OSError, ValueError) as exc:
+        raise GeneratorError(f"{file.name} cannot be read as a table: {exc}", "dataset_id") from exc
+    return frame.sample(n=max_rows, random_state=0) if len(frame) > max_rows else frame
+
+
+def _json_value(value: Any) -> Any:
+    """A table cell as JSON: numpy scalars as Python numbers, NaN as null."""
+    if hasattr(value, "item"):
+        value = value.item()
+    if isinstance(value, float) and value != value:  # NaN
+        return None
+    return value
+
+
 class DataGeneratorService:
     """The Generators screen's operations, per project."""
 
     def __init__(
-        self, definitions: WorkspaceStore, previews: PreviewStore, datasets: DatasetStore, files_root: Path
+        self,
+        definitions: WorkspaceStore,
+        previews: PreviewStore,
+        datasets: DatasetStore,
+        files_root: Path,
+        reports_root: Path | None = None,
     ) -> None:
         self.definitions = definitions
         self.previews = previews
         self.datasets = datasets
         self.files_root = files_root
+        # Utility results, one JSON per run: <reports_root>/<project>/<generator>/<execution>.json
+        self.reports_root = reports_root if reports_root is not None else files_root.parent / "generator_reports"
 
     # --- documents ---------------------------------------------------------------------------------------------------
 
@@ -372,10 +415,10 @@ class DataGeneratorService:
         await self.definitions.get_definition(project_id, generator_id, kind=GENERATOR)
         return [run_entry(e) for e in executions if e.get("pipeline_id") == generator_id]
 
-    async def report(
+    async def _run_dataset(
         self, project_id: str, generator_id: str, execution_id: str, executions: list[dict[str, Any]]
-    ) -> dict[str, Any]:
-        """``GenerationReport`` of a finished run: what the dataset's manifest recorded of the generator step."""
+    ) -> tuple[dict[str, Any], Path]:
+        """The run (``GeneratorRun``) and the path of the dataset it wrote; GeneratorNotFoundError otherwise."""
         run = next(
             (r for r in await self.runs(project_id, generator_id, executions) if r["execution_id"] == execution_id),
             None,
@@ -388,7 +431,24 @@ class DataGeneratorService:
             meta = await asyncio.to_thread(self.datasets.get, run["dataset_id"])
         except (DatasetError, OSError, ValueError) as exc:
             raise GeneratorNotFoundError("The dataset of this run was deleted") from exc
-        content = Path(meta["path"])
+        return run, Path(meta["path"])
+
+    def _utility_path(self, project_id: str, generator_id: str, execution_id: str) -> Path:
+        """Where the utility result of a run is kept; GeneratorNotFoundError if the ids would leave the reports folder
+        (they are made safe first, and the resolved path is checked again at the sink)."""
+        root = os.path.realpath(self.reports_root)
+        parts = (safe_filename(project_id), safe_filename(generator_id), f"{safe_filename(execution_id)}.json")
+        target = os.path.realpath(os.path.join(root, *parts))
+        if not target.startswith(root + os.sep):
+            raise GeneratorNotFoundError("No such run")
+        return Path(target)
+
+    async def report(
+        self, project_id: str, generator_id: str, execution_id: str, executions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """``GenerationReport`` of a finished run: what the dataset's manifest recorded of the generator step, the
+        utility evaluation when one was run and the generator's exclusion count."""
+        run, content = await self._run_dataset(project_id, generator_id, execution_id, executions)
         manifest_path = (content if content.is_dir() else content.parent) / MANIFEST
         try:
             manifest = json.loads(await asyncio.to_thread(manifest_path.read_text, encoding="utf-8"))
@@ -396,6 +456,14 @@ class DataGeneratorService:
             raise GeneratorNotFoundError("The dataset of this run has no manifest") from exc
         stats = (manifest.get("node_stats") or {}).get(GENERATE_NODE) or {}
         metrics = stats.get("metrics") or {}
+        utility = None
+        utility_path = self._utility_path(project_id, generator_id, execution_id)
+        if utility_path.is_file():
+            try:
+                utility = json.loads(await asyncio.to_thread(utility_path.read_text, encoding="utf-8"))
+            except (OSError, ValueError):
+                logger.warning("Unreadable utility result %s; ignored", utility_path)
+        saved = await self.definitions.get_definition(project_id, generator_id, kind=GENERATOR)
         return {
             **run,
             "kind": metrics.get("kind"),
@@ -405,4 +473,103 @@ class DataGeneratorService:
             "generation": metrics.get("generation"),
             "splits": manifest.get("splits") or {},
             "schema": manifest.get("schema") or [],
+            "utility": utility,
+            "exclusions": len((saved["document"] or {}).get("exclusions") or []),
         }
+
+    # --- spot checks, exclusions and utility (D25 §8.12) -------------------------------------------------------------
+
+    async def sample(
+        self,
+        project_id: str,
+        generator_id: str,
+        execution_id: str,
+        executions: list[dict[str, Any]],
+        rows: int,
+        seed: int,
+    ) -> dict[str, Any]:
+        """``SpotCheckSample``: a seeded random sample of the run's rows with each row's key and whether the generator
+        already excludes it."""
+        if not 1 <= rows <= MAX_SAMPLE_ROWS:
+            raise GeneratorError(f"A sample has 1 to {MAX_SAMPLE_ROWS} rows", "rows")
+        _, content = await self._run_dataset(project_id, generator_id, execution_id, executions)
+        saved = await self.definitions.get_definition(project_id, generator_id, kind=GENERATOR)
+        document = saved["document"] or {}
+        mark = ((document.get("output") or {}).get("mark_column")) or ""
+        excluded = set(document.get("exclusions") or [])
+        frame = await asyncio.to_thread(load_frame, content, MAX_ROWS_PER_RUN)
+        picked = frame.sample(n=min(rows, len(frame)), random_state=seed) if len(frame) else frame
+        out = []
+        for _, record in picked.iterrows():
+            fields = {str(k): _json_value(v) for k, v in record.items()}
+            key = row_key(fields, skip=[mark] if mark else [])
+            out.append({"key": key, "excluded": key in excluded, "fields": fields})
+        return {"rows": out, "total": len(frame), "columns": [str(c) for c in frame.columns], "seed": seed}
+
+    async def exclude(
+        self,
+        project_id: str,
+        generator_id: str,
+        keys: list[str],
+        base_revision: int,
+        remove: bool,
+        actor: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        """Add ``keys`` to the generator's exclusion list (or remove them, or with no keys and ``remove`` clear it) as a
+        new revision; RevisionConflictError when ``base_revision`` is stale."""
+        saved = await self.definitions.get_definition(project_id, generator_id, kind=GENERATOR)
+        document = dict(saved["document"] or {})
+        current: list[str] = list(document.get("exclusions") or [])
+        if remove:
+            updated = [k for k in current if k not in set(keys)] if keys else []
+        else:
+            updated = current + [k for k in dict.fromkeys(keys) if k not in set(current)]
+        if len(updated) > MAX_EXCLUSIONS:
+            raise GeneratorError(f"A generator excludes at most {MAX_EXCLUSIONS:,} rows", "keys")
+        document["exclusions"] = updated
+        return await self.update(project_id, generator_id, saved["name"], document, base_revision, actor)
+
+    async def utility(
+        self,
+        project_id: str,
+        generator_id: str,
+        execution_id: str,
+        executions: list[dict[str, Any]],
+        dataset_id: str,
+        target: str,
+        task: Task,
+        test_share: float,
+    ) -> dict[str, Any]:
+        """``UtilityResult``: models trained on the run's rows, on the real dataset's rows and on both, scored on held-out
+        real rows; saved so the run's report shows it."""
+        run, content = await self._run_dataset(project_id, generator_id, execution_id, executions)
+        try:
+            meta = await asyncio.to_thread(self.datasets.get, dataset_id)
+        except (DatasetError, OSError, ValueError) as exc:
+            raise GeneratorError(f"No dataset {dataset_id!r} in this project", "dataset_id") from exc
+        if project_of(meta) != project_id:
+            raise GeneratorError(f"No dataset {dataset_id!r} in this project", "dataset_id")
+        if dataset_id == run["dataset_id"]:
+            raise GeneratorError("Choose a real dataset, not the one this run wrote", "dataset_id")
+        saved = await self.definitions.get_definition(project_id, generator_id, kind=GENERATOR)
+        mark = (((saved["document"] or {}).get("output") or {}).get("mark_column")) or ""
+        synthetic = await asyncio.to_thread(load_frame, content, MAX_UTILITY_ROWS)
+        real = await asyncio.to_thread(load_frame, Path(meta["path"]), MAX_UTILITY_ROWS * 2)
+        skip = ["split", "image", "file", *([mark] if mark else [])]
+        result = await asyncio.to_thread(evaluate_utility, synthetic, real, target, task, test_share, 0, skip)
+        result |= {
+            "dataset_id": dataset_id,
+            "dataset_name": meta.get("name"),
+            "evaluated_at": datetime.now(UTC).isoformat(),
+        }
+        path = self._utility_path(project_id, generator_id, execution_id)
+        await asyncio.to_thread(_write_json, path, result)
+        logger.info("Utility of run %s of generator %s evaluated against %s", execution_id, generator_id, dataset_id)
+        return result
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    os.replace(temporary, path)

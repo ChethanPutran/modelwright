@@ -91,6 +91,11 @@ export default function DataGeneratorEditor() {
       setBusy(false);
     }
   };
+  // Spot checks save a new revision (the exclusion list); keep unsaved edits and take the new revision and list.
+  const applyExclusions = (next) => {
+    setSaved(next);
+    setEdited((e) => (dirty ? { ...e, revision: next.revision, document: { ...e.document, exclusions: next.document.exclusions } } : next));
+  };
   const reload = async () => {
     const g = await api.getGenerator(id);
     setSaved(g);
@@ -203,7 +208,7 @@ export default function DataGeneratorEditor() {
               </>
             ))}
             {tab === 'runs' && <RunsTab generatorId={id} refresh={runsVersion} onReport={(executionId) => { setReportRun(executionId); setTab('report'); }} />}
-            {tab === 'report' && <ReportTab generatorId={id} executionId={reportRun} />}
+            {tab === 'report' && <ReportTab generatorId={id} executionId={reportRun} revision={saved?.revision} labelColumn={doc?.settings?.label_column || doc?.verifiers?.find((v) => v.settings?.label_column)?.settings.label_column || ''} onExcluded={applyExclusions} />}
           </Box>
         </Box>
       )}

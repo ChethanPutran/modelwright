@@ -18,6 +18,7 @@ from backend.api.schemas.data_generators import (
     DataGenerator,
     DataGeneratorSummary,
     DataGeneratorWrite,
+    ExclusionsUpdate,
     GenerationReport,
     GeneratorEstimate,
     GeneratorKindSpec,
@@ -26,6 +27,9 @@ from backend.api.schemas.data_generators import (
     GeneratorRevision,
     GeneratorRun,
     GeneratorRunRequest,
+    SpotCheckSample,
+    UtilityRequest,
+    UtilityResult,
     VerifierSpec,
 )
 from backend.controllers import dependents
@@ -272,3 +276,76 @@ async def get_report(
     except (DefinitionNotFoundError, GeneratorNotFoundError) as exc:
         raise _http_error(exc) from exc
     return GenerationReport.model_validate(report)
+
+
+@router.get("/{generator_id}/runs/{execution_id}/sample", response_model=SpotCheckSample)
+async def get_spot_check_sample(
+    generator_id: str,
+    execution_id: str,
+    request: Request,
+    rows: int = Query(24, ge=1, le=100, description="rows to sample"),
+    seed: int = Query(0, ge=0, le=2**31 - 1, description="another seed gives another sample"),
+    service: DataGeneratorService = Depends(get_data_generator_service),
+    controller: DataPipelineController = Depends(get_data_pipeline_controller),
+) -> SpotCheckSample:
+    """A seeded random sample of the rows a run wrote, for spot checks: each row with its key and whether the generator
+    already excludes it (tables only)."""
+    project_id = current_project(request)
+    try:
+        sample = await service.sample(
+            project_id, generator_id, execution_id, await _history(controller, project_id), rows, seed
+        )
+    except (DefinitionNotFoundError, GeneratorNotFoundError, GeneratorError) as exc:
+        raise _http_error(exc) from exc
+    return SpotCheckSample.model_validate(sample)
+
+
+@router.post("/{generator_id}/exclusions", response_model=DataGenerator)
+async def update_exclusions(
+    generator_id: str,
+    body: ExclusionsUpdate,
+    request: Request,
+    service: DataGeneratorService = Depends(get_data_generator_service),
+) -> DataGenerator:
+    """Add row keys marked bad in a spot check to the generator's exclusion list (or remove them) as a new revision;
+    later runs drop those rows. 409 when the generator was saved after ``base_revision``."""
+    try:
+        saved = await service.exclude(
+            current_project(request),
+            generator_id,
+            body.keys,
+            body.base_revision,
+            body.remove,
+            actor_of(current_principal(request)),
+        )
+    except (DefinitionNotFoundError, RevisionConflictError, GeneratorError) as exc:
+        raise _http_error(exc) from exc
+    return DataGenerator.model_validate(saved)
+
+
+@router.post("/{generator_id}/runs/{execution_id}/utility", response_model=UtilityResult)
+async def evaluate_run_utility(
+    generator_id: str,
+    execution_id: str,
+    body: UtilityRequest,
+    request: Request,
+    service: DataGeneratorService = Depends(get_data_generator_service),
+    controller: DataPipelineController = Depends(get_data_pipeline_controller),
+) -> UtilityResult:
+    """Train on synthetic, test on real: models trained on the run's rows, on the real dataset and on both, scored on
+    the same held-out real rows (at most 50,000 rows a side). The result is kept in the run's report."""
+    project_id = current_project(request)
+    try:
+        result = await service.utility(
+            project_id,
+            generator_id,
+            execution_id,
+            await _history(controller, project_id),
+            body.dataset_id,
+            body.target,
+            body.task,
+            body.test_share,
+        )
+    except (DefinitionNotFoundError, GeneratorNotFoundError, GeneratorError) as exc:
+        raise _http_error(exc) from exc
+    return UtilityResult.model_validate(result)

@@ -52,3 +52,22 @@ test('cost, model-call summary and resource options', () => {
   assert.equal(doc.resourceOptions({ optionsFrom: 'other' }, []), null);
   assert.deepEqual(doc.resourceOptions({ optionsFrom: 'datasets' }, [{ id: 'd1', name: 'reviews', version: 'v2' }]), [{ value: 'd1', label: 'reviews v2' }]);
 });
+
+test('utility bars, verdict and row summaries', () => {
+  const utility = {
+    metric: 'macro_f1',
+    models: {
+      synthetic: { train_rows: 800, macro_f1: 0.8 },
+      real: { train_rows: 700, macro_f1: 0.85 },
+      real_plus_synthetic: { train_rows: 1500, macro_f1: 0.9 },
+    },
+  };
+  assert.deepEqual(doc.utilityBars(utility).map((b) => [b.key, b.display]), [['synthetic', '0.800'], ['real', '0.850'], ['real_plus_synthetic', '0.900']]);
+  assert.match(doc.utilityVerdict(utility), /94% of the real-only score; adding them to the real rows raises it by 0\.050/);
+  assert.match(doc.utilityVerdict({ metric: 'r2', models: { synthetic: { error: 'too few rows' }, real: { r2: 0.9 } } }), /could not be trained/);
+  assert.deepEqual(doc.utilityBars(null), []);
+  assert.equal(doc.percentText(0.964), '96%');
+  assert.equal(doc.percentText(null), '');
+  assert.equal(doc.rowSummary({ a: 1, b: null, c: 'x' }), 'a: 1 · b: — · c: x');
+  assert.ok(doc.rowSummary({ text: 'y'.repeat(500) }).length <= 160);
+});

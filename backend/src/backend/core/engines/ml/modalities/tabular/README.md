@@ -27,7 +27,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.timeseries`, `engines.model_studio`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.timeseries`, `engines.model_studio`, `features.data_generators`
 
 ### Settings read
 

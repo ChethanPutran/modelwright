@@ -15,5 +15,9 @@ def get_data_generator_service() -> DataGeneratorService:
     from backend.core.platform.config import settings
 
     return DataGeneratorService(
-        get_workspace_store(), get_preview_store(), default_dataset_store(), Path(settings.TEMP_PATH) / "previews"
+        get_workspace_store(),
+        get_preview_store(),
+        default_dataset_store(),
+        Path(settings.TEMP_PATH) / "previews",
+        Path(settings.RUNTIME_PATH) / "data_generation" / "reports",
     )

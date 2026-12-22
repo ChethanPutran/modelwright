@@ -8,6 +8,7 @@ from typing import Any
 
 from backend.core.engines.data_generation.config import MAX_ROWS_PER_RUN
 from backend.core.engines.data_generation.document import ParsedGenerator
+from backend.core.engines.data_generation.keys import row_key
 from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext, GeneratorError
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,11 @@ def generate(parsed: ParsedGenerator, rows: int, ctx: GenerationContext) -> Gene
     result = GenerationResult(records=records, generated=len(records) + sum(ctx.rejected.values()))
     for reason, count in ctx.rejected.items():
         result.dropped[f"generator:{reason}"] = count
+    if parsed.document.exclusions:
+        excluded = set(parsed.document.exclusions)
+        result.records = [r for r in result.records if row_key(r.fields) not in excluded]
+        if len(result.records) < len(records):
+            result.dropped["excluded:marked_bad"] = len(records) - len(result.records)
     result.generation = dict(ctx.metrics)
     for verifier, settings in parsed.verifiers:
         ctx.checkpoint()

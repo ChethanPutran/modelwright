@@ -83,3 +83,48 @@ export function fieldError(err) {
   const detail = err?.detail;
   return detail && typeof detail === 'object' && detail.field ? { field: detail.field, message: detail.message } : null;
 }
+
+/** A 0 to 1 score as '96%', or '' when there is none. */
+export const percentText = (value) => (typeof value === 'number' ? `${Math.round(value * 100)}%` : '');
+
+const MODEL_LABELS = { synthetic: 'Trained on generated', real: 'Trained on real', real_plus_synthetic: 'Trained on both' };
+
+/** The three models of a utility result as bars of its headline metric (macro F1, or R²), in a fixed order. */
+export function utilityBars(utility) {
+  if (!utility?.models) return [];
+  return ['synthetic', 'real', 'real_plus_synthetic']
+    .filter((name) => utility.models[name])
+    .map((name) => {
+      const model = utility.models[name];
+      const value = typeof model[utility.metric] === 'number' ? model[utility.metric] : null;
+      return {
+        key: name,
+        label: MODEL_LABELS[name],
+        value: Math.max(value ?? 0, 0),
+        display: value === null ? 'n/a' : value.toFixed(3),
+        tip: `${(model.train_rows ?? 0).toLocaleString()} training rows${model.error ? `; ${model.error}` : ''}`,
+      };
+    });
+}
+
+/** One sentence on what a utility result says: how much of the real-only score generated rows alone reach, and what
+ * adding them to real rows does. */
+export function utilityVerdict(utility) {
+  const m = utility?.models;
+  const score = (name) => (typeof m?.[name]?.[utility.metric] === 'number' ? m[name][utility.metric] : null);
+  const synthetic = score('synthetic');
+  const real = score('real');
+  const both = score('real_plus_synthetic');
+  if (synthetic === null || real === null) return 'One of the models could not be trained; see the bars.';
+  const alone = real > 0 ? `Generated rows alone reach ${Math.round((100 * synthetic) / real)}% of the real-only score` : `Generated rows alone score ${synthetic.toFixed(3)}`;
+  if (both === null) return `${alone}.`;
+  const change = both - real;
+  const verb = Math.abs(change) < 0.005 ? 'leaves it unchanged' : `${change > 0 ? 'raises' : 'lowers'} it by ${Math.abs(change).toFixed(3)}`;
+  return `${alone}; adding them to the real rows ${verb}.`;
+}
+
+/** A row's fields as a short 'name: value' list for a spot-check card (long values cut). */
+export function rowSummary(fields, limit = 160) {
+  const text = Object.entries(fields || {}).map(([k, v]) => `${k}: ${v === null ? '—' : String(v)}`).join(' · ');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}

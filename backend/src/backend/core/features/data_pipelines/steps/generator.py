@@ -105,20 +105,38 @@ def _latest_dataset(node_id: str, entry: dict[str, Any], ctx: RunContext) -> Ste
     return run_image_folder(node_id, SourceSettings(dataset_id=dataset_id), [], ctx)
 
 
-def _references(node_id: str, parsed: ParsedGenerator, ctx: RunContext) -> dict[tuple[str, str], list[str]]:
-    """Texts of the datasets the verifier chain compares against (decontamination), every row, by (id, column)."""
-    found: dict[tuple[str, str], list[str]] = {}
+def _references(
+    node_id: str, parsed: ParsedGenerator, ctx: RunContext
+) -> tuple[dict[tuple[str, str], list[str]], dict[str, list[dict[str, Any]]]]:
+    """What the verifier chain compares against, every row: texts by (dataset id, column) for decontamination and
+    rows by dataset id for fidelity (``Verifier.reference``)."""
+    texts: dict[tuple[str, str], list[str]] = {}
+    tables: dict[str, list[dict[str, Any]]] = {}
     whole = dataclasses.replace(ctx, sample_rows=None)
-    for _, settings in parsed.verifiers:
-        dataset_id, column = getattr(settings, "dataset_id", ""), getattr(settings, "reference_column", "")
-        if not dataset_id or not column or (dataset_id, column) in found:
+    loaded: dict[str, StepResult] = {}
+
+    def rows_of(dataset_id: str) -> StepResult:
+        if dataset_id not in loaded:
+            entry = {"name": "the reference dataset", "latest_dataset_id": dataset_id}
+            loaded[dataset_id] = _latest_dataset(node_id, entry, whole)
+        return loaded[dataset_id]
+
+    for verifier, settings in parsed.verifiers:
+        dataset_id = getattr(settings, "dataset_id", "")
+        if not dataset_id or verifier.reference is None:
             continue
-        result = _latest_dataset(node_id, {"name": "the evaluation dataset", "latest_dataset_id": dataset_id}, whole)
-        texts = [v for row in result.rows if isinstance(v := row.fields.get(column), str)]
-        if not texts:
+        if verifier.reference == "rows":
+            if dataset_id not in tables:
+                tables[dataset_id] = [dict(row.fields) for row in rows_of(dataset_id).rows]
+            continue
+        column = getattr(settings, "reference_column", "")
+        if not column or (dataset_id, column) in texts:
+            continue
+        found = [v for row in rows_of(dataset_id).rows if isinstance(v := row.fields.get(column), str)]
+        if not found:
             raise StepError(f"The evaluation dataset has no text column {column!r}", node_id, "generator_id")
-        found[(dataset_id, column)] = texts
-    return found
+        texts[(dataset_id, column)] = found
+    return texts, tables
 
 
 def _columns_row(parsed: ParsedGenerator) -> StepResult:
@@ -159,8 +177,8 @@ def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: 
         max_cost=s.max_cost or None,
         progress=lambda fraction, message: ctx.progress(node_id, fraction, message),
         llm_client=ctx.llm_client,
-        references=_references(node_id, parsed, ctx),
     )
+    gen_ctx.references, gen_ctx.reference_rows = _references(node_id, parsed, ctx)
     try:
         result = generate(parsed, count, gen_ctx)
     except GeneratorError as exc:

@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phases 3 and 4 are not built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4 is not built. Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -280,6 +280,52 @@ Each generated row gets a `_synthetic` field: `{"generator_id", "revision", "kin
 - **Text verifiers** (`verifiers/text_checks.py`): `refusal` (refusals and boilerplate), `near_dedup` (MinHash with LSH bands), `decontaminate` (word n-gram overlap with a project dataset, so evaluation rows do not leak into training data). Length is checked by `validity`. A language verifier needs a language-identification dependency and is a TODO item.
 - **Terms.** The kind carries a warning about provider terms on training competing models; the editor shows it above the settings.
 
+### 8.12 Phase 3: fidelity, utility, spot checks (as built)
+
+Three checks that answer "does it look real?", "does it help?" and "is this row any good?". They work on tables (tabular and time-series kinds, and the text kinds' table output); images get them in a later phase.
+
+**Fidelity verifier** (`verifiers/fidelity.py`, id `fidelity`, modalities tabular and timeseries). Settings: `dataset_id` (a project dataset, `optionsFrom: datasets`), `columns` (comma list; empty = every column both have), `drop_copies` (default on), `max_reference_rows` (default 50,000; a seeded sample of the real rows). It compares the kept rows with the real rows and records in its metrics:
+
+- per column: numeric columns get the two-sample Kolmogorov-Smirnov statistic and p-value and both means and standard deviations; other columns get the total variation distance of the category shares, the chi-square p-value and categories that appear on one side only;
+- `score`: 1 minus the mean per-column distance (KS statistic or total variation), 0 to 1, higher is closer;
+- correlation drift: the mean absolute difference of the numeric columns' Pearson correlation matrices, and the pair that moved most;
+- distance to the closest real row (DCR): numeric columns scaled by the real rows' spread and categories one-hot, on up to 2,000 sampled rows each side. The median for synthetic rows is compared with the median for a held-out fifth of the real rows. `closer_share` is the share of synthetic rows closer to a real row than the 5th percentile of the held-out real rows, a copying and privacy signal;
+- `copies`: synthetic rows equal to a real row on the compared columns (by row key, below). With `drop_copies` they are dropped as `fidelity:copy_of_real`.
+
+The step loads reference rows as it loads decontamination texts: `GenerationContext.reference_rows[dataset_id]` holds dicts, loaded before the run for verifiers whose `Verifier.reference == "rows"`.
+
+**Row keys and the exclusion list.** `row_key(fields)` is a short SHA-256 of the row's fields with values canonicalised (numbers to 9 significant digits, missing values empty, text as is), with names sorted. The mark column and the writer's `image`/`file`/`split` columns are left out. The same row has the same key whether it comes from a generator or is read back from CSV, JSONL or Parquet. The generator document gains `exclusions: list[str]` (at most 10,000 keys). `run.generate` drops generated rows whose key is listed as `excluded:marked_bad` before the verifier chain, so a seeded generator stops producing them.
+
+**Spot checks.** `GET /data-generators/{id}/runs/{execution_id}/sample?n=24&seed=` returns a seeded random sample of the run's dataset rows with their keys and whether each is already excluded (tables only). `POST /data-generators/{id}/exclusions` with `{keys, base_revision}` adds keys to the latest revision and saves a new revision (a conflict when someone saved in between), or removes them with `{remove: true}`. Exclusions change future runs only; the written dataset is not rewritten.
+
+**Utility (train on synthetic, test on real).** `POST /data-generators/{id}/runs/{execution_id}/utility` with `{dataset_id, target, task: auto|classification|regression, test_share: 0.3}`. It holds out a seeded share of the real dataset as the test set and trains the same model three times: on the synthetic rows, on the remaining real rows, and on both. Results come back side by side: accuracy and macro F1 for classification, R² and MAE for regression, with train and test row counts.
+
+- **Model:** features are the columns both datasets have, except the target. Text columns (strings averaging more than 30 characters) get TF-IDF, other strings one-hot, numbers scaling. Then logistic or ridge regression with a text column, otherwise histogram gradient boosting.
+- **Size limit:** at most 50,000 rows per side, so it runs in seconds in a worker thread, not as a job.
+- **Storage:** the result is saved as `var/data_generation/reports/<project>/<generator>/<execution>.json`, and the run's report returns it as `utility`.
+- **Errors:** too few rows (fewer than 20 test rows, or one class only) and a target missing on either side are errors naming the field.
+
+**Report.** `GenerationReport` gains `utility` (null until evaluated) and `exclusions` (the generator's count). The fidelity metrics are already in `verifier_metrics.fidelity`.
+
+**Frontend.** The Report tab gets:
+
+- a fidelity section (score tile, a per-column table sorted worst first, correlation drift, DCR medians and copies);
+- a utility section (real dataset and target pickers with the target pre-filled from the dataset's target or the generator's label, an Evaluate button, three bars per metric);
+- a spot-check grid (24 rows as cards; mark bad; "Exclude marked rows" and "Another sample").
+
+The editor shows the exclusion count with "Clear". The verifier chain shows `fidelity` like other verifiers, with the dataset picker of phase 2.
+
+**As built, differences from the text above:**
+
+- Code: `keys.py` (row keys), `fidelity.py` (the metrics, pure pandas), `verifiers/fidelity.py` (the verifier), `utility.py` (TSTR). `Verifier.reference` (`"texts"` or `"rows"`) tells the generator step what to load; decontamination uses `"texts"`.
+- Routes: `GET .../runs/{id}/sample`, `POST .../exclusions`, `POST .../runs/{id}/utility`; the report adds `utility` and `exclusions`. Utility results are saved under `var/data_generation/reports/<project>/<generator>/<execution>.json`.
+- Image datasets get none of the three (the Report tab hides utility and spot checks for them); `fidelity` applies to tabular and time-series generators only. Text generators have no fidelity check yet.
+- The utility model uses at most 50,000 rows per side; the closest-row distances use up to 2,000 sampled rows on each side against up to 10,000 real rows.
+- Exclusions are keys of rows as written (numbers to 9 significant digits), so a row regenerated with another seed is a different row.
+- Not built: a real-vs-real+synthetic comparison *between two runs* in the Runs tab (the utility panel compares the three models of one run), and the exclusion count with "Clear" in the editor header (the Report tab shows the count; clearing is `POST .../exclusions` with `remove`).
+
+**Tests:** fidelity metrics on known distributions (same distribution scores high, shifted scores low, copies found); row keys equal across CSV, JSONL and Parquet round trips; exclusions dropped in a run; utility on a separable synthetic set beats chance and returns the three models; the routes (sample, exclusions with conflict, utility, report).
+
 ## 9. Frontend design
 
 ### 9.1 Navigation and routes
@@ -405,7 +451,7 @@ Train:    Pipeline canvas → data_pipeline stage (or the dataset directly) → 
    e. `generator` source step, dependents guard, split `synthetic_rows`, data-pipeline editor support.
    No new dependency.
 2. **LLM text generation.** The three backends, taxonomy and few-shot prompts, secret names, cost cap, response cache; text verifiers (length, language, refusal, near-duplicate, decontamination); cost in the estimate and runs.
-3. **Fidelity and utility reports.** KS, correlation, nearest-neighbour; TSTR and the real vs real+synthetic comparison in Runs; spot-check grid and exclusion list.
+3. **Fidelity and utility reports.** KS, correlation, nearest-neighbour; TSTR and the real vs real+synthetic comparison in Runs; spot-check grid and exclusion list. Designed in §8.12.
 4. **Heavy generators.** CTGAN/TVAE, diffusion images, TTS, VLM captions, as GPU units.
 5. **Later:** simulators as container sources (BlenderProc), differential-privacy synthesisers (research, D11 §6).
 
