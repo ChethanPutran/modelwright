@@ -34,7 +34,7 @@ def _default(model: type[BaseModel], name: str) -> Any:
     return f.default
 
 
-def _opt(value: str, label: str, disabled: bool = False, note: str | None = None) -> dict[str, Any]:
+def _opt(value: str | int, label: str, disabled: bool = False, note: str | None = None) -> dict[str, Any]:
     o: dict[str, Any] = {"value": value, "label": label}
     if disabled:
         o["disabled"] = True
