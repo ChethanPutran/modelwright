@@ -7,7 +7,7 @@ import SchemaFields from '../../components/ui/SchemaFields.jsx';
 import { fieldLabelSx } from '../../components/ui/compactStyles';
 import { addVerifier, addableVerifiers, moveVerifier, removeVerifier } from './generatorDocument';
 
-export default function VerifierChain({ chain, verifiers, modality, onChange, disabled, errorIndex }) {
+export default function VerifierChain({ chain, verifiers, modality, onChange, disabled, errorIndex, optionsFor }) {
   const [open, setOpen] = useState(null);
   const [menu, setMenu] = useState(null);
   const addable = addableVerifiers(verifiers, modality, chain);
@@ -41,7 +41,7 @@ export default function VerifierChain({ chain, verifiers, modality, onChange, di
             {expanded && spec && (
               <Box sx={{ pt: 1 }}>
                 <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}>{spec.description}</Typography>
-                <SchemaFields fields={spec.fields} values={step.settings} disabled={disabled}
+                <SchemaFields fields={spec.fields} values={step.settings} disabled={disabled} optionsFor={optionsFor}
                   onChange={(settings) => onChange(chain.map((s, j) => (j === i ? { ...s, settings } : s)))} />
               </Box>
             )}

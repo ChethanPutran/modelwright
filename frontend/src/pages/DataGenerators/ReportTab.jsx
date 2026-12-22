@@ -5,6 +5,7 @@ import { Alert, Box, LinearProgress, Typography } from '@mui/material';
 import { HorizontalBars, StatTile } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { getReport } from './api';
+import { generationText } from './generatorDocument';
 
 export default function ReportTab({ generatorId, executionId }) {
   const [state, setState] = useState({ loading: Boolean(executionId), report: null, error: null });
@@ -36,6 +37,9 @@ export default function ReportTab({ generatorId, executionId }) {
         <StatTile dense label="Dropped" value={(funnel.generated - funnel.kept).toLocaleString()} />
         <StatTile dense label="Kept share" value={funnel.generated ? `${Math.round((100 * funnel.kept) / funnel.generated)}%` : '—'} />
       </Box>
+      {r.generation && (
+        <Typography sx={{ fontSize: 12 }} aria-label="Model calls">{`Model calls: ${generationText(r.generation)}`}</Typography>
+      )}
       {dropped.length > 0 && (
         <Box>
           <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>Dropped, by verifier and reason</Typography>
