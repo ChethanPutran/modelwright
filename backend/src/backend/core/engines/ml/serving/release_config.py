@@ -4,10 +4,12 @@ Pair it with ``run_if`` (``train.target_met``) so a model is released only when 
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field, field_validator
+
+from backend.core.engines.ml.hub import REPO_ID, HubTokenMixin
 
 
-class ReleaseConfig(BaseModel):
+class ReleaseConfig(HubTokenMixin):
     """What a release step publishes and where."""
 
     model_path: str = Field(default="", description="The model to release; wired from the upstream training step")
@@ -26,3 +28,17 @@ class ReleaseConfig(BaseModel):
     description: str = Field(
         default="", description="Note kept with the version; the run and step are linked automatically"
     )
+    hub_repo: str = Field(
+        default="",
+        description="Also upload the model to this Hugging Face Hub repository (owner/name); empty = do not. "
+        "Needs 'Hub token' (a secret with write access)",
+    )
+    hub_private: bool = Field(default=True, description="Create the Hub repository as private")
+
+    @field_validator("hub_repo")
+    @classmethod
+    def _repo_id(cls, value: str) -> str:
+        value = value.strip()
+        if value and not REPO_ID.match(value):
+            raise ValueError("hub_repo must be a Hub repository id: owner/name")
+        return value

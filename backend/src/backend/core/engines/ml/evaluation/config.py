@@ -2,12 +2,13 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from backend.core.engines.ml.evaluation.criteria import parse_criteria
+from backend.core.engines.ml.hub import HubTokenMixin
 
 
-class EvaluationConfig(BaseModel):
+class EvaluationConfig(HubTokenMixin):
     """Model evaluation configuration model"""
     metrics: list[str] = Field(default_factory=lambda: ["accuracy"], description="List of evaluation metrics to compute")
     additional_params: dict[str, Any] = Field(default_factory=dict, description="Additional parameters for model evaluation")

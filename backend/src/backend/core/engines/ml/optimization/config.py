@@ -2,10 +2,12 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from backend.core.engines.ml.hub import HubTokenMixin
 
 
-class OptimizationConfig(BaseModel):
+class OptimizationConfig(HubTokenMixin):
     """Model optimization configuration model"""
     optimization_type: str = Field(default="quantization", description="Type of optimization (quantization, pruning, distillation)")
     additional_params: dict[str, Any] = Field(default_factory=dict, description="Additional parameters for model optimization")

@@ -2,10 +2,12 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from backend.core.engines.ml.hub import HubTokenMixin
 
 
-class BatchInferenceConfig(BaseModel):
+class BatchInferenceConfig(HubTokenMixin):
     model_path: str = Field(default="", description="A trained, fine-tuned or optimized model (from upstream)")
     dataset_path: str = Field(default="", description="Rows, images or texts to run the model on (from upstream)")
     max_rows: int = Field(default=1000, ge=0, le=1_000_000, description="Rows to process (0 = all)")

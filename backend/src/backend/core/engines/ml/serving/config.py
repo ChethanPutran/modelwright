@@ -4,14 +4,16 @@
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
+
+from backend.core.engines.ml.hub import HubTokenMixin
 
 SECRET_REFERENCE = re.compile(r"^secret://[A-Z][A-Z0-9_]*$")  # tenancy/secrets/runtime.py REFERENCE_PREFIX + NAME
 # The strictest provider rule (Azure ML, Hugging Face: 32 characters), so one name fits every target.
 ENDPOINT_NAME = re.compile(r"^[a-z]([a-z0-9-]{0,30}[a-z0-9])?$")
 
 
-class DeploymentConfig(BaseModel):
+class DeploymentConfig(HubTokenMixin):
     """Model deployment configuration model"""
 
     # A credential pasted into cloud_credentials must not come back in a validation error (or a 422 response).

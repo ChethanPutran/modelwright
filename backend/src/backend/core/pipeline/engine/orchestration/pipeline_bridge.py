@@ -36,6 +36,7 @@ from uuid import UUID, uuid4
 
 from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
+from backend.core.pipeline.engine.hub_models import with_hub_models
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.pipeline.engine.placement import get_placer
 from backend.core.platform.config import settings
@@ -842,7 +843,7 @@ def make_node_task_handler(
         from backend.core.platform.storage.step_artifacts import with_artifacts
 
         execute = with_metering(
-            with_artifacts(with_secrets(getattr(handler, "execute", handler))), machine_id, worker_id, unit_id
+            with_artifacts(with_secrets(with_hub_models(getattr(handler, "execute", handler)))), machine_id, worker_id, unit_id
         )
         key = str(getattr(job, "job_id", ""))
         _running_jobs[key] = job
