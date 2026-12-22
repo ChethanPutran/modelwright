@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from backend.core.engines.ml.evaluation.criteria import parse_criteria
 from backend.core.engines.ml.hub import HubTokenMixin
