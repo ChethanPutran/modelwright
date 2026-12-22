@@ -25,7 +25,7 @@ from typing import Any
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT
 
 # Routes of a model server the platform may call (core/engines/ml/serving: metrics.py, server_text.py, server_graph.py).
-MODEL_SERVER_PATHS = ("/metrics", "/_routing", "/_policy", "/health", "/info", "/predict", "/generate", "/fill-mask")
+MODEL_SERVER_PATHS = ("/metrics", "/_routing", "/_policy", "/_inputs", "/health", "/info", "/predict", "/generate", "/fill-mask")
 MODEL_SERVER_METHODS = ("GET", "PUT", "POST")
 # Headers passed on to a model server; anything else (cookies, platform credentials) is dropped.
 FORWARDED_HEADERS = ("content-type", "x-api-key", "x-routing-token")

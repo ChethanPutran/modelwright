@@ -1,6 +1,7 @@
 # app/api/routes/deployment.py
 """Deployment routes: deployment jobs, running model servers, targets and frameworks."""
 
+import asyncio
 import json
 import logging
 import threading
@@ -34,6 +35,7 @@ from backend.controllers.deployment_controller import DeploymentController
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, CloudCredentialsError
 from backend.core.engines.ml.serving.deploy import DeploymentError
 from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, MAX_TAIL
+from backend.core.features.deployment import inputs as stored_inputs
 from backend.core.features.deployment.deployments import (
     DeploymentNotFoundError,
     DeploymentRequestError,
@@ -438,6 +440,29 @@ async def delete_deployment(
         return await deployments.delete(current_project(http_request), deployment_id, remove_image)
     except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError, CloudConfigError) as exc:
         raise _deployment_error(exc) from exc
+
+
+@router.get("/deployments/{deployment_id}/inputs")
+async def deployment_inputs(
+    deployment_id: str,
+    http_request: Request,
+    limit: int = Query(50, ge=1, le=500),
+    deployments: Deployments = Depends(get_deployments),
+) -> dict[str, Any]:
+    """The requests the deployment's servers sampled (D26 §5.4), newest first; empty unless ``store_inputs`` is on."""
+    project_id = current_project(http_request)
+    try:
+        step = await deployments.step(project_id, deployment_id)
+    except DeploymentNotFoundError as exc:
+        raise _deployment_error(exc) from exc
+    settings_of = step.get("settings") or {}
+    items = await asyncio.to_thread(stored_inputs.read, project_id, str(step["job_id"]), limit)
+    return {
+        "enabled": bool(settings_of.get("store_inputs")),
+        "sample_rate": settings_of.get("store_inputs_sample_rate", 0.1),
+        "retention_days": settings_of.get("store_inputs_retention_days", 30),
+        "items": items,
+    }
 
 
 # ---- Per-user API keys (D26 §5.2) ----

@@ -97,6 +97,7 @@ class MetricsCollector:
         self.on_unhealthy = on_unhealthy
         self._unhealthy: set[str] = set()
         self._scrape_failures: dict[str, int] = {}
+        self._swept: dict[str, datetime] = {}  # deployment id -> when its stored inputs were last swept
         self.deployments = deployments
         self.reports = reports
         self.store = store
@@ -146,6 +147,7 @@ class MetricsCollector:
             restarted = await self._collect_deployment(step, mine, now, live)
             if restarted:
                 await self._give_keys_again(step)
+            await self._file_inputs(step, now)
             await self._watch(step, now, restarted)
             if not is_kubernetes(step):
                 await self._check_health(step, mine)
@@ -231,6 +233,24 @@ class MetricsCollector:
                 await get_key_store().note_use(str(key_id), datetime.fromtimestamp(float(seen), UTC))
             except (SQLAlchemyError, ValueError, OSError) as exc:
                 logger.warning("Could not record the use of key %s of %s: %s", key_id, deployment_id, exc)
+
+    async def _file_inputs(self, step: dict[str, Any], now: datetime) -> None:
+        """Take the requests the replicas sampled (``store_inputs``) into the deployment's daily files, and once an
+        hour delete the files past the retention."""
+        from backend.core.features.deployment import inputs
+
+        wanted = step.get("settings") or {}
+        if not wanted.get("store_inputs"):
+            return
+        project_id, deployment_id = str(step["project_id"]), str(step["job_id"])
+        try:
+            await inputs.collect(self.deployments, step)
+            if now - self._swept.get(deployment_id, datetime.min.replace(tzinfo=UTC)) >= timedelta(hours=1):
+                self._swept[deployment_id] = now
+                days = int(wanted.get("store_inputs_retention_days") or 30)
+                await asyncio.to_thread(inputs.sweep, project_id, deployment_id, days, now)
+        except (OSError, ValueError, DeploymentRequestError) as exc:
+            logger.warning("Could not file the stored inputs of deployment %s: %s", deployment_id, exc)
 
     async def _give_keys_again(self, step: dict[str, Any]) -> None:
         """A container Docker restarted starts from its deploy-time policy, which has no per-user keys: push them."""

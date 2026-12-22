@@ -203,6 +203,8 @@ def test_the_settings_become_the_policy_and_the_manifest_secret() -> None:
         "request_timeout_s": 60,
         "max_body_mb": 3,
         "cors_origins": ["*"],
+        "store_inputs": False,
+        "store_inputs_sample_rate": 0.1,
     }
     docs = k8s.render_manifests("0f9e8d7c-6b5a-4321-9876-543210fedcba", "img:1", policy=policy)
     secret = next(d for d in docs if d["kind"] == "Secret")

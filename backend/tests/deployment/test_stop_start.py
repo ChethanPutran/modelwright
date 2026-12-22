@@ -57,9 +57,16 @@ def test_start_restores_the_restart_policy_and_waits_for_health(monkeypatch: pyt
 class FakeRunStore:
     def __init__(self, target: str = "docker", status: str = "completed") -> None:
         self.step = {
-            "job_id": DEPLOYMENT, "execution_id": "run-1", "node_id": "deploy", "status": status,
-            "settings": {"deployment_target": target}, "project_id": "default", "outputs": {"endpoint": "http://x"},
-            "summary": "", "started_at": None, "ended_at": None,
+            "job_id": DEPLOYMENT,
+            "execution_id": "run-1",
+            "node_id": "deploy",
+            "status": status,
+            "settings": {"deployment_target": target},
+            "project_id": "default",
+            "outputs": {"endpoint": "http://x"},
+            "summary": "",
+            "started_at": None,
+            "ended_at": None,
         }
 
     async def steps(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
@@ -79,7 +86,9 @@ class FakeDeployer:
         return {"started_containers": ["r0"]}
 
 
-def _service(monkeypatch: pytest.MonkeyPatch, store: FakeRunStore, rollout: str | None = None) -> tuple[Deployments, FakeDeployer]:
+def _service(
+    monkeypatch: pytest.MonkeyPatch, store: FakeRunStore, rollout: str | None = None
+) -> tuple[Deployments, FakeDeployer]:
     deployer = FakeDeployer()
     monkeypatch.setattr(deployments_module, "get_deployer", lambda: deployer)
 

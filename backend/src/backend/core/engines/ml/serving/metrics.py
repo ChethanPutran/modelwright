@@ -22,6 +22,10 @@ pushed since deploy fails closed), ``max_concurrent`` requests at once with ``qu
 ``PUT /_policy`` (the routing token, like ``/_routing``), so keys and limits change without a restart. Refusals are
 counted in ``/metrics`` (``rejected``), and every key's requests and last use (``keys``).
 
+Stored inputs (D26 §5.4): with ``store_inputs`` on, ``store_inputs_sample_rate`` of the prediction requests are kept
+(body cut at ``INPUT_BODY_LIMIT`` bytes, with the key id, route and status) in a bounded in-memory buffer that the
+platform's collector empties with ``GET /_inputs`` (the routing token). Nothing is written in the container.
+
 The platform keeps no state in the container: a restarted server forgets its counters (the collector notices the new
 ``instance``) and its routing (the rollout controller pushes it again on its next tick).
 """
@@ -33,12 +37,13 @@ PREDICTION_ROUTES: tuple[str, ...] = ("/predict", "/generate", "/fill-mask")
 METRICS_PATH = "/metrics"
 ROUTING_PATH = "/_routing"
 POLICY_PATH = "/_policy"
+INPUTS_PATH = "/_inputs"
 ROUTING_TOKEN_HEADER = "X-Routing-Token"
 SERVER_ERROR_STATUS = 500
 
 _TEMPLATE = r'''
 """Request metrics and the rollout traffic split of a Modelwright model server (written by the platform)."""
-import asyncio, bisect, hashlib, hmac, json, os, threading, time, urllib.error, urllib.request, uuid
+import asyncio, bisect, collections, hashlib, hmac, json, os, random, threading, time, urllib.error, urllib.request, uuid
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
@@ -122,10 +127,12 @@ class Routing:
             return {"candidate_url": self.candidate_url, "percent": self.percent}
 
 
-DEFAULT_POLICY = {"keys": [], "require_key": False, "rate_limit_per_minute": 0, "rate_limit_burst": 20, "max_concurrent": 0,
+INPUT_BUFFER = 200  # sampled requests kept until the collector takes them
+INPUT_BODY_LIMIT = 65536
+DEFAULT_POLICY = {"store_inputs": False, "store_inputs_sample_rate": 0.1, "keys": [], "require_key": False, "rate_limit_per_minute": 0, "rate_limit_burst": 20, "max_concurrent": 0,
                   "queue_limit": 32, "request_timeout_s": 60, "max_body_mb": 10, "cors_origins": []}
-EXEMPT_KEYS = ("/health", "/_routing", "/_policy")  # /_routing and /_policy check the routing token themselves
-EXEMPT_LIMITS = ("/health", "/metrics", "/_routing", "/_policy")
+EXEMPT_KEYS = ("/health", "/_routing", "/_policy", "/_inputs")  # /_routing and /_policy check the routing token themselves
+EXEMPT_LIMITS = ("/health", "/metrics", "/_routing", "/_policy", "/_inputs")
 NOW = time.monotonic  # replaced in tests
 
 
@@ -199,8 +206,28 @@ class Policy:
                     "in_flight": self.running, "queued": self.waiting}
 
 
+class Inputs:
+    """Sampled request bodies waiting for the collector; the oldest are dropped when it falls behind."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.items = collections.deque(maxlen=INPUT_BUFFER)
+        self.dropped = 0
+
+    def add(self, item):
+        with self.lock:
+            self.dropped += len(self.items) == self.items.maxlen
+            self.items.append(item)
+
+    def take(self):
+        with self.lock:
+            items, self.items = list(self.items), collections.deque(maxlen=INPUT_BUFFER)
+            return {"items": items, "dropped": self.dropped}
+
+
 METRICS = Metrics()
 ROUTING = Routing()
+INPUTS = Inputs()
 POLICY = Policy()
 METRICS.add_section(POLICY.snapshot)
 
@@ -286,6 +313,11 @@ async def _guarded(request, call_next):
         wait = POLICY.take(who, per_minute)
         if wait:
             return _refuse(request, 429, "Too many requests", {"Retry-After": str(wait)})
+    sampled = (
+        policy["store_inputs"] and request.method == "POST" and path in PREDICTION_ROUTES
+        and random.random() < policy["store_inputs_sample_rate"]
+    )
+    body = (await request.body())[:INPUT_BODY_LIMIT] if sampled else b""
     limit, entered = policy["max_concurrent"], False
     try:
         if limit:
@@ -297,7 +329,11 @@ async def _guarded(request, call_next):
         if not done:
             task.cancel()  # the answer does not wait for the work to stop
             return _refuse(request, 504, f"The request took longer than {policy['request_timeout_s']} s")
-        return _cors(request, task.result())
+        response = task.result()
+        if sampled:
+            INPUTS.add({"at": time.time(), "route": path, "key": (key or {}).get("id"), "status": response.status_code,
+                        "body": body.decode("utf-8", "replace")})
+        return _cors(request, response)
     finally:
         if entered:
             await _leave()
@@ -351,6 +387,10 @@ def install(app):
         POLICY.set(data)
         return POLICY.state()
 
+    @app.get("__INPUTS_PATH__")
+    def take_inputs(request: Request):
+        return _routing_allowed(request) or INPUTS.take()
+
     @app.get("__ROUTING_PATH__")
     def get_routing(request: Request):
         return _routing_allowed(request) or ROUTING.state()
@@ -380,5 +420,6 @@ def server_metrics_source() -> str:
         .replace("__METRICS_PATH__", METRICS_PATH)
         .replace("__ROUTING_PATH__", ROUTING_PATH)
         .replace("__POLICY_PATH__", POLICY_PATH)
+        .replace("__INPUTS_PATH__", INPUTS_PATH)
         .lstrip()
     )

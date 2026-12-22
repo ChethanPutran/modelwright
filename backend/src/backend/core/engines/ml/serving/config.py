@@ -42,6 +42,11 @@ class DeploymentConfig(HubTokenMixin):
     cors_origins: list[str] = Field(
         default_factory=list, description="Browser origins allowed to call the endpoint ('*' = any); empty = no CORS headers"
     )
+    store_inputs: bool = Field(
+        default=False, description="Keep a sample of the requests (their bodies) to look at or test with later"
+    )
+    store_inputs_sample_rate: float = Field(default=0.1, ge=0.0, le=1.0, description="Share of requests kept")
+    store_inputs_retention_days: int = Field(default=30, ge=1, le=365, description="Days the kept requests are stored")
     deployment_target: str = Field(
         default="local",
         description="local (this machine's Docker), kubernetes, or a cloud target (cloud/registry.py CLOUD_TARGETS)",
@@ -102,7 +107,7 @@ class DeploymentConfig(HubTokenMixin):
 
 POLICY_FIELDS = (
     "rate_limit_per_minute", "rate_limit_burst", "max_concurrent", "queue_limit", "request_timeout_s", "max_body_mb",
-    "cors_origins",
+    "cors_origins", "store_inputs", "store_inputs_sample_rate",
 )
 
 
