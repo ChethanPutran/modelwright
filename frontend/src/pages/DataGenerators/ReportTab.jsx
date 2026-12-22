@@ -1,13 +1,16 @@
 // A finished run's report (D25 §6, §9.5): what was generated, kept and dropped by each verifier, the label counts and
-// the dataset's splits. Fidelity and utility checks come in D25 phase 3.
+// the dataset's splits, and (D25 phase 3) fidelity to a real dataset, the utility check and a spot-check grid.
 import { useEffect, useState } from 'react';
 import { Alert, Box, LinearProgress, Typography } from '@mui/material';
 import { HorizontalBars, StatTile } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { getReport } from './api';
+import FidelityPanel from './FidelityPanel.jsx';
 import { generationText } from './generatorDocument';
+import SpotCheckGrid from './SpotCheckGrid.jsx';
+import UtilityPanel from './UtilityPanel.jsx';
 
-export default function ReportTab({ generatorId, executionId }) {
+export default function ReportTab({ generatorId, executionId, revision, labelColumn, onExcluded }) {
   const [state, setState] = useState({ loading: Boolean(executionId), report: null, error: null });
   useEffect(() => {
     if (!executionId) return undefined;
@@ -55,6 +58,15 @@ export default function ReportTab({ generatorId, executionId }) {
       {splits.length > 0 && (
         <Typography sx={{ fontSize: 12 }}>{`Splits: ${splits.map(([k, n]) => `${k} ${n.toLocaleString()}`).join(' · ')}`}</Typography>
       )}
+      <FidelityPanel metrics={r.verifier_metrics?.fidelity} />
+      {r.dataset_id && r.schema?.length > 0 && !r.schema.some((c) => c.role === 'image') && (
+        <>
+          <UtilityPanel generatorId={generatorId} executionId={executionId} ownDatasetId={r.dataset_id} saved={r.utility} labelColumn={labelColumn}
+            onEvaluated={(utility) => setState((s) => ({ ...s, report: { ...s.report, utility } }))} />
+          <SpotCheckGrid generatorId={generatorId} executionId={executionId} revision={revision} onExcluded={onExcluded} />
+        </>
+      )}
+      {r.exclusions > 0 && <Typography sx={{ fontSize: 12 }}>{`${r.exclusions.toLocaleString()} rows are excluded from this generator's runs.`}</Typography>}
     </Box>
   );
 }
