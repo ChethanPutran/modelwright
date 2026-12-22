@@ -198,7 +198,10 @@ def _run_kubectl(args: list[str], timeout: float) -> subprocess.CompletedProcess
 
 def _spawn_kubectl(args: list[str]) -> Any:
     """Start ``kubectl args`` with its output piped (stdout and stderr together), for a log that is followed."""
-    return subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)  # no shell: arguments are a list
+    kubectl = shutil.which("kubectl")
+    if kubectl is None:
+        raise DeploymentError("kubectl is not on the PATH: the pods' logs cannot be read here")
+    return subprocess.Popen([kubectl, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
 def _kubectl(args: list[str], context: str, timeout: float, run: Kubectl | None) -> str:
@@ -286,13 +289,10 @@ def pod_logs(
         raise DeploymentError(f"Namespace {namespace!r} is not a valid Kubernetes name")
     if replica and not (len(replica) <= MAX_POD_NAME and POD_NAME_PATTERN.match(replica)):
         raise DeploymentError(f"Replica {replica!r} is not a valid pod name")
-    kubectl = shutil.which("kubectl")
-    if kubectl is None:
-        raise DeploymentError("kubectl is not on the PATH: the pods' logs cannot be read here")
     tail = max(1, min(int(tail), MAX_TAIL))
     target = [f"pod/{replica}"] if replica else ["-l", f"{NAME_LABEL}={resource_name(deployment_id)}"]
     args = [
-        kubectl, *([f"--context={context}"] if context else []), "logs", "-n", namespace, *target,
+        *([f"--context={context}"] if context else []), "logs", "-n", namespace, *target,
         "--prefix", "--timestamps", f"--tail={tail}", "--max-log-requests=16", *(["-f"] if follow else []),
     ]
     process = popen(args)

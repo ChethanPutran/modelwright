@@ -142,11 +142,10 @@ def test_pod_logs_read_kubectl_with_the_deployment_label_and_name_each_pod(monke
         def kill(self) -> None:
             seen["killed"] = True
 
-    monkeypatch.setattr(k8s.shutil, "which", lambda name: "/usr/bin/kubectl")
     found = list(k8s.pod_logs(DEPLOYMENT_ID, "models", "ctx", tail=50, popen=Process))
     assert [(e["replica"], e["text"]) for e in found] == [("llm-model-p0", "first"), ("llm-model-p1", "second")]
     args = seen["args"]
-    assert args[1] == "--context=ctx" and "-n" in args and "models" in args and "-f" not in args
+    assert args[0] == "--context=ctx" and "-n" in args and "models" in args and "-f" not in args
     assert f"{k8s.NAME_LABEL}={k8s.resource_name(DEPLOYMENT_ID)}" in args and "--tail=50" in args
     with pytest.raises(DeploymentError, match="valid Kubernetes name"):
         list(k8s.pod_logs(DEPLOYMENT_ID, "Bad Namespace", popen=Process))
