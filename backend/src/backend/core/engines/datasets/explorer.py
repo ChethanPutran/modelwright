@@ -37,7 +37,7 @@ LONG_RECORD_TOKENS = 2048  # a text record longer than this (estimated) is flagg
 MAX_THUMB_PX = 1024
 TEXT_RECORD_SUFFIXES = {".jsonl", ".txt"}
 TABLE_RECORD_SUFFIXES = {".csv"}
-MODALITY = {"image_folder": "image", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"}
+MODALITY = {"image_folder": "image", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "multimodal": "multimodal", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"}
 DUPLICATES_CHECK = "exact_duplicates"
 UNREADABLE_CHECK = "unreadable_files"
 SAMPLE_ID_CHARS = 12
@@ -179,8 +179,22 @@ PAIRED_KINDS = {
     "image_text": ("manifest.jsonl", "image", "caption"),
     "video_text": ("manifest.jsonl", "video", "caption"),
     "audio_text": ("manifest.jsonl", "audio", "transcript"),
+    "multimodal": ("multimodal.jsonl", "parts", "target"),
     "image_annotation": ("annotations.jsonl", "image", "annotations"),
 }
+
+
+def _multimodal_row(row: dict[str, Any]) -> dict[str, Any] | None:
+    """A multimodal example as one preview row: its first image (else first audio clip) and "text parts -> target"."""
+    parts = [p for p in row.get("parts") or [] if isinstance(p, dict)]
+    files = [p for p in parts if isinstance(p.get("file"), str)]
+    media = next((p for p in files if p.get("type") == "image"), None) or next(iter(files), None)
+    target = row.get("target")
+    if media is None or not isinstance(target, str):
+        return None
+    asked = " ".join(str(p["text"]) for p in parts if p.get("type") == "text" and isinstance(p.get("text"), str))
+    kinds = "+".join(sorted({str(p.get("type")) for p in parts}))
+    return {"image": media["file"], "caption": f"[{kinds}] " + (f"{asked} -> {target}" if asked else target), "split": row.get("split")}
 
 
 def _boxes_text(boxes: list[Any]) -> str:
@@ -202,6 +216,11 @@ def _pairs(meta: dict[str, Any]) -> list[dict[str, Any]]:
             try:
                 row = json.loads(line)
             except ValueError:
+                continue
+            if isinstance(row, dict) and file_key == "parts":
+                preview = _multimodal_row(row)
+                if preview:
+                    rows.append(preview)
                 continue
             if not isinstance(row, dict) or not isinstance(row.get(file_key), str):
                 continue

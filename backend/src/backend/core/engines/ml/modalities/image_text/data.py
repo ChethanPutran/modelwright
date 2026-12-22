@@ -34,11 +34,12 @@ def accepts(path: Path) -> bool:
     return path.is_dir() and (path / MANIFEST).is_file() and (path / IMAGES_DIR).is_dir()
 
 
-def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
-    """``(line number, row)`` of every manifest line; a line that is not a JSON object raises ``PairError``."""
-    manifest = path / MANIFEST
+def read_rows(path: Path, name: str = MANIFEST) -> Iterator[tuple[int, dict[str, Any]]]:
+    """``(line number, row)`` of every line of the manifest ``name``; a line that is not a JSON object raises
+    ``PairError``."""
+    manifest = path / name
     if not manifest.is_file():
-        raise PairError(f"{path} has no {MANIFEST} (an image-text dataset is images/ plus {MANIFEST})")
+        raise PairError(f"{path} has no {name} (an image-text dataset is images/ plus {MANIFEST})")
     with manifest.open(encoding="utf-8") as handle:
         for number, line in enumerate(handle, start=1):
             if not line.strip():
@@ -46,9 +47,9 @@ def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
             try:
                 row = json.loads(line)
             except ValueError as exc:
-                raise PairError(f"{MANIFEST} line {number} is not JSON ({exc})") from exc
+                raise PairError(f"{name} line {number} is not JSON ({exc})") from exc
             if not isinstance(row, dict):
-                raise PairError(f"{MANIFEST} line {number} is not a JSON object")
+                raise PairError(f"{name} line {number} is not a JSON object")
             yield number, row
 
 

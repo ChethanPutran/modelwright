@@ -56,6 +56,7 @@ KIND_LABELS = {
     "image_text": "Image-text pairs",
     "video_text": "Video-text pairs",
     "audio_text": "Audio-text pairs",
+    "multimodal": "Multimodal examples",
     "image_annotation": "Annotated images",
     "folder": "Folder",
     "file": "File",
@@ -82,6 +83,8 @@ def _kind(path: Path) -> str:
         if suffix == ".csv" and _first_column(path) in TIME_COLUMNS:
             return "time_series"
         return "table" if suffix in TABLE_SUFFIXES else "text" if suffix in TEXT_SUFFIXES else "file"
+    if (path / "multimodal.jsonl").is_file():
+        return "multimodal"
     if (path / "manifest.jsonl").is_file() and (path / "images").is_dir():
         return "image_text"
     if (path / "manifest.jsonl").is_file() and (path / "videos").is_dir():

@@ -29,8 +29,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from backend.core.engines.ml.modalities.image_text.data import Pair, read_pairs
+from backend.core.engines.ml.modalities.image_text.data import Pair
 from backend.core.engines.ml.modalities.image_text.featurize import split_of
+from backend.core.engines.ml.modalities.multimodal.pairs import PROMPT_KEY, vlm_pairs
 from backend.core.engines.ml.modalities.text.trainer import latest_checkpoint
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.vlm_runtime import DEFAULT_PROMPT, caption_images, chat_messages
@@ -113,9 +114,9 @@ def _counts(model: nn.Module) -> dict[str, int]:
 
 
 def _split(params: VLMTrainingParams) -> tuple[list[Pair], list[Pair]]:
-    train = read_pairs(Path(params.dataset_path), "train")
+    train = vlm_pairs(Path(params.dataset_path), "train")
     try:
-        val = read_pairs(Path(params.dataset_path), "validation")
+        val = vlm_pairs(Path(params.dataset_path), "validation")
     except ValueError:
         val = []
     if not val and params.validation_split > 0 and len({p.image for p in train}) >= MIN_IMAGES_FOR_VALIDATION_SPLIT:
@@ -137,8 +138,9 @@ class PairBatcher:
         self.image_token_id = cfg
         self.tokenizer.padding_side = "right"
 
-    def _messages(self, caption: str | None) -> list[dict[str, Any]]:
-        return chat_messages(self.prompt, caption)
+    def _prompt_of(self, pair: Pair) -> str:
+        """The row's own prompt (a multimodal example's text parts) or the run's."""
+        return str(pair.extra.get(PROMPT_KEY) or self.prompt)
 
     def _caption(self, caption: str) -> str:
         ids = self.tokenizer(caption, add_special_tokens=False)["input_ids"][: self.max_length]
@@ -156,10 +158,15 @@ class PairBatcher:
     def batch(self, pairs: list[Pair]) -> dict[str, torch.Tensor]:
         images = self._images(pairs)
         full = [
-            self.processor.apply_chat_template(self._messages(self._caption(p.caption)), add_generation_prompt=False)
+            self.processor.apply_chat_template(
+                chat_messages(self._prompt_of(p), self._caption(p.caption)), add_generation_prompt=False
+            )
             for p in pairs
         ]
-        asked = [self.processor.apply_chat_template(self._messages(None), add_generation_prompt=True)] * len(pairs)
+        asked = [
+            self.processor.apply_chat_template(chat_messages(self._prompt_of(p)), add_generation_prompt=True)
+            for p in pairs
+        ]
         inputs = self.processor(images=images, text=full, return_tensors="pt", padding=True)
         prompt_len = self.processor(images=images, text=asked, return_tensors="pt", padding=True)["attention_mask"].sum(
             1
@@ -174,7 +181,7 @@ class PairBatcher:
         return dict(inputs)
 
     def generate(self, model: Any, pair: Pair, max_new_tokens: int, device: Any) -> str:
-        return caption_images(model, self.processor, self._images([pair]), self.prompt, max_new_tokens)[0]
+        return caption_images(model, self.processor, self._images([pair]), self._prompt_of(pair), max_new_tokens)[0]
 
 
 def _stream(pairs: list[Pair], batch_size: int, seed: int, rank: int = 0, world: int = 1) -> Any:

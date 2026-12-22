@@ -208,6 +208,8 @@ Import an image dataset from the Hub with a caption column (**Data → Sources**
 
 Add an **Evaluation** step to score the model (BLEU-4, CIDEr, perplexity, exact match; the wrong captions are listed first). **Deployment** builds a model server with `/caption` (an image and an optional prompt), and the Try-it panel shows an image and prompt box for it. **Batch inference** captions a folder of images.
 
+**Several inputs per example (multimodal).** A dataset folder with `multimodal.jsonl` holds examples of typed parts and a target: `{"parts": [{"type": "image", "file": "images/a.jpg"}, {"type": "audio", "file": "audio/q.wav"}, {"type": "text", "text": "What is said?"}], "target": "the red door"}`, with the files under `images/` and `audio/`. Upload it as a dataset (it shows as *Multimodal examples*) and add a **Featurize** step with *Data type* **Image, audio and text parts**: images are scaled and stored once, audio clips over *Longest clip* are dropped, text and targets are cleaned, and a row with an unusable part is dropped and counted. A **Training** step with the same data type and the vision-language model family trains on the rows that have one image and any text parts: the text parts are that row's question and the target is the answer. Rows with an audio part cannot be trained on yet (no audio model is built): the Training step names the first one, and setting *Rows kept* to **One image and text** in Featurize drops them. The Evaluation step scores each (image, question) pair.
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:

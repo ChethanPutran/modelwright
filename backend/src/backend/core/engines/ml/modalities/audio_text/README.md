@@ -21,7 +21,7 @@ A dataset folder holds ``audio/<name>`` and ``manifest.jsonl``; ``data.py`` read
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`data.AUDIO_DIR`, `data.AUDIO_SUFFIXES`, `featurize.probe`
 
 ### Depends on
 
@@ -29,7 +29,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Imported by
 
-No other backend package.
+`engines.ml.modalities.multimodal`
 
 ### Settings read
 

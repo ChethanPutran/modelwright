@@ -35,7 +35,7 @@ class Layout:
     probe: Probe
 
 
-def _file_hash(path: Path) -> str:
+def file_hash(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         while chunk := handle.read(1 << 20):
@@ -89,7 +89,7 @@ def clean_media_pairs(
                 elif info[0] > max_seconds:
                     stored[source] = "too_long"
                 else:
-                    name = _file_hash(source) + source.suffix.lower()
+                    name = file_hash(source) + source.suffix.lower()
                     if not (files / name).exists():
                         shutil.copyfile(source, files / name)
                     stored[source] = (name, *info)

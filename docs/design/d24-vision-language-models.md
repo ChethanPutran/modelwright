@@ -2,7 +2,7 @@
 
 Purpose: decide how the platform collects image-caption data (from the Hugging Face Hub and by scraping), stores it, and fine-tunes and serves a vision-language model (VLM), before any code. Gap check of 2026-12-21: every scraper collects text, no image-text modality or dataset format exists, and the only training backend is `hf-transformers` for text.
 
-Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phase 3 (the `image_captioning` task, the `hf-vlm` backend and the `vlm` model family of the Training stage; ISS-0521) is built too; phase 4 (serving `/caption`, evaluation and batch inference of a trained VLM; ISS-0522) is built; phase 5 (the image scraper, ISS-0523) is built; phase 6a (DDP over several GPUs of one node, ISS-0524) is built; 6b (DeepSpeed, FSDP, multi-node, PySpark caption cleaning) is design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
+Status: phases 1 (Hub caption import, ISS-0519) and 2 (the `image_text`, `video_text`, `audio_text` and `image_annotation` modalities: reader, featurize stage, explorer preview; ISS-0520) built; phase 3 (the `image_captioning` task, the `hf-vlm` backend and the `vlm` model family of the Training stage; ISS-0521) is built too; phase 4 (serving `/caption`, evaluation and batch inference of a trained VLM; ISS-0522) is built; phase 5 (the image scraper, ISS-0523) is built; phase 6a (DDP over several GPUs of one node, ISS-0524) is built; phase 7 (the `multimodal` dataset of typed parts, ISS-0528) is built (2026-12-22); 6b (DeepSpeed, FSDP, multi-node, PySpark caption cleaning) is design (2026-12-22). Phases are in §7, one pull request each. It builds on [modality-generalization](../architecture/modality-generalization.md) (registries), [D23](d23-compute-nodes-and-workers.md) (GPU units, multi-node), [D17](d17-security-and-isolation.md) (isolation) and `core/features/data_sources/`.
 
 ---
 
@@ -50,6 +50,42 @@ drops what cannot be used and counts it, an explorer view, and `trainable=False`
 
 `image_annotation` uses its own file name so a folder is never mistaken for image-text.
 
+### 3.2 The `multimodal` dataset (phase 7)
+
+One record holds several typed inputs and one target, for data that does not fit a single (image, caption) pair: an
+image with a spoken question, a picture and a written instruction. A folder with a `multimodal.jsonl` of its own
+(like `annotations.jsonl`, so it is never mistaken for an image-text folder) and the media directories of the parts it uses:
+
+```
+images/<hash>.<ext>   audio/<hash>.<ext>
+multimodal.jsonl      {"parts": [{"type": "image", "file": "images/ab12.jpg"},
+                                 {"type": "audio", "file": "audio/cd34.wav"},
+                                 {"type": "text",  "text": "What is the speaker pointing at?"}],
+                       "target": "the red door", "split": "train", "source": "...", "license": "..."}
+```
+
+- A part is `image` (a `file`), `audio` (a `file`; wav, mp3, flac, ogg, m4a) or `text` (a `text`). Order is kept. Video is
+  left out until a model needs it. A row has at least one part and a non-empty `target`; files are relative to the folder
+  and may not leave it (the reader refuses them, as for image-text).
+- **Featurize** (`modality=multimodal`) reuses each part's cleaner: images are decoded, scaled to `max_image_side` and stored
+  under their content hash (`image_text.featurize.store_image`); audio clips are probed, dropped over `max_audio_seconds`
+  and copied once under their hash (`captioned`'s probe and copy, not re-encoded); text parts and the target are
+  whitespace-normalised and cut to `max_caption_chars`. A row with an unusable part, an empty target or no parts is dropped
+  and counted by reason; exact duplicate rows are removed; a row without a split gets one by its first image (never one image in two splits), else by a hash of its parts, from
+  `validation_split` and `seed`. The statistics count rows by *signature* (`image+text`, `audio+image+text`).
+- **Training** goes through the existing `hf-vlm` backend and the `vlm` model family; the data type is `multimodal`. The
+  language side is a vision-language model, so a trainable row has exactly one image and any number of text parts: the
+  text parts, joined by new lines, are that row's prompt (default prompt when there is none) and the target is the answer,
+  with loss on the target only. The trainer therefore reads a per-row `prompt` (an image-text row may carry one too). A
+  dataset with a row of another signature (an audio part, no image, several images) is refused with the line and the
+  signature; the featurize option `multimodal_rows = one_image_and_text` keeps only trainable rows and counts the rest as
+  dropped (`not_trainable`). Audio parts are therefore carried and cleaned but not trained on: that needs a model that takes
+  audio, which is not built.
+- **Evaluation** scores each (image, prompt) with the same metrics as captioning; the Evaluation stage and the dataset
+  explorer read the format. Serving is unchanged: `/caption` already takes a prompt per request. Batch inference reads
+  the images of the folder and one prompt for the run.
+- The task stays `image_captioning` (its metrics fit any target text); only its `modalities` list grows.
+
 ## 4. Collection policy
 
 **Hub (phase 1, the practical first source).** Choose the image column and a caption column (a string, or a list of strings, of which the first or all become rows). The existing licence assessment runs first; a dataset whose licence is unknown or non-commercial-only is imported only after the user confirms, and the licence is written into every row. Limits: row count, total bytes, images re-encoded to bounded size on import.
@@ -90,7 +126,7 @@ Scraping personal images at scale raises privacy and copyright questions this pl
 | 3 (built) | `image_captioning` task and `hf-vlm` backend: LoRA trainer, config, catalog entry, tiny-model tests | tiny model on CPU; real model on a GPU unit |
 | 4 | Serving route `/caption`, VLM evaluation, batch inference | tiny model on CPU |
 | 5 | `ImageScraper`, filter hook, dedup, robots and licence handling, fake-HTTP tests | no |
-| 7 | Multimodal examples: a `multimodal` dataset whose rows hold a list of typed parts (image, audio, video, text) and a target; featurize reuses each part's cleaner. Needs a model that takes several inputs, so it follows phase 3 | later |
+| 7 (built) | The `multimodal` dataset of typed parts (image, audio, text) and a target (§3.2): reader, featurize reusing each part's cleaner, explorer view, VLM training on rows of one image plus text with a per-row prompt, evaluation. Audio parts are carried, not trained on | tiny model on CPU |
 | 6a | DDP over the GPUs of one node for the VLM trainer (built, ISS-0524) | CPU gloo; proved on 2 GPUs |
 | 6b | Scale: DeepSpeed (D23 5c) for a larger language side, FSDP, multi-node, PySpark cleaning of caption text; tracked in D23 | yes, real GPU clusters |
 
