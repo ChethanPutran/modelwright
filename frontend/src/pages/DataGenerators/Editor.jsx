@@ -9,10 +9,11 @@ import SchemaFields from '../../components/ui/SchemaFields.jsx';
 import Can from '../../components/ui/Can.jsx';
 import { fieldLabelSx } from '../../components/ui/compactStyles';
 import { errorText } from '../../utils/plannedAction';
+import useUnsavedGuard from '../../hooks/useUnsavedGuard';
 import { listSteps } from '../DataPipelines/api';
 import PreviewPane from '../DataPipelines/PreviewPane.jsx';
 import * as api from './api';
-import { MODALITY_LABELS, fieldError, funnelText, generationText, isDirty, resourceOptions } from './generatorDocument';
+import { MODALITY_LABELS, fieldError, exclusionText, funnelText, generationText, isDirty, resourceOptions } from './generatorDocument';
 import VerifierChain from './VerifierChain.jsx';
 import GenerateDialog from './GenerateDialog.jsx';
 import RunsTab from './RunsTab.jsx';
@@ -67,6 +68,7 @@ export default function DataGeneratorEditor() {
   const doc = edited?.document;
   const kind = kinds.find((k) => k.id === doc?.kind);
   const dirty = isDirty(saved, edited);
+  useUnsavedGuard(dirty);
   const setDoc = (patch) => setEdited((cur) => ({ ...cur, document: { ...cur.document, ...patch } }));
   const setOutput = (patch) => setDoc({ output: { ...doc.output, ...patch } });
 
@@ -96,6 +98,17 @@ export default function DataGeneratorEditor() {
     setSaved(next);
     setEdited((e) => (dirty ? { ...e, revision: next.revision, document: { ...e.document, exclusions: next.document.exclusions } } : next));
   };
+  const clearExclusions = async () => {
+    setBusy(true);
+    try {
+      applyExclusions(await api.updateExclusions(id, [], saved.revision, true));
+      setNotice({ severity: 'success', text: 'Cleared the excluded rows; saved as a new revision.' });
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   const reload = async () => {
     const g = await api.getGenerator(id);
     setSaved(g);
@@ -116,6 +129,7 @@ export default function DataGeneratorEditor() {
     }
   };
 
+  const excludedCount = (saved?.document?.exclusions || []).length;
   const formatOptions = formats.filter((o) => (kind?.output === 'image_folder' ? true : o.value !== 'image_folder'));
   const errorIndex = problem?.field?.startsWith('verifiers.') ? Number(problem.field.split('.')[1]) : null;
   const subtitle = doc ? [MODALITY_LABELS[doc.modality] || doc.modality, kind?.name || doc.kind, `r${saved.revision}`].join(' · ') : undefined;
@@ -181,6 +195,18 @@ export default function DataGeneratorEditor() {
               <TextField size="small" label="Mark column" value={doc.output.mark_column} onChange={(e) => setOutput({ mark_column: e.target.value })}
                 helperText="Optional: a 0/1 column that marks synthetic rows (it becomes a feature unless you drop it)" />
             </Section>
+            {excludedCount > 0 && (
+              <Section title="Excluded rows">
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {`${exclusionText(excludedCount)} (marked bad in spot checks). Runs drop them.`}
+                </Typography>
+                <Box>
+                  <Can action="write" what="clear the excluded rows">
+                    <Button size="small" color="warning" onClick={clearExclusions} disabled={busy}>Clear</Button>
+                  </Can>
+                </Box>
+              </Section>
+            )}
             <VerifierChain chain={doc.verifiers} verifiers={verifiers} modality={doc.modality} disabled={busy} errorIndex={errorIndex}
               optionsFor={(field) => resourceOptions(field, datasets)}
               onChange={(chain) => setDoc({ verifiers: chain })} />

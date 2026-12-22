@@ -192,6 +192,8 @@ def test_a_run_writes_a_dataset_version_and_a_report(env: Any) -> None:
     assert result["rows"] == 300 and result["dataset_name"] == "churn-synth"
     manifest = json.loads((Path(result["output_path"]).parent / "dataset.json").read_text())
     assert manifest["produced_by"]["pipeline_id"] == created["id"]
+    # The dataset says a generator wrote it and how much of it is synthetic (the explorer's badge and share)
+    assert manifest["produced_by"]["kind"] == "data_generator" and manifest["produced_by"]["synthetic_rows"] == 300
     assert not list(Path(result["output_path"]).parents[1].glob(".generated"))
     runs = client.get(f"{API}/{created['id']}/runs").json()
     assert runs[0]["rows_kept"] == 300 and runs[0]["revision"] == 1 and runs[0]["dataset_version"] == "v1"

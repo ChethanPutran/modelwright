@@ -80,3 +80,20 @@ test('the generation summary covers a fit to a table and model calls', () => {
   assert.match(doc.generationText({ requests: 2, input_tokens: 10, output_tokens: 5, cost: 0.5 }), /^2 requests · 10 tokens in, 5 out · \$0\.5000$/);
   assert.equal(doc.generationText(null), '');
 });
+
+test('two runs compare per model, and only when scored on the same data', () => {
+  const run = (real, synthetic, extra = {}) => ({ metric: 'f1', dataset_id: 'ds1', target: 'y', models: { real: { f1: real }, synthetic: { f1: synthetic } }, ...extra });
+  const same = doc.compareUtility(run(0.8, 0.5), run(0.8, 0.62));
+  assert.equal(same.comparable, true);
+  assert.deepEqual(same.rows.map((r) => r.key), ['synthetic', 'real']);
+  assert.ok(Math.abs(same.rows[0].change - 0.12) < 1e-9);
+  assert.equal(doc.compareUtility(run(0.8, 0.5), run(0.8, 0.5, { target: 'z' })).comparable, false);
+  assert.equal(doc.compareUtility(null, run(0.8, 0.5)).comparable, false);
+  assert.deepEqual([doc.changeText(0.1234), doc.changeText(-0.004), doc.changeText(0.0001), doc.changeText(null)], ['+0.123', '-0.004', '0.000', 'n/a']);
+});
+
+test('the editor says how many rows are excluded', () => {
+  assert.equal(doc.exclusionText(0), '');
+  assert.equal(doc.exclusionText(1), '1 row excluded');
+  assert.equal(doc.exclusionText(1200), '1,200 rows excluded');
+});

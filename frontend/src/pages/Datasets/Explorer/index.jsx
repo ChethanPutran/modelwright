@@ -11,6 +11,7 @@ import useApiData from '../../../hooks/useApiData';
 import { setBuilderPrefill } from '../../../utils/builderPrefill';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions, listDatasets } from '../api';
 import { builderTarget } from '../builderTarget';
+import { producerInfo } from '../producer';
 import QualityTab from './QualityTab';
 import SamplesTab from './SamplesTab';
 import StatisticsTab from './StatisticsTab';
@@ -67,15 +68,19 @@ export default function DatasetExplorer() {
     summary.data?.item_count != null ? `${summary.data.item_count.toLocaleString()} ${unit}` : null,
     summary.data?.class_count != null ? `${summary.data.class_count} ${summary.data.class_noun || 'classes'}` : null,
   ].filter(Boolean).join(' · ');
-  const producerName = producer?.pipeline_name;
+  const made = producerInfo(producer, summary.data?.item_count);
+  const producerName = made?.name;
+  const producerVerb = made?.verb;
+  const producerTo = made?.to;
+  const syntheticNote = made?.synthetic;
   // A stable node, so the toolbar heading is not set again on every render.
   const subtitle = useMemo(() => (
     <>
       {producerName
-        ? <>{`${counts}${counts ? ' · ' : ''}built by `}<Link component={RouterLink} to="/dashboard?tab=builder" underline="none" sx={{ color: 'primary.dark' }}>{producerName}</Link></>
+        ? <>{`${counts}${counts ? ' · ' : ''}${producerVerb} `}<Link component={RouterLink} to={producerTo} underline="none" sx={{ color: 'primary.dark' }}>{producerName}</Link>{syntheticNote ? ` · ${syntheticNote}` : ''}</>
         : `${counts}${counts ? ' · ' : ''}uploaded`}
     </>
-  ), [counts, producerName]);
+  ), [counts, producerName, producerVerb, producerTo, syntheticNote]);
 
   const useInPipeline = () => {
     const target = builderTarget(dataset);

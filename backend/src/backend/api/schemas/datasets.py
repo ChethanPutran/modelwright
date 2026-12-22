@@ -29,6 +29,12 @@ class DatasetProducer(Contract):
     pipeline_name: str
     pipeline_id: str | None = Field(None, description="saved data pipeline id, for 'Open data pipeline'")
     revision: str | None = Field(None)
+    kind: Literal["data_pipeline", "data_generator"] | None = Field(
+        None, description="'data_generator' when a generator run wrote it; null on datasets built before this field"
+    )
+    synthetic_rows: int | None = Field(
+        None, description="rows a generator or the Synthetic step made; null on datasets built before this field"
+    )
 
 
 class DatasetQualityCheck(Contract):

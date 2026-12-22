@@ -142,6 +142,38 @@ export function utilityVerdict(utility) {
   return `${alone}; adding them to the real rows ${verb}.`;
 }
 
+/** Two runs' utility results side by side: one row per model with both scores and the change. `comparable` is false
+ * (with a `reason`) when the runs were scored on different data or with a different metric, where a difference means
+ * nothing. Either argument may be null (the run was never evaluated). */
+export function compareUtility(a, b) {
+  if (!a?.models || !b?.models) return { comparable: false, reason: 'Both runs need a utility evaluation first.', rows: [] };
+  if (a.metric !== b.metric || a.dataset_id !== b.dataset_id || a.target !== b.target) {
+    return { comparable: false, reason: 'The runs were evaluated against different data or targets, so their scores do not compare.', rows: [] };
+  }
+  const score = (u, name) => (typeof u.models[name]?.[u.metric] === 'number' ? u.models[name][u.metric] : null);
+  const rows = ['synthetic', 'real', 'real_plus_synthetic']
+    .filter((name) => a.models[name] || b.models[name])
+    .map((name) => {
+      const first = score(a, name);
+      const second = score(b, name);
+      return { key: name, label: MODEL_LABELS[name], first, second, change: first !== null && second !== null ? second - first : null };
+    });
+  return { comparable: true, reason: '', rows };
+}
+
+/** "+0.021", "-0.004", "0.000" or "n/a" for a score change. */
+export function changeText(change) {
+  if (change === null || change === undefined) return 'n/a';
+  if (Math.abs(change) < 0.0005) return '0.000';
+  return `${change > 0 ? '+' : '-'}${Math.abs(change).toFixed(3)}`;
+}
+
+/** What the editor header says about the exclusion list: "3 rows excluded" or '' when it is empty. */
+export function exclusionText(count) {
+  if (!count) return '';
+  return `${count.toLocaleString('en-US')} ${count === 1 ? 'row' : 'rows'} excluded`;
+}
+
 /** A row's fields as a short 'name: value' list for a spot-check card (long values cut). */
 export function rowSummary(fields, limit = 160) {
   const text = Object.entries(fields || {}).map(([k, v]) => `${k}: ${v === null ? '—' : String(v)}`).join(' · ');
