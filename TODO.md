@@ -289,3 +289,10 @@ multi-node, PySpark).
 - [x] Several GPUs for one VLM run (ISS-0524): DDP over the GPUs of one node, proved on two RTX A6000 (GPUs 1 and 2) with the same SmolVLM run: same quality, no speedup at this size. Needs `NCCL_P2P_DISABLE=1` on this host.
 - [x] FSDP, DeepSpeed and multi-node for a VLM (ISS-0533, ISS-0534). [ ] PySpark cleaning of caption text, FSDP/DeepSpeed checkpoints and resume (ISS-0533), and a multi-machine GPU run.
 - [ ] Small LLM at larger scale: multi-node training, DeepSpeed and PySpark corpus cleaning (D23 phases 5 and 6).
+
+## Data generation (D25, ISS-0535)
+- [x] Design document `docs/design/d25-data-generation.md`.
+- [ ] Phase 1: Data generators resource and screen (`/data-generators`: list, create, edit, preview, generate), `generator` source step in data pipelines, procedural generators (tabular, time series, image), verifiers `validity`, `dedup`, `balance`, provenance column, train-only default.
+- [ ] Phase 2: LLM text generation (OpenAI-compatible, Anthropic, platform model), cost cap, response cache, text verifiers, decontamination.
+- [ ] Phase 3: fidelity report, TSTR and real vs real+synthetic comparison, spot-check grid.
+- [ ] Phase 4: CTGAN/TVAE, diffusion images, TTS, VLM captions as GPU units.
