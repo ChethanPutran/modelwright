@@ -37,6 +37,12 @@ class GeneratorKind:
     warning: str | None = None  # shown beside the kind (e.g. a model provider's terms)
     calls_model: bool = False  # costs money or GPU time per row: previews stay small and wait longer
     estimate: Callable[[Any, int], dict[str, Any]] | None = None  # settings, rows -> requests, tokens, cost
+    # What the run loads from the dataset named by the settings' ``dataset_id`` before it starts: "rows" (a table, in
+    # GenerationContext.reference_rows); None: nothing.
+    reference: str | None = None
+    # Fits a model on one of the project's tables before drawing rows: previews stay small and wait longer, as for kinds
+    # that call a model, but there is no cost to cap.
+    fits_model: bool = False
 
     @property
     def available(self) -> bool:

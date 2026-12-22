@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from backend.core.engines.data_generation.kinds import image, llm_text, tabular, text, timeseries
+from backend.core.engines.data_generation.kinds import fitted_table, image, llm_text, tabular, text, timeseries
 from backend.core.engines.data_generation.kinds.base import GeneratorKind, KindSettings
 
 GENERATOR_KINDS: dict[str, GeneratorKind] = {
-    kind.id: kind for module in (tabular, timeseries, image, text, llm_text) for kind in module.KINDS
+    kind.id: kind for module in (tabular, fitted_table, timeseries, image, text, llm_text) for kind in module.KINDS
 }
 
 __all__ = ["GENERATOR_KINDS", "GeneratorKind", "KindSettings"]

@@ -263,13 +263,4 @@ KINDS = [
         output="table",
         generate=generate_schema,
     ),
-    GeneratorKind(
-        id="tabular.ctgan",
-        name="Learned from a real table (CTGAN)",
-        modality="tabular",
-        description="A generative model fitted to one of your tables, keeping its column relations.",
-        settings=KindSettings,
-        output="table",
-        disabled_note="Coming soon (D25 phase 4)",
-    ),
 ]

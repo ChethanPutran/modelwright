@@ -14,6 +14,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 - `__init__.py`: The generator kinds, by id, in the catalog's order. Kinds without a ``generate`` function are listed as coming soon.
 - `base.py`: What a generator kind is: its catalog entry, its settings model (defaults and limits) and the function that runs it.
+- `fitted_table.py`: ``tabular.fitted``: new rows drawn from a model fitted to one of the project's tables (D25 §8.13).
 - `image.py`: Procedural images: one coloured shape per image on a noisy background; the shape is the label, so labels are exact. Files are written to the context's work folder as ``<label>/<index>.png``.
 - `llm_text.py`: Text written by a language model (D25 §5): labelled examples for classification, or prompt/response pairs.
 - `tabular.py`: Table generators: scikit-learn's classification and regression problems (known ground truth) and a table built from a column schema (a distribution per column). Every value comes from ``numpy.random.default_rng(seed)`` or sklearn's ``random_state=seed``, so the same settings, seed and row count give the same rows.
@@ -22,7 +23,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 ### Used by other packages (its public interface)
 
-`GENERATOR_KINDS`, `GeneratorKind`
+`GENERATOR_KINDS`, `GeneratorKind`, `fitted_table.columns_of`
 
 ### Depends on
 
@@ -30,7 +31,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 ### Imported by
 
-`engines.data_generation`
+`engines.data_generation`, `features.data_pipelines.steps`
 
 ### Settings read
 
@@ -38,6 +39,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 ### Tests
 
+- `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_llm.py`
 
 <!-- module-facts:end -->

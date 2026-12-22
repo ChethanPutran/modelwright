@@ -36,6 +36,7 @@ class GenerationContext:
     seed: int
     checkpoint: Callable[[], None] = lambda: None
     work_dir: Path | None = None
+    preview: bool = False  # a preview: kinds that fit a model use less data and fewer epochs
     secret: Callable[[str], str] = _no_secret  # secret name -> value (read through the project's secret store)
     cache_dir: Path | None = None  # where model responses are cached; None: no cache
     max_cost: float | None = None  # the run's cost cap in the kind's currency; None: the kind's own cap only
