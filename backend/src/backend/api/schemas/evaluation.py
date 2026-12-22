@@ -85,6 +85,7 @@ class EvaluationReport(Contract):
             "task": "classification",
             "headline": {"accuracy": 0.903, "macro_f1": 0.844},
             "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+            "node_id": "evaluate",
             "run_number": 11,
             "created_at": "2026-12-14T16:20:00Z",
         },
@@ -244,6 +245,7 @@ class EvaluationReportSummary(Contract):
         "task": "classification",
         "headline": {"accuracy": 0.903, "macro_f1": 0.844},
         "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+        "node_id": "evaluate",
         "run_number": 11,
         "created_at": "2026-12-14T16:20:00Z",
     }
@@ -259,6 +261,7 @@ class EvaluationReportSummary(Contract):
     task: Literal["classification", "regression", "language_model"]
     headline: dict[str, float] = Field(description="accuracy/macro_f1 or rmse/r2 or perplexity")
     execution_id: str
+    node_id: str | None = Field(None, description="the evaluation step's id in the run (its Logs link)")
     run_number: int | None = Field(None)
     created_at: datetime
 

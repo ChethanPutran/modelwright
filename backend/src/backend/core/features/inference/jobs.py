@@ -274,6 +274,8 @@ class BatchJobs:
             "predictions_uri": str(path) if path.is_file() else None,
             "error": step.get("error"),
             "created_at": step.get("started_at") or step.get("run_started_at"),
+            "execution_id": step.get("execution_id"),
+            "node_id": step.get("node_id"),
         }
 
     async def predictions(

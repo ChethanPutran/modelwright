@@ -5,6 +5,7 @@ import {
   Alert, Box, Button, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { runLogsPath } from '../../navigation/objectRoutes';
 import { Dot as DesignDot, Panel, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
 import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
 import MasterList from '../../components/ui/MasterList';
@@ -136,6 +137,9 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
   const running = s?.status === 'running';
   const toolbar = (
     <ToolbarActions>
+      {s?.execution_id && (
+        <Button variant="outlined" title="The log of the run step that ran this job" onClick={() => navigate(runLogsPath(s.execution_id, s.node_id))}>Logs</Button>
+      )}
       {s && <Can action="write" what="rename a batch job"><ActionButton icon={DriveFileRenameOutline} label="Rename…" onClick={() => setRenaming(true)}/></Can>}
       {s && (running || s.status === 'paused') && (
         <>

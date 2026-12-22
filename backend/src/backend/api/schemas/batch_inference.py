@@ -54,6 +54,8 @@ class BatchInferenceSummary(Contract):
         "predictions_uri": "/app/var/data/predictions/0412/predictions.jsonl",
         "error": None,
         "created_at": "2026-12-18T10:20:00Z",
+        "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+        "node_id": "batch",
     }
     job_id: str
     name: str = Field(description="short job name, e.g. 'batch-0412'")
@@ -81,6 +83,8 @@ class BatchInferenceSummary(Contract):
     predictions_uri: str | None = Field(None)
     error: str | None = Field(None)
     created_at: datetime
+    execution_id: str | None = Field(None, description="the run whose batch inference step this is (its Logs link)")
+    node_id: str | None = Field(None, description="that step's id in the run")
 
 
 class BatchPrediction(Contract):

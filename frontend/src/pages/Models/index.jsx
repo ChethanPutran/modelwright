@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Divider, Menu, MenuItem, Typography } from '@mui/material';
 import { MONO_STACK } from '../../components/Theme';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { runLogsPath } from '../../navigation/objectRoutes';
 import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import MasterList from '../../components/ui/MasterList';
 import PageHeading from '../../components/ui/PageHeading';
@@ -159,6 +160,9 @@ function ModelDetail({ name, onDeleted }) {
       {confirmDialog}
       <ToolbarActions>
         {version && <DiscussionButton target={{ kind: 'model_version', id: `${name}:${version.version}` }} label={`${name} v${version.version}`} />}
+        {version?.source?.execution_id && (
+          <Button variant="outlined" title="The log of the run step that made this version" onClick={() => navigate(runLogsPath(version.source.execution_id, version.source.node_id))}>Logs</Button>
+        )}
         <ActionButton icon={FileDownloadOutlined} label="Download" disabled={!uri} onClick={download}/>
         <Button variant="outlined" onClick={(e) => setMenu(e.currentTarget)}>
           {newest ? `Promote v${newest}…` : 'Promote…'}

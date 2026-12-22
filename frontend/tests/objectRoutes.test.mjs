@@ -35,4 +35,5 @@ test('empty-state buttons open their screens, unknown targets open nothing', () 
 test('runLogsPath opens the Logs screen on one run', async () => {
   const { runLogsPath } = await import('../src/navigation/objectRoutes.js');
   assert.equal(runLogsPath('a b/1'), '/dashboard?tab=logs&run=a%20b%2F1');
+  assert.equal(runLogsPath('r1', 'deploy step'), '/dashboard?tab=logs&run=r1&step=deploy%20step');
 });

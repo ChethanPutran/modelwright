@@ -8,11 +8,11 @@ import { List, ListItemButton, Typography } from '@mui/material';
 import ListPane from './ListPane';
 
 export default function MasterList({
-  title, actions, items, selectedId, onSelect, empty, footer, loading, note, wrapPrimary = false, width, footerSx, inline = false,
+  title, subtitle, actions, items, selectedId, onSelect, empty, footer, loading, note, wrapPrimary = false, width, footerSx, inline = false,
 }) {
   const foot = typeof footer === 'string' ? <Typography component="div" variant="caption">{footer}</Typography> : footer;
   return (
-    <ListPane title={title} actions={actions} footer={foot} footerSx={footerSx} width={width}>
+    <ListPane title={title} subtitle={subtitle} actions={actions} footer={foot} footerSx={footerSx} width={width}>
       <List dense disablePadding aria-label={title}>
         {!loading && items.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 2 }}>{empty}</Typography>

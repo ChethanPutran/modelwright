@@ -3,8 +3,9 @@
 
 const enc = encodeURIComponent;
 
-// The Logs screen opened on one run (follows it live while it runs).
-export const runLogsPath = (id) => `/dashboard?tab=logs&run=${enc(id)}`;
+// The Logs screen opened on one run (follows it live while it runs), and on one of its steps when `step` is given (the
+// Logs link of a deployment, an evaluation report or a model version opens the step that made it).
+export const runLogsPath = (id, step = null) => `/dashboard?tab=logs&run=${enc(id)}${step ? `&step=${enc(step)}` : ''}`;
 
 const OBJECT_ROUTES = {
   run: (id) => `/dashboard?tab=runs&run=${enc(id)}`,
