@@ -148,7 +148,9 @@ def load_frame(path: Path, max_rows: int) -> Any:
     if file is None and path.is_dir():  # an uploaded dataset: its first table file
         file = next((f for f in sorted(path.iterdir()) if f.suffix.lower() in TABLE_SUFFIXES and f.is_file()), None)
     if file is None:
-        raise GeneratorError("This dataset has no table (spot checks and utility work on tables, not image folders)", "dataset_id")
+        raise GeneratorError(
+            "This dataset has no table (spot checks and utility work on tables, not image folders)", "dataset_id"
+        )
     try:
         frame = read_table(file)
     except (OSError, ValueError) as exc:
@@ -432,7 +434,14 @@ class DataGeneratorService:
         return run, Path(meta["path"])
 
     def _utility_path(self, project_id: str, generator_id: str, execution_id: str) -> Path:
-        return self.reports_root / safe_filename(project_id) / safe_filename(generator_id) / f"{safe_filename(execution_id)}.json"
+        """Where the utility result of a run is kept; GeneratorNotFoundError if the ids would leave the reports folder
+        (they are made safe first, and the resolved path is checked again at the sink)."""
+        root = os.path.realpath(self.reports_root)
+        parts = (safe_filename(project_id), safe_filename(generator_id), f"{safe_filename(execution_id)}.json")
+        target = os.path.realpath(os.path.join(root, *parts))
+        if not target.startswith(root + os.sep):
+            raise GeneratorNotFoundError("No such run")
+        return Path(target)
 
     async def report(
         self, project_id: str, generator_id: str, execution_id: str, executions: list[dict[str, Any]]
@@ -547,9 +556,7 @@ class DataGeneratorService:
         synthetic = await asyncio.to_thread(load_frame, content, MAX_UTILITY_ROWS)
         real = await asyncio.to_thread(load_frame, Path(meta["path"]), MAX_UTILITY_ROWS * 2)
         skip = ["split", "image", "file", *([mark] if mark else [])]
-        result = await asyncio.to_thread(
-            evaluate_utility, synthetic, real, target, task, test_share, 0, skip
-        )
+        result = await asyncio.to_thread(evaluate_utility, synthetic, real, target, task, test_share, 0, skip)
         result |= {
             "dataset_id": dataset_id,
             "dataset_name": meta.get("name"),
