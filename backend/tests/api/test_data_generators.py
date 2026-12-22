@@ -291,7 +291,7 @@ class ChatServer:
                 user = body["messages"][1]["content"]
                 count = int(re.search(r"Write (\d+) different", user).group(1))  # type: ignore[union-attr]
                 label = re.search(r"whose label is '([\w-]+)'", user).group(1)  # type: ignore[union-attr]
-                topic = re.search(r"Topic: ([^.\n]+)\.", user).group(1)  # type: ignore[union-attr]
+                topic = user.split("Topic: ", 1)[1].split(".", 1)[0]
                 rows = [
                     {"text": f"{label} {topic} case {len(requests)} variant {chr(97 + i) * (i + 1)}"}
                     for i in range(count)
