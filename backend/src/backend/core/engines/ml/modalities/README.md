@@ -27,6 +27,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `image/`: Image modality: an image folder with one sub-folder per class.
 - `image_annotation/`: Image-annotation modality: images with labelled boxes, for detection and segmentation models (D24 sibling).
 - `image_text/`: Image-text modality: (image, caption) pairs for vision-language models (D24).
+- `multimodal/`: Multimodal modality: examples of typed parts (image, audio, text) and a target (D24 §3.2).
 - `point_cloud/`: The point-cloud modality: ``root/<class>/<cloud>`` files featurized into a table of shape descriptors.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
@@ -36,7 +37,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.PreprocessOptions`, `text.preprocess.preprocess`, `text.preprocess_spark.SparkOptions`, `text.preprocess_spark.preprocess_spark`, `text.preprocessing_config.ENGINES`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
+`MODALITIES`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.PreprocessOptions`, `text.preprocess.preprocess`, `text.preprocess_spark.SparkOptions`, `text.preprocess_spark.preprocess_spark`, `text.preprocessing_config.ENGINES`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
 
 ### Depends on
 
@@ -58,6 +59,7 @@ None.
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
+- `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/ml/test_timeseries.py`

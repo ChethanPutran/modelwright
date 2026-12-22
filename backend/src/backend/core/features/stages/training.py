@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 PLACEHOLDER_NAMES = {"", "default_model", "default", "none"}
 GRAPH_MODEL_TYPE = "graph"  # a Model Studio graph instead of a language model
+VLM_MODALITIES = ("image_text", "multimodal")  # data types the vision-language trainer reads
 VLM_MODEL_TYPE = "vlm"  # a pretrained vision-language model, fine-tuned with LoRA on image-caption pairs (D24)
 
 
@@ -89,7 +90,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             if not dataset:
                 raise ValueError("No training data: connect a preprocessing step or set dataset_path")
             check_task(c.modality, c.learning_task)
-            if c.modality == "image_text" or job.train_model_config.model_type == VLM_MODEL_TYPE:
+            if c.modality in VLM_MODALITIES or job.train_model_config.model_type == VLM_MODEL_TYPE:
                 return await self._train_vlm(job, dataset)
             if c.modality != "text" and job.train_model_config.model_type != GRAPH_MODEL_TYPE:
                 label = get_modality(c.modality).label
@@ -160,9 +161,9 @@ class TrainingHandler(BaseHandler[TrainingJob]):
     async def _train_vlm(self, job: TrainingJob, dataset: str) -> dict[str, Any]:
         """Fine-tune a pretrained vision-language model on an image-text dataset (ml/modalities/image_text/trainer.py)."""
         c = job.config
-        if c.modality != "image_text" or job.train_model_config.model_type != VLM_MODEL_TYPE:
-            raise ValueError("Vision-language models train on the Image and caption data type: set both the data type and "
-                             "the model family to the vision-language options")
+        if c.modality not in VLM_MODALITIES or job.train_model_config.model_type != VLM_MODEL_TYPE:
+            raise ValueError("Vision-language models train on the Image and caption data type (or Image, audio and text parts): "
+                             "set both the data type and the model family to the vision-language options")
         if not c.learning_task:
             c.learning_task = "image_captioning"
         model_name = _model_name(job)

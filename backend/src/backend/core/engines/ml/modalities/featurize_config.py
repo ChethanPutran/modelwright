@@ -1,5 +1,7 @@
 """Settings of the featurize stage: turn raw data of a modality into what a trainer reads."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -50,6 +52,12 @@ class FeaturizeConfig(BaseModel):
     # Audio-text (modality "audio_text"): clips over this length are dropped; transcripts are cut like captions.
     max_audio_seconds: float = Field(default=30.0, gt=0, le=3600, description="Longest clip kept, in seconds")
     max_transcript_chars: int = Field(default=1000, ge=16, le=20000, description="Transcripts are cut to this many characters")
+    # Multimodal (modality "multimodal"): parts are cleaned by kind (image: max_image_side, audio: max_audio_seconds,
+    # text and target: max_caption_chars).
+    multimodal_rows: Literal["all", "one_image_and_text"] = Field(
+        default="all",
+        description="Rows kept: all, or only those a vision-language model can train on (one image and text parts)",
+    )
     # Audio (modality "audio"): root/<class>/<clip>.wav -> one log-mel spectrogram image per clip.
     sample_rate: int = Field(default=16000, ge=1000, le=96000, description="Rate every clip is resampled to (Hz)")
     n_mels: int = Field(default=64, ge=8, le=256, description="Mel bands: the spectrogram's height")

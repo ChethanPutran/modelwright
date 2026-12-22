@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.evaluation.captioning import bleu, cider, tokens
-from backend.core.engines.ml.modalities.image_text.data import Pair, read_pairs
+from backend.core.engines.ml.modalities.image_text.data import Pair
 from backend.core.engines.ml.modalities.image_text.trainer import PairBatcher
+from backend.core.engines.ml.modalities.multimodal.pairs import PROMPT_KEY, vlm_pairs
 from backend.core.engines.ml.runtime import vlm_runtime
 
 SPLITS = ("test", "validation", "train")
@@ -25,7 +26,7 @@ MAX_SAMPLES_SHOWN = 25
 def _pick_split(dataset: Path) -> tuple[str, list[Pair]]:
     for split in SPLITS:
         try:
-            return split, read_pairs(dataset, split)
+            return split, vlm_pairs(dataset, split)
         except ValueError:
             continue
     raise ValueError(f"{dataset} has no image-caption pairs to evaluate on")
@@ -44,25 +45,35 @@ def evaluate_vlm(
 
     say = report or (lambda p, m: None)
     split, pairs = _pick_split(Path(dataset_path))
-    by_image: dict[Path, list[Pair]] = {}
-    for pair in pairs:
-        by_image.setdefault(pair.image, []).append(pair)
-    images = list(by_image)[:max_images]
-    chosen = [p for image in images for p in by_image[image]]
-
     say(5, "Loading the model")
     model, processor = vlm_runtime.load(model_path)
     prompt = vlm_runtime.trained_prompt(model_path)
+    # One item per (image, prompt): an image-text pair has the run's prompt, a multimodal example its own, so the same
+    # image asked two questions is two items, each scored against its own references.
+    by_item: dict[tuple[Path, str], list[Pair]] = {}
+    for pair in pairs:
+        by_item.setdefault((pair.image, str(pair.extra.get(PROMPT_KEY) or prompt)), []).append(pair)
+    row_prompts = any(PROMPT_KEY in p.extra for p in pairs)
+    items = list(by_item)[:max_images]
+    images = [image for image, _ in items]
+    chosen = [p for item in items for p in by_item[item]]
     from PIL import Image
 
     predictions: list[str] = []
-    for start in range(0, len(images), batch_size):
-        opened = []
-        for path in images[start : start + batch_size]:
-            with Image.open(path) as img:
-                opened.append(img.convert("RGB"))
-        predictions.extend(vlm_runtime.caption_images(model, processor, opened, prompt, max_new_tokens, batch_size))
-        say(10 + 60 * len(predictions) / len(images), f"Captioned {len(predictions)}/{len(images)} images")
+    for start in range(0, len(items), batch_size):
+        # a batch shares one prompt: consecutive items with the same prompt are captioned together
+        window = items[start : start + batch_size]
+        batch_predictions: dict[int, str] = {}
+        for asked in dict.fromkeys(question for _, question in window):
+            positions = [i for i, (_, question) in enumerate(window) if question == asked]
+            opened = []
+            for i in positions:
+                with Image.open(window[i][0]) as img:
+                    opened.append(img.convert("RGB"))
+            for i, text in zip(positions, vlm_runtime.caption_images(model, processor, opened, asked, max_new_tokens, batch_size), strict=True):
+                batch_predictions[i] = text
+        predictions.extend(batch_predictions[i] for i in range(len(window)))
+        say(10 + 60 * len(predictions) / len(items), f"Answered {len(predictions)}/{len(items)} images")
 
     say(75, "Scoring the reference captions")
     batcher = PairBatcher(processor, model, prompt, max_length=64)
@@ -77,7 +88,7 @@ def evaluate_vlm(
             say(75 + 20 * count / len(chosen), f"Scored {count}/{len(chosen)} pairs")
     loss = total / max(1, count)
 
-    references = [[p.caption for p in by_image[image]] for image in images]
+    references = [[p.caption for p in by_item[item]] for item in items]
     exact = [tokens(h) in [tokens(r) for r in refs] for refs, h in zip(references, predictions, strict=True)]
     metrics = {
         "loss": round(loss, 4),
@@ -90,8 +101,14 @@ def evaluate_vlm(
         "mean_words": round(sum(len(tokens(h)) for h in predictions) / max(1, len(predictions)), 2),
     }
     rows = [
-        {"image": img.name, "references": refs, "prediction": hyp, "exact": ok}
-        for img, refs, hyp, ok in zip(images, references, predictions, exact, strict=True)
+        {
+            "image": img.name,
+            **({"prompt": question} if row_prompts else {}),  # only a multimodal dataset asks different questions
+            "references": refs,
+            "prediction": hyp,
+            "exact": ok,
+        }
+        for (img, question), refs, hyp, ok in zip(items, references, predictions, exact, strict=True)
     ]
     rows.sort(key=lambda r: bool(r["exact"]))  # the wrong ones first
     return {

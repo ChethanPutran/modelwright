@@ -276,8 +276,10 @@ multi-node, PySpark).
   Verified live on 2026-12-22 against Commons and the real `nsfw` classifier (ISS-0526, ISS-0527).
 - [x] Image-text modality and dataset format (`core/engines/ml/modalities/image_text/`): reader, featurize stage and
   explorer preview and its siblings video-text, audio-text and image-annotation (D24 phase 2, ISS-0520).
-- [ ] Multimodal examples (several typed inputs per row: image, audio, video, text): a `multimodal` dataset format and
-  featurizer reusing the paired modalities' cleaners (D24 phase 7), after the VLM trainer.
+- [x] Multimodal examples (D24 phase 7, ISS-0528): a `multimodal` dataset of typed parts (image, audio, text) and a
+  target, with a featurizer reusing the paired modalities' cleaners, an explorer view, VLM training on rows of one image
+  plus text (per-row prompt) and per-prompt evaluation. Not yet: training on audio parts (needs an audio-capable model),
+  video parts, batch inference with a per-row prompt.
 - [x] VLM task `image_captioning` and the `hf-vlm` backend: LoRA fine-tune of a pretrained VLM through the Training stage
   (`core/engines/ml/modalities/image_text/trainer.py`; D24 phase 3, ISS-0521). Caption metrics (BLEU, CIDEr) come with
   the evaluation in phase 4.

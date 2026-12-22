@@ -40,7 +40,7 @@ BACKENDS.register(
     Backend(
         "hf-vlm",
         "Hugging Face vision-language models (LoRA)",
-        modalities=("image_text",),
+        modalities=("image_text", "multimodal"),
         tasks=("image_captioning",),
         trainer="backend.core.engines.ml.modalities.image_text.trainer:train_vlm",
     ),

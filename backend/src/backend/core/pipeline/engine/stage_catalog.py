@@ -327,10 +327,12 @@ def _featurize() -> dict[str, Any]:
     video = {"modality": ["video"]}
     clip_pairs = {"modality": ["video_text"]}
     audio_pairs = {"modality": ["audio_text"]}
-    captioned = {"modality": ["image_text", "video_text"]}
-    boxed = {"modality": ["image_text", "image_annotation"]}
-    paired = {"modality": ["image_text", "video_text", "audio_text", "image_annotation"]}
-    splitting = {"modality": ["tabular", "image_text", "video_text", "audio_text", "image_annotation"]}
+    audio_clips = {"modality": ["audio_text", "multimodal"]}
+    typed_parts = {"modality": ["multimodal"]}
+    captioned = {"modality": ["image_text", "video_text", "multimodal"]}
+    boxed = {"modality": ["image_text", "image_annotation", "multimodal"]}
+    paired = {"modality": ["image_text", "video_text", "audio_text", "multimodal", "image_annotation"]}
+    splitting = {"modality": ["tabular", "image_text", "video_text", "audio_text", "multimodal", "image_annotation"]}
     clouds = {"modality": ["point_cloud"]}
     shapes = {"modality": ["point_cloud", "graph"]}
     return {
@@ -410,8 +412,13 @@ def _featurize() -> dict[str, Any]:
             ),
             _field(
                 "max_audio_seconds", "Longest clip (seconds)", "number", min=1, max=3600,
-                default=_default(C, "max_audio_seconds"), showWhen=audio_pairs,
+                default=_default(C, "max_audio_seconds"), showWhen=audio_clips,
                 helperText=C.model_fields["max_audio_seconds"].description,
+            ),
+            _field(
+                "multimodal_rows", "Rows kept", "select", default=_default(C, "multimodal_rows"), showWhen=typed_parts,
+                options=[_opt("all", "All rows"), _opt("one_image_and_text", "One image and text (trainable by a VLM)")],
+                helperText=C.model_fields["multimodal_rows"].description,
             ),
             _field(
                 "max_transcript_chars", "Longest transcript (characters)", "number", min=16, max=20000,
