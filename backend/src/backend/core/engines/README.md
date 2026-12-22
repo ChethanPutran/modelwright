@@ -11,6 +11,7 @@ L2 engines: ML and data libraries; import platform and tenancy, never the pipeli
 | Package | Owner | Purpose |
 |---|---|---|
 | [`data_collection/`](data_collection/README.md) | Data | Data collection: the scrapers in ``sources.py`` and the multi-source collector in ``collector.py``. |
+| [`data_generation/`](data_generation/README.md) | Data | Data generation (D25): generator kinds per modality, verifiers, the generator document and the run. |
 | [`datasets/`](datasets/README.md) | Data | This module holds the dataset configuration model and the store for uploaded datasets. |
 | [`ml/`](ml/README.md) | ML and training | Modality- and task-neutral ML runtime, serving and (next) the modality/task/backend registries. |
 | [`model_import/`](model_import/README.md) | Model Studio | Import a library model (torchvision, timm, Hugging Face) into Model Studio as an MGIR graph (ISS-0109). |
