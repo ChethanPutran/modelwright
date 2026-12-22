@@ -229,6 +229,8 @@ class Deployments:
             "started_at": started_at if running else None,
             "uptime_seconds": int((datetime.now(UTC) - started_at).total_seconds()) if running and started_at else None,
             "active_rollout_id": await self.active_rollout(deployment_id) if self.active_rollout else None,
+            "execution_id": step.get("execution_id"),
+            "node_id": step.get("node_id"),
         }
 
     async def list_deployments(self, project_id: str) -> list[dict[str, Any]]:

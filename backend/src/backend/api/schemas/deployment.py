@@ -26,6 +26,8 @@ class DeploymentDetail(Contract):
             "started_at": "2026-12-17T07:12:00Z",
             "uptime_seconds": 97200,
             "active_rollout_id": None,
+            "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+            "node_id": "deploy",
         },
         "target_label": "Docker on this machine",
         "runtime_label": "CPU, int8",
@@ -106,6 +108,8 @@ class DeploymentSummary(Contract):
         "started_at": "2026-12-17T07:12:00Z",
         "uptime_seconds": 97200,
         "active_rollout_id": None,
+        "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+        "node_id": "deploy",
         "error": None,
     }
     deployment_id: str = Field(
@@ -132,6 +136,8 @@ class DeploymentSummary(Contract):
     )
     active_rollout_id: str | None = Field(None)
     error: str | None = Field(None, description="why the deployment failed (status 'failed'), shown on the screen")
+    execution_id: str | None = Field(None, description="the run whose deployment step made it (its Logs link)")
+    node_id: str | None = Field(None, description="that deployment step's id in the run")
 
 
 class DeploymentTraffic(Contract):
@@ -210,5 +216,7 @@ DEPLOYMENTS_EXAMPLE: list[dict[str, Any]] = [
         "endpoint": None,
         "started_at": None,
         "active_rollout_id": None,
+        "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+        "node_id": "deploy",
     },
 ]

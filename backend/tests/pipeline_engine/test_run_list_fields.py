@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from backend.core.pipeline.engine.metric_series import headline_metric
-from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind
+from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind, run_kinds
 
 
 def _run(execution_id: str, started: str, number: int | None, project: str = "p1", **extra: Any) -> dict[str, Any]:
@@ -74,6 +74,7 @@ async def test_run_numbers_are_per_project_and_continue_after_the_highest(
     assert runs[0]["headline_metric"] == {"name": "val_accuracy", "label": "acc", "value": 0.851}
     assert runs[1]["headline_metric"] is None
     assert runs[0]["pipeline_kind"] == "model"
+    assert runs[0]["run_kinds"] == ["other"]  # a step without a type
     await store.close()
 
 
@@ -81,3 +82,16 @@ def test_a_run_of_data_steps_only_is_a_data_pipeline() -> None:
     assert pipeline_kind([{"type": "data_ingestion"}, {"type": "data_processing"}]) == "data"
     assert pipeline_kind([{"type": "data_processing"}, {"type": "model_training"}]) == "model"
     assert pipeline_kind([]) == "model"
+
+
+def test_a_run_lists_the_kinds_of_work_its_steps_do_in_pipeline_order() -> None:
+    """The Runs screen's kind filter: node types of a run, and the Builder's stage ids of a run refused at start."""
+    steps = [{"type": "model_deployment"}, {"type": "data_processing"}, {"type": "model_training"}, {"type": "release"}]
+    assert run_kinds(steps) == ["data", "train", "release", "deploy"]
+    assert run_kinds([{"type": "evaluation"}, {"type": "optimization"}, {"type": "batch_inference"}]) == [
+        "evaluate",
+        "optimize",
+        "inference",
+    ]
+    assert run_kinds([{"type": "custom"}, {"type": "finetuning"}]) == ["train", "other"]
+    assert run_kinds([]) == []

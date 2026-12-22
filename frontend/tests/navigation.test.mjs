@@ -9,10 +9,10 @@ const { DASHBOARD_TABS, PAGES, SECTIONS, activeItemId, itemHref, pageTitle, tabF
 test('sections are the rows of the Sidebar design and every page has a unique id', () => {
   assert.deepEqual(SECTIONS.map((s) => s.label), ['', 'Data', 'Build', 'Train', 'Ship']);
   assert.deepEqual(SECTIONS.map((s) => s.items.map((i) => i.label)), [
-    ['Overview'],
+    ['Overview', 'Runs'],
     ['Datasets', 'Data Pipeline', 'Sources', 'Generators', 'Labeling'],
     ['Pipeline Canvas', 'Model Studio', 'Components', 'Templates', 'Automations'],
-    ['Recipes', 'Runs', 'Compare', 'Sweeps', 'Checkpoints'],
+    ['Recipes', 'Compare', 'Sweeps', 'Checkpoints'],
     ['Models', 'Evaluation', 'Deployments', 'Monitoring', 'Batch Inference', 'Artifacts'],
   ]);
   const ids = PAGES.map((p) => p.id);

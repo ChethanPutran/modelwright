@@ -229,6 +229,40 @@ def pipeline_kind(steps: list[dict[str, Any]]) -> str:
     return "data" if types and types <= DATA_STEP_TYPES else "model"
 
 
+# What kind of work a step does, by its node type (common/enums.py NodeType) or, for a run refused before it started,
+# its stage id (the Builder's): the Runs screen filters by these. In the order a pipeline usually runs them.
+STEP_KINDS: dict[str, str] = {
+    **dict.fromkeys(
+        (
+            "data_ingestion",
+            "data_collection",
+            "data_processing",
+            "preprocessing",
+            "tokenization",
+            "featurize",
+            "data_pipeline",
+            "dataset_import",
+            "labeling_suggestions",
+            "labeling_dataset_version",
+        ),
+        "data",
+    ),
+    **dict.fromkeys(("model_training", "training", "model_finetuning", "finetuning", "model_graph"), "train"),
+    **dict.fromkeys(("model_evaluation", "evaluation"), "evaluate"),
+    "optimization": "optimize",
+    "release": "release",
+    **dict.fromkeys(("model_deployment", "deployment"), "deploy"),
+    "batch_inference": "inference",
+}
+RUN_KIND_ORDER = ("data", "train", "evaluate", "optimize", "release", "deploy", "inference", "other")
+
+
+def run_kinds(steps: list[dict[str, Any]]) -> list[str]:
+    """The kinds of work a run's steps do (``STEP_KINDS``; ``other`` for a custom step), each once, in pipeline order."""
+    kinds = {STEP_KINDS.get(str(step.get("type") or ""), "other") for step in steps}
+    return [kind for kind in RUN_KIND_ORDER if kind in kinds]
+
+
 # Short variant notes of outputs, by optimization type (core/engines/ml/optimization/optimize.py SUPPORTED).
 OPTIMIZATION_TAGS = {"quantization": "int8", "pruning": "pruned", "half_precision": "bf16", "onnx": "onnx"}
 
