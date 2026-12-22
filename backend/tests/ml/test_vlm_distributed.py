@@ -122,8 +122,7 @@ def test_fsdp_trains_a_sharded_model_and_saves_the_whole_one(tiny: Path, tmp_pat
     assert result["distributed"]["strategy"] == "fsdp" and result["distributed"]["world_size"] == 2
     assert result["metrics"]["steps"] == 4 and result["parameters"]["trainable"] > 0
     assert result["history"][-1]["loss"] < result["history"][0]["loss"] * 1.5
-    assert any("checkpoints are not written" in m for m in reports) and sum(m.startswith("Saving model") for m in reports) == 1
-    assert not (tmp_path / "out" / "checkpoints").exists()
+    assert sum(m.startswith("Saving model") for m in reports) == 1
     # the saved folder is a whole model that loads and differs from the pretrained one where LoRA and the projector train
     before = AutoModelForImageTextToText.from_pretrained(str(tiny)).state_dict()
     after = AutoModelForImageTextToText.from_pretrained(str(tmp_path / "out")).state_dict()
@@ -143,10 +142,27 @@ def test_fsdp_matches_ddp_on_the_same_data(tiny: Path, tmp_path: Path) -> None:
     assert [h["loss"] for h in a["history"]] == pytest.approx([h["loss"] for h in b["history"]], rel=1e-3)
 
 
-def test_a_fully_sharded_run_cannot_resume(tiny: Path, tmp_path: Path) -> None:
+def test_a_fully_sharded_run_checkpoints_and_resumes_to_the_same_result(tiny: Path, tmp_path: Path) -> None:
     fsdp = DistributedConfig(distributed_strategy="fsdp", num_processes=2, distributed_backend="gloo")
-    with pytest.raises(ValueError, match="cannot resume"):
-        train_vlm(_params(tiny, tmp_path, distributed=fsdp, resume_from=str(tmp_path / "somewhere")))
+    kept = {"lora_dropout": 0.0, "distributed": fsdp, "checkpoint_steps": 2, "keep_checkpoints": True}
+    whole = train_vlm(_params(tiny, tmp_path / "whole", **kept))
+    checkpoint = tmp_path / "whole" / "out" / "checkpoints" / "checkpoint-2"
+    saved = json.loads((checkpoint / "state.json").read_text())
+    assert saved["step"] == 2 and saved["strategy"] == "fsdp" and saved["world_size"] == 2
+    assert (checkpoint / "trainable.pt").exists() and (checkpoint / "optimizer.pt").exists()
+
+    resumed = train_vlm(_params(tiny, tmp_path / "resumed", resume_from=str(tmp_path / "whole" / "out"), **kept))
+    assert resumed["metrics"]["steps"] == 4
+    assert [h["step"] for h in resumed["history"]] == [1, 2, 3, 4]  # the first two come from the checkpoint
+    assert [h["loss"] for h in resumed["history"]][2:] == pytest.approx([h["loss"] for h in whole["history"]][2:], rel=5e-3)
+
+
+def test_a_checkpoint_resumes_only_with_the_strategy_that_wrote_it(tiny: Path, tmp_path: Path) -> None:
+    fsdp = DistributedConfig(distributed_strategy="fsdp", num_processes=2, distributed_backend="gloo")
+    ddp = DistributedConfig(distributed_strategy="ddp", num_processes=2, distributed_backend="gloo")
+    train_vlm(_params(tiny, tmp_path / "a", distributed=fsdp, checkpoint_steps=2, keep_checkpoints=True))
+    with pytest.raises(RuntimeError, match="written by a 'fsdp' run"):
+        train_vlm(_params(tiny, tmp_path / "b", distributed=ddp, resume_from=str(tmp_path / "a" / "out")))
 
 
 def test_the_catalog_offers_the_distribution_fields_for_the_vlm_family() -> None:
@@ -158,10 +174,8 @@ def test_the_catalog_offers_the_distribution_fields_for_the_vlm_family() -> None
     assert "vlm" in fields["num_processes"]["showWhen"]["model_type"]
 
 
-def test_deepspeed_is_refused_for_resume_and_fp16_and_needs_its_package(tiny: Path, tmp_path: Path) -> None:
+def test_deepspeed_is_refused_for_fp16_and_needs_its_package(tiny: Path, tmp_path: Path) -> None:
     ds = DistributedConfig(distributed_strategy="deepspeed", num_processes=2, distributed_backend="gloo")
-    with pytest.raises(ValueError, match="cannot resume"):
-        train_vlm(_params(tiny, tmp_path, distributed=ds, resume_from=str(tmp_path / "somewhere")))
     with pytest.raises(ValueError, match="fp16"):
         train_vlm(_params(tiny, tmp_path, distributed=ds, mixed_precision="fp16"))
     from backend.core.engines.ml.training import distributed

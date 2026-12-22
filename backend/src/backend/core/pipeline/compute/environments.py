@@ -8,7 +8,7 @@ its environment. On the node, the environment is a Python (a venv, ``COMPUTE_ENV
 ``process`` runtime and an image (``COMPUTE_ENVIRONMENT_IMAGES``) for the ``docker`` runtime; ``base`` is the agent's
 own Python and ``COMPUTE_WORKER_IMAGE``.
 
-Built-in rules: the PySpark preprocessing engine runs in ``spark`` (D23 phase 6; the spark extra and Java), and the
+Built-in rules: the PySpark preprocessing and image-caption featurize engines run in ``spark`` (D23 phase 6; the spark extra and Java), and the
 DeepSpeed training strategy in ``deepspeed`` (phase 5c; the deepspeed extra and a CUDA toolchain).
 """
 
@@ -38,6 +38,7 @@ DEEPSPEED_ENVIRONMENT = "deepspeed"
 
 ENVIRONMENT_RULES: list[EnvironmentRule] = [
     EnvironmentRule("preprocessing", "engine", "pyspark", SPARK_ENVIRONMENT),
+    EnvironmentRule("featurize", "engine", "pyspark", SPARK_ENVIRONMENT),
     EnvironmentRule("training", "distributed_strategy", "deepspeed", DEEPSPEED_ENVIRONMENT),
 ]
 

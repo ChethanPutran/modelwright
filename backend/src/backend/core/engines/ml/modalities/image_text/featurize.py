@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -61,8 +62,19 @@ def store_image(source: Path, images: Path, max_side: int) -> tuple[str, int, in
     name = hashlib.sha256(data).hexdigest()[:32] + suffix
     target = images / name
     if not target.exists():
-        target.write_bytes(data)
+        part = target.with_name(f"{name}.{os.getpid()}.part")  # written whole, then moved: parallel writers of one image
+        part.write_bytes(data)
+        os.replace(part, target)
     return name, width, height
+
+
+def manifest_line(
+    name: str, caption: str, split: str, row: dict[str, Any], width: int, height: int
+) -> str:
+    """One line of the output manifest (the same for every engine, so their outputs are identical)."""
+    extra = {k: v for k, v in row.items() if k not in ("image", "caption", "split", "width", "height")}
+    entry = {"image": f"{IMAGES_DIR}/{name}", "caption": caption, "split": split, **extra, "width": width, "height": height}
+    return json.dumps(entry, ensure_ascii=False) + "\n"
 
 
 def clean_pairs(
@@ -113,21 +125,7 @@ def clean_pairs(
                 continue
             seen.add((name, caption))
             split = str(row.get("split") or "") or split_of(name, validation_split, seed)
-            extra = {k: v for k, v in row.items() if k not in ("image", "caption", "split", "width", "height")}
-            manifest.write(
-                json.dumps(
-                    {
-                        "image": f"{IMAGES_DIR}/{name}",
-                        "caption": caption,
-                        "split": split,
-                        **extra,
-                        "width": width,
-                        "height": height,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+            manifest.write(manifest_line(name, caption, split, row, width, height))
             splits[split] += 1
             kept_images.add(name)
             chars += len(caption)
