@@ -121,7 +121,8 @@ Scraping personal images at scale raises privacy and copyright questions this pl
 - **Store:** the Release stage takes `hub_repo` (`owner/name`), `hub_private` (default private) and `hub_token` (a `secret://NAME`). After the version is registered it uploads the model folder (without `checkpoints/`) and returns `hub_url`. Without a token, or if the Hub refuses, the step fails with the reason; the registered version stays.
 - **Serve and read:** a model field of Evaluation, Batch inference, Optimization and Deployment accepts `hf://owner/name` (or `@revision`). `with_hub_models` (`pipeline/engine/hub_models.py`, inside `with_secrets`) downloads it to `var/models/hub/<owner>__<name>@<revision>` off the event loop and swaps in that folder, so every later check, hash and Docker build sees a normal model folder. A private repository needs `hub_token`; otherwise the download is anonymous. The server's own `HF_TOKEN` is never used. Bare `owner/name` is still a model name the trainer's `from_pretrained` resolves, not a download.
 - Code: `core/engines/ml/hub.py` (`parse_ref`, `pull_model`, `push_folder`, `HubTokenMixin`), transfers injectable for tests.
-- Not built: pushing a dataset (`push_folder` supports `repo_type="dataset"`, nothing calls it yet), a Hub model as the Training start model's download cache, Hub revisions pinned in the run record, and a live run against huggingface.co (ISS-0537).
+- **Publish a dataset:** the Publish dataset stage (`dataset_publish`) uploads the upstream dataset (a folder or one file) to a Hub dataset repository, private by default, with the same `hub_token` secret reference; it returns `hub_url`.
+- Not built: a Hub model as the Training start model's download cache, Hub revisions pinned in the run record, and a live run against huggingface.co (ISS-0537).
 
 ## 7. Phases (one pull request each)
 

@@ -66,6 +66,7 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "deployment": [("config.model_path", "model", True)],
     "batch_inference": [("config.model_path", "model", True), ("config.dataset_path", "data", True)],
     "release": [("config.model_path", "model", True)],
+    "dataset_publish": [("config.dataset_path", "data", True)],
 }
 
 # Kept for callers that still import it (pipelineStages.js produces keys).

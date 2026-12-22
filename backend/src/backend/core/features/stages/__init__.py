@@ -20,6 +20,7 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         LabelingVersionHandler,
     )
     from backend.core.features.stages.data_pipeline import DataPipelineHandler
+    from backend.core.features.stages.dataset_publish import DatasetPublishHandler
     from backend.core.features.stages.deployment import DeploymentHandler
     from backend.core.features.stages.evaluation import EvaluationHandler
     from backend.core.features.stages.featurize import FeaturizeHandler
@@ -45,6 +46,7 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         NodeType.MODEL_GRAPH.value: ModelGraphHandler(),
         NodeType.DATA_PIPELINE.value: DataPipelineHandler(),
         NodeType.RELEASE.value: ReleaseHandler(),
+        NodeType.DATASET_PUBLISH.value: DatasetPublishHandler(),
         # Internal data jobs (ISS-0200): started from the data screens, not in the builder's catalog.
         NodeType.DATASET_IMPORT.value: DatasetImportHandler(),
         NodeType.LABELING_SUGGESTIONS.value: LabelingSuggestionsHandler(),

@@ -96,7 +96,7 @@ def test_push_creates_a_private_repository_and_skips_checkpoints(tmp_path: Path)
 def test_push_refuses_a_bad_repository_a_missing_folder_and_a_missing_token(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="owner/name"):
         push_folder("nonsense", tmp_path, "t", api=_Api())
-    with pytest.raises(ValueError, match="not a folder"):
+    with pytest.raises(ValueError, match="does not exist"):
         push_folder("acme/model", tmp_path / "none", "t", api=_Api())
     with pytest.raises(HubError, match="needs a token"):
         push_folder("acme/model", tmp_path, "", api=_Api())
@@ -215,3 +215,47 @@ def test_the_catalog_offers_the_hub_fields() -> None:
 def test_hub_fields_are_found_per_job_type() -> None:
     assert hub_models.hub_fields(_evaluation("x")) == ["config.model_path"]
     assert hub.PUSH_IGNORED
+
+
+@pytest.mark.asyncio
+async def test_a_dataset_is_published_to_a_hub_dataset_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.stages import dataset_publish as module
+
+    pushed: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(module, "push_folder", lambda *a: pushed.append(a) or "https://huggingface.co/datasets/acme/d")
+    monkeypatch.setattr(module, "step_secret", lambda name: "hf_secret")
+    job = build_job(
+        "dataset_publish", {"dataset_path": str(tmp_path), "hub_repo": "acme/d", "hub_token": "secret://HF_TOKEN"}
+    )
+    result = await module.DatasetPublishHandler().execute(job)  # type: ignore[arg-type]
+    assert result["hub_url"].endswith("datasets/acme/d") and result["private"] is True
+    assert pushed[0][:5] == ("acme/d", tmp_path, "hf_secret", "dataset", True)
+    for settings, message in (
+        ({"hub_repo": "acme/d", "hub_token": "secret://T"}, "needs a dataset"),
+        ({"dataset_path": "/d", "hub_token": "secret://T"}, "Hub repository"),
+        ({"dataset_path": "/d", "hub_repo": "acme/d"}, "Hub token"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            await module.DatasetPublishHandler().execute(build_job("dataset_publish", settings))  # type: ignore[arg-type]
+
+
+def test_a_single_file_is_uploaded_as_a_file(tmp_path: Path) -> None:
+    class FileApi(_Api):
+        def upload_file(self, **kw: Any) -> None:
+            self.uploaded.append(kw)
+
+    (tmp_path / "rows.jsonl").write_text("{}")
+    api = FileApi()
+    push_folder("acme/d", tmp_path / "rows.jsonl", "t", repo_type="dataset", api=api)
+    assert api.uploaded[0]["path_in_repo"] == "rows.jsonl"
+
+
+def test_the_publish_stage_is_in_the_catalog_and_takes_the_upstream_dataset() -> None:
+    from backend.core.pipeline.engine.artifact_resolver import INPUT_FIELDS
+
+    stage = next(s for s in stage_catalog() if s["id"] == "dataset_publish")
+    assert [f["key"] for f in stage["fields"]] == ["dataset_path", "hub_repo", "hub_private"]
+    assert "hub_token" in {f["key"] for f in stage["advancedFields"]}
+    assert INPUT_FIELDS["dataset_publish"] == [("config.dataset_path", "data", True)]

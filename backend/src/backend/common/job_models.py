@@ -12,6 +12,7 @@ from backend.core.engines.datasets.data_job_configs import (
     LabelingVersionConfig,
 )
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
+from backend.core.engines.ml.hub_config import DatasetPublishConfig
 from backend.core.engines.ml.inference.config import BatchInferenceConfig
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.ml.serving.release_config import ReleaseConfig
@@ -211,6 +212,14 @@ class ReleaseJob(BaseJob):
     max_retries: int = Field(0)  # a second attempt could register the same model twice
 
 
+class DatasetPublishJob(BaseJob):
+    """Upload a dataset to a Hugging Face Hub repository (core/features/stages/dataset_publish.py)."""
+
+    job_type: JobType = JobType.DATASET_PUBLISH
+    config: DatasetPublishConfig = Field(default_factory=DatasetPublishConfig)
+    max_retries: int = Field(0)  # an upload is resumable by running the step again, not by a silent retry
+
+
 class DatasetImportJob(BaseJob):
     """A Hub import (core/features/data_sources), started from the Data sources screen (ISS-0200)."""
 
@@ -262,6 +271,7 @@ PRIORITY_MAP = {
     JobType.MODEL_GRAPH: JobPriority.HIGH,
     JobType.DATA_PIPELINE: JobPriority.HIGH,
     JobType.RELEASE: JobPriority.NORMAL,
+    JobType.DATASET_PUBLISH: JobPriority.NORMAL,
     JobType.DATASET_IMPORT: JobPriority.NORMAL,
     JobType.LABELING_SUGGESTIONS: JobPriority.NORMAL,
     JobType.LABELING_DATASET_VERSION: JobPriority.HIGH,
@@ -287,6 +297,7 @@ _RESOURCE_MAP: dict[JobType, dict[str, Any]] = {
     JobType.MODEL_GRAPH: {"cpu": 1, "memory": "1GB"},
     JobType.DATA_PIPELINE: {"cpu": 2, "memory": "2GB"},
     JobType.RELEASE: {"cpu": 1, "memory": "1GB"},
+    JobType.DATASET_PUBLISH: {"cpu": 1, "memory": "1GB"},
     JobType.DATASET_IMPORT: {"cpu": 1, "memory": "1GB"},
     JobType.LABELING_SUGGESTIONS: {"cpu": 2, "memory": "2GB"},
     JobType.LABELING_DATASET_VERSION: {"cpu": 1, "memory": "1GB"},
@@ -484,6 +495,14 @@ class JobFactory:
     def create_release_job(release_config: ReleaseConfig, **kwargs: Any) -> ReleaseJob:
         return ReleaseJob(
             config=release_config, priority=PRIORITY_MAP.get(JobType.RELEASE, JobPriority.NORMAL), **kwargs
+        )
+
+    @staticmethod
+    def create_dataset_publish_job(dataset_publish_config: DatasetPublishConfig, **kwargs: Any) -> DatasetPublishJob:
+        return DatasetPublishJob(
+            config=dataset_publish_config,
+            priority=PRIORITY_MAP.get(JobType.DATASET_PUBLISH, JobPriority.NORMAL),
+            **kwargs,
         )
 
     @staticmethod
