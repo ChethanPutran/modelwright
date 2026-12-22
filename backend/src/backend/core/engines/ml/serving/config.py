@@ -29,6 +29,13 @@ class DeploymentConfig(HubTokenMixin):
     require_api_key: bool = Field(
         default=False, description="Require an API key (X-API-Key or bearer) on every route but /health"
     )
+    gpu: bool = Field(
+        default=False, description="Serve on NVIDIA GPUs (language models; needs the NVIDIA container runtime or device plugin)"
+    )
+    gpu_count: int = Field(default=1, ge=1, le=8, description="GPUs per replica")
+    gpu_device_ids: str = Field(
+        default="", pattern=r"^(\d+(,\d+)*)?$", description="Pin the replicas to these host GPUs, e.g. 0,2 (Docker only); empty = any"
+    )
     rate_limit_per_minute: int = Field(
         default=0, ge=0, le=100_000, description="Requests a minute per API key (per client address without keys); 0 = off"
     )
@@ -94,6 +101,14 @@ class DeploymentConfig(HubTokenMixin):
                 "cloud_credentials must be a secret reference (secret://NAME); store the credentials on the "
                 "Secrets screen instead of in the pipeline"
             )
+        return value
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _origins_from_text(cls, value: Any) -> Any:
+        """The builder sends one line of comma-separated origins; the API takes a list."""
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
         return value
 
     @field_validator("cloud_endpoint_name")

@@ -33,3 +33,11 @@ export const controlRollout = (rolloutId, action) =>
 
 // The registered model behind a deployment (candidate versions for a rollout).
 export const getModel = (name) => apiService.request(`/models/${enc(name)}`);
+
+// Per-user API keys, stop and start, stored inputs (D26 §5).
+export const listKeys = (id) => apiService.request(`${dep(id)}/keys`);
+export const createKey = (id, data) => apiService.request(`${dep(id)}/keys`, { method: 'POST', data });
+export const revokeKey = (id, keyId) => apiService.request(`${dep(id)}/keys/${enc(keyId)}`, { method: 'DELETE' });
+export const stopDeployment = (id) => apiService.request(`${dep(id)}/stop`, { method: 'POST' });
+export const startDeployment = (id) => apiService.request(`${dep(id)}/start`, { method: 'POST' });
+export const getStoredInputs = (id, limit = 50) => apiService.request(`${dep(id)}/inputs`, { params: { limit } });

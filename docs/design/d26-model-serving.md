@@ -4,9 +4,9 @@ Purpose: decide how a deployed model is watched (logs), protected (API keys per 
 (GPU), served (FastAPI or vLLM, an OpenAI-compatible API, one request and error shape) and tried from the UI with the
 project's own data, before any code.
 
-Status: design (2026-12-22); phase 3 (live logs, §4) is built (ISS-0546), the rest is not. Agreed with the user the same day as phases 3 to 6 of the runs, logs and serving plan.
+Status: design (2026-12-22); phase 3 (live logs, §4) is built (ISS-0546) and phase 4 (§5) is built with the changes in §5.8 (ISS-0548). Agreed with the user the same day as phases 3 to 6 of the runs, logs and serving plan.
 Phases 1 (Validate and Run, ISS-0538, #279) and 2 (Runs at the top level and Logs links, ISS-0539, #283) are separate.
-Phases 4 to 6 are not built yet. Open questions are in §10; the defaults below apply until they are answered.
+Phases 5 and 6 are not built yet. Open questions are in §10; the defaults below apply until they are answered.
 
 It builds on [D16](d16-storage-and-experiments.md) (artifact store), [D17](d17-security-and-isolation.md) (secrets,
 isolation, roles), [D21](d21-screen-api-contracts.md) (Deployments, Monitoring and Rollouts screens) and
@@ -169,6 +169,27 @@ back. Cloud: delete and recreate the endpoint is too slow to call "start", so St
 Policy file round trip and reload; each limit's status code (fake clock for the bucket); key hash check, revoke takes
 effect on reload; migration of the single key; `device_requests` passed for GPU and refused without the runtime; Stop
 and Start with a fake Docker client; audit events.
+
+### 5.8 As built (ISS-0548)
+
+What differs from §5.1 to §5.7:
+
+- **Policy transport:** not a mounted `policy.json`. The container reads `POLICY_JSON` from its environment (a Kubernetes
+  Secret on Kubernetes) and the platform replaces the policy while it runs with `PUT /_policy` (the routing token, like
+  `/_routing`), so no volume is needed and the deploy runner needs no shared folder. A container that restarts starts
+  from its deploy-time policy; the platform pushes the per-user keys again after Restart, Start and when the collector
+  sees Docker restart a container. `require_key` in the policy makes it refuse everything until then, never accept more.
+- **Keys:** the deployment's own key (`require_api_key`) stays and is key id `deployment`, so no migration row is made.
+  Per-user keys are available on deployments made with `require_api_key` on (the container must already check keys).
+  `GET /metrics` still needs a key; the collector uses the deployment's own key. Last use is recorded from the
+  `keys` section of `/metrics`. An admin sees and revokes every key; anyone with the deploy role creates their own.
+- **Limits** are per container, in memory, as designed; the builder says so next to the rate limit.
+- **Stored inputs** are daily files under the platform host's deployments folder (ISS-0549), listed at
+  `GET /deployments/{id}/inputs`.
+- **GPU:** the image takes the default PyTorch wheels (they carry the CUDA libraries; the driver comes from the NVIDIA
+  runtime), not an `nvidia/cuda` base. Language models only (ISS-0550). The deploy checks for the NVIDIA runtime first.
+- **Stop and Start:** Docker only (ISS-0551).
+- **Not built:** `PATCH /deployments/{id}/policy` and a screen to change limits without deploying again (ISS-0552).
 
 ## 6. Phase 5: runtimes, OpenAI-compatible API, one request and error shape
 

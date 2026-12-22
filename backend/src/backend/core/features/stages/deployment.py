@@ -54,7 +54,8 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
                     report=lambda p, m: report(p, m), should_stop=lambda: control() == "stopped",
                     replicas=c.replicas, host_port=c.host_port, memory_limit=c.memory_limit, cpus=c.cpus,
                     bind_address=c.bind_address, api_key=api_key, routing_token=routing_token,
-                    policy=serving_policy(c)),
+                    policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count,
+                    gpu_device_ids=c.gpu_device_ids),
                 min_interval=2.0)
             result.update({"success": True, "model_path": c.model_path,
                            "summary": f"Serving at {result['endpoint']} ({len(result['containers'])} container(s))"
@@ -91,7 +92,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
                 namespace=c.k8s_namespace, replicas=c.replicas, memory_limit=c.memory_limit, cpus=c.cpus,
                 service_type=c.k8s_service_type, registry=c.image_registry, apply=c.k8s_apply,
                 kube_context=c.kube_context, api_key=api_key, routing_token=routing_token,
-                policy=serving_policy(c)),
+                policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count),
             min_interval=2.0)
         where = "applied to" if result["applied"] else "written for"
         result.update({"success": True, "model_path": c.model_path,

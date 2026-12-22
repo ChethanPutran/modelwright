@@ -65,6 +65,9 @@ class DeployRequest(BaseModel):
     api_key: str = ""
     routing_token: str = ""
     policy: dict[str, Any] = Field(default_factory=dict)  # serving limits and keys (serving/config.py serving_policy)
+    gpu: bool = False
+    gpu_count: int = Field(default=1, ge=1, le=8)
+    gpu_device_ids: str = Field(default="", pattern=r"^(\d+(,\d+)*)?$")
 
 
 class CandidateRequest(BaseModel):
@@ -188,6 +191,9 @@ async def deploy(req: DeployRequest) -> StreamingResponse:
                 api_key=req.api_key,
                 routing_token=req.routing_token,
                 policy=req.policy or None,
+                gpu=req.gpu,
+                gpu_count=req.gpu_count,
+                gpu_device_ids=req.gpu_device_ids,
             )
         ),
         media_type="application/x-ndjson",
@@ -377,6 +383,8 @@ async def kubernetes(req: KubernetesRequest) -> StreamingResponse:
                 api_key=req.api_key,
                 routing_token=req.routing_token,
                 policy=req.policy or None,
+                gpu=req.gpu,
+                gpu_count=req.gpu_count,
                 report=report,
             )
         ),
