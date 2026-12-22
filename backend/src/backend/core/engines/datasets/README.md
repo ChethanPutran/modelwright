@@ -50,7 +50,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `controllers`, `features.bundles`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.labeling`, `features.samples`, `features.stages`, `pipeline.engine`, `dependencies`
+`api.models`, `api.routes`, `common`, `config`, `controllers`, `features.bundles`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.labeling`, `features.samples`, `features.stages`, `pipeline.engine`, `dependencies`
 
 ### Settings read
 
@@ -60,6 +60,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 - `backend/tests/api/data_jobs_harness.py`
 - `backend/tests/api/studio_app.py`
+- `backend/tests/api/test_data_generators.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_data_sources.py`

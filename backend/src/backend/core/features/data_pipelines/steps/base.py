@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from annotated_types import Ge, Le
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 
@@ -30,6 +30,7 @@ class StepResult:
     rows: list[Row]
     warnings: list[tuple[str, str | None]] = field(default_factory=list)  # (message, settings field)
     outputs: str | None = None  # display text for non-row outputs ("3 splits")
+    metrics: dict[str, Any] | None = None  # step-specific figures kept in the node stats (a generator's funnel)
 
 
 StepRun = Callable[[str, Any, list[Row], RunContext], StepResult]
@@ -48,6 +49,7 @@ class StepDef:
     run: StepRun | None = None  # None: listed in the catalog as coming soon, refused in a graph
     disabled_note: str | None = None
     summary: Callable[[Any], str] | None = None  # one line under the title on the graph
+    appends_inputs: bool = False  # several inputs: every row of each (graph.merge), not the rows they share
 
     @property
     def disabled(self) -> bool:
@@ -66,8 +68,9 @@ class StepDef:
 def _field_spec(key: str, info: Any) -> dict[str, Any]:
     extra: dict[str, Any] = dict(info.json_schema_extra) if isinstance(info.json_schema_extra, dict) else {}
     spec: dict[str, Any] = {"key": key, "label": extra.pop("label", key), "type": extra.pop("type", "text")}
-    if info.default is not None and not info.is_required():
-        spec["default"] = info.default
+    default = info.get_default(call_default_factory=True) if not info.is_required() else None
+    if default is not None:
+        spec["default"] = TypeAdapter(Any).dump_python(default, mode="json")
     for item in info.metadata:
         if isinstance(item, Ge):
             spec["min"] = item.ge
@@ -79,6 +82,11 @@ def _field_spec(key: str, info: Any) -> dict[str, Any]:
     return spec
 
 
+def field_specs(model: type[BaseModel]) -> list[dict[str, Any]]:
+    """Form fields of a settings model: label and control type from ``json_schema_extra``, limits from ``ge``/``le``."""
+    return [_field_spec(key, info) for key, info in model.model_fields.items()]
+
+
 def catalog_entry(step: StepDef) -> dict[str, Any]:
     """The ``DataStepSpec`` of a step."""
     entry: dict[str, Any] = {
@@ -86,7 +94,7 @@ def catalog_entry(step: StepDef) -> dict[str, Any]:
         "name": step.name,
         "category": step.category,
         "description": step.description if not step.disabled else f"{step.description} ({step.disabled_note})",
-        "fields": [_field_spec(key, info) for key, info in step.settings.model_fields.items()],
+        "fields": field_specs(step.settings),
         "disabled": step.disabled,
         "frameworks": ["python", "pandas"] if step.run_pandas is not None else ["python"],
     }

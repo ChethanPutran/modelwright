@@ -71,7 +71,7 @@ def run_graph(
             if step.category != "source":
                 if not inputs:
                     raise StepError(f"{node.get('title') or node_id} has no input; connect a step to it", node_id)
-                rows_in = graph.merge(step.category, [run.rows(source) for source in inputs])
+                rows_in = graph.merge(step.category, [run.rows(source) for source in inputs], append=step.appends_inputs)
             if step.run is None:  # check_document refuses disabled steps; kept for type narrowing
                 raise StepError(f"{step.name} cannot be used yet", node_id)
             result = _execute(step, framework, node_id, settings, rows_in or [], ctx)
@@ -100,6 +100,7 @@ def node_stats(run: GraphRun, cached_at: datetime | None) -> dict[str, dict[str,
             "rows_out": rows_out,
             "delta": delta,
             "outputs": node_run.result.outputs,
+            "metrics": node_run.result.metrics,
             "cached_at": cached_at.isoformat() if cached_at else None,  # JSON-safe: stored in data_previews
         }
     return stats

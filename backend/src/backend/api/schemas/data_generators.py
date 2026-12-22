@@ -1,0 +1,268 @@
+"""Data generators (D25, the Generators screen): kinds and verifiers with their form fields, saved generators,
+previews, runs and reports.
+
+The routes are in ``api/routes/data_generators.py``; the logic is ``core/features/data_generators`` and the kinds and
+verifiers ``core/engines/data_generation``. The examples are a churn-like classification table.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, ClassVar, Literal
+
+from pydantic import Field
+
+from backend.api.schemas.base import Contract
+from backend.api.schemas.data_pipelines import DataPreview
+from backend.core.engines.data_generation import DEFAULT_PREVIEW_ROWS, MAX_PREVIEW_ROWS, MAX_ROWS_PER_RUN
+
+_DOCUMENT: dict[str, Any] = {
+    "modality": "tabular",
+    "kind": "tabular.classification",
+    "settings": {
+        "n_features": 8,
+        "n_informative": 4,
+        "n_redundant": 0,
+        "n_classes": 2,
+        "class_sep": 1.0,
+        "flip_y": 0.01,
+        "label_column": "label",
+        "feature_prefix": "f",
+    },
+    "seed": 42,
+    "verifiers": [
+        {
+            "id": "validity",
+            "settings": {
+                "drop_missing": True,
+                "drop_non_finite": True,
+                "text_column": "text",
+                "min_text_length": 0,
+                "max_text_length": 0,
+            },
+        },
+        {"id": "dedup", "settings": {"columns": []}},
+        {"id": "balance", "settings": {"label_column": "label", "max_class_share": 1.0}},
+    ],
+    "output": {"dataset_name": "churn-synthetic", "format": "csv", "default_rows": 10000, "mark_column": ""},
+}
+_FIELD = {"key": "n_classes", "label": "Classes", "type": "number", "default": 2, "min": 2, "max": 50}
+_LIMITS = {
+    "max_rows": MAX_ROWS_PER_RUN,
+    "default_rows": 1000,
+    "preview_rows": DEFAULT_PREVIEW_ROWS,
+    "max_preview_rows": MAX_PREVIEW_ROWS,
+}
+_RUN = {
+    "execution_id": "5b1e0c9a-3f1e-4c55-9a51-0f6c2a1d7e11",
+    "run_number": 12,
+    "revision": 3,
+    "status": "completed",
+    "progress": 100.0,
+    "message": "Wrote 9,812 of 9,812 rows",
+    "error": None,
+    "rows_requested": 10000,
+    "rows_kept": 9812,
+    "dataset_id": "a1b2c3d4e5f6",
+    "dataset_name": "churn-synthetic",
+    "dataset_version": "v2",
+    "started_at": "2026-12-22T10:00:00Z",
+    "ended_at": "2026-12-22T10:00:09Z",
+}
+_FUNNEL = {"generated": 10000, "kept": 9812, "dropped": {"dedup:duplicate": 188}}
+
+
+class GeneratorLimits(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = _LIMITS
+    max_rows: int
+    default_rows: int
+    preview_rows: int
+    max_preview_rows: int
+
+
+class GeneratorKindSpec(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "tabular.classification",
+        "name": "Classification table",
+        "modality": "tabular",
+        "description": "Numeric features and a class label with a known, tunable difficulty.",
+        "output": "table",
+        "fields": [_FIELD],
+        "advanced_fields": [],
+        "available": True,
+        "disabled_note": None,
+        "default_document": _DOCUMENT,
+        "limits": _LIMITS,
+    }
+    id: str
+    name: str
+    modality: str
+    description: str
+    output: Literal["table", "image_folder"]
+    fields: list[dict[str, Any]] = Field(description="form fields, as the data-pipeline step catalog gives them")
+    advanced_fields: list[dict[str, Any]]
+    available: bool
+    disabled_note: str | None = Field(None)
+    default_document: dict[str, Any] | None = Field(None, description="the document of a new generator of this kind")
+    limits: GeneratorLimits
+
+
+class VerifierSpec(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "dedup",
+        "name": "Duplicates",
+        "description": "Drops rows equal to an earlier one.",
+        "modalities": ["image", "tabular", "text", "timeseries"],
+        "default_for": ["image", "tabular", "text", "timeseries"],
+        "fields": [{"key": "columns", "label": "Compare columns", "type": "tags", "default": []}],
+    }
+    id: str
+    name: str
+    description: str
+    modalities: list[str]
+    default_for: list[str]
+    fields: list[dict[str, Any]]
+
+
+class GeneratorRun(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = _RUN
+    execution_id: str
+    run_number: int | None = Field(None)
+    revision: int | None = Field(None, description="the generator revision the run used")
+    status: str
+    progress: float | None = Field(None)
+    message: str | None = Field(None)
+    error: str | None = Field(None)
+    rows_requested: int | None = Field(None)
+    rows_kept: int | None = Field(None, description="rows written after the verifiers")
+    dataset_id: str | None = Field(None)
+    dataset_name: str | None = Field(None)
+    dataset_version: str | None = Field(None)
+    started_at: datetime | None = Field(None)
+    ended_at: datetime | None = Field(None)
+
+
+class DataGeneratorSummary(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "dg_4f1a9c2b7e10",
+        "name": "churn-synthetic",
+        "modality": "tabular",
+        "kind": "tabular.classification",
+        "revision": 3,
+        "updated_at": "2026-12-22T09:58:00Z",
+        "updated_by": None,
+        "last_run": _RUN,
+    }
+    id: str
+    name: str
+    modality: str | None = Field(None)
+    kind: str | None = Field(None)
+    revision: int
+    updated_at: datetime
+    updated_by: dict[str, Any] | None = Field(None)
+    last_run: GeneratorRun | None = Field(None)
+
+
+class GeneratorUser(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "kind": "data_pipeline",
+        "id": "dp_9a0b1c2d3e4f",
+        "name": "churn-prep",
+        "revision": 3,
+    }
+    kind: Literal["data_pipeline"]
+    id: str
+    name: str
+    revision: int = Field(description="the revision its generator step pins; 0 follows the latest")
+
+
+class DataGenerator(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "dg_4f1a9c2b7e10",
+        "name": "churn-synthetic",
+        "revision": 3,
+        "document": _DOCUMENT,
+        "created_at": "2026-12-21T16:00:00Z",
+        "updated_at": "2026-12-22T09:58:00Z",
+        "updated_by": None,
+        "used_by": [GeneratorUser.EXAMPLE],
+        "latest_dataset_id": "a1b2c3d4e5f6",
+    }
+    id: str
+    name: str
+    revision: int
+    document: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+    updated_by: dict[str, Any] | None = Field(None)
+    used_by: list[GeneratorUser]
+    latest_dataset_id: str | None = Field(None)
+
+
+class DataGeneratorWrite(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "churn-synthetic", "document": _DOCUMENT, "base_revision": 3}
+    name: str = Field(min_length=1, max_length=120)
+    document: dict[str, Any] = Field(description="a kind's default_document, edited")
+    base_revision: int | None = Field(None, description="the revision edited; required to update")
+
+
+class GeneratorPreviewRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"document": _DOCUMENT, "rows": 20}
+    document: dict[str, Any] | None = Field(
+        None, description="the editor's document, saved or not; null: the saved one"
+    )
+    rows: int = Field(DEFAULT_PREVIEW_ROWS, ge=1, le=MAX_PREVIEW_ROWS)
+
+
+class GeneratorFunnel(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = _FUNNEL
+    generated: int
+    kept: int
+    dropped: dict[str, int] = Field(description="'verifier:reason' -> rows dropped")
+
+
+class GeneratorPreview(DataPreview):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        **DataPreview.EXAMPLE,
+        "node_id": "generate",
+        "funnel": {"generated": 20, "kept": 19, "dropped": {"dedup:duplicate": 1}},
+        "verifier_metrics": {"balance": {"label_counts": {"0": 10, "1": 9}}},
+        "saved": True,
+    }
+    funnel: GeneratorFunnel | None = Field(None, description="null when the preview failed")
+    verifier_metrics: dict[str, Any]
+    saved: bool = Field(description="whether the previewed document is the saved one")
+
+
+class GeneratorRunRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"rows": 10000, "dataset_name": "churn-synthetic", "revision": None}
+    rows: int | None = Field(None, ge=1, le=MAX_ROWS_PER_RUN, description="null: the document's default_rows")
+    dataset_name: str | None = Field(
+        None, max_length=120, description="null: the document's, else the generator's name"
+    )
+    revision: int | None = Field(None, ge=1, description="null: the latest saved revision")
+
+
+class GenerationReport(GeneratorRun):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        **_RUN,
+        "kind": "tabular.classification",
+        "seed": 42,
+        "funnel": _FUNNEL,
+        "verifier_metrics": {"balance": {"label_counts": {"0": 4911, "1": 4901}}},
+        "splits": {},
+        "schema": [{"name": "label", "role": "label", "dtype": "int64", "shape": []}],
+    }
+    kind: str | None = Field(None)
+    seed: int | None = Field(None)
+    funnel: GeneratorFunnel | None = Field(None)
+    verifier_metrics: dict[str, Any]
+    splits: dict[str, int]
+    schema_: list[dict[str, Any]] = Field(alias="schema")
+
+
+class GeneratorRevision(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"revision": 3, "name": "churn-synthetic", "saved_at": "2026-12-22T09:58:00Z"}
+    revision: int
+    name: str
+    saved_at: datetime

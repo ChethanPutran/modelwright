@@ -1,0 +1,268 @@
+"""The /data-generators routes (D25) over real stores in a temporary runtime folder: catalog, documents with
+revisions, previews, runs (built here with the data-pipeline build), reports, and the generator step of a data
+pipeline with its delete guard."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Awaitable, Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi import FastAPI, Request, Response
+from fastapi.testclient import TestClient
+
+from backend.api.routes import data_generators as routes
+from backend.api.routes import data_pipelines as pipeline_routes
+from backend.core.engines.datasets.store import DatasetStore
+from backend.core.features.data_generators import DataGeneratorService
+from backend.core.features.data_pipelines import DataPipelineService, PreviewStore, build_dataset
+from backend.core.features.workspace import store as workspace_store
+from backend.core.platform.config import settings
+from backend.dependencies import data_generators as gen_deps
+from backend.dependencies import data_pipelines as deps
+
+API = "/api/v1/data-generators"
+
+
+class FakeOrchestrator:
+    def __init__(self) -> None:
+        self.executions: list[dict[str, Any]] = []
+
+    async def list_executions_with_history(
+        self, limit: int = 20, project_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        return [e for e in self.executions if e["project_id"] == project_id][:limit]
+
+
+class FakeController:
+    """Records the build configs it was asked to start; ``run`` builds one as the job would."""
+
+    def __init__(self, datasets: DatasetStore) -> None:
+        self.started: list[Any] = []
+        self.titles: list[str | None] = []
+        self.orchestrator = FakeOrchestrator()
+        self.datasets = datasets
+
+    async def add_job(self, *, config: Any, user_id: str | None = None, title: str | None = None) -> dict[str, Any]:
+        self.started.append(config)
+        self.titles.append(title)
+        return {"job_id": f"job-{len(self.started)}", "execution_id": f"ex-{len(self.started)}"}
+
+    def run(self, index: int = -1) -> dict[str, Any]:
+        config = self.started[index]
+        execution_id = f"ex-{len(self.started) if index == -1 else index + 1}"
+        result = build_dataset(
+            config, execution_id=execution_id, datasets=self.datasets, control=lambda: None, report=lambda *a, **k: None
+        )
+        config.results = {k: result[k] for k in ("dataset_id", "dataset_name", "dataset_version", "rows")}
+        self.orchestrator.executions.insert(
+            0,
+            {
+                "execution_id": execution_id,
+                "pipeline_id": config.pipeline_id,
+                "project_id": config.project_id,
+                "run_number": 1,
+                "status": "completed",
+                "started_at": "2026-12-22T10:00:00Z",
+                "ended_at": "2026-12-22T10:00:05Z",
+                "steps": [{"status": "completed", "progress": 100.0, "settings": config.model_dump(mode="json")}],
+            },
+        )
+        return result
+
+
+@pytest.fixture
+def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, FakeController]]:
+    asyncio.run(workspace_store.reset_workspace_store())
+    url = f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}"
+    monkeypatch.setattr(settings, "RUN_STORE_URL", url)
+    monkeypatch.setattr(settings, "RUNTIME_PATH", str(tmp_path))
+    datasets = DatasetStore(tmp_path / "uploads", 2**24)
+    previews = PreviewStore(url)
+    definitions = workspace_store.get_workspace_store()
+    service = DataGeneratorService(definitions, previews, datasets, tmp_path / "previews")
+    pipelines = DataPipelineService(definitions, previews, datasets, tmp_path / "previews")
+    controller = FakeController(datasets)
+    app = FastAPI()
+
+    @app.middleware("http")
+    async def project_header(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        request.state.project_id = request.headers.get("X-Project-Id") or "default"
+        return await call_next(request)
+
+    app.include_router(routes.router, prefix="/api/v1")
+    app.include_router(pipeline_routes.router, prefix="/api/v1")
+    app.dependency_overrides[gen_deps.get_data_generator_service] = lambda: service
+    app.dependency_overrides[deps.get_data_pipeline_service] = lambda: pipelines
+    app.dependency_overrides[deps.get_data_pipeline_controller] = lambda: controller
+    with TestClient(app) as client:
+        yield client, controller
+    asyncio.run(previews.close())
+    asyncio.run(workspace_store.reset_workspace_store())
+
+
+def _kind(client: TestClient, kind_id: str) -> dict[str, Any]:
+    return next(k for k in client.get(f"{API}/kinds").json() if k["id"] == kind_id)
+
+
+def _create(client: TestClient, kind_id: str, name: str = "churn", **settings_: Any) -> dict[str, Any]:
+    document = _kind(client, kind_id)["default_document"]
+    document["settings"].update(settings_)
+    response = client.post(API, json={"name": name, "document": document})
+    assert response.status_code == 201, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any) -> None:
+    client, _ = env
+    kinds = {k["id"]: k for k in client.get(f"{API}/kinds").json()}
+    assert kinds["tabular.classification"]["available"] and kinds["tabular.classification"]["default_document"]
+    assert not kinds["text.llm"]["available"] and kinds["text.llm"]["default_document"] is None
+    schema = kinds["tabular.schema"]["fields"][0]
+    assert schema["type"] == "rows" and schema["default"][0]["name"] == "age"
+    verifiers = {v["id"]: v for v in client.get(f"{API}/verifiers").json()}
+    assert set(verifiers) == {"validity", "dedup", "balance"} and "timeseries" not in verifiers["balance"]["modalities"]
+
+
+def test_create_update_conflict_revisions_and_field_errors(env: Any) -> None:
+    client, _ = env
+    created = _create(client, "tabular.classification")
+    assert created["id"].startswith("dg_") and created["revision"] == 1
+    document = created["document"]
+    document["settings"]["n_classes"] = 3
+    updated = client.put(f"{API}/{created['id']}", json={"name": "churn", "document": document, "base_revision": 1})
+    assert updated.status_code == 200 and updated.json()["revision"] == 2
+    stale = client.put(f"{API}/{created['id']}", json={"name": "churn", "document": document, "base_revision": 1})
+    assert stale.status_code == 409
+    document["settings"]["n_classes"] = 1
+    bad = client.put(f"{API}/{created['id']}", json={"name": "churn", "document": document, "base_revision": 2})
+    assert bad.status_code == 400 and bad.json()["detail"]["field"] == "settings.n_classes"
+    assert [r["revision"] for r in client.get(f"{API}/{created['id']}/revisions").json()] == [2, 1]
+    listed = client.get(API, params={"modality": "tabular"}).json()
+    assert [g["id"] for g in listed] == [created["id"]] and client.get(API, params={"modality": "text"}).json() == []
+    assert client.get(f"{API}/{created['id']}", headers={"X-Project-Id": "other"}).status_code == 404
+
+
+def test_a_preview_of_an_unsaved_document_counts_what_the_verifiers_dropped(env: Any) -> None:
+    client, _ = env
+    created = _create(client, "text.template", name="intents")
+    document = created["document"]
+    document["settings"]["templates"] = ["a: same text", "b: other text"]
+    document["settings"]["slots"] = []
+    response = client.post(f"{API}/{created['id']}/previews", json={"document": document, "rows": 20})
+    assert response.status_code == 200, response.text
+    preview = response.json()
+    assert preview["funnel"]["generated"] == 20 and preview["funnel"]["kept"] == 2
+    assert preview["funnel"]["dropped"] == {"dedup:duplicate": 18}
+    assert preview["saved"] is False and {s["fields"]["text"] for s in preview["samples"]} == {
+        "same text",
+        "other text",
+    }
+
+
+def test_an_image_preview_serves_its_sample_files(env: Any) -> None:
+    client, _ = env
+    created = _create(client, "image.shapes", name="shapes", image_size=24)
+    preview = client.post(f"{API}/{created['id']}/previews", json={"rows": 6}).json()
+    sample = preview["samples"][0]
+    assert sample["label"] == "synthetic"
+    name = sample["after_file"] or sample["before_file"]
+    assert (
+        name and client.get(f"{API}/{created['id']}/previews/{preview['preview_id']}/files/{name}").status_code == 200
+    )
+
+
+def test_a_run_writes_a_dataset_version_and_a_report(env: Any) -> None:
+    client, controller = env
+    created = _create(client, "tabular.classification", n_classes=3)
+    response = client.post(f"{API}/{created['id']}/runs", json={"rows": 300, "dataset_name": "churn-synth"})
+    assert response.status_code == 202 and response.json()["execution_id"] == "ex-1"
+    assert controller.titles == ["Generate churn"]
+    result = controller.run()
+    assert result["rows"] == 300 and result["dataset_name"] == "churn-synth"
+    manifest = json.loads((Path(result["output_path"]).parent / "dataset.json").read_text())
+    assert manifest["produced_by"]["pipeline_id"] == created["id"]
+    assert not list(Path(result["output_path"]).parents[1].glob(".generated"))
+    runs = client.get(f"{API}/{created['id']}/runs").json()
+    assert runs[0]["rows_kept"] == 300 and runs[0]["revision"] == 1 and runs[0]["dataset_version"] == "v1"
+    report = client.get(f"{API}/{created['id']}/runs/ex-1/report").json()
+    assert report["funnel"] == {"generated": 300, "kept": 300, "dropped": {}}
+    assert set(report["verifier_metrics"]["balance"]["label_counts"]) == {"0", "1", "2"}
+    assert client.get(API).json()[0]["last_run"]["execution_id"] == "ex-1"
+    assert client.post(f"{API}/{created['id']}/runs", json={"rows": 10**9}).status_code == 422
+
+
+def test_a_data_pipeline_uses_a_generator_and_keeps_its_rows_in_train(env: Any, tmp_path: Path) -> None:
+    client, controller = env
+    generator = _create(client, "tabular.schema", name="people")
+    real = tmp_path / "real.csv"
+    real.write_text("age,income,plan,churned\n" + "".join(f"{30 + i},{1000 * i},basic,False\n" for i in range(40)))
+    document = {
+        "nodes": [
+            {
+                "id": "real",
+                "position": {"x": 0, "y": 0},
+                "step": "table_file",
+                "title": "Real",
+                "settings": {"path": str(real)},
+            },
+            {
+                "id": "gen",
+                "position": {"x": 0, "y": 0},
+                "step": "generator",
+                "title": "Gen",
+                "settings": {"generator_id": generator["id"], "revision": 1, "rows": 60},
+            },
+            {"id": "both", "position": {"x": 0, "y": 0}, "step": "combine", "title": "Both", "settings": {}},
+            {
+                "id": "split",
+                "position": {"x": 0, "y": 0},
+                "step": "split",
+                "title": "Split",
+                "settings": {"stratified": False},
+            },
+            {
+                "id": "out",
+                "position": {"x": 0, "y": 0},
+                "step": "write_dataset",
+                "title": "Out",
+                "settings": {"dataset": "mixed", "format": "csv"},
+            },
+        ],
+        "edges": [
+            {"source": "real", "target": "both"},
+            {"source": "gen", "target": "both"},
+            {"source": "both", "target": "split"},
+            {"source": "split", "target": "out"},
+        ],
+    }
+    pipeline = client.post("/api/v1/data-pipelines", json={"name": "prep", "document": document})
+    assert pipeline.status_code == 201, pipeline.text
+    pid = pipeline.json()["id"]
+    preview = client.post(f"/api/v1/data-pipelines/{pid}/previews", json={"node_id": "gen", "sample_rows": 10})
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["node_stats"]["gen"]["metrics"]["funnel"]["generated"] == 10
+    assert client.post(f"/api/v1/data-pipelines/{pid}/builds").status_code == 202
+    result = controller.run()
+    assert result["rows"] == 100
+    rows = (
+        (Path(result["output_path"]) / "data.csv").read_text()
+        if Path(result["output_path"]).is_dir()
+        else Path(result["output_path"]).read_text()
+    )
+    assert (
+        result["splits"]["train"] >= 60 and result["splits"].get("validation", 0) + result["splits"].get("test", 0) > 0
+    )
+    assert "split" in rows.splitlines()[0]
+    assert client.get(f"{API}/{generator['id']}").json()["used_by"] == [
+        {"kind": "data_pipeline", "id": pid, "name": "prep", "revision": 1}
+    ]
+    refused = client.delete(f"{API}/{generator['id']}")
+    assert refused.status_code == 409 and "data pipeline 'prep'" in refused.json()["detail"]
+    assert client.delete(f"{API}/{generator['id']}", params={"force": True}).status_code == 204
+    gone = client.post(f"/api/v1/data-pipelines/{pid}/previews", json={"node_id": "gen", "sample_rows": 5}).json()
+    assert any("No revision 1 of generator" in d["message"] for d in gone["diagnostics"])

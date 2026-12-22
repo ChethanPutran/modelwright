@@ -15,4 +15,7 @@ class DataPipelineBuildConfig(BaseModel):
     revision: int = Field(default=0, ge=0)
     project_id: str = Field(default="")
     document: dict[str, Any] = Field(default_factory=dict, description="the document at that revision")
+    generators: dict[str, dict[str, Any]] = Field(
+        default_factory=dict, description="the generators its generator steps name, looked up when the build started"
+    )
     results: dict[str, Any] | None = Field(default=None, description="set when the build finished")

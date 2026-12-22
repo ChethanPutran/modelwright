@@ -81,6 +81,9 @@ class RunContext:
     checkpoint: Callable[[], None] = lambda: None
     sample_rows: int | None = None  # None: every row (a build)
     seed: int = 0
+    # Generators the graph's generator steps name, looked up before the run (steps/generator.py, D25).
+    generators: dict[str, dict[str, Any]] = field(default_factory=dict)
+    work_dir: Path | None = None  # where steps may write files for this run (generated images); removed after it
 
 
 def materialise(ref: ImageRef) -> Image.Image:

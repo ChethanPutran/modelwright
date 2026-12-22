@@ -25,7 +25,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `VERIFIERS`, `default_document`, `generate`, `parse`
 
 ### Depends on
 
@@ -33,7 +33,7 @@ No other backend package.
 
 ### Imported by
 
-No other backend package.
+`api.routes`, `api.schemas`, `features.data_generators`, `features.data_pipelines.steps`
 
 ### Settings read
 
@@ -42,5 +42,6 @@ None.
 ### Tests
 
 - `backend/tests/data_generation/test_generators.py`
+- `backend/tests/data_pipelines/test_generator_step.py`
 
 <!-- module-facts:end -->
