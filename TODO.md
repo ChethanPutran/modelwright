@@ -294,6 +294,7 @@ multi-node, PySpark).
 - [x] Design document `docs/design/d25-data-generation.md`.
 - [x] Phase 1: Data generators resource and screen (`/data-generators`: list, create, edit, preview, generate), `generator` source step in data pipelines, procedural generators (tabular, time series, image, text templates), verifiers `validity`, `dedup`, `balance`, provenance (`variant` and an optional mark column), train-only default (`feat/data-generators`).
 - [ ] Phase 1 leftovers: Datasets-list "Generator" badge linking back, synthetic share and filter in the dataset explorer, unsaved-changes guard when leaving the generator editor, command-palette entry for Generators.
-- [ ] Phase 2: LLM text generation (OpenAI-compatible, Anthropic, platform model), cost cap, response cache, text verifiers, decontamination.
+- [x] Phase 2: LLM text generation (OpenAI-compatible, Anthropic), cost cap and estimate, response cache, text verifiers, decontamination (`feat/data-generation-llm`).
+- [ ] Phase 2 leftovers: platform-model backend (a stored or deployed Modelwright model), language verifier (needs a language-ID dependency), few-shot examples sampled from a project dataset, `text.paraphrase` kind.
 - [ ] Phase 3: fidelity report, TSTR and real vs real+synthetic comparison, spot-check grid.
 - [ ] Phase 4: CTGAN/TVAE, diffusion images, TTS, VLM captions as GPU units.
