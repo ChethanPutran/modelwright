@@ -17,6 +17,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `candidates.py`: Rollout candidates: containers serving a newer model version next to a deployment's replicas (d21 Rollout).
 - `config.py`: Deployment stage settings (the source of defaults and limits) and the targets that are listed but not built.
 - `deploy.py`: Build and run the Docker image of a stored model; the HTTP servers it contains are the templates in `server_text.py` (language models) and `server_graph.py` (graph models). Neutral: nothing here knows the modality.
+- `logs.py`: The output of a deployment's model servers (D26 §4): Docker containers' stdout and stderr, read once or followed.
 - `metrics.py`: The metrics and traffic-split module copied into every model server image as ``server_metrics.py``.
 - `release_config.py`: Release stage settings: publish a model as a registered version when the run reaches the step (D22 §4.7).
 - `server_estimator.py`: Server and Dockerfile templates for Model Studio estimator graphs (scikit-learn, no torch).
@@ -27,7 +28,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Used by other packages (its public interface)
 
-`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.PLANNED_TARGETS`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`
+`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.PLANNED_TARGETS`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `logs.DEFAULT_TAIL`, `logs.HEARTBEAT_SECONDS`, `logs.LogLine`, `logs.MAX_TAIL`, `logs.docker_logs`, `logs.line`, `logs.merge_lines`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`
 
 ### Depends on
 
@@ -46,6 +47,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/deployment/test_deploy_stack.py`
+- `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`

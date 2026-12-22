@@ -13,8 +13,9 @@ import asyncio
 import json
 import logging
 import secrets
+import threading
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from typing import Any
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, EndpointStatus
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
 from backend.core.engines.ml.serving.deploy import DeploymentError, usage
+from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, HEARTBEAT_SECONDS
 from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
 from backend.core.features.deployment.deployer import deployment_root, get_deployer, legacy_deployment_root
 from backend.core.features.deployment.model_http import ModelAnswer, ModelServerUnreachableError, request_url
@@ -42,6 +44,10 @@ MAX_TRY_BODY_BYTES = 16 * 1024 * 1024
 TRY_ROUTES = ("/predict", "/generate", "/fill-mask", "/caption", "/info", "/health")
 GET_ROUTES = ("/info", "/health")
 DEPLOYMENT_SCAN_LIMIT = 500
+LOG_PAGE = 500  # startup log lines read per query
+STARTUP_POLL_SECONDS = 1.0  # how often the startup log is read again while the deployment step runs
+STARTING_STATUSES = frozenset({"pending", "queued", "running", "retrying"})
+_END = object()
 CANDIDATE_ROLE = "candidate"  # containers of a rollout's candidate (core/engines/ml/serving/candidates.py)
 ROUTING_TOKEN_SUFFIX = "routing_token"
 API_KEY_SUFFIX = "api_key"
@@ -293,6 +299,81 @@ class Deployments:
         model = await self.registry.get_model(project_id, name)
         newer = [v["version"] for v in model["versions"] if v["version"] > version and v["stage"] != "archived"]
         return max(newer) if newer else None
+
+    async def log_events(
+        self,
+        project_id: str,
+        deployment_id: str,
+        replica: str | None = None,
+        tail: int = DEFAULT_TAIL,
+        follow: bool = True,
+        stop: threading.Event | None = None,
+    ) -> AsyncGenerator[tuple[str, dict[str, Any]] | None, None]:
+        """What the deployment's Live logs panel shows (D26 §4), as ``(event, data)``; ``None`` is a heartbeat.
+
+        First ``phase`` ``startup`` and the deployment step's run log (``line`` events, ``source`` ``startup``),
+        followed while the step still runs; then ``phase`` ``live`` and the model servers' output (``source``
+        ``container``), followed until ``stop`` is set. A target whose servers' output cannot be read here (a cloud
+        endpoint, Kubernetes manifests not applied) ends with a ``notice``."""
+        stop = stop or threading.Event()
+        step = await self._step(project_id, deployment_id)
+        yield "phase", {"phase": "startup", "status": step.get("status")}
+        last: int | None = None
+        quiet = 0.0
+        finished = False  # the step left the starting statuses: one more read takes the lines it wrote last
+        while not stop.is_set():
+            page = await self.run_store.log_entries(
+                str(step["execution_id"]), str(step["node_id"]), after=last, limit=LOG_PAGE
+            )
+            for entry in page["items"]:
+                last = entry["line"]
+                yield "line", {
+                    "source": "startup", "replica": None, "at": entry["timestamp"], "level": entry["level"],
+                    "text": entry["message"],
+                }
+            if page["has_more_after"]:
+                continue
+            if finished or not follow:
+                break
+            step = await self._step(project_id, deployment_id)
+            if step.get("status") not in STARTING_STATUSES:
+                finished = True
+                continue
+            await asyncio.sleep(STARTUP_POLL_SECONDS)
+            quiet += STARTUP_POLL_SECONDS
+            if quiet >= HEARTBEAT_SECONDS:
+                quiet = 0.0
+                yield None
+        if stop.is_set():
+            return
+        target = _target(step)
+        settings = step.get("settings") or {}
+        if is_cloud_target(target):
+            yield "notice", {"text": f"The model server's output is not available here for {TARGET_LABELS[target][1]}: "
+                             "see the provider's console"}
+            return
+        if target == "kubernetes" and not settings.get("k8s_apply"):
+            yield "notice", {"text": "The Kubernetes manifests were written, not applied: there are no pods to read"}
+            return
+        kubernetes = (
+            {"namespace": str(settings.get("k8s_namespace") or "default"),
+             "kube_context": str(settings.get("kube_context") or "")}
+            if target == "kubernetes" else None
+        )
+        yield "phase", {"phase": "live", "status": step.get("status")}
+        try:
+            lines = await asyncio.to_thread(
+                get_deployer().logs, str(step["job_id"]), kubernetes, replica, tail, follow, stop
+            )
+            while not stop.is_set():
+                entry = await asyncio.to_thread(next, lines, _END)
+                if entry is _END:
+                    break
+                yield ("line", {"source": "container", "level": None, **entry}) if entry else None
+        except DeploymentError as exc:
+            yield "notice", {"text": f"The model server's output could not be read: {exc}"}
+        finally:
+            stop.set()
 
     async def kubernetes_pods(self, step: dict[str, Any]) -> list[dict[str, Any]] | None:
         """The pods of an applied Kubernetes deployment (``kubernetes.list_pods``); None when they cannot be listed."""

@@ -47,12 +47,16 @@ class APIService {
   /**
    * POST and read the answer as server-sent events: onEvent(event, data) for each. Rejects with the server's error
    * body (like request()) when the answer is not a 2xx stream; the stream's own `error` event is passed to onEvent.
+   * `options.method` 'GET' sends no body (data is then ignored); `options.signal` (an AbortSignal) ends the stream.
    */
-  async stream(endpoint, data, onEvent) {
-    const headers = { 'Content-Type': 'application/json', 'X-Project-Id': getProjectId() };
+  async stream(endpoint, data, onEvent, { method = 'POST', signal } = {}) {
+    const headers = { 'X-Project-Id': getProjectId() };
+    if (method !== 'GET') headers['Content-Type'] = 'application/json';
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, { method: 'POST', headers, body: JSON.stringify(data) });
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method, headers, signal, ...(method !== 'GET' && { body: JSON.stringify(data) }),
+    });
     if (!response.ok) {
       if (response.status === 401) signalAuthRequired();
       const payload = await response.json().catch(() => ({ detail: response.statusText }));

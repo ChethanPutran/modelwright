@@ -13,14 +13,16 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, Protocol
 
 from backend.core.engines.ml.serving.deploy import DeploymentError
+from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, HEARTBEAT_SECONDS, LogLine
 from backend.core.features.deployment.model_http import (
     DEFAULT_TIMEOUT_SECONDS,
     KUBERNETES,
@@ -122,6 +124,19 @@ class Deployer(Protocol):
     ) -> dict[str, Any]: ...
 
     def kubernetes_pods(self, deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]: ...
+
+    def logs(
+        self,
+        deployment_id: str,
+        kubernetes: dict[str, str] | None = None,
+        replica: str | None = None,
+        tail: int = DEFAULT_TAIL,
+        follow: bool = False,
+        stop: threading.Event | None = None,
+    ) -> Iterator[LogLine | None]:
+        """The model servers' output (D26 §4): Docker containers, or with ``kubernetes`` ({namespace, kube_context})
+        the deployment's pods. ``None`` items are heartbeats while following; ``stop`` ends a followed stream."""
+        ...
 
     def call_model(
         self,
@@ -234,6 +249,26 @@ class LocalDeployer:
         from backend.core.features.deployment.kubernetes import list_pods
 
         return list_pods(deployment_id, namespace, kube_context)
+
+    def logs(
+        self,
+        deployment_id: str,
+        kubernetes: dict[str, str] | None = None,
+        replica: str | None = None,
+        tail: int = DEFAULT_TAIL,
+        follow: bool = False,
+        stop: threading.Event | None = None,
+    ) -> Iterator[LogLine | None]:
+        if kubernetes is not None:
+            from backend.core.features.deployment.kubernetes import pod_logs
+
+            return pod_logs(
+                deployment_id, kubernetes.get("namespace") or "default", kubernetes.get("kube_context") or "",
+                replica, tail, follow, stop,
+            )
+        from backend.core.engines.ml.serving.logs import docker_logs
+
+        return docker_logs(deployment_id, replica, tail, follow, stop)
 
     def call_model(
         self,
@@ -388,6 +423,33 @@ class RunnerDeployer:
         query = urllib.parse.urlencode({"namespace": namespace, "kube_context": kube_context})
         with self._request("GET", f"/deployments/{deployment_id}/pods?{query}") as response:
             return list(json.loads(response.read()))
+
+    def logs(
+        self,
+        deployment_id: str,
+        kubernetes: dict[str, str] | None = None,
+        replica: str | None = None,
+        tail: int = DEFAULT_TAIL,
+        follow: bool = False,
+        stop: threading.Event | None = None,
+    ) -> Iterator[LogLine | None]:
+        """The runner's ``GET /deployments/{id}/logs``: JSON lines, ``{}`` for a heartbeat."""
+        params: dict[str, Any] = {"tail": tail, "follow": "true" if follow else "false"}
+        if replica:
+            params["replica"] = replica
+        if kubernetes is not None:
+            params.update(target="kubernetes", **{k: v for k, v in kubernetes.items() if v})
+        path = f"/deployments/{urllib.parse.quote(deployment_id)}/logs?{urllib.parse.urlencode(params)}"
+        # The runner sends a heartbeat at least every HEARTBEAT_SECONDS, so a longer read timeout means it is gone.
+        response = self._request("GET", path, timeout=HEARTBEAT_SECONDS * 4)
+        try:
+            for raw in response:
+                entry = json.loads(raw)
+                yield entry or None
+                if stop is not None and stop.is_set():
+                    return
+        finally:
+            response.close()
 
     def call_model(
         self,

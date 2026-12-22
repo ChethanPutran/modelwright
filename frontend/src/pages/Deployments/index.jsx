@@ -19,6 +19,7 @@ import {
 } from './api';
 import { deploymentLine, deploymentTitle, replicaLine } from './format';
 import TryIt from './TryIt';
+import LiveLogs from './LiveLogs';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
@@ -78,6 +79,7 @@ const Tile = ({ label, value, hint, color, onClick }) => (
 function DeploymentDetail({ deploymentId, onChanged }) {
   const navigate = useNavigate();
   const [notice, setNotice] = useState(null);
+  const [logsOpen, setLogsOpen] = useState(false);
   const loader = useCallback(() => getDeployment(deploymentId), [deploymentId]);
   const { data, error } = useApiData(loader);
 
@@ -137,8 +139,9 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const toolbar = (
     <>
       <ToolbarActions>
+        <Button variant="outlined" title="The startup log while it deploys, then the model servers' output as it is written" onClick={() => setLogsOpen(true)}>Live logs</Button>
         {data?.summary?.execution_id && (
-          <Button variant="outlined" title="The log of the run step that deployed it" onClick={() => navigate(runLogsPath(data.summary.execution_id, data.summary.node_id))}>Logs</Button>
+          <Button variant="outlined" title="The log of the run step that deployed it" onClick={() => navigate(runLogsPath(data.summary.execution_id, data.summary.node_id))}>Run log</Button>
         )}
         <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
         {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><ActionButton icon={SystemUpdateAltOutlined} label="Upgrade…" onClick={upgrade}/></Can>}
@@ -146,6 +149,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
         <Can action="deploy" what="remove a deployment"><ActionButton icon={DeleteOutline} label="Remove…" color="error" onClick={remove}/></Can>
       </ToolbarActions>
       {confirmDialog}
+      <LiveLogs deploymentId={deploymentId} open={logsOpen} onClose={() => setLogsOpen(false)} />
     </>
   );
   if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;

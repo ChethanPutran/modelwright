@@ -1,10 +1,14 @@
 # app/api/routes/deployment.py
 """Deployment routes: deployment jobs, running model servers, targets and frameworks."""
 
+import json
 import logging
+import threading
+from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 
 from backend.api.models import (
     ExecutionStatusResponse,
@@ -26,6 +30,7 @@ from backend.api.schemas.deployment import (
 from backend.controllers.deployment_controller import DeploymentController
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, CloudCredentialsError
 from backend.core.engines.ml.serving.deploy import DeploymentError
+from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, MAX_TAIL
 from backend.core.features.deployment.deployments import DeploymentNotFoundError, DeploymentRequestError, Deployments
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.core.tenancy.projects import DEFAULT_PROJECT
@@ -290,6 +295,50 @@ async def get_deployment(
         return await deployments.detail(current_project(http_request), deployment_id)
     except DeploymentNotFoundError as exc:
         raise _deployment_error(exc) from exc
+
+
+@router.get("/deployments/{deployment_id}/logs")
+async def deployment_logs(
+    deployment_id: str,
+    http_request: Request,
+    replica: str | None = Query(None, description="one container or pod; all when empty"),
+    tail: int = Query(DEFAULT_TAIL, ge=1, le=MAX_TAIL, description="lines of each server's output already written"),
+    follow: bool = Query(True, description="keep the stream open and send new lines as they come"),
+    deployments: Deployments = Depends(get_deployments),
+) -> StreamingResponse:
+    """The deployment's Live logs (D26 §4) as server-sent events: ``phase`` (``startup``, then ``live``), ``line``
+    ({source: startup | container, replica, at, level, text}) and ``notice`` (why the servers' output cannot be
+    shown). The startup part is the deployment step's run log, followed while it deploys; the live part is the model
+    servers' stdout and stderr. A comment line every 15 s keeps proxies from closing a quiet stream."""
+    stop = threading.Event()
+    events = deployments.log_events(current_project(http_request), deployment_id, replica, tail, follow, stop)
+    try:
+        first = await anext(events)  # a missing deployment is a 404 before the stream opens
+    except DeploymentNotFoundError as exc:
+        raise _deployment_error(exc) from exc
+
+    async def frames() -> AsyncIterator[str]:
+        try:
+            pending: tuple[str, dict[str, Any]] | None = first
+            while True:
+                yield ": keep-alive\n\n" if pending is None else _sse(*pending)
+                if await http_request.is_disconnected():
+                    break
+                try:
+                    pending = await anext(events)
+                except StopAsyncIteration:
+                    break
+        finally:
+            stop.set()
+            await events.aclose()
+
+    return StreamingResponse(
+        frames(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
+
+
+def _sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
 @router.post("/deployments/{deployment_id}/restart", response_model=DeploymentSummary, status_code=202)

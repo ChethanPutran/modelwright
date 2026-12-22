@@ -4,9 +4,9 @@ Purpose: decide how a deployed model is watched (logs), protected (API keys per 
 (GPU), served (FastAPI or vLLM, an OpenAI-compatible API, one request and error shape) and tried from the UI with the
 project's own data, before any code.
 
-Status: design (2026-12-22). Agreed with the user the same day as phases 3 to 6 of the runs, logs and serving plan.
+Status: design (2026-12-22); phase 3 (live logs, §4) is built (ISS-0546), the rest is not. Agreed with the user the same day as phases 3 to 6 of the runs, logs and serving plan.
 Phases 1 (Validate and Run, ISS-0538, #279) and 2 (Runs at the top level and Logs links, ISS-0539, #283) are separate.
-Nothing in this document is built yet. Open questions are in §10; the defaults below apply until they are answered.
+Phases 4 to 6 are not built yet. Open questions are in §10; the defaults below apply until they are answered.
 
 It builds on [D16](d16-storage-and-experiments.md) (artifact store), [D17](d17-security-and-isolation.md) (secrets,
 isolation, roles), [D21](d21-screen-api-contracts.md) (Deployments, Monitoring and Rollouts screens) and
@@ -70,10 +70,11 @@ replica). Pause scrolling, wrap, search, and download, as on the run Logs screen
 
 ### 4.2 API
 
-`GET /deployments/{id}/logs?replica=&since=&tail=200&follow=true` returns Server-Sent Events, one event per line:
-`{source: "startup" | "container", replica, at, level, text}`. It ends when the client closes it; a heartbeat comment
-every 15 s keeps proxies from closing it. With `follow=false` it returns the lines as JSON. Role: `read` in the
-deployment's project.
+`GET /deployment/deployments/{id}/logs?replica=&tail=200&follow=true` returns Server-Sent Events: `phase`
+(`startup`, then `live`), `line` (`{source: "startup" | "container", replica, at, level, text}`) and `notice` (the
+output cannot be read here). It ends when the client closes it or, with `follow=false`, after the lines that exist; a
+`: keep-alive` comment every 15 s keeps proxies from closing it. Role: `read` in the deployment's project. As built:
+no `since` parameter, and `follow=false` also answers as a stream.
 
 ### 4.3 Backend
 
@@ -85,8 +86,8 @@ deployment's project.
   - Kubernetes: `kubectl logs -f` per pod through the runner (or the Kubernetes client), label selector of the
     deployment.
 - Cloud targets: a `CloudTarget.logs()` method, optional. SageMaker reads CloudWatch, Azure ML the endpoint's logs API,
-  Vertex AI Cloud Logging, Hugging Face the endpoint logs API. A target without it answers 501 with "not available for
-  this target", and the panel says so.
+  Vertex AI Cloud Logging, Hugging Face the endpoint logs API. As built, none has it yet (ISS-0547): the stream ends
+  with a `notice` saying so, not a 501, so the startup log still shows.
 - Lines are not stored by the platform (Docker keeps them while the container exists). Download takes what Docker has.
 
 ### 4.4 Tests

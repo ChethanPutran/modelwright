@@ -39,6 +39,7 @@ None.
 
 ### Tests
 
+- `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 
 <!-- module-facts:end -->
