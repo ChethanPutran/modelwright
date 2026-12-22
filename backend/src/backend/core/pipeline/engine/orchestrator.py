@@ -222,16 +222,17 @@ class PipelineOrchestrator:
         }
 
         from backend.core.pipeline.compute.metering import with_metering
+        from backend.core.pipeline.engine.hub_models import with_hub_models
         from backend.core.platform.storage.step_artifacts import with_artifacts
         from backend.core.tenancy.secrets.runtime import with_secrets
 
         for node_type, handler in self.handlers.items():
             self.pipeline_executor.register_node_handler(
-                node_type, self._refusing_invalid(with_metering(with_artifacts(with_secrets(handler.execute))))
+                node_type, self._refusing_invalid(with_metering(with_artifacts(with_secrets(with_hub_models(handler.execute)))))
             )
         for job_type, handler in worker_handler_aliases.items():
             self.async_executor.register_handler(
-                job_type, self._refusing_invalid(with_metering(with_artifacts(with_secrets(handler.execute))))
+                job_type, self._refusing_invalid(with_metering(with_artifacts(with_secrets(with_hub_models(handler.execute)))))
             )
 
         logger.info("Registered %d job handlers", len(self.handlers))

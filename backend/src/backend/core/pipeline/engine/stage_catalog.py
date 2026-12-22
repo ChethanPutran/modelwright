@@ -1068,6 +1068,9 @@ def _release() -> dict[str, Any]:
                    helperText=C.model_fields["stage"].description),
         ],
         "advancedFields": [
+            _field("hub_repo", "Also publish to the Hugging Face Hub", "text", default="",
+                   helperText=C.model_fields["hub_repo"].description),
+            _field("hub_private", "Private Hub repository", "boolean", default=_default(C, "hub_private")),
             _field("task", "Task of a new model", "select", default=_default(C, "task"),
                    options=[_opt(k, k.replace("_", " ").capitalize()) for k in get_args(C.model_fields["task"].annotation)]),
             _field("description", "Version note", "text", default=""),
@@ -1318,6 +1321,18 @@ COMPUTE_FIELDS = [
 ]
 
 
+HUB_TOKEN_STAGES = ("evaluation", "batch_inference", "optimization", "deployment", "release")
+
+
+def _hub_token_field() -> dict[str, Any]:
+    from backend.core.engines.ml.hub import HubTokenMixin
+
+    return _field(
+        "hub_token", "Hub token (secret://NAME)", "text", default="",
+        helperText=HubTokenMixin.model_fields["hub_token"].description,
+    )
+
+
 def stage_catalog() -> list[dict[str, Any]]:
     stages = [build() for build in BUILDERS]
     training = next((s for s in stages if s["id"] == "training"), None)
@@ -1326,6 +1341,8 @@ def stage_catalog() -> list[dict[str, Any]]:
     ]
     for stage in stages:  # every stage can be gated (D22 §4.7)
         extra = recipe_fields if stage["id"] != "training" else []
+        if stage["id"] in HUB_TOKEN_STAGES:
+            extra = [*extra, _hub_token_field()]
         stage["advancedFields"] = [
             *stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD), *(dict(f) for f in COMPUTE_FIELDS)
         ]
