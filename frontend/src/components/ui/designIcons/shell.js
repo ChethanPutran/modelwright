@@ -21,6 +21,7 @@ export default {
   batch: 'M4 5h16M4 10h16M4 15h10M17 14l3 3-3 3',
   overview: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
   datapipe: 'M4 5h16l-6 7v6l-4 2v-8z',
+  generators: 'M11 3l1.8 4.7 4.7 1.8-4.7 1.8L11 16l-1.8-4.7L4.5 9.5l4.7-1.8zM18 14l.9 2.1 2.1.9-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z',
   templates: 'M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h5',
   sweeps: 'M4 20h16M4 4v16M8 16l3-5 3 3 5-8',
   evaluation: 'M9 12l2 2 4-4M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z',

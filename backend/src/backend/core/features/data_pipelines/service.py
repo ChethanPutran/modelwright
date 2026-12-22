@@ -21,6 +21,7 @@ from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuil
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import graph
 from backend.core.features.data_pipelines.config import COLUMN_SAMPLE_ROWS, PREVIEW_TTL_SECONDS
+from backend.core.features.data_pipelines.generator_refs import lookup_generators
 from backend.core.features.data_pipelines.preview import recorded_files
 from backend.core.features.data_pipelines.preview_worker import PREVIEW_SETTINGS, PreviewJob, run_preview
 from backend.core.features.data_pipelines.store import PreviewStore
@@ -139,7 +140,13 @@ class DataPipelineService:
         if node_id not in graph.nodes_by_id(saved["document"]):
             raise graph.DocumentError(f"No step {node_id!r} in this pipeline", node_id)
         now = datetime.now(UTC)
-        request = {"node_id": node_id, "sample_rows": sample_rows}
+        generators = await lookup_generators(self.definitions, self.datasets, project_id, saved["document"])
+        # A generator step that follows the latest revision gives other rows once the generator is saved again.
+        request = {
+            "node_id": node_id,
+            "sample_rows": sample_rows,
+            **({"generators": {key: g["revision"] for key, g in generators.items()}} if generators else {}),
+        }
         for cached in await self.previews.live(pipeline_id, saved["revision"], now):
             if cached["result"].get(_REQUEST_KEY) == request:
                 return _public(cached["result"])
@@ -159,6 +166,7 @@ class DataPipelineService:
             preview_id=preview_id,
             now=now,
             settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
+            generators=generators,
         )
         try:
             result = await asyncio.to_thread(run_preview, job)
@@ -201,6 +209,7 @@ class DataPipelineService:
             now=datetime.now(UTC),
             settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
             columns_only=True,
+            generators=await lookup_generators(self.definitions, self.datasets, project_id, document),
         )
         return await asyncio.to_thread(run_preview, job)
 
@@ -255,4 +264,5 @@ class DataPipelineService:
             revision=saved["revision"],
             project_id=project_id,
             document=saved["document"],
+            generators=await lookup_generators(self.definitions, self.datasets, project_id, saved["document"]),
         )

@@ -1,0 +1,174 @@
+"""The generator source step (D25): rows from a saved data generator of the project, or the newest dataset it wrote.
+
+The step names the generator and a revision (0 = the latest); it does not copy the generator's settings. The service
+looks the generator up before the graph runs and puts its document in ``RunContext.generators`` under
+``generator_key(id, revision)``, so the step itself reads no store. Generated rows have ``variant = "synthetic"``, so
+the split step can keep them in train; the step's ``metrics`` (generator, revision, seed and what the verifiers dropped)
+are kept in the node stats of previews and of the written dataset.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import Field
+
+from backend.core.engines.data_generation import (
+    DEFAULT_RUN_ROWS,
+    MAX_ROWS_PER_RUN,
+    GenerationContext,
+    GeneratorError,
+    generate,
+    parse,
+)
+from backend.core.features.data_pipelines.rows import ImageRef, Row, RunContext, StepError
+from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt
+from backend.core.features.data_pipelines.steps.sources import (
+    TABLE_FILE_SUFFIXES,
+    SourceSettings,
+    run_image_folder,
+    run_table_file,
+)
+
+STEP_ID = "generator"
+MOSTLY_DROPPED = 0.5  # warn when the verifiers drop more than this share
+
+
+def generator_key(generator_id: str, revision: int) -> str:
+    """The key of a looked-up generator in ``RunContext.generators``; revision 0 is the latest."""
+    return f"{generator_id}@{revision}"
+
+
+class GeneratorStepSettings(StepSettings):
+    generator_id: str = Field(
+        default="",
+        description="A data generator of this project",
+        json_schema_extra={"label": "Generator", "type": "select"},
+    )
+    revision: int = Field(
+        default=0,
+        ge=0,
+        description="The generator's revision to use; 0 follows the latest",
+        json_schema_extra={"label": "Revision", "type": "number"},
+    )
+    mode: Literal["generate", "latest_dataset"] = Field(
+        default="generate",
+        json_schema_extra={
+            "label": "Rows from",
+            "type": "select",
+            "options": [opt("generate", "Generate new rows"), opt("latest_dataset", "The newest dataset it wrote")],
+        },
+    )
+    rows: int = Field(
+        default=DEFAULT_RUN_ROWS,
+        ge=1,
+        le=MAX_ROWS_PER_RUN,
+        description="Rows to generate in a build (a preview makes fewer)",
+        json_schema_extra={"label": "Rows", "type": "number"},
+    )
+
+
+def _entry(node_id: str, s: GeneratorStepSettings, ctx: RunContext) -> dict[str, Any]:
+    if not s.generator_id:
+        raise StepError("Choose a generator", node_id, "generator_id")
+    entry = ctx.generators.get(generator_key(s.generator_id, s.revision))
+    if entry is None:
+        what = f"revision {s.revision} of generator" if s.revision else "generator"
+        raise StepError(f"No {what} {s.generator_id!r} in this project", node_id, "generator_id")
+    return entry
+
+
+def _latest_dataset(node_id: str, entry: dict[str, Any], ctx: RunContext) -> StepResult:
+    dataset_id = entry.get("latest_dataset_id")
+    if not dataset_id:
+        raise StepError(
+            f"{entry['name']} has not written a dataset yet; generate it first or generate rows here", node_id, "mode"
+        )
+    path = ctx.dataset_path(dataset_id)
+    tables = (
+        [f for f in sorted(path.glob("data.*")) if f.suffix.lower() in TABLE_FILE_SUFFIXES] if path.is_dir() else []
+    )
+    if tables:
+        return run_table_file(node_id, SourceSettings(path=str(tables[0])), [], ctx)
+    if path.is_file():
+        return run_table_file(node_id, SourceSettings(dataset_id=dataset_id), [], ctx)
+    return run_image_folder(node_id, SourceSettings(dataset_id=dataset_id), [], ctx)
+
+
+def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: RunContext) -> StepResult:
+    entry = _entry(node_id, s, ctx)
+    if s.mode == "latest_dataset":
+        return _latest_dataset(node_id, entry, ctx)
+    try:
+        parsed = parse(entry["document"])
+    except GeneratorError as exc:
+        raise StepError(f"{entry['name']}: {exc}", node_id, "generator_id") from exc
+    count = min(s.rows, ctx.sample_rows) if ctx.sample_rows is not None else s.rows
+    work_dir = ctx.work_dir / node_id if ctx.work_dir is not None else None
+    gen_ctx = GenerationContext(seed=parsed.document.seed, checkpoint=ctx.checkpoint, work_dir=work_dir)
+    try:
+        result = generate(parsed, count, gen_ctx)
+    except GeneratorError as exc:
+        field = "rows" if exc.field == "rows" else "generator_id"
+        raise StepError(f"{entry['name']}: {exc}", node_id, field) from exc
+    mark = parsed.document.output.mark_column
+    out = []
+    for index, record in enumerate(result.records):
+        fields = {**record.fields, mark: 1} if mark else dict(record.fields)
+        image = ImageRef(str(record.image), str(work_dir)) if record.image is not None and work_dir else None
+        out.append(Row(id=f"g{index}", fields=fields, image=image, variant="synthetic"))
+    funnel = result.funnel()
+    warnings: list[tuple[str, str | None]] = []
+    if not out:
+        raise StepError(f"{entry['name']}: the verifiers dropped every generated row ({funnel['dropped']})", node_id)
+    if funnel["generated"] and 1 - len(out) / funnel["generated"] > MOSTLY_DROPPED:
+        reasons = ", ".join(f"{reason} {n:,}" for reason, n in funnel["dropped"].items())
+        warnings.append((f"The verifiers dropped most generated rows ({reasons})", None))
+    metrics = {
+        "generator_id": s.generator_id,
+        "generator_name": entry["name"],
+        "revision": entry["revision"],
+        "kind": parsed.kind.id,
+        "seed": parsed.document.seed,
+        "funnel": funnel,
+        "verifiers": result.metrics,
+    }
+    return StepResult(out, warnings=warnings, outputs=f"{len(out):,} of {funnel['generated']:,} kept", metrics=metrics)
+
+
+def _summary(s: GeneratorStepSettings) -> str:
+    if not s.generator_id:
+        return "not set"
+    revision = f"r{s.revision}" if s.revision else "latest"
+    return f"{s.generator_id} · {revision}" + (f" · {s.rows:,} rows" if s.mode == "generate" else " · newest dataset")
+
+
+def referenced_generators(document: dict[str, Any]) -> list[tuple[str, int]]:
+    """(generator id, revision) of every generator step of a data-pipeline document."""
+    found = []
+    for node in document.get("nodes") or []:
+        if isinstance(node, dict) and node.get("step") == STEP_ID:
+            settings = node.get("settings") or {}
+            generator_id = str(settings.get("generator_id") or "")
+            if generator_id:
+                try:
+                    revision = max(0, int(settings.get("revision") or 0))
+                except (TypeError, ValueError):
+                    revision = 0
+                found.append((generator_id, revision))
+    return found
+
+
+STEPS = [
+    StepDef(
+        id=STEP_ID,
+        name="Generator",
+        category="source",
+        description="Rows from one of the project's data generators: newly generated and verified, or its newest dataset.",
+        settings=GeneratorStepSettings,
+        run=run_generator,
+        summary=_summary,
+    ),
+]
+
+__all__ = ["STEPS", "GeneratorStepSettings", "generator_key", "referenced_generators", "run_generator"]

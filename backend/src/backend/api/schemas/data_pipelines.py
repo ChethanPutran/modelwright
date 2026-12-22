@@ -48,6 +48,9 @@ class DataNodeStats(Contract):
     rows_out: int | None = Field(None)
     delta: int | None = Field(None)
     outputs: str | None = Field(None, description="display text for non-row outputs ('3 splits')")
+    metrics: dict[str, Any] | None = Field(
+        None, description="step-specific figures: a generator step's generator, revision, seed and verifier funnel"
+    )
     cached_at: datetime | None = Field(None)
 
 
@@ -408,7 +411,7 @@ class DataSample(Contract):
         "fields": {"label": "Mild"},
     }
     id: str
-    label: Literal["original", "augmented"] | None = Field(None)
+    label: Literal["original", "augmented", "synthetic"] | None = Field(None)
     before_file: str | None = Field(None, description="file name for the files endpoint")
     after_file: str | None = Field(None)
     thumbnail_url: str | None = Field(

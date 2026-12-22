@@ -32,6 +32,7 @@ from backend.api.routes import (
     tokenization,
     training,
 )
+from backend.api.routes import data_generators as data_generators_routes
 from backend.api.routes import data_pipelines as data_pipelines_routes
 from backend.api.routes import data_sources as data_sources_routes
 from backend.api.routes import datasets as datasets_routes
@@ -279,6 +280,7 @@ app.include_router(bundles_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(labeling_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_sources_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_pipelines_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(data_generators_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(sweeps_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(checkpoints_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(monitoring_routes.router, prefix=settings.API_V1_PREFIX)

@@ -25,6 +25,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `context.py`: The ``RunContext`` of a preview or build in one project: dataset ids and literal paths a source may read, and the checkpoint (a time limit for previews; pause and stop for builds).
 - `engine.py`: Runs a data graph up to one step: each step upstream of it, in order, on the rows its inputs produced.
 - `frameworks.py`: The frameworks a data pipeline's table steps can run on (the document's ``framework``).
+- `generator_refs.py`: Look up the data generators a data-pipeline document names (its generator steps, D25) before the graph runs.
 - `graph.py`: The data-pipeline document: checks, order, how a step's inputs are merged, node summaries and the YAML view.
 - `pandas_bridge.py`: Rows <-> pandas DataFrames, so a table step can run on pandas without changing what flows between steps.
 - `preview.py`: A preview: the graph run on a sample up to one step, as before/after samples, schema, statistics and diagnostics.
@@ -38,15 +39,15 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Used by other packages (its public interface)
 
-`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `FRAMEWORKS`, `PreviewNotFoundError`, `PreviewTimeout`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `get_preview_store`, `step_catalog`
+`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `FRAMEWORKS`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `writer.MANIFEST`
 
 ### Depends on
 
-`engines.datasets`, `engines.ml.modalities.image`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`
+`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`
 
 ### Imported by
 
-`api.routes`, `api.schemas`, `controllers`, `features.stages`, `dependencies`
+`api.routes`, `api.schemas`, `controllers`, `features.data_generators`, `features.stages`, `dependencies`
 
 ### Settings read
 
@@ -54,10 +55,12 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Tests
 
+- `backend/tests/api/test_data_generators.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/data_pipelines/test_columns.py`
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`
+- `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
 

@@ -50,5 +50,5 @@ def input_columns(document: dict[str, Any], node_id: str, ctx: RunContext) -> di
             return {"columns": [], "message": f"The columns are unknown until the steps before this one run: {reason}"}
         rows.append(run.rows(source))
     step = graph.step_of(graph.nodes_by_id(document)[node_id])
-    merged = graph.merge(step.category, rows)
+    merged = graph.merge(step.category, rows, append=step.appends_inputs)
     return {"columns": describe(merged), "message": None}

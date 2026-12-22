@@ -8,6 +8,7 @@ version records ``produced_by = {execution_id, pipeline_id, pipeline_name, revis
 from __future__ import annotations
 
 import logging
+import shutil
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -21,6 +22,7 @@ from backend.core.features.data_pipelines.steps.output import OutputSettings
 logger = logging.getLogger(__name__)
 
 PLANNING_SHARE = 30.0
+GENERATED_FOLDER = ".generated"  # a dot name: safe_filename never makes one, so no dataset folder clashes
 WRITING_END = 99.0
 
 Report = Callable[..., None]  # report(progress, message, metrics=None)
@@ -38,19 +40,29 @@ def build_dataset(
     document = config.document
     output_id = graph.check_runnable(document)
     checkpoint = control_checkpoint(control)
-    ctx = make_context(config.project_id, datasets, checkpoint, sample_rows=None)
     titles = {node_id: node.get("title") or node_id for node_id, node in graph.nodes_by_id(document).items()}
 
     def planned(done: int, total: int, node_id: str) -> None:
         report(PLANNING_SHARE * done / total, f"{titles[node_id]}: done ({done}/{total} steps)")
 
-    run = engine.run_graph(document, output_id, ctx, on_step=planned)
-    if run.error is not None:
-        raise run.error
+    dataset_id, folder = datasets.new_folder()
+    # Files steps generate (a generator step's images) go beside the content and are removed once it is written.
+    work_dir = folder / GENERATED_FOLDER
+    try:
+        ctx = make_context(
+            config.project_id, datasets, checkpoint, sample_rows=None, generators=config.generators, work_dir=work_dir
+        )
+        run = engine.run_graph(document, output_id, ctx, on_step=planned)
+        if run.error is not None:
+            raise run.error
+    except BaseException:
+        datasets.discard(dataset_id)
+        raise
     rows = run.rows(output_id)
     output_node = graph.nodes_by_id(document)[output_id]
     settings = graph.step_of(output_node).parse(output_id, output_node.get("settings"))
     if not isinstance(settings, OutputSettings):
+        datasets.discard(dataset_id)
         raise TypeError("The output step's settings are not OutputSettings")
 
     def wrote(done: int, total: int) -> None:
@@ -62,11 +74,11 @@ def build_dataset(
         "pipeline_name": config.pipeline_name,
         "revision": str(config.revision),
     }
-    dataset_id, folder = datasets.new_folder()
     try:
         content = folder / safe_filename(settings.dataset.strip())  # beside the store's meta.json, like an upload
         content.mkdir()
         path, manifest = writer.write_dataset(rows, settings, content, output_id, checkpoint, wrote)
+        shutil.rmtree(work_dir, ignore_errors=True)
         manifest.update(
             {
                 "name": settings.dataset.strip(),

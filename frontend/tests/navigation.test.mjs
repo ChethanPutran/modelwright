@@ -10,7 +10,7 @@ test('sections are the rows of the Sidebar design and every page has a unique id
   assert.deepEqual(SECTIONS.map((s) => s.label), ['', 'Data', 'Build', 'Train', 'Ship']);
   assert.deepEqual(SECTIONS.map((s) => s.items.map((i) => i.label)), [
     ['Overview'],
-    ['Datasets', 'Data Pipeline', 'Sources', 'Labeling'],
+    ['Datasets', 'Data Pipeline', 'Sources', 'Generators', 'Labeling'],
     ['Pipeline Canvas', 'Model Studio', 'Components', 'Templates', 'Automations'],
     ['Recipes', 'Runs', 'Compare', 'Sweeps', 'Checkpoints'],
     ['Models', 'Evaluation', 'Deployments', 'Monitoring', 'Batch Inference', 'Artifacts'],

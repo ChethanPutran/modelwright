@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
 from backend.core.features.data_pipelines.rows import RunContext, RunStopped, StepError
@@ -24,6 +25,8 @@ def make_context(
     datasets: DatasetStore,
     checkpoint: Callable[[], None],
     sample_rows: int | None,
+    generators: dict[str, dict[str, Any]] | None = None,
+    work_dir: Path | None = None,
 ) -> RunContext:
     """A context whose sources read only this project's datasets, outputs and the folders steps may read (ISS-0027,
     ISS-0416)."""
@@ -60,6 +63,8 @@ def make_context(
         check_path=check_path,
         checkpoint=checkpoint,
         sample_rows=sample_rows,
+        generators=generators or {},
+        work_dir=work_dir,
     )
 
 

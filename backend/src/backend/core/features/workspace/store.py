@@ -2,7 +2,7 @@
 
 A saved pipeline is the Workspace canvas of a project: a document of stage nodes and edges, with a revision number
 for optimistic concurrency. ``kind`` tells the training pipelines (the Workspace canvas, the default) from the data
-pipelines (``core/features/data_pipelines``); every method works on one kind, so neither screen sees the other's documents.
+pipelines (``core/features/data_pipelines``) and the data generators (``core/features/data_generators``); every method works on one kind, so neither screen sees the other's documents.
 Notifications are derived from runs (``core/features/workspace/notifications.py``); only whether a user has read one is stored
 here.
 """
@@ -23,6 +23,8 @@ from backend.core.platform.database.base import create_engine
 
 TRAINING = "training"
 DATA = "data"
+GENERATOR = "generator"  # data generators (core/features/data_generators, D25)
+ID_PREFIX = {TRAINING: "pl", DATA: "dp", GENERATOR: "dg"}
 
 
 class DefinitionNotFoundError(LookupError):
@@ -192,7 +194,7 @@ class WorkspaceStore:
         await self.ready()
         now = datetime.now(UTC)
         row = PipelineDefinitionRow(
-            id=f"{'dp' if kind == DATA else 'pl'}_{uuid.uuid4().hex[:12]}",
+            id=f"{ID_PREFIX.get(kind, 'pl')}_{uuid.uuid4().hex[:12]}",
             project_id=project_id,
             kind=kind,
             name=name,

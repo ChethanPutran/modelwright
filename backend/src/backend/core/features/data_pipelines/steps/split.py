@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError, seeded
-from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings
+from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt
 
 SPLITS = ("train", "validation", "test")
 FRACTION_TOLERANCE = 1e-6
@@ -23,6 +23,15 @@ class SplitSettings(StepSettings):
     stratified: bool = Field(default=True, json_schema_extra={"label": "Stratified", "type": "boolean"})
     label_column: str = Field(default="label", json_schema_extra={"label": "Stratify by", "type": "text"})
     seed: int = Field(default=0, ge=0, le=2**31 - 1, json_schema_extra={"label": "Seed", "type": "number"})
+    synthetic_rows: Literal["train", "any"] = Field(
+        default="train",
+        description="Generated or synthetic copies go to train, so validation and test hold only real rows",
+        json_schema_extra={
+            "label": "Synthetic rows",
+            "type": "select",
+            "options": [opt("train", "Train only"), opt("any", "Any split")],
+        },
+    )
 
 
 def _counts(n: int, fractions: tuple[float, float, float]) -> list[int]:
@@ -42,10 +51,20 @@ def run_split(node_id: str, s: SplitSettings, rows: list[Row], ctx: RunContext) 
     stratify = s.stratified and any(s.label_column in row.fields for row in rows)
     if s.stratified and not stratify and rows:
         warnings.append((f"No column {s.label_column!r} to stratify by; split at random", "label_column"))
+    assigned: dict[int, str] = {}
+    synthetic = {i for i, row in enumerate(rows) if row.variant == "synthetic"}
+    if s.synthetic_rows == "train" and synthetic and len(synthetic) < len(rows):
+        # Only real rows are split; synthetic ones train. With nothing but synthetic rows the split is the usual one.
+        assigned.update(dict.fromkeys(synthetic, "train"))
+        if s.validation or s.test:
+            warnings.append(
+                (f"{len(synthetic):,} synthetic rows go to train; the fractions apply to the real rows", "synthetic_rows")
+            )
     groups: dict[Any, list[int]] = {}
     for index, row in enumerate(rows):
+        if index in assigned:
+            continue
         groups.setdefault(str(row.fields.get(s.label_column)) if stratify else "", []).append(index)
-    assigned: dict[int, str] = {}
     for group, indexes in sorted(groups.items()):
         ctx.checkpoint()
         order = sorted(indexes, key=lambda i: rows[i].id)

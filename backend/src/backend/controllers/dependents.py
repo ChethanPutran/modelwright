@@ -16,7 +16,12 @@ from backend.controllers.dataset_readers import _has_value
 from backend.core.features.automations import get_automation_store
 from backend.core.features.workspace.store import TRAINING, get_workspace_store
 
-KIND_NAMES = {"pipeline": "saved pipeline", "recipe": "recipe", "automation": "automation"}
+KIND_NAMES = {
+    "pipeline": "saved pipeline",
+    "recipe": "recipe",
+    "automation": "automation",
+    "data_pipeline": "data pipeline",
+}
 
 
 def _steps(document: dict[str, Any]) -> list[dict[str, Any]]:

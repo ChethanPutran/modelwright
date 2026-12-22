@@ -14,6 +14,8 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 - `__init__.py`: The data steps, by id, in the catalog's order: sources, transforms (image, then table), split, output.
 - `base.py`: What a data step is: its catalog entry, its settings model (defaults and limits) and the function that runs it.
+- `combine.py`: The Combine rows step: every row of every input as one table (real rows and generated ones before a split).
+- `generator.py`: The generator source step (D25): rows from a saved data generator of the project, or the newest dataset it wrote.
 - `image_steps.py`: Image transform steps (Pillow): remove bad files, labels from a CSV, resize + normalise, centre crop, augment.
 - `output.py`: The output step: names the dataset a build writes and its format. Planning it checks the settings against its input; ``core/features/data_pipelines/writer.py`` writes the files during a build.
 - `sources.py`: Source steps: an image folder or a table file, from an uploaded dataset or a folder steps may read.
@@ -24,15 +26,15 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Used by other packages (its public interface)
 
-`STEPS`, `StepDef`, `StepResult`, `base.opt`, `output.OutputSettings`, `step_catalog`
+`STEPS`, `StepDef`, `StepResult`, `base.field_specs`, `base.opt`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `step_catalog`
 
 ### Depends on
 
-`engines.datasets`, `engines.ml.modalities.image`
+`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`
 
 ### Imported by
 
-`features.data_pipelines`
+`features.data_generators`, `features.data_pipelines`
 
 ### Settings read
 
@@ -40,6 +42,6 @@ None.
 
 ### Tests
 
-No test imports it directly.
+- `backend/tests/data_pipelines/test_generator_step.py`
 
 <!-- module-facts:end -->

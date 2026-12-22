@@ -43,12 +43,14 @@ LAYER_TEAM = {
 }
 TEAM = {
     "engines.data_collection": "Data",
+    "engines.data_generation": "Data",
     "engines.datasets": "Data",
     "engines.model_studio": "Model Studio",
     "engines.model_import": "Model Studio",
     "engines.runs": "Pipeline engine",
     "features.data_sources": "Data",
     "features.data_pipelines": "Data",
+    "features.data_generators": "Data",
     "features.samples": "Data",
     "features.labeling": "Data",
     "features.workspace": "Identity and tenancy",

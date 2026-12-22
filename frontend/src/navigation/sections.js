@@ -1,5 +1,5 @@
-// The sidebar's sections (Overview, Data, Build, Train, Ship), exactly as the Sidebar design draws them. A dashboard tab
-// is addressed as /dashboard?tab=<key>. Screens without a sidebar row (OTHER_SCREENS) name the row they belong to,
+// The sidebar's sections (Overview, Data, Build, Train, Ship), as the Sidebar design draws them plus Data › Generators
+// (D25). A dashboard tab is addressed as /dashboard?tab=<key>. Screens without a sidebar row (OTHER_SCREENS) name the row they belong to,
 // as the designs highlight it. Pure data and functions, so it can be tested without React.
 
 export const DASHBOARD_TABS = ['builder', 'runs', 'history', 'jobs', 'logs', 'artifacts'];
@@ -15,6 +15,7 @@ export const SECTIONS = [
       { id: 'datasets', label: 'Datasets', icon: 'datasets', path: '/datasets' },
       { id: 'data-pipelines', label: 'Data Pipeline', icon: 'datapipe', path: '/data-pipelines' },
       { id: 'data-sources', label: 'Sources', icon: 'sources', path: '/data-sources' },
+      { id: 'data-generators', label: 'Generators', icon: 'generators', path: '/data-generators' },
       { id: 'labeling', label: 'Labeling', icon: 'labeling', path: '/labeling' },
     ],
   },
@@ -157,6 +158,7 @@ const BACK_LINKS = [
   { pattern: /^\/sweeps\/[^/]+\/?$/, to: () => '/sweeps', label: 'Sweeps' },
   { pattern: /^\/studio\/models\/[^/]+\/?$/, to: () => '/studio/models', label: 'Models' },
   { pattern: /^\/data-pipelines\/[^/]+\/?$/, to: () => '/data-pipelines', label: 'Data pipelines' },
+  { pattern: /^\/data-generators\/[^/]+\/?$/, to: () => '/data-generators', label: 'Generators' },
   { pattern: /^\/runs\/[^/]+\/(?:checkpoints|failure)\/?$/, to: () => '/dashboard?tab=runs', label: 'Runs' },
 ];
 

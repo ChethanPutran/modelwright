@@ -4,7 +4,8 @@ A document is ``{nodes: [{id, step, title, summary, settings, position}], edges:
 edges. A step with several inputs merges them by row id: an output step takes every row of every input (a row in two
 inputs keeps the version of the input further downstream), any other step takes the rows present in all inputs with
 their values combined. That is how "Remove bad files" and "Labels from CSV" side by side feed one "Resize" step, and how
-a "Split" and an "Augment" of its train rows both feed "Write dataset".
+a "Split" and an "Augment" of its train rows both feed "Write dataset". A "Combine rows" step instead takes every row
+of every input (real rows and generated ones, before a split).
 """
 
 from __future__ import annotations
@@ -150,10 +151,20 @@ def check_runnable(document: dict[str, Any]) -> str:
     return str(output["id"])
 
 
-def merge(category: str, inputs: list[list[Row]]) -> list[Row]:
-    """Rows of several inputs (upstream first) as one input, by the rules in the module docstring."""
+def merge(category: str, inputs: list[list[Row]], append: bool = False) -> list[Row]:
+    """Rows of several inputs (upstream first) as one input, by the rules in the module docstring; with ``append`` (a
+    Combine rows step) every row of every input, a repeated id renamed ``<id>~in<k>`` so no row is lost."""
     if len(inputs) == 1:
         return inputs[0]
+    if append:
+        seen: set[str] = set()
+        appended = []
+        for index, rows in enumerate(inputs):
+            for row in rows:
+                row_id = row.id if row.id not in seen else f"{row.id}~in{index}"
+                seen.add(row_id)
+                appended.append(row if row_id == row.id else Row(row_id, row.fields, row.image, row.variant))
+        return appended
     if category == "output":
         merged: dict[str, Row] = {}
         for rows in inputs:

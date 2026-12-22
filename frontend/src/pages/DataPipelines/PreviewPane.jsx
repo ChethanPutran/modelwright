@@ -7,9 +7,9 @@ import { previewFileUrl } from './api';
 
 const VIEWS = [{ id: 'samples', label: 'Samples' }, { id: 'schema', label: 'Schema' }, { id: 'stats', label: 'Stats' }];
 
-function Sample({ pipelineId, previewId, sample }) {
+function Sample({ pipelineId, previewId, sample, fileUrl }) {
   const file = sample.after_file || sample.before_file;
-  const image = sample.thumbnail_url || (file ? previewFileUrl(pipelineId, previewId, file) : null);
+  const image = sample.thumbnail_url || (file ? fileUrl(pipelineId, previewId, file) : null);
   const values = Object.entries(sample.fields || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
   if (!image && values) {
     // A row of a table: its first few values as text (the thumbnail tile has nothing to draw).
@@ -40,12 +40,13 @@ const statText = (s) => {
   return ['min', 'max', 'mean'].filter((k) => typeof s[k] === 'number').map((k) => `${k} ${s[k]}`).join(' · ');
 };
 
-export default function PreviewPane({ pipelineId, preview, nodeTitle, problems = [] }) {
+// `fileUrl(id, previewId, file)` and `title` let the Generators screen show its previews here too.
+export default function PreviewPane({ pipelineId, preview, nodeTitle, problems = [], fileUrl = previewFileUrl, title, sx }) {
   const [view, setView] = useState('samples');
   return (
-    <Box component="section" aria-label="Preview" sx={{ flexShrink: 0, maxHeight: '40%', overflowY: 'auto', borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal' }}>
+    <Box component="section" aria-label="Preview" sx={{ flexShrink: 0, maxHeight: '40%', overflowY: 'auto', borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal', ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{`Preview after "${nodeTitle}"`}</Typography>
+        <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{title || `Preview after "${nodeTitle}"`}</Typography>
         <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>
           {`${preview.samples.length} of ${preview.sampled_rows.toLocaleString()} sampled rows · before → after`}
         </Typography>
@@ -59,7 +60,7 @@ export default function PreviewPane({ pipelineId, preview, nodeTitle, problems =
       ))}
       {view === 'samples' && (
         <Box sx={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          {preview.samples.map((s) => <Sample key={s.id} pipelineId={pipelineId} previewId={preview.preview_id} sample={s} />)}
+          {preview.samples.map((s) => <Sample key={s.id} pipelineId={pipelineId} previewId={preview.preview_id} sample={s} fileUrl={fileUrl} />)}
         </Box>
       )}
       {view === 'schema' && (

@@ -1,0 +1,61 @@
+"""``GET /data-generators/kinds`` and ``/verifiers``: every kind and verifier with its form fields (from the settings
+models, like the data-pipeline step catalog), its default document and the run limits. Fields marked ``advanced`` go
+under the form's Advanced section."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from backend.core.engines.data_generation import (
+    DEFAULT_PREVIEW_ROWS,
+    DEFAULT_RUN_ROWS,
+    GENERATOR_KINDS,
+    MAX_PREVIEW_ROWS,
+    MAX_ROWS_PER_RUN,
+    VERIFIERS,
+    default_document,
+)
+from backend.core.features.data_pipelines.steps.base import field_specs
+
+LIMITS = {
+    "max_rows": MAX_ROWS_PER_RUN,
+    "default_rows": DEFAULT_RUN_ROWS,
+    "preview_rows": DEFAULT_PREVIEW_ROWS,
+    "max_preview_rows": MAX_PREVIEW_ROWS,
+}
+
+
+def kind_catalog() -> list[dict[str, Any]]:
+    out = []
+    for kind in GENERATOR_KINDS.values():
+        specs = field_specs(kind.settings) if kind.available else []
+        out.append(
+            {
+                "id": kind.id,
+                "name": kind.name,
+                "modality": kind.modality,
+                "description": kind.description,
+                "output": kind.output,
+                "fields": [s for s in specs if not s.get("advanced")],
+                "advanced_fields": [s for s in specs if s.get("advanced")],
+                "available": kind.available,
+                "disabled_note": kind.disabled_note,
+                "default_document": default_document(kind) if kind.available else None,
+                "limits": LIMITS,
+            }
+        )
+    return out
+
+
+def verifier_catalog() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": v.id,
+            "name": v.name,
+            "description": v.description,
+            "modalities": sorted(v.modalities),
+            "default_for": sorted(v.default_for),
+            "fields": field_specs(v.settings),
+        }
+        for v in VERIFIERS.values()
+    ]

@@ -23,6 +23,7 @@ class DataPipelineController(BaseController):
         user_id: str | None = None,
         tags: list[str] | None = None,
         auto_execute: bool = True,
+        title: str | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Register the build job and start its run; returns ``job_id`` and ``execution_id``."""
@@ -31,7 +32,7 @@ class DataPipelineController(BaseController):
         job = JobFactory.create_data_pipeline_job(data_pipeline_config=config, user_id=user_id, **kwargs)
         job.metadata["project_id"] = config.project_id
         metadata = JobFactory.create_job_metadata(
-            name=f"Build {config.pipeline_name}",
+            name=title or f"Build {config.pipeline_name}",
             node_type=NodeType.DATA_PIPELINE,
             job=job,
             description=f"Data pipeline {config.pipeline_name} revision {config.revision}",

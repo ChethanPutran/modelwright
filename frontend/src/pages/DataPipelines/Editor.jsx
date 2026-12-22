@@ -15,6 +15,8 @@ import PreviewPane from './PreviewPane.jsx';
 import StepPalette from './StepPalette.jsx';
 import ColumnField from './ColumnFields.jsx';
 import Can from '../../components/ui/Can.jsx';
+import { listGenerators } from '../DataGenerators/api';
+import GeneratorRevisionField from './GeneratorRevisionField.jsx';
 
 // DataPreviewRequest.sample_rows: the contract's default.
 const SAMPLE_ROWS = 200;
@@ -63,6 +65,7 @@ export default function DataPipelineEditor() {
   const [pipeline, setPipeline] = useState(null);
   const [summary, setSummary] = useState(null);
   const [datasets, setDatasets] = useState([]);
+  const [generators, setGenerators] = useState([]);
   const [frameworks, setFrameworks] = useState([]);
   const [view, setView] = useState('graph');
   const [yaml, setYaml] = useState(null);
@@ -89,6 +92,7 @@ export default function DataPipelineEditor() {
     api.listFrameworks().then((f) => { if (!cancelled) setFrameworks(Array.isArray(f) ? f : []); }).catch(() => {});
     api.listDataPipelines().then((list) => { if (!cancelled) setSummary((list || []).find((p) => p.id === id) || null); }).catch(() => {});
     api.listDatasets().then((d) => { if (!cancelled) setDatasets(Array.isArray(d) ? d : []); }).catch(() => {});
+    listGenerators().then((g) => { if (!cancelled) setGenerators(Array.isArray(g) ? g : []); }).catch(() => {});
     return () => { cancelled = true; };
   }, [id]);
 
@@ -122,19 +126,34 @@ export default function DataPipelineEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columnsKey]);
   const fresh = inputColumns.key === columnsKey;
-  const renderField = wantsColumns
-    ? (field, value, onChange) => (field.columns ? (
-      <ColumnField field={field} value={value} onChange={onChange} columns={fresh ? inputColumns.columns : []}
-        message={fresh ? inputColumns.message : 'Looking up the columns…'} />
-    ) : null)
-    : null;
+  const pickedGenerator = node?.step === 'generator' ? generators.find((g) => g.id === node.settings?.generator_id) : null;
+  const renderField = (field, value, onChange) => {
+    if (wantsColumns && field.columns) {
+      return (
+        <ColumnField field={field} value={value} onChange={onChange} columns={fresh ? inputColumns.columns : []}
+          message={fresh ? inputColumns.message : 'Looking up the columns…'} />
+      );
+    }
+    if (node?.step === 'generator' && field.key === 'revision') {
+      return <GeneratorRevisionField field={field} value={value} onChange={onChange} generator={pickedGenerator} />;
+    }
+    return null;
+  };
 
   const framework = pipeline?.document?.framework || DEFAULT_FRAMEWORK;
   const edit = (patch) => {
     setPipeline((cur) => ({ ...cur, document: { ...cur.document, ...patch(cur.document) } }));
     setDirty(true);
   };
-  const changeNode = (next) => edit((d) => ({ nodes: d.nodes.map((n) => (n.id === next.id ? next : n)) }));
+  const changeNode = (next) => {
+    const before = nodes.find((n) => n.id === next.id);
+    // Picking a generator pins its current revision, so a later edit of the generator does not change this pipeline.
+    if (next.step === 'generator' && next.settings?.generator_id !== before?.settings?.generator_id) {
+      const picked = generators.find((g) => g.id === next.settings.generator_id);
+      if (picked) next = { ...next, settings: { ...next.settings, revision: picked.revision } };
+    }
+    edit((d) => ({ nodes: d.nodes.map((n) => (n.id === next.id ? next : n)) }));
+  };
   const changeFramework = (value) => edit(() => ({ framework: value }));
 
   // Palette and canvas edits: add a step (dropped at a position, or placed in the next free slot), move, connect, remove.
@@ -203,11 +222,21 @@ export default function DataPipelineEditor() {
     return api.buildDataset(id);
   }, (job) => setNotice({ severity: 'success', text: `Build started (job ${job.job_id}). Follow it in Active Jobs.` }));
 
-  const optionsFor = (field) => (!field.options && field.key === 'dataset_id' ? datasets.map((d) => ({ value: d.id, label: [d.name, d.kind_short_label || d.kind, d.version].filter(Boolean).join(' · ') })) : null);
+  const optionsFor = (field) => {
+    if (field.options) return null;
+    if (field.key === 'dataset_id') return datasets.map((d) => ({ value: d.id, label: [d.name, d.kind_short_label || d.kind, d.version].filter(Boolean).join(' · ') }));
+    if (field.key === 'generator_id') return generators.map((g) => ({ value: g.id, label: `${g.name} · ${g.modality} · r${g.revision}` }));
+    return null;
+  };
   // A source that reads an uploaded dataset shows the dataset's name, not its id.
   const namedDocument = !pipeline ? null : {
     ...pipeline.document,
     nodes: pipeline.document.nodes.map((n) => {
+      const generator = n.step === 'generator' && generators.find((g) => g.id === n.settings?.generator_id);
+      if (generator) {
+        const rows = n.settings?.mode === 'latest_dataset' ? 'newest dataset' : `${Number(n.settings?.rows || 0).toLocaleString()} rows`;
+        return { ...n, summary: `${generator.name} · ${n.settings?.revision ? `r${n.settings.revision}` : 'latest'} · ${rows}` };
+      }
       const picked = datasets.find((d) => d.id === n.settings?.dataset_id && !n.settings?.path);
       return picked ? { ...n, summary: [picked.name, picked.version].filter(Boolean).join(' · ') } : n;
     }),

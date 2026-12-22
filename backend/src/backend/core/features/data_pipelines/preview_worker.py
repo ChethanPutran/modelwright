@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import logging
 import multiprocessing
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, field
 from datetime import datetime
 from multiprocessing.connection import Connection
 from pathlib import Path
@@ -55,6 +56,7 @@ class PreviewJob:
     now: datetime
     settings: dict[str, Any]
     columns_only: bool = False  # answer with the columns reaching ``node_id`` instead of a preview
+    generators: dict[str, dict[str, Any]] = field(default_factory=dict)  # looked-up generators (D25)
 
 
 def _child(conn: Connection, job: PreviewJob) -> None:
@@ -68,7 +70,17 @@ def _child(conn: Connection, job: PreviewJob) -> None:
         setattr(settings, name, value)
     try:
         datasets = DatasetStore(Path(job.datasets_root), job.datasets_max_bytes)
-        ctx = make_context(job.project_id, datasets, deadline_checkpoint(PREVIEW_TIME_LIMIT_SECONDS), job.sample_rows)
+        # Files a step generates (images of a generator step) live only as long as this process: a preview saves the
+        # samples it shows into its own folder.
+        work = tempfile.TemporaryDirectory(prefix="mw-preview-")
+        ctx = make_context(
+            job.project_id,
+            datasets,
+            deadline_checkpoint(PREVIEW_TIME_LIMIT_SECONDS),
+            job.sample_rows,
+            generators=job.generators,
+            work_dir=Path(work.name),
+        )
         if job.columns_only:
             from backend.core.features.data_pipelines.columns import input_columns
 
@@ -81,6 +93,8 @@ def _child(conn: Connection, job: PreviewJob) -> None:
         conn.send(("error", type(exc).__name__, str(exc), getattr(exc, "node_id", None), getattr(exc, "field", None)))
     finally:
         conn.close()
+        if "work" in locals():
+            work.cleanup()
 
 
 def _error(kind: str, message: str, node_id: str | None, field: str | None) -> Exception:
