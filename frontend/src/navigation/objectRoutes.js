@@ -18,6 +18,7 @@ const OBJECT_ROUTES = {
   artifact: () => '/dashboard?tab=artifacts',
   automation: () => '/automations',
   data_pipeline: (id) => `/data-pipelines/${enc(id)}`,
+  data_generator: (id) => `/data-generators/${enc(id)}`,
   secret: () => '/secrets',
 };
 

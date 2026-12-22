@@ -35,6 +35,8 @@ const Templates = lazy(() => import('./pages/Templates'));
 const Automations = lazy(() => import('./pages/Automations'));
 const DataPipelines = lazy(() => import('./pages/DataPipelines'));
 const DataPipelineEditor = lazy(() => import('./pages/DataPipelines/Editor.jsx'));
+const DataGenerators = lazy(() => import('./pages/DataGenerators'));
+const DataGeneratorEditor = lazy(() => import('./pages/DataGenerators/Editor.jsx'));
 const ImportModel = lazy(() => import('./pages/ImportModel'));
 const ComponentLibrary = lazy(() => import('./pages/ModelStudio/components/views/ComponentLibrary.jsx'));
 const TaskWizard = lazy(() => import('./pages/TaskWizard'));
@@ -163,6 +165,8 @@ function App() {
                 <Route path="/automations" element={<Automations />} />
                 <Route path="/data-pipelines" element={<DataPipelines />} />
                 <Route path="/data-pipelines/:id" element={<DataPipelineEditor />} />
+                <Route path="/data-generators" element={<DataGenerators />} />
+                <Route path="/data-generators/:id" element={<DataGeneratorEditor />} />
                 <Route path="*" element={<Navigate to="/overview" replace />} />
               </Routes>
               )}
