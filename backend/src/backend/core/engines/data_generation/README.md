@@ -21,27 +21,31 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 - `records.py`: What a generator yields and what it may use while it runs.
 - `run.py`: Run a generator: generate the rows, then pass them through the verifier chain; count what each verifier dropped.
 - `kinds/`: The generator kinds, by id, in the catalog's order. Kinds without a ``generate`` function are listed as coming soon.
+- `llm/`: Language-model clients for text kinds (D25 §5): an OpenAI-compatible server or the Anthropic API, behind one ``LLMClient.complete`` call, with a cost cap (``Budget``), a response cache and a network check of base URLs.
 - `verifiers/`: The verifiers, by id, in the catalog's order.
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `VERIFIERS`, `default_document`, `generate`, `parse`
+`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `default_document`, `generate`, `parse`
 
 ### Depends on
 
-No other backend package.
+`engines.data_collection`, `platform.config`
 
 ### Imported by
 
-`api.routes`, `api.schemas`, `features.data_generators`, `features.data_pipelines.steps`
+`api.routes`, `api.schemas`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`
 
 ### Settings read
 
-None.
+`DATA_GENERATION_LLM_URLS`
 
 ### Tests
 
 - `backend/tests/data_generation/test_generators.py`
+- `backend/tests/data_generation/test_llm.py`
+- `backend/tests/data_generation/test_text_verifiers.py`
+- `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 
 <!-- module-facts:end -->

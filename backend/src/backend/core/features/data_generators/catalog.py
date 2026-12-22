@@ -40,6 +40,8 @@ def kind_catalog() -> list[dict[str, Any]]:
                 "advanced_fields": [s for s in specs if s.get("advanced")],
                 "available": kind.available,
                 "disabled_note": kind.disabled_note,
+                "warning": kind.warning,
+                "calls_model": kind.calls_model,
                 "default_document": default_document(kind) if kind.available else None,
                 "limits": LIMITS,
             }

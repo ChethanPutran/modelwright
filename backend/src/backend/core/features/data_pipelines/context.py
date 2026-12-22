@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.datasets.store import DatasetError, DatasetStore
+from backend.core.engines.datasets.store import DatasetError, DatasetStore, safe_filename
 from backend.core.features.data_pipelines.rows import RunContext, RunStopped, StepError
 from backend.core.pipeline.engine.artifact_resolver import (
     ArtifactResolutionError,
@@ -27,6 +27,10 @@ def make_context(
     sample_rows: int | None,
     generators: dict[str, dict[str, Any]] | None = None,
     work_dir: Path | None = None,
+    secrets: dict[str, str] | None = None,
+    secret_errors: dict[str, str] | None = None,
+    progress: Callable[[str, float, str], None] | None = None,
+    columns_only: bool = False,
 ) -> RunContext:
     """A context whose sources read only this project's datasets, outputs and the folders steps may read (ISS-0027,
     ISS-0416)."""
@@ -57,7 +61,7 @@ def make_context(
             raise StepError(f"{value} does not exist", field="path")
         return resolved
 
-    return RunContext(
+    context = RunContext(
         project_id=project_id,
         dataset_path=dataset_path,
         check_path=check_path,
@@ -65,7 +69,21 @@ def make_context(
         sample_rows=sample_rows,
         generators=generators or {},
         work_dir=work_dir,
+        secrets=secrets or {},
+        secret_errors=secret_errors or {},
+        cache_dir=generation_cache_dir(project_id),
+        columns_only=columns_only,
     )
+    if progress is not None:
+        context.progress = progress
+    return context
+
+
+def generation_cache_dir(project_id: str) -> Path:
+    """Where model answers of the project's generators are cached (``var/cache/data_generation/<project>``)."""
+    from backend.core.platform.config import settings
+
+    return Path(settings.RUNTIME_PATH) / "cache" / "data_generation" / safe_filename(project_id)
 
 
 def control_checkpoint(control: Callable[[], str | None]) -> Callable[[], None]:

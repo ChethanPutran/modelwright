@@ -26,7 +26,8 @@ from backend.core.engines.data_generation.verifiers.checks import (
     check_validity,
 )
 
-AVAILABLE = [kind for kind in GENERATOR_KINDS.values() if kind.available]
+# Kinds that call a model are tested with a fake client in test_llm.py.
+AVAILABLE = [kind for kind in GENERATOR_KINDS.values() if kind.available and not kind.calls_model]
 
 
 def _run(kind_id: str, rows: int, seed: int, work_dir: Path, **settings: object) -> list[dict]:
@@ -107,7 +108,7 @@ def test_bad_settings_name_the_field():
 def test_unavailable_kinds_and_misplaced_verifiers_are_refused():
     document = default_document(GENERATOR_KINDS["tabular.classification"])
     with pytest.raises(GeneratorError, match="not available"):
-        parse({**document, "kind": "text.llm", "modality": "text"})
+        parse({**document, "kind": "image.diffusion", "modality": "image"})
     with pytest.raises(GeneratorError) as caught:
         parse({**document, "verifiers": [{"id": "nope", "settings": {}}]})
     assert caught.value.field == "verifiers.0"

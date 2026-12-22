@@ -39,3 +39,16 @@ test('dirty check, funnel text and field errors', () => {
   assert.deepEqual(doc.fieldError({ detail: { message: 'bad', field: 'settings.x' } }), { field: 'settings.x', message: 'bad' });
   assert.equal(doc.fieldError({ detail: 'nope' }), null);
 });
+
+test('cost, model-call summary and resource options', () => {
+  assert.equal(doc.costText(0.01234), '$0.0123');
+  assert.equal(doc.costText(12.5), '$12.50');
+  assert.equal(doc.costText(undefined), '');
+  assert.equal(doc.generationText(null), '');
+  const text = doc.generationText({ requests: 3, cached: 1, input_tokens: 1200, output_tokens: 800, cost: 0.02, stopped: 'cost_cap' });
+  assert.match(text, /^3 requests \(\+1 cached\)/);
+  assert.match(text, /1,200 tokens in, 800 out/);
+  assert.match(text, /stopped at the cost cap/);
+  assert.equal(doc.resourceOptions({ optionsFrom: 'other' }, []), null);
+  assert.deepEqual(doc.resourceOptions({ optionsFrom: 'datasets' }, [{ id: 'd1', name: 'reviews', version: 'v2' }]), [{ value: 'd1', label: 'reviews v2' }]);
+});

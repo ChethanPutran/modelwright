@@ -68,8 +68,17 @@ _RUN = {
     "dataset_version": "v2",
     "started_at": "2026-12-22T10:00:00Z",
     "ended_at": "2026-12-22T10:00:09Z",
+    "cost": None,
 }
 _FUNNEL = {"generated": 10000, "kept": 9812, "dropped": {"dedup:duplicate": 188}}
+_ESTIMATE = {
+    "rows": 1000,
+    "requests": 100,
+    "input_tokens": 19500,
+    "max_output_tokens": 800000,
+    "max_cost": 16.078,
+    "cost_cap": 5.0,
+}
 
 
 class GeneratorLimits(Contract):
@@ -103,6 +112,8 @@ class GeneratorKindSpec(Contract):
     advanced_fields: list[dict[str, Any]]
     available: bool
     disabled_note: str | None = Field(None)
+    warning: str | None = Field(None, description="shown beside the kind, e.g. a model provider's terms")
+    calls_model: bool = Field(False, description="costs money or GPU time per row; previews stay small")
     default_document: dict[str, Any] | None = Field(None, description="the document of a new generator of this kind")
     limits: GeneratorLimits
 
@@ -140,6 +151,7 @@ class GeneratorRun(Contract):
     dataset_version: str | None = Field(None)
     started_at: datetime | None = Field(None)
     ended_at: datetime | None = Field(None)
+    cost: float | None = Field(None, description="what the run's model calls cost; null for kinds that call none")
 
 
 class DataGeneratorSummary(Contract):
@@ -231,6 +243,9 @@ class GeneratorPreview(DataPreview):
     }
     funnel: GeneratorFunnel | None = Field(None, description="null when the preview failed")
     verifier_metrics: dict[str, Any]
+    generation: dict[str, Any] | None = Field(
+        None, description="kinds that call a model: requests, cached, tokens, cost and why it stopped"
+    )
     saved: bool = Field(description="whether the previewed document is the saved one")
 
 
@@ -241,6 +256,22 @@ class GeneratorRunRequest(Contract):
         None, max_length=120, description="null: the document's, else the generator's name"
     )
     revision: int | None = Field(None, ge=1, description="null: the latest saved revision")
+    cost_cap: float | None = Field(
+        None,
+        ge=0,
+        le=100_000,
+        description="for kinds that call a model: this run's cap ($); null keeps the generator's",
+    )
+
+
+class GeneratorEstimate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = _ESTIMATE
+    rows: int
+    requests: int = Field(description="model requests the run will make (more if answers come back short)")
+    input_tokens: int = Field(description="estimated prompt tokens")
+    max_output_tokens: int = Field(description="every answer at its max tokens: the worst case")
+    max_cost: float = Field(description="the most the run can cost before its cap; the cap stops it earlier")
+    cost_cap: float | None = Field(None, description="the generator's cost cap; null for none")
 
 
 class GenerationReport(GeneratorRun):
@@ -257,6 +288,9 @@ class GenerationReport(GeneratorRun):
     seed: int | None = Field(None)
     funnel: GeneratorFunnel | None = Field(None)
     verifier_metrics: dict[str, Any]
+    generation: dict[str, Any] | None = Field(
+        None, description="kinds that call a model: requests, cached, tokens, cost, cost_cap and why it stopped"
+    )
     splits: dict[str, int]
     schema_: list[dict[str, Any]] = Field(alias="schema")
 

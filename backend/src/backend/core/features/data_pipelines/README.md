@@ -39,11 +39,11 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Used by other packages (its public interface)
 
-`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `FRAMEWORKS`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `writer.MANIFEST`
+`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `FRAMEWORKS`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `writer.MANIFEST`
 
 ### Depends on
 
-`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`
+`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -60,6 +60,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_columns.py`
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`
+- `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`

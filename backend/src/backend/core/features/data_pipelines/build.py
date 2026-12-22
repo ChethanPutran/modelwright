@@ -17,6 +17,7 @@ from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuil
 from backend.core.engines.datasets.store import DatasetStore, safe_filename
 from backend.core.features.data_pipelines import engine, graph, writer
 from backend.core.features.data_pipelines.context import control_checkpoint, make_context
+from backend.core.features.data_pipelines.generator_refs import referenced_secrets
 from backend.core.features.data_pipelines.steps.output import OutputSettings
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,31 @@ GENERATED_FOLDER = ".generated"  # a dot name: safe_filename never makes one, so
 WRITING_END = 99.0
 
 Report = Callable[..., None]  # report(progress, message, metrics=None)
+
+
+def generation_cost(node_stats: dict[str, dict[str, Any]]) -> float | None:
+    """What the build's model calls cost (the generator steps' ``generation.cost``); None when none called a model."""
+    costs = [
+        float(generation.get("cost") or 0.0)
+        for stats in node_stats.values()
+        if (generation := (stats.get("metrics") or {}).get("generation"))
+    ]
+    return round(sum(costs), 6) if costs else None
+
+
+def _generator_secrets(config: DataPipelineBuildConfig) -> tuple[dict[str, str], dict[str, str]]:
+    """The secrets the build's generators reference, as ``with_secrets`` resolved them for this step (it read them
+    through the secret store before the handler started, and failed the step on a denied one)."""
+    from backend.core.tenancy.secrets.runtime import step_secret
+
+    values: dict[str, str] = {}
+    reasons: dict[str, str] = {}
+    for name in referenced_secrets(config.generators):
+        try:
+            values[name] = step_secret(name)
+        except KeyError as exc:
+            reasons[name] = str(exc.args[0]) if exc.args else "not resolved for this step"
+    return values, reasons
 
 
 def build_dataset(
@@ -42,15 +68,33 @@ def build_dataset(
     checkpoint = control_checkpoint(control)
     titles = {node_id: node.get("title") or node_id for node_id, node in graph.nodes_by_id(document).items()}
 
+    steps_done = 0
+
     def planned(done: int, total: int, node_id: str) -> None:
+        nonlocal steps_done
+        steps_done = done
         report(PLANNING_SHARE * done / total, f"{titles[node_id]}: done ({done}/{total} steps)")
+
+    def in_step(node_id: str, fraction: float, message: str) -> None:
+        total = max(1, len(titles))
+        report(PLANNING_SHARE * (steps_done + min(max(fraction, 0.0), 1.0)) / total, f"{titles[node_id]}: {message}")
+
+    secrets, secret_errors = _generator_secrets(config)
 
     dataset_id, folder = datasets.new_folder()
     # Files steps generate (a generator step's images) go beside the content and are removed once it is written.
     work_dir = folder / GENERATED_FOLDER
     try:
         ctx = make_context(
-            config.project_id, datasets, checkpoint, sample_rows=None, generators=config.generators, work_dir=work_dir
+            config.project_id,
+            datasets,
+            checkpoint,
+            sample_rows=None,
+            generators=config.generators,
+            work_dir=work_dir,
+            secrets=secrets,
+            secret_errors=secret_errors,
+            progress=in_step,
         )
         run = engine.run_graph(document, output_id, ctx, on_step=planned)
         if run.error is not None:

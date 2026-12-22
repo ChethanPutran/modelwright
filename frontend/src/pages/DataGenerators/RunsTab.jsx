@@ -8,6 +8,7 @@ import Can from '../../components/ui/Can.jsx';
 import { errorText } from '../../utils/plannedAction';
 import { formatAgo } from '../../utils/format';
 import { controlRun, listRuns } from './api';
+import { costText } from './generatorDocument';
 
 const ACTIVE = ['running', 'queued', 'pending', 'paused'];
 const POLL_MS = 3000;
@@ -38,6 +39,7 @@ export default function RunsTab({ generatorId, refresh, onReport }) {
   };
 
   if (state.loading) return <LinearProgress />;
+  const hasCost = state.runs.some((r) => typeof r.cost === 'number');
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {state.error && <Alert severity="error">{state.error}</Alert>}
@@ -48,7 +50,7 @@ export default function RunsTab({ generatorId, refresh, onReport }) {
           <TableHead>
             <TableRow>
               <TableCell>Status</TableCell><TableCell align="right">Rev</TableCell><TableCell align="right">Rows</TableCell>
-              <TableCell>Dataset</TableCell><TableCell>Started</TableCell><TableCell />
+              <TableCell>Dataset</TableCell>{hasCost && <TableCell align="right">Cost</TableCell>}<TableCell>Started</TableCell><TableCell />
             </TableRow>
           </TableHead>
           <TableBody>
@@ -62,6 +64,7 @@ export default function RunsTab({ generatorId, refresh, onReport }) {
                 <TableCell align="right">{r.revision ? `r${r.revision}` : '—'}</TableCell>
                 <TableCell align="right">{r.rows_kept != null ? `${r.rows_kept.toLocaleString()} of ${(r.rows_requested ?? r.rows_kept).toLocaleString()}` : (r.rows_requested?.toLocaleString() ?? '—')}</TableCell>
                 <TableCell>{r.dataset_id ? <RouterLink to={`/datasets/${encodeURIComponent(r.dataset_id)}`}>{`${r.dataset_name} ${r.dataset_version || ''}`}</RouterLink> : '—'}</TableCell>
+                {hasCost && <TableCell align="right">{costText(r.cost) || '—'}</TableCell>}
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.started_at ? formatAgo(r.started_at) : '—'}</TableCell>
                 <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   <Can action="write" what="control a run">

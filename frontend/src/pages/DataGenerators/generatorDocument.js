@@ -51,6 +51,33 @@ export function funnelText(funnel) {
   return dropped.length ? `${head} · dropped ${dropped.map(([k, n]) => `${k} ${n.toLocaleString()}`).join(', ')}` : head;
 }
 
+const STOP_REASONS = {
+  cost_cap: 'stopped at the cost cap',
+  attempts: 'stopped: the model kept answering with fewer rows than asked',
+};
+
+/** '$0.0123' (four places under a dollar), or '' when there is no cost (a kind that calls no model). */
+export const costText = (cost) => (typeof cost === 'number' ? `$${cost < 1 ? cost.toFixed(4) : cost.toFixed(2)}` : '');
+
+/** What a kind that calls a model did: requests (and cached answers), tokens, cost and why it stopped early. */
+export function generationText(generation) {
+  if (!generation) return '';
+  const requests = `${generation.requests ?? 0} request${generation.requests === 1 ? '' : 's'}`;
+  const cached = generation.cached ? ` (+${generation.cached} cached)` : '';
+  const tokens = `${(generation.input_tokens ?? 0).toLocaleString()} tokens in, ${(generation.output_tokens ?? 0).toLocaleString()} out`;
+  const parts = [`${requests}${cached}`, tokens, costText(generation.cost ?? 0)];
+  if (generation.failed_requests) parts.push(`${generation.failed_requests} failed`);
+  if (generation.unparseable_answer) parts.push(`${generation.unparseable_answer} unreadable`);
+  if (generation.stopped) parts.push(STOP_REASONS[generation.stopped] || `stopped: ${generation.stopped}`);
+  return parts.join(' · ');
+}
+
+/** Options of a field that names a project resource (`optionsFrom`), such as the decontamination verifier's dataset. */
+export function resourceOptions(field, datasets) {
+  if (field?.optionsFrom !== 'datasets') return null;
+  return (datasets || []).map((d) => ({ value: d.id, label: d.version ? `${d.name} ${d.version}` : d.name }));
+}
+
 /** A field error from the API ({ detail: { message, field } }) as { field, message }; field is e.g. 'settings.n_classes'. */
 export function fieldError(err) {
   const detail = err?.detail;

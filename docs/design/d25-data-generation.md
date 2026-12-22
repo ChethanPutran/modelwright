@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phases 2 to 4 are not built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phases 3 and 4 are not built. Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -56,6 +56,8 @@ generator (registry, per modality)  ->  verifier chain (ordered steps)  ->  data
 Procedural generators have exact labels, so they are the safe first slice and good test fixtures.
 
 ## 5. LLM backends (text generation)
+
+> As built in phase 2: the OpenAI-compatible and Anthropic backends; the platform-model backend is listed as coming soon. See §8.11.
 
 One interface `LLMClient.complete(messages, params) -> str` with three implementations:
 
@@ -264,6 +266,19 @@ Each generated row gets a `_synthetic` field: `{"generator_id", "revision", "kin
 - **Combine rows.** Several inputs to a step are merged by row id (an intersection), which cannot mix real and generated rows. The new `combine` step (`StepDef.appends_inputs`) appends its inputs and renames repeated ids to `<id>~in<k>`.
 - **Split.** `synthetic_rows: "train" | "any"` (default `train`) sends synthetic rows to train only when real rows are also present; Synthesize-step copies are synthetic too.
 - **Not built in phase 1:** the `api/planned` contract step (the real routes were written directly), the Datasets-list "Generator" badge and the explorer's synthetic share (§9.7), the unsaved-changes guard on leaving the editor, and a command-palette entry. They are TODO items.
+
+### 8.11 As built in phase 2 (LLM text)
+
+- **Kind `text.llm`** (`kinds/llm_text.py`, `calls_model=True`): settings for the backend, model, `base_url`, `api_key`, task (`classification` or `instruction`), description, labels (`label: meaning`), topics, styles, few-shot examples written in the generator, rows per request, max tokens, temperature, JSON mode, concurrency, requests per minute, timeout, prices per million tokens and `max_cost`. Prompts walk a seeded grid of topic × style × label; the label of a row comes from its grid cell, not from the model. Few-shot examples are the ones in the document; sampling them from a project dataset is a TODO item.
+- **Backends** (`engines/data_generation/llm/`): `LLMClient.complete(system, user, max_tokens, json_schema) -> Completion` (text, token counts, stop reason). `openai_compatible.py` uses httpx (retries on 408, 409, 429 and 5xx with backoff, no redirects, `response_format` JSON). `anthropic_api.py` uses the Anthropic SDK (structured output with the row schema, low effort, server-side refusal fallback; default model `claude-opus-5-6`, which needs 30-day data retention). The platform-model backend (a stored or deployed Modelwright model) is shown as coming soon.
+- **Network policy.** `base_url` must be public HTTPS, or start with a prefix listed in the new setting `DATA_GENERATION_LLM_URLS` (for example a vLLM or Ollama server on the local network). `llm/endpoint.py` checks it with the scrapers' public-address rule.
+- **Keys.** `api_key` accepts only `secret://NAME`, read from the secret store under stage `data_pipeline` (D17). Builds read it with `with_secrets`; previews read it in the API process and pass the value to the preview child, which has no store access. Keys never enter the document, logs or the cache.
+- **Cost.** `Budget` reserves the worst case of a request (prompt estimate plus `max_tokens`) before sending it and settles the real usage after, so concurrent requests cannot overrun `max_cost`; at the cap the run stops and keeps its rows (`generation.stopped = "cost_cap"`). `GET /data-generators/{id}/estimate?rows=` returns requests, input tokens, the worst-case output tokens and cost; the run request takes `cost_cap`, which replaces the generator's cap for that run. The cost is in the step metrics (`generation`), the report and the Runs list.
+- **Response cache.** Answers are stored under `var/cache/data_generation/<project>/`, keyed by a hash of the backend, model, prompt, parameters, seed and request index, so a resumed or repeated run with the same seed does not pay twice; a changed seed asks again.
+- **Errors.** A failing first request fails the run with the provider's message (wrong key, unknown model); later failures and unreadable answers are counted in `generation` and the run goes on.
+- **Previews** of a kind that calls a model are capped at `DEFAULT_PREVIEW_ROWS` (20) rows and `PREVIEW_MODEL_TIME_LIMIT_SECONDS` (180 s). Asking a pipeline for its columns does not call the model.
+- **Text verifiers** (`verifiers/text_checks.py`): `refusal` (refusals and boilerplate), `near_dedup` (MinHash with LSH bands), `decontaminate` (word n-gram overlap with a project dataset, so evaluation rows do not leak into training data). Length is checked by `validity`. A language verifier needs a language-identification dependency and is a TODO item.
+- **Terms.** The kind carries a warning about provider terms on training competing models; the editor shows it above the settings.
 
 ## 9. Frontend design
 

@@ -360,6 +360,12 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "boolean",
                             "Off blocks scrapers from local and private addresses.",
                         ),
+                        f(
+                            "DATA_GENERATION_LLM_URLS",
+                            "Private model servers for data generators",
+                            "list",
+                            "Base URLs on private networks that LLM data generators may call; public HTTPS needs none.",
+                        ),
                     ],
                 ),
             ],

@@ -12,7 +12,7 @@ import { errorText } from '../../utils/plannedAction';
 import { listSteps } from '../DataPipelines/api';
 import PreviewPane from '../DataPipelines/PreviewPane.jsx';
 import * as api from './api';
-import { MODALITY_LABELS, fieldError, funnelText, isDirty } from './generatorDocument';
+import { MODALITY_LABELS, fieldError, funnelText, generationText, isDirty, resourceOptions } from './generatorDocument';
 import VerifierChain from './VerifierChain.jsx';
 import GenerateDialog from './GenerateDialog.jsx';
 import RunsTab from './RunsTab.jsx';
@@ -46,6 +46,7 @@ export default function DataGeneratorEditor() {
   const [generating, setGenerating] = useState(false);
   const [runsVersion, setRunsVersion] = useState(0);
   const [reportRun, setReportRun] = useState(null);
+  const [datasets, setDatasets] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +54,8 @@ export default function DataGeneratorEditor() {
     api.getGenerator(id).then((g) => { if (!cancelled) { setSaved(g); setEdited(g); } }).catch(fail);
     api.listKinds().then((k) => !cancelled && setKinds(k || [])).catch(fail);
     api.listVerifiers().then((v) => !cancelled && setVerifiers(v || [])).catch(fail);
+    // Verifier fields may name a project dataset (decontamination's evaluation set).
+    api.listDatasets().then((d) => !cancelled && setDatasets(Array.isArray(d) ? d : [])).catch(() => {});
     // The formats a dataset can be written in come from the Write dataset step of the data-pipeline catalog.
     listSteps().then((steps) => {
       const field = (steps || []).find((s) => s.id === 'write_dataset')?.fields?.find((f) => f.key === 'format');
@@ -139,6 +142,13 @@ export default function DataGeneratorEditor() {
               slotProps={{ htmlInput: { maxLength: 120 } }} />
             <Section title="Settings">
               {kind?.description && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{kind.description}</Typography>}
+              {kind?.warning && <Callout tone="warning">{kind.warning}</Callout>}
+              {kind?.calls_model && (
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {'Keys are project secrets: add one on the '}<RouterLink to="/secrets">Secrets</RouterLink>
+                  {' screen, allow it for the Data pipeline stage, and write secret://NAME. Previews make a few paid requests; answers are cached.'}
+                </Typography>
+              )}
               {problem?.field?.startsWith('settings') && <Callout tone="warning">{problem.message}</Callout>}
               <SchemaFields fields={settingsFields} values={doc.settings} onChange={(settings) => setDoc({ settings })} disabled={busy} />
               {kind?.advanced_fields?.length > 0 && (
@@ -166,6 +176,7 @@ export default function DataGeneratorEditor() {
                 helperText="Optional: a 0/1 column that marks synthetic rows (it becomes a feature unless you drop it)" />
             </Section>
             <VerifierChain chain={doc.verifiers} verifiers={verifiers} modality={doc.modality} disabled={busy} errorIndex={errorIndex}
+              optionsFor={(field) => resourceOptions(field, datasets)}
               onChange={(chain) => setDoc({ verifiers: chain })} />
             <Section title="Used by">
               {saved.used_by.length === 0
@@ -186,6 +197,7 @@ export default function DataGeneratorEditor() {
             ) : (
               <>
                 {preview.funnel && <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{funnelText(preview.funnel)}</Typography>}
+                {preview.generation && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{generationText(preview.generation)}</Typography>}
                 <PreviewPane pipelineId={id} preview={preview} fileUrl={api.previewFileUrl} title="Generated rows" sx={{ maxHeight: 'none', borderTop: 0, p: 0 }}
                   problems={(preview.diagnostics || []).map((d) => ({ ...d, title: null }))} />
               </>
@@ -196,7 +208,7 @@ export default function DataGeneratorEditor() {
         </Box>
       )}
       {generating && saved && (
-        <GenerateDialog generator={saved} limits={kind?.limits} onClose={() => setGenerating(false)}
+        <GenerateDialog generator={saved} limits={kind?.limits} callsModel={Boolean(kind?.calls_model)} onClose={() => setGenerating(false)}
           onStarted={() => { setGenerating(false); setRunsVersion((v) => v + 1); setTab('runs'); setNotice({ severity: 'success', text: 'Generating. Follow it in Runs.' }); }} />
       )}
     </Box>

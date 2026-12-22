@@ -1,8 +1,9 @@
 """Runs a data-pipeline preview in a child process with a hard time limit (ISS-0159).
 
-The preview's own checkpoint stops it between rows after ``PREVIEW_TIME_LIMIT_SECONDS``; a step stuck inside one call
-(a slow or hostile file decode) never reaches that check, so the parent kills the child once
-``PREVIEW_TIME_LIMIT_SECONDS + PREVIEW_KILL_GRACE_SECONDS`` have passed. The child is started with ``spawn`` (a fork of
+The preview's own checkpoint stops it between rows after ``PreviewJob.time_limit`` (``PREVIEW_TIME_LIMIT_SECONDS``, or
+``PREVIEW_MODEL_TIME_LIMIT_SECONDS`` when a generator calls a model); a step stuck inside one call (a slow or hostile
+file decode) never reaches that check, so the parent kills the child once ``time_limit + PREVIEW_KILL_GRACE_SECONDS``
+have passed. The child is started with ``spawn`` (a fork of
 the threaded API process could inherit held locks); it rebuilds the dataset store and the few settings the preview's
 path checks read from a ``PreviewJob``, and sends back ``("ok", result)`` or ``("error", kind, message, node_id,
 field)`` over a pipe.
@@ -27,7 +28,14 @@ logger = logging.getLogger(__name__)
 
 # Settings the child needs for the preview's path checks (core/pipeline/engine/artifact_resolver.check_input_path);
 # copied because tests and the Settings screen change them in the running process.
-PREVIEW_SETTINGS = ("RUNTIME_PATH", "INPUT_PATH_ROOTS", "INPUT_PATH_CHECK", "DATA_STORAGE_PATH", "MODEL_STORAGE_PATH")
+PREVIEW_SETTINGS = (
+    "RUNTIME_PATH",
+    "INPUT_PATH_ROOTS",
+    "INPUT_PATH_CHECK",
+    "DATA_STORAGE_PATH",
+    "MODEL_STORAGE_PATH",
+    "DATA_GENERATION_LLM_URLS",  # an LLM generator's base URL is checked in the child
+)
 JOIN_SECONDS = 5.0
 # Errors rebuilt with their type in the parent; anything else becomes PreviewWorkerError with its message.
 _KNOWN_ERRORS: dict[str, type[Exception]] = {
@@ -57,6 +65,11 @@ class PreviewJob:
     settings: dict[str, Any]
     columns_only: bool = False  # answer with the columns reaching ``node_id`` instead of a preview
     generators: dict[str, dict[str, Any]] = field(default_factory=dict)  # looked-up generators (D25)
+    # Secrets the generators reference, read by the parent through the project's secret store (and the reasons of
+    # those it could not read); the values cross the pipe to the child only.
+    secrets: dict[str, str] = field(default_factory=dict, repr=False)
+    secret_errors: dict[str, str] = field(default_factory=dict)
+    time_limit: float = PREVIEW_TIME_LIMIT_SECONDS  # longer for generators that call a model
 
 
 def _child(conn: Connection, job: PreviewJob) -> None:
@@ -76,10 +89,13 @@ def _child(conn: Connection, job: PreviewJob) -> None:
         ctx = make_context(
             job.project_id,
             datasets,
-            deadline_checkpoint(PREVIEW_TIME_LIMIT_SECONDS),
+            deadline_checkpoint(job.time_limit),
             job.sample_rows,
             generators=job.generators,
             work_dir=Path(work.name),
+            secrets=job.secrets,
+            secret_errors=job.secret_errors,
+            columns_only=job.columns_only,
         )
         if job.columns_only:
             from backend.core.features.data_pipelines.columns import input_columns
@@ -111,9 +127,7 @@ def _error(kind: str, message: str, node_id: str | None, field: str | None) -> E
 def run_preview(job: PreviewJob, hard_limit_seconds: float | None = None) -> dict[str, Any]:
     """Run ``job`` in a child process (blocking; call it from a thread). Kills the child and raises PreviewTimeout
     once ``hard_limit_seconds`` (default: the preview time limit plus a grace for start-up) have passed."""
-    limit = (
-        PREVIEW_TIME_LIMIT_SECONDS + PREVIEW_KILL_GRACE_SECONDS if hard_limit_seconds is None else hard_limit_seconds
-    )
+    limit = job.time_limit + PREVIEW_KILL_GRACE_SECONDS if hard_limit_seconds is None else hard_limit_seconds
     spawn = multiprocessing.get_context("spawn")
     receiver, sender = spawn.Pipe(duplex=False)
     process = spawn.Process(target=_child, args=(sender, job), name=f"preview-{job.preview_id}", daemon=True)

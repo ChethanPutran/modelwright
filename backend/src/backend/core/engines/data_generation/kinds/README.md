@@ -15,6 +15,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 - `__init__.py`: The generator kinds, by id, in the catalog's order. Kinds without a ``generate`` function are listed as coming soon.
 - `base.py`: What a generator kind is: its catalog entry, its settings model (defaults and limits) and the function that runs it.
 - `image.py`: Procedural images: one coloured shape per image on a noisy background; the shape is the label, so labels are exact. Files are written to the context's work folder as ``<label>/<index>.png``.
+- `llm_text.py`: Text written by a language model (D25 §5): labelled examples for classification, or prompt/response pairs.
 - `tabular.py`: Table generators: scikit-learn's classification and regression problems (known ground truth) and a table built from a column schema (a distribution per column). Every value comes from ``numpy.random.default_rng(seed)`` or sklearn's ``random_state=seed``, so the same settings, seed and row count give the same rows.
 - `text.py`: Text from templates: each template is filled with values of its ``{slot}``s, chosen at random per row. A template written ``label: text with {slot}`` gives its rows that label, so a template set is a small classification dataset.
 - `timeseries.py`: Time series from components: trend, one seasonality, Gaussian noise and optional regime switches. Rows are ``series_id, t, value``; a run of N rows holds N / length series.
@@ -25,7 +26,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 ### Depends on
 
-No other backend package.
+`engines.data_generation.llm`, `platform.config`
 
 ### Imported by
 
@@ -33,10 +34,10 @@ No other backend package.
 
 ### Settings read
 
-None.
+`DATA_GENERATION_LLM_URLS`
 
 ### Tests
 
-No test imports it directly.
+- `backend/tests/data_generation/test_llm.py`
 
 <!-- module-facts:end -->

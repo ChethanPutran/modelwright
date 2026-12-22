@@ -19,6 +19,7 @@ from backend.api.routes import data_pipelines as pipeline_routes
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_generators import DataGeneratorService
 from backend.core.features.data_pipelines import DataPipelineService, PreviewStore, build_dataset
+from backend.core.features.data_pipelines.build import generation_cost
 from backend.core.features.workspace import store as workspace_store
 from backend.core.platform.config import settings
 from backend.dependencies import data_generators as gen_deps
@@ -58,6 +59,8 @@ class FakeController:
             config, execution_id=execution_id, datasets=self.datasets, control=lambda: None, report=lambda *a, **k: None
         )
         config.results = {k: result[k] for k in ("dataset_id", "dataset_name", "dataset_version", "rows")}
+        if (cost := generation_cost(result["node_stats"])) is not None:  # as the data-pipeline handler does
+            config.results["cost"] = cost
         self.orchestrator.executions.insert(
             0,
             {
@@ -121,11 +124,13 @@ def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any) ->
     client, _ = env
     kinds = {k["id"]: k for k in client.get(f"{API}/kinds").json()}
     assert kinds["tabular.classification"]["available"] and kinds["tabular.classification"]["default_document"]
-    assert not kinds["text.llm"]["available"] and kinds["text.llm"]["default_document"] is None
+    assert not kinds["tabular.ctgan"]["available"] and kinds["tabular.ctgan"]["default_document"] is None
+    assert kinds["text.llm"]["calls_model"] and kinds["text.llm"]["warning"]
     schema = kinds["tabular.schema"]["fields"][0]
     assert schema["type"] == "rows" and schema["default"][0]["name"] == "age"
     verifiers = {v["id"]: v for v in client.get(f"{API}/verifiers").json()}
-    assert set(verifiers) == {"validity", "dedup", "balance"} and "timeseries" not in verifiers["balance"]["modalities"]
+    assert set(verifiers) == {"validity", "dedup", "balance", "refusal", "near_dedup", "decontaminate"}
+    assert "timeseries" not in verifiers["balance"]["modalities"] and verifiers["refusal"]["modalities"] == ["text"]
 
 
 def test_create_update_conflict_revisions_and_field_errors(env: Any) -> None:
@@ -266,3 +271,111 @@ def test_a_data_pipeline_uses_a_generator_and_keeps_its_rows_in_train(env: Any, 
     assert client.delete(f"{API}/{generator['id']}", params={"force": True}).status_code == 204
     gone = client.post(f"/api/v1/data-pipelines/{pid}/previews", json={"node_id": "gen", "sample_rows": 5}).json()
     assert any("No revision 1 of generator" in d["message"] for d in gone["diagnostics"])
+
+
+class ChatServer:
+    """A local server speaking the OpenAI chat API: answers each request with the rows it asks for."""
+
+    def __init__(self) -> None:
+        import re
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        requests: list[dict[str, Any]] = []
+        self.requests = requests
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                requests.append({"path": self.path, **body})
+                user = body["messages"][1]["content"]
+                count = int(re.search(r"Write (\d+) different", user).group(1))  # type: ignore[union-attr]
+                label = re.search(r"whose label is '([\w-]+)'", user).group(1)  # type: ignore[union-attr]
+                topic = user.split("Topic: ", 1)[1].split(".", 1)[0]
+                rows = [
+                    {"text": f"{label} {topic} case {len(requests)} variant {chr(97 + i) * (i + 1)}"}
+                    for i in range(count)
+                ]
+                answer = {
+                    "choices": [{"message": {"content": json.dumps({"rows": rows})}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 200, "completion_tokens": 300},
+                }
+                data = json.dumps(answer).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args: Any) -> None:
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def chat_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[ChatServer]:
+    server = ChatServer()
+    monkeypatch.setattr(settings, "DATA_GENERATION_LLM_URLS", [server.url])
+    yield server
+    server.close()
+
+
+def test_an_llm_generator_previews_estimates_and_runs_with_a_cost_cap(env: Any, chat_server: ChatServer) -> None:
+    client, controller = env
+    created = _create(
+        client,
+        "text.llm",
+        name="support",
+        backend="openai_compatible",
+        base_url=chat_server.url,
+        model="local-model",
+        api_key="",
+        price_input=1.0,
+        price_output=2.0,
+        rows_per_request=5,
+    )
+    gid = created["id"]
+    preview = client.post(f"{API}/{gid}/previews", json={"rows": 10})
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["funnel"]["generated"] == 10 and body["generation"]["requests"] == 2
+    assert body["generation"]["cost"] == pytest.approx(2 * (200 * 1.0 + 300 * 2.0) / 1e6)
+    assert (
+        chat_server.requests[0]["path"] == "/v1/chat/completions" and chat_server.requests[0]["model"] == "local-model"
+    )
+    again = client.post(f"{API}/{gid}/previews", json={"rows": 10}).json()  # the same prompts: answered from the cache
+    assert again["generation"]["cached"] == 2 and again["generation"]["cost"] == 0 and len(chat_server.requests) == 2
+
+    estimate = client.get(f"{API}/{gid}/estimate", params={"rows": 100}).json()
+    assert estimate["requests"] == 20 and estimate["cost_cap"] == 5.0 and estimate["max_cost"] > 0
+    tabular = _create(client, "tabular.classification", name="plain")
+    assert client.get(f"{API}/{tabular['id']}/estimate").status_code == 400
+
+    response = client.post(f"{API}/{gid}/runs", json={"rows": 15, "dataset_name": "support-synth", "cost_cap": 2.5})
+    assert response.status_code == 202, response.text
+    node = controller.started[-1].document["nodes"][0]
+    assert node["settings"]["max_cost"] == 2.5
+    result = controller.run()
+    assert result["rows"] > 0
+    run = client.get(f"{API}/{gid}/runs").json()[0]
+    assert run["cost"] is not None and run["cost"] > 0
+    report = client.get(f"{API}/{gid}/runs/{run['execution_id']}/report").json()
+    assert report["generation"]["cost_cap"] == 2.5 and report["generation"]["model"] == "local-model"
+
+
+def test_an_llm_generator_refuses_a_private_server_nobody_listed(env: Any) -> None:
+    client, _ = env
+    created = _create(
+        client, "text.llm", name="local", backend="openai_compatible", base_url="http://127.0.0.1:9/v1", api_key=""
+    )
+    preview = client.post(f"{API}/{created['id']}/previews", json={"rows": 5}).json()
+    assert preview["funnel"] is None
+    assert any("must use https" in d["message"] or "private network" in d["message"] for d in preview["diagnostics"])

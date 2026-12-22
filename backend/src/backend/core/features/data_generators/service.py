@@ -29,7 +29,7 @@ from backend.core.engines.data_generation import (
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
 from backend.core.features.data_pipelines.config import PREVIEW_TTL_SECONDS
-from backend.core.features.data_pipelines.generator_refs import latest_dataset_id
+from backend.core.features.data_pipelines.generator_refs import generator_job_extras, latest_dataset_id
 from backend.core.features.data_pipelines.preview import recorded_files
 from backend.core.features.data_pipelines.preview_worker import PREVIEW_SETTINGS, PreviewJob, run_preview
 from backend.core.features.data_pipelines.steps.generator import STEP_ID, generator_key, referenced_generators
@@ -49,7 +49,13 @@ class GeneratorNotFoundError(LookupError):
 
 
 def run_document(
-    generator_id: str, revision: int, title: str, rows: int, dataset_name: str, output_format: str
+    generator_id: str,
+    revision: int,
+    title: str,
+    rows: int,
+    dataset_name: str,
+    output_format: str,
+    max_cost: float | None = None,
 ) -> dict[str, Any]:
     """The data-pipeline document of one run (or, without the write step's use, one preview) of a generator."""
     return {
@@ -58,7 +64,13 @@ def run_document(
                 "id": GENERATE_NODE,
                 "step": STEP_ID,
                 "title": title,
-                "settings": {"generator_id": generator_id, "revision": revision, "mode": "generate", "rows": rows},
+                "settings": {
+                    "generator_id": generator_id,
+                    "revision": revision,
+                    "mode": "generate",
+                    "rows": rows,
+                    **({"max_cost": max_cost} if max_cost else {}),
+                },
                 "position": {"x": 0, "y": 0},
             },
             {
@@ -115,6 +127,7 @@ def run_entry(execution: dict[str, Any]) -> dict[str, Any]:
         "dataset_version": results.get("dataset_version"),
         "started_at": execution.get("started_at"),
         "ended_at": execution.get("ended_at"),
+        "cost": results.get("cost"),
     }
 
 
@@ -247,6 +260,9 @@ class DataGeneratorService:
             now=now,
             settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
             generators={generator_key(generator_id, 0): entry},
+            **await generator_job_extras(
+                project_id, {generator_key(generator_id, 0): entry}, f"preview of generator {saved['name']}"
+            ),
         )
         try:
             result = await asyncio.to_thread(run_preview, job)
@@ -255,12 +271,13 @@ class DataGeneratorService:
             raise
         if any(d["severity"] == "error" for d in result["diagnostics"]):
             shutil.rmtree(files_dir, ignore_errors=True)  # not kept: nothing to show but the error
-            return {**result, "funnel": None, "verifier_metrics": {}, "saved": document is None}
+            return {**result, "funnel": None, "verifier_metrics": {}, "generation": None, "saved": document is None}
         metrics = (result.get("node_stats", {}).get(GENERATE_NODE) or {}).get("metrics") or {}
         result = {
             **result,
             "funnel": metrics.get("funnel"),
             "verifier_metrics": metrics.get("verifiers") or {},
+            "generation": metrics.get("generation"),
             "saved": document is None or stored == saved["document"],
         }
         await self.previews.add(
@@ -307,9 +324,16 @@ class DataGeneratorService:
     # --- runs --------------------------------------------------------------------------------------------------------
 
     async def run_config(
-        self, project_id: str, generator_id: str, rows: int | None, dataset_name: str | None, revision: int = 0
+        self,
+        project_id: str,
+        generator_id: str,
+        rows: int | None,
+        dataset_name: str | None,
+        revision: int = 0,
+        cost_cap: float | None = None,
     ) -> DataPipelineBuildConfig:
-        """The build job of one run: ``rows`` rows of the saved ``revision`` (0 = the latest) into ``dataset_name``."""
+        """The build job of one run: ``rows`` rows of the saved ``revision`` (0 = the latest) into ``dataset_name``;
+        ``cost_cap`` caps what a kind that calls a model may spend in this run."""
         if revision:
             saved = await self.definitions.get_revision(project_id, generator_id, revision, kind=GENERATOR)
         else:
@@ -326,10 +350,22 @@ class DataGeneratorService:
             revision=saved["revision"],
             project_id=project_id,
             document=run_document(
-                generator_id, saved["revision"], saved["name"], count, name, stored["output"]["format"]
+                generator_id, saved["revision"], saved["name"], count, name, stored["output"]["format"], cost_cap
             ),
             generators={generator_key(generator_id, saved["revision"]): entry},
         )
+
+    async def estimate(self, project_id: str, generator_id: str, rows: int | None) -> dict[str, Any]:
+        """``GeneratorEstimate`` of a run of the saved generator: requests, tokens and the most it can cost.
+        GeneratorError when its kind calls no model."""
+        saved = await self.definitions.get_definition(project_id, generator_id, kind=GENERATOR)
+        parsed = parse(saved["document"])
+        if parsed.kind.estimate is None:
+            raise GeneratorError(f"{parsed.kind.name} calls no model, so a run costs nothing", "kind")
+        count = rows or parsed.document.output.default_rows
+        if not 1 <= count <= MAX_ROWS_PER_RUN:
+            raise GeneratorError(f"Rows must be between 1 and {MAX_ROWS_PER_RUN:,}", "rows")
+        return {"rows": count, **parsed.kind.estimate(parsed.settings, count)}
 
     async def runs(self, project_id: str, generator_id: str, executions: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``GeneratorRun`` of each run of the generator in ``executions`` (the project's run history), newest first."""
@@ -366,6 +402,7 @@ class DataGeneratorService:
             "seed": metrics.get("seed"),
             "funnel": metrics.get("funnel"),
             "verifier_metrics": metrics.get("verifiers") or {},
+            "generation": metrics.get("generation"),
             "splits": manifest.get("splits") or {},
             "schema": manifest.get("schema") or [],
         }

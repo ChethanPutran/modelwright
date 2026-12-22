@@ -13,6 +13,9 @@ export const saveGenerator = (g) =>
 export const deleteGenerator = (id, force = false) => apiService.request(path(id), { method: 'DELETE', params: force ? { force: true } : undefined });
 /** Generate and verify a few rows of the document as edited (saved or not). */
 export const previewGenerator = (id, document, rows) => apiService.request(`${path(id)}/previews`, { method: 'POST', data: { document, rows } });
+/** Requests, tokens and the most a run of `rows` rows can cost, for kinds that call a model. */
+export const estimateRun = (id, rows) => apiService.request(`${path(id)}/estimate`, { params: { rows } });
+export const listDatasets = () => apiService.listDatasets();
 export const startRun = (id, body) => apiService.request(`${path(id)}/runs`, { method: 'POST', data: body });
 export const listRuns = (id) => apiService.request(`${path(id)}/runs`);
 export const getReport = (id, executionId) => apiService.request(`${path(id)}/runs/${encodeURIComponent(executionId)}/report`);

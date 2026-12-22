@@ -9,15 +9,18 @@ are kept in the node stats of previews and of the written dataset.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, Literal
 
 from pydantic import Field
 
 from backend.core.engines.data_generation import (
+    DEFAULT_PREVIEW_ROWS,
     DEFAULT_RUN_ROWS,
     MAX_ROWS_PER_RUN,
     GenerationContext,
     GeneratorError,
+    ParsedGenerator,
     generate,
     parse,
 )
@@ -66,6 +69,13 @@ class GeneratorStepSettings(StepSettings):
         description="Rows to generate in a build (a preview makes fewer)",
         json_schema_extra={"label": "Rows", "type": "number"},
     )
+    max_cost: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=100_000.0,
+        description="For generators that call a paid model: this step's cost cap ($); 0 keeps the generator's own",
+        json_schema_extra={"label": "Cost cap ($)", "type": "number", "step": 0.5, "showWhen": {"mode": ["generate"]}},
+    )
 
 
 def _entry(node_id: str, s: GeneratorStepSettings, ctx: RunContext) -> dict[str, Any]:
@@ -95,6 +105,30 @@ def _latest_dataset(node_id: str, entry: dict[str, Any], ctx: RunContext) -> Ste
     return run_image_folder(node_id, SourceSettings(dataset_id=dataset_id), [], ctx)
 
 
+def _references(node_id: str, parsed: ParsedGenerator, ctx: RunContext) -> dict[tuple[str, str], list[str]]:
+    """Texts of the datasets the verifier chain compares against (decontamination), every row, by (id, column)."""
+    found: dict[tuple[str, str], list[str]] = {}
+    whole = dataclasses.replace(ctx, sample_rows=None)
+    for _, settings in parsed.verifiers:
+        dataset_id, column = getattr(settings, "dataset_id", ""), getattr(settings, "reference_column", "")
+        if not dataset_id or not column or (dataset_id, column) in found:
+            continue
+        result = _latest_dataset(node_id, {"name": "the evaluation dataset", "latest_dataset_id": dataset_id}, whole)
+        texts = [v for row in result.rows if isinstance(v := row.fields.get(column), str)]
+        if not texts:
+            raise StepError(f"The evaluation dataset has no text column {column!r}", node_id, "generator_id")
+        found[(dataset_id, column)] = texts
+    return found
+
+
+def _columns_row(parsed: ParsedGenerator) -> StepResult:
+    """One empty row with the kind's columns: what a column lookup needs, without paying for a model call."""
+    columns = parsed.settings.columns() if hasattr(parsed.settings, "columns") else []
+    mark = parsed.document.output.mark_column
+    fields: dict[str, Any] = {column: "" for column in columns} | ({mark: 1} if mark else {})
+    return StepResult([Row(id="g0", fields=fields, variant="synthetic")], outputs="columns only")
+
+
 def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: RunContext) -> StepResult:
     entry = _entry(node_id, s, ctx)
     if s.mode == "latest_dataset":
@@ -103,9 +137,30 @@ def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: 
         parsed = parse(entry["document"])
     except GeneratorError as exc:
         raise StepError(f"{entry['name']}: {exc}", node_id, "generator_id") from exc
+    if ctx.columns_only and parsed.kind.calls_model:
+        return _columns_row(parsed)
     count = min(s.rows, ctx.sample_rows) if ctx.sample_rows is not None else s.rows
+    if ctx.sample_rows is not None and parsed.kind.calls_model:
+        count = min(count, DEFAULT_PREVIEW_ROWS)  # a preview of a paid model stays small
     work_dir = ctx.work_dir / node_id if ctx.work_dir is not None else None
-    gen_ctx = GenerationContext(seed=parsed.document.seed, checkpoint=ctx.checkpoint, work_dir=work_dir)
+
+    def secret(name: str) -> str:
+        if name in ctx.secrets:
+            return ctx.secrets[name]
+        reason = ctx.secret_errors.get(name, "it was not read for this run")
+        raise GeneratorError(f"secret://{name} cannot be used: {reason}", "settings.api_key")
+
+    gen_ctx = GenerationContext(
+        seed=parsed.document.seed,
+        checkpoint=ctx.checkpoint,
+        work_dir=work_dir,
+        secret=secret,
+        cache_dir=ctx.cache_dir,
+        max_cost=s.max_cost or None,
+        progress=lambda fraction, message: ctx.progress(node_id, fraction, message),
+        llm_client=ctx.llm_client,
+        references=_references(node_id, parsed, ctx),
+    )
     try:
         result = generate(parsed, count, gen_ctx)
     except GeneratorError as exc:
@@ -132,6 +187,7 @@ def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: 
         "seed": parsed.document.seed,
         "funnel": funnel,
         "verifiers": result.metrics,
+        **({"generation": result.generation} if result.generation else {}),
     }
     return StepResult(out, warnings=warnings, outputs=f"{len(out):,} of {funnel['generated']:,} kept", metrics=metrics)
 

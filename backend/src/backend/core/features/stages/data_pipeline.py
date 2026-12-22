@@ -6,6 +6,7 @@ from typing import Any
 from backend.common.job_models import DataPipelineJob
 from backend.core.engines.datasets.store import default_dataset_store
 from backend.core.features.data_pipelines import build_dataset
+from backend.core.features.data_pipelines.build import generation_cost
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,9 @@ class DataPipelineHandler(BaseHandler[DataPipelineJob]):
                 }
             )
             c.results = {k: result[k] for k in ("dataset_id", "dataset_name", "dataset_version", "rows")}
+            cost = generation_cost(result.get("node_stats") or {})
+            if cost is not None:  # a generator step called a model (D25 phase 2): the runs list shows what it cost
+                c.results["cost"] = cost
             job.result = result
             await self._mark_completed(job, result)
             return result
