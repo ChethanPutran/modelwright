@@ -81,7 +81,43 @@ function EditableChoice({ field, draft, error, onDraft }) {
   );
 }
 
+// An editable list (one URL per line).
+function EditableList({ field, draft, error, onDraft }) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <Box
+        component="textarea" id={`s-${field.key}`} rows={3} value={draft ?? (field.value || []).join('\n')}
+        onChange={(e) => onDraft(field.key, e.target.value)} aria-invalid={Boolean(error)} title={field.key}
+        placeholder="http://host:port/v1"
+        sx={{ ...boxSx, width: 320, maxWidth: '100%', fontFamily: MONO_STACK, fontSize: 12, borderColor: error ? 'error.main' : 'line.frame' }}
+      />
+      {error && <Box component="span" role="alert" sx={{ ...hintSx, color: 'error.main' }}>{error}</Box>}
+      <Box component="span" sx={hintSx}>{[field.help, 'One per line.', applyNote(field)].filter(Boolean).join(' ')}</Box>
+    </Box>
+  );
+}
+
+function EditableText({ field, draft, error, onDraft }) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <Box
+        component="input" id={`s-${field.key}`} value={draft ?? textValue(field)} placeholder="Not set" title={field.key}
+        onChange={(e) => onDraft(field.key, e.target.value)} aria-invalid={Boolean(error)}
+        sx={{ ...boxSx, width: 320, maxWidth: '100%', borderColor: error ? 'error.main' : 'line.frame' }}
+      />
+      {error && <Box component="span" role="alert" sx={{ ...hintSx, color: 'error.main' }}>{error}</Box>}
+      <Box component="span" sx={hintSx}>{[field.help, applyNote(field)].filter(Boolean).join(' ')}</Box>
+    </Box>
+  );
+}
+
 function Control({ field, draft, error, onDraft }) {
+  if (field.editable && field.type === 'text') {
+    return <EditableText field={field} draft={draft} error={error} onDraft={onDraft} />;
+  }
+  if (field.editable && field.type === 'list') {
+    return <EditableList field={field} draft={draft} error={error} onDraft={onDraft} />;
+  }
   if (field.editable && field.type === 'number') {
     return <EditableNumber field={field} draft={draft} error={error} onDraft={onDraft} />;
   }

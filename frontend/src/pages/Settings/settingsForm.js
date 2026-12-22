@@ -15,6 +15,15 @@ export function changedValues(fields, drafts) {
       if (drafts[field.key] !== (field.pending ?? field.value)) changes[field.key] = drafts[field.key];
       continue;
     }
+    if (field.type === 'text') {
+      if (String(drafts[field.key]) !== String(field.value ?? '')) changes[field.key] = String(drafts[field.key]).trim();
+      continue;
+    }
+    if (field.type === 'list') {
+      const items = String(drafts[field.key]).split('\n').map((v) => v.trim()).filter(Boolean);
+      if (items.join('\n') !== (field.value || []).join('\n')) changes[field.key] = items;
+      continue;
+    }
     const text = String(drafts[field.key]).trim();
     const value = text === '' ? NaN : Number(text);
     if (value !== field.value) changes[field.key] = Number.isNaN(value) ? text : value;
