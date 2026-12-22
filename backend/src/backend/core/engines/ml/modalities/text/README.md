@@ -28,7 +28,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Used by other packages (its public interface)
 
-`corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.PreprocessOptions`, `preprocess.preprocess`, `preprocess_spark.SparkOptions`, `preprocess_spark.preprocess_spark`, `preprocessing_config.ENGINES`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
+`corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.PreprocessOptions`, `preprocess.preprocess`, `preprocess_spark.SparkOptions`, `preprocess_spark.preprocess_spark`, `preprocess_spark.spark_session`, `preprocessing_config.ENGINES`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
 
 ### Depends on
 
@@ -45,6 +45,7 @@ None.
 ### Tests
 
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
