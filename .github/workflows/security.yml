@@ -38,8 +38,11 @@ jobs:
       - name: Export the locked requirements
         working-directory: backend
         run: uv export --frozen --extra cpu --no-hashes --no-emit-project > "${RUNNER_TEMP}/requirements.txt"
+      # Ignored advisories (each has an ISSUES.md row; remove the flag once a fixed release is locked):
+      # CVE-2026-137940 (pillow ImageMath INT32_MIN / -1 crash): no fixed pillow release yet and the backend never
+      # calls ImageMath (ISS-0539).
       - name: "Audit (torch is skipped: the CPU wheel is not on PyPI)"
-        run: uvx pip-audit -r "${RUNNER_TEMP}/requirements.txt" --disable-pip --no-deps
+        run: uvx pip-audit -r "${RUNNER_TEMP}/requirements.txt" --disable-pip --no-deps --ignore-vuln CVE-2026-137940
 
   npm-audit:
     name: npm-audit
