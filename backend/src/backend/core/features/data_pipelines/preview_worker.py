@@ -35,6 +35,8 @@ PREVIEW_SETTINGS = (
     "DATA_STORAGE_PATH",
     "MODEL_STORAGE_PATH",
     "DATA_GENERATION_LLM_URLS",  # an LLM generator's base URL is checked in the child
+    "PLUGINS_ENABLED",  # the child loads the enabled plugins: a pipeline's framework may come from one
+    "PLUGINS_ALLOW_DIRECTORY",
 )
 JOIN_SECONDS = 5.0
 # Errors rebuilt with their type in the parent; anything else becomes PreviewWorkerError with its message.
@@ -77,11 +79,13 @@ def _child(conn: Connection, job: PreviewJob) -> None:
     from backend.core.engines.datasets.store import DatasetStore
     from backend.core.features.data_pipelines.context import make_context
     from backend.core.features.data_pipelines.preview import build_preview, deadline_checkpoint
+    from backend.core.features.plugins import ensure_plugins_loaded
     from backend.core.platform.config import settings
 
     for name, value in job.settings.items():
         setattr(settings, name, value)
     try:
+        ensure_plugins_loaded()  # a fresh interpreter: plugin frameworks (Polars, Spark) are registered again
         datasets = DatasetStore(Path(job.datasets_root), job.datasets_max_bytes)
         # Files a step generates (images of a generator step) live only as long as this process: a preview saves the
         # samples it shows into its own folder.

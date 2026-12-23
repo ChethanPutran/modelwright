@@ -86,6 +86,7 @@ class PluginRegistry:
         self._records: dict[str, PluginRecord] = {}
         self._failures: list[dict[str, str]] = []  # plugins that could not even be described (no usable manifest)
         self._lock = threading.RLock()
+        self.started = False  # startup ran in this process
 
     # ---- state file ------------------------------------------------------------------------------------------
 
@@ -124,8 +125,9 @@ class PluginRegistry:
 
     # ---- discovery -------------------------------------------------------------------------------------------
 
-    def discover(self, actor: dict[str, str] | None = None) -> None:
-        """Find plugins and describe them; already known plugins keep their loaded state. Never raises."""
+    def discover(self, actor: dict[str, str] | None = None, *, persist: bool = True) -> dict[str, dict[str, Any]]:
+        """Find plugins and describe them; already known plugins keep their loaded state. Returns the state with an
+        entry for each new plugin, written to the state file unless ``persist`` is off. Never raises."""
         with self._lock:
             found: list[PluginRecord] = []
             self._failures = []
@@ -139,10 +141,12 @@ class PluginRegistry:
                     continue
                 self._records[record.plugin_id] = record
                 self._entry(record, state, actor)
-            try:
-                self._save_state(state)
-            except OSError as exc:
-                logger.error("Could not save the plugin state: %s", exc)
+            if persist:
+                try:
+                    self._save_state(state)
+                except OSError as exc:
+                    logger.error("Could not save the plugin state: %s", exc)
+            return state
 
     def _discover_entry_points(self) -> list[PluginRecord]:
         records: list[PluginRecord] = []
@@ -189,12 +193,17 @@ class PluginRegistry:
 
     # ---- loading ---------------------------------------------------------------------------------------------
 
-    def startup(self) -> None:
-        """Discover plugins and load the enabled ones. Never raises."""
+    def startup(self, *, persist: bool = True) -> None:
+        """Discover plugins and load the enabled ones. Never raises.
+
+        ``persist`` off (a process other than the API: a preview, a pipeline worker) reads the state file but never
+        writes it, so processes do not race on it; a plugin it has no entry for gets the default (enabled when it is
+        an installed package that asks for no permissions).
+        """
+        self.started = True
         try:
-            self.discover()
+            state = self.discover(persist=persist)
             with self._lock:
-                state = self._state()
                 for record in self._records.values():
                     entry = state.get(record.plugin_id, {})
                     if entry.get("enabled") and _approved(record, entry):

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import multiprocessing
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -52,3 +54,35 @@ def test_a_preview_over_its_hard_limit_is_killed(store: DatasetStore, tmp_path: 
         run_preview(_job(store, tmp_path, "resize"), hard_limit_seconds=0.05)
     assert time.monotonic() - started < 10
     assert not [p for p in multiprocessing.active_children() if p.name == "preview-pv_1"]
+
+
+FOLDER_PLUGIN = """
+from backend.core.features.data_pipelines.frameworks import DataFramework
+
+MANIFEST = {"name": "fake-frames", "version": "1.0.0", "kinds": ["data_framework"]}
+
+
+def register(context):
+    context.register_data_framework(DataFramework("fake", "Fake", supports=lambda step: False))
+"""
+
+
+def test_a_preview_can_use_a_framework_a_plugin_adds(
+    store: DatasetStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The child is a fresh interpreter: it loads the enabled plugins itself, without writing their state (ISS-0554)."""
+    plugin = tmp_path / "plugins" / "fake-frames"
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.json").write_text(json.dumps({"name": "fake-frames", "version": "1.0.0", "kinds": ["data_framework"]}))
+    (plugin / "plugin.py").write_text(FOLDER_PLUGIN)
+    state = tmp_path / "plugins" / "state.json"
+    state.write_text(json.dumps({"fake-frames": {"enabled": True, "approved": []}}))
+    monkeypatch.setattr(settings, "PLUGINS_ALLOW_DIRECTORY", True)
+    job = _job(store, tmp_path, "resize")
+    job = replace(job, document={**job.document, "framework": "fake"})
+    before = state.read_text()
+
+    result = run_preview(job)
+
+    assert result["samples"] and not [d for d in result["diagnostics"] if d["severity"] == "error"]
+    assert state.read_text() == before

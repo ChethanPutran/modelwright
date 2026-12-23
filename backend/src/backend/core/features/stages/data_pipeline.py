@@ -7,6 +7,7 @@ from backend.common.job_models import DataPipelineJob
 from backend.core.engines.datasets.store import default_dataset_store
 from backend.core.features.data_pipelines import build_dataset
 from backend.core.features.data_pipelines.build import generation_cost
+from backend.core.features.plugins import ensure_plugins_loaded
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 
 logger = logging.getLogger(__name__)
@@ -17,6 +18,7 @@ class DataPipelineHandler(BaseHandler[DataPipelineJob]):
         await self._mark_started(job)
         c = job.config
         try:
+            ensure_plugins_loaded()  # on a pipeline worker: the pipeline's framework may come from a plugin
             control = self._control_for(job)
             execution_id = str(job.execution_id) if job.execution_id else None
             result: dict[str, Any] = await self._run_with_progress(
