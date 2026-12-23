@@ -28,7 +28,8 @@ Rules:
   pause, resume, stop, rename, delete, train best), Automations (create, validate, toggle, run now, duplicate), Deployments
   (deploy, restart, remove) and Monitoring (traffic, drift, alert rules). Found ISS-0462 to ISS-0465.
 - [x] Browse and import from a storage connection (S3 and local folder), 2026-12-21, branch `feat/storage-browse-import` (ISS-0466).
-- [ ] Storage browsing is not yet checked against a real AWS S3 bucket, with a secret holding other keys than the platform's, or with auth on (a viewer is refused); GCS and Azure are not browsable (ISS-0467).
+- [x] GCS and Azure Blob connections browsed and imported from (ISS-0467).
+- [ ] Storage browsing is not yet checked against a real AWS S3 bucket, a real GCS bucket (paging) or Azure account, with a secret holding other keys than the platform's, or with auth on (a viewer is refused); images do not install the `cloud-storage` extra.
 - [ ] Still not browser-tested: Batch Inference beyond loading; Automations edit of triggers and conditions, and a schedule
   firing on its own; Rollouts; deployment API keys and Try it; Compute machine rename and remove against shared workers (ISS-0411).
 - [x] Restart on a deployment and Stop on a sweep now ask first (ISS-0514, branch `fix/ui-cosmetics`).
@@ -134,7 +135,7 @@ Rules:
 - [x] Streaming record sources (`s3://` platform bucket shards, `hf://`) behind `load_records` (ISS-0414).
 - [x] Synthetic rows: the `synthesize` data-pipeline step (table, text, image).
 - [x] `graph` and `point_cloud` modalities featurized into descriptor tables (ISS-0413).
-- [ ] Leakage and slices for table and text evaluation; storage browsing and import from GCS/Azure/S3 connections; a native graph/point-cloud network; epoch-wise streaming training.
+- [ ] Leakage and slices for table and text evaluation; a native graph/point-cloud network; epoch-wise streaming training.
 
 ## Evaluation and deployment (d07, d18)
 - [x] Batch inference stage (run a stored model over a dataset). Branch `feat/batch-inference`.

@@ -891,7 +891,13 @@ def test_browsing_a_connection_lists_one_page_at_a_time(env: dict[str, Any]) -> 
     assert [e["path"] for e in inner["entries"]] == ["train/circle", "train/square"]
 
 
-def test_browsing_refuses_bad_requests_with_a_reason(env: dict[str, Any]) -> None:
+def test_browsing_refuses_bad_requests_with_a_reason(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.features.data_sources import connections
+
+    def no_sdk(credentials: str | None) -> Any:
+        raise ImportError("google.cloud")
+
+    monkeypatch.setattr(connections, "gcs_client", no_sdk)
     cid = _add_connection("s3", "s3://bucket/data")
     gcs = _add_connection("gcs", "gs://bucket")
     client = env["client"]
@@ -899,8 +905,8 @@ def test_browsing_refuses_bad_requests_with_a_reason(env: dict[str, Any]) -> Non
     assert client.get(f"{URL}/connections/{cid}/objects", params={"path": "../x"}).status_code == 422
     assert client.get(f"{URL}/connections/{cid}/objects", headers={"X-Project-Id": "other"}).status_code == 404
     assert client.get(f"{URL}/connections/{cid}/objects", params={"limit": 0}).status_code == 422
-    unavailable = client.get(f"{URL}/connections/{gcs}/objects")
-    assert unavailable.status_code == 501 and "not available yet" in unavailable.json()["detail"]
+    unavailable = client.get(f"{URL}/connections/{gcs}/objects")  # the SDK is not installed here, or is faked away
+    assert unavailable.status_code == 501 and "package is not installed" in unavailable.json()["detail"]
     env["secrets"].clear()
     locked = _add_connection("s3", "s3://bucket/locked", "NOT_ALLOWED")
     refused = client.get(f"{URL}/connections/{locked}/objects")
@@ -1005,13 +1011,11 @@ def test_a_local_folder_connection_can_be_imported(env: dict[str, Any]) -> None:
 
 def test_an_import_request_is_checked_before_a_job_starts(env: dict[str, Any]) -> None:
     cid = _add_connection("s3", "s3://bucket/data")
-    gcs = _add_connection("gcs", "gs://bucket")
     client = env["client"]
     assert client.post(f"{URL}/connections/{cid}/imports", json={"paths": []}).status_code == 422
     assert client.post(f"{URL}/connections/{cid}/imports", json={"paths": ["../x"]}).status_code == 422
     assert client.post(f"{URL}/connections/{cid}/imports", json={"paths": ["a"], "dataset_id": "nope"}).status_code == 404
     assert client.post(f"{URL}/connections/sc_nope/imports", json={"paths": ["a"]}).status_code == 404
-    assert client.post(f"{URL}/connections/{gcs}/imports", json={"paths": ["a"]}).status_code == 501
     env["secrets"].clear()
     locked = _add_connection("s3", "s3://bucket/locked", "NOT_ALLOWED")
     assert client.post(f"{URL}/connections/{locked}/imports", json={"paths": ["a"]}).status_code == 422
@@ -1250,3 +1254,180 @@ def test_a_hugging_face_bucket_connection_is_added_checked_browsed_and_imported(
     ]
     bad = client.post(f"{URL}/connections", json={"provider_id": "hf_bucket", "uri": "hf://buckets/asha", "access": "read_only"})
     assert bad.status_code in (400, 422) and "namespace" in bad.text
+
+
+# ---- GCS and Azure Blob sources (ISS-0467): fakes that page like the SDKs ---------------------------------------------
+
+LAYOUT = {
+    "data/labels.csv": b"id,label\n1,circle\n",
+    "data/train/circle/a.png": b"AAA",
+    "data/train/square/b.png": b"BBBB",
+    "data/train/": b"",  # a console-made folder marker
+    "data/notes.txt": b"hello",
+    "other/skip.txt": b"x",
+}
+
+
+def _delimited(objects: dict[str, bytes], prefix: str, delimiter: str | None) -> list[tuple[str, str]]:
+    """(kind, name) under ``prefix``: sub-folders (with the delimiter) once each, then objects, as the SDKs list."""
+    folders: list[str] = []
+    files: list[str] = []
+    for key in sorted(k for k in objects if k.startswith(prefix)):
+        rest = key[len(prefix) :]
+        if delimiter and delimiter in rest:
+            folder = prefix + rest.split(delimiter)[0] + delimiter
+            if folder not in folders:
+                folders.append(folder)
+        else:
+            files.append(key)
+    return [("folder", f) for f in folders] + [("file", f) for f in files]
+
+
+class FakeGcsBlob:
+    def __init__(self, objects: dict[str, bytes], name: str) -> None:
+        self.objects, self.name = objects, name
+        self.size = len(objects[name]) if name in objects else None
+        self.updated = None
+
+    def open(self, mode: str, chunk_size: int) -> io.BytesIO:
+        assert mode == "rb" and chunk_size > 0
+        return io.BytesIO(self.objects[self.name])
+
+
+class FakeGcsListing:
+    """``client.list_blobs``: iterating gives every blob; ``pages`` gives one page with ``prefixes``, after which
+    ``next_page_token`` is known."""
+
+    def __init__(self, objects: dict[str, bytes], prefix: str, delimiter: str | None, limit: int | None, token: str | None) -> None:
+        self.objects, self.items = objects, _delimited(objects, prefix, delimiter)
+        self.start, self.limit = int(token or 0), limit or len(self.items) or 1
+        self.next_page_token: str | None = None
+
+    def __iter__(self) -> Iterator[FakeGcsBlob]:
+        return (FakeGcsBlob(self.objects, n) for kind, n in self.items if kind == "file")
+
+    @property
+    def pages(self) -> Iterator[Any]:
+        chunk = self.items[self.start : self.start + self.limit]
+        end = self.start + len(chunk)
+        self.next_page_token = str(end) if end < len(self.items) else None
+        blobs = [FakeGcsBlob(self.objects, n) for kind, n in chunk if kind == "file"]
+        yield _GcsPage(blobs, {n for kind, n in chunk if kind == "folder"})
+
+
+class _GcsPage(list):  # type: ignore[type-arg]
+    def __init__(self, blobs: list[FakeGcsBlob], prefixes: set[str]) -> None:
+        super().__init__(blobs)
+        self.prefixes = prefixes
+
+
+class FakeGcs:
+    def __init__(self, objects: dict[str, bytes]) -> None:
+        self.objects = objects
+        self.buckets: list[str] = []
+
+    def list_blobs(self, bucket: str, prefix: str = "", delimiter: str | None = None, max_results: int | None = None,
+                   page_token: str | None = None) -> FakeGcsListing:
+        self.buckets.append(bucket)
+        return FakeGcsListing(self.objects, prefix, delimiter, max_results, page_token)
+
+    def bucket(self, name: str) -> Any:
+        self.buckets.append(name)
+        objects = self.objects
+        return SimpleNamespace(
+            get_blob=lambda key: FakeGcsBlob(objects, key) if key in objects else None,
+            blob=lambda key: FakeGcsBlob(objects, key),
+        )
+
+
+class FakeAzurePages:
+    def __init__(self, items: list[Any], limit: int, token: str | None) -> None:
+        self.items, self.limit, self.start = items, limit, int(token or 0)
+        self.continuation_token: str | None = None
+
+    def __iter__(self) -> Iterator[list[Any]]:
+        return self
+
+    def __next__(self) -> list[Any]:
+        chunk = self.items[self.start : self.start + self.limit]
+        end = self.start + len(chunk)
+        self.continuation_token = str(end) if end < len(self.items) else None
+        return chunk
+
+
+class FakeAzureContainer:
+    """A ``ContainerClient``: ``walk_blobs`` pages ``BlobPrefix`` (a name, no size) and blob properties."""
+
+    def __init__(self, objects: dict[str, bytes]) -> None:
+        self.objects = objects
+
+    def _blob(self, name: str) -> Any:
+        return SimpleNamespace(name=name, size=len(self.objects[name]), last_modified=None)
+
+    def walk_blobs(self, name_starts_with: str, delimiter: str, results_per_page: int) -> Any:
+        items = [
+            SimpleNamespace(name=n, prefix=n) if kind == "folder" else self._blob(n)
+            for kind, n in _delimited(self.objects, name_starts_with, delimiter)
+        ]
+        return SimpleNamespace(by_page=lambda continuation_token: FakeAzurePages(items, results_per_page, continuation_token))
+
+    def list_blobs(self, name_starts_with: str) -> list[Any]:
+        return [self._blob(n) for n in sorted(self.objects) if n.startswith(name_starts_with)]
+
+    def get_blob_client(self, name: str) -> Any:
+        return SimpleNamespace(
+            exists=lambda: name in self.objects, get_blob_properties=lambda: self._blob(name)
+        )
+
+    def download_blob(self, name: str) -> Any:
+        data = self.objects[name]
+        return SimpleNamespace(chunks=lambda: iter([data[:2], data[2:]]))
+
+
+@pytest.mark.parametrize("kind", ["gcs", "azure"])
+def test_gcs_and_azure_sources_list_pages_walk_and_read(kind: str, tmp_path: Path) -> None:
+    from backend.core.features.data_sources.storage_browser import AzureSource, GcsSource
+
+    source = GcsSource(FakeGcs(dict(LAYOUT)), "bucket", "data") if kind == "gcs" else AzureSource(FakeAzureContainer(dict(LAYOUT)), "/data/")
+    entries, cursor = source.children("", None, 2)
+    assert [(e.kind, e.name, e.path) for e in entries] == [("folder", "train", "train"), ("file", "labels.csv", "labels.csv")]
+    rest, last = source.children("", cursor, 2)
+    assert cursor is not None and [e.path for e in rest] == ["notes.txt"] and last is None
+    assert rest[0].size == 5
+    inner, _ = source.children("train", None, 10)
+    assert [(e.kind, e.path) for e in inner] == [("folder", "train/circle"), ("folder", "train/square")]
+    assert sorted(source.walk("")) == [("labels.csv", 18), ("notes.txt", 5), ("train/circle/a.png", 3), ("train/square/b.png", 4)]
+    assert list(source.walk("train/square/b.png")) == [("train/square/b.png", 4)]
+    seen: list[int] = []
+    assert source.read("train/square/b.png", tmp_path / "b.png", seen.append) == 4
+    assert (tmp_path / "b.png").read_bytes() == b"BBBB" and sum(seen) == 4
+
+
+def test_a_gcs_connection_imports_into_a_dataset_with_its_layout(env: dict[str, Any]) -> None:
+    from backend.core.features.data_sources.storage_browser import GcsSource
+
+    cid = _add_connection("gcs", "gs://bucket/data", "GCS_KEY")
+    env["secrets"]["GCS_KEY"] = '{"type": "service_account"}'
+    env["sources"]["gs://bucket/data"] = GcsSource(FakeGcs(dict(LAYOUT)), "bucket", "data")
+    listed = env["client"].get(f"{URL}/connections").json()
+    assert next(c for c in listed if c["id"] == cid)["browsable"] is True
+    record = _import(env, cid, paths=["train", "labels.csv"], name="from-gcs")
+    assert record["status"] == "completed", record
+    meta = env["datasets"].get(record["metrics"]["dataset_id"])
+    files = sorted(p.relative_to(meta["path"]).as_posix() for p in Path(meta["path"]).rglob("*") if p.is_file())
+    assert files == ["labels.csv", "train/circle/a.png", "train/square/b.png"]
+    assert env["reads"][-1] == ("gs://bucket/data", '{"type": "service_account"}')
+
+
+def test_gcs_and_azure_without_their_sdk_or_secret_say_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.features.data_sources import connections, storage_browser
+    from backend.core.features.data_sources.models import DataSourceError, ProviderUnavailableError
+
+    def missing(credentials: str | None) -> Any:
+        raise ImportError("no google.cloud")
+
+    monkeypatch.setattr(connections, "gcs_client", missing)
+    with pytest.raises(ProviderUnavailableError, match="google-cloud-storage package is not installed"):
+        storage_browser.make_source("gcs", "gs://bucket/data")
+    with pytest.raises(DataSourceError, match="connection string"):
+        storage_browser.make_source("azure", "az://container/data", None)

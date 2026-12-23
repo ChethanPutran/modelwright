@@ -51,6 +51,7 @@ PROVIDERS: list[dict[str, Any]] = [
     ),
 ]
 CHECKED_STORAGE = {"s3", "local", "gcs", "azure", "hf_bucket"}
+BROWSABLE_STORAGE = CHECKED_STORAGE  # storage kinds a connection can be browsed and imported from (storage_browser.py)
 # Hubs with their own connector (not the Hugging Face HTTP APIs), and storage kinds whose connection takes a secret.
 CONNECTOR_HUBS = {"kaggle", "openml", "torchvision"}
 SECRET_STORAGE = {"s3", "gcs", "azure", "hf_bucket"}

@@ -79,6 +79,11 @@ deepspeed = [
 plugin-polars = ["modelwright-polars"]
 plugin-spark = ["modelwright-spark"]
 plugin-web-text = ["modelwright-web-text"]
+# Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
+cloud-storage = [
+    "azure-storage-blob>=12.20",
+    "google-cloud-storage>=3",
+]
 
 [project.scripts]
 backend = "backend:main"
