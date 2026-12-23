@@ -30,6 +30,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, cast
 
+from backend.core.engines.ml.modalities.audio import mel
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, vlm_runtime
 from backend.core.engines.ml.serving.metrics import server_metrics_source
 from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
@@ -50,6 +51,7 @@ LEGACY_IMAGE_PREFIX = "llm-platform/model-"
 # and dev on a server) each see and manage only their own model containers (ISS-0488).
 STACK_LABEL = "modelwright.stack"
 CONTAINER_PORT = 8000
+AUDIO_MEL_FILE = "audio_mel.py"  # modalities/audio/mel.py, beside the server of a model trained on audio clips
 BUILD_LOG_INTERVAL_SECONDS = 5  # report a build log line at least this often
 # Where the image gets PyTorch: the CPU-only wheels, or (GPU) the default ones, which carry the CUDA libraries; the
 # driver comes from the host through the NVIDIA container runtime.
@@ -164,6 +166,8 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
     if graph:
         shutil.copy(graph_runtime.__file__, context_dir / "graph_runtime.py")
         shutil.copy(input_stats.__file__, context_dir / "input_stats.py")
+        if graph_runtime.read_json(src / graph_runtime.SPEC_FILE).get("audio"):  # raw WAV clips on /predict
+            shutil.copy(mel.__file__, context_dir / AUDIO_MEL_FILE)
         server, dockerfile = GRAPH_SERVER_PY, GRAPH_DOCKERFILE
         if estimator_runtime.is_estimator_model(src):  # scikit-learn model: no torch in the image
             shutil.copy(estimator_runtime.__file__, context_dir / "estimator_runtime.py")
@@ -184,12 +188,23 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
         import onnxruntime
 
         extra = f" onnxruntime=={onnxruntime.__version__}"
+    extra_files = ""
+    if (context_dir / AUDIO_MEL_FILE).is_file():
+        import scipy
+
+        extra, extra_files = f"{extra} scipy=={scipy.__version__}", f" {AUDIO_MEL_FILE}"
     versions = _versions()
     if graph and estimator_runtime.is_estimator_model(src):
         versions.update(_estimator_versions(graph_runtime.read_json(src / graph_runtime.SPEC_FILE)))
         extra = versions.pop("extra_packages", "")
     (context_dir / "Dockerfile").write_text(
-        dockerfile.format(port=CONTAINER_PORT, extra_packages=extra, torch_index=TORCH_INDEX[gpu], **versions),
+        dockerfile.format(
+            port=CONTAINER_PORT,
+            extra_packages=extra,
+            extra_files=extra_files,
+            torch_index=TORCH_INDEX[gpu],
+            **versions,
+        ),
         encoding="utf-8",
     )
     (context_dir / ".dockerignore").write_text("**/__pycache__\n", encoding="utf-8")
@@ -546,6 +561,11 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
             f"curl -X POST {endpoint}/predict{key} -H 'Content-Type: application/json' "
             f'-d "{{\\"images\\": [\\"$(base64 -w0 image.png)\\"]}}"'
         )
+        if spec.get("audio"):
+            out["predict_audio"] = (
+                f"curl -X POST {endpoint}/predict{key} -H 'Content-Type: application/json' "
+                f'-d "{{\\"audio\\": [\\"$(base64 -w0 clip.wav)\\"]}}"'
+            )
     else:
         row = {f: 0 for f in spec.get("features") or []}
         out["predict"] = post.format(path="predict", body=json.dumps({"inputs": [row]}))

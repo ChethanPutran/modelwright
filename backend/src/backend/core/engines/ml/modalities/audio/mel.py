@@ -1,14 +1,18 @@
 """Signal processing for audio clips with numpy and scipy only: read a WAV file, mix to mono, resample, and compute a
-log-mel spectrogram (the mel filterbank is built here; torchaudio and librosa are not dependencies)."""
+log-mel spectrogram (the mel filterbank is built here; torchaudio and librosa are not dependencies).
+
+Standalone on purpose: it never imports ``backend``. A graph model trained on spectrograms is served with this file
+copied next to its server (as ``audio_mel.py``), so ``/predict`` turns a raw WAV clip into the image the model was
+trained on with the code the featurize stage used.
+"""
 
 from __future__ import annotations
 
 from math import gcd
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
-
-from backend.core.engines.ml.modalities.data import DataError
 
 WINDOW_SECONDS = 0.025  # 25 ms analysis window, the usual speech/keyword setting
 HOP_SECONDS = 0.010  # 10 ms between frames
@@ -18,14 +22,19 @@ _INT_SCALES = {np.dtype(np.int16): 32768.0, np.dtype(np.int32): 2147483648.0}
 _UINT8_CENTER = 128.0
 
 
-def read_wav(path: Path) -> tuple[int, np.ndarray]:
-    """(sample rate, mono float32 samples in ``[-1, 1]``) of a PCM or float WAV file."""
+class AudioError(ValueError):
+    """The clip cannot be read as audio."""
+
+
+def read_wav(source: Path | BinaryIO, name: str = "") -> tuple[int, np.ndarray]:
+    """(sample rate, mono float32 samples in ``[-1, 1]``) of a PCM or float WAV file (a path or an open binary file)."""
     from scipy.io import wavfile
 
     try:
-        rate, samples = wavfile.read(path)
+        rate, samples = wavfile.read(source)
     except (ValueError, OSError) as err:
-        raise DataError(f"{path.name} is not a readable WAV file ({err})") from err
+        label = name or (source.name if isinstance(source, Path) else "the clip")
+        raise AudioError(f"{label} is not a readable WAV file ({err})") from err
     if samples.dtype == np.uint8:
         audio = (samples.astype(np.float32) - _UINT8_CENTER) / _UINT8_CENTER
     elif samples.dtype in _INT_SCALES:
@@ -97,3 +106,10 @@ def spectrogram_image(db: np.ndarray) -> np.ndarray:
     """A ``[-TOP_DB, 0]`` dB spectrogram as an 8-bit image, low frequencies at the bottom."""
     pixels = np.round((db + TOP_DB) / TOP_DB * 255.0)
     return np.asarray(pixels[::-1], dtype=np.uint8)
+
+
+def clip_image(source: Path | BinaryIO, sample_rate: int, clip_seconds: float, n_mels: int, name: str = "") -> np.ndarray:
+    """A WAV clip as the featurize stage's 8-bit spectrogram: resampled, trimmed or padded to ``clip_seconds``."""
+    rate, samples = read_wav(source, name)
+    audio = fit_length(resample(samples, rate, sample_rate), max(1, round(clip_seconds * sample_rate)))
+    return spectrogram_image(log_mel_spectrogram(audio, sample_rate, n_mels))

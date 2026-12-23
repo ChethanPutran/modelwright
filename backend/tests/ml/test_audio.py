@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import copy
+import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -13,6 +15,7 @@ from scipy.io import wavfile
 
 from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.audio.mel import (
+    clip_image,
     fft_size,
     log_mel_spectrogram,
     mel_filterbank,
@@ -142,6 +145,39 @@ def test_spectrograms_train_a_graph_classifier(tmp_path: Path) -> None:
     )
     assert result["data_kind"] == "image_folder" and result["classes"] == ["high", "low"]
     assert result["metrics"]["val_accuracy"] >= 0.75
+    spec = json.loads((tmp_path / "model" / "spec.json").read_text())
+    assert spec["audio"] == {"sample_rate": RATE, "clip_seconds": 0.25, "n_mels": 32}  # from the featurize stage
+
+
+def test_a_served_audio_model_takes_raw_wav_clips(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The server turns a WAV clip into the featurize stage's spectrogram: its prediction is the one for that image."""
+    from model_studio.test_graph_model_stages import _server
+
+    from backend.core.engines.ml.runtime import graph_runtime
+    from backend.core.engines.ml.serving.deploy import build_context, usage
+
+    test_spectrograms_train_a_graph_classifier(tmp_path)
+    model = tmp_path / "model"
+    ctx = build_context(str(model), tmp_path / "ctx")
+    dockerfile = (ctx / "Dockerfile").read_text()
+    assert "server_metrics.py audio_mel.py /app/" in dockerfile and " scipy==" in dockerfile
+    client = _server(ctx, monkeypatch)
+    assert client.get("/info").json()["audio"]["n_mels"] == 32
+
+    # A clip at another sample rate and in stereo: resampled and mixed as in featurize.
+    clips = [_tone(tmp_path / "new" / f"{label}.wav", hz, rate=16000, stereo=True) for label, hz in TONES.items()]
+    blobs = [base64.b64encode(c.read_bytes()).decode() for c in clips]
+    preds = client.post("/predict", json={"audio": blobs}).json()["predictions"]
+    expected = []
+    for clip in clips:
+        pixels = clip_image(clip, RATE, 0.25, 32)
+        expected.append(graph_runtime.load(model).predict_images([Image.fromarray(pixels)])[0]["label"])
+    assert [p["label"] for p in preds] == expected == ["low", "high"]
+
+    bad = client.post("/predict", json={"audio": [base64.b64encode(b"not a wav").decode()]})
+    assert bad.status_code == 400 and "clip 1 is not a readable WAV file" in bad.json()["detail"]
+    assert client.post("/predict", json={"audio": blobs * 9}).status_code == 400  # over MAX_CLIPS
+    assert "base64 -w0 clip.wav" in usage("http://localhost:1", str(model))["predict_audio"]
 
 
 @pytest.mark.asyncio

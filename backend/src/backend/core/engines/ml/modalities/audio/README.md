@@ -18,7 +18,7 @@ Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into 
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`mel`
 
 ### Depends on
 
@@ -26,7 +26,7 @@ No other backend package.
 
 ### Imported by
 
-No other backend package.
+`engines.ml.serving`
 
 ### Settings read
 

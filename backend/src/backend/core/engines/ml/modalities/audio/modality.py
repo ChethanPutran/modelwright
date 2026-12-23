@@ -8,21 +8,23 @@ The featurize stage writes one single-channel PNG log-mel spectrogram per clip, 
 - the image reader (`image/data.py`) already loads class folders, resizes them to the graph input and records the
   classes, so training, evaluation and the graph model server need no audio code.
 
-An 8-bit PNG keeps about 0.3 dB of resolution over the 80 dB range, well below what a classifier needs. A deployed model
-therefore takes spectrogram images; a raw-audio codec for `/predict` is TODO.md work.
+An 8-bit PNG keeps about 0.3 dB of resolution over the 80 dB range, well below what a classifier needs. The settings
+are written beside the class folders (``audio.json``); the image reader copies them into the model's spec, so a deployed
+model also takes raw WAV clips on ``/predict`` and turns them into spectrograms with `mel.clip_image`.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.modalities import Modality
-from backend.core.engines.ml.modalities.data import DataError
+from backend.core.engines.ml.modalities.data import AUDIO_SETTINGS_FILE, DataError
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 
-from .mel import fit_length, log_mel_spectrogram, read_wav, resample, spectrogram_image
+from .mel import AudioError, clip_image
 
 WAV_SUFFIX = ".wav"
 MIN_CLASSES = 2
@@ -65,13 +67,13 @@ def featurize(
     report = report or (lambda p, m: None)
     root = Path(dataset_path)
     items = audio_files(root)
-    length = max(1, round(config.clip_seconds * config.sample_rate))
     counts: dict[str, int] = {}
     shape: tuple[int, ...] = ()
     for i, (clip, label) in enumerate(items):
-        rate, samples = read_wav(clip)
-        audio = fit_length(resample(samples, rate, config.sample_rate), length)
-        pixels = spectrogram_image(log_mel_spectrogram(audio, config.sample_rate, config.n_mels))
+        try:
+            pixels = clip_image(clip, config.sample_rate, config.clip_seconds, config.n_mels)
+        except AudioError as err:
+            raise DataError(str(err)) from err
         target = (output_dir / label / clip.relative_to(root / label)).with_suffix(".png")
         target.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(pixels).save(target)  # 2-D uint8: a grayscale ("L") image
@@ -79,6 +81,8 @@ def featurize(
         shape = pixels.shape
         report(5 + 90 * (i + 1) / len(items), f"Spectrogram {i + 1}/{len(items)}")
     n_mels, frames = shape
+    settings = {"sample_rate": config.sample_rate, "clip_seconds": config.clip_seconds, "n_mels": config.n_mels}
+    (output_dir / AUDIO_SETTINGS_FILE).write_text(json.dumps(settings), encoding="utf-8")
     return {
         "output_path": str(output_dir),
         "stats": {
