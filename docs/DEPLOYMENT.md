@@ -13,7 +13,9 @@ The deployment stage serves a model produced by training, fine-tuning or optimiz
 | `hf_inference_endpoints` | Uploads the model to a private Hub repository and serves it on a Hugging Face Inference Endpoint | `huggingface_hub` (installed), a token with write access |
 
 The model server image is the same everywhere: `GET /health`, `GET /info`, `POST /predict` (every model),
-`POST /generate` or `POST /fill-mask` (language models). The Deployments screen shows every deployment, its status,
+`POST /generate` or `POST /fill-mask` (language models). A graph model trained on audio clips (spectrograms from the
+featurize stage) also takes base64 WAV clips on `/predict` (`{"audio": [...]}`, up to `MAX_CLIPS`, 16) and turns them
+into spectrograms with the featurize stage's settings and code. The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
 ## Plugins in the platform's images

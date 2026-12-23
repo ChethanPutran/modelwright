@@ -11,6 +11,8 @@ from pathlib import Path
 import numpy as np
 
 MIN_ROWS = 4
+# Beside the class folders of spectrogram images: the audio settings that made them (sample_rate, clip_seconds, n_mels)
+AUDIO_SETTINGS_FILE = "audio.json"
 
 
 class DataError(ValueError):
@@ -32,6 +34,7 @@ class DataSpec:
     mean: list[float] = field(default_factory=list)
     std: list[float] = field(default_factory=list)
     image_size: list[int] = field(default_factory=list)  # [C, H, W]
+    audio: dict[str, float] = field(default_factory=dict)  # spectrogram settings when the images were audio clips
 
 
 def split_indices(n: int, validation_split: float, seed: int) -> tuple[np.ndarray, np.ndarray]:

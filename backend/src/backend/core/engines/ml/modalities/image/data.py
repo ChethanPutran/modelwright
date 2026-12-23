@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import DataError, DataSpec
+from backend.core.engines.ml.modalities.data import AUDIO_SETTINGS_FILE, DataError, DataSpec
 from backend.core.engines.ml.runtime import graph_runtime
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
@@ -45,6 +46,8 @@ def load_images(root: Path, size: tuple[int, int, int]) -> tuple[np.ndarray, np.
         classes=classes,
         image_size=[channels, height, width],
     )
+    if (settings := root / AUDIO_SETTINGS_FILE).is_file():  # spectrograms of audio clips (audio/modality.py)
+        spec.audio = json.loads(settings.read_text(encoding="utf-8"))
     return x, y, spec
 
 

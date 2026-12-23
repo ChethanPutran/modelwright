@@ -1,12 +1,14 @@
 """Server and Dockerfile templates for Model Studio graph models (tabular, image).
 
-    POST /predict     {"inputs": [rows]} or {"images": [base64]}
+    POST /predict     {"inputs": [rows]} or {"images": [base64]}; a model trained on audio spectrograms also takes
+                      {"audio": [base64 WAV]}
 
 Source text of files copied into the image by `deploy.build_context`; this module is never imported by the server.
 """
 
 # Server for a Model Studio graph model; graph_runtime.py (same preprocessing as evaluation) and input_stats.py (the
-# training input reference's bins and features) are copied next to it.
+# training input reference's bins and features) are copied next to it, and audio_mel.py (the featurize stage's
+# spectrogram code) for a model trained on audio clips.
 GRAPH_SERVER_PY = r"""
 import base64, binascii, io, os, time
 from pathlib import Path
@@ -24,10 +26,17 @@ import server_metrics
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/app/model"))
 MAX_ROWS = int(os.environ.get("MAX_ROWS", "1024"))
 MAX_IMAGES = int(os.environ.get("MAX_IMAGES", "64"))
+MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "16"))
 torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
 
 # GPU deployments set DEVICE=cuda (D26 §5.5); an ONNX or int8 model stays on the CPU (deploy refuses a GPU for it).
 gm = graph_runtime.load(MODEL_DIR).to(os.environ.get("DEVICE", "cpu"))
+AUDIO = gm.spec.get("audio") or {}  # spectrogram settings of a model trained on audio clips
+INPUT_ERRORS = (graph_runtime.GraphInputError, binascii.Error, UnidentifiedImageError)
+if AUDIO:
+    import audio_mel
+
+    INPUT_ERRORS += (audio_mel.AudioError,)
 TRAINED = graph_runtime.training_metrics(MODEL_DIR)
 STARTED = time.time()
 app = FastAPI(title="Modelwright graph model server")
@@ -43,6 +52,7 @@ if INPUTS is not None:
 class PredictRequest(BaseModel):
     inputs: list[Any] = Field(default_factory=list, description="table rows: objects keyed by feature, or lists")
     images: list[str] = Field(default_factory=list, description="base64-encoded image files")
+    audio: list[str] = Field(default_factory=list, description="base64-encoded WAV clips (models trained on audio)")
     top_k: int = Field(3, ge=1, le=20)
 
 
@@ -60,6 +70,7 @@ def model_info():
         "input": gm.kind,
         "features": gm.spec.get("features") or None,
         "image_size": gm.spec.get("image_size") or None,
+        "audio": AUDIO or None,
         "classes": gm.classes or None,
         "parameters": gm.parameters(),
         "optimization": gm.info or None,
@@ -68,13 +79,33 @@ def model_info():
     }
 
 
+# WAV clips as the spectrogram images the model was trained on (the featurize stage's settings).
+def clip_images(clips):
+    if not AUDIO:
+        raise HTTPException(400, "This model was not trained on audio clips; send 'images' or 'inputs'")
+    if len(clips) > MAX_CLIPS:
+        raise HTTPException(400, f"Send 1 to {MAX_CLIPS} base64 WAV clips in 'audio'")
+    out = []
+    for i, b in enumerate(clips):
+        pixels = audio_mel.clip_image(
+            io.BytesIO(base64.b64decode(b, validate=True)),
+            int(AUDIO["sample_rate"]), float(AUDIO["clip_seconds"]), int(AUDIO["n_mels"]), name=f"clip {i + 1}",
+        )
+        out.append(Image.fromarray(pixels))
+    return out
+
+
 @app.post("/predict")
 def predict(req: PredictRequest):
     try:
         if gm.kind == "image_folder":
-            if not req.images or len(req.images) > MAX_IMAGES:
-                raise HTTPException(400, f"Send 1 to {MAX_IMAGES} base64 images in 'images'")
-            images = [Image.open(io.BytesIO(base64.b64decode(b, validate=True))) for b in req.images]
+            if req.audio:
+                images = clip_images(req.audio)
+            elif not req.images or len(req.images) > MAX_IMAGES:
+                hint = f" or 1 to {MAX_CLIPS} base64 WAV clips in 'audio'" if AUDIO else ""
+                raise HTTPException(400, f"Send 1 to {MAX_IMAGES} base64 images in 'images'{hint}")
+            else:
+                images = [Image.open(io.BytesIO(base64.b64decode(b, validate=True))) for b in req.images]
             x = gm.image_array(images)
             preds = gm.predictions(gm.forward(x), req.top_k)
             if INPUTS is not None:
@@ -86,7 +117,7 @@ def predict(req: PredictRequest):
             preds = gm.predictions(gm.forward(x), req.top_k)
             if INPUTS is not None:
                 INPUTS.observe(input_stats.tabular_features(x, gm.spec.get("features") or []), x)
-    except (graph_runtime.GraphInputError, binascii.Error, UnidentifiedImageError) as exc:
+    except INPUT_ERRORS as exc:
         raise HTTPException(400, str(exc)) from exc
     server_metrics.METRICS.count_classes([p["label"] for p in preds if isinstance(p, dict) and "label" in p])
     return {"predictions": preds}
@@ -97,7 +128,7 @@ ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN pip install torch=={torch}{torch_index} \\
  && pip install numpy safetensors pillow fastapi==0.* "uvicorn[standard]"==0.*{extra_packages}
 WORKDIR /app
-COPY graph_runtime.py input_stats.py server.py server_metrics.py /app/
+COPY graph_runtime.py input_stats.py server.py server_metrics.py{extra_files} /app/
 COPY model /app/model
 RUN useradd --create-home --uid 10001 model
 USER model
