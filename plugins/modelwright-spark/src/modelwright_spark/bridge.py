@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from backend.core.features.data_pipelines.native_bridge import (
     ORD,
     POS,
+    SRC,
     ColumnPlan,
     column_order,
     column_values,
@@ -86,6 +87,45 @@ def run_step(run: StepRunNative, node_id: str, step_settings: Any, rows: list[Ro
         result = frame_to_rows(done.frame, rows, plans, done)
     ctx.checkpoint()
     return StepResult(result, warnings=done.warnings)
+
+
+Op = Any  # an ``ops.OPS`` function: (node id, settings, frame, context) -> NativeResult
+
+
+def run_chain(chain: list[tuple[Op, str, Any]], rows: list[Row], ctx: RunContext) -> list[StepResult]:
+    """Consecutive steps as one plan (a fused build): ``rows`` enter Spark once and the last step's rows leave once.
+
+    ``SRC`` keeps each row's position in ``rows``; ``POS`` is renumbered after a step that reorders rows, so a later
+    step that keeps the first of equal rows (Remove duplicate rows, near duplicates) sees them in the new order, as it
+    would on rows passed between steps. Renames compose, so untouched cells get their original values back.
+    """
+    from pyspark.sql import functions as F
+
+    global _started
+    results: list[StepResult] = []
+    renamed: dict[str, str] = {}  # column -> the input column it came from
+    with _SESSION_LOCK:
+        spark = spark_session(spark_options(), APP_NAME)
+        _started = True
+        spark.conf.set("spark.sql.caseSensitive", "true")
+        frame, plans = rows_to_frame(spark, rows)
+        frame = frame.withColumn(SRC, F.col(POS))
+        for op, node_id, step_settings in chain:
+            ctx.checkpoint()
+            done: NativeResult = op(node_id, step_settings, frame, ctx)
+            frame = done.frame
+            if ORD in frame.columns:
+                frame = frame.withColumn(POS, F.col(ORD) - 1).drop(ORD)
+            if done.renamed:
+                renamed = {new: renamed.get(source, source) for new, source in done.renamed.items()}
+            results.append(StepResult([], warnings=done.warnings))
+        records = sorted((record.asDict() for record in frame.collect()), key=lambda r: r[POS])
+    for record in records:
+        record[POS] = record.pop(SRC)
+    ctx.checkpoint()
+    last = results[-1]
+    results[-1] = StepResult(result_rows(records, rows, plans, NativeResult(None, renamed=renamed)), warnings=last.warnings)
+    return results
 
 
 def release() -> None:

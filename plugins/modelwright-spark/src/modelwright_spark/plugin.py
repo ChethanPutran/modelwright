@@ -4,7 +4,8 @@
 
 - the data-pipeline framework ``spark``: the table steps in ``ops.OPS`` and the text steps in ``text.OPS`` run on
   Spark, the others on the row engine,
-  and the Code view writes them as PySpark code (``code.SPARK_CODE``);
+  and the Code view writes them as PySpark code (``code.SPARK_CODE``); a build with ``fuse`` runs consecutive ones
+  as one Spark plan (``run_chain``);
 - the processing engine ``pyspark`` of the Preprocessing stage (text, ``preprocess``) and of the Featurize stage
   (image-caption data, ``featurize``), whose steps run on compute units of the ``spark`` environment.
 
@@ -30,7 +31,7 @@ from modelwright_spark.preprocess import SparkOptions, check_available, preproce
 
 MANIFEST = {
     "name": "modelwright-spark",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Apache Spark for data pipelines, text preprocessing and image-caption cleaning (local mode, or "
     "the cluster in SPARK_MASTER_URL).",
     "kinds": ["data_framework", "processing_engine"],
@@ -46,6 +47,18 @@ def run(step: StepDef, node_id: str, settings_: Any, rows: list[Row], ctx: RunCo
     if op is None or not rows:
         return None
     return bridge.run_step(op, node_id, settings_, rows, ctx)
+
+
+# Fill missing values marks the cells it fills (``native_bridge.FILLED``) for the row conversion, which a later step
+# in the same plan could change: it is not fused (it runs on Spark on its own).
+NOT_FUSED = frozenset({"fill_missing"})
+
+
+def run_chain(chain: list[tuple[StepDef, str, Any]], rows: list[Row], ctx: RunContext) -> list[StepResult] | None:
+    """A fused run of steps (a build with ``fuse``) as one Spark plan; None for no rows (the row engine runs them)."""
+    if not rows:
+        return None
+    return bridge.run_chain([(OPS[step.id], node_id, settings_) for step, node_id, settings_ in chain], rows, ctx)
 
 
 def _options(config: Any) -> SparkOptions:
@@ -99,7 +112,14 @@ FIELDS = (
 )
 
 SPARK = DataFramework(
-    "spark", "Apache Spark", supports=lambda step: step.id in OPS, runner=run, finish=bridge.release, code=SPARK_CODE
+    "spark",
+    "Apache Spark",
+    supports=lambda step: step.id in OPS,
+    runner=run,
+    finish=bridge.release,
+    code=SPARK_CODE,
+    fusable=lambda step: step.id in OPS and step.id not in NOT_FUSED,
+    run_chain=run_chain,
 )
 PYSPARK = ProcessingEngine(
     "pyspark",

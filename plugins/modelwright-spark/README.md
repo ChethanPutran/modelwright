@@ -37,6 +37,10 @@ executors, and near duplicates use the banded MinHash of the PySpark Preprocess 
 into chunks, split and output run on the built-in engine.
 The editor's **Code** view shows these steps as PySpark code.
 
+**One plan (builds):** tick **One plan** next to the Framework menu, and a build runs each run of consecutive Spark
+steps as one Spark plan: the rows enter Spark once and are collected once. Fill missing values runs on its own, and
+the steps before the last of each run show no row counts.
+
 ## Docker image of the spark environment
 
 ```bash
@@ -52,7 +56,8 @@ Spark runs in local mode inside the process that runs the step. To use a cluster
 
 ## Limits
 
-- Data pipelines: rows pass through the backend between steps. Spark spreads each step's work over cores or machines, not the
+- Data pipelines: rows pass through the backend between steps, unless a build runs them as one plan (above). Within a
+  plan, a step that reads its frame (fill values, a type's lost values) runs the plan up to it again. Spark spreads each step's work over cores or machines, not the
   pipeline's data.
 - A data-pipeline preview starts Spark in the preview process, which takes a few seconds.
 - Data-pipeline results match the built-in engine. One exception: text counts as a number only in decimal or

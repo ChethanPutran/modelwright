@@ -317,6 +317,11 @@ class DataPipelineDocument(Contract):
     framework: str = Field(
         "python", description="what the table steps run on: a value of GET /data-pipelines/frameworks (python, pandas, polars, spark)"
     )
+    fuse: bool = Field(
+        False,
+        description="builds run consecutive steps of the framework as one plan (frameworks with 'fuses'; Spark): "
+        "rows enter it once, and the steps before the last of each run show no row counts",
+    )
     nodes: list[DataPipelineNode]
     edges: list[PipelineDocEdge]
 
@@ -432,6 +437,7 @@ class DataFramework(Contract):
     label: str
     disabled: bool = False
     note: str | None = Field(None, description="why a disabled framework is disabled")
+    fuses: bool = Field(False, description="a build can run consecutive steps as one plan (DataPipelineDocument.fuse)")
 
 
 class DataStepSpec(Contract):

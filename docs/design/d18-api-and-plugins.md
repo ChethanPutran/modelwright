@@ -199,7 +199,9 @@ paths below remain future work (ISS-0086). Plugin component ids must start with 
 (2026-12-23, ISS-0554) registers a `DataFramework` for data pipelines (`PluginContext.register_data_framework`); the
 first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them.
 A framework's optional `code` (`codegen.writer.CodeWriter`: a prelude and one code function per step) gives the data-pipeline
-editor's Code view; without it the framework has no Code view.
+editor's Code view; without it the framework has no Code view. Optional `fusable` and `run_chain`
+(`runners.ChainRunner`) let a build with the document's `fuse` run consecutive steps as one plan (Spark, ISS-0559);
+`GET /data-pipelines/frameworks` then reports `fuses`.
 Kind `data_step` registers a data-pipeline step (`PluginContext.register_data_step`, `data_pipelines.steps.register_step`):
 a `StepDef` like the built-in ones, listed after them in `GET /data-pipelines/steps`; a taken id is refused. A saved
 pipeline that names a step of a disabled plugin is refused with a message that says so. `plugins/modelwright-web-text`

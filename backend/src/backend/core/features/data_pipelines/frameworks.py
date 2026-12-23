@@ -35,6 +35,11 @@ class DataFramework:
     runner: runners.Runner | None = None
     finish: Callable[[], None] | None = None
     code: CodeWriter | None = None
+    fusable: Callable[[StepDef], bool] | None = None
+    run_chain: runners.ChainRunner | None = None
+
+    def fuses(self, step: StepDef) -> bool:
+        return self.run_chain is not None and self.fusable is not None and self.fusable(step)
 
 
 FRAMEWORKS: dict[str, DataFramework] = {
@@ -64,7 +69,10 @@ def get_framework(name: str) -> DataFramework | None:
 
 def framework_options() -> list[dict[str, Any]]:
     """``GET /data-pipelines/frameworks``: the built-in frameworks and those plugins added."""
-    return [opt(framework.value, framework.label) for framework in FRAMEWORKS.values()]
+    return [
+        {**opt(framework.value, framework.label), "fuses": framework.run_chain is not None}
+        for framework in FRAMEWORKS.values()
+    ]
 
 
 def frameworks_for(step: StepDef) -> list[str]:

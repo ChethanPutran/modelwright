@@ -21,7 +21,8 @@ from backend.core.features.data_pipelines.steps.base import NativeResult
 POS = "__mw_pos__"  # the position of each row in the step's input; steps keep it so results map back to their rows
 ORD = "__mw_ord__"  # frames without row order (Spark): a step that reorders rows writes the new order here
 FILLED = "__mw_filled__"  # a step marks the cells that get ``NativeResult.filled`` here
-HIDDEN = frozenset({POS, ORD, FILLED})
+SRC = "__mw_src__"  # a fused run of steps (``DataFramework.run_chain``): the row's position in the run's input
+HIDDEN = frozenset({POS, ORD, FILLED, SRC})
 # Text that Python reads as a number and that both engines parse the same way (decimal and scientific notation).
 NUMBER_PATTERN = r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$|^[+-]?(?i:nan|inf|infinity)$"
 INT64_MIN, INT64_MAX = -(2**63), 2**63 - 1

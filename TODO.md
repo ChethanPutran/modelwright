@@ -120,7 +120,7 @@ Rules:
   `modelwright-web-text` plugin (kind `data_step`).
 - [x] Data pipelines: a join step with a second input (key columns; matched rows or every row of the first input).
 - [x] Data pipelines: Spark versions of the text steps where the framework helps (clean, filter, near duplicates; ISS-0557). Polars: none, see the issue.
-- [ ] Data pipelines: an opt-in build mode that fuses consecutive Spark steps into one plan (rows stay in Spark).
+- [x] Data pipelines: an opt-in build mode that fuses consecutive Spark steps into one plan (rows stay in Spark; ISS-0559).
 - [x] Test split in preprocessing (ISS-0013). Branch `feat/data-stages`.
 - [x] Dataset upload screen (the `POST /preprocessing/upload` endpoint exists). `/datasets` page and API. Branch `feat/data-stages`.
 - [x] Import from the Hugging Face Hub as a data-collection source (`huggingface`, dataset viewer API). Branch `feat/data-stages`.
