@@ -783,3 +783,142 @@ def test_the_stage_reads_credentials_only_from_the_step_secrets(monkeypatch: pyt
     assert stage.cloud_credentials("") is None
     credentials = stage.cloud_credentials("secret://HF_TOKEN")
     assert credentials is not None and credentials.get_secret_value() == TOKEN and TOKEN not in repr(credentials)
+
+
+# ------------------------------------------------------------------ server output (ISS-0547)
+
+
+class FakeCloudWatch:
+    """``filter_log_events`` of one log group, two pages; a missing group is a ResourceNotFoundException."""
+
+    def __init__(self, exists: bool = True) -> None:
+        self.exists = exists
+        self.queries: list[dict[str, Any]] = []
+
+    def session(self, region: str, keys: dict[str, str] | None) -> FakeCloudWatch:
+        return self
+
+    def client(self, service: str) -> FakeCloudWatch:
+        assert service == "logs"
+        return self
+
+    def filter_log_events(self, **query: Any) -> dict[str, Any]:
+        self.queries.append(dict(query))
+        if not self.exists:
+            raise ClientError("ResourceNotFoundException")
+        if "nextToken" not in query:
+            return {
+                "events": [{"logStreamName": "AllTraffic/i-1", "timestamp": 1798000000000, "message": "up\n"}],
+                "nextToken": "t2",
+            }
+        return {"events": [{"logStreamName": "AllTraffic/i-2", "timestamp": 1798000001500, "message": "POST 200"}]}
+
+
+def test_sagemaker_reads_cloudwatch_from_the_last_line_given(tmp_path: Path) -> None:
+    aws = FakeCloudWatch()
+    target = SageMakerTarget(builder=FakeBuilder(), pusher=FakePusher(), session_factory=aws.session)
+    config = _sm_config(_model(tmp_path))
+    lines = target.logs(NAME, config, None, "2026-12-23T07:00:00.000Z", 100)
+    assert [(x["replica"], x["text"]) for x in lines] == [("AllTraffic/i-1", "up"), ("AllTraffic/i-2", "POST 200")]
+    assert lines[0]["at"] == "2026-12-23T04:26:40.000Z"
+    assert aws.queries[0]["logGroupName"] == f"/aws/sagemaker/Endpoints/{NAME}"
+    assert aws.queries[0]["startTime"] == 1798009200000 and aws.queries[1]["nextToken"] == "t2"
+    assert target.logs(NAME, config, None, None, 1)[0]["text"] == "up"  # one page is enough
+    missing = SageMakerTarget(builder=FakeBuilder(), pusher=FakePusher(), session_factory=FakeCloudWatch(False).session)
+    assert missing.logs(NAME, config, None, None, 100) == []  # nothing written yet
+
+
+def test_azure_ml_reads_the_deployments_last_lines(tmp_path: Path, all_sdks: None) -> None:
+    azure = FakeAzure()
+    asked: list[dict[str, Any]] = []
+
+    def get_logs(**kwargs: Any) -> str:
+        asked.append(kwargs)
+        return "Booting\nGET /health 200\n"
+
+    azure.online_deployments.get_logs = get_logs  # type: ignore[attr-defined]
+    target = AzureMlTarget(
+        builder=FakeBuilder(), pusher=FakePusher(), client_factory=azure.factory, entities=FakeEntities
+    )
+    config = DeploymentConfig(
+        model_path=str(_model(tmp_path)),
+        deployment_target="azure_ml",
+        image_registry="a.azurecr.io",
+        azure_subscription_id="s",
+        azure_resource_group="rg",
+        azure_workspace="ws",
+    )
+    lines = target.logs(NAME, config, None, None, 50)
+    assert [x["text"] for x in lines] == ["Booting", "GET /health 200"] and lines[0]["at"] is None
+    assert asked == [{"name": "blue", "endpoint_name": NAME, "lines": 50}]
+
+    def missing(**kwargs: Any) -> str:
+        raise ResourceNotFoundError(NAME)
+
+    azure.online_deployments.get_logs = missing  # type: ignore[attr-defined]
+    assert target.logs(NAME, config, None, None, 50) == []
+
+
+def test_vertex_ai_reads_the_endpoints_entries_from_cloud_logging(tmp_path: Path, all_sdks: None) -> None:
+    sdk = FakeAiplatform()
+    sdk.Endpoint.create(display_name=NAME)
+    sent: list[tuple[str, dict[str, str], Any]] = []
+
+    class LoggingApi:
+        status = 200
+
+        def request(
+            self, method: str, url: str, *, headers: dict[str, str], json_body: Any = None, timeout: float = 60
+        ) -> HttpResponse:
+            sent.append((url, headers, json_body))
+            entries = [  # newest first, as asked
+                {
+                    "timestamp": "2026-12-23T07:00:02.123456789Z",
+                    "jsonPayload": {"msg": "POST /predict"},
+                    "resource": {"labels": {"deployed_model_id": "m1"}},
+                },
+                {"timestamp": "2026-12-23T07:00:01Z", "textPayload": "started\n"},
+            ]
+            return HttpResponse(status_code=self.status, body={"entries": entries})
+
+    api = LoggingApi()
+    target = VertexAiTarget(
+        builder=FakeBuilder(),
+        pusher=FakePusher(),
+        aiplatform=sdk,
+        credentials_loader=lambda c: "creds",
+        token_of=lambda c: "oauth-token",
+        http=api,
+    )
+    config = DeploymentConfig(
+        model_path=str(_model(tmp_path)),
+        deployment_target="gcp_vertex_ai",
+        gcp_project="p",
+        cloud_region="europe-west4",
+        image_registry="europe-west4-docker.pkg.dev/p/m",
+    )
+    lines = target.logs(NAME, config, None, "2026-12-23T07:00:00.000Z", 20)
+    assert [(x["at"], x["replica"], x["text"]) for x in lines] == [
+        ("2026-12-23T07:00:01.000Z", "1", "started"),
+        ("2026-12-23T07:00:02.123Z", "m1", '{"msg": "POST /predict"}'),
+    ]
+    url, headers, body = sent[0]
+    assert url == "https://logging.googleapis.com/v2/entries:list" and headers["Authorization"] == "Bearer oauth-token"
+    assert body["resourceNames"] == ["projects/p"] and body["pageSize"] == 20
+    assert (
+        'resource.labels.endpoint_id="1"' in body["filter"]
+        and 'timestamp>="2026-12-23T07:00:00.000Z"' in body["filter"]
+    )
+    api.status = 403
+    with pytest.raises(CloudCredentialsError, match="Logs Viewer"):
+        target.logs(NAME, config, None, None, 20)
+    assert target.logs("mw-unknown", config, None, None, 20) == []  # no such endpoint
+
+
+def test_hugging_face_has_no_log_reader() -> None:
+    assert not HuggingFaceTarget.supports_logs
+    assert {t for t, cls in registry.CLOUD_TARGETS.items() if cls.supports_logs} == {
+        "aws_sagemaker",
+        "azure_ml",
+        "gcp_vertex_ai",
+    }

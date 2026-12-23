@@ -20,7 +20,6 @@ from fastapi.testclient import TestClient
 
 from backend.api.routes import deployment as deployment_routes
 from backend.core.engines.ml.serving import logs as serving_logs
-from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
 from backend.core.engines.ml.serving.deploy import DeploymentError
 from backend.core.features.deployment import deployments as deployments_module
 from backend.core.features.deployment import kubernetes as k8s
@@ -290,7 +289,7 @@ def test_kubernetes_reads_the_pods_of_its_namespace(monkeypatch: pytest.MonkeyPa
 @pytest.mark.parametrize(
     ("target", "extra", "says"),
     [
-        (next(iter(CLOUD_TARGETS)), {}, "not available here"),
+        ("hf_inference_endpoints", {}, "not available here"),  # no log reader (ISS-0547)
         ("kubernetes", {"k8s_apply": False}, "not applied"),
     ],
 )
@@ -337,3 +336,82 @@ def test_the_route_sends_server_sent_events(client: TestClient) -> None:
 
 def test_an_unknown_deployment_is_404_before_the_stream_opens(client: TestClient) -> None:
     assert client.get("/api/v1/deployment/deployments/nope/logs").status_code == 404
+
+
+# --- cloud endpoints (ISS-0547) --------------------------------------------------------------------------------------
+
+
+def test_the_follower_keeps_only_lines_not_given_before() -> None:
+    from backend.core.engines.ml.serving.logs import CloudLogFollower
+
+    timed = CloudLogFollower()
+    a = {"replica": "i-1", "at": "2026-12-23T07:00:00.000Z", "text": "a"}
+    b = {"replica": "i-1", "at": "2026-12-23T07:00:01.000Z", "text": "b"}
+    c = {"replica": "i-2", "at": "2026-12-23T07:00:01.000Z", "text": "c"}  # same millisecond as b
+    assert timed.take([a, b]) == [a, b] and timed.since == b["at"]
+    assert timed.take([b, c]) == [c]  # the inclusive filter returns b again; c is new at the same time
+    assert timed.take([b, c]) == []
+
+    untimed = CloudLogFollower()  # a provider's last N lines, no times
+    rows = [{"replica": "blue", "at": None, "text": t} for t in ("x", "y", "y", "z")]
+    assert untimed.take(rows[:3]) == rows[:3]
+    assert untimed.take(rows[1:]) == [rows[3]]  # the window moved on by one line
+    assert untimed.take(rows[1:]) == []
+
+
+def test_a_cloud_endpoints_output_is_polled_through_its_log_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(deployments_module, "STARTUP_POLL_SECONDS", 0.0)
+    monkeypatch.setattr(deployments_module, "CLOUD_LOG_POLL_SECONDS", 0.0)
+    stop = threading.Event()
+    polls = [
+        [{"replica": "i-1", "at": "2026-12-23T07:00:00.000Z", "text": "up"}],
+        [
+            {"replica": "i-1", "at": "2026-12-23T07:00:00.000Z", "text": "up"},
+            {"replica": "i-2", "at": "2026-12-23T07:00:05.000Z", "text": "POST /predict 200"},
+        ],
+    ]
+    asked: list[tuple[str | None, int]] = []
+
+    async def read(since: str | None, limit: int) -> list[dict[str, Any]]:
+        asked.append((since, limit))
+        if len(asked) == len(polls):
+            stop.set()
+        return polls[len(asked) - 1]
+
+    class Cloud:
+        async def log_reader(self, project_id: str, step: dict[str, Any]) -> Any:
+            return read
+
+    service = Deployments(FakeRunStore(["completed"], "aws_sagemaker"), registry=None, cloud=Cloud())  # type: ignore[arg-type]
+
+    async def collect() -> list[Any]:
+        return [e async for e in service.log_events("default", DEPLOYMENT_ID, tail=50, stop=stop)]
+
+    events = asyncio.run(collect())
+    live = [e[1]["text"] for e in events if e and e[0] == "line" and e[1]["source"] == "container"]
+    assert ("phase", {"phase": "live", "status": "completed"}) in events
+    assert live == ["up", "POST /predict 200"]  # the second poll's repeat of "up" is not shown again
+    assert asked == [(None, 50), ("2026-12-23T07:00:00.000Z", 50)]
+
+
+def test_a_cloud_endpoint_whose_logs_cannot_be_read_ends_with_a_notice(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.engines.ml.serving.cloud.base import CloudTargetError
+
+    monkeypatch.setattr(deployments_module, "STARTUP_POLL_SECONDS", 0.0)
+
+    async def read(since: str | None, limit: int) -> list[dict[str, Any]]:
+        raise CloudTargetError("CloudWatch refused: AccessDenied")
+
+    class Cloud:
+        async def log_reader(self, project_id: str, step: dict[str, Any]) -> Any:
+            return read
+
+    service = Deployments(FakeRunStore(["completed"], "aws_sagemaker"), registry=None, cloud=Cloud())  # type: ignore[arg-type]
+
+    async def collect() -> list[Any]:
+        return [e async for e in service.log_events("default", DEPLOYMENT_ID)]
+
+    assert asyncio.run(collect())[-1] == (
+        "notice",
+        {"text": "The model server's output could not be read: CloudWatch refused: AccessDenied"},
+    )

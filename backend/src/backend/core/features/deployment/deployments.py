@@ -26,7 +26,7 @@ from backend.core.engines.ml.serving.cloud.base import CloudConfigError, Endpoin
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
 from backend.core.engines.ml.serving.config import EDITABLE_POLICY_FIELDS, DeploymentConfig
 from backend.core.engines.ml.serving.deploy import DeploymentError, usage
-from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, HEARTBEAT_SECONDS
+from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, HEARTBEAT_SECONDS, CloudLogFollower
 from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
 from backend.core.features.deployment.deployer import deployment_root, get_deployer, legacy_deployment_root
 from backend.core.features.deployment.model_http import ModelAnswer, ModelServerUnreachableError, request_url
@@ -49,6 +49,7 @@ GET_ROUTES = ("/info", "/health")
 DEPLOYMENT_SCAN_LIMIT = 500
 LOG_PAGE = 500  # startup log lines read per query
 STARTUP_POLL_SECONDS = 1.0  # how often the startup log is read again while the deployment step runs
+CLOUD_LOG_POLL_SECONDS = 10.0  # how often a cloud endpoint's log is read again (each read is a provider API call)
 STARTING_STATUSES = frozenset({"pending", "queued", "running", "retrying"})
 _END = object()
 CANDIDATE_ROLE = "candidate"  # containers of a rollout's candidate (core/engines/ml/serving/candidates.py)
@@ -390,8 +391,8 @@ class Deployments:
         target = _target(step)
         settings = step.get("settings") or {}
         if is_cloud_target(target):
-            yield "notice", {"text": f"The model server's output is not available here for {TARGET_LABELS[target][1]}: "
-                             "see the provider's console"}
+            async for event in self._cloud_log_events(project_id, step, replica, tail, follow, stop):
+                yield event
             return
         if target == "kubernetes" and not settings.get("k8s_apply"):
             yield "notice", {"text": "The Kubernetes manifests were written, not applied: there are no pods to read"}
@@ -415,6 +416,48 @@ class Deployments:
             yield "notice", {"text": f"The model server's output could not be read: {exc}"}
         finally:
             stop.set()
+
+    async def _cloud_log_events(
+        self,
+        project_id: str,
+        step: dict[str, Any],
+        replica: str | None,
+        tail: int,
+        follow: bool,
+        stop: threading.Event,
+    ) -> AsyncGenerator[tuple[str, dict[str, Any]] | None, None]:
+        """A cloud endpoint's server output, polled from the provider every ``CLOUD_LOG_POLL_SECONDS`` (ISS-0547)."""
+        label = TARGET_LABELS[_target(step)][1]
+        try:
+            read = await self.cloud.log_reader(project_id, step)
+        except (DeploymentError, CloudConfigError) as exc:
+            yield "notice", {"text": f"The model server's output could not be read: {exc}"}
+            return
+        if read is None:
+            yield "notice", {"text": f"The model server's output is not available here for {label}: "
+                             "see the provider's console"}
+            return
+        yield "phase", {"phase": "live", "status": step.get("status")}
+        follower = CloudLogFollower()
+        quiet = 0.0
+        while not stop.is_set():
+            try:
+                lines = follower.take(await read(follower.since, tail))
+            except (DeploymentError, CloudConfigError) as exc:
+                yield "notice", {"text": f"The model server's output could not be read: {exc}"}
+                return
+            for entry in lines:
+                if replica is None or entry.get("replica") == replica:
+                    yield "line", {"source": "container", "level": None, **entry}
+            if not follow:
+                return
+            deadline = time.monotonic() + CLOUD_LOG_POLL_SECONDS
+            while not stop.is_set() and time.monotonic() < deadline:  # wakes each second to notice a stop
+                await asyncio.sleep(min(1.0, CLOUD_LOG_POLL_SECONDS))
+            quiet = 0.0 if lines else quiet + CLOUD_LOG_POLL_SECONDS
+            if quiet >= HEARTBEAT_SECONDS:
+                quiet = 0.0
+                yield None
 
     async def kubernetes_pods(self, step: dict[str, Any]) -> list[dict[str, Any]] | None:
         """The pods of an applied Kubernetes deployment (``kubernetes.list_pods``); None when they cannot be listed."""

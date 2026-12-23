@@ -17,12 +17,14 @@ from pydantic import SecretStr
 from backend.core.engines.ml.serving.cloud.base import CloudCredentialsError, CloudTarget, EndpointState
 from backend.core.engines.ml.serving.cloud.registry import get_target
 from backend.core.engines.ml.serving.config import DeploymentConfig
+from backend.core.engines.ml.serving.logs import LogLine
 from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX
 
 logger = logging.getLogger(__name__)
 
 SECRET_STAGE = "deployment"  # the stage a secret must be allowed for (secrets/runtime.py STAGE_OF_NODE_TYPE)
 SecretReader = Callable[[str, str, str], Awaitable[str]]  # (project id, secret name, reader) -> value
+LogReader = Callable[[str | None, int], Awaitable[list["LogLine"]]]  # (since, limit) -> lines, oldest first
 
 
 async def read_secret(project_id: str, name: str, reader: str) -> str:
@@ -70,6 +72,18 @@ class CloudEndpoints:
         target, config, name, credentials = await self._resolve(project_id, step)
         answer = await asyncio.to_thread(target.invoke, name, config, credentials, route or "/predict", body)
         return answer.model_dump()
+
+    async def log_reader(self, project_id: str, step: dict[str, Any]) -> LogReader | None:
+        """``read(since, limit)`` of the endpoint's server output, or None when its target has no log reader. The
+        credentials are read once here, not on every poll, so the secret's use log gets one entry per stream."""
+        if not self._targets(self.config(step).deployment_target).supports_logs:
+            return None
+        target, config, name, credentials = await self._resolve(project_id, step)
+
+        async def read(since: str | None, limit: int) -> list[LogLine]:
+            return await asyncio.to_thread(target.logs, name, config, credentials, since, limit)
+
+        return read
 
     async def delete(self, project_id: str, step: dict[str, Any]) -> dict[str, Any]:
         target, config, name, credentials = await self._resolve(project_id, step)

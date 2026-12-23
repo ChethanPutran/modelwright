@@ -86,8 +86,12 @@ no `since` parameter, and `follow=false` also answers as a stream.
   - Kubernetes: `kubectl logs -f` per pod through the runner (or the Kubernetes client), label selector of the
     deployment.
 - Cloud targets: a `CloudTarget.logs()` method, optional. SageMaker reads CloudWatch, Azure ML the endpoint's logs API,
-  Vertex AI Cloud Logging, Hugging Face the endpoint logs API. As built, none has it yet (ISS-0547): the stream ends
-  with a `notice` saying so, not a 501, so the startup log still shows.
+  Vertex AI Cloud Logging, Hugging Face the endpoint logs API. As built (ISS-0547): SageMaker (`filter_log_events` on
+  `/aws/sagemaker/Endpoints/<name>`), Azure ML (`online_deployments.get_logs`, the last lines, no times) and Vertex AI
+  (Cloud Logging `entries:list` by endpoint id, which needs the Logs Viewer role). The stream polls every 10 s from the
+  newest time given (`CloudLogFollower` drops repeats; for Azure, the overlap with the previous read); the credentials
+  are read once per stream. Hugging Face has no reader yet (its logs route could not be confirmed): the stream ends
+  with a `notice`, not a 501, so the startup log still shows. Not run against live accounts (as ISS-0197).
 - Lines are not stored by the platform (Docker keeps them while the container exists). Download takes what Docker has.
 
 ### 4.4 Tests

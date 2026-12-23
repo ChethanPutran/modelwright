@@ -27,6 +27,7 @@ from pydantic import BaseModel, SecretStr
 
 from backend.core.engines.ml.serving.config import DeploymentConfig
 from backend.core.engines.ml.serving.deploy import DeploymentError, build_image, push_image
+from backend.core.engines.ml.serving.logs import LogLine
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,8 @@ HEALTH_ROUTE = "/health"
 # Routes 'Try it' may ask for; container targets turn /generate and /fill-mask bodies into a /predict body.
 TRY_ROUTES = ("/predict", "/generate", "/fill-mask")
 
+
+LOG_LOOKBACK_SECONDS = 900  # how far back the first read of a cloud endpoint's log goes
 
 class CloudTargetError(DeploymentError):
     """A cloud provider refused or failed a request (the message says what to do)."""
@@ -203,6 +206,7 @@ class CloudTarget(ABC):
     default_instance_type: ClassVar[str]
     needs_credentials: ClassVar[bool] = False  # no default credential chain: a secret is required
     credentials_hint: ClassVar[str] = ""
+    supports_logs: ClassVar[bool] = False  # implements logs() (the Live logs panel; ISS-0547)
 
     @classmethod
     def availability(cls) -> Availability:
@@ -279,6 +283,14 @@ class CloudTarget(ABC):
     @abstractmethod
     def delete(self, name: str, config: DeploymentConfig, credentials: SecretStr | None) -> None:
         """Delete the endpoint (a missing one is not an error)."""
+
+    def logs(
+        self, name: str, config: DeploymentConfig, credentials: SecretStr | None, since: str | None, limit: int
+    ) -> list[LogLine]:
+        """The model server's output: ``{"replica", "at", "text"}`` lines, oldest first, at most ``limit``. With a
+        provider that keeps times, the lines at or after ``since`` (``iso_utc``; None: the last
+        ``LOG_LOOKBACK_SECONDS``), otherwise its last ``limit`` lines. Only targets with ``supports_logs``."""
+        raise CloudTargetError(f"{self.label} logs are not read here: see the provider's console")
 
 
 Builder = Callable[..., tuple[str, Any, Path]]

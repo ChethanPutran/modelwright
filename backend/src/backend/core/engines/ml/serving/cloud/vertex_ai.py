@@ -13,12 +13,15 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from typing import Any, ClassVar
 
 from pydantic import SecretStr
 
 from backend.core.engines.ml.serving.cloud.base import (
     HEALTH_ROUTE,
+    LOG_LOOKBACK_SECONDS,
     SCORING_ROUTE,
     Builder,
     CloudCredentialsError,
@@ -26,18 +29,23 @@ from backend.core.engines.ml.serving.cloud.base import (
     ContainerTarget,
     EndpointState,
     EndpointStatus,
+    HttpClient,
     InvokeResult,
     Pusher,
+    UrllibHttpClient,
     as_predict_body,
     decode_body,
 )
 from backend.core.engines.ml.serving.config import DeploymentConfig
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT
+from backend.core.engines.ml.serving.logs import LogLine, iso_utc
 
 logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 FULL_TRAFFIC = 100
+LOGGING_URL = "https://logging.googleapis.com/v2/entries:list"
+LOG_RESOURCE = "aiplatform.googleapis.com/Endpoint"  # the prediction containers' output, by endpoint id
 SERVICE_ACCOUNT_KEYS = ("type", "client_email", "private_key")
 CredentialsLoader = Callable[[SecretStr | None], Any]
 
@@ -88,6 +96,7 @@ class VertexAiTarget(ContainerTarget):
     required_settings: ClassVar[tuple[str, ...]] = ("image_registry", "gcp_project", "cloud_region")
     default_instance_type: ClassVar[str] = "n1-standard-2"
     credentials_hint: ClassVar[str] = "a service account JSON key"
+    supports_logs: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -96,11 +105,13 @@ class VertexAiTarget(ContainerTarget):
         aiplatform: Any = None,
         credentials_loader: CredentialsLoader | None = None,
         token_of: Callable[[Any], str] | None = None,
+        http: HttpClient | None = None,
     ) -> None:
         super().__init__(builder, pusher)
         self._aiplatform = aiplatform
         self._load_credentials = credentials_loader or google_credentials
         self._token_of = token_of or access_token
+        self._http = http or UrllibHttpClient()
 
     def _google(self, call: Callable[[], Any], what: str) -> Any:
         try:
@@ -200,3 +211,56 @@ class VertexAiTarget(ContainerTarget):
         endpoint.undeploy_all()
         endpoint.delete()
         logger.info("Deleted Vertex AI endpoint %s (the uploaded models stay in the Model Registry)", name)
+
+    def logs(
+        self, name: str, config: DeploymentConfig, credentials: SecretStr | None, since: str | None, limit: int
+    ) -> list[LogLine]:
+        """The endpoint's prediction container output from Cloud Logging (``entries:list``, newest ``limit``)."""
+        try:
+            return self._log_lines(name, config, credentials, since, limit)
+        except CloudTargetError:
+            raise
+        except Exception as exc:  # google-cloud-aiplatform / google.auth errors exist only once the SDK is imported
+            raise CloudTargetError(f"Vertex AI could not read the logs of {name}: {exc}") from exc
+
+    def _log_lines(
+        self, name: str, config: DeploymentConfig, credentials: SecretStr | None, since: str | None, limit: int
+    ) -> list[LogLine]:
+        aiplatform = self._sdk(config, credentials)
+        endpoint = self._google(lambda: self._find(aiplatform, name), "reading the endpoint")
+        if endpoint is None:
+            return []
+        endpoint_id = str(endpoint.resource_name).rsplit("/", 1)[-1]
+        start = since or iso_utc(datetime.now(UTC) - timedelta(seconds=LOG_LOOKBACK_SECONDS))
+        google_creds = self._google(lambda: self._load_credentials(credentials), "loading the credentials")
+        token = self._google(lambda: self._token_of(google_creds), "reading the logs")
+        body = {
+            "resourceNames": [f"projects/{config.gcp_project}"],
+            "filter": f'resource.type="{LOG_RESOURCE}" AND resource.labels.endpoint_id="{endpoint_id}" '
+            f'AND timestamp>="{start}"',
+            "orderBy": "timestamp desc",
+            "pageSize": limit,
+        }
+        answer = self._http.request("POST", LOGGING_URL, headers={"Authorization": f"Bearer {token}"}, json_body=body)
+        if answer.status_code in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+            raise CloudCredentialsError(
+                f"Cloud Logging refused the credentials ({answer.status_code}): the service account needs the "
+                "Logs Viewer role (roles/logging.viewer)"
+            )
+        if answer.status_code >= HTTPStatus.BAD_REQUEST:
+            raise CloudTargetError(f"Cloud Logging answered {answer.status_code}: {answer.body}")
+        entries = (answer.body or {}).get("entries") or [] if isinstance(answer.body, dict) else []
+        lines = []
+        for entry in reversed(entries):  # asked newest first, so the limit keeps the latest lines
+            text = entry.get("textPayload")
+            if text is None:
+                text = json.dumps(entry.get("jsonPayload") or {})
+            labels = (entry.get("resource") or {}).get("labels") or {}
+            lines.append(
+                {
+                    "replica": labels.get("deployed_model_id") or endpoint_id,
+                    "at": iso_utc(entry["timestamp"]) if entry.get("timestamp") else None,
+                    "text": str(text).rstrip("\n"),
+                }
+            )
+        return lines

@@ -35,6 +35,7 @@ from backend.core.engines.ml.serving.cloud.base import (
 )
 from backend.core.engines.ml.serving.config import DeploymentConfig
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT
+from backend.core.engines.ml.serving.logs import LogLine
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +95,7 @@ class AzureMlTarget(ContainerTarget):
     )
     default_instance_type: ClassVar[str] = "Standard_DS3_v2"
     credentials_hint: ClassVar[str] = 'a service principal as JSON {"tenant_id", "client_id", "client_secret"}'
+    supports_logs: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -202,3 +204,22 @@ class AzureMlTarget(ContainerTarget):
             if not _is_missing(exc):
                 raise CloudTargetError(f"Azure ML could not delete endpoint {name}: {exc}") from exc
         logger.info("Deleted Azure ML endpoint %s", name)
+
+    def logs(
+        self, name: str, config: DeploymentConfig, credentials: SecretStr | None, since: str | None, limit: int
+    ) -> list[LogLine]:
+        """The inference server container's last ``limit`` lines (``online_deployments.get_logs``; no times, so
+        ``since`` is not used and the caller keeps the lines it had not seen)."""
+        try:
+            client = self._client(config, credentials)
+            text = self._azure(
+                lambda: client.online_deployments.get_logs(name=DEPLOYMENT_NAME, endpoint_name=name, lines=limit),
+                "reading the deployment's logs",
+            )
+        except CloudCredentialsError:
+            raise
+        except Exception as exc:
+            if _is_missing(exc):
+                return []
+            raise CloudTargetError(f"Azure ML could not read the logs of {name}: {exc}") from exc
+        return [{"replica": DEPLOYMENT_NAME, "at": None, "text": row} for row in str(text or "").splitlines()]

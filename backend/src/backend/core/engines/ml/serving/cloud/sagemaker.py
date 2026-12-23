@@ -14,12 +14,14 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, ClassVar
 
 from pydantic import SecretStr
 
 from backend.core.engines.ml.serving.cloud.base import (
+    LOG_LOOKBACK_SECONDS,
     TRY_ROUTES,
     Builder,
     CloudConfigError,
@@ -34,10 +36,13 @@ from backend.core.engines.ml.serving.cloud.base import (
     json_credentials,
 )
 from backend.core.engines.ml.serving.config import DeploymentConfig
+from backend.core.engines.ml.serving.logs import LogLine, iso_utc
 
 logger = logging.getLogger(__name__)
 
 SAGEMAKER_PORT = 8080
+LOG_GROUP_PREFIX = "/aws/sagemaker/Endpoints/"
+MAX_LOG_PAGES = 10  # filter_log_events pages per read; the next poll continues from the newest line
 VARIANT = "AllTraffic"
 CREDENTIAL_KEYS = ("aws_access_key_id", "aws_secret_access_key")
 STATES = {
@@ -126,6 +131,7 @@ class SageMakerTarget(ContainerTarget):
     required_settings: ClassVar[tuple[str, ...]] = ("image_registry", "cloud_region", "sagemaker_role_arn")
     default_instance_type: ClassVar[str] = "ml.m5.large"
     credentials_hint: ClassVar[str] = 'JSON {"aws_access_key_id", "aws_secret_access_key"[, "aws_session_token"]}'
+    supports_logs: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -153,6 +159,49 @@ class SageMakerTarget(ContainerTarget):
                     f"{self.credentials_hint}, or configure boto3's default chain on the API and workers"
                 ) from exc
             raise
+
+    def logs(
+        self, name: str, config: DeploymentConfig, credentials: SecretStr | None, since: str | None, limit: int
+    ) -> list[LogLine]:
+        """CloudWatch Logs of the endpoint (``/aws/sagemaker/Endpoints/<name>``, a stream per variant and instance)."""
+        try:
+            return self._log_lines(self._client("logs", config, credentials), name, since, limit)
+        except CloudTargetError:
+            raise
+        except Exception as exc:  # botocore: a bad region or endpoint, a refused call
+            raise CloudTargetError(f"CloudWatch could not read the logs of {name}: {exc}") from exc
+
+    def _log_lines(self, client: Any, name: str, since: str | None, limit: int) -> list[LogLine]:
+        start = (
+            int(datetime.fromisoformat(since).timestamp() * 1000)
+            if since
+            else int((time.time() - LOG_LOOKBACK_SECONDS) * 1000)
+        )
+        query: dict[str, Any] = {"logGroupName": f"{LOG_GROUP_PREFIX}{name}", "startTime": start}
+        events: list[dict[str, Any]] = []
+        for _ in range(MAX_LOG_PAGES):
+            try:
+                page = self._aws(lambda: client.filter_log_events(**query), "reading the endpoint's logs")
+            except CloudCredentialsError:
+                raise
+            except Exception as exc:  # botocore ClientError: no log group until the endpoint has written
+                if _error_code(exc) == "ResourceNotFoundException":
+                    return []
+                raise
+            events.extend(page.get("events") or [])
+            token = page.get("nextToken")
+            if not token or len(events) >= limit:
+                break
+            query["nextToken"] = token
+        return [
+            {
+                "replica": event.get("logStreamName"),
+                "at": iso_utc(event["timestamp"]),
+                "text": str(event.get("message") or "").rstrip("\n"),
+            }
+            for event in events[-limit:]
+            if "timestamp" in event
+        ]
 
     def customize_context(self, context: Path) -> None:
         shim = context / "sagemaker_serve.py"
