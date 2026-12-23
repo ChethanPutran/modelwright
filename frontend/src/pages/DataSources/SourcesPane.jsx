@@ -4,7 +4,6 @@ import SourceBadge from '../../components/ui/SourceBadge';
 
 const NOTE = { coming_soon: 'coming soon', plugin: 'plugin' };
 const ACCESS = { read_only: 'read only', read_write: 'read and write' };
-const BROWSABLE = ['s3', 'local']; // the kinds a connection can be opened for (GCS and Azure are checked only)
 const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
 
 export default function SourcesPane({ providers, connections, selected, browsing, onSelect, onBrowse, onEdit, onRemove }) {
@@ -39,7 +38,7 @@ export default function SourcesPane({ providers, connections, selected, browsing
       {connections.map((c) => {
         const ok = c.status === 'connected';
         const provider = byId[c.provider_id];
-        const browsable = Boolean(onBrowse) && BROWSABLE.includes(c.provider_id);
+        const browsable = Boolean(onBrowse) && c.browsable; // the backend says which kinds can be opened
         const active = browsing === c.id;
         return (
           <Box

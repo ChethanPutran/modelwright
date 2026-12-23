@@ -1,6 +1,5 @@
 """Browsing and reading a storage connection: the folders and files under its root, for the Browse screen and for
-importing a selection as a dataset (S3, Hugging Face bucket and local-folder connections; GCS and Azure connections are
-checked but not browsed yet).
+importing a selection as a dataset (S3, GCS, Azure Blob, Hugging Face bucket and local-folder connections).
 
 A ``StorageSource`` works on paths relative to the connection's root (``s3://bucket/prefix`` or an absolute folder).
 Every path a caller sends passes ``clean_path`` first: no ``..``, no empty or absolute segments, so a request cannot
@@ -153,6 +152,96 @@ class S3Source:
             body.close()
 
 
+class _PrefixedSource:
+    """A bucket or container whose object names start with the connection's prefix: what GCS and Azure share."""
+
+    def __init__(self, prefix: str) -> None:
+        self.root = prefix.strip("/") + "/" if prefix.strip("/") else ""
+
+    def _key(self, path: str) -> str:
+        return self.root + path
+
+    def _folder(self, path: str) -> str:
+        return self._key(path + "/") if path else self.root
+
+    def _entries(self, folder: str, prefixes: Iterator[str], files: Iterator[tuple[str, int, datetime | None]]) -> list[Entry]:
+        entries = [
+            Entry(name=p[len(folder) :].rstrip("/"), path=p[len(self.root) :].rstrip("/"), kind="folder")
+            for p in sorted(prefixes)
+        ]
+        for name, size, modified in files:
+            if name == folder or name.endswith("/"):  # the folder's own marker object
+                continue
+            entries.append(
+                Entry(name=name[len(folder) :], path=name[len(self.root) :], kind="file", size=size, modified=modified)
+            )
+        return entries
+
+
+class GcsSource(_PrefixedSource):
+    """A Google Cloud Storage bucket (and optional prefix) read through a ``google.cloud.storage.Client`` (or a test
+    double). A page is one page of the API's delimited listing; its ``next_page_token`` is the cursor."""
+
+    def __init__(self, client: Any, bucket: str, prefix: str) -> None:
+        super().__init__(prefix)
+        self.client, self.bucket = client, bucket
+
+    def children(self, path: str, cursor: str | None, limit: int) -> tuple[list[Entry], str | None]:
+        folder = self._folder(path)
+        listing = self.client.list_blobs(
+            self.bucket, prefix=folder, delimiter="/", max_results=limit, page_token=cursor or None
+        )
+        page = next(iter(listing.pages), None)
+        blobs = list(page) if page is not None else []
+        prefixes = iter(page.prefixes) if page is not None else iter(())
+        files = ((b.name, int(b.size or 0), b.updated) for b in blobs)
+        return self._entries(folder, prefixes, files), listing.next_page_token or None
+
+    def walk(self, path: str) -> Iterator[tuple[str, int]]:
+        if path and (blob := self.client.bucket(self.bucket).get_blob(self._key(path))) is not None:
+            yield path, int(blob.size or 0)
+            return
+        for blob in self.client.list_blobs(self.bucket, prefix=self._folder(path)):
+            if not blob.name.endswith("/"):
+                yield blob.name[len(self.root) :], int(blob.size or 0)
+
+    def read(self, path: str, dest: Path, on_chunk: Chunk) -> int:
+        with self.client.bucket(self.bucket).blob(self._key(path)).open("rb", chunk_size=CHUNK_BYTES) as handle:
+            return _copy(iter(lambda: handle.read(CHUNK_BYTES), b""), dest, on_chunk)
+
+
+class AzureSource(_PrefixedSource):
+    """An Azure Blob container (and optional prefix) read through a ``ContainerClient`` (or a test double). A page is
+    one page of ``walk_blobs`` (blobs and the ``BlobPrefix`` of each sub-folder); its continuation token is the cursor."""
+
+    def __init__(self, container: Any, prefix: str) -> None:
+        super().__init__(prefix)
+        self.container = container
+
+    def children(self, path: str, cursor: str | None, limit: int) -> tuple[list[Entry], str | None]:
+        folder = self._folder(path)
+        pages = self.container.walk_blobs(name_starts_with=folder, delimiter="/", results_per_page=limit).by_page(
+            continuation_token=cursor or None
+        )
+        items = list(next(pages, []))
+        prefixes = (i.name for i in items if i.name.endswith("/") and not hasattr(i, "size"))
+        files = ((i.name, int(i.size or 0), i.last_modified) for i in items if hasattr(i, "size"))
+        return self._entries(folder, prefixes, files), pages.continuation_token or None
+
+    def walk(self, path: str) -> Iterator[tuple[str, int]]:
+        if path:
+            blob = self.container.get_blob_client(self._key(path))
+            if blob.exists():
+                yield path, int(blob.get_blob_properties().size)
+                return
+        for item in self.container.list_blobs(name_starts_with=self._folder(path)):
+            if not item.name.endswith("/"):
+                yield item.name[len(self.root) :], int(item.size or 0)
+
+    def read(self, path: str, dest: Path, on_chunk: Chunk) -> int:
+        return _copy(iter(self.container.download_blob(self._key(path)).chunks()), dest, on_chunk)
+
+
 class HfBucketSource:
     """A Hugging Face bucket (and optional folder) read through ``HfApi`` (or a test double).
 
@@ -272,7 +361,8 @@ class LocalSource:
 
 
 def make_source(provider_id: str, uri: str, credentials: str | None = None) -> StorageSource:
-    """The source of a connection; ``credentials`` is its secret's value (S3: ``ACCESS_KEY_ID:SECRET_ACCESS_KEY``)."""
+    """The source of a connection; ``credentials`` is its secret's value (S3: ``ACCESS_KEY_ID:SECRET_ACCESS_KEY``; GCS:
+    a service account's JSON key, or none for the server's default credentials; Azure: the connection string)."""
     if provider_id == "s3":
         bucket, prefix = connections.s3_location(uri)
         try:
@@ -280,6 +370,19 @@ def make_source(provider_id: str, uri: str, credentials: str | None = None) -> S
         except ValueError as exc:
             raise DataSourceError(str(exc)) from exc
         return S3Source(client, bucket, prefix)
+    if provider_id in ("gcs", "azure"):
+        bucket, prefix = connections.location(provider_id, uri)
+        try:
+            if provider_id == "gcs":
+                return GcsSource(connections.gcs_client(credentials), bucket, prefix)
+            return AzureSource(connections.azure_service(credentials).get_container_client(bucket), prefix)
+        except ImportError as exc:
+            package = "google-cloud-storage" if provider_id == "gcs" else "azure-storage-blob"
+            raise ProviderUnavailableError(
+                f"The {package} package is not installed on the server (the cloud-storage extra)"
+            ) from exc
+        except ValueError as exc:  # no secret, or a secret that is not a JSON key
+            raise DataSourceError(str(exc)) from exc
     if provider_id == "hf_bucket":
         from huggingface_hub import HfApi
 
@@ -289,6 +392,4 @@ def make_source(provider_id: str, uri: str, credentials: str | None = None) -> S
         from backend.core.features.data_sources import connection_rules
 
         return LocalSource(Path(connection_rules.check_uri("local", uri)).expanduser())
-    raise ProviderUnavailableError(
-        f"Browsing a {provider_id} connection is not available yet; S3, Hugging Face buckets and local folders are"
-    )
+    raise ProviderUnavailableError(f"Browsing a {provider_id} connection is not available")

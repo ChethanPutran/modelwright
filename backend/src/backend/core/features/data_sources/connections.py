@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.features.data_sources.models import StorageConnectionRow
+from backend.core.features.data_sources.providers import BROWSABLE_STORAGE
 
 logger = logging.getLogger(__name__)
 
@@ -117,18 +118,37 @@ def check_s3(row: StorageConnectionRow, credentials: str | None, client: Any = N
     return "connected", None, ACCESS_NOTES.get(row.access)
 
 
+def gcs_client(credentials: str | None) -> Any:
+    """A ``google.cloud.storage.Client``: the secret's service-account JSON key, or the server's default credentials.
+    ImportError when the SDK is not installed; ValueError when the secret is not JSON."""
+    import json
+
+    from google.cloud import storage
+
+    if not credentials:
+        return storage.Client()
+    try:
+        info = json.loads(credentials)
+    except ValueError as exc:
+        raise ValueError("A GCS connection's secret must hold a service account's JSON key") from exc
+    return storage.Client.from_service_account_info(info)
+
+
+def azure_service(credentials: str | None) -> Any:
+    """A ``BlobServiceClient`` from the secret's connection string. ValueError without one; ImportError when the SDK is
+    not installed."""
+    if not credentials:
+        raise ValueError("An Azure connection needs a secret holding the account's connection string")
+    from azure.storage.blob import BlobServiceClient
+
+    return BlobServiceClient.from_connection_string(credentials, connection_timeout=CONNECT_TIMEOUT_S)
+
+
 def check_gcs(row: StorageConnectionRow, credentials: str | None, client: Any = None) -> Check:
     """Status of a GCS connection; ``client`` replaces the ``google.cloud.storage.Client`` (tests)."""
     try:
         bucket, prefix = location("gcs", row.uri)
-        if client is None:
-            import json
-
-            from google.cloud import storage
-
-            client = (
-                storage.Client.from_service_account_info(json.loads(credentials)) if credentials else storage.Client()
-            )
+        client = client or gcs_client(credentials)
         client.get_bucket(bucket)
         if prefix:
             next(iter(client.list_blobs(bucket, prefix=prefix, max_results=1)), None)
@@ -146,12 +166,7 @@ def check_azure(row: StorageConnectionRow, credentials: str | None, client: Any 
     """Status of an Azure Blob connection; ``client`` replaces the ``BlobServiceClient`` (tests)."""
     try:
         container, prefix = location("azure", row.uri)
-        if client is None:
-            if not credentials:
-                return "error", "An Azure connection needs a secret holding the account's connection string", None
-            from azure.storage.blob import BlobServiceClient
-
-            client = BlobServiceClient.from_connection_string(credentials, connection_timeout=CONNECT_TIMEOUT_S)
+        client = client or azure_service(credentials)
         folder = client.get_container_client(container)
         folder.get_container_properties()
         if prefix:
@@ -230,4 +245,5 @@ def view(row: StorageConnectionRow, status: Check) -> dict[str, Any]:
         "detail": detail,
         "status_note": note,
         "secret_name": row.secret_name,
+        "browsable": row.provider_id in BROWSABLE_STORAGE,
     }

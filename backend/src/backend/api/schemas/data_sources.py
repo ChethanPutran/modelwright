@@ -175,6 +175,7 @@ class StorageConnection(Contract):
         "detail": None,
         "status_note": "read only",
         "secret_name": "RETINA_S3_KEYS",
+        "browsable": True,
     }
     id: str
     provider_id: str = Field(description="e.g. 's3', 'local'")
@@ -184,6 +185,7 @@ class StorageConnection(Contract):
     detail: str | None = Field(None, description="error text")
     status_note: str | None = Field(None, description="What follows 'Connected ·' ('read only', 'local folder')")
     secret_name: str | None = Field(None, description="The project secret holding the credentials (its value is never returned)")
+    browsable: bool = Field(False, description="Whether its folders can be browsed and its files imported as a dataset")
 
 
 class StorageConnectionCreate(Contract):
@@ -251,6 +253,7 @@ STORAGE_CONNECTIONS_EXAMPLE = [
         "detail": None,
         "status_note": "read only",
         "secret_name": "RETINA_S3_KEYS",
+        "browsable": True,
     },
     {
         "id": "sc_2b8f6c1a0e9d4a57",
@@ -261,6 +264,7 @@ STORAGE_CONNECTIONS_EXAMPLE = [
         "detail": None,
         "status_note": "local folder",
         "secret_name": None,
+        "browsable": True,
     },
 ]
 
