@@ -1,5 +1,5 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
-frameworks and processing engines of the Preprocessing and Featurize stages.
+frameworks and steps, and processing engines of the Preprocessing and Featurize stages.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -14,6 +14,7 @@ from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
+from backend.core.features.data_pipelines.steps import StepDef, register_step
 from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
 
 COMPONENT_PREFIX = "plugin."
@@ -72,6 +73,14 @@ class PluginContext:
         self._require_kind("data_framework")
         try:
             self._undo.append(register_framework(framework))
+        except ValueError as exc:
+            raise PluginError(str(exc)) from exc
+
+    def register_data_step(self, step: StepDef) -> None:
+        """Add a data-pipeline step (kind ``data_step``): it shows in the step palette and runs like a built-in step."""
+        self._require_kind("data_step")
+        try:
+            self._undo.append(register_step(step))
         except ValueError as exc:
             raise PluginError(str(exc)) from exc
 

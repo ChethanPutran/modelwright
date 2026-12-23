@@ -13,7 +13,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 ### Files
 
 - `__init__.py`: Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest.
-- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and processing engines of the Preprocessing and Featurize stages.
+- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, and processing engines of the Preprocessing and Featurize stages.
 - `manifest.py`: The versioned plugin manifest and its validation (d18 §6).
 - `registry.py`: The plugin registry: discovers plugins, keeps their enabled state, loads and unloads them with failure isolation.
 
@@ -23,7 +23,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 ### Depends on
 
-`engines.ml`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.data_pipelines`, `pipeline.compute`, `platform.config`
+`engines.ml`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `pipeline.compute`, `platform.config`
 
 ### Imported by
 
@@ -36,6 +36,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 ### Tests
 
 - `backend/tests/data_pipelines/test_frameworks.py`
+- `backend/tests/data_pipelines/test_web_text_plugin.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/plugins/test_plugins.py`
 
