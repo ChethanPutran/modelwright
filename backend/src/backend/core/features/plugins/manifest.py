@@ -18,10 +18,10 @@ PLUGIN_NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 _VERSION = re.compile(r"^\d+\.\d+\.\d+([-+.][0-9A-Za-z.-]+)?$")
 _API_VERSION = re.compile(r"^(\d+)(?:\.(\d+))?$")
 
-PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine"]
+PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"]
 # Kinds the platform has a registry for. The others are valid in a manifest, but a plugin declaring one is marked
 # incompatible until that registry exists, rather than loading and silently doing nothing.
-SUPPORTED_KINDS: frozenset[str] = frozenset({"component", "deployment_target", "data_framework", "data_step", "processing_engine"})
+SUPPORTED_KINDS: frozenset[str] = frozenset({"component", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"})
 PluginPermissionId = Literal["network", "gpu", "secrets"]
 
 

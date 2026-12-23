@@ -42,6 +42,14 @@ Write dataset
 - **Tokenize** takes a Hugging Face Hub name (downloaded by transformers), or the absolute path of a tokenizer folder or
   `tokenizer.json` (a tokenizer trained on the platform, for example).
 
+## Language verifier for generated text
+
+The plugin also adds the **Language** verifier to data generators that make text (Data generation, verifier chain). It
+runs the same fastText model on the columns you name and drops rows whose text is not in one of the languages you list,
+or that the model is less sure of than **Least confidence**. The run's funnel counts them as `wrong_language`, and its
+metrics list the languages found. It always uses the model in `<RUNTIME_PATH>/models/fasttext/` (downloaded once); on a
+server without internet access, copy `lid.176.ftz` there.
+
 ## Limits
 
 - A preview reads the first pages of the crawl, not a random sample.

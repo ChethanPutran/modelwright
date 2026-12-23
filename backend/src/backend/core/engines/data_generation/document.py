@@ -91,7 +91,9 @@ def parse(document: dict[str, Any]) -> ParsedGenerator:
     for index, step in enumerate(doc.verifiers):
         verifier = VERIFIERS.get(step.id)
         if verifier is None:
-            raise GeneratorError(f"Unknown verifier {step.id!r}", f"verifiers.{index}")
+            raise GeneratorError(
+                f"Unknown verifier {step.id!r} (a plugin's verifier needs the plugin enabled)", f"verifiers.{index}"
+            )
         if doc.modality not in verifier.modalities:
             raise GeneratorError(f"{verifier.name} does not apply to {doc.modality} data", f"verifiers.{index}")
         try:

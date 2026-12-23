@@ -212,7 +212,10 @@ adds a WARC source, Extract text (trafilatura), Detect language (fastText) and T
 Kind `processing_engine` (ISS-0556) registers a `ProcessingEngine` of the Preprocessing and Featurize stages
 (`PluginContext.register_processing_engine`, `core/engines/ml/processing_engines.py`): its stage functions, its own
 form fields and its compute environment (an `EnvironmentRule` per stage, undone with it); `modelwright-spark` adds
-`pyspark` this way. Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
+`pyspark` this way. Kind `data_verifier` registers a check over generated records (`PluginContext.register_data_verifier`,
+`data_generation.verifiers.register_verifier`), listed after the built-in verifiers; a generator that names the verifier
+of a disabled plugin is refused with a message that says so. `modelwright-web-text` adds the `language` verifier this
+way. Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
 data-pipeline stage) load the enabled plugins with `ensure_plugins_loaded()`, which reads the state file but never
 writes it; only the API process writes plugin state.
 

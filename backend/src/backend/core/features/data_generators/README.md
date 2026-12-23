@@ -40,5 +40,6 @@ None.
 ### Tests
 
 - `backend/tests/api/test_data_generators.py`
+- `backend/tests/data_pipelines/test_web_text_plugin.py`
 
 <!-- module-facts:end -->
