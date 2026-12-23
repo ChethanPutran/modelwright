@@ -1,0 +1,31 @@
+# modelwright-polars
+
+A Modelwright plugin that adds **Polars** as a framework for data pipelines. A default Modelwright install offers the
+built-in engine and pandas only.
+
+## Install
+
+Install the plugin into the backend's environment:
+
+```bash
+cd backend
+uv pip install ../plugins/modelwright-polars      # pulls in Polars
+```
+
+`uv sync` removes packages that are not in `uv.lock`. Run `uv sync --inexact` to keep the plugin, or install it again
+after a sync.
+
+Restart the backend. The plugin has no permissions to approve, so it loads at start-up and shows on the **Plugins**
+page. Disabling it there removes the framework.
+
+## Use
+
+In a data pipeline, choose **Framework: Polars**. These table steps run on Polars: filter rows, select columns,
+remove duplicate rows, drop and fill missing values, rename columns, sort rows and convert a column's type. Sources,
+image steps, split and output run on the built-in engine.
+
+## Limits
+
+Results match the built-in engine, values keep their types, and the step warnings are shown. One exception: text
+counts as a number only in decimal or scientific notation, so `1_000` stays text. See ISS-0554 in
+`docs/design/ISSUES.md`.

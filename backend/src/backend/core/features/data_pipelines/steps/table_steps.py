@@ -9,7 +9,14 @@ from typing import Any, Literal
 from pydantic import Field
 
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
-from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt, split_names
+from backend.core.features.data_pipelines.steps.base import (
+    StepDef,
+    StepResult,
+    StepSettings,
+    opt,
+    split_names,
+)
+from backend.core.features.data_pipelines.steps.base import as_number as _as_number
 
 Operator = Literal[
     "equals", "not_equals", "greater", "greater_or_equal", "less", "less_or_equal", "contains", "empty", "not_empty"
@@ -38,17 +45,6 @@ class FilterSettings(StepSettings):
         },
     )
     value: str = Field(default="", json_schema_extra={"label": "Value", "type": "text"})
-
-
-def _as_number(value: Any) -> float | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    try:
-        return float(str(value))
-    except ValueError:
-        return None
 
 
 def _keep(cell: Any, operator: str, wanted: str) -> bool:

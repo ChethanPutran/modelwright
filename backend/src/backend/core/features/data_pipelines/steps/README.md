@@ -26,7 +26,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Used by other packages (its public interface)
 
-`STEPS`, `StepDef`, `StepResult`, `base.field_specs`, `base.opt`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `step_catalog`
+`STEPS`, `StepDef`, `StepResult`, `base.NativeResult`, `base.StepDef`, `base.StepResult`, `base.field_specs`, `base.opt`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `step_catalog`
 
 ### Depends on
 

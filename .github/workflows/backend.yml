@@ -5,10 +5,10 @@ name: backend
 on:
   push:
     branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml", "!**/*.md"]
+    paths: ["backend/**", "plugins/**", ".github/workflows/backend.yml", "!**/*.md"]
   pull_request:
     branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml", "!**/*.md"]
+    paths: ["backend/**", "plugins/**", ".github/workflows/backend.yml", "!**/*.md"]
   workflow_dispatch:
 
 concurrency:
@@ -57,6 +57,10 @@ jobs:
         # CPU PyTorch: no CUDA wheels on CI. The spark extra runs the PySpark engine's tests (the runner image has Java);
         # the kubernetes extra the kubernetes launcher's.
         run: uv sync --frozen --extra cpu --extra spark --extra kubernetes
+
+      - name: Install the first-party plugins
+        # Their tests run with the backend's (tests/data_pipelines/test_frameworks.py); a default install has neither.
+        run: uv pip install ../plugins/modelwright-polars ../plugins/modelwright-spark
 
       - name: Run tests
         env:

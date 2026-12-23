@@ -22,7 +22,9 @@ STEPS: dict[str, StepDef] = {
 
 def step_catalog() -> list[dict[str, object]]:
     """``GET /data-pipelines/steps``: every step with its form fields; steps not built yet are disabled."""
-    return [catalog_entry(step) for step in STEPS.values()]
+    from backend.core.features.data_pipelines.frameworks import frameworks_for  # frameworks imports steps.base
+
+    return [{**catalog_entry(step), "frameworks": frameworks_for(step)} for step in STEPS.values()]
 
 
 __all__ = ["STEPS", "StepDef", "StepResult", "step_catalog"]

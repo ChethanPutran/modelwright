@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-polars"
+version = "0.1.0"
+description = "Modelwright plugin: run data-pipeline table steps on Polars"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`); it adds only Polars.
+dependencies = ["polars>=1.0"]
+
+[project.entry-points."modelwright.plugins"]
+polars = "modelwright_polars.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_polars"

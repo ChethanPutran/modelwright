@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from backend.core.features.data_pipelines import frameworks, graph, pandas_bridge
+from backend.core.features.data_pipelines import frameworks, graph
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps import StepDef, StepResult
 
@@ -37,10 +37,12 @@ class GraphRun:
 def _execute(
     step: StepDef, framework: str, node_id: str, settings: Any, rows: list[Row], ctx: RunContext
 ) -> StepResult:
-    """Run one step on the document's framework: pandas when the step has a pandas version, else the row engine."""
-    if framework == "pandas" and step.run_pandas is not None and step.category != "source":
-        frame = step.run_pandas(node_id, settings, pandas_bridge.rows_to_frame(rows), ctx)
-        return StepResult(pandas_bridge.frame_to_rows(frame, rows))
+    """Run one step on the document's framework when the step has a version for it, else on the row engine."""
+    chosen = frameworks.get_framework(framework)
+    if chosen is not None and chosen.runner is not None and step.category != "source":
+        result = chosen.runner(step, node_id, settings, rows, ctx)
+        if result is not None:
+            return result
     assert step.run is not None  # check_document refuses disabled steps
     return step.run(node_id, settings, rows, ctx)
 
@@ -60,6 +62,24 @@ def run_graph(
     full_order = graph.topological_order(document)
     upstream = graph.ancestors(document, target)
     run = GraphRun(order=[node_id for node_id in full_order if node_id in upstream])
+    try:
+        _run_steps(document, by_id, full_order, run, framework, ctx, on_step)
+    finally:
+        chosen = frameworks.get_framework(framework)
+        if chosen is not None and chosen.finish is not None:
+            chosen.finish()
+    return run
+
+
+def _run_steps(
+    document: dict[str, Any],
+    by_id: dict[str, Any],
+    full_order: list[str],
+    run: GraphRun,
+    framework: str,
+    ctx: RunContext,
+    on_step: Callable[[int, int, str], None] | None,
+) -> None:
     for index, node_id in enumerate(run.order):
         ctx.checkpoint()
         node = by_id[node_id]
@@ -78,11 +98,10 @@ def run_graph(
         except StepError as exc:
             exc.node_id = exc.node_id or node_id
             run.error = exc
-            return run
+            return
         run.runs[node_id] = NodeRun(node_id, step, rows_in, result)
         if on_step is not None:
             on_step(index + 1, len(run.order), node_id)
-    return run
 
 
 def node_stats(run: GraphRun, cached_at: datetime | None) -> dict[str, dict[str, Any]]:

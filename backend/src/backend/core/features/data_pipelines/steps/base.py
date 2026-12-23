@@ -33,9 +33,25 @@ class StepResult:
     metrics: dict[str, Any] | None = None  # step-specific figures kept in the node stats (a generator's funnel)
 
 
+@dataclass
+class NativeResult:
+    """What a step's plugin-framework version (Polars, Spark) returns: the frame, its warnings and, for a step that renames columns, new name ->
+    the column it came from (so a cell the step left alone gets back its original value)."""
+
+    frame: Any
+    warnings: list[tuple[str, str | None]] = field(default_factory=list)
+    renamed: dict[str, str] = field(default_factory=dict)
+    # column -> value to write into the cells the step marked in ``native_bridge.FILLED`` (Fill missing values), so
+    # the value keeps its Python type whatever the column's type is.
+    filled: dict[str, Any] = field(default_factory=dict)
+
+
 StepRun = Callable[[str, Any, list[Row], RunContext], StepResult]
 # The same step on a pandas DataFrame (document framework "pandas"): (node id, settings, frame, context) -> frame.
 StepRunPandas = Callable[[str, Any, Any, RunContext], Any]
+# A step's version for a plugin framework (Polars, Spark) on its frame: the frame carries a position column
+# (see ``native_bridge.POS``) the step must keep; it returns a ``NativeResult``.
+StepRunNative = Callable[[str, Any, Any, RunContext], "NativeResult"]
 
 
 @dataclass(frozen=True)
@@ -96,7 +112,6 @@ def catalog_entry(step: StepDef) -> dict[str, Any]:
         "description": step.description if not step.disabled else f"{step.description} ({step.disabled_note})",
         "fields": field_specs(step.settings),
         "disabled": step.disabled,
-        "frameworks": ["python", "pandas"] if step.run_pandas is not None else ["python"],
     }
     return entry
 
@@ -107,6 +122,18 @@ def opt(value: str, label: str, disabled_note: str | None = None) -> dict[str, A
     if disabled_note:
         option.update({"disabled": True, "note": disabled_note})
     return option
+
+
+def as_number(value: Any) -> float | None:
+    """A cell as a float, or None when it is not a number (booleans are not numbers)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(str(value))
+    except ValueError:
+        return None
 
 
 def split_names(text: str) -> list[str]:

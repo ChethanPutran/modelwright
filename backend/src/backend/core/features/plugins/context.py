@@ -1,4 +1,5 @@
-"""What a plugin's ``register(context)`` may do: add Model Studio components and cloud deployment targets.
+"""What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets and
+data-pipeline frameworks.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -11,6 +12,7 @@ from collections.abc import Callable, Iterable
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
+from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
 
 COMPONENT_PREFIX = "plugin."
 
@@ -62,6 +64,14 @@ class PluginContext:
             CLOUD_TARGETS.pop(target.id, None)
 
         self._undo.append(undo)
+
+    def register_data_framework(self, framework: DataFramework) -> None:
+        """Add a framework the data-pipeline table steps can run on (kind ``data_framework``)."""
+        self._require_kind("data_framework")
+        try:
+            self._undo.append(register_framework(framework))
+        except ValueError as exc:
+            raise PluginError(str(exc)) from exc
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""
