@@ -14,8 +14,8 @@ Each document is cleaned and filtered by the same functions as the single-proces
 The driver writes the output files (train.jsonl, validation.jsonl, test.jsonl, stats.json), so the output directory
 must be writable by the worker; on a cluster, the input files must be readable by the executors at the same path.
 
-PySpark is the optional ``spark`` extra (``uv sync --extra spark``) and needs Java 17 or later; a step using it runs in
-the ``spark`` engine environment (``compute/environments.py``).
+It comes with the ``modelwright-spark`` plugin (which brings PySpark) and needs Java 17 or later; a step using it runs
+in the ``spark`` compute environment (the plugin registers the rule in ``compute/environments.py``).
 """
 
 from __future__ import annotations
@@ -34,9 +34,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from backend.core.engines.ml.runtime.records import SPLIT_FILES, _read_file, data_files, load_records, write_jsonl
-
-from .preprocess import (
+from backend.core.engines.ml.modalities.text.preprocess import (
     WORD_RE,
     PreprocessOptions,
     PreprocessStats,
@@ -49,6 +47,7 @@ from .preprocess import (
     nothing_kept,
     screen,
 )
+from backend.core.engines.ml.runtime.records import SPLIT_FILES, _read_file, data_files, load_records, write_jsonl
 
 if TYPE_CHECKING:
     from pyspark import RDD, SparkContext
@@ -91,11 +90,11 @@ class SparkOptions:
 def check_available() -> None:
     """Raise ``SparkUnavailableError`` with what to install when PySpark or Java is missing."""
     try:
-        import pyspark  # noqa: F401
+        import pyspark
     except ImportError as exc:
         raise SparkUnavailableError(
-            "The PySpark engine needs PySpark in the worker's environment: install the spark extra "
-            "(uv sync --extra spark) or run the step on a unit of the spark environment"
+            "The PySpark engine needs PySpark in the worker's environment: install the modelwright-spark plugin "
+            "(uv pip install plugins/modelwright-spark) or run the step on a unit of the spark environment"
         ) from exc
     java_home = os.environ.get("JAVA_HOME")
     if not (java_home and (Path(java_home) / "bin" / "java").exists()) and shutil.which("java") is None:

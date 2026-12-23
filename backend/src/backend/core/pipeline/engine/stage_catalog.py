@@ -155,14 +155,29 @@ def _data_collection() -> dict[str, Any]:
     }
 
 
-ENGINE_LABELS = {"pandas": "Single process (default)", "pyspark": "PySpark (Spark jobs)"}
+def _engine_select(engines: list[Any], show_when: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """The Engine select of a stage that plugins add engines to (ml/processing_engines.py): none when only the
+    built-in engine exists."""
+    from backend.core.engines.ml.processing_engines import DEFAULT_ENGINE, DEFAULT_LABEL
+
+    if not engines:
+        return []
+    options = [_opt(DEFAULT_ENGINE, DEFAULT_LABEL), *[_opt(e.id, e.label) for e in engines]]
+    extra = {"showWhen": show_when} if show_when else {}
+    help_text = "Engines besides the single process come from plugins and run on compute units of their environment"
+    return [_field("engine", "Engine", "select", default=DEFAULT_ENGINE, options=options, helperText=help_text, **extra)]
+
+
+def _engine_fields(engines: list[Any], show_when: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Each engine's own fields, shown when it is chosen."""
+    return [{**f, "showWhen": {**(show_when or {}), "engine": [e.id]}} for e in engines for f in e.fields]
 
 
 def _preprocessing() -> dict[str, Any]:
-    from backend.core.engines.ml.modalities.text.preprocessing_config import ENGINES
     from backend.core.engines.ml.modalities.text.preprocessing_config import PreprocessingConfig as C
+    from backend.core.engines.ml.processing_engines import preprocessing_engines
 
-    spark = {"engine": ["pyspark"]}
+    engines = preprocessing_engines()
     return {
         "id": "preprocessing",
         "name": "Preprocessing",
@@ -171,15 +186,7 @@ def _preprocessing() -> dict[str, Any]:
         "requires": ["raw_data"],
         "fields": [
             _field("input_path", "Input Data", "artifact", accept=["raw_data"], helperText=UPSTREAM_DATA),
-            _field(
-                "engine",
-                "Engine",
-                "select",
-                default=_default(C, "engine"),
-                options=[_opt(e, ENGINE_LABELS.get(e, e)) for e in ENGINES],
-                helperText="PySpark runs on compute units of the spark environment (a local Spark in the worker, or "
-                "the Spark cluster set in the settings)",
-            ),
+            *_engine_select(engines),
             _field(
                 "clean_method",
                 "Cleaning",
@@ -259,14 +266,7 @@ def _preprocessing() -> dict[str, Any]:
                 "boolean",
                 default=_default(C, "remove_stopwords"),
             ),
-            _field(
-                "spark_cores", "Spark cores (local mode)", "number", min=0, max=512, step=1,
-                default=_default(C, "spark_cores"), helperText="0 = every core of the unit", showWhen=spark,
-            ),
-            _field(
-                "spark_memory_gb", "Spark driver memory (GB)", "number", min=0, max=1024,
-                default=_default(C, "spark_memory_gb"), helperText="0 = Spark's default", showWhen=spark,
-            ),
+            *_engine_fields(engines),
         ],
     }
 
@@ -316,8 +316,10 @@ GRAPH_FAMILY = "graph"
 
 def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
-    from backend.core.engines.ml.modalities.featurize_config import SPARK_MODALITIES
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
+    from backend.core.engines.ml.processing_engines import featurize_engines
+
+    engines = featurize_engines()
 
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     text = {"modality": ["text"]}
@@ -331,7 +333,7 @@ def _featurize() -> dict[str, Any]:
     audio_clips = {"modality": ["audio_text", "multimodal"]}
     typed_parts = {"modality": ["multimodal"]}
     captioned = {"modality": ["image_text", "video_text", "multimodal"]}
-    spark_clean = {"modality": list(SPARK_MODALITIES)}
+    engine_data = {"modality": sorted({m for e in engines for m in e.featurize})}  # data types an added engine runs
     boxed = {"modality": ["image_text", "image_annotation", "multimodal"]}
     paired = {"modality": ["image_text", "video_text", "audio_text", "multimodal", "image_annotation"]}
     splitting = {"modality": ["tabular", "image_text", "video_text", "audio_text", "multimodal", "image_annotation"]}
@@ -402,23 +404,8 @@ def _featurize() -> dict[str, Any]:
                 "image_size", "Image size (px)", "number", min=8, max=1024, default=_default(C, "image_size"),
                 showWhen=image,
             ),
-            _field(
-                "engine", "Engine", "select", default=_default(C, "engine"),
-                options=[_opt(e, ENGINE_LABELS.get(e, e)) for e in ("pandas", "pyspark")],
-                helperText="PySpark cleans image-caption data as Spark jobs on compute units of the spark environment "
-                "(a local Spark in the worker, or the Spark cluster set in the settings); the output is the same",
-                showWhen=spark_clean,
-            ),
-            _field(
-                "spark_cores", "Spark cores (local mode)", "number", min=0, max=512, step=1,
-                default=_default(C, "spark_cores"), helperText="0 = every core of the unit",
-                showWhen={**spark_clean, "engine": ["pyspark"]},
-            ),
-            _field(
-                "spark_memory_gb", "Spark driver memory (GB)", "number", min=0, max=1024,
-                default=_default(C, "spark_memory_gb"), helperText="0 = Spark's default",
-                showWhen={**spark_clean, "engine": ["pyspark"]},
-            ),
+            *_engine_select(engines, engine_data),
+            *(f for e in engines for f in _engine_fields([e], {"modality": sorted(e.featurize)})),
             _field(
                 "max_image_side", "Largest image side (px)", "number", min=32, max=2048,
                 default=_default(C, "max_image_side"), showWhen=boxed,

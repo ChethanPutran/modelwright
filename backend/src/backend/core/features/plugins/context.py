@@ -1,5 +1,5 @@
-"""What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets and
-data-pipeline frameworks.
+"""What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
+frameworks and processing engines of the Preprocessing and Featurize stages.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
+from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
 
 COMPONENT_PREFIX = "plugin."
 
@@ -72,6 +74,19 @@ class PluginContext:
             self._undo.append(register_framework(framework))
         except ValueError as exc:
             raise PluginError(str(exc)) from exc
+
+    def register_processing_engine(self, engine: ProcessingEngine) -> None:
+        """Add an engine of the Preprocessing and Featurize stages (kind ``processing_engine``); with an
+        ``environment``, the steps that choose it run on compute units of that environment."""
+        self._require_kind("processing_engine")
+        try:
+            self._undo.append(register_engine(engine))
+        except ValueError as exc:
+            raise PluginError(str(exc)) from exc
+        if engine.environment:
+            stages = (["preprocessing"] if engine.preprocess_text else []) + (["featurize"] if engine.featurize else [])
+            for stage in stages:
+                self._undo.append(register_rule(EnvironmentRule(stage, "engine", engine.id, engine.environment)))
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""

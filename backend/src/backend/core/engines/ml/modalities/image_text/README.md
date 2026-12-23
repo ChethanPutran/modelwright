@@ -17,7 +17,6 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 - `__init__.py`: Image-text modality: (image, caption) pairs for vision-language models (D24).
 - `data.py`: Read an image-text dataset: ``images/<name>`` plus ``manifest.jsonl``, one JSON object per (image, caption) pair with ``image`` (path relative to the dataset folder) and ``caption``; ``split``, ``source``, ``license``, ``width`` and ``height`` are optional. See D24 §3.
 - `featurize.py`: Clean an image-text dataset (the featurize stage for the ``image_text`` modality, D24 §3).
-- `featurize_spark.py`: The PySpark engine of image-caption cleaning (D24 phase 6b, D23 §10.1): the same steps and the same output as ``featurize.clean_pairs``, run as Spark jobs, in a local Spark inside the worker (``local[N]``) or on a Spark cluster.
 - `modality.py`: The image-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 - `trainer.py`: Fine-tune a pretrained vision-language model on image-caption pairs (D24 §5).
 
@@ -27,7 +26,7 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 
 ### Depends on
 
-`engines.ml.modalities.multimodal`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.training`, `platform.config`
+`engines.ml.modalities.multimodal`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 
@@ -35,7 +34,7 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 
 ### Settings read
 
-`SPARK_CONF`, `SPARK_MASTER_URL`
+None.
 
 ### Tests
 

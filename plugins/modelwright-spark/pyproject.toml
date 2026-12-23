@@ -1,7 +1,7 @@
 [project]
 name = "modelwright-spark"
-version = "0.1.0"
-description = "Modelwright plugin: run data-pipeline table steps on Apache Spark"
+version = "0.2.0"
+description = "Modelwright plugin: Apache Spark for data pipelines, text preprocessing and image-caption cleaning"
 readme = "README.md"
 requires-python = ">=3.12"
 # Runs inside the Modelwright backend's environment (it imports `backend`); it adds only PySpark. Spark also needs

@@ -280,8 +280,8 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "SPARK_MASTER_URL",
                             "Spark cluster",
                             "text",
-                            "Where PySpark preprocessing runs: spark://host:7077, yarn or k8s://...; empty = a local "
-                            "Spark inside the worker.",
+                            "Where the Spark plugin (modelwright-spark) runs its jobs: spark://host:7077, yarn or "
+                            "k8s://...; empty = a local Spark inside the worker.",
                         ),
                         f(
                             "COMPUTE_KUBERNETES_CONTEXT",
@@ -298,7 +298,12 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "How long a stopping worker pod may finish its step before it is killed.",
                         ),
                         f("COMPUTE_KUBERNETES_PULL_SECRET", "Kubernetes image pull secret", "text"),
-                        f("SPARK_CONF", "Spark settings", "list", "spark.key=value entries passed to every Spark job."),
+                        f(
+                            "SPARK_CONF",
+                            "Spark settings",
+                            "list",
+                            "spark.key=value entries passed to every Spark job (modelwright-spark plugin).",
+                        ),
                     ],
                 ),
             ],

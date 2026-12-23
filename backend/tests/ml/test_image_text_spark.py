@@ -1,29 +1,42 @@
-"""D24 phase 6b: the PySpark engine of image-caption cleaning gives the single-process engine's output, only for the
-data types that support it, and runs in the spark environment. Needs the spark extra and Java; skipped without them."""
+"""D24 phase 6b: the PySpark engine of image-caption cleaning (the modelwright-spark plugin) gives the single-process
+engine's output, only for the data types that support it, and runs in the spark environment. Needs PySpark and Java;
+skipped without them."""
 
 from __future__ import annotations
 
 import json
-import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from first_party_plugins import registered, spark_ready, use
 
+from backend.core.engines.ml import processing_engines
 from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-from backend.core.engines.ml.modalities.text import preprocess_spark as ps
 from backend.core.pipeline.compute.environments import environment_of
 
 from .test_image_text import _dataset, _image, _messy
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("java") is None or pytest.importorskip("pyspark") is None, reason="needs Java and PySpark"
-)
+pytestmark = pytest.mark.skipif(not spark_ready(), reason="needs Java and PySpark (the modelwright-spark plugin)")
+use("modelwright-spark")
+from modelwright_spark import featurize as featurize_spark
+from modelwright_spark import preprocess as ps
+
+
+@pytest.fixture(autouse=True)
+def spark_plugin() -> Iterator[None]:
+    with registered("modelwright-spark"):
+        yield
 
 
 def _clean(dataset: Path, out: Path, engine: str) -> dict:
     config = FeaturizeConfig(modality="image_text", engine=engine, spark_cores=2, validation_split=0.5, seed=3)
-    return get_modality("image_text").require("featurize")(str(dataset), out, config, report=lambda p, m: None)
+    if engine == processing_engines.DEFAULT_ENGINE:
+        featurize = get_modality("image_text").require("featurize")
+    else:
+        featurize = processing_engines.featurizer(engine, "image_text")
+    return featurize(str(dataset), out, config, report=lambda p, m: None)
 
 
 def _many(root: Path) -> Path:
@@ -70,7 +83,6 @@ def test_spark_stops_when_asked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         pass
 
     monkeypatch.setattr(ps, "MONITOR_SECONDS", 0.05)
-    from backend.core.engines.ml.modalities.image_text import featurize_spark
 
     def stopping(p: float, m: str) -> None:
         if m.startswith("Removing exact"):
@@ -83,8 +95,8 @@ def test_spark_stops_when_asked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_only_image_text_has_a_spark_engine_and_it_runs_in_the_spark_environment() -> None:
-    with pytest.raises(ValueError, match="image_text"):
-        FeaturizeConfig(modality="timeseries", engine="pyspark")
+    with pytest.raises(processing_engines.EngineUnavailableError, match="image_text"):
+        processing_engines.featurizer("pyspark", "timeseries")
     assert environment_of("featurize", {"engine": "pyspark", "modality": "image_text"}) == "spark"
     assert environment_of("featurize", {"engine": "pandas"}) == "base"
     from backend.core.pipeline.engine.stage_catalog import stage_catalog

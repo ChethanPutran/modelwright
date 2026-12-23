@@ -1,18 +1,20 @@
 """Text preprocessing stage config: the single source of its defaults and limits."""
 
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
-# The engines a preprocessing step can run on (D23 §10.1). PySpark runs in its own engine environment
-# (compute/environments.py) and needs the spark extra; preprocess_spark.py.
-PreprocessingEngine = Literal["pandas", "pyspark"]
-ENGINES: tuple[str, ...] = ("pandas", "pyspark")
+# The engine a preprocessing step runs on (D23 §10.1): "pandas" (built in) or one a plugin registers in
+# ml/processing_engines.py (pyspark: modelwright-spark), checked when the step runs.
+ENGINE_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
 
 
 class PreprocessingConfig(BaseModel):
     """Preprocessing configuration model"""
-    engine: PreprocessingEngine = Field(default="pandas", description="pandas (one process) or pyspark (Spark jobs)")
+    engine: str = Field(
+        default="pandas", pattern=ENGINE_PATTERN, description="pandas (one process) or an engine a plugin adds (pyspark)"
+    )
+    # Settings of the pyspark engine (modelwright-spark plugin), kept here so saved pipelines stay valid without it.
     spark_cores: int = Field(default=0, ge=0, le=512, description="PySpark local mode: worker threads (0 = all cores)")
     spark_memory_gb: float = Field(default=0, ge=0, le=1024, description="PySpark: driver memory in GB (0 = Spark's default)")
     clean_method: str = Field(default="standard", description="Cleaning method (standard/advanced)")

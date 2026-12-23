@@ -1,5 +1,6 @@
-"""D23 phase 6: the PySpark engine of text preprocessing gives the single-process engine's output, honours a stop
-request, and runs in the spark environment. Needs the spark extra and Java; skipped without them."""
+"""D23 phase 6: the PySpark engine of text preprocessing (the modelwright-spark plugin) gives the single-process
+engine's output, honours a stop request, and runs in the spark environment; without the plugin there is no such
+engine. The Spark runs need PySpark and Java and are skipped without them."""
 
 from __future__ import annotations
 
@@ -13,10 +14,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from first_party_plugins import registered, spark_ready, use
 
-from backend.core.engines.ml.modalities.text import preprocess_spark as ps
+from backend.core.engines.ml import processing_engines
 from backend.core.engines.ml.modalities.text.preprocess import PreprocessOptions, preprocess
+from backend.core.pipeline.compute import environments
 from backend.core.pipeline.engine.handlers.base_handler import StepStopped
+
+use("modelwright-spark")
+from modelwright_spark import preprocess as ps  # the plugin's sources are on the path from here
 
 ENGLISH = (
     "The river valley was settled by farmers who grew wheat and barley along the banks. Over many centuries the "
@@ -43,15 +49,7 @@ def _corpus(folder: Path) -> Path:
     return path
 
 
-def _spark_ready() -> bool:
-    try:
-        ps.check_available()
-    except ps.SparkUnavailableError:
-        return False
-    return True
-
-
-needs_spark = pytest.mark.skipif(not _spark_ready(), reason="PySpark (the spark extra) or Java is not installed")
+needs_spark = pytest.mark.skipif(not spark_ready(), reason="PySpark (the modelwright-spark plugin) or Java is missing")
 
 
 def _rows(folder: Path, name: str) -> list[dict[str, Any]]:
@@ -123,7 +121,7 @@ def test_a_missing_pyspark_is_reported_with_what_to_install(monkeypatch: pytest.
     import sys
 
     monkeypatch.setitem(sys.modules, "pyspark", None)
-    with pytest.raises(ps.SparkUnavailableError, match="uv sync --extra spark"):
+    with pytest.raises(ps.SparkUnavailableError, match="modelwright-spark plugin"):
         ps.check_available()
 
 
@@ -149,28 +147,43 @@ def test_near_duplicates_are_found_inside_a_bucket_against_any_earlier_document(
     assert ps.band_keys(a, ps._seeds()) == ps.band_keys(a, ps._seeds())  # the same in every worker
 
 
+@needs_spark
 def test_a_pyspark_step_runs_in_the_spark_environment() -> None:
-    from backend.core.pipeline.compute.environments import SPARK_ENVIRONMENT, environment_of
-
-    assert environment_of("preprocessing", {"engine": "pyspark"}) == SPARK_ENVIRONMENT == "spark"
-    assert environment_of("preprocessing", {"engine": "pandas"}) == "base"
-    assert environment_of("preprocessing", {}) == "base"
     from backend.controllers.pipeline_controller import PipelineController
 
-    meta = PipelineController._compute_of({"id": "p", "config": {"engine": "pyspark"}}, "preprocessing")
-    assert meta == {"compute": {"compute_environment": "spark"}}
+    with registered("modelwright-spark"):
+        assert environments.environment_of("preprocessing", {"engine": "pyspark"}) == "spark"
+        assert environments.environment_of("preprocessing", {"engine": "pandas"}) == "base"
+        assert environments.environment_of("preprocessing", {}) == "base"
+        meta = PipelineController._compute_of({"id": "p", "config": {"engine": "pyspark"}}, "preprocessing")
+        assert meta == {"compute": {"compute_environment": "spark"}}
 
 
+@needs_spark
 def test_the_catalog_offers_both_engines_and_spark_settings_only_for_pyspark() -> None:
     from backend.core.pipeline.engine.stage_catalog import stage_catalog
 
-    stage = next(s for s in stage_catalog() if s["id"] == "preprocessing")
+    with registered("modelwright-spark"):
+        stage = next(s for s in stage_catalog() if s["id"] == "preprocessing")
     engine = next(f for f in stage["fields"] if f["key"] == "engine")
     assert [o["value"] for o in engine["options"]] == ["pandas", "pyspark"] and engine["default"] == "pandas"
     assert not any(o.get("disabled") for o in engine["options"])
     spark_fields = [f for f in stage["advancedFields"] if f["key"].startswith("spark_")]
     assert {f["key"] for f in spark_fields} == {"spark_cores", "spark_memory_gb"}
     assert all(f["showWhen"] == {"engine": ["pyspark"]} for f in spark_fields)
+
+
+def test_without_the_plugin_there_is_no_pyspark_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.pipeline.engine.stage_catalog import stage_catalog
+
+    monkeypatch.setattr(processing_engines, "ENGINES", {})  # whatever plugins this process loaded
+    monkeypatch.setattr(environments, "ENVIRONMENT_RULES", [r for r in environments.ENVIRONMENT_RULES if r.value != "pyspark"])
+    for stage in (s for s in stage_catalog() if s["id"] in ("preprocessing", "featurize")):
+        keys = {f["key"] for f in [*stage["fields"], *stage["advancedFields"]]}
+        assert not keys & {"engine", "spark_cores", "spark_memory_gb"}, stage["id"]
+    with pytest.raises(processing_engines.EngineUnavailableError, match="modelwright-spark"):
+        processing_engines.text_preprocessor("pyspark")
+    assert environments.environment_of("preprocessing", {"engine": "pyspark"}) == "base"
 
 
 def test_spark_settings_entries_must_be_spark_keys() -> None:
@@ -183,8 +196,11 @@ def test_spark_settings_entries_must_be_spark_keys() -> None:
         Settings(SPARK_CONF=["executor.memory=2g"])
 
 
+@needs_spark
 @pytest.mark.asyncio
 async def test_the_handler_runs_the_engine_the_step_chose(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from modelwright_spark import plugin
+
     from backend.common.job_models import PreprocessingJob
     from backend.core.engines.ml.modalities.text.preprocessing_config import PreprocessingConfig
     from backend.core.features.stages import preprocessing as stage
@@ -199,7 +215,7 @@ async def test_the_handler_runs_the_engine_the_step_chose(tmp_path: Path, monkey
         stats = {"kept_documents": 1, "input_documents": 1, "train_chunks": 1, "validation_chunks": 0}
         return {"output_path": str(out), "stats": stats, "engine": "pyspark"}
 
-    monkeypatch.setattr(stage, "preprocess_spark", fake_spark)
+    monkeypatch.setattr(plugin, "preprocess_spark", fake_spark)
     monkeypatch.setattr(settings, "SPARK_MASTER_URL", "spark://head:7077")
     monkeypatch.setattr(settings, "SPARK_CONF", ["spark.executor.memory = 2g"])
     config = PreprocessingConfig(
@@ -210,7 +226,8 @@ async def test_the_handler_runs_the_engine_the_step_chose(tmp_path: Path, monkey
         spark_memory_gb=1.5,
     )
     job = PreprocessingJob(config=config)
-    result = await stage.PreprocessingHandler().execute(job)
+    with registered("modelwright-spark"):
+        result = await stage.PreprocessingHandler().execute(job)
     assert result["engine"] == "pyspark" and result["success"]
     assert used["spark"] == ps.SparkOptions(
         master="spark://head:7077", cores=3, memory_gb=1.5, conf={"spark.executor.memory": "2g"}
@@ -228,8 +245,8 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def spark_cluster(tmp_path_factory: pytest.TempPathFactory) -> Any:
     """A standalone Spark cluster (one master, one worker) from PySpark's own scripts, stopped afterwards."""
-    if not _spark_ready():
-        pytest.skip("PySpark (the spark extra) or Java is not installed")
+    if not spark_ready():
+        pytest.skip("PySpark (the modelwright-spark plugin) or Java is missing")
     import os
     import subprocess
 

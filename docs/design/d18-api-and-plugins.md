@@ -198,7 +198,10 @@ registry runs plugin code in the API process, so there is no sandbox and no remo
 paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`. Kind `data_framework`
 (2026-12-23, ISS-0554) registers a `DataFramework` for data pipelines (`PluginContext.register_data_framework`); the
 first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them.
-Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
+Kind `processing_engine` (ISS-0556) registers a `ProcessingEngine` of the Preprocessing and Featurize stages
+(`PluginContext.register_processing_engine`, `core/engines/ml/processing_engines.py`): its stage functions, its own
+form fields and its compute environment (an `EnvironmentRule` per stage, undone with it); `modelwright-spark` adds
+`pyspark` this way. Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
 data-pipeline stage) load the enabled plugins with `ensure_plugins_loaded()`, which reads the state file but never
 writes it; only the API process writes plugin state.
 

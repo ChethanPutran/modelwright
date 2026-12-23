@@ -4,16 +4,14 @@ ISS-0554); plugins add and remove frameworks."""
 from __future__ import annotations
 
 import csv
-import importlib
-import importlib.util
 import json
-import sys
 from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 import pytest
+from first_party_plugins import polars_ready, registered, spark_ready
 
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import DocumentError, engine, frameworks, graph, step_catalog
@@ -81,40 +79,14 @@ def document(table: Path, chain: list[tuple[str, dict[str, Any]]], framework: st
     return {"framework": framework, "nodes": nodes, "edges": edges(*pairwise(ids))}
 
 
-# Polars and Spark are the first-party plugins in plugins/; the tests load them from the repository (or use the
-# installed ones) when Polars, and PySpark and Java, are there.
-PLUGINS = Path(__file__).resolve().parents[3] / "plugins"
+# Polars and Spark are the first-party plugins in plugins/, loaded from the repository when Polars, or PySpark and
+# Java, are there.
 BUILT_IN = {name: frameworks.FRAMEWORKS[name] for name in ("python", "pandas")}
-
-
-def _spark_ready() -> bool:
-    try:
-        from backend.core.engines.ml.modalities.text.preprocess_spark import check_available
-
-        check_available()
-    except RuntimeError:
-        return False
-    return True
-
-
-POLARS = importlib.util.find_spec("polars") is not None
-SPARK = _spark_ready()
-OTHERS = ["pandas", "polars", pytest.param("spark", marks=pytest.mark.skipif(not SPARK, reason="needs PySpark and Java"))]
-
-
-def _plugin(package: str, module: str) -> Iterator[None]:
-    """A first-party plugin registered as the platform would, and removed afterwards (a no-op when it is loaded)."""
-    src = str(PLUGINS / package / "src")
-    sys.path.insert(0, src)
-    plugin = importlib.import_module(f"{module}.plugin")
-    context = PluginContext(package, ["data_framework"])
-    if frameworks.get_framework(package.removeprefix("modelwright-")) is None:
-        plugin.register(context)
-    try:
-        yield
-    finally:
-        context.rollback()
-        sys.path.remove(src)
+OTHERS = [
+    "pandas",
+    pytest.param("polars", marks=pytest.mark.skipif(not polars_ready(), reason="needs Polars")),
+    pytest.param("spark", marks=pytest.mark.skipif(not spark_ready(), reason="needs PySpark and Java")),
+]
 
 
 @pytest.fixture
@@ -122,7 +94,8 @@ def ready(request: pytest.FixtureRequest) -> Iterator[None]:
     """Registers the framework a test is parametrized with when it comes from a plugin."""
     framework = request.node.callspec.params.get("framework")
     if framework in ("polars", "spark"):
-        yield from _plugin(f"modelwright-{framework}", f"modelwright_{framework}")
+        with registered(f"modelwright-{framework}"):
+            yield
     else:
         yield
 

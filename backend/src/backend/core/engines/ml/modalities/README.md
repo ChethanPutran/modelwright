@@ -37,11 +37,11 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `featurize_config.SPARK_MODALITIES`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.PreprocessOptions`, `text.preprocess.preprocess`, `text.preprocess_spark.SparkOptions`, `text.preprocess_spark.preprocess_spark`, `text.preprocessing_config.ENGINES`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
+`MODALITIES`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.PreprocessOptions`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
 
 ### Depends on
 
-`engines.ml.runtime`, `engines.ml.training`, `platform.config`
+`engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 
@@ -49,12 +49,11 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Settings read
 
-`SPARK_CONF`, `SPARK_MASTER_URL`
+None.
 
 ### Tests
 
 - `backend/tests/data_collection/test_image_scraper.py`
-- `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
