@@ -1,0 +1,19 @@
+[project]
+name = "modelwright-spark"
+version = "0.1.0"
+description = "Modelwright plugin: run data-pipeline table steps on Apache Spark"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`); it adds only PySpark. Spark also needs
+# Java 17 or later on the machine.
+dependencies = ["pyspark>=4.0"]
+
+[project.entry-points."modelwright.plugins"]
+spark = "modelwright_spark.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_spark"

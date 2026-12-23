@@ -44,6 +44,7 @@ None.
 
 ### Tests
 
+- `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_streaming.py`

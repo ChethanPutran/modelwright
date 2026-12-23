@@ -179,7 +179,7 @@ Label: **S–E**. Details in [d16](d16-storage-and-experiments.md).
 | WebDataset / MosaicML Streaming (`streaming`) | Shard formats for large media datasets **[verify `streaming` maintenance after the Databricks acquisition]** |
 | torchvision v2, torchaudio, Albumentations, PyG, Open3D | Modality transforms behind stage plugins |
 
-**Recommendation:** Arrow as the interchange format, Polars in core stages, Ray Data for scale-out, DALI and the shard formats as plugins. Avoid Spark: the `main.py` stub to initialise Spark is removed. Spark can be a connector later. Label: **S** for each piece, **E** to make it coherent.
+**Recommendation:** Arrow as the interchange format, Polars in core stages, Ray Data for scale-out, DALI and the shard formats as plugins. Avoid Spark: the `main.py` stub to initialise Spark is removed. Spark can be a connector later. (Update: Spark came back as an optional extra, first for text preprocessing (ISS-0417), then as a data-pipeline framework. Polars and Spark are data-pipeline frameworks as optional first-party plugins, `plugins/modelwright-polars` and `plugins/modelwright-spark`, so a default install has neither (ISS-0554).) Label: **S** for each piece, **E** to make it coherent.
 
 ## 14. Sandboxing user code
 

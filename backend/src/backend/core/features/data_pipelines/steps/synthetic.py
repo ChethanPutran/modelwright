@@ -24,7 +24,7 @@ from pydantic import Field
 from backend.core.engines.ml.modalities.image.transforms import random_augment_op
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError, seeded
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt
-from backend.core.features.data_pipelines.steps.table_steps import _as_number
+from backend.core.features.data_pipelines.steps.base import as_number as _as_number
 
 CATEGORY_MAX_VALUES = 10
 MAX_ROWS_OUT = 1_000_000

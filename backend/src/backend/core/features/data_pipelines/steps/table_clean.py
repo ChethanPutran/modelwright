@@ -14,7 +14,7 @@ from pydantic import Field
 
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt, split_names
-from backend.core.features.data_pipelines.steps.table_steps import _as_number
+from backend.core.features.data_pipelines.steps.base import as_number as _as_number
 
 
 def _missing(cell: Any) -> bool:
@@ -126,7 +126,7 @@ class RenameSettings(StepSettings):
     )
 
 
-def _renames(node_id: str, s: RenameSettings) -> dict[str, str]:
+def parse_renames(node_id: str, s: RenameSettings) -> dict[str, str]:
     pairs: dict[str, str] = {}
     for part in split_names(s.mapping):
         old, sep, new = (piece.strip() for piece in part.partition(":"))
@@ -139,7 +139,7 @@ def _renames(node_id: str, s: RenameSettings) -> dict[str, str]:
 
 
 def run_rename(node_id: str, s: RenameSettings, rows: list[Row], ctx: RunContext) -> StepResult:
-    pairs = _renames(node_id, s)
+    pairs = parse_renames(node_id, s)
     present = {key for row in rows for key in row.fields}
     warnings: list[tuple[str, str | None]] = [
         (f"No column {old!r} in the input", "mapping") for old in pairs if rows and old not in present
@@ -149,7 +149,7 @@ def run_rename(node_id: str, s: RenameSettings, rows: list[Row], ctx: RunContext
 
 
 def pandas_rename(node_id: str, s: RenameSettings, df: Any, ctx: RunContext) -> Any:
-    return df.rename(columns=_renames(node_id, s))
+    return df.rename(columns=parse_renames(node_id, s))
 
 
 # --- sort rows --------------------------------------------------------------------------------------------------------

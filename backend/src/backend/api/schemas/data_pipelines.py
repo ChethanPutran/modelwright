@@ -315,7 +315,7 @@ class DataPipeline(Contract):
 class DataPipelineDocument(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {"framework": "python", "nodes": [], "edges": []}
     framework: str = Field(
-        "python", description="what the table steps run on: a value of GET /data-pipelines/frameworks (python, pandas)"
+        "python", description="what the table steps run on: a value of GET /data-pipelines/frameworks (python, pandas, polars, spark)"
     )
     nodes: list[DataPipelineNode]
     edges: list[PipelineDocEdge]

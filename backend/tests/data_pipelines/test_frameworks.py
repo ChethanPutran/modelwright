@@ -1,8 +1,14 @@
-"""Data pipeline frameworks: the pandas engine gives the same rows as the built-in one; Spark is not offered (ISS-0358)."""
+"""Data pipeline frameworks: pandas, Polars and the Spark plugin give the same rows as the built-in engine (ISS-0358,
+ISS-0554); plugins add and remove frameworks."""
 
 from __future__ import annotations
 
 import csv
+import importlib
+import importlib.util
+import json
+import sys
+from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -13,6 +19,7 @@ from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import DocumentError, engine, frameworks, graph, step_catalog
 from backend.core.features.data_pipelines.context import make_context
 from backend.core.features.data_pipelines.rows import RunContext
+from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.platform.config import settings
 
 ROWS = [
@@ -74,16 +81,139 @@ def document(table: Path, chain: list[tuple[str, dict[str, Any]]], framework: st
     return {"framework": framework, "nodes": nodes, "edges": edges(*pairwise(ids))}
 
 
+# Polars and Spark are the first-party plugins in plugins/; the tests load them from the repository (or use the
+# installed ones) when Polars, and PySpark and Java, are there.
+PLUGINS = Path(__file__).resolve().parents[3] / "plugins"
+BUILT_IN = {name: frameworks.FRAMEWORKS[name] for name in ("python", "pandas")}
+
+
+def _spark_ready() -> bool:
+    try:
+        from backend.core.engines.ml.modalities.text.preprocess_spark import check_available
+
+        check_available()
+    except RuntimeError:
+        return False
+    return True
+
+
+POLARS = importlib.util.find_spec("polars") is not None
+SPARK = _spark_ready()
+OTHERS = ["pandas", "polars", pytest.param("spark", marks=pytest.mark.skipif(not SPARK, reason="needs PySpark and Java"))]
+
+
+def _plugin(package: str, module: str) -> Iterator[None]:
+    """A first-party plugin registered as the platform would, and removed afterwards (a no-op when it is loaded)."""
+    src = str(PLUGINS / package / "src")
+    sys.path.insert(0, src)
+    plugin = importlib.import_module(f"{module}.plugin")
+    context = PluginContext(package, ["data_framework"])
+    if frameworks.get_framework(package.removeprefix("modelwright-")) is None:
+        plugin.register(context)
+    try:
+        yield
+    finally:
+        context.rollback()
+        sys.path.remove(src)
+
+
+@pytest.fixture
+def ready(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Registers the framework a test is parametrized with when it comes from a plugin."""
+    framework = request.node.callspec.params.get("framework")
+    if framework in ("polars", "spark"):
+        yield from _plugin(f"modelwright-{framework}", f"modelwright_{framework}")
+    else:
+        yield
+
+
+def rows_of(store: DatasetStore, table: Path, chain: list[tuple[str, dict[str, Any]]], framework: str) -> list[Any]:
+    run = engine.run_graph(document(table, chain, framework), f"s{len(chain) - 1}", context(store))
+    assert run.error is None, (framework, run.error)
+    return [(row.id, row.fields) for row in run.rows(f"s{len(chain) - 1}")]
+
+
+@pytest.mark.parametrize("framework", OTHERS)
 @pytest.mark.parametrize("name", sorted(CHAINS))
-def test_pandas_and_python_give_the_same_rows(store: DatasetStore, table: Path, name: str) -> None:
-    results = {}
-    for framework in ("python", "pandas"):
-        doc = document(table, CHAINS[name], framework)
-        run = engine.run_graph(doc, f"s{len(CHAINS[name]) - 1}", context(store))
-        assert run.error is None, (framework, run.error)
-        results[framework] = [(row.id, row.fields) for row in run.rows(f"s{len(CHAINS[name]) - 1}")]
-    assert results["pandas"] == results["python"]
-    assert results["python"]  # not trivially equal because both are empty
+def test_every_framework_gives_the_same_rows(
+    ready: None, store: DatasetStore, table: Path, name: str, framework: str
+) -> None:
+    expected = rows_of(store, table, CHAINS[name], "python")
+    assert expected  # not trivially equal because both are empty
+    assert rows_of(store, table, CHAINS[name], framework) == expected
+
+
+TYPED = [
+    {"id": 1, "score": 5, "ratio": 0.5, "ok": True, "city": "Oslo", "mixed": 1, "tags": ["a"]},
+    {"id": 2, "score": 9, "ratio": None, "ok": False, "city": "", "mixed": "x", "tags": ["b"]},
+    {"id": 3, "score": None, "ratio": 2.5, "ok": None, "city": "oslo", "mixed": 2.5, "tags": []},
+    {"id": 4, "score": 12, "ratio": 2.5, "ok": True, "city": "Paris", "mixed": None, "tags": ["a"]},
+    {"id": 4, "score": 12, "ratio": 2.5, "ok": True, "city": "Paris", "mixed": None, "tags": ["a"]},
+]
+TYPED_CHAINS: dict[str, list[tuple[str, dict[str, Any]]]] = {
+    "filter_number": [("filter_rows", {"column": "score", "operator": "greater_or_equal", "value": "9"})],
+    "filter_text": [("filter_rows", {"column": "city", "operator": "contains", "value": "OSL"})],
+    "filter_mixed": [("filter_rows", {"column": "mixed", "operator": "equals", "value": "1"})],
+    "filter_empty": [("filter_rows", {"column": "ratio", "operator": "empty"})],
+    "dedupe": [("dedupe_rows", {})],
+    "select_keeps_types": [("select_columns", {"columns": "id, ok, mixed, tags"})],
+    "fill_float": [("fill_missing", {"column": "ratio", "strategy": "value", "value": "1.5"})],
+    "fill_median": [("fill_missing", {"column": "score", "strategy": "median"})],
+    "fill_text": [("fill_missing", {"column": "city", "strategy": "value", "value": "none"})],
+    "sort_mixed": [("sort_rows", {"column": "mixed"})],
+    "sort_ratio": [("sort_rows", {"column": "ratio", "descending": True})],
+    "cast_bool_text": [("convert_type", {"column": "ok", "to": "text"})],
+    "cast_int": [("convert_type", {"column": "ratio", "to": "integer"})],
+    "rename_swap": [("rename_columns", {"mapping": "score:ratio"})],
+}
+
+
+@pytest.fixture
+def typed_table(tmp_path: Path) -> Path:
+    path = tmp_path / "typed.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in TYPED))
+    return path
+
+
+# pandas is left out: its frame turns whole numbers into floats where a column has gaps (ISS-0560).
+TYPED_FRAMEWORKS = OTHERS[1:]
+
+
+@pytest.mark.parametrize("framework", TYPED_FRAMEWORKS)
+@pytest.mark.parametrize("name", sorted(TYPED_CHAINS))
+def test_typed_values_keep_their_types(
+    ready: None, store: DatasetStore, typed_table: Path, name: str, framework: str
+) -> None:
+    expected = rows_of(store, typed_table, TYPED_CHAINS[name], "python")
+    got = rows_of(store, typed_table, TYPED_CHAINS[name], framework)
+    assert got == expected
+    assert [[type(v) for v in f.values()] for _, f in got] == [[type(v) for v in f.values()] for _, f in expected]
+
+
+def test_only_the_built_in_frameworks_without_plugins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(frameworks, "FRAMEWORKS", dict(BUILT_IN))  # whatever plugins this process loaded
+    assert [f["value"] for f in frameworks.framework_options()] == ["python", "pandas"]
+    for name in ("polars", "spark"):
+        with pytest.raises(DocumentError, match="come with a plugin"):
+            graph.check_document({"framework": name, "nodes": [], "edges": []})
+
+
+def test_a_plugin_adds_a_framework_and_disabling_removes_it() -> None:
+    fake = frameworks.DataFramework("fake", "Fake", supports=lambda step: step.id == "sort_rows")
+    context = PluginContext("fake-plugin", ["data_framework"])
+    context.register_data_framework(fake)
+    try:
+        assert "fake" in {f["value"] for f in frameworks.framework_options()}
+        listed = {s["id"]: s["frameworks"] for s in step_catalog()}
+        assert "fake" in listed["sort_rows"] and "fake" not in listed["filter_rows"]
+        graph.check_document({"framework": "fake", "nodes": [], "edges": []})
+        with pytest.raises(PluginError, match="already registered"):
+            PluginContext("other", ["data_framework"]).register_data_framework(fake)
+    finally:
+        context.rollback()
+    assert "fake" not in {f["value"] for f in frameworks.framework_options()}
+    with pytest.raises(PluginError, match="does not declare the kind"):
+        PluginContext("components-only", ["component"]).register_data_framework(fake)
 
 
 def test_the_new_steps_do_what_they_say(store: DatasetStore, table: Path) -> None:
@@ -106,8 +236,6 @@ def test_a_cast_that_loses_values_warns(store: DatasetStore, table: Path) -> Non
 
 def test_framework_is_validated_and_kept_in_the_yaml(table: Path) -> None:
     graph.check_document(document(table, CHAINS["rename"], "pandas"))
-    with pytest.raises(DocumentError, match="Unknown framework 'spark'"):
-        graph.check_document(document(table, CHAINS["rename"], "spark"))
     with pytest.raises(DocumentError, match="Unknown framework"):
         graph.check_document(document(table, CHAINS["rename"], "dask"))
     assert "framework: pandas" in graph.yaml_text("t", document(table, CHAINS["rename"], "pandas"))

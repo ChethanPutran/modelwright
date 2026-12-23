@@ -231,6 +231,9 @@ var/                            runtime output (git-ignored), see Configuration
   `python3 scripts/module_readmes.py` to create its README and refresh the generated facts of the others.
 - **A setting on the Settings screen:** add the field to `core/platform/settings_catalog.py` (only settings the code reads); the
   screen renders the catalog and needs no change.
+- **A data-pipeline framework:** a plugin of kind `data_framework` (see `plugins/modelwright-polars`): a `DataFramework`
+  with a runner and a version of each table step it supports, on a frame from `native_bridge`. pandas is the only
+  built-in DataFrame framework.
 - **A deployment target:** a managed cloud is a `CloudTarget` module in `core/engines/ml/serving/cloud/` registered in
   `registry.CLOUD_TARGETS` (SDK imported lazily, provider client injectable, faked in a test). Until implemented, list it
   in `PLANNED_TARGETS` (it shows as "coming soon" and fails clearly if forced).

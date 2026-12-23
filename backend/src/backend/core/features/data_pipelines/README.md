@@ -24,14 +24,16 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `config.py`: Limits of data-pipeline previews and the config of a build job (the single source of these numbers).
 - `context.py`: The ``RunContext`` of a preview or build in one project: dataset ids and literal paths a source may read, and the checkpoint (a time limit for previews; pause and stop for builds).
 - `engine.py`: Runs a data graph up to one step: each step upstream of it, in order, on the rows its inputs produced.
-- `frameworks.py`: The frameworks a data pipeline's table steps can run on (the document's ``framework``).
+- `frameworks.py`: The frameworks a data pipeline's table steps can run on (the document's ``framework``), as a registry.
 - `generator_refs.py`: Look up the data generators a data-pipeline document names (its generator steps, D25) before the graph runs.
 - `graph.py`: The data-pipeline document: checks, order, how a step's inputs are merged, node summaries and the YAML view.
+- `native_bridge.py`: What the Polars bridge and plugin frameworks' bridges (Spark) share: how a column of row values becomes one typed column, and how a value that came out of a step is matched back to the value the row had before.
 - `pandas_bridge.py`: Rows <-> pandas DataFrames, so a table step can run on pandas without changing what flows between steps.
 - `preview.py`: A preview: the graph run on a sample up to one step, as before/after samples, schema, statistics and diagnostics.
 - `preview_worker.py`: Runs a data-pipeline preview in a child process with a hard time limit (ISS-0159).
 - `profile.py`: What the rows at one step look like: their schema, column statistics and the warnings worth showing.
 - `rows.py`: The rows a data graph passes between steps, and how an image row becomes pixels.
+- `runners.py`: How one step runs on a DataFrame framework (Strategy): a runner returns the step's result, or None when the step has no version for that framework and the row engine runs it. The built-in pandas runner is here; a plugin framework (Polars, Spark) brings its own (``frameworks.DataFramework.runner``), so the engine does not change for a new framework.
 - `service.py`: Data pipelines of a project: save and load documents, YAML, cached previews, and what a build runs.
 - `store.py`: Cached previews of data pipelines: table ``data_previews`` (Alembic revision 0015) in the run-store database.
 - `writer.py`: Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, online augmentation, source); the image trainer compiles the last two into its loader transform.
@@ -39,15 +41,15 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Used by other packages (its public interface)
 
-`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `FRAMEWORKS`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `writer.MANIFEST`
+`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `framework_options`, `frameworks.DataFramework`, `frameworks.register_framework`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `writer.MANIFEST`
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `features.plugins`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
-`api.routes`, `api.schemas`, `controllers`, `features.data_generators`, `features.stages`, `dependencies`
+`api.routes`, `api.schemas`, `controllers`, `features.data_generators`, `features.plugins`, `features.stages`, `dependencies`
 
 ### Settings read
 
@@ -65,5 +67,6 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
+- `backend/tests/plugins/test_plugins.py`
 
 <!-- module-facts:end -->

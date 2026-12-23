@@ -28,11 +28,11 @@ from backend.api.schemas.pipelines import PipelineCode
 from backend.controllers import dependents
 from backend.controllers.data_pipeline_controller import DataPipelineController
 from backend.core.features.data_pipelines import (
-    FRAMEWORKS,
     DataPipelineService,
     DocumentError,
     PreviewNotFoundError,
     PreviewTimeout,
+    framework_options,
     step_catalog,
 )
 from backend.core.features.workspace.people import actor_of
@@ -71,7 +71,7 @@ async def list_steps() -> list[DataStepSpec]:
 @router.get("/frameworks", response_model=list[DataFramework])
 async def list_frameworks() -> list[DataFramework]:
     """What a pipeline's table steps can run on (a pipeline's ``document.framework``); unbuilt ones are disabled."""
-    return [DataFramework.model_validate(item) for item in FRAMEWORKS]
+    return [DataFramework.model_validate(item) for item in framework_options()]
 
 
 @router.post("/columns", response_model=DataInputColumns)

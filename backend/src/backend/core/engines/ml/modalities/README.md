@@ -54,6 +54,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 ### Tests
 
 - `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`

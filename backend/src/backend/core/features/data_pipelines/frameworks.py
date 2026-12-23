@@ -1,22 +1,70 @@
-"""The frameworks a data pipeline's table steps can run on (the document's ``framework``).
+"""The frameworks a data pipeline's table steps can run on (the document's ``framework``), as a registry.
 
-``python`` is the built-in row engine and runs every step. ``pandas`` runs the table steps that have a pandas
-implementation (``StepDef.run_pandas``) on a DataFrame; image steps and sources always use the row engine. Spark is not
-offered: see ISS-0358 and d08 (Polars is the next step if pandas is too slow).
+``python`` is the built-in row engine and runs every step. ``pandas`` is built in too: it runs the table steps that
+have a pandas version (``StepDef.run_pandas``) on a DataFrame. Other frameworks come from plugins (kind
+``data_framework``: ``modelwright-polars``, ``modelwright-spark``), which register a ``DataFramework`` here; without
+the plugin such a framework is unknown. Image steps and sources always use the row engine (ISS-0358, ISS-0554).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
-from backend.core.features.data_pipelines.steps.base import opt
+from backend.core.features.data_pipelines import runners
+from backend.core.features.data_pipelines.steps.base import StepDef, opt
 
 DEFAULT_FRAMEWORK = "python"
-FRAMEWORKS: list[dict[str, Any]] = [
-    opt("python", "Python (built in)"),
-    opt("pandas", "pandas"),
-]
-_AVAILABLE = {f["value"] for f in FRAMEWORKS if not f.get("disabled")}
+
+
+@dataclass(frozen=True)
+class DataFramework:
+    """A framework: its id and label, which steps it has a version of, and how it runs one (None: the row engine).
+
+    ``finish`` runs when a graph run on the framework ends, to free what its runner holds (a Spark session).
+    """
+
+    value: str
+    label: str
+    supports: Callable[[StepDef], bool]
+    runner: runners.Runner | None = None
+    finish: Callable[[], None] | None = None
+
+
+FRAMEWORKS: dict[str, DataFramework] = {
+    framework.value: framework
+    for framework in (
+        DataFramework("python", "Python (built in)", supports=lambda step: True),
+        DataFramework("pandas", "pandas", lambda step: step.run_pandas is not None, runners.run_pandas),
+    )
+}
+
+
+def register_framework(framework: DataFramework) -> Callable[[], None]:
+    """Add a framework (a plugin's); returns the undo. A taken id is refused."""
+    if framework.value in FRAMEWORKS:
+        raise ValueError(f"data-pipeline framework {framework.value!r} is already registered")
+    FRAMEWORKS[framework.value] = framework
+
+    def undo() -> None:
+        FRAMEWORKS.pop(framework.value, None)
+
+    return undo
+
+
+def get_framework(name: str) -> DataFramework | None:
+    return FRAMEWORKS.get(name)
+
+
+def framework_options() -> list[dict[str, Any]]:
+    """``GET /data-pipelines/frameworks``: the built-in frameworks and those plugins added."""
+    return [opt(framework.value, framework.label) for framework in FRAMEWORKS.values()]
+
+
+def frameworks_for(step: StepDef) -> list[str]:
+    """The frameworks that have a version of ``step`` (``python`` always)."""
+    return [framework.value for framework in FRAMEWORKS.values() if framework.supports(step)]
 
 
 def framework_of(document: dict[str, Any]) -> str:
@@ -24,11 +72,11 @@ def framework_of(document: dict[str, Any]) -> str:
 
 
 def check_framework(document: dict[str, Any]) -> str | None:
-    """An error message when the document names a framework that is unknown or not available yet."""
+    """An error message when the document names a framework that is not registered here."""
     name = framework_of(document)
-    if name in _AVAILABLE:
+    if name in FRAMEWORKS:
         return None
-    known = {f["value"]: f for f in FRAMEWORKS}
-    if name in known:
-        return f"{known[name]['label']} cannot be used yet ({known[name].get('note')})"
-    return f"Unknown framework {name!r}; use one of {', '.join(sorted(known))}"
+    return (
+        f"Unknown framework {name!r}; use one of {', '.join(sorted(FRAMEWORKS))} "
+        "(other frameworks, such as Polars and Spark, come with a plugin)"
+    )

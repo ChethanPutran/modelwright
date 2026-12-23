@@ -195,7 +195,12 @@ load only with `PLUGINS_ALLOW_DIRECTORY=true` and after an admin enables them. S
 `plugins/state.json`. Registered components and cloud targets are tracked and removed on disable or on a failed
 `register`; a plugin that fails to import, validate or register is recorded as `failed` and never stops startup. The
 registry runs plugin code in the API process, so there is no sandbox and no remote install: the build service and OCI
-paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`.
+paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`. Kind `data_framework`
+(2026-12-23, ISS-0554) registers a `DataFramework` for data pipelines (`PluginContext.register_data_framework`); the
+first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them.
+Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
+data-pipeline stage) load the enabled plugins with `ensure_plugins_loaded()`, which reads the state file but never
+writes it; only the API process writes plugin state.
 
 Discovery flow:
 

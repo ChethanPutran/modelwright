@@ -177,6 +177,19 @@ An automation can watch a deployment's model: **Model inputs changed** fires whe
 
 A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
 
+## Data-pipeline frameworks
+
+A data pipeline's table steps run on the framework chosen in the editor's **Framework** menu. A default install
+offers the built-in engine and pandas. Two optional plugins add more:
+
+- **Polars** (`plugins/modelwright-polars`): fast columnar frames on one machine.
+- **Apache Spark** (`plugins/modelwright-spark`): local mode, or the cluster in `SPARK_MASTER_URL`. Needs Java 17 or later.
+
+To add one, run `cd backend && uv pip install ../plugins/modelwright-polars` (or `modelwright-spark`) and restart the
+backend. The plugin then shows on the **Plugins** page, and disabling it there removes the framework. `uv sync`
+removes plugins it does not know about, so use `uv sync --inexact` or install the plugin again. Each plugin's README
+lists its steps and limits.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

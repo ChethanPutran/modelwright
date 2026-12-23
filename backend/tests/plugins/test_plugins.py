@@ -366,3 +366,31 @@ def test_only_admins_change_plugins(client: TestClient) -> None:
         == 403
     )
     assert client.post("/api/v1/plugins", json={"source": "x"}, headers={"x-role": "editor"}).status_code == 403
+
+
+def test_a_process_other_than_the_api_loads_plugins_without_writing_their_state(tmp_path: Path, packages: Path) -> None:
+    """A preview or a pipeline worker (``persist=False``): a plugin it has not seen gets the default entry (an
+    installed package asking for nothing is enabled), and the state file stays as it was (ISS-0554)."""
+    from backend.core.features.data_pipelines import frameworks
+
+    point = _package(
+        packages,
+        "frames_pack",
+        """
+        from backend.core.features.data_pipelines.frameworks import DataFramework
+
+        MANIFEST = {"name": "frames-pack", "version": "1.0.0", "kinds": ["data_framework"]}
+
+
+        def register(context):
+            context.register_data_framework(DataFramework("frames", "Frames", supports=lambda step: False))
+        """,
+    )
+    registry = _registry(tmp_path, [point])
+    try:
+        registry.startup(persist=False)
+        assert registry.get("frames-pack").status == "loaded" and "frames" in frameworks.FRAMEWORKS
+        assert not (tmp_path / "plugins" / "state.json").exists()
+    finally:
+        registry.update("frames-pack", enabled=False, approve=None)
+    assert "frames" not in frameworks.FRAMEWORKS
