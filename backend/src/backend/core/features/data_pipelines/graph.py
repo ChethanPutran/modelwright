@@ -40,7 +40,8 @@ def step_of(node: dict[str, Any]) -> StepDef:
     step = STEPS.get(str(node.get("step")))
     if step is None:
         raise DocumentError(
-            f"Step {node.get('id')!r}: unknown step type {node.get('step')!r}; use one from GET /data-pipelines/steps",
+            f"Step {node.get('id')!r}: unknown step type {node.get('step')!r}; use one from GET /data-pipelines/steps "
+            "(a step a plugin adds needs the plugin enabled)",
             str(node.get("id")),
         )
     return step

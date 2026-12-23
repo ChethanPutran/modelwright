@@ -200,6 +200,10 @@ paths below remain future work (ISS-0086). Plugin component ids must start with 
 first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them.
 A framework's optional `code` (`codegen.writer.CodeWriter`: a prelude and one code function per step) gives the data-pipeline
 editor's Code view; without it the framework has no Code view.
+Kind `data_step` registers a data-pipeline step (`PluginContext.register_data_step`, `data_pipelines.steps.register_step`):
+a `StepDef` like the built-in ones, listed after them in `GET /data-pipelines/steps`; a taken id is refused. A saved
+pipeline that names a step of a disabled plugin is refused with a message that says so. `plugins/modelwright-web-text`
+adds a WARC source, Extract text (trafilatura), Detect language (fastText) and Tokenize this way.
 Kind `processing_engine` (ISS-0556) registers a `ProcessingEngine` of the Preprocessing and Featurize stages
 (`PluginContext.register_processing_engine`, `core/engines/ml/processing_engines.py`): its stage functions, its own
 form fields and its compute environment (an `EnvironmentRule` per stage, undone with it); `modelwright-spark` adds

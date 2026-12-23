@@ -42,7 +42,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Used by other packages (its public interface)
 
-`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `framework_options`, `frameworks.DataFramework`, `frameworks.register_framework`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `write_script`, `writer.MANIFEST`
+`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `framework_options`, `frameworks.DataFramework`, `frameworks.register_framework`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.StepDef`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `steps.register_step`, `store.PreviewStore`, `write_script`, `writer.MANIFEST`
 
 ### Depends on
 
@@ -70,6 +70,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_modalities.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_pipelines/test_text_steps.py`
+- `backend/tests/data_pipelines/test_web_text_plugin.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/plugins/test_plugins.py`
 

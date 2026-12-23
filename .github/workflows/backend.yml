@@ -58,9 +58,9 @@ jobs:
         run: uv sync --frozen --extra cpu --extra kubernetes
 
       - name: Install the first-party plugins
-        # Their tests run with the backend's (data-pipeline frameworks, the PySpark engines; the runner image has
-        # Java); a default install has neither.
-        run: uv pip install ../plugins/modelwright-polars ../plugins/modelwright-spark
+        # Their tests run with the backend's (data-pipeline frameworks and web-text steps, the PySpark engines; the
+        # runner image has Java); a default install has none of them.
+        run: uv pip install ../plugins/modelwright-polars ../plugins/modelwright-spark ../plugins/modelwright-web-text
 
       - name: Run tests
         env:

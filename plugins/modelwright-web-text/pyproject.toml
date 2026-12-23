@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-web-text"
+version = "0.1.0"
+description = "Modelwright plugin: data-pipeline steps for web text (WARC source, extract text, detect language, tokenize)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`, and tokenize uses its transformers).
+dependencies = ["warcio>=1.7", "trafilatura>=2.0", "fasttext-predict>=0.9.2"]
+
+[project.entry-points."modelwright.plugins"]
+web_text = "modelwright_web_text.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_web_text"

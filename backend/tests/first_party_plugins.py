@@ -47,6 +47,11 @@ def registered(package: str) -> Iterator[ModuleType]:
         context.rollback()
 
 
+def web_text_ready() -> bool:
+    """The web-text plugin's packages are there (warcio, trafilatura, fastText)."""
+    return all(importlib.util.find_spec(name) is not None for name in ("warcio", "trafilatura", "fasttext"))
+
+
 def polars_ready() -> bool:
     return importlib.util.find_spec("polars") is not None
 

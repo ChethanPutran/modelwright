@@ -188,6 +188,12 @@ select, sort, split and write work on any rows. The palette shows a step's kinds
 that do not fit the rows of the selected step. Connecting a step to rows it is not for is refused, with the reason.
 Steps whose rows are not known in advance, such as a generator, are never refused.
 
+To clean a web crawl, install the `modelwright-web-text` plugin (`cd backend && uv pip install
+../plugins/modelwright-web-text`, then restart). It adds a **WARC file** source, **Extract text** (the main text of each
+HTML page), **Detect language** (fastText; the model, under 1 MB, is downloaded once into `var/models/fasttext/`) and
+**Tokenize** (a Hugging Face tokenizer or a `tokenizer.json`). A typical pipeline is: WARC file → Extract text →
+Filter texts → Detect language → Remove near duplicates → Tokenize → Write dataset.
+
 ## Data-pipeline frameworks
 
 A data pipeline's table steps run on the framework chosen in the editor's **Framework** menu. A default install

@@ -234,6 +234,8 @@ var/                            runtime output (git-ignored), see Configuration
 - **A data-pipeline framework:** a plugin of kind `data_framework` (see `plugins/modelwright-polars`): a `DataFramework`
   with a runner and a version of each table step it supports, on a frame from `native_bridge`, and a `CodeWriter`
   (`data_pipelines/codegen/writer.py`) for the Code view. pandas is the only built-in DataFrame framework.
+- **A data-pipeline step that needs extra packages:** a plugin of kind `data_step` (see `plugins/modelwright-web-text`):
+  a `StepDef` with its settings model, run function and `modalities`.
 - **A Preprocessing or Featurize engine:** a plugin of kind `processing_engine` (see `plugins/modelwright-spark`): a
   `ProcessingEngine` in `core/engines/ml/processing_engines.py` with its stage functions, form fields and environment.
 - **A deployment target:** a managed cloud is a `CloudTarget` module in `core/engines/ml/serving/cloud/` registered in

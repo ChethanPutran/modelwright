@@ -40,7 +40,7 @@ class SourceSettings(StepSettings):
     )
 
 
-def _source_path(node_id: str, settings: SourceSettings, ctx: RunContext) -> Path:
+def source_path(node_id: str, settings: SourceSettings, ctx: RunContext) -> Path:
     if settings.dataset_id:
         return ctx.dataset_path(settings.dataset_id)
     if settings.path:
@@ -55,7 +55,7 @@ def _sampled_indexes(total: int, ctx: RunContext, node_id: str) -> list[int]:
 
 
 def run_image_folder(node_id: str, settings: SourceSettings, rows: list[Row], ctx: RunContext) -> StepResult:
-    root = _source_path(node_id, settings, ctx)
+    root = source_path(node_id, settings, ctx)
     if not root.is_dir():
         raise StepError(f"{root.name} is not a folder of images", node_id, "path")
     files = sorted(f for f in root.rglob("*") if f.is_file() and f.suffix.lower() in IMAGE_SUFFIXES)
@@ -128,7 +128,7 @@ def _table_file(path: Path, node_id: str) -> Path:
 
 
 def run_table_file(node_id: str, settings: SourceSettings, rows: list[Row], ctx: RunContext) -> StepResult:
-    path = _table_file(_source_path(node_id, settings, ctx), node_id)
+    path = _table_file(source_path(node_id, settings, ctx), node_id)
     if ctx.sample_rows is None:
         records = list(enumerate(_records(path, node_id)))
     else:  # a fixed random sample without holding the whole file: keep the rows with the smallest keys
