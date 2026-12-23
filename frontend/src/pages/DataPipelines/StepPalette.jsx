@@ -1,9 +1,11 @@
 // The data steps you can add to a pipeline, grouped by category (from GET /data-pipelines/steps). Drag a step onto the
-// canvas or double-click it to add it. Steps the backend lists as disabled are shown greyed with their note.
+// canvas or double-click it to add it. Steps the backend lists as disabled are shown greyed with their note. A step
+// for some kinds of rows shows them; with a step selected, steps for other kinds than its rows are dimmed.
 import { useMemo, useState } from 'react';
 import { Box, InputBase, Tooltip, Typography } from '@mui/material';
 import { DesignIcon } from '../../components/ui';
 import { categoryColor } from './categories';
+import { fits } from './modalities.js';
 
 export const STEP_DRAG_TYPE = 'application/x-data-step';
 export const PALETTE_WIDTH = 200;
@@ -14,7 +16,7 @@ const ROW = {
 
 const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default function StepPalette({ specs, onAdd, disabled }) {
+export default function StepPalette({ specs, onAdd, disabled, given, givenBy }) {
   const [query, setQuery] = useState('');
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,17 +39,21 @@ export default function StepPalette({ specs, onAdd, disabled }) {
             <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', p: `${i === 0 ? 4 : 10}px 8px 2px` }}>{capitalise(category)}</Typography>
             {items.map((s) => {
               const off = s.disabled || disabled;
+              const kinds = s.modalities || [];
+              const misfit = s.category !== 'source' && !fits(s, given);
+              const tip = misfit ? `${s.description} It works on ${kinds.join(' or ')} rows; ${givenBy} gives ${given.join(' or ')} rows.` : s.description;
               return (
-                <Tooltip key={s.id} title={s.description} placement="right" enterDelay={500}>
+                <Tooltip key={s.id} title={tip} placement="right" enterDelay={500}>
                   <Box
                     draggable={!off}
                     aria-disabled={off}
                     onDragStart={(e) => { e.dataTransfer.setData(STEP_DRAG_TYPE, s.id); e.dataTransfer.effectAllowed = 'move'; }}
                     onDoubleClick={() => !off && onAdd(s.id)}
-                    sx={{ ...ROW, cursor: off ? 'not-allowed' : 'grab', opacity: off ? 0.5 : 1 }}
+                    sx={{ ...ROW, cursor: off ? 'not-allowed' : 'grab', opacity: off || misfit ? 0.5 : 1 }}
                   >
                     <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: categoryColor(s.category), flexShrink: 0 }} />
-                    {s.name}
+                    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{s.name}</Box>
+                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 10, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
                   </Box>
                 </Tooltip>
               );

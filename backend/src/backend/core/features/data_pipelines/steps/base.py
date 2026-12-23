@@ -66,6 +66,9 @@ class StepDef:
     disabled_note: str | None = None
     summary: Callable[[Any], str] | None = None  # one line under the title on the graph
     appends_inputs: bool = False  # several inputs: every row of each (graph.merge), not the rows they share
+    # The kinds of rows the step is for (modality ids: "image", "tabular", "text"): a source gives them, any other
+    # step takes only them (graph.check_document refuses an input of another kind). Empty: any kind.
+    modalities: tuple[str, ...] = ()
 
     @property
     def disabled(self) -> bool:
@@ -112,6 +115,7 @@ def catalog_entry(step: StepDef) -> dict[str, Any]:
         "description": step.description if not step.disabled else f"{step.description} ({step.disabled_note})",
         "fields": field_specs(step.settings),
         "disabled": step.disabled,
+        "modalities": list(step.modalities),
     }
     return entry
 

@@ -373,7 +373,7 @@ comes back as an error diagnostic (200), a bad document as 400 `{message, node_i
 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
-| `GET /data-pipelines/steps` | Catalog of data steps (source, transform, split, output) with their form fields | list[DataStepSpec] | New core/features/data_pipelines/ (d11). Same field schema as the stage catalog (_field/_opt helpers) so the inspector reuses the stage form renderer. Unimplemented steps listed disabled. |
+| `GET /data-pipelines/steps` | Catalog of data steps (source, transform, split, output) with their form fields | list[DataStepSpec] | New core/features/data_pipelines/ (d11). Same field schema as the stage catalog (_field/_opt helpers) so the inspector reuses the stage form renderer. Unimplemented steps listed disabled. `modalities`: the kinds of rows a step is for (empty = any); the editor refuses a connection of another kind at once and dims palette steps that do not fit the selected step. |
 | `GET /data-pipelines` | Data pipelines of the current project | list[DataPipelineSummary] | Stored like saved pipelines (run store DB), project-scoped. |
 | `POST /data-pipelines` | Create a data pipeline | DataPipeline (201) | Validate step types and graph (one output step). |
 | `GET /data-pipelines/{data_pipeline_id}` | Document plus per-step stats of the last preview or build | DataPipeline | node_stats from the step cache (rows in/out, cached_at). |

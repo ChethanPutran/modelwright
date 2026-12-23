@@ -6,6 +6,10 @@ inputs keeps the version of the input further downstream), any other step takes 
 their values combined. That is how "Remove bad files" and "Labels from CSV" side by side feed one "Resize" step, and how
 a "Split" and an "Augment" of its train rows both feed "Write dataset". A "Combine rows" step instead takes every row
 of every input (real rows and generated ones, before a split).
+
+Steps may be for some kinds of rows (``StepDef.modalities``): a source gives them, and ``stream_modalities`` follows
+them along the edges. A connection is refused when a step is for kinds its input cannot hold (image steps after a
+table file); a step or input whose kinds are not known (a generator) is never refused.
 """
 
 from __future__ import annotations
@@ -104,7 +108,38 @@ def check_document(document: dict[str, Any]) -> None:
             raise DocumentError(f"Step {source} cannot feed itself", source)
         if step_of(by_id[target]).category == "source":
             raise DocumentError(f"{by_id[target].get('title') or target} is a source and takes no input", target)
-    topological_order(document)
+    streams = stream_modalities(document)
+    for source, target in _edges(document):
+        wanted = set(step_of(by_id[target]).modalities)
+        given = streams[source]
+        if wanted and given and not wanted & given:
+            raise DocumentError(
+                f"{by_id[target].get('title') or target} works on {_kinds(wanted)} rows, but "
+                f"{by_id[source].get('title') or source} gives {_kinds(given)} rows",
+                target,
+            )
+
+
+def _kinds(modalities: set[str] | frozenset[str]) -> str:
+    return " or ".join(sorted(modalities))
+
+
+def stream_modalities(document: dict[str, Any]) -> dict[str, frozenset[str]]:
+    """The kinds of rows each step gives (empty: not known). A source gives its ``modalities``; another step gives the
+    kinds of its inputs, narrowed to its own when it has some. A cycle is a DocumentError."""
+    by_id = nodes_by_id(document)
+    order = topological_order(document)
+    streams: dict[str, frozenset[str]] = {}
+    for node_id in order:
+        step = step_of(by_id[node_id])
+        own = frozenset(step.modalities)
+        if step.category == "source":
+            streams[node_id] = own
+            continue
+        inputs = [streams[source] for source in inputs_of(document, node_id, order)]
+        given = frozenset().union(*inputs) if inputs and all(inputs) else frozenset()
+        streams[node_id] = (given & own or own) if own and given else given
+    return streams
 
 
 def inputs_of(document: dict[str, Any], node_id: str, order: list[str]) -> list[str]:

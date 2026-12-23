@@ -466,6 +466,7 @@ class DataStepSpec(Contract):
             {"key": "copies", "label": "Copies per image", "type": "number", "min": 1, "max": 10, "default": 2},
         ],
         "disabled": False,
+        "modalities": ["image"],
     }
     id: str
     name: str
@@ -477,6 +478,11 @@ class DataStepSpec(Contract):
         alias="fields",
     )
     disabled: bool
+    modalities: list[str] = Field(
+        [],
+        description="the kinds of rows the step is for (image, tabular, text): a source gives them, another step takes"
+        " only them; empty = any kind",
+    )
     frameworks: list[str] = Field(
         ["python"], description="the document frameworks this step runs on; 'python' is the built-in row engine"
     )
