@@ -84,6 +84,9 @@ cloud-storage = [
     "azure-storage-blob>=12.20",
     "google-cloud-storage>=3",
 ]
+diffusion = [
+    "diffusers>=0.43",
+]
 
 [project.scripts]
 backend = "backend:main"

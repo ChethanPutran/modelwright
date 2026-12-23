@@ -94,13 +94,4 @@ KINDS = [
         label_field="label_column",
         generate=generate_shapes,
     ),
-    GeneratorKind(
-        id="image.diffusion",
-        name="Images from prompts (diffusion)",
-        modality="image",
-        description="A diffusion model draws images from your prompts, one class per prompt.",
-        settings=KindSettings,
-        output="image_folder",
-        disabled_note="Coming soon (D25 phase 4)",
-    ),
 ]

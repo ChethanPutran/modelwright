@@ -14,6 +14,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 - `__init__.py`: The generator kinds, by id, in the catalog's order. Kinds without a ``generate`` function are listed as coming soon.
 - `base.py`: What a generator kind is: its catalog entry, its settings model (defaults and limits) and the function that runs it.
+- `diffusion.py`: Images from prompts: a text-to-image diffusion model (``diffusers``, the ``diffusion`` extra) draws each image from one class's prompt, so the prompt's label is the image's label. Classes take turns, so they come out balanced.
 - `fitted_table.py`: ``tabular.fitted``: new rows drawn from a model fitted to one of the project's tables (D25 §8.13).
 - `image.py`: Procedural images: one coloured shape per image on a noisy background; the shape is the label, so labels are exact. Files are written to the context's work folder as ``<label>/<index>.png``.
 - `llm_text.py`: Text written by a language model (D25 §5): labelled examples for classification, or prompt/response pairs.
@@ -39,6 +40,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 ### Tests
 
+- `backend/tests/data_generation/test_diffusion.py`
 - `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_llm.py`
 

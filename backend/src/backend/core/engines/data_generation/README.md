@@ -46,6 +46,8 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 ### Tests
 
+- `backend/tests/api/test_data_generators.py`
+- `backend/tests/data_generation/test_diffusion.py`
 - `backend/tests/data_generation/test_fidelity_utility.py`
 - `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_generators.py`

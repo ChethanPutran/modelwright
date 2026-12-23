@@ -3,6 +3,7 @@ errors that name the field, pause/stop through the checkpoint."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -108,8 +109,10 @@ def test_bad_settings_name_the_field():
         parse(document)
 
 
-def test_unavailable_kinds_and_misplaced_verifiers_are_refused():
+def test_unavailable_kinds_and_misplaced_verifiers_are_refused(monkeypatch: pytest.MonkeyPatch):
     document = default_document(GENERATOR_KINDS["tabular.classification"])
+    unbuilt = replace(GENERATOR_KINDS["image.diffusion"], generate=None, disabled_note="needs diffusers")
+    monkeypatch.setitem(GENERATOR_KINDS, "image.diffusion", unbuilt)  # as without the diffusion extra
     with pytest.raises(GeneratorError, match="not available"):
         parse({**document, "kind": "image.diffusion", "modality": "image"})
     with pytest.raises(GeneratorError) as caught:
