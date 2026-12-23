@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -177,3 +178,31 @@ def test_pods_labelled_before_the_rename_are_still_listed() -> None:
     assert "app.kubernetes.io/part-of in (modelwright,llm-platform)" in calls[0]
     assert (pods["old"]["role"], pods["old"]["model_version"]) == ("candidate", 2)
     assert (pods["new"]["role"], pods["new"]["model_version"]) == ("replica", None)
+
+
+def test_scaling_runs_kubectl_scale_and_waits_for_the_rollout_when_asked() -> None:
+    """Stop and Start on a cluster (ISS-0551): scale to 0 and back, then ``rollout status`` before keys are pushed."""
+    deployment_id = "0f9e8d7c-6b5a-4321-9876-543210fedcba"
+    seen: list[list[str]] = []
+
+    def run(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        seen.append(args)
+        return subprocess.CompletedProcess(args, 0, "ok\n", "")
+
+    name = f"deployment/{k8s.resource_name(deployment_id)}"
+    assert k8s.scale(deployment_id, "serving", 0, run=run)["replicas"] == 0
+    assert seen == [["scale", name, "--replicas=0", "-n", "serving"]]  # stopping does not wait
+    seen.clear()
+    k8s.scale(deployment_id, "serving", 2, context="kind", wait=True, run=run)
+    assert seen == [
+        ["--context", "kind", "scale", name, "--replicas=2", "-n", "serving"],
+        ["--context", "kind", "rollout", "status", name, "-n", "serving", f"--timeout={k8s.ROLLOUT_WAIT_SECONDS}s"],
+    ]
+    with pytest.raises(DeploymentError, match="not a valid Kubernetes name"):
+        k8s.scale(deployment_id, "Bad Namespace", 1, run=run)
+
+    def failing(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 1, "", 'deployments.apps "x" not found')
+
+    with pytest.raises(DeploymentError, match=r"kubectl scale failed: .*not found"):
+        k8s.scale(deployment_id, "serving", 0, run=failing)

@@ -378,7 +378,8 @@ async def restart_deployment(
 async def stop_deployment(
     deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
 ) -> dict[str, Any]:
-    """Stop a Docker deployment's containers; they, the image and the keys are kept (Start brings it back)."""
+    """Stop a Docker deployment's containers, or scale a Kubernetes one to 0; the image and the keys are kept (Start
+    brings it back)."""
     try:
         return await deployments.stop(current_project(http_request), deployment_id)
     except (DeploymentNotFoundError, DeploymentRequestError, DeploymentError) as exc:
@@ -389,7 +390,8 @@ async def stop_deployment(
 async def start_deployment(
     deployment_id: str, http_request: Request, deployments: Deployments = Depends(get_deployments)
 ) -> dict[str, Any]:
-    """Start a stopped Docker deployment and wait for its health; per-user keys are given to it again."""
+    """Start a stopped deployment (Docker, or Kubernetes scaled back to its replicas) and wait until it is ready;
+    per-user keys are given to it again."""
     project_id = current_project(http_request)
     try:
         summary = await deployments.start(project_id, deployment_id)

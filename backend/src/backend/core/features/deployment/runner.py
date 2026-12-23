@@ -8,7 +8,7 @@ hold no socket; they ask this runner, which can only:
 * list and remove containers labelled ``modelwright.deployment`` (or ``llm-platform.deployment``, from before the
   rename), start and stop rollout candidates, and upgrade an
   older deployment's replicas in place (ISS-0165),
-* list a Kubernetes deployment's pods with ``kubectl``,
+* list a Kubernetes deployment's pods, and scale it (Stop and Start), with ``kubectl``,
 * make the platform's calls to its model servers (``/metrics``, ``/_routing``, ``/health``, 'Try it'): in Compose
   only the runner shares the ``models`` network with them. The caller names a deployment and a container; the runner
   finds that container among the ones it labelled (or the deployment's pods) and calls only model server routes
@@ -299,6 +299,27 @@ async def pods(deployment_id: str, namespace: str, kube_context: str = "") -> li
         raise HTTPException(status_code=422, detail="Invalid deployment id")
     found: list[dict[str, Any]] = await _deployment_call(list_pods, deployment_id, namespace, kube_context)
     return found
+
+
+class ScaleRequest(BaseModel):
+    """Scale a Kubernetes deployment's replicas: 0 stops it, more starts it again (ISS-0551)."""
+
+    namespace: str = Field(min_length=1, max_length=63)
+    kube_context: str = ""
+    replicas: int = Field(ge=0, le=8)
+    wait: bool = False
+
+
+@app.post("/deployments/{deployment_id}/scale")
+async def scale(deployment_id: str, req: ScaleRequest) -> dict[str, Any]:
+    from backend.core.features.deployment.kubernetes import scale as scale_deployment
+
+    if not DEPLOYMENT_ID.match(deployment_id):
+        raise HTTPException(status_code=422, detail="Invalid deployment id")
+    scaled: dict[str, Any] = await _deployment_call(
+        scale_deployment, deployment_id, req.namespace, req.replicas, req.kube_context, req.wait
+    )
+    return scaled
 
 
 @app.get("/deployments/{deployment_id}/logs")

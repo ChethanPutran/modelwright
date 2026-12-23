@@ -15,12 +15,14 @@ test('a key row shows its prefix, owner, expiry, limit and last use', () => {
   assert.match(f.keyLine({ ...key, expires_at: '2026-12-22T20:00:00Z' }, NOW), /expires within a day/);
 });
 
-test('Stop is for a running Docker deployment, Start for a stopped one, nothing elsewhere', () => {
+test('Stop is for a running Docker or Kubernetes deployment, Start for a stopped one, nothing elsewhere', () => {
   assert.equal(f.stopStart({ target: 'docker', status: 'healthy' }), 'stop');
   assert.equal(f.stopStart({ target: 'docker', status: 'degraded' }), 'stop');
   assert.equal(f.stopStart({ target: 'docker', status: 'stopped' }), 'start');
   assert.equal(f.stopStart({ target: 'docker', status: 'failed' }), null);
   assert.equal(f.stopStart({ target: 'docker', status: 'starting' }), null);
-  assert.equal(f.stopStart({ target: 'kubernetes', status: 'stopped' }), null);
+  assert.equal(f.stopStart({ target: 'kubernetes', status: 'stopped' }), 'start');
+  assert.equal(f.stopStart({ target: 'kubernetes', status: 'healthy' }), 'stop');
+  assert.equal(f.stopStart({ target: 'kubernetes', status: 'unknown' }), null);
   assert.equal(f.stopStart({ target: 'aws_sagemaker', status: 'healthy' }), null);
 });

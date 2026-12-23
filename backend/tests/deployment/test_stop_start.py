@@ -1,4 +1,5 @@
-"""Stop and Start of a Docker deployment (D26 §5.6, ISS-0548): the containers, their image and keys are kept."""
+"""Stop and Start of a deployment (D26 §5.6, ISS-0548): Docker containers are stopped and kept with their image and
+keys; a Kubernetes deployment is scaled to 0 and back (ISS-0551, kubectl faked)."""
 
 from __future__ import annotations
 
@@ -55,16 +56,16 @@ def test_start_restores_the_restart_policy_and_waits_for_health(monkeypatch: pyt
 
 
 class FakeRunStore:
-    def __init__(self, target: str = "docker", status: str = "completed") -> None:
+    def __init__(self, target: str = "docker", status: str = "completed", summary: str = "") -> None:
         self.step = {
             "job_id": DEPLOYMENT,
             "execution_id": "run-1",
             "node_id": "deploy",
             "status": status,
-            "settings": {"deployment_target": target},
+            "settings": {"deployment_target": target, "replicas": 3, "k8s_namespace": "ml"},
             "project_id": "default",
             "outputs": {"endpoint": "http://x"},
-            "summary": "",
+            "summary": summary,
             "started_at": None,
             "ended_at": None,
         }
@@ -87,6 +88,12 @@ class FakeDeployer:
     def start(self, deployment_id: str) -> dict[str, Any]:
         self.calls.append("start")
         return {"started_containers": ["r0"]}
+
+    def kubernetes_scale(
+        self, deployment_id: str, namespace: str, replicas: int, kube_context: str = "", wait: bool = False
+    ) -> dict[str, Any]:
+        self.calls.append(f"scale {namespace} {replicas}{' wait' if wait else ''}")
+        return {"replicas": replicas}
 
 
 def _service(
@@ -121,9 +128,10 @@ def test_the_service_stops_and_starts_a_docker_deployment(monkeypatch: pytest.Mo
 @pytest.mark.parametrize(
     ("store", "rollout", "says"),
     [
-        (FakeRunStore("kubernetes"), None, "running in Docker"),
+        (FakeRunStore("kubernetes"), None, "applied to a Kubernetes cluster"),  # manifests only written
         (FakeRunStore("aws_sagemaker"), None, "running in Docker"),
         (FakeRunStore(status="failed"), None, "running in Docker"),
+        (FakeRunStore("kubernetes", summary="applied to ml"), "ro_1", "End the rollout"),
         (FakeRunStore(), "ro_1", "End the rollout"),
     ],
 )
@@ -134,3 +142,24 @@ def test_stop_is_refused_where_it_does_not_apply(
     with pytest.raises(DeploymentRequestError, match=says):
         asyncio.run(service.stop("default", DEPLOYMENT))
     assert deployer.calls == []
+
+
+def test_the_service_scales_an_applied_kubernetes_deployment_to_zero_and_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    service, deployer = _service(monkeypatch, FakeRunStore("kubernetes", summary="Deployment applied to ml"))
+    pods: list[dict[str, Any]] = []
+
+    async def kubernetes_pods(step: dict[str, Any]) -> list[dict[str, Any]]:
+        return pods
+
+    monkeypatch.setattr(service, "kubernetes_pods", kubernetes_pods)
+
+    async def summary(project: str, step: dict[str, Any], listed: Any) -> dict[str, Any]:
+        return {"deployment_id": DEPLOYMENT, "status": "unknown", "replicas_ready": 0, "replicas_desired": 3}
+
+    monkeypatch.setattr(service, "_summary", summary)
+    assert asyncio.run(service.stop("default", DEPLOYMENT))["status"] == "stopped"  # no pods left
+    pods.extend({"status": "running", "role": None} for _ in range(2))
+    pods.append({"status": "running", "role": "candidate"})
+    started = asyncio.run(service.start("default", DEPLOYMENT))
+    assert started["status"] == "degraded" and started["replicas_ready"] == 2  # 2 of 3 ready; the candidate not counted
+    assert deployer.calls == ["scale ml 0", "scale ml 3 wait"]  # Start waits for the rollout before keys are pushed
