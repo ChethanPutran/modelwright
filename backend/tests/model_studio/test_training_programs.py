@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -115,11 +116,13 @@ def _params(tmp_path: Path, program: str, package: dict[str, Any], **kw: Any) ->
     )
 
 
-def test_registry_lists_programs_and_marks_unbuilt_ones() -> None:
+def test_registry_lists_the_programs_and_refuses_an_unbuilt_one(monkeypatch: pytest.MonkeyPatch) -> None:
     names = {n: PROGRAMS.get(n).available for n in PROGRAMS}
-    assert names == {"supervised": True, "gan": True, "vae": True, "diffusion": True, "flow_matching": False}
+    assert names == {"supervised": True, "gan": True, "vae": True, "diffusion": True, "flow_matching": True}
+    unbuilt = programs.ProgramSpec("later", "Later", "Not yet", "", available=False)
+    monkeypatch.setattr(programs.PROGRAMS, "get", lambda name: unbuilt)
     with pytest.raises(ProgramError, match="not built"):
-        run_program(ProgramParams(program="flow_matching", dataset_path="x", output_dir="y"))
+        run_program(ProgramParams(program="later", dataset_path="x", output_dir="y"))
 
 
 def test_vae_trains_reconstruction_and_kl(tmp_path: Path) -> None:
@@ -144,6 +147,40 @@ def test_diffusion_learns_and_samples(tmp_path: Path) -> None:
     assert result["history"][-1]["train_loss"] < result["history"][0]["train_loss"]
     assert result["moment_gap"] < 1.0  # standardised data; noise from an untrained model is far off
     assert (tmp_path / "out" / "diffusion.json").exists()
+
+
+@pytest.mark.parametrize("t_dtype", ["int64", "float32"])
+def test_flow_matching_learns_the_shape_of_the_data_and_samples(tmp_path: Path, t_dtype: str) -> None:
+    from safetensors.torch import load_file
+
+    from backend.core.engines.ml.runtime import graph_runtime
+    from backend.core.engines.model_studio.generative import flow_sample
+
+    # Two strongly correlated columns: standardised, each looks like the noise, so only learning recovers the link.
+    rng = np.random.default_rng(0)
+    a = rng.normal(size=512)
+    pd.DataFrame({"a": a, "b": a + 0.3 * rng.normal(size=512)}).to_csv(tmp_path / "c.csv", index=False)
+    package = diffusion_package()
+    package["definitions"]["Eps"]["inputs"][1]["type"]["dtype"] = t_dtype
+    params = _params(tmp_path, "flow_matching", package, num_epochs=40, options={"steps": 20})
+    params.dataset_path = str(tmp_path / "c.csv")
+    result = run_program(params)
+    assert result["task"] == "flow_matching" and result["steps"] == 20 and result["moment_gap"] < 0.5
+    assert result["history"][-1]["train_loss"] < result["history"][0]["train_loss"]
+    settings = json.loads((tmp_path / "out" / "flow_matching.json").read_text())
+    assert settings == {"steps": 20, "time_scale": 1000.0, "x_first": True, "int_t": t_dtype == "int64"}
+
+    model = graph_runtime.build_model(tmp_path / "out")
+    model.load_state_dict(load_file(str(tmp_path / "out" / "weights.safetensors")))
+    samples = flow_sample(model, [2], 1000, 20, 1000.0, int_t=t_dtype == "int64", seed=1).numpy()
+    assert np.corrcoef(samples.T)[0, 1] > 0.8  # the data's is 0.96; noise has none
+
+
+def test_flow_matching_refuses_a_graph_without_a_timestep(tmp_path: Path) -> None:
+    with pytest.raises(Exception, match="two inputs"):
+        run_program(_params(tmp_path, "flow_matching", vae_package()))
+    with pytest.raises(Exception, match="steps must be at least 1"):
+        run_program(_params(tmp_path, "flow_matching", diffusion_package(), options={"steps": 0}))
 
 
 def test_stop_keeps_a_checkpoint_and_resume_finishes(tmp_path: Path) -> None:

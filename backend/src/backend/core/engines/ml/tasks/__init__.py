@@ -73,6 +73,10 @@ TASKS.register(
     "diffusion",
     Task("diffusion", "Diffusion (DDPM)", ("loss", "moment_gap"), (), ("image", "tabular")),
 )
+TASKS.register(
+    "flow_matching",
+    Task("flow_matching", "Flow matching", ("loss", "moment_gap"), (), ("image", "tabular")),
+)
 
 
 def get_task(name: str | None = None) -> Task:

@@ -34,7 +34,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `expressions.py`: Safe evaluation of parameter expressions such as ``"=2*d_model"`` (d09 §5.1).
 - `external.py`: Opaque ``external`` nodes: a part of a graph that the component library cannot show (d09 §9, d12 §6).
 - `gan.py`: GAN training recipe for graph models (d09 §9, d13): a generator and a discriminator trained against each other.
-- `generative.py`: VAE and diffusion training programs for Model Studio graphs (loop programs of ml/training/programs.py).
+- `generative.py`: VAE, diffusion and flow-matching training programs for Model Studio graphs (loop programs of ml/training/programs.py).
 - `graph_runs.py`: Runs that trained a model graph, read from stored run snapshots (GET /model-graphs/{id}/runs, d21 GraphDiff).
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.

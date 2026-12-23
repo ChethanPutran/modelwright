@@ -166,7 +166,7 @@ Design rules:
 | `builtin.hf_causal_lm`, `builtin.hf_masked_lm` | Ports the current `core/engines/ml/modalities/text/trainer.py` behaviour (section 4) | Straightforward |
 | `builtin.gan` | Args: `n_critic`, loss variant (non-saturating, hinge, WGAN-GP), EMA of the generator | Substantial engineering (stability defaults, GP double-backward under FSDP) |
 | `builtin.diffusion` | DDPM/v-prediction/epsilon objectives; noise schedule as program args; EMA; sampling-based eval hook. Could wrap the `diffusers` schedulers. | Substantial engineering |
-| `builtin.flow_matching` | Rectified flow / conditional flow matching objective; ODE sampler for eval | Substantial engineering |
+| `builtin.flow_matching` | Rectified flow / conditional flow matching objective; ODE sampler for eval. Built as `flow_matching` (`model_studio/generative.py`, 2026-12-23): the diffusion graph contract, straight paths from noise, uniform `t` scaled by `time_scale` for the timestep embedding, Euler sampler with `steps`; no EMA default or logit-normal time sampling yet | Substantial engineering |
 | `builtin.contrastive` | InfoNCE/CLIP loss with cross-rank gather | Straightforward to Substantial (gather semantics under FSDP) |
 | `builtin.distillation` | Teacher sub-model frozen; KL + task loss | Straightforward |
 | `custom:<component>` | A user-written class implementing `TrainingProgram`, registered as a component ([d18](d18-api-and-plugins.md)), run only inside the job sandbox ([d17](d17-security-and-isolation.md)) | Straightforward interface; sandboxing is Substantial engineering |

@@ -181,7 +181,7 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     )
     graph_task: str = Field(default="auto", description="auto | classification | regression | a training program: gan | vae | diffusion (ml.training.programs)")
     program_options: str = Field(
-        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), discriminator_steps (GAN)"
+        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN)"
     )
     target_column: str = Field(default="", description="Label column for CSV/Parquet data (empty = last column)")
     cv_folds: int = Field(default=0, ge=0, le=20, description="Estimator graphs (scikit-learn): k-fold cross-validation on the training split (0 = off)")
