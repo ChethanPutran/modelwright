@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.routes import data_generators as routes
 from backend.api.routes import data_pipelines as pipeline_routes
+from backend.core.engines.data_generation import GENERATOR_KINDS
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_generators import DataGeneratorService
 from backend.core.features.data_pipelines import DataPipelineService, PreviewStore, build_dataset
@@ -120,8 +122,10 @@ def _create(client: TestClient, kind_id: str, name: str = "churn", **settings_: 
     return body
 
 
-def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any) -> None:
+def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     client, _ = env
+    unbuilt = replace(GENERATOR_KINDS["image.diffusion"], generate=None, disabled_note="needs diffusers")
+    monkeypatch.setitem(GENERATOR_KINDS, "image.diffusion", unbuilt)  # as without the diffusion extra
     kinds = {k["id"]: k for k in client.get(f"{API}/kinds").json()}
     assert kinds["tabular.classification"]["available"] and kinds["tabular.classification"]["default_document"]
     assert not kinds["image.diffusion"]["available"] and kinds["image.diffusion"]["default_document"] is None

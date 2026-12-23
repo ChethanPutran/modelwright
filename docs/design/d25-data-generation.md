@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b (diffusion, TTS, VLM captions) is not built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b: diffusion images built (2026-12-23, branch `feat/diffusion-images`; §8.15); TTS and VLM captions are not built. Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -350,6 +350,19 @@ Phase 4 is split: 4a is the fitted tabular generator below; 4b (diffusion images
 - **Editor.** Leaving with unsaved edits asks first (`hooks/useUnsavedGuard.js`: `beforeunload` plus a capture-phase click check on in-app links, because the app uses `BrowserRouter`, which has no blocker; Back and Forward are not intercepted). An "Excluded rows" section shows the count with a Clear button (`POST /exclusions` with `remove` and no keys, which saves a new revision).
 - **Runs tab.** Two finished runs can be compared: the reports' utility results side by side with the change per model; the runs must have been scored on the same dataset, target and metric.
 - **Not done:** a synthetic filter in the explorer (rows keep no `variant` once written; only the mark column does).
+
+
+### 8.15 Phase 4b: images from prompts (as built)
+
+**Kind `image.diffusion`** (`kinds/diffusion.py`). A text-to-image diffusion model (`diffusers`, `AutoPipelineForText2Image`) draws each image from one class's prompt; the class's label is the image's label, and classes take turns so they come out balanced. Settings: `model` (a Hugging Face Hub repository `org/name`; default `stabilityai/sd-turbo`), `prompts` (rows of label and prompt), `negative_prompt` (used only with guidance above 1), `steps` (default 1), `guidance_scale` (default 0, as Turbo models need), `image_size` (a multiple of 8, default 512), `batch_size` (default 4) and `label_column`. Images are written as `<label>/<index>.png` in the work folder, as for procedural shapes.
+
+- **Model and licence.** SD-Turbo is the default: one step, about 512 px. SDXL-Turbo works by naming it. Both are under the Stability AI Community Licence, so the kind carries a `warning` asking the user to check the licence before training a product on the images.
+- **Dependency.** `diffusers` is the backend's opt-in `diffusion` extra (`uv sync --extra diffusion`); without it the kind is listed as unavailable with that note. CI installs the extra.
+- **Device.** The pipeline runs on the GPU in half precision when torch finds one, else on the CPU in full precision (slow). The device is in the run's metrics. The model is loaded once per run and not kept between runs, so a worker does not hold GPU memory while idle. The run checks pause and stop between batches and reports progress per batch; the seed fixes the images (a CPU generator seeded with the run's seed plus the batch offset).
+- **Previews.** `calls_model` is set, so a preview draws at most 20 images and gets the longer time limit. There is no cost estimate: the cost is GPU time, not money.
+- **Tests** load a tiny random Stable Diffusion pipeline saved to a folder (no download) through the same `load_pipeline`, and drive the batching, labels and seeds with a fake pipeline (`GenerationContext.model_loader`).
+
+**Differences from §4.** The model is a Hub repository only: a local folder would need the stage-input path check, which generation settings do not have yet. Generation runs where the generator step runs; scheduling it on a GPU compute unit (D23) is a follow-up.
 
 ## 9. Frontend design
 

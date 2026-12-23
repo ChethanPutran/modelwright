@@ -57,7 +57,7 @@ jobs:
         # CPU PyTorch: no CUDA wheels on CI. The kubernetes extra runs the kubernetes launcher's tests. The plugin
         # extras install the first-party plugins, whose tests run with the backend's (data-pipeline frameworks and
         # web-text steps, the PySpark engines; the runner image has Java); a default install has none of them.
-        run: uv sync --frozen --extra cpu --extra kubernetes --extra plugin-polars --extra plugin-spark --extra plugin-web-text
+        run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra plugin-polars --extra plugin-spark --extra plugin-web-text
 
       - name: Run tests
         env:

@@ -42,6 +42,7 @@ class GenerationContext:
     max_cost: float | None = None  # the run's cost cap in the kind's currency; None: the kind's own cap only
     progress: Callable[[float, str], None] = lambda fraction, message: None
     llm_client: Callable[[Any], Any] | None = None  # settings -> client; tests pass a fake, None builds the real one
+    model_loader: Callable[[Any], Any] | None = None  # settings -> local model (diffusion); tests pass one, None loads it
     # What the kind measured (requests, tokens, cost, cache hits, why it stopped) and rows it rejected by reason; the
     # run copies them into the result's metrics and funnel.
     metrics: dict[str, Any] = field(default_factory=dict)

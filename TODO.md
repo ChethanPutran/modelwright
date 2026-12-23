@@ -323,4 +323,5 @@ multi-node, PySpark).
 - [ ] Phase 3 leftovers: fidelity for text generators (embedding distance), utility for image and text-only datasets beyond TF-IDF.
 - [x] Phase 3 UI leftovers: utility of two runs side by side in the Runs tab, an excluded-rows count with "Clear" in the editor.
 - [x] Phase 4a: tables learned from a real table: Gaussian copula and TVAE (`feat/data-generation-heavy`).
-- [ ] Phase 4b: diffusion images, TTS and VLM captions as GPU units (needs a choice of models and licences, and the `diffusers` and a TTS dependency); CTGAN with the `ctgan` package.
+- [x] Phase 4b: images from prompts (`image.diffusion`, SD-Turbo by default, the `diffusion` extra).
+- [ ] Phase 4b leftovers: TTS (Kokoro-82M) and VLM captions (SmolVLM-256M); CTGAN with the `ctgan` package; diffusion on a GPU compute unit (D23) and from a local model folder.
