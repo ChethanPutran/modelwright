@@ -51,3 +51,23 @@ def test_catalog_needs_the_admin_role() -> None:
     with TestClient(app) as client:
         body = client.get("/api/v1/settings/catalog").json()
     assert body[0]["id"] == "general" and body[0]["groups"][0]["fields"][0]["key"] == "APP_NAME"
+
+
+def test_every_tab_is_grouped_and_visibility_rules_name_real_settings_and_values() -> None:
+    sections = settings_catalog()
+    fields = _fields(sections)
+    assert [s.id for s in sections] == [
+        "general", "execution", "machines", "costs", "storage", "data", "security", "deployment"
+    ]
+    assert all(s.description and s.groups and all(g.title and g.fields for g in s.groups) for s in sections)
+    for field in fields.values():
+        for key, values in field.visible_when.items():
+            control = fields[key]  # a rule names a setting on the screen
+            assert key != field.key and values
+            if control.type == "choice":
+                assert set(values) <= {o.value for o in control.options}
+            if control.type == "boolean":
+                assert all(isinstance(v, bool) for v in values)
+    # Settings of a mode not in use are hidden: Redis only for shared workers, S3 only for the s3 store.
+    assert fields["REDIS_URL"].visible_when == {"ORCHESTRATION_BACKEND": ["shared_memory"]}
+    assert fields["S3_BUCKET"].visible_when == {"ARTIFACT_STORE": ["s3"]} and not fields["ARTIFACT_STORE"].visible_when

@@ -1,5 +1,7 @@
-// Settings as the design's preferences window: a toolbar of icon tabs (the catalog's sections) over a form of right-
-// aligned "Label:" rows. Everything comes from GET /settings/catalog; the section is in the URL (?section=storage).
+// Settings as the design's preferences window: a side list of the catalog's sections (with a search over every setting)
+// next to a form of titled groups of right-aligned "Label:" rows. Everything comes from GET /settings/catalog: the
+// sections, groups and which fields apply (`visible_when`, followed as you edit). The section is in the URL
+// (?section=storage), the search too (?q=redis).
 // Values are set in backend/.env and each control names the variable that sets it. Fields the catalog marks `editable`
 // (with their min/max/step) can be changed here: Save sends PATCH /settings/runtime and shows its 422 errors by field.
 import { useCallback, useEffect, useState } from 'react';
@@ -9,14 +11,16 @@ import { useSearchParams } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import { DesignIcon, PageHeading, ToolbarActions, designPageSx } from '../../components/ui';
 import { MONO_STACK } from '../../components/Theme';
-import { changedValues, fieldErrors } from './settingsForm';
+import {
+  changedValues, fieldErrors, isVisible, searchSettings, sectionsWithChanges, visibilityNote,
+} from './settingsForm';
 import BackupPanel from './BackupPanel';
 import Can from '../../components/ui/Can.jsx';
 
 // Pictures for the icon keys the catalog names.
 const SECTION_ICONS = {
-  general: 'settingsGeneral', execution: 'settingsCompute', storage: 'settingsStorage', security: 'settingsAccess',
-  deployment: 'settingsDeploy',
+  general: 'settingsGeneral', execution: 'settingsCompute', machines: 'graphNodes', costs: 'settingsCosts',
+  storage: 'settingsStorage', data: 'sources', security: 'settingsAccess', deployment: 'settingsDeploy',
 };
 
 const errText = (err) => (typeof err?.detail === 'string' ? err.detail : err?.message || 'Request failed');
@@ -176,6 +180,31 @@ function Control({ field, draft, error, onDraft }) {
 // The label column: right-aligned "Label:", nudged to the first line of its control as the design does.
 const labelPad = (field) => ({ choice: '2px', boolean: 0, secret: 0 }[field.type] ?? '4px');
 
+// A group's heading across both columns: its title, its description and, in search results, where it lives.
+function GroupHeading({ title, description, where }) {
+  return (
+    <Box sx={{ gridColumn: '1 / -1', borderBottom: 1, borderColor: 'line.frame', pb: '4px', mt: '6px' }}>
+      <Typography component="h3" sx={{ fontSize: 13, fontWeight: 600 }}>
+        {where && <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>{`${where} › `}</Box>}
+        {title}
+      </Typography>
+      {description && <Box sx={hintSx}>{description}</Box>}
+    </Box>
+  );
+}
+
+function FieldRow({ field, note, drafts, errors, onDraft }) {
+  return (
+    <Box sx={{ display: 'contents' }}>
+      <Box component="label" htmlFor={`s-${field.key}`} sx={{ textAlign: { sm: 'right' }, pt: labelPad(field) }}>{`${field.label}:`}</Box>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <Control field={field} draft={drafts[field.key]} error={errors[field.key]} onDraft={onDraft} />
+        {note && <Box component="span" sx={{ ...hintSx, fontStyle: 'italic' }}>{note}</Box>}
+      </Box>
+    </Box>
+  );
+}
+
 export default function Settings() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [sections, setSections] = useState(null);
@@ -207,17 +236,28 @@ export default function Settings() {
     setDrafts((d) => ({ ...d, [key]: value }));
     setErrors((e) => { const { [key]: _dropped, ...rest } = e; return rest; });
   }, []);
+  const query = searchParams.get('q') || '';
   const current = (sections || []).find((s) => s.id === searchParams.get('section')) || sections?.[0] || null;
-  const openSection = (id) => setSearchParams((params) => {
+  const setParam = (name, value) => setSearchParams((params) => {
     const next = new URLSearchParams(params);
-    next.set('section', id);
+    if (value) next.set(name, value); else next.delete(name);
+    if (name === 'section') next.delete('q'); // picking a section leaves the search
     return next;
   }, { replace: true });
 
   const allFields = (sections || []).flatMap((s) => s.groups.flatMap((g) => g.fields));
+  const byKey = Object.fromEntries(allFields.map((f) => [f.key, f]));
   const changes = changedValues(allFields, drafts);
   const hasChanges = Object.keys(changes).length > 0;
-  const sectionEditable = Boolean(current?.groups.some((g) => g.fields.some((f) => f.editable)));
+  const unsaved = sectionsWithChanges(sections || [], changes);
+  const hits = query ? searchSettings(sections || [], query) : [];
+  // What the panel shows: the search's hits (hidden fields too, with why), or the current section's groups (only the
+  // fields that apply to the values on screen; a group with none left is dropped).
+  const blocks = query
+    ? hits.map((h) => ({ key: `${h.section.id}/${h.group.title}`, where: h.section.label, group: h.group, fields: h.fields }))
+    : (current?.groups || []).map((g) => ({ key: g.title, group: g, fields: g.fields.filter((f) => isVisible(f, byKey, drafts)) }))
+      .filter((b) => b.fields.length);
+  const shownEditable = blocks.some((b) => b.fields.some((f) => f.editable));
   const save = () => {
     setSaving(true);
     apiService.updateRuntimeSettings(changes)
@@ -242,25 +282,39 @@ export default function Settings() {
       {current && (
         <Paper
           variant="outlined"
-          sx={{ maxWidth: 900, mx: 'auto', borderRadius: '12px', borderColor: 'line.frame', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+          sx={{
+            maxWidth: 1080, mx: 'auto', borderRadius: '12px', borderColor: 'line.frame', overflow: 'hidden',
+            display: 'grid', gridTemplateColumns: { xs: '1fr', md: '210px 1fr' },
+          }}
         >
-          <Box sx={{ bgcolor: 'background.note', borderBottom: 1, borderColor: 'windowBar.line', p: '10px 14px 6px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <Typography component="h2" sx={{ textAlign: 'center', fontSize: 13, fontWeight: 600 }}>{current.label}</Typography>
-            <Box role="tablist" aria-label="Settings" sx={{ display: 'flex', justifyContent: 'center', gap: '4px', flexWrap: 'wrap' }}>
+          <Box
+            component="nav" aria-label="Settings sections"
+            sx={{ bgcolor: 'background.note', borderRight: { md: 1 }, borderBottom: { xs: 1, md: 0 }, borderColor: 'windowBar.line', p: '12px 10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
+          >
+            <Box
+              component="input" type="search" aria-label="Search settings" placeholder="Search settings"
+              value={query} onChange={(e) => setParam('q', e.target.value)}
+              sx={{ ...boxSx, width: 'auto' }}
+            />
+            <Box role="tablist" aria-orientation="vertical" aria-label="Settings" sx={{ display: 'flex', flexDirection: { xs: 'row', md: 'column' }, flexWrap: 'wrap', gap: '2px' }}>
               {sections.map((s) => {
-                const on = s.id === current.id;
+                const on = !query && s.id === current.id;
                 return (
                   <Box
-                    component="button" type="button" role="tab" aria-selected={on} key={s.id} onClick={() => openSection(s.id)}
+                    component="button" type="button" role="tab" aria-selected={on} key={s.id} onClick={() => setParam('section', s.id)}
+                    title={s.description}
                     sx={{
-                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', width: 76, p: '6px 0',
-                      borderRadius: '7px', fontSize: 11, font: 'inherit', fontFamily: 'inherit', border: 0, cursor: 'pointer',
-                      bgcolor: on ? 'windowBar.tabOn' : 'transparent', color: on ? 'primary.main' : 'windowBar.tab',
+                      display: 'flex', alignItems: 'center', gap: '8px', p: '6px 8px', borderRadius: '7px', font: 'inherit',
+                      fontSize: 13, border: 0, cursor: 'pointer', textAlign: 'left',
+                      bgcolor: on ? 'windowBar.tabOn' : 'transparent', color: on ? 'primary.main' : 'text.primary',
                       '&:focus-visible': { outline: 2, outlineColor: 'primary.main' },
                     }}
                   >
-                    <DesignIcon name={SECTION_ICONS[s.icon] || 'settingsGeneral'} size={22} strokeWidth={1.6} color={on ? 'primary.main' : 'text.secondary'} />
-                    <Box component="span" sx={{ fontSize: 11 }}>{s.label}</Box>
+                    <DesignIcon name={SECTION_ICONS[s.icon] || 'settingsGeneral'} size={18} strokeWidth={1.6} color={on ? 'primary.main' : 'text.secondary'} />
+                    <Box component="span" sx={{ flex: 1 }}>{s.label}</Box>
+                    {unsaved.has(s.id) && (
+                      <Box component="span" aria-label="unsaved changes" title="Unsaved changes" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'primary.main' }} />
+                    )}
                   </Box>
                 );
               })}
@@ -268,25 +322,42 @@ export default function Settings() {
           </Box>
 
           <Box
-            role="tabpanel" aria-label={current.label}
-            sx={{ p: '26px 60px', display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '220px 1fr' }, gap: '16px', alignItems: 'start', fontSize: 13 }}
+            role="tabpanel" aria-label={query ? 'Search results' : current.label}
+            sx={{ p: { xs: '18px 16px', sm: '22px 40px' }, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '220px 1fr' }, gap: '14px 16px', alignItems: 'start', fontSize: 13, alignContent: 'start' }}
           >
-            {current.groups.flatMap((g) => g.fields).map((field) => (
-              <Box key={field.key} sx={{ display: 'contents' }}>
-                <Box component="label" htmlFor={`s-${field.key}`} sx={{ textAlign: { sm: 'right' }, pt: labelPad(field) }}>{`${field.label}:`}</Box>
-                <Control field={field} draft={drafts[field.key]} error={errors[field.key]} onDraft={onDraft} />
+            <Box sx={{ gridColumn: '1 / -1' }}>
+              <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600 }}>
+                {query ? `Settings matching “${query}”` : current.label}
+              </Typography>
+              {!query && current.description && <Box sx={hintSx}>{current.description}</Box>}
+              {query && !hits.length && <Box sx={hintSx}>No setting matches. Search by name, variable (e.g. REDIS_URL) or help text.</Box>}
+            </Box>
+            {blocks.map((b) => (
+              <Box key={b.key} sx={{ display: 'contents' }}>
+                <GroupHeading title={b.group.title} description={b.group.description} where={b.where} />
+                {b.fields.map((field) => (
+                  <FieldRow
+                    key={field.key} field={field} drafts={drafts} errors={errors} onDraft={onDraft}
+                    note={query && !isVisible(field, byKey, drafts) ? visibilityNote(field, byKey) : ''}
+                  />
+                ))}
               </Box>
             ))}
-            {sectionEditable && (
-              <Box sx={{ gridColumn: { sm: 2 }, display: 'flex', gap: '8px' }}>
+            {(shownEditable || hasChanges) && (
+              <Box sx={{ gridColumn: { sm: 2 }, display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <Can action="admin" what="change settings"><Button size="small" variant="contained" disabled={!hasChanges || saving} onClick={save}>Save</Button></Can>
                 <Button size="small" disabled={!hasChanges || saving} onClick={() => { setDrafts({}); setErrors({}); }}>
                   Discard
                 </Button>
+                {unsaved.size > 0 && (
+                  <Box component="span" sx={hintSx}>
+                    {`Unsaved changes in ${sections.filter((s) => unsaved.has(s.id)).map((s) => s.label).join(', ')}`}
+                  </Box>
+                )}
               </Box>
             )}
             <Box sx={{ gridColumn: { sm: 2 }, ...hintSx }}>
-              {sectionEditable
+              {shownEditable
                 ? 'Fields with a range can be changed here (admins). The others are set in backend/.env: change the variable each names and restart the API.'
                 : 'These values are set in backend/.env. Change a variable (each control names it) and restart the API.'}
             </Box>
