@@ -13,6 +13,7 @@ import queue
 import re
 import threading
 from collections.abc import Callable, Iterable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -122,3 +123,63 @@ def docker_logs(
         stop or threading.Event(),
         closers=[s.close for s in streams if hasattr(s, "close")],
     )
+
+
+# ---- Cloud endpoints (ISS-0547): providers are polled, so each poll returns lines already seen ----
+
+_FRACTION = re.compile(r"\.(\d{6})\d+")
+
+
+def iso_utc(value: datetime | str | float) -> str:
+    """A provider's time (a datetime, RFC 3339 text with any fraction, or epoch milliseconds) as UTC ISO 8601 with
+    milliseconds, e.g. ``2026-12-23T07:00:00.123Z``: one form, so times from one provider compare as text."""
+    if isinstance(value, int | float):
+        moment = datetime.fromtimestamp(value / 1000, UTC)
+    elif isinstance(value, str):
+        moment = datetime.fromisoformat(_FRACTION.sub(r".\1", value.replace("Z", "+00:00")))
+    else:
+        moment = value
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _key(entry: LogLine) -> tuple[Any, ...]:
+    return entry.get("replica"), entry.get("at"), entry.get("text")
+
+
+class CloudLogFollower:
+    """Keeps only the lines of a poll not given before.
+
+    Timestamped lines (``at``): those after ``since`` (the newest time given), plus those at exactly ``since`` that
+    were not given (a provider's time filter is inclusive, or several lines share a millisecond). Lines without
+    times (the provider returns its last N lines): those after the longest overlap with the previous poll's lines."""
+
+    def __init__(self) -> None:
+        self.since: str | None = None
+        self._edge: set[tuple[Any, ...]] = set()
+        self._previous: list[LogLine] = []
+
+    def take(self, lines: list[LogLine]) -> list[LogLine]:
+        if any(entry.get("at") for entry in lines):
+            return self._timed(lines)
+        overlap = next(
+            (k for k in range(min(len(self._previous), len(lines)), 0, -1) if self._previous[-k:] == lines[:k]), 0
+        )
+        self._previous = lines
+        return lines[overlap:]
+
+    def _timed(self, lines: list[LogLine]) -> list[LogLine]:
+        since = self.since
+        fresh = [
+            entry
+            for entry in lines
+            if entry.get("at")
+            and (since is None or entry["at"] > since or (entry["at"] == since and _key(entry) not in self._edge))
+        ]
+        if fresh:
+            newest = max(entry["at"] for entry in fresh)
+            at_newest = {_key(entry) for entry in fresh if entry["at"] == newest}
+            self._edge = (self._edge | at_newest) if newest == since else at_newest
+            self.since = newest
+        return fresh
