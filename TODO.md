@@ -114,8 +114,11 @@ Rules:
 - [x] Data pipelines: a Code view that shows the pipeline as a script for its framework (next to YAML).
 - [x] Data pipelines: a `modalities` tag on steps and row streams, so the palette shows the steps that fit and the
   validator refuses a wrong connection; universal steps stay untagged.
-- [ ] Data pipelines: text steps (WARC source, extract text, filter by language, near-duplicate removal, tokenize and
-  pad) and a join step with a second input, each with Polars and Spark versions where the framework helps.
+- [x] Data pipelines: text steps that reuse the text engine: clean, filter by length and language, near-duplicate
+  removal, chunk.
+- [ ] Data pipelines: a WARC source, HTML text extraction, a language detector beyond the English check, and tokenize
+  and pad (new dependencies: warcio, trafilatura, a fastText model); a join step with a second input; Polars and
+  Spark versions of the text steps where the framework helps.
 - [ ] Data pipelines: an opt-in build mode that fuses consecutive Spark steps into one plan (rows stay in Spark).
 - [x] Test split in preprocessing (ISS-0013). Branch `feat/data-stages`.
 - [x] Dataset upload screen (the `POST /preprocessing/upload` endpoint exists). `/datasets` page and API. Branch `feat/data-stages`.

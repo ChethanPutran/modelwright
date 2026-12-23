@@ -12,7 +12,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Files
 
-- `__init__.py`: The data steps, by id, in the catalog's order: sources, transforms (image, then table), split, output.
+- `__init__.py`: The data steps, by id, in the catalog's order: sources, transforms (image, text, then table), split, output.
 - `base.py`: What a data step is: its catalog entry, its settings model (defaults and limits) and the function that runs it.
 - `combine.py`: The Combine rows step: every row of every input as one table (real rows and generated ones before a split).
 - `generator.py`: The generator source step (D25): rows from a saved data generator of the project, or the newest dataset it wrote.
@@ -23,6 +23,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 - `synthetic.py`: Synthetic data step: new rows made from existing ones, deterministic for a seed.
 - `table_clean.py`: Table cleaning steps: drop or fill missing values, rename columns, sort rows, change a column's type.
 - `table_steps.py`: Table transform steps: filter rows, select columns, remove duplicate rows. They act on every row's ``fields``, so they also work on the values of image rows (file, label, split).
+- `text_steps.py`: Text steps: clean texts, filter them by length and language, remove near duplicates, split them into chunks.
 
 ### Used by other packages (its public interface)
 
@@ -30,7 +31,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`
 
 ### Imported by
 
@@ -46,5 +47,6 @@ None.
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
+- `backend/tests/data_pipelines/test_text_steps.py`
 
 <!-- module-facts:end -->
