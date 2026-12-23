@@ -95,6 +95,13 @@ def plugin(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
         yield module
 
 
+def unload(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove what the plugin registers, for this test: an app start-up in this process may have loaded it."""
+    for step_id in ("warc_source", "extract_text", "detect_language", "tokenize"):
+        monkeypatch.delitem(STEPS, step_id, raising=False)
+    monkeypatch.delitem(VERIFIERS, "language", raising=False)
+
+
 def run(store: Any, *steps: tuple[str, dict[str, Any]]) -> list[Row]:
     nodes = [node(f"s{i}", step, **settings) for i, (step, settings) in enumerate(steps)]
     ids = [n["id"] for n in nodes]
@@ -146,8 +153,7 @@ def test_the_plugin_adds_text_steps_and_disabling_removes_them(monkeypatch: pyte
     def catalog() -> dict[str, Any]:
         return {step["id"]: step for step in step_catalog()}
 
-    for step_id in ("warc_source", "extract_text", "detect_language", "tokenize"):
-        monkeypatch.delitem(STEPS, step_id, raising=False)  # an app start-up in this process may have loaded it
+    unload(monkeypatch)
 
     assert "warc_source" not in catalog()
     with registered("modelwright-web-text"):
@@ -200,7 +206,7 @@ def test_the_language_verifier_drops_generated_text_in_other_languages(plugin: A
 
 
 def test_the_language_verifier_leaves_with_the_plugin(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delitem(VERIFIERS, "language", raising=False)  # an app start-up in this process may have loaded it
+    unload(monkeypatch)
     with registered("modelwright-web-text"):
         listed = {v["id"]: v for v in verifier_catalog()}
         assert listed["language"]["modalities"] == ["text"]
