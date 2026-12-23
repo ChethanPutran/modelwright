@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any, cast
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.records import resolve_split
 from backend.core.engines.ml.training.optim import EMA, build_optimizer, determinism, make_ema
-from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, OptimExtras
+from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 
 from .corpus import load_texts
@@ -96,6 +96,7 @@ class LMTrainingParams:
     validation_split: float = 0.1  # used when the dataset has no validation file
     sample_prompts: list[str] = field(default_factory=list)
     device: str = "auto"  # auto | cpu | cuda
+    distributed: DistributedConfig = field(default_factory=DistributedConfig)  # DDP or FSDP through the HF Trainer
 
 
 def objective_for(model_type: str | None, task_type: str | None = None) -> str:
@@ -265,7 +266,32 @@ def _precision(mode: str, use_cpu: bool) -> tuple[dict[str, Any], str | None]:
     return {}, None
 
 
+def check_distribution(params: LMTrainingParams) -> None:
+    """Refuse the multi-process combinations the language-model trainer does not run."""
+    cfg = params.distributed
+    sharded = cfg.is_distributed and cfg.distributed_strategy == "fsdp"
+    checkpoint = latest_checkpoint(params.resume_from) if params.resume_from else None
+    # The HF Trainer writes an FSDP checkpoint in its own layout and reads it back only under FSDP (and the reverse).
+    if checkpoint is not None and any(checkpoint.glob("pytorch_model_fsdp*")) != sharded:
+        written = "with FSDP" if not sharded else "without FSDP"
+        raise ValueError(f"{checkpoint} was written {written}: resume it with the strategy that wrote it")
+    if not cfg.is_distributed:
+        return
+    if cfg.distributed_strategy == "deepspeed":
+        raise ValueError("DeepSpeed runs vision-language models only; train a language model with ddp or fsdp")
+    if cfg.distributed_strategy == "fsdp" and params.strategy == "lora":
+        raise ValueError("LoRA trains few weights, so sharding them gains nothing: use ddp for a LoRA run")
+    if cfg.distributed_strategy == "fsdp" and params.extras.ema_decay:
+        raise ValueError("EMA keeps a whole copy of the weights, which FSDP shards: use ddp, or turn EMA off")
+
+
 def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
+    from backend.core.engines.ml.training import distributed
+
+    if distributed.current() is None:
+        check_distribution(params)
+    if params.distributed.is_distributed and distributed.current() is None:
+        return distributed.launch(train_language_model, params, params.distributed, hooks or RunHooks())
     with determinism(params.extras.deterministic) as determinism_state:
         summary = _train_language_model(params, hooks)
     summary["determinism"] = determinism_state
@@ -276,7 +302,15 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     import torch
     from transformers import DataCollatorForLanguageModeling, Trainer, TrainerCallback, TrainingArguments, set_seed
 
+    from backend.core.engines.ml.training import distributed
+
     run_hooks = hooks or RunHooks()
+    # Inside a worker of ``distributed.launch``: the HF Trainer joins its process group (DDP, or FSDP below), shards
+    # the batches across ranks and saves checkpoints from rank 0; only rank 0 writes the model and the summary.
+    dctx = distributed.current()
+    world = dctx.world_size if dctx else 1
+    is_main = dctx is None or dctx.is_main
+    sharded = dctx is not None and dctx.strategy == "fsdp"
     for name, value, allowed in (("optimizer", params.optimizer, OPTIMIZER_NAMES), ("scheduler", params.scheduler, SCHEDULERS),
                                  ("mixed_precision", params.mixed_precision, ("no", "fp16", "bf16"))):
         if value not in allowed:
@@ -285,6 +319,8 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     out_dir = Path(params.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     use_cpu = params.device == "cpu" or (params.device == "auto" and not torch.cuda.is_available())
+    if dctx is not None:
+        use_cpu = dctx.device.type == "cpu"
 
     run_hooks.report(2, "Loading dataset", {})
     train_texts = load_texts(params.dataset_path, split="train", field=params.text_field, min_chars=20)
@@ -325,7 +361,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     val_ds, _ = _tokenized_dataset(val_texts, tok, params.max_length, params.objective) if val_texts else (None, 0)
     collator = DataCollatorForLanguageModeling(tok, mlm=params.objective == "masked", mlm_probability=0.15)
 
-    steps_per_epoch = max(1, math.ceil(len(train_ds) / (params.batch_size * params.gradient_accumulation_steps)))
+    steps_per_epoch = max(1, math.ceil(len(train_ds) / (params.batch_size * params.gradient_accumulation_steps * world)))
     planned = math.ceil(steps_per_epoch * params.num_epochs)
     max_steps = min(planned, params.max_steps) if params.max_steps and params.max_steps > 0 else planned
     eval_every = max(1, max_steps // 5)
@@ -367,7 +403,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
             self._wait_if_paused(control)
 
         def on_save(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
-            if ema is not None:
+            if ema is not None and is_main:
                 torch.save(ema.state_dict(), Path(args.output_dir) / f"checkpoint-{state.global_step}" / EMA_FILE)
             run_hooks.checkpoint_saved()
 
@@ -414,6 +450,12 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         )
     elif params.extras.lr_multipliers:
         raise ValueError("lr_multipliers is not available with adafactor; pick another optimizer")
+    # FSDP2 through accelerate: one shard unit per transformer block (the model's ``_no_split_modules``); checkpoints
+    # and the final model are gathered whole, so they load on any number of processes.
+    fsdp: dict[str, Any] = (
+        {"fsdp": "full_shard auto_wrap", "fsdp_config": {"version": 2, "state_dict_type": "FULL_STATE_DICT"}}
+        if sharded else {}
+    )
     args = TrainingArguments(
         output_dir=str(out_dir / "checkpoints"),
         per_device_train_batch_size=params.batch_size,
@@ -439,6 +481,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         seed=params.seed,
         dataloader_num_workers=0,
         disable_tqdm=True,
+        **fsdp,
     )
     ema = make_ema(model, params.extras.ema_decay)
     if ema is not None and resume_checkpoint is not None and (resume_checkpoint / EMA_FILE).is_file():
@@ -473,7 +516,13 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         metrics["eval_perplexity"] = round(math.exp(min(20, ev["eval_loss"])), 2)
 
     run_hooks.report(95, "Saving model", {})
-    if lora_info is not None:
+    if sharded:  # every rank takes part in gathering the shards; rank 0 writes them
+        trainer.save_model(str(out_dir))
+    if not is_main:
+        return {}
+    if sharded:
+        model = cast("PreTrainedModel", type(trainer.accelerator.unwrap_model(trainer.model)).from_pretrained(str(out_dir)))
+    elif lora_info is not None:
         peft_model = cast("PeftModel", trainer.model)
         adapter_dir = out_dir / "lora_adapter"
         peft_model.save_pretrained(str(adapter_dir))
@@ -516,10 +565,11 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         "precision": params.mixed_precision if not precision_note else "no",
         "optimizer": params.optimizer,
         "ema_decay": params.extras.ema_decay,
+        **({"distributed": distributed.summary(params.distributed)} if dctx else {}),
         **({"precision_note": precision_note} if precision_note else {}),
         "history": history[-200:],
         "samples": samples,
-        "params": {k: v for k, v in asdict(params).items() if k not in ("sample_prompts",)},
+        "params": {k: v for k, v in asdict(params).items() if k not in ("sample_prompts", "distributed")},
     }
     (out_dir / "training_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
     import shutil

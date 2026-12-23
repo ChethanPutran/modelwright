@@ -114,3 +114,9 @@ def test_runner_programs_refuse_distribution(tmp_path: Path) -> None:
                 distributed=DistributedConfig(distributed_strategy="ddp", **TWO_PROCESSES),
             )
         )
+
+
+def test_fsdp_trains_the_graph_and_restores_the_best_epoch_on_every_rank(tmp_path: Path) -> None:
+    # Only rank 0 gets the gathered weights (cpu offload); loading the best epoch back must reach the other ranks.
+    result = train_graph(_graph_params(tmp_path, "fsdp", num_epochs=3))
+    assert result["distributed"]["strategy"] == "fsdp" and (tmp_path / "out" / "weights.safetensors").exists()

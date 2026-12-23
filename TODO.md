@@ -90,7 +90,8 @@ Rules:
 
 ## Training (d13)
 - [x] Shared optimisation options (AMP, accumulation, EMA, param groups, more optimizers, determinism), training-program plugin API with VAE and diffusion programs, DDP/FSDP on one node (tested on CPU). Branch `worktree-agent-af48e6b4e25c75787`.
-- [ ] Distributed: verify NCCL/GPU DDP and FSDP and the multi-node rendezvous on hardware; FSDP optimizer-state checkpoints; distributed language-model and GAN training; EMA under FSDP.
+- [x] Distributed: NCCL/GPU DDP and FSDP verified on two GPUs (graphs, programs, language models); FSDP optimizer-state checkpoints; distributed language-model training (ISS-0472, ISS-0564).
+- [ ] Distributed: a multi-machine run on hardware; GAN and custom-component graphs across processes; EMA under FSDP; distribution fields on the finetuning stage.
 - [ ] Training programs: flow matching (registered `available=False`), loading programs from user plugins, moving supervised and GAN onto the generic loop.
 - [x] Wire optimizer, scheduler, gradient clipping, mixed precision, checkpointing and early stopping into
   `core/engines/ml/modalities/text/trainer.py` (ISS-0002). Branch `feat/training-controls`.
