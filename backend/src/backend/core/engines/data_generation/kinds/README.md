@@ -18,6 +18,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 - `fitted_table.py`: ``tabular.fitted``: new rows drawn from a model fitted to one of the project's tables (D25 §8.13).
 - `image.py`: Procedural images: one coloured shape per image on a noisy background; the shape is the label, so labels are exact. Files are written to the context's work folder as ``<label>/<index>.png``.
 - `llm_text.py`: Text written by a language model (D25 §5): labelled examples for classification, or prompt/response pairs.
+- `speech.py`: Speech from text: SpeechT5 (``microsoft/speecht5_tts`` with the HiFi-GAN vocoder, MIT) speaks each class's sentences in the voices chosen, and each clip keeps its class as the label and its sentence as the transcript.
 - `tabular.py`: Table generators: scikit-learn's classification and regression problems (known ground truth) and a table built from a column schema (a distribution per column). Every value comes from ``numpy.random.default_rng(seed)`` or sklearn's ``random_state=seed``, so the same settings, seed and row count give the same rows.
 - `text.py`: Text from templates: each template is filled with values of its ``{slot}``s, chosen at random per row. A template written ``label: text with {slot}`` gives its rows that label, so a template set is a small classification dataset.
 - `timeseries.py`: Time series from components: trend, one seasonality, Gaussian noise and optional regime switches. Rows are ``series_id, t, value``; a run of N rows holds N / length series.
@@ -40,8 +41,10 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 
 ### Tests
 
+- `backend/tests/api/test_data_generators.py`
 - `backend/tests/data_generation/test_diffusion.py`
 - `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_llm.py`
+- `backend/tests/data_generation/test_speech.py`
 
 <!-- module-facts:end -->

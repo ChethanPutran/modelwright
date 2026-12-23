@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import io
 import logging
+import shutil
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -77,8 +78,13 @@ def _sample(
         "before_file": None,
         "after_file": None,
         "thumbnail_url": None,
+        "audio_file": None,
         "fields": {k: v for k, v in row.fields.items() if v is not None},
     }
+    if row.audio is not None and Path(row.audio).is_file():
+        name = f"{sample_id}.wav"
+        shutil.copyfile(row.audio, files_dir / name)
+        sample["audio_file"] = name
     for which, version in (("before", before), ("after", row)):
         if version is None or version.image is None:
             continue
@@ -168,5 +174,7 @@ def recorded_files(result: dict[str, Any]) -> set[str]:
     """The file names a preview wrote, the only ones its files route may serve."""
     names: set[str] = set()
     for sample in result.get("samples") or []:
-        names.update(name for name in (sample.get("before_file"), sample.get("after_file")) if name)
+        names.update(
+            name for name in (sample.get("before_file"), sample.get("after_file"), sample.get("audio_file")) if name
+        )
     return names

@@ -58,6 +58,7 @@ KIND_LABELS = {
     "audio_text": "Audio-text pairs",
     "multimodal": "Multimodal examples",
     "image_annotation": "Annotated images",
+    "audio_folder": "Audio folder",
     "folder": "Folder",
     "file": "File",
 }
@@ -96,6 +97,8 @@ def _kind(path: Path) -> str:
     subdirs = [d for d in path.iterdir() if d.is_dir()]
     if subdirs and all(any(f.suffix.lower() in IMAGE_SUFFIXES for f in d.rglob("*")) for d in subdirs):
         return "image_folder"
+    if subdirs and all(any(f.suffix.lower() == ".wav" for f in d.rglob("*")) for d in subdirs):
+        return "audio_folder"  # <class>/<clip>.wav: what the audio modality reads
     suffixes = {f.suffix.lower() for f in path.rglob("*") if f.is_file()}
     if suffixes and suffixes <= TABLE_SUFFIXES:
         return "table"

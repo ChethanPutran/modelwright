@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from dataclasses import replace
 from typing import Any, Literal
 
 import pandas as pd
@@ -147,7 +148,7 @@ def run_rename(node_id: str, s: RenameSettings, rows: list[Row], ctx: RunContext
     warnings: list[tuple[str, str | None]] = [
         (f"No column {old!r} in the input", "mapping") for old in pairs if rows and old not in present
     ]
-    out = [Row(r.id, {pairs.get(k, k): v for k, v in r.fields.items()}, r.image, r.variant) for r in rows]
+    out = [replace(r, fields={pairs.get(k, k): v for k, v in r.fields.items()}) for r in rows]
     return StepResult(out, warnings=warnings)
 
 

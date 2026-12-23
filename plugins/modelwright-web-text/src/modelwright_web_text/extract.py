@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Literal
 
 import trafilatura
@@ -51,7 +52,7 @@ def run_extract(node_id: str, s: ExtractSettings, rows: list[Row], ctx: RunConte
             empty += 1  # a page without main text (a login page, a redirect) is dropped
             continue
         fields = {k: v for k, v in row.fields.items() if s.keep_html or k != s.html_column}
-        out.append(Row(row.id, {**fields, s.text_column: text}, row.image, row.variant))
+        out.append(replace(row, fields={**fields, s.text_column: text}))
     return StepResult(out, outputs=f"{empty:,} pages without text dropped" if empty else None)
 
 

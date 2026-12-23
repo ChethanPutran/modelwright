@@ -4,6 +4,7 @@ so they also work on the values of image rows (file, label, split)."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any, Literal
 
 from pydantic import Field
@@ -112,9 +113,7 @@ def run_select(node_id: str, s: SelectSettings, rows: list[Row], ctx: RunContext
         warnings.append((f"No column {', '.join(map(repr, unknown))} in the input", "columns"))
     wanted = set(names)
     out = [
-        Row(
-            row.id, {k: v for k, v in row.fields.items() if (k in wanted) == (s.mode == "keep")}, row.image, row.variant
-        )
+        replace(row, fields={k: v for k, v in row.fields.items() if (k in wanted) == (s.mode == "keep")})
         for row in rows
     ]
     return StepResult(out, warnings=warnings)

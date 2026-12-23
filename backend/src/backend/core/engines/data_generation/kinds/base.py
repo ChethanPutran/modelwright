@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 
 from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext
 
-Output = Literal["table", "image_folder"]
+Output = Literal["table", "image_folder", "audio_folder"]
 COMING_SOON = "Coming soon"
 
 

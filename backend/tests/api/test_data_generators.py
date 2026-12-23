@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import multiprocessing
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -184,6 +185,52 @@ def test_an_image_preview_serves_its_sample_files(env: Any) -> None:
     assert (
         name and client.get(f"{API}/{created['id']}/previews/{preview['preview_id']}/files/{name}").status_code == 200
     )
+
+
+def test_a_speech_generator_previews_clips_and_writes_audio_datasets(
+    env: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from data_generation.test_speech import fake_model
+
+    from backend.core.engines.data_generation.kinds import speech
+    from backend.core.features.data_generators import service as generator_service
+    from backend.core.features.data_pipelines import preview_worker
+
+    def in_process(job: Any, hard_limit_seconds: float | None = None) -> dict[str, Any]:
+        """The preview child's work in this process, so the fake model below applies (a spawned child would not
+        see it)."""
+        receiver, sender = multiprocessing.Pipe(duplex=False)
+        preview_worker._child(sender, job)
+        outcome = receiver.recv()
+        assert outcome[0] == "ok", outcome
+        result: dict[str, Any] = outcome[1]
+        return result
+
+    client, controller = env
+    monkeypatch.setattr(speech, "load_speech_model", lambda model, vocoder, voices=None: fake_model())
+    monkeypatch.setattr(generator_service, "run_preview", in_process)
+    created = _create(client, "audio.speech", name="commands", voices=["slt", "ksp"])
+    preview = client.post(f"{API}/{created['id']}/previews", json={"rows": 4}).json()
+    sample = preview["samples"][0]
+    assert sample["audio_file"] == f"{sample['id']}.wav" and sample["fields"]["transcript"]
+    clip = client.get(f"{API}/{created['id']}/previews/{preview['preview_id']}/files/{sample['audio_file']}")
+    assert clip.status_code == 200 and clip.headers["content-type"] == "audio/wav" and clip.content[:4] == b"RIFF"
+
+    assert client.post(f"{API}/{created['id']}/runs", json={"rows": 6, "dataset_name": "commands"}).status_code == 202
+    folder = Path(controller.run()["output_path"])
+    clips = sorted(p.parent.name for p in folder.rglob("*.wav"))  # dedup may drop a repeated clip of the fake model
+    assert set(clips) == {"no", "yes"} and 4 <= len(clips) <= 6
+    manifest = (folder / "manifest.csv").read_text().splitlines()
+    assert manifest[0].startswith("file,") and len(manifest) == len(clips) + 1
+    document = client.get(f"{API}/{created['id']}").json()["document"]
+    document["output"]["format"] = "audio_text"
+    update = {"name": "commands", "document": document, "base_revision": 1}
+    assert client.put(f"{API}/{created['id']}", json=update).status_code == 200
+    assert client.post(f"{API}/{created['id']}/runs", json={"rows": 4, "dataset_name": "said"}).status_code == 202
+    pairs = Path(controller.run()["output_path"])
+    rows = [json.loads(line) for line in (pairs / "manifest.jsonl").read_text().splitlines()]
+    assert rows and all((pairs / r["audio"]).is_file() and r["audio"].startswith("audio/") for r in rows)
+    assert {r["transcript"] for r in rows} <= {"Yes.", "Yes, please.", "No.", "No, thank you."}
 
 
 def test_a_run_writes_a_dataset_version_and_a_report(env: Any) -> None:

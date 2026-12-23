@@ -200,12 +200,12 @@ async def get_preview_file(
     request: Request,
     service: DataGeneratorService = Depends(get_data_generator_service),
 ) -> FileResponse:
-    """A sample picture of a preview (only the files the preview recorded)."""
+    """A sample picture or clip of a preview (only the files the preview recorded)."""
     try:
         path = await service.preview_file(current_project(request), generator_id, preview_id, file_name)
     except (DefinitionNotFoundError, GeneratorNotFoundError) as exc:
         raise _http_error(exc) from exc
-    return FileResponse(path, media_type="image/png")
+    return FileResponse(path, media_type="audio/wav" if path.suffix == ".wav" else "image/png")
 
 
 @router.get("/{generator_id}/estimate", response_model=GeneratorEstimate)

@@ -199,7 +199,8 @@ def run_generator(node_id: str, s: GeneratorStepSettings, rows: list[Row], ctx: 
     for index, record in enumerate(result.records):
         fields = {**record.fields, mark: 1} if mark else dict(record.fields)
         image = ImageRef(str(record.image), str(work_dir)) if record.image is not None and work_dir else None
-        out.append(Row(id=f"g{index}", fields=fields, image=image, variant="synthetic"))
+        audio = str(record.audio) if record.audio is not None and work_dir else None
+        out.append(Row(id=f"g{index}", fields=fields, image=image, variant="synthetic", audio=audio))
     funnel = result.funnel()
     warnings: list[tuple[str, str | None]] = []
     if not out:

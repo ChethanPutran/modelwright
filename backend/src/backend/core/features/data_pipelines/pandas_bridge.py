@@ -6,6 +6,7 @@ columns. Each result row keeps the image and variant of the row it came from (lo
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pandas as pd
@@ -38,5 +39,5 @@ def frame_to_rows(frame: pd.DataFrame, rows: list[Row]) -> list[Row]:
             if cell is None and origin in inputs and origin not in source.fields:
                 continue
             fields[name] = cell
-        out.append(Row(source.id, fields, source.image, source.variant))
+        out.append(replace(source, fields=fields))
     return out

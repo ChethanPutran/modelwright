@@ -148,7 +148,7 @@ def run_synthetic(node_id: str, s: SyntheticSettings, rows: list[Row], ctx: RunC
                 image = image.with_op(random_augment_op(rng, 0.5, 15.0, {}))
             if mark:
                 fields[mark] = 1
-            out.append(Row(f"{row.id}~syn{k}", fields, image, "synthetic"))
+            out.append(Row(f"{row.id}~syn{k}", fields, image, "synthetic", row.audio))
     made = len(out) - len(rows)
     return StepResult(out, warnings=warnings, outputs=f"{made} synthetic rows")
 

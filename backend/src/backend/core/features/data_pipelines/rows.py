@@ -66,6 +66,7 @@ class Row:
     fields: dict[str, Any] = field(default_factory=dict)
     image: ImageRef | None = None
     variant: str | None = None  # "original" | "augmented" once an augment step saw the row
+    audio: str | None = None  # a WAV file a generator wrote in the run's work folder (speech kinds)
 
     def with_fields(self, **values: Any) -> Row:
         return replace(self, fields={**self.fields, **values})

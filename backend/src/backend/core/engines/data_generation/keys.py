@@ -11,7 +11,7 @@ from typing import Any
 KEY_LENGTH = 16  # hex characters of the SHA-256
 SIGNIFICANT_DIGITS = 9
 # Columns the dataset writer adds or that mark provenance; a row's key leaves them out.
-WRITER_COLUMNS = frozenset({"image", "file", "split"})
+WRITER_COLUMNS = frozenset({"image", "audio", "file", "split"})
 
 
 def canonical(value: Any) -> str:

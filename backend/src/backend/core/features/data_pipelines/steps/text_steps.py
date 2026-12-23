@@ -9,6 +9,7 @@ and Split into chunks on Spark, they run on the built-in engine.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Literal
 
 from pydantic import Field
@@ -147,7 +148,7 @@ def run_chunk_text(node_id: str, s: ChunkTextSettings, rows: list[Row], ctx: Run
         pieces = chunk_words(_text(row, s.column), s.size_words, s.overlap_words)
         for index, piece in enumerate(pieces):
             fields: dict[str, Any] = {**row.fields, s.column: piece, "chunk": index}
-            out.append(Row(row.id if len(pieces) == 1 else f"{row.id}~c{index}", fields, row.image, row.variant))
+            out.append(replace(row, id=row.id if len(pieces) == 1 else f"{row.id}~c{index}", fields=fields))
     return StepResult(out, outputs=f"{len(out):,} rows")
 
 

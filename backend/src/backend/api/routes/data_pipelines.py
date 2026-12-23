@@ -222,12 +222,12 @@ async def get_preview_file(
     request: Request,
     service: DataPipelineService = Depends(get_data_pipeline_service),
 ) -> FileResponse:
-    """A sample picture of a preview (only the files the preview recorded)."""
+    """A sample picture or clip of a preview (only the files the preview recorded)."""
     try:
         path = await service.preview_file(current_project(request), data_pipeline_id, preview_id, file_name)
     except (DefinitionNotFoundError, PreviewNotFoundError) as exc:
         raise _http_error(exc) from exc
-    return FileResponse(path, media_type="image/png")
+    return FileResponse(path, media_type="audio/wav" if path.suffix == ".wav" else "image/png")
 
 
 @router.post("/{data_pipeline_id}/builds", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)

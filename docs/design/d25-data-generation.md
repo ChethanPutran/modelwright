@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b: diffusion images built (2026-12-23, branch `feat/diffusion-images`; §8.15) and captions from a vision-language model (2026-12-23, branch `feat/caption-images`; §8.16); TTS is not built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b: diffusion images built (2026-12-23, branch `feat/diffusion-images`; §8.15) and captions from a vision-language model (2026-12-23, branch `feat/caption-images`; §8.16) and speech from text (2026-12-23, branch `feat/speech-generator`; §8.17). Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -384,6 +384,35 @@ scraper can then go through one pipeline: image source or generator step → `ca
   row's other values; the dataset store recognises it as an `image_text` dataset (D24 §3). It refuses rows without an
   image or a caption, naming the Caption images step. A generator's own output stays an image folder or a table.
 
+### 8.17 Phase 4b: speech from text (as built)
+
+**Kind `audio.speech`** (`kinds/speech.py`, modality audio, output `audio_folder`). A text-to-speech model reads each
+class's sentences aloud: classes take turns so they come out balanced, the class's label is the clip's label and the
+sentence is its transcript. Settings: `sentences` (rows of label and text), `voices` (CMU ARCTIC speakers `slt`, `clb`,
+`bdl`, `rms`, `jmk`, `awb`, `ksp`; clips cycle through them), `model` (default `microsoft/speecht5_tts`), `vocoder`
+(default `microsoft/speecht5_hifigan`), `text_column` (`transcript`) and `label_column`. Each clip is a 16 kHz mono
+16-bit WAV written with the standard library; the row carries `label`, `transcript` and `voice`.
+
+- **Model and licence.** SpeechT5 (MIT) with the HiFi-GAN vocoder (MIT) and the CMU ARCTIC x-vectors
+  (`Matthijs/cmu-arctic-xvectors`, MIT), read with `numpy.load(allow_pickle=False)`. Each clip takes a random x-vector
+  of its voice, seeded by the run, so clips of one voice differ a little. Kokoro-82M was the first choice but its English
+  front end needs `misaki[en]`, which pulls in a GPL-3 phonemizer and the system `espeak-ng`; SpeechT5 needs neither and no
+  new dependency (transformers and sentencepiece are installed).
+- **Device.** GPU when torch finds one, else CPU (about real time for short sentences); the device and the seconds of
+  audio are in the run's metrics. Pause and stop are checked between clips; the model is loaded once per run.
+- **Rows carry audio.** `Row.audio` is the clip's path, kept by every step that rebuilds rows (as `Row.image` is). The
+  preview copies each clip next to the sample (`audio_file`) and the preview pane plays it. The verifiers `validity`
+  and `dedup` see the clip; dedup hashes its bytes.
+- **Output formats.** `audio_folder`: `<label>/<name>.wav` plus `manifest.csv` (the `audio` modality's layout and the
+  dataset store's `audio_folder` kind). `audio_text`: `audio/<name>.wav` plus `manifest.jsonl` with `audio` and
+  `transcript` (D24 §3's audio-text layout). Both refuse rows without a clip; `audio_text` also refuses rows without a
+  transcript. Tables written from speech rows get an `audio` column with the copied file's path.
+- **Tests** build a tiny random SpeechT5 and vocoder offline (a character sentencepiece tokenizer, no download) through
+  the same `load_speech_model`, and drive labels, voices and seeds with a fake model.
+
+**Differences from §4.** No ASR round-trip check yet (§3's model-based checks); the model is a Hub repository only, as
+for diffusion.
+
 ## 9. Frontend design
 
 ### 9.1 Navigation and routes
@@ -510,7 +539,7 @@ Train:    Pipeline canvas → data_pipeline stage (or the dataset directly) → 
    No new dependency.
 2. **LLM text generation.** The three backends, taxonomy and few-shot prompts, secret names, cost cap, response cache; text verifiers (length, language, refusal, near-duplicate, decontamination); cost in the estimate and runs.
 3. **Fidelity and utility reports.** KS, correlation, nearest-neighbour; TSTR and the real vs real+synthetic comparison in Runs; spot-check grid and exclusion list. Designed in §8.12.
-4. **Heavy generators.** 4a: tables learned from a real table (Gaussian copula, TVAE; §8.13). 4b: diffusion images, TTS, VLM captions as GPU units; CTGAN (written here, §8.13).
+4. **Heavy generators.** 4a: tables learned from a real table (Gaussian copula, TVAE; §8.13). 4b: diffusion images, TTS, VLM captions as GPU units; CTGAN (written here, §8.13); TTS with SpeechT5 (§8.17).
 5. **Later:** simulators as container sources (BlenderProc), differential-privacy synthesisers (research, D11 §6).
 
 ## 11. Open questions (defaults in brackets)

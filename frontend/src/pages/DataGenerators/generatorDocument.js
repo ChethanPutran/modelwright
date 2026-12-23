@@ -1,7 +1,7 @@
 // Pure helpers of the generator editor (D25 §9): the modalities offered from the kinds, a verifier chain's edits and the
 // dirty check. No React, so tests/dataGenerators.test.mjs can test them.
 
-export const MODALITY_LABELS = { tabular: 'Tabular', timeseries: 'Time series', image: 'Image', text: 'Text' };
+export const MODALITY_LABELS = { tabular: 'Tabular', timeseries: 'Time series', image: 'Image', audio: 'Audio', text: 'Text' };
 
 /** The modalities the kinds cover, in catalog order, each with its kinds and whether any is available. */
 export function modalitiesOf(kinds) {

@@ -18,10 +18,11 @@ class GeneratorError(ValueError):
 
 @dataclass
 class GeneratedRecord:
-    """One generated example: its values and, for image kinds, the file written for it."""
+    """One generated example: its values and, for image and audio kinds, the file written for it."""
 
     fields: dict[str, Any] = field(default_factory=dict)
     image: Path | None = None
+    audio: Path | None = None
 
 
 def _no_secret(name: str) -> str:
@@ -42,7 +43,7 @@ class GenerationContext:
     max_cost: float | None = None  # the run's cost cap in the kind's currency; None: the kind's own cap only
     progress: Callable[[float, str], None] = lambda fraction, message: None
     llm_client: Callable[[Any], Any] | None = None  # settings -> client; tests pass a fake, None builds the real one
-    model_loader: Callable[[Any], Any] | None = None  # settings -> local model (diffusion); tests pass one, None loads it
+    model_loader: Callable[[Any], Any] | None = None  # settings -> local model (diffusion, speech); tests pass one, None loads it
     # What the kind measured (requests, tokens, cost, cache hits, why it stopped) and rows it rejected by reason; the
     # run copies them into the result's metrics and funnel.
     metrics: dict[str, Any] = field(default_factory=dict)

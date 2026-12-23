@@ -31,6 +31,9 @@ function Section({ title, children }) {
   );
 }
 
+// The kind output (GET /data-generators/kinds) each folder format needs; null: none can write it.
+const FOLDER_FORMATS = { image_folder: 'image_folder', image_text: null, audio_folder: 'audio_folder', audio_text: 'audio_folder' };
+
 export default function DataGeneratorEditor() {
   const { id } = useParams();
   const [kinds, setKinds] = useState([]);
@@ -130,8 +133,9 @@ export default function DataGeneratorEditor() {
   };
 
   const excludedCount = (saved?.document?.exclusions || []).length;
-  // Image-text pairs need captions, which a Caption images step adds in a data pipeline; a generator cannot write them.
-  const formatOptions = formats.filter((o) => o.value !== 'image_text' && (kind?.output === 'image_folder' || o.value !== 'image_folder'));
+  // A folder format (image or audio) shows only for kinds that write those files; tables suit every kind. Image-text
+  // pairs need captions, which a Caption images step adds in a data pipeline: a generator cannot write them.
+  const formatOptions = formats.filter((o) => (o.value in FOLDER_FORMATS ? kind?.output === FOLDER_FORMATS[o.value] : true));
   const errorIndex = problem?.field?.startsWith('verifiers.') ? Number(problem.field.split('.')[1]) : null;
   const subtitle = doc ? [MODALITY_LABELS[doc.modality] || doc.modality, kind?.name || doc.kind, `r${saved.revision}`].join(' · ') : undefined;
   const settingsFields = [...(kind?.fields || []), ...(advanced ? kind?.advanced_fields || [] : [])];

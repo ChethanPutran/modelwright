@@ -556,7 +556,7 @@ class DataGeneratorService:
         mark = (((saved["document"] or {}).get("output") or {}).get("mark_column")) or ""
         synthetic = await asyncio.to_thread(load_frame, content, MAX_UTILITY_ROWS)
         real = await asyncio.to_thread(load_frame, Path(meta["path"]), MAX_UTILITY_ROWS * 2)
-        skip = ["split", "image", "file", *([mark] if mark else [])]
+        skip = ["split", "image", "audio", "file", *([mark] if mark else [])]
         result = await asyncio.to_thread(evaluate_utility, synthetic, real, target, task, test_share, 0, skip)
         result |= {
             "dataset_id": dataset_id,
