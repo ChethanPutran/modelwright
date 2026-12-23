@@ -3,6 +3,8 @@ augmentation, source); the image trainer compiles the last two into its loader t
 
 - ``image_folder``: ``<label>/<name>.png|jpg`` (``unlabelled/`` without a label), the layout the image trainer reads,
   and ``manifest.csv`` with each file's split and values.
+- ``image_text``: ``images/<name>`` and ``manifest.jsonl``, one object per image with ``image``, ``caption`` and the
+  row's other values: the image-text dataset of D24 §3.
 - ``csv`` / ``jsonl`` / ``parquet``: ``data.<ext>``; images, if any, under ``images/`` with their path in ``image``.
 """
 
@@ -121,6 +123,11 @@ def write_dataset(
             writer = csv.DictWriter(f, fieldnames=manifest_names, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(records)
+        path = folder
+    elif settings.format == "image_text":
+        with (folder / "manifest.jsonl").open("w", encoding="utf-8") as f:
+            for record in records:
+                f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         path = folder
     else:
         table_names = [*names, *(["image"] if has_images else [])]

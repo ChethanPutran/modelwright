@@ -46,7 +46,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `features.plugins`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`, `features.plugins`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -61,6 +61,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/api/test_data_generators.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_dataset_synthetic_filter.py`
+- `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_columns.py`
 - `backend/tests/data_pipelines/test_engine.py`

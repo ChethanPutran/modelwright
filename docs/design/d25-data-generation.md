@@ -2,7 +2,7 @@
 
 Purpose: decide how a user generates custom training data in the platform, per modality, with which tools, and how the generated data is verified, before any code.
 
-Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b: diffusion images built (2026-12-23, branch `feat/diffusion-images`; §8.15); TTS and VLM captions are not built. Open questions are in §11; the defaults below apply until they are answered.
+Status: design (2026-12-22). Revised the same day: a Data generators screen and a `generator` source step, no canvas stage (§7); backend (§8) and frontend (§9) designed in detail. Phase 1 built (2026-12-22, branch `feat/data-generators`); where it differs from this design, §8.10 says how. Phase 2 built (2026-12-22, branch `feat/data-generation-llm`; differences in §8.11). Phase 3 built (2026-12-22, branch `feat/data-generation-reports`; §8.12 is the design as built, with the differences listed at its end). Phase 4a (fitted tabular generators) built (2026-12-22, branch `feat/data-generation-heavy`; §8.13). Phase 4b: diffusion images built (2026-12-23, branch `feat/diffusion-images`; §8.15) and captions from a vision-language model (2026-12-23, branch `feat/caption-images`; §8.16); TTS is not built. Open questions are in §11; the defaults below apply until they are answered.
 
 It builds on [D11 §6](d11-data-pipeline-architecture.md) (synthetic data in the data pipeline), [modality-generalization](../architecture/modality-generalization.md) (registries), [D17](d17-security-and-isolation.md) (secrets, isolation), [D23](d23-compute-nodes-and-workers.md) (GPU jobs) and [D24](d24-vision-language-models.md) (typed datasets).
 
@@ -363,6 +363,25 @@ Phase 4 is split: 4a is the fitted tabular generator below; 4b (diffusion images
 - **Tests** load a tiny random Stable Diffusion pipeline saved to a folder (no download) through the same `load_pipeline`, and drive the batching, labels and seeds with a fake pipeline (`GenerationContext.model_loader`).
 
 **Differences from §4.** The model is a Hub repository only: a local folder would need the stage-input path check, which generation settings do not have yet. Generation runs where the generator step runs; scheduling it on a GPU compute unit (D23) is a follow-up.
+
+### 8.16 Phase 4b: captions from a vision-language model (as built)
+
+Captions are a data-pipeline step, not a generator kind: a generator makes rows from nothing, while captioning adds a
+column to images that exist (generated, scraped or uploaded). Images from any image generator, image folder or the
+scraper can then go through one pipeline: image source or generator step → `caption_images` → `write_dataset` with the
+`image_text` format.
+
+- **Step `caption_images`** (`data_pipelines/steps/caption.py`, image rows): `model` (a Hub repository, default
+  `HuggingFaceTB/SmolVLM-256M-Instruct`, or an absolute model folder checked like any stage input), `prompt` (the
+  VLM trainer's default question), `column` (`caption`), `keep_existing` (rows with a caption keep it), `max_new_tokens`
+  and `batch_size`. It loads the model once per run with `vlm_runtime.load` (GPU when there is one) and captions with
+  `vlm_runtime.caption_images`, the code the trained VLM's server uses. It checks pause and stop between batches and
+  reports progress. No new dependency: transformers is already installed.
+- **Previews** caption the first 4 images and say so, and a pipeline with a step that has `StepDef.runs_model` gets the
+  longer preview time limit (180 s), as generators that call a model do.
+- **Output format `image_text`** (`write_dataset`): `images/<name>` plus `manifest.jsonl` with `image`, `caption` and the
+  row's other values; the dataset store recognises it as an `image_text` dataset (D24 §3). It refuses rows without an
+  image or a caption, naming the Caption images step. A generator's own output stays an image folder or a table.
 
 ## 9. Frontend design
 

@@ -73,6 +73,7 @@ class StepDef:
     # step takes only them (graph.check_document refuses an input of another kind). Empty: any kind.
     modalities: tuple[str, ...] = ()
     run_inputs: StepRunInputs | None = None  # instead of ``run``: the inputs apart, not merged (graph.merge)
+    runs_model: bool = False  # runs a model on its rows (Caption images): a preview gets the longer time limit
 
     @property
     def disabled(self) -> bool:

@@ -20,7 +20,11 @@ from typing import Any
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import graph
-from backend.core.features.data_pipelines.config import COLUMN_SAMPLE_ROWS, PREVIEW_TTL_SECONDS
+from backend.core.features.data_pipelines.config import (
+    COLUMN_SAMPLE_ROWS,
+    PREVIEW_MODEL_TIME_LIMIT_SECONDS,
+    PREVIEW_TTL_SECONDS,
+)
 from backend.core.features.data_pipelines.generator_refs import generator_job_extras, lookup_generators
 from backend.core.features.data_pipelines.preview import recorded_files
 from backend.core.features.data_pipelines.preview_worker import PREVIEW_SETTINGS, PreviewJob, run_preview
@@ -46,6 +50,13 @@ def _summary(saved: dict[str, Any]) -> dict[str, Any]:
         "revision": saved["revision"],
         "updated_at": saved["updated_at"],
     }
+
+
+def _runs_model(document: dict[str, Any]) -> bool:
+    """Whether a step of the pipeline runs a model on its rows (its preview gets the longer time limit)."""
+    from backend.core.features.data_pipelines.steps import STEPS
+
+    return any((step := STEPS.get(str(node.get("step")))) is not None and step.runs_model for node in document.get("nodes") or [])
 
 
 def _public(result: dict[str, Any]) -> dict[str, Any]:
@@ -155,6 +166,9 @@ class DataPipelineService:
         files_dir = self.files_root / preview_id
         from backend.core.platform.config import settings
 
+        extras = await generator_job_extras(project_id, generators, f"preview of {saved['name']}")
+        if _runs_model(saved["document"]):
+            extras["time_limit"] = PREVIEW_MODEL_TIME_LIMIT_SECONDS
         job = PreviewJob(
             document=saved["document"],
             node_id=node_id,
@@ -167,7 +181,7 @@ class DataPipelineService:
             now=now,
             settings={name: getattr(settings, name) for name in PREVIEW_SETTINGS},
             generators=generators,
-            **await generator_job_extras(project_id, generators, f"preview of {saved['name']}"),
+            **extras,
         )
         try:
             result = await asyncio.to_thread(run_preview, job)
