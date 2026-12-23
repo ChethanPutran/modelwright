@@ -119,7 +119,7 @@ Rules:
 - [x] Data pipelines: a WARC source, HTML text extraction, fastText language detection, and tokenize and pad, in the
   `modelwright-web-text` plugin (kind `data_step`).
 - [x] Data pipelines: a join step with a second input (key columns; matched rows or every row of the first input).
-- [ ] Data pipelines: Polars and Spark versions of the text steps where the framework helps.
+- [x] Data pipelines: Spark versions of the text steps where the framework helps (clean, filter, near duplicates; ISS-0557). Polars: none, see the issue.
 - [ ] Data pipelines: an opt-in build mode that fuses consecutive Spark steps into one plan (rows stay in Spark).
 - [x] Test split in preprocessing (ISS-0013). Branch `feat/data-stages`.
 - [x] Dataset upload screen (the `POST /preprocessing/upload` endpoint exists). `/datasets` page and API. Branch `feat/data-stages`.

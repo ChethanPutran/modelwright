@@ -191,7 +191,8 @@ the suffix `_2`.
 Some data-pipeline steps are for one kind of rows. An image folder gives image rows, and a table file gives table or text
 rows. Image steps (remove bad files, labels from CSV, resize, crop, augment) take only image rows, and text steps (clean
 text, filter texts, remove near duplicates, chunk text) take only text rows: they work on one text column (`text` by
-default) and clean the way the Preprocess stage does. Steps such as filter,
+default) and clean the way the Preprocess stage does. With the Spark plugin and Framework: Apache Spark, clean, filter
+and near duplicates run on Spark (chunk text stays on the built-in engine). Steps such as filter,
 select, sort, split and write work on any rows. The palette shows a step's kinds next to its name, and dims the steps
 that do not fit the rows of the selected step. Connecting a step to rows it is not for is refused, with the reason.
 Steps whose rows are not known in advance, such as a generator, are never refused.

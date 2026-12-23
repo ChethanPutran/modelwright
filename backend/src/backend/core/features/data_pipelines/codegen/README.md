@@ -43,5 +43,6 @@ None.
 ### Tests
 
 - `backend/tests/data_pipelines/test_code_view.py`
+- `backend/tests/data_pipelines/test_spark_text_steps.py`
 
 <!-- module-facts:end -->
