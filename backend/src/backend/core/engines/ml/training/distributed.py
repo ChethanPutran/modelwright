@@ -95,6 +95,12 @@ def _worker_main(
     device = torch.device("cuda", local_rank) if use_cuda else torch.device("cpu")
     try:
         addr = cfg.master_addr if cfg.num_nodes > 1 else "127.0.0.1"
+        # The variables torchrun sets: libraries that join an existing process group (accelerate, under the Hugging
+        # Face Trainer; DeepSpeed) read the rank layout from them.
+        os.environ.update(
+            RANK=str(rank), LOCAL_RANK=str(local_rank), WORLD_SIZE=str(cfg.world_size),
+            LOCAL_WORLD_SIZE=str(cfg.num_processes), MASTER_ADDR=addr, MASTER_PORT=str(port),
+        )
         dist.init_process_group(
             _backend_name(cfg),
             init_method=f"tcp://{addr}:{port}",
@@ -254,7 +260,8 @@ def accumulating(model: nn.Module, ctx: DistContext | None, sync: bool) -> Itera
 
 
 def full_state_dict(model: nn.Module, ctx: DistContext | None) -> dict[str, torch.Tensor]:
-    """A full, CPU copy of the weights. Under FSDP this gathers shards, so every rank must call it."""
+    """A full, CPU copy of the weights. Under FSDP this gathers shards, so every rank must call it, and only rank 0
+    gets them: the other ranks get an empty dict."""
     if ctx is not None and ctx.strategy == "fsdp":
         from torch.distributed.checkpoint.state_dict import StateDictOptions, get_model_state_dict
 
@@ -264,10 +271,13 @@ def full_state_dict(model: nn.Module, ctx: DistContext | None) -> dict[str, torc
 
 
 def load_full_state_dict(model: nn.Module, state: dict[str, torch.Tensor], ctx: DistContext | None) -> None:
+    """Under FSDP every rank must call it; rank 0's ``state`` is sent to the others, whose own may be empty (the
+    ``full_state_dict`` of a rank other than 0 is, ISS-0564)."""
     if ctx is not None and ctx.strategy == "fsdp":
         from torch.distributed.checkpoint.state_dict import StateDictOptions, set_model_state_dict
 
-        set_model_state_dict(model, cast("Any", state), options=StateDictOptions(full_state_dict=True))
+        options = StateDictOptions(full_state_dict=True, broadcast_from_rank0=True)
+        set_model_state_dict(model, cast("Any", state), options=options)
         return
     model.load_state_dict(state)
 

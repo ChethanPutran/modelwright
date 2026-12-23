@@ -40,6 +40,7 @@ None.
 
 ### Tests
 
+- `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`

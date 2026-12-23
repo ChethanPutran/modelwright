@@ -60,6 +60,7 @@ None.
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
+- `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`

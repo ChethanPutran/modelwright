@@ -44,6 +44,7 @@ None.
 ### Tests
 
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`

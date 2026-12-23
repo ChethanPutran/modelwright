@@ -518,7 +518,7 @@ def _training() -> dict[str, Any]:
     lm = {"model_type": LM_FAMILIES}
     graph = {"model_type": [GRAPH_FAMILY]}
     vlm = {"model_type": ["vlm"]}
-    multi_process = {"model_type": [GRAPH_FAMILY, "vlm"]}  # families that train on several processes or GPUs
+    multi_process = {"model_type": [*LM_FAMILIES, GRAPH_FAMILY, "vlm"]}  # families that train on several processes or GPUs
     own_retention = {"checkpoint_retention": ["step"]}
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     return {

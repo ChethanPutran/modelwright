@@ -126,9 +126,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                 target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
                 save_total_limit=None if policy.is_active else c.save_total_limit,
                 keep_checkpoints=policy.is_active, resume_from=c.resume_from or None, extras=_extras(c),
+                distributed=_distribution(c),
             )
-            if _distribution(c).is_distributed:
-                raise ValueError("Distributed training is not available for language models yet; use a custom graph")
             control = self._control_for(job)
 
             def on_checkpoint() -> None:
