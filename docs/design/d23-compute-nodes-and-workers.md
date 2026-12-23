@@ -270,7 +270,7 @@ All kinds converge on: a worker on the machine joins the Redis queue under a one
 "Add local compute": the API starts the agent on its own host with the chosen plan. It needs `ORCHESTRATION_BACKEND=shared_memory` and Redis. The agent runs in its own session (§5.1). With `local`, steps still run in the API's pool and nothing changes.
 
 ### 6.2 Another server (A3)
-Register Machine…: a one-time join token plus, when `COMPUTE_WORKER_PACKAGE` is set, an install command (venv and `pip install <package>`), then the join command, which now starts the agent. The package is the backend wheel. Built (ISS-0415): the setting, the `install_command` field and the two-step dialog. To build: the agent, and a worker-only extra (§14, open question 3).
+Register Machine…: a one-time join token plus, when `COMPUTE_WORKER_PACKAGE` is set, an install command (venv and `pip install <package>`), then the join command, which now starts the agent. The package is the backend wheel. Built (ISS-0415): the setting, the `install_command` field and the two-step dialog; the wheel is published with each version tag (`publish.yml`, job `wheel`), and the `ssh` cloud target installs it before starting the agent (§14, open question 3).
 
 ### 6.3 SSH (A4)
 Provision over SSH: the platform logs in with `COMPUTE_CLOUD_SSH_KEY_PATH` and starts the agent with the join command. Built: the backend and the form. Changes: the free-text GPU count is replaced by the unit plan; "Stop" stops the agent's process group, not one pid. The host must be in the API host's `known_hosts` (the client rejects unknown host keys).
@@ -468,7 +468,7 @@ Every new route falls under a prefix `auth.action_for` maps to an admin action.
 
 1. ~~**Shared-GPU billing:** split by memory fraction or bill the full GPU.~~ Decided (phase 2): a unit's GPU-hours are multiplied by its memory fraction (`MW_GPU_MEMORY_FRACTION`); a unit with its own rate is billed unit-hours × rate.
 2. **Local attach:** agent in its own session started by the API (proposed), or systemd only?
-3. **Worker package size:** the wheel installs every backend dependency (torch included). A worker-only extra is not defined; how slim must it be?
+3. ~~**Worker package size:** how slim must a worker-only package be?~~ Decided (ISS-0415): no worker-only extra. A worker runs any stage, training included, so it needs the backend's runtime dependencies anyway; the wheel is the package (`backend[cu]` for GPUs). The publish workflow attaches it to each version tag's GitHub release, and SSH and Lambda provisioning install it before the agent joins when `COMPUTE_WORKER_PACKAGE` is set.
 4. **Shared-GPU limits:** is the memory fraction cap enough, or are hard limits (MIG, containers) required?
 5. ~~**Pool routing:** one stream per pool or filter on read.~~ Decided: a central Placer and one stream per unit (§0.2), after reading `shared_memory.py`.
 6. ~~**Idle GPU workers taking CPU jobs.**~~ Decided: on by default, `COMPUTE_IDLE_GPU_TAKES_CPU` on the Settings screen; a step that names its pool (`compute_pool`) never moves, and an idle GPU unit takes no CPU step while a GPU step waits.

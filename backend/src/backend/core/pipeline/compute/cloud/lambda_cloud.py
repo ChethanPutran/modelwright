@@ -126,8 +126,7 @@ class LambdaCloudTarget(CloudComputeTarget):
             raise CloudComputeConfigError("Give the Lambda instance type (e.g. gpu_1x_a10) and region (e.g. us-east-1)")
         if not settings.COMPUTE_LAMBDA_SSH_KEY_NAME:
             raise CloudComputeConfigError("Set COMPUTE_LAMBDA_SSH_KEY_NAME to the SSH key registered at Lambda")
-        install = install_command()
-        if not install:
+        if not install_command():
             raise CloudComputeConfigError(
                 "Set COMPUTE_WORKER_PACKAGE: a new Lambda instance installs the worker from it"
             )
@@ -149,8 +148,7 @@ class LambdaCloudTarget(CloudComputeTarget):
         try:
             ip = self._wait_active(instance_id)
             forget_host(ip)  # the address may have belonged to an earlier, deleted instance
-            started = JoinCommand(env=join.env, command=f"{install} && {join.command}")
-            machine = self._start_worker(spec.model_copy(update={"host": ip}), started)
+            machine = self._start_worker(spec.model_copy(update={"host": ip}), join)  # installs the package first
         except Exception:
             self._delete(instance_id)  # never leave a billed instance behind a failed provisioning
             raise

@@ -19,6 +19,7 @@ from backend.core.pipeline.compute.cloud.base import (
     JoinCommand,
     ProvisionSpec,
 )
+from backend.core.pipeline.compute.registration import install_command
 from backend.core.platform.config import settings
 
 logger = logging.getLogger(__name__)
@@ -117,8 +118,8 @@ class SshGpuTarget(CloudComputeTarget):
             "label": "Host",
             "required": True,
             "placeholder": "203.0.113.20",
-            "helperText": "Must already be in the API host's known_hosts; the worker package or repository must be "
-            "installed there.",
+            "helperText": "Must already be in the API host's known_hosts. The worker is installed from "
+            "COMPUTE_WORKER_PACKAGE when it is set; otherwise the repository must be installed there.",
         },
         {"key": "user", "label": "User", "required": False, "helperText": "Empty uses COMPUTE_CLOUD_SSH_USER."},
     )
@@ -152,7 +153,10 @@ class SshGpuTarget(CloudComputeTarget):
         self._run(spec.host, user, key, f"umask 077 && cat > {JOIN_ENV_FILE}", env_text)
         # The command loads and deletes the file, then starts the node agent (its machine id is the hostname); it
         # runs detached and prints its pid.
-        script = f"set -a && . {JOIN_ENV_FILE} && rm -f {JOIN_ENV_FILE} && set +a && {join.command}"
+        command = join.command
+        if install := install_command():  # the worker package, so the machine needs no checkout (ISS-0415)
+            command = f"{install} && {command}"
+        script = f"set -a && . {JOIN_ENV_FILE} && rm -f {JOIN_ENV_FILE} && set +a && {command}"
         start = f"nohup sh -c {shlex.quote(script)} > {WORKER_LOG} 2>&1 & echo $!"
         process_id = self._run(spec.host, user, key, start)
         logger.info("Started a worker on %s (machine %s, pid %s)", spec.host, hostname, process_id)
