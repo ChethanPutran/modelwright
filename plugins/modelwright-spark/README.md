@@ -33,6 +33,7 @@ plugin there too. That means a venv with the plugin in `COMPUTE_ENVIRONMENT_PYTH
 **Data pipelines:** in a data pipeline, choose **Framework: Apache Spark**. These table steps run on Spark: filter rows, select columns,
 remove duplicate rows, drop and fill missing values, rename columns, sort rows and convert a column's type. Sources,
 image steps, split and output run on the built-in engine.
+The editor's **Code** view shows these steps as PySpark code.
 
 ## Docker image of the spark environment
 

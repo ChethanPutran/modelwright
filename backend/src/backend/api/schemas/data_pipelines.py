@@ -396,6 +396,12 @@ class DataColumnsRequest(Contract):
     node_id: str = Field(description="the step whose input columns are wanted")
 
 
+class DataCodeRequest(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"name": "fundus-prep", "document": DataPipelineDocument.EXAMPLE}
+    name: str = Field(description="the pipeline's name, for the script's heading")
+    document: DataPipelineDocument = Field(description="the document as edited, saved or not")
+
+
 class DataInputColumns(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {"columns": [DataColumn.EXAMPLE], "message": None}
     columns: list[DataColumn]

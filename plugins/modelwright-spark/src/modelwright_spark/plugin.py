@@ -2,7 +2,8 @@
 
 ``register`` adds:
 
-- the data-pipeline framework ``spark``: the table steps in ``ops.OPS`` run on Spark, the others on the row engine;
+- the data-pipeline framework ``spark``: the table steps in ``ops.OPS`` run on Spark, the others on the row engine,
+  and the Code view writes them as PySpark code (``code.SPARK_CODE``);
 - the processing engine ``pyspark`` of the Preprocessing stage (text, ``preprocess``) and of the Featurize stage
   (image-caption data, ``featurize``), whose steps run on compute units of the ``spark`` environment.
 
@@ -21,13 +22,14 @@ from backend.core.features.data_pipelines.steps.base import StepDef, StepResult
 from backend.core.features.plugins.context import PluginContext
 from backend.core.platform.config import settings
 from modelwright_spark import bridge
+from modelwright_spark.code import SPARK_CODE
 from modelwright_spark.featurize import clean_pairs_spark
 from modelwright_spark.ops import OPS
 from modelwright_spark.preprocess import SparkOptions, check_available, preprocess_spark
 
 MANIFEST = {
     "name": "modelwright-spark",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Apache Spark for data pipelines, text preprocessing and image-caption cleaning (local mode, or "
     "the cluster in SPARK_MASTER_URL).",
     "kinds": ["data_framework", "processing_engine"],
@@ -94,7 +96,9 @@ FIELDS = (
     },
 )
 
-SPARK = DataFramework("spark", "Apache Spark", supports=lambda step: step.id in OPS, runner=run, finish=bridge.release)
+SPARK = DataFramework(
+    "spark", "Apache Spark", supports=lambda step: step.id in OPS, runner=run, finish=bridge.release, code=SPARK_CODE
+)
 PYSPARK = ProcessingEngine(
     "pyspark",
     "PySpark (Spark jobs)",

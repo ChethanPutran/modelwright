@@ -26,7 +26,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Used by other packages (its public interface)
 
-`STEPS`, `StepDef`, `StepResult`, `base.NativeResult`, `base.StepDef`, `base.StepResult`, `base.field_specs`, `base.opt`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `step_catalog`
+`STEPS`, `StepDef`, `StepResult`, `base.NativeResult`, `base.StepDef`, `base.StepResult`, `base.as_number`, `base.field_specs`, `base.opt`, `base.split_names`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `step_catalog`, `table_clean.parse_renames`
 
 ### Depends on
 
@@ -34,7 +34,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Imported by
 
-`features.data_generators`, `features.data_pipelines`
+`features.data_generators`, `features.data_pipelines`, `features.data_pipelines.codegen`
 
 ### Settings read
 
@@ -42,6 +42,7 @@ None.
 
 ### Tests
 
+- `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`

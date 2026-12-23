@@ -18,6 +18,7 @@ from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import DataPipelineService, PreviewStore
 from backend.core.features.workspace import store as workspace_store
 from backend.core.platform.config import settings
+from backend.core.tenancy.identity import auth
 from backend.dependencies import data_pipelines as deps
 
 
@@ -190,3 +191,20 @@ def test_output_columns_of_a_saved_pipeline(env: Any, tmp_path: Path) -> None:
     body = response.json()
     assert "label" in [c["name"] for c in body["columns"]]
     assert client.get("/api/v1/data-pipelines/nope/output-columns").status_code == 404
+
+
+def test_the_code_of_an_unsaved_document(env: Any, tmp_path: Path) -> None:
+    client, datasets, _ = env
+    document = image_document(upload_folder(datasets, image_folder(tmp_path / "pets")))
+    document["framework"] = "pandas"
+    response = client.post("/api/v1/data-pipelines/code", json={"name": "pets", "document": document})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["format"] == "python"
+    assert "the data pipeline as a pandas script" in body["text"]
+    compile(body["text"], "<pipeline>", "exec")
+    document["framework"] = "nope"
+    bad = client.post("/api/v1/data-pipelines/code", json={"name": "pets", "document": document})
+    assert bad.status_code == 400
+    assert bad.json()["detail"]["field"] == "framework"
+    assert auth.action_for("POST", "/data-pipelines/code") == "read"  # it computes and stores nothing

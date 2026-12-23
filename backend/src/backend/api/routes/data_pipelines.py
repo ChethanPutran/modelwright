@@ -1,4 +1,4 @@
-"""Data pipelines (d21 "DataPipeline"): the step catalog, documents, YAML, sampled previews and builds.
+"""Data pipelines (d21 "DataPipeline"): the step catalog, documents, YAML and code, sampled previews and builds.
 
 HTTP only: the logic is ``core/features/data_pipelines`` (``DataPipelineService``) and builds start through
 ``DataPipelineController``. Everything acts in the request's project; writes need the write role (``auth.action_for``).
@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 
 from backend.api.schemas.common import JobAccepted
 from backend.api.schemas.data_pipelines import (
+    DataCodeRequest,
     DataColumnsRequest,
     DataFramework,
     DataInputColumns,
@@ -34,6 +35,7 @@ from backend.core.features.data_pipelines import (
     PreviewTimeout,
     framework_options,
     step_catalog,
+    write_script,
 )
 from backend.core.features.workspace.people import actor_of
 from backend.core.features.workspace.store import DefinitionNotFoundError, RevisionConflictError
@@ -85,6 +87,16 @@ async def input_columns(
     except (DocumentError, PreviewTimeout) as exc:
         raise _http_error(exc) from exc
     return DataInputColumns.model_validate(result)
+
+
+@router.post("/code", response_model=PipelineCode)
+async def pipeline_code(body: DataCodeRequest) -> PipelineCode:
+    """Code tab: the pipeline (as edited) as a script for its framework; steps the framework does not run are comments."""
+    try:
+        text = write_script(body.name, body.document.model_dump(mode="json", by_alias=True))
+    except DocumentError as exc:
+        raise _http_error(exc) from exc
+    return PipelineCode(format="python", text=text)
 
 
 @router.get("", response_model=list[DataPipelineSummary])

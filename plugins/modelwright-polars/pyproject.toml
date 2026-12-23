@@ -1,6 +1,6 @@
 [project]
 name = "modelwright-polars"
-version = "0.1.0"
+version = "0.2.0"
 description = "Modelwright plugin: run data-pipeline table steps on Polars"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -192,6 +192,12 @@ backend. The plugin then shows on the **Plugins** page, and disabling it there r
 removes plugins it does not know about, so use `uv sync --inexact` or install the plugin again. Each plugin's README
 lists its steps and limits.
 
+The editor's **Code** view shows the pipeline as a script for the chosen framework: plain Python, pandas, Polars or
+PySpark code for each table step, in run order. It follows your edits before you save. Steps the framework does not run
+(sources, image steps, splits, outputs) show as comments with their settings, and `...` stands for their rows, so
+the script is a starting point to copy and complete, not a file Modelwright runs. The code follows the steps' rules for
+usual data; each step's description gives the exact rules.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

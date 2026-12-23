@@ -13,6 +13,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from backend.core.features.data_pipelines import runners
+from backend.core.features.data_pipelines.codegen.pandas import PANDAS
+from backend.core.features.data_pipelines.codegen.python import PYTHON
+from backend.core.features.data_pipelines.codegen.writer import CodeWriter
 from backend.core.features.data_pipelines.steps.base import StepDef, opt
 
 DEFAULT_FRAMEWORK = "python"
@@ -23,6 +26,7 @@ class DataFramework:
     """A framework: its id and label, which steps it has a version of, and how it runs one (None: the row engine).
 
     ``finish`` runs when a graph run on the framework ends, to free what its runner holds (a Spark session).
+    ``code`` writes the pipeline as a script for the framework (the editor's Code view); None: no Code view.
     """
 
     value: str
@@ -30,13 +34,14 @@ class DataFramework:
     supports: Callable[[StepDef], bool]
     runner: runners.Runner | None = None
     finish: Callable[[], None] | None = None
+    code: CodeWriter | None = None
 
 
 FRAMEWORKS: dict[str, DataFramework] = {
     framework.value: framework
     for framework in (
-        DataFramework("python", "Python (built in)", supports=lambda step: True),
-        DataFramework("pandas", "pandas", lambda step: step.run_pandas is not None, runners.run_pandas),
+        DataFramework("python", "Python (built in)", supports=lambda step: True, code=PYTHON),
+        DataFramework("pandas", "pandas", lambda step: step.run_pandas is not None, runners.run_pandas, code=PANDAS),
     )
 }
 

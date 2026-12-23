@@ -1,7 +1,8 @@
 """The plugin's entry point (group ``modelwright.plugins``): its manifest and ``register(context)``.
 
 ``register`` adds the framework ``polars``: the data-pipeline table steps in ``ops.OPS`` run on Polars, the others on
-the row engine. Disabling the plugin removes the framework.
+the row engine, and the Code view writes them as Polars code (``code.POLARS_CODE``). Disabling the plugin removes the
+framework.
 """
 
 from __future__ import annotations
@@ -13,11 +14,12 @@ from backend.core.features.data_pipelines.rows import Row, RunContext
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult
 from backend.core.features.plugins.context import PluginContext
 from modelwright_polars import bridge
+from modelwright_polars.code import POLARS_CODE
 from modelwright_polars.ops import OPS
 
 MANIFEST = {
     "name": "modelwright-polars",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Runs data-pipeline table steps on Polars, a fast columnar DataFrame library.",
     "kinds": ["data_framework"],
     "plugin_api": "1.0",
@@ -34,7 +36,7 @@ def run(step: StepDef, node_id: str, settings: Any, rows: list[Row], ctx: RunCon
     return StepResult(bridge.frame_to_rows(done.frame, rows, plans, done), warnings=done.warnings)
 
 
-POLARS = DataFramework("polars", "Polars", supports=lambda step: step.id in OPS, runner=run)
+POLARS = DataFramework("polars", "Polars", supports=lambda step: step.id in OPS, runner=run, code=POLARS_CODE)
 
 
 def register(context: PluginContext) -> None:
