@@ -9,11 +9,12 @@ Install the plugin into the backend's environment:
 
 ```bash
 cd backend
-uv pip install ../plugins/modelwright-polars      # pulls in Polars
+uv sync --extra cpu --extra plugin-polars      # pulls in Polars
 ```
 
-`uv sync` removes packages that are not in `uv.lock`. Run `uv sync --inexact` to keep the plugin, or install it again
-after a sync.
+The backend's `plugin-polars` extra installs the plugin from this folder (editable). Keep the extra in every later
+`uv sync`, with your other extras; a sync without it removes the plugin. In Docker, name it in the image's `PLUGINS`
+build argument (see `docs/DEPLOYMENT.md`).
 
 Restart the backend. The plugin has no permissions to approve, so it loads at start-up and shows on the **Plugins**
 page. Disabling it there removes the framework.

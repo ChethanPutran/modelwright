@@ -73,6 +73,12 @@ kubernetes = [
 deepspeed = [
     "deepspeed>=0.20.3",
 ]
+# The first-party plugins in ../plugins, opt-in: `uv sync --extra plugin-polars` installs one, and later syncs with
+# the same extras keep it (a plain `uv pip install` of a plugin is removed by the next `uv sync`). The Docker image
+# takes them from its PLUGINS build argument.
+plugin-polars = ["modelwright-polars"]
+plugin-spark = ["modelwright-spark"]
+plugin-web-text = ["modelwright-web-text"]
 
 [project.scripts]
 backend = "backend:main"
@@ -105,6 +111,9 @@ conflicts = [
 ]
 
 [tool.uv.sources]
+modelwright-polars = { path = "../plugins/modelwright-polars", editable = true }
+modelwright-spark = { path = "../plugins/modelwright-spark", editable = true }
+modelwright-web-text = { path = "../plugins/modelwright-web-text", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

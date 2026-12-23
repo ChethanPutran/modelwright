@@ -22,6 +22,11 @@
 #
 #   S3_ACCESS_KEY_ID=platform S3_SECRET_ACCESS_KEY=$(openssl rand -hex 24) DEPLOY_RUNNER_TOKEN=... docker compose up
 #
+# Optional first-party plugins (plugins/: Polars and Spark data-pipeline frameworks, web-text steps) go into the API
+# and worker images when named in PLUGINS (spark also installs Java):
+#
+#   PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build
+#
 # The API, coordinator and workers report this machine as MACHINE_NAME (default modelwright-server) on the Compute
 # screen; their hostname is set to it so a restart does not make it a new machine.
 
@@ -71,8 +76,11 @@ services:
   worker:
     build:
       context: ./backend
+      additional_contexts:
+        plugins: ./plugins  # the first-party plugins PLUGINS names
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
+        PLUGINS: ${PLUGINS:-}  # first-party plugins to install: polars, spark, web-text (space-separated)
     # Runs pipeline nodes. Scale with --scale worker=N.
     command: ["python", "-m", "backend.core.pipeline.engine.orchestration.runner", "pipeline-worker"]
     # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
@@ -134,8 +142,11 @@ services:
   backend:
     build:
       context: ./backend
+      additional_contexts:
+        plugins: ./plugins  # the first-party plugins PLUGINS names
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
+        PLUGINS: ${PLUGINS:-}  # first-party plugins to install: polars, spark, web-text (space-separated)
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
     # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
     hostname: ${MACHINE_NAME:-modelwright-server}

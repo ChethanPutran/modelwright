@@ -197,7 +197,7 @@ load only with `PLUGINS_ALLOW_DIRECTORY=true` and after an admin enables them. S
 registry runs plugin code in the API process, so there is no sandbox and no remote install: the build service and OCI
 paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`. Kind `data_framework`
 (2026-12-23, ISS-0554) registers a `DataFramework` for data pipelines (`PluginContext.register_data_framework`); the
-first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them.
+first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them: the backend's opt-in `plugin-<name>` extras locally, the image's `PLUGINS` build argument in Docker (ISS-0560).
 A framework's optional `code` (`codegen.writer.CodeWriter`: a prelude and one code function per step) gives the data-pipeline
 editor's Code view; without it the framework has no Code view. Optional `fusable` and `run_chain`
 (`runners.ChainRunner`) let a build with the document's `fuse` run consecutive steps as one plan (Spark, ISS-0559);
