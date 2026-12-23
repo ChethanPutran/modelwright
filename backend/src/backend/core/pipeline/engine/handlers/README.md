@@ -26,7 +26,7 @@ Keep handlers small: if one grows, move the logic into the relevant package and 
 ### Files
 
 - `__init__.py`: Stage handler base class and the by-name handler registry.
-- `base_handler.py`: (no module docstring)
+- `base_handler.py`: Base class of the stage handlers: job status updates, live progress, and pause/stop checks.
 - `registry.py`: Single place that maps pipeline node types to stage handlers.
 
 ### Used by other packages (its public interface)

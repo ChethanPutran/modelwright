@@ -232,3 +232,28 @@ def test_the_execution_backend_is_saved_now_and_applied_at_the_next_start(
     assert settings.ORCHESTRATION_BACKEND == "shared_memory"
     assert _fields(client.get("/api/v1/settings/catalog").json())["ORCHESTRATION_BACKEND"]["pending"] is None
     assert client.patch(URL, json={"ORCHESTRATION_BACKEND": "kubernetes"}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"DATA_GENERATION_LLM_URLS": ["not a url"]},
+        {"CORS_ORIGINS": ["ftp://x"]},
+        {"INPUT_PATH_ROOTS": ["relative/dir"]},
+        {"COMPUTE_MACHINE_RATES": ["lab"]},
+        {"SPARK_CONF": ["key=value"]},
+        {"COMPUTE_CURRENCY": "usd"},
+    ],
+)
+def test_list_and_text_settings_are_validated(client: TestClient, isolated_settings: Path, body: dict) -> None:
+    response = client.patch(URL, json=body)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"][-1] == next(iter(body))
+
+
+def test_list_and_text_settings_are_saved_and_applied(client: TestClient, isolated_settings: Path) -> None:
+    body = {"DATA_GENERATION_LLM_URLS": [" http://10.0.0.5:8000/v1 ", ""], "ASSISTANT_MODEL": "my-model"}
+    response = client.patch(URL, json=body)
+    assert response.status_code == 200, response.text
+    assert settings.DATA_GENERATION_LLM_URLS == ["http://10.0.0.5:8000/v1"]
+    assert settings.ASSISTANT_MODEL == "my-model"
