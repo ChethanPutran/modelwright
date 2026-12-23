@@ -1,7 +1,7 @@
 """``tabular.fitted``: new rows drawn from a model fitted to one of the project's tables (D25 §8.13).
 
-The generator step loads the table (``reference = "rows"``) before the run; this module fits a Gaussian copula or a
-TVAE on up to ``max_train_rows`` of its rows and samples ``rows`` new ones. A preview fits on fewer rows and epochs so it
+The generator step loads the table (``reference = "rows"``) before the run; this module fits a Gaussian copula, a
+TVAE or a CTGAN on up to ``max_train_rows`` of its rows and samples ``rows`` new ones. A preview fits on fewer rows and epochs so it
 stays quick.
 """
 
@@ -12,8 +12,9 @@ from collections.abc import Iterator
 from typing import Any, Literal
 
 import pandas as pd
-from pydantic import Field
+from pydantic import Field, JsonValue
 
+from backend.core.engines.data_generation.ctgan import Ctgan, CtganConfig
 from backend.core.engines.data_generation.kinds.base import GeneratorKind, KindSettings
 from backend.core.engines.data_generation.kinds.tabular import CHECK_EVERY, _cells_ok
 from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext, GeneratorError
@@ -33,6 +34,7 @@ PREVIEW_EPOCHS = 15
 MAX_EPOCHS = 1_000
 MAX_TRAIN_ROWS = 200_000
 MAX_COLUMNS = 500
+NEURAL: list[JsonValue] = ["tvae", "ctgan"]  # the methods that train a network (their settings show only for them)
 
 
 class FittedTableSettings(KindSettings):
@@ -41,7 +43,7 @@ class FittedTableSettings(KindSettings):
         description="A table of this project to learn from",
         json_schema_extra={"label": "Real dataset", "type": "select", "optionsFrom": "datasets"},
     )
-    method: Literal["gaussian_copula", "tvae"] = Field(
+    method: Literal["gaussian_copula", "tvae", "ctgan"] = Field(
         default="gaussian_copula",
         json_schema_extra={
             "label": "Method",
@@ -49,12 +51,7 @@ class FittedTableSettings(KindSettings):
             "options": [
                 {"value": "gaussian_copula", "label": "Gaussian copula (fast, keeps column shapes and correlations)"},
                 {"value": "tvae", "label": "TVAE (neural network, learns non-linear relations; slower)"},
-                {
-                    "value": "ctgan",
-                    "label": "CTGAN",
-                    "disabled": True,
-                    "note": "Coming soon: needs the ctgan package (D25 phase 4 follow-up)",
-                },
+                {"value": "ctgan", "label": "CTGAN (conditional GAN, good with rare categories; slowest)"},
             ],
         },
     )
@@ -69,13 +66,13 @@ class FittedTableSettings(KindSettings):
         ge=1,
         le=MAX_EPOCHS,
         description="Passes over the table while fitting",
-        json_schema_extra={"label": "Epochs", "type": "number", "showWhen": {"method": ["tvae"]}},
+        json_schema_extra={"label": "Epochs", "type": "number", "showWhen": {"method": NEURAL}},
     )
     batch_size: int = Field(
         default=500,
         ge=16,
         le=10_000,
-        json_schema_extra={"label": "Batch size", "type": "number", "advanced": True, "showWhen": {"method": ["tvae"]}},
+        json_schema_extra={"label": "Batch size", "type": "number", "advanced": True, "showWhen": {"method": NEURAL}},
     )
     hidden_dim: int = Field(
         default=128,
@@ -85,18 +82,19 @@ class FittedTableSettings(KindSettings):
             "label": "Hidden units",
             "type": "number",
             "advanced": True,
-            "showWhen": {"method": ["tvae"]},
+            "showWhen": {"method": NEURAL},
         },
     )
     latent_dim: int = Field(
         default=32,
         ge=2,
         le=256,
+        description="TVAE: the size of the latent code; CTGAN: the size of the noise",
         json_schema_extra={
             "label": "Latent size",
             "type": "number",
             "advanced": True,
-            "showWhen": {"method": ["tvae"]},
+            "showWhen": {"method": NEURAL},
         },
     )
     learning_rate: float = Field(
@@ -169,6 +167,17 @@ def generate_fitted(s: FittedTableSettings, rows: int, ctx: GenerationContext) -
         info |= {"epochs": epochs, "loss": round(model.loss, 4), "device": model.device}
         ctx.progress(1.0, "Drawing rows")
         drawn = model.sample(rows, ctx.seed + 1)
+    elif s.method == "ctgan":
+        ctgan_config = CtganConfig(epochs, s.batch_size, s.hidden_dim, s.latent_dim)
+        ctgan = Ctgan.fit(frame, codec, ctgan_config, ctx.seed, ctx.checkpoint, ctx.progress)
+        info |= {
+            "epochs": epochs,
+            "loss": round(ctgan.loss, 4),
+            "discriminator_loss": round(ctgan.discriminator_loss, 4),
+            "device": ctgan.device,
+        }
+        ctx.progress(1.0, "Drawing rows")
+        drawn = ctgan.sample(rows, ctx.seed + 1)
     else:
         ctx.progress(0.0, "Fitting the table model")
         copula = GaussianCopula.fit(frame, codec, ctx.seed, ctx.checkpoint)

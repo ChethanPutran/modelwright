@@ -41,7 +41,7 @@ generator (registry, per modality)  ->  verifier chain (ordered steps)  ->  data
 |---|---|---|---|
 | tabular | `sklearn.datasets.make_classification` / `make_regression` (known ground truth) | scikit-learn (installed) | CPU, seconds |
 | tabular | Schema-driven: columns with distributions, categories, formulas, constraints (numpy, Faker or Mimesis for names, dates, addresses) | optional `faker` | CPU |
-| tabular | Fitted synthesiser from a real table: Gaussian copula, CTGAN, TVAE | `ctgan` or `sdv` (check the SDV licence) | CPU/GPU, phase 4 |
+| tabular | Fitted synthesiser from a real table: Gaussian copula, CTGAN, TVAE | written here on PyTorch and scikit-learn (`ctgan`, `rdt` and `sdv` are BUSL-1.1) | CPU/GPU, phase 4 |
 | text | Template and grammar expansion (slots, lists) for structured text | none | CPU |
 | text | LLM generation from a taxonomy, seed prompts or few-shot examples (Self-Instruct and Evol-Instruct style); classification data with a label per row; instruction/response pairs | an LLM backend (§5) | API cost or GPU |
 | text | Paraphrase and back-translation of real rows | LLM or translation model | GPU/API |
@@ -337,11 +337,12 @@ Phase 4 is split: 4a is the fitted tabular generator below; 4b (diffusion images
 - **Gaussian copula:** every numeric column keeps its own distribution (sampled by quantile from the real values); categories take a random point inside their share of the unit interval; one correlation matrix of the normal scores (kept positive definite) carries the dependence between columns. Seconds on CPU.
 - **TVAE:** numeric columns standardised, categories one-hot, a small encoder and decoder (`hidden_dim`, `latent_dim`), squared error plus cross-entropy per category block plus the KL term; rows come from decoding draws of the prior and categories are sampled from the decoder's probabilities. Runs on the GPU when torch finds one. It checks pause and stop each epoch and reports progress.
 - **Column typing** (`plan_columns`): numeric when 95% of values parse as numbers, except whole numbers with at most 10 distinct values (flags, ratings), which are categories; a non-numeric column with more than 200 distinct values, or almost every value different, or long texts is an id or free text and is skipped (listed in the report). Whole-number columns come back as integers, values stay inside the real min and max, and the real share of missing values is kept (the default `validity` verifier then drops those rows and counts them).
-- CTGAN is listed as a disabled option ("needs the ctgan package"); a preview fits on at most 3,000 rows and 15 epochs.
+- **CTGAN** (`ctgan.py`, Xu et al. 2019; built 2026-12-23, branch `feat/ctgan`): each numeric column is fitted with a Bayesian Gaussian mixture (at most 10 modes, a Dirichlet-process prior, modes under 0.5% weight dropped) and a value becomes the one-hot of a mode drawn from its posterior plus its offset from that mode in units of 4 standard deviations; categories are one-hot. Each step conditions the generator on a category picked by log frequency (so rare ones are learned) and gives the discriminator real rows with that category (training-by-sampling); the generator (two residual blocks, tanh for offsets, Gumbel-softmax for one-hots) also pays a cross-entropy for not producing the asked-for category, and the discriminator judges `pac` = 10 rows together (PacGAN) with the Wasserstein loss and a gradient penalty. Adam at 2e-4, betas (0.5, 0.9). New rows are drawn under conditions with the real category frequencies. It shares Epochs, Batch size, Hidden units (both networks) and Latent size (the noise) with the TVAE; it records the generator and discriminator losses. On the test table of a value whose mode depends on the category, 150 epochs learn every category's mode, a 5% one included; against the `ctgan` package at the same sizes it reaches a similar correlation on the TVAE test table (0.39 against 0.44 after 300 epochs).
+- A preview fits on at most 3,000 rows and 15 epochs.
 
 **Provenance and checks.** Rows are `variant="synthetic"` as for every kind. The fit's details (method, rows learned, columns, skipped columns, epochs, loss, device) are in `metrics.generation.fitted`, shown in the preview and the report. A fitted generator can resemble real rows, so the kind's description points to the `fidelity` verifier (phase 3), which compares with the same table and drops copies.
 
-**Differences from §4.** The Gaussian copula and TVAE are written here instead of using `ctgan` or `sdv` (a dependency and, for SDV, a licence to check); CTGAN follows with the package. Column lookups for a pipeline read a sample of the table, so a skipped id column is recognised by its share of distinct values.
+**Differences from §4.** The Gaussian copula, TVAE and CTGAN are written here instead of using `ctgan` or `sdv`: those packages and their `rdt` dependency are under the Business Source License 1.1, which restricts production use. Column lookups for a pipeline read a sample of the table, so a skipped id column is recognised by its share of distinct values.
 
 ### 8.14 UI leftovers of phases 1 and 3 (as built)
 
@@ -509,7 +510,7 @@ Train:    Pipeline canvas → data_pipeline stage (or the dataset directly) → 
    No new dependency.
 2. **LLM text generation.** The three backends, taxonomy and few-shot prompts, secret names, cost cap, response cache; text verifiers (length, language, refusal, near-duplicate, decontamination); cost in the estimate and runs.
 3. **Fidelity and utility reports.** KS, correlation, nearest-neighbour; TSTR and the real vs real+synthetic comparison in Runs; spot-check grid and exclusion list. Designed in §8.12.
-4. **Heavy generators.** 4a: tables learned from a real table (Gaussian copula, TVAE; §8.13). 4b: diffusion images, TTS, VLM captions as GPU units; CTGAN with the `ctgan` package.
+4. **Heavy generators.** 4a: tables learned from a real table (Gaussian copula, TVAE; §8.13). 4b: diffusion images, TTS, VLM captions as GPU units; CTGAN (written here, §8.13).
 5. **Later:** simulators as container sources (BlenderProc), differential-privacy synthesisers (research, D11 §6).
 
 ## 11. Open questions (defaults in brackets)

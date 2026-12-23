@@ -17,6 +17,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 - `__init__.py`: Data generation (D25): generator kinds per modality, verifiers, the generator document and the run.
 - `config.py`: Limits and defaults of data generation (D25): the single source the API, the generator step and the screen read.
+- `ctgan.py`: CTGAN (Xu et al., 2019, "Modeling Tabular Data using Conditional GAN"), written on PyTorch and scikit-learn.
 - `document.py`: A saved generator's document: which kind, its settings, the seed, the verifier chain and what a run writes.
 - `fidelity.py`: How close generated rows are to real ones (D25 §8.12): per-column distances, correlation drift and the distance of each generated row to its closest real row. Pure functions over pandas frames; the ``fidelity`` verifier calls them.
 - `keys.py`: Row keys (D25 §8.12): the same row has the same key whether it comes from a generator or is read back from the CSV, JSONL or Parquet file a run wrote. The exclusion list and the fidelity verifier's copy check use them.

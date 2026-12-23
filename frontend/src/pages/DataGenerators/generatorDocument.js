@@ -59,7 +59,7 @@ const STOP_REASONS = {
 /** '$0.0123' (four places under a dollar), or '' when there is no cost (a kind that calls no model). */
 export const costText = (cost) => (typeof cost === 'number' ? `$${cost < 1 ? cost.toFixed(4) : cost.toFixed(2)}` : '');
 
-const METHOD_LABELS = { gaussian_copula: 'Gaussian copula', tvae: 'TVAE' };
+const METHOD_LABELS = { gaussian_copula: 'Gaussian copula', tvae: 'TVAE', ctgan: 'CTGAN' };
 
 /** What a kind that learns from a table did: the method, the rows and columns it learned, epochs and loss, skipped columns. */
 export function fittedText(fitted) {

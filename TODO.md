@@ -325,4 +325,5 @@ multi-node, PySpark).
 - [x] Phase 4a: tables learned from a real table: Gaussian copula and TVAE (`feat/data-generation-heavy`).
 - [x] Phase 4b: images from prompts (`image.diffusion`, SD-Turbo by default, the `diffusion` extra).
 - [x] Phase 4b: captions from a vision-language model: the `caption_images` data-pipeline step (SmolVLM-256M by default) and the `image_text` output format.
-- [ ] Phase 4b leftovers: TTS (Kokoro-82M); CTGAN with the `ctgan` package; diffusion on a GPU compute unit (D23) and from a local model folder.
+- [x] CTGAN for the fitted-table generator, written on PyTorch and scikit-learn (the `ctgan` package is BUSL-1.1).
+- [ ] Phase 4b leftovers: TTS (Kokoro-82M); diffusion on a GPU compute unit (D23) and from a local model folder.
