@@ -12,6 +12,8 @@ import pandas as pd
 
 from backend.core.features.data_pipelines.rows import Row
 
+RENAMED = "mw_renamed"  # ``DataFrame.attrs`` key a renaming step sets: new column name -> the input column it came from
+
 
 def rows_to_frame(rows: list[Row]) -> pd.DataFrame:
     return pd.DataFrame([row.fields for row in rows], index=range(len(rows)), dtype=object)
@@ -22,9 +24,19 @@ def _clean(value: Any) -> Any:
 
 
 def frame_to_rows(frame: pd.DataFrame, rows: list[Row]) -> list[Row]:
+    """Rows from the result frame. A row keeps only the fields it had: an empty cell of an input column the row did not
+    have is left out (ISS-0558); a renamed column counts as the input column it came from (``RENAMED``)."""
+    inputs = {name for row in rows for name in row.fields}
+    renamed: dict[str, str] = frame.attrs.get(RENAMED, {})
     out = []
     for position, record in zip(frame.index, frame.to_dict(orient="records"), strict=True):
         source = rows[int(position)]
-        fields = {str(key): _clean(value) for key, value in record.items()}
+        fields = {}
+        for key, value in record.items():
+            name, cell = str(key), _clean(value)
+            origin = renamed.get(name, name)
+            if cell is None and origin in inputs and origin not in source.fields:
+                continue
+            fields[name] = cell
         out.append(Row(source.id, fields, source.image, source.variant))
     return out
