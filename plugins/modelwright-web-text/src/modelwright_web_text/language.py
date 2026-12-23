@@ -1,4 +1,5 @@
 """Detect language: fastText's language identification model (176 languages) labels each text, and the step keeps
+the languages asked for. The same model checks generated text: the ``language`` verifier drops generated rows not in
 the languages asked for.
 
 The model (``lid.176.ftz``, under 1 MB, CC BY-SA 3.0) is downloaded on first use into
@@ -16,6 +17,8 @@ from typing import Any
 import fasttext
 from pydantic import Field
 
+from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext, GeneratorError
+from backend.core.engines.data_generation.verifiers import Verifier, VerifierSettings, VerifyResult
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, split_names
 from backend.core.platform.config import settings
@@ -118,4 +121,66 @@ STEP = StepDef(
     run=run_language,
     summary=lambda s: f"{s.keep or 'all'} · ≥ {s.min_score:g}",
     modalities=("text",),
+)
+
+
+class LanguageVerifierSettings(VerifierSettings):
+    columns: list[str] = Field(
+        default_factory=lambda: ["text", "response"],
+        min_length=1,
+        description="Columns to check (those a row lacks are skipped)",
+        json_schema_extra={"label": "Text columns", "type": "tags"},
+    )
+    keep: list[str] = Field(
+        default_factory=lambda: ["en"],
+        min_length=1,
+        description="Language codes a text may be in (en, de, el, ...)",
+        json_schema_extra={"label": "Languages", "type": "tags"},
+    )
+    min_score: float = Field(
+        default=0.65,
+        ge=0.0,
+        le=1.0,
+        description="Texts the model is less sure of are dropped",
+        json_schema_extra={"label": "Least confidence", "type": "probability"},
+    )
+
+
+def check_language(records: list[GeneratedRecord], s: LanguageVerifierSettings, ctx: GenerationContext) -> VerifyResult:
+    wanted = {code.strip().lower() for code in s.keep if code.strip()}
+    if not wanted:
+        raise GeneratorError("Enter at least one language code", "keep")
+    try:
+        model = load_model(default_model_path())
+    except (OSError, ValueError) as exc:
+        raise GeneratorError(f"Cannot load the language model {MODEL_NAME}: {exc}") from exc
+    kept = []
+    found: dict[str, int] = {}
+    for index, record in enumerate(records):
+        if index % 500 == 0:
+            ctx.checkpoint()
+        texts = [" ".join(v.split()) for c in s.columns if isinstance(v := record.fields.get(c), str)]
+        ok = True
+        for text in filter(None, texts):
+            labels, scores = model.predict(text, k=1)
+            language = labels[0].removeprefix(LABEL_PREFIX) if labels else ""
+            found[language] = found.get(language, 0) + 1
+            if language not in wanted or (float(scores[0]) if len(scores) else 0.0) < s.min_score:
+                ok = False
+                break
+        if ok:
+            kept.append(record)
+    dropped = len(records) - len(kept)
+    return VerifyResult(
+        kept, {"wrong_language": dropped} if dropped else {}, {"languages": dict(sorted(found.items()))}
+    )
+
+
+VERIFIER = Verifier(
+    id="language",
+    name="Language",
+    description="Drops texts not in the languages you list (fastText language identification, 176 languages).",
+    modalities=frozenset({"text"}),
+    settings=LanguageVerifierSettings,
+    check=check_language,
 )

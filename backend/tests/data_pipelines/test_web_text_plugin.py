@@ -1,5 +1,6 @@
-"""The ``modelwright-web-text`` plugin (kind ``data_step``): a WARC crawl becomes clean, English, deduplicated,
-tokenized text through its steps and the built-in text steps; the steps leave with the plugin."""
+"""The ``modelwright-web-text`` plugin (kinds ``data_step`` and ``data_verifier``): a WARC crawl becomes clean,
+English, deduplicated, tokenized text through its steps and the built-in text steps; its language verifier drops
+generated text in other languages; both leave with the plugin."""
 
 from __future__ import annotations
 
@@ -12,6 +13,10 @@ from typing import Any
 import pytest
 from first_party_plugins import registered, web_text_ready
 
+from backend.core.engines.data_generation import GeneratedRecord, GenerationContext, generate, parse
+from backend.core.engines.data_generation.records import GeneratorError
+from backend.core.engines.data_generation.verifiers import VERIFIERS, Verifier, register_verifier
+from backend.core.features.data_generators.catalog import verifier_catalog
 from backend.core.features.data_pipelines import DocumentError, engine, graph, step_catalog
 from backend.core.features.data_pipelines.rows import Row
 from backend.core.features.data_pipelines.steps import STEPS, StepDef
@@ -90,6 +95,13 @@ def plugin(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
         yield module
 
 
+def unload(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove what the plugin registers, for this test: an app start-up in this process may have loaded it."""
+    for step_id in ("warc_source", "extract_text", "detect_language", "tokenize"):
+        monkeypatch.delitem(STEPS, step_id, raising=False)
+    monkeypatch.delitem(VERIFIERS, "language", raising=False)
+
+
 def run(store: Any, *steps: tuple[str, dict[str, Any]]) -> list[Row]:
     nodes = [node(f"s{i}", step, **settings) for i, (step, settings) in enumerate(steps)]
     ids = [n["id"] for n in nodes]
@@ -141,8 +153,7 @@ def test_the_plugin_adds_text_steps_and_disabling_removes_them(monkeypatch: pyte
     def catalog() -> dict[str, Any]:
         return {step["id"]: step for step in step_catalog()}
 
-    for step_id in ("warc_source", "extract_text", "detect_language", "tokenize"):
-        monkeypatch.delitem(STEPS, step_id, raising=False)  # an app start-up in this process may have loaded it
+    unload(monkeypatch)
 
     assert "warc_source" not in catalog()
     with registered("modelwright-web-text"):
@@ -169,3 +180,50 @@ def test_a_data_step_needs_its_kind_and_a_free_id() -> None:
     context_ = PluginContext("p", ["data_step"])
     with pytest.raises(PluginError, match="already registered"):
         context_.register_data_step(step)
+
+
+def test_the_language_verifier_drops_generated_text_in_other_languages(plugin: Any) -> None:
+    doc = {
+        "modality": "text",
+        "kind": "text.template",
+        "settings": {"templates": ["greek: " + GREEK, "english: " + STORY]},
+        "verifiers": [{"id": "language", "settings": {"columns": ["text"], "keep": ["en"]}}],
+        "output": {"format": "csv"},
+    }
+    result = generate(parse(doc), 40, GenerationContext(seed=0))
+    assert result.records and all(r.fields["label"] == "english" for r in result.records)
+    assert result.dropped["language:wrong_language"] == 40 - len(result.records)
+
+    verifier = VERIFIERS["language"]
+    rows = [GeneratedRecord({"text": STORY, "response": GREEK}), GeneratedRecord({"text": STORY, "other": GREEK})]
+    checked = verifier.check(rows, verifier.settings(), GenerationContext(seed=0))
+    assert checked.kept == rows[1:] and checked.dropped == {"wrong_language": 1}
+    assert checked.metrics["languages"] == {"el": 1, "en": 2}
+    unsure = verifier.check(rows[1:], verifier.settings(min_score=0.99), GenerationContext(seed=0))
+    assert unsure.kept == []
+    with pytest.raises(GeneratorError, match="at least one language"):
+        verifier.check(rows, verifier.settings(keep=[" "]), GenerationContext(seed=0))
+
+
+def test_the_language_verifier_leaves_with_the_plugin(monkeypatch: pytest.MonkeyPatch) -> None:
+    unload(monkeypatch)
+    with registered("modelwright-web-text"):
+        listed = {v["id"]: v for v in verifier_catalog()}
+        assert listed["language"]["modalities"] == ["text"]
+        assert {f["key"] for f in listed["language"]["fields"]} >= {"columns", "keep", "min_score"}
+    assert "language" not in VERIFIERS
+    doc = {"modality": "text", "kind": "text.template", "verifiers": [{"id": "language"}], "output": {"format": "csv"}}
+    with pytest.raises(GeneratorError, match="needs the plugin enabled"):
+        parse(doc)
+
+
+def test_a_data_verifier_needs_its_kind_and_a_free_id() -> None:
+    taken = Verifier(**{**VERIFIERS["dedup"].__dict__})
+    with pytest.raises(PluginError, match="does not declare the kind 'data_verifier'"):
+        PluginContext("p", ["data_step"]).register_data_verifier(taken)
+    with pytest.raises(PluginError, match="already registered"):
+        PluginContext("p", ["data_verifier"]).register_data_verifier(taken)
+    undo = register_verifier(Verifier(**{**VERIFIERS["dedup"].__dict__, "id": "mine"}))
+    assert "mine" in VERIFIERS
+    undo()
+    assert "mine" not in VERIFIERS

@@ -30,7 +30,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `config.MAX_EXCLUSIONS`, `default_document`, `generate`, `keys.row_key`, `kinds.fitted_table.columns_of`, `parse`, `utility.MAX_UTILITY_ROWS`, `utility.Task`, `utility.evaluate_utility`
+`DEFAULT_PREVIEW_ROWS`, `DEFAULT_RUN_ROWS`, `GENERATOR_KINDS`, `GenerationContext`, `GeneratorError`, `MAX_PREVIEW_ROWS`, `MAX_ROWS_PER_RUN`, `ParsedGenerator`, `VERIFIERS`, `config.MAX_EXCLUSIONS`, `default_document`, `generate`, `keys.row_key`, `kinds.fitted_table.columns_of`, `parse`, `utility.MAX_UTILITY_ROWS`, `utility.Task`, `utility.evaluate_utility`, `verifiers.Verifier`, `verifiers.register_verifier`
 
 ### Depends on
 
@@ -38,7 +38,7 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 
 ### Imported by
 
-`api.routes`, `api.schemas`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`
+`api.routes`, `api.schemas`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.plugins`
 
 ### Settings read
 
@@ -54,5 +54,6 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
+- `backend/tests/data_pipelines/test_web_text_plugin.py`
 
 <!-- module-facts:end -->

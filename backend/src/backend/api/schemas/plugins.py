@@ -10,7 +10,7 @@ from pydantic import Field
 from backend.api.schemas.base import Contract
 from backend.api.schemas.common import UserRef
 
-PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine"]
+PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"]
 
 
 class PluginKind(Contract):
@@ -88,6 +88,7 @@ class PluginCatalog(Contract):
             {"id": "data_framework", "label": "Data-pipeline frameworks"},
             {"id": "data_step", "label": "Data-pipeline steps"},
             {"id": "processing_engine", "label": "Processing engines"},
+            {"id": "data_verifier", "label": "Data-generation verifiers"},
         ],
         "items": [Plugin.EXAMPLE],
         "unreadable": [],

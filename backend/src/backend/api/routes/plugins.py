@@ -39,6 +39,7 @@ KIND_LABELS = {
     "data_framework": "Data-pipeline frameworks",
     "data_step": "Data-pipeline steps",
     "processing_engine": "Processing engines",
+    "data_verifier": "Data-generation verifiers",
 }
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")
 

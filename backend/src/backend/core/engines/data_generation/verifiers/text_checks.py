@@ -1,6 +1,6 @@
 """Verifiers for generated text (D25 §6, phase 2): model refusals and boilerplate, near-duplicates (MinHash over word
 shingles, banded so only likely pairs are compared) and decontamination against an evaluation dataset (word n-gram
-overlap). A language check needs a language-identification dependency and is a follow-up."""
+overlap). The language check needs fastText and comes with the ``modelwright-web-text`` plugin."""
 
 from __future__ import annotations
 

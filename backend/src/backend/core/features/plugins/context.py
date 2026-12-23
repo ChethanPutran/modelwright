@@ -1,5 +1,5 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
-frameworks and steps, and processing engines of the Preprocessing and Featurize stages.
+frameworks and steps, processing engines of the Preprocessing and Featurize stages, and data-generation verifiers.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
@@ -96,6 +97,15 @@ class PluginContext:
             stages = (["preprocessing"] if engine.preprocess_text else []) + (["featurize"] if engine.featurize else [])
             for stage in stages:
                 self._undo.append(register_rule(EnvironmentRule(stage, "engine", engine.id, engine.environment)))
+
+    def register_data_verifier(self, verifier: Verifier) -> None:
+        """Add a check over generated records (kind ``data_verifier``): generators of its modalities can add it to
+        their verifier chain."""
+        self._require_kind("data_verifier")
+        try:
+            self._undo.append(register_verifier(verifier))
+        except ValueError as exc:
+            raise PluginError(str(exc)) from exc
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""
