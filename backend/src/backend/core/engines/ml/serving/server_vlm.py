@@ -25,6 +25,7 @@ MAX_BATCH = int(os.environ.get("MAX_IMAGES", "8"))
 MAX_NEW_TOKENS = int(os.environ.get("MAX_NEW_TOKENS", "128"))
 torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
 
+# GPU deployments set DEVICE=cuda (D26 §5.5).
 model, processor = vlm_runtime.load(MODEL_DIR, device=os.environ.get("DEVICE", "cpu"))
 PROMPT = vlm_runtime.trained_prompt(MODEL_DIR)
 STARTED = time.time()
@@ -66,6 +67,7 @@ def health():
 def model_info():
     return {
         "architecture": type(model).__name__,
+        "device": str(model.device),
         "task": "image_captioning",
         "parameters": sum(p.numel() for p in model.parameters()),
         "prompt": PROMPT,
@@ -98,7 +100,7 @@ def predict(req: PredictRequest):
 
 VLM_DOCKERFILE = """FROM python:3.12-slim
 ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN pip install torch=={torch} torchvision=={torchvision} --index-url https://download.pytorch.org/whl/cpu \\
+RUN pip install torch=={torch} torchvision=={torchvision}{torch_index} \\
  && pip install transformers=={transformers} safetensors pillow fastapi==0.* "uvicorn[standard]"==0.*
 WORKDIR /app
 COPY server.py server_metrics.py vlm_runtime.py /app/

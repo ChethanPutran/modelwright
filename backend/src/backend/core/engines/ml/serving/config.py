@@ -30,7 +30,7 @@ class DeploymentConfig(HubTokenMixin):
         default=False, description="Require an API key (X-API-Key or bearer) on every route but /health"
     )
     gpu: bool = Field(
-        default=False, description="Serve on NVIDIA GPUs (language models; needs the NVIDIA container runtime or device plugin)"
+        default=False, description="Serve on NVIDIA GPUs (not scikit-learn, ONNX or int8 models; needs the NVIDIA container runtime or device plugin)"
     )
     gpu_count: int = Field(default=1, ge=1, le=8, description="GPUs per replica")
     gpu_device_ids: str = Field(

@@ -107,6 +107,19 @@ class GraphModel:
     spec: dict[str, Any]
     info: dict[str, Any] = field(default_factory=dict)
     directory: Path = Path()
+    device: str = "cpu"
+
+    @property
+    def runs_on_cpu_only(self) -> bool:
+        """ONNX Runtime sessions here use the CPU provider and int8 (dynamically quantized) layers are CPU kernels."""
+        return isinstance(self.model, OnnxModule) or self.info.get("format") == "quantized_state_dict"
+
+    def to(self, device: str) -> GraphModel:
+        """Move the model to ``device`` (e.g. ``cuda``); a CPU-only model stays on the CPU."""
+        if not self.runs_on_cpu_only and device != self.device:
+            self.model.to(device)
+            self.device = device
+        return self
 
     @property
     def task(self) -> str:
@@ -183,7 +196,8 @@ class GraphModel:
         outs = []
         with torch.no_grad():
             for start in range(0, len(x), batch_size):
-                outs.append(self.model(torch.from_numpy(x[start : start + batch_size])).float())
+                chunk = torch.from_numpy(x[start : start + batch_size]).to(self.device)
+                outs.append(self.model(chunk).float().cpu())
         return torch.cat(outs) if outs else torch.empty(0)
 
     def predictions(self, outputs: Any, top_k: int = 3) -> list[dict[str, Any]]:

@@ -150,7 +150,7 @@ def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
 
 
 def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path:
-    """The Docker build context of a model server; ``gpu`` builds the image with the CUDA PyTorch wheels (language models)."""
+    """The Docker build context of a model server; ``gpu`` builds the image with the CUDA PyTorch wheels."""
     src = Path(model_path)
     if not src.is_dir():
         raise DeploymentError(f"Model directory not found: {model_path}")
@@ -175,10 +175,8 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
         server, dockerfile = VLM_SERVER_PY, VLM_DOCKERFILE
     else:
         server, dockerfile = SERVER_PY, DOCKERFILE
-    if gpu and server is not SERVER_PY:
-        raise DeploymentError(
-            "GPU serving is available for language models; graph, estimator and vision-language models serve on the CPU"
-        )
+    if gpu:
+        check_gpu_servable(src, server)
     (context_dir / "server.py").write_text(server.lstrip(), encoding="utf-8")
     (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
     extra = ""
@@ -378,6 +376,18 @@ def deploy_model(
         "bind_address": bind_address,
         "api_key_required": bool(api_key),
     }
+
+
+def check_gpu_servable(src: Path, server: str) -> None:
+    """Refuse a GPU for a model whose server would leave it idle: scikit-learn estimators, and graph models exported to
+    ONNX (served with the CPU provider) or quantized to int8 (CPU kernels)."""
+    if server is ESTIMATOR_SERVER_PY:
+        raise DeploymentError("A scikit-learn model serves on the CPU; deploy it without gpu")
+    if server is GRAPH_SERVER_PY:
+        fmt = graph_runtime.read_json(src / graph_runtime.OPTIMIZATION_FILE).get("format")
+        if fmt in ("onnx", "quantized_state_dict"):
+            kind = "exported to ONNX" if fmt == "onnx" else "quantized to int8"
+            raise DeploymentError(f"A graph model {kind} serves on the CPU; deploy it without gpu, or deploy the unoptimized model")
 
 
 def check_gpu_runtime(client: Any) -> None:

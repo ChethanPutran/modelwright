@@ -96,6 +96,7 @@ def health():
 def model_info():
     return {
         "architecture": type(model).__name__,
+        "device": DEVICE,
         "objective": "masked" if MASKED else "causal",
         "parameters": sum(p.numel() for p in model.parameters()),
         "optimization": info or None,

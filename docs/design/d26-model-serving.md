@@ -187,7 +187,9 @@ What differs from §5.1 to §5.7:
 - **Stored inputs** are daily files under the platform host's deployments folder (ISS-0549), listed at
   `GET /deployments/{id}/inputs`.
 - **GPU:** the image takes the default PyTorch wheels (they carry the CUDA libraries; the driver comes from the NVIDIA
-  runtime), not an `nvidia/cuda` base. Language models only (ISS-0550). The deploy checks for the NVIDIA runtime first.
+  runtime), not an `nvidia/cuda` base. Language, graph and vision-language servers move the model and the inputs to
+  `DEVICE`; scikit-learn models, graph models exported to ONNX (CPU provider) and int8 models are refused a GPU
+  (ISS-0550). The deploy checks for the NVIDIA runtime first.
 - **Stop and Start:** Docker only (ISS-0551).
 - **Changing the policy** (ISS-0552): `PATCH /deployments/{id}/policy` (deploy role, audited as
   `deployment_policy_changed`) takes any of the limits, `cors_origins`, `store_inputs`, `store_inputs_sample_rate` and
