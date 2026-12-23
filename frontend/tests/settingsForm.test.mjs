@@ -44,3 +44,45 @@ test('booleans and choices are sent as values; a choice waiting for a restart co
   assert.deepEqual(m.changedValues(more, { ORCHESTRATION_BACKEND: 'shared_memory' }), {});
   assert.deepEqual(m.changedValues(more, { ORCHESTRATION_BACKEND: 'local' }), { ORCHESTRATION_BACKEND: 'local' });
 });
+
+// ---- structure: visibility, search and unsaved changes per section ----------------------------------------------
+
+const backend = {
+  key: 'ORCHESTRATION_BACKEND', label: 'Run steps on', type: 'choice', editable: true, value: 'local', pending: null,
+  options: [{ value: 'local', label: 'This machine' }, { value: 'shared_memory', label: 'Shared workers' }],
+};
+const redis = { key: 'REDIS_URL', label: 'Redis', type: 'text', value: 'redis://x', visible_when: { ORCHESTRATION_BACKEND: ['shared_memory'] } };
+const preempt = { key: 'COMPUTE_PREEMPTION', label: 'Preempt', type: 'boolean', editable: true, value: false };
+const grace = { key: 'GRACE', label: 'Grace', type: 'number', value: 30, visible_when: { COMPUTE_PREEMPTION: [true] } };
+const byKey = Object.fromEntries([backend, redis, preempt, grace].map((f) => [f.key, f]));
+
+test('a field shows only while its controlling setting has a listed value, edits included', () => {
+  assert.equal(m.isVisible(redis, byKey, {}), false);
+  assert.equal(m.isVisible(redis, byKey, { ORCHESTRATION_BACKEND: 'shared_memory' }), true);  // follows the edit
+  assert.equal(m.isVisible(redis, { ...byKey, ORCHESTRATION_BACKEND: { ...backend, pending: 'shared_memory' } }, {}), true);
+  assert.equal(m.isVisible(grace, byKey, { COMPUTE_PREEMPTION: true }), true);
+  assert.equal(m.isVisible(backend, byKey, {}), true);  // no rule
+  assert.equal(m.isVisible({ ...redis, visible_when: { MISSING: ['x'] } }, byKey, {}), true);  // unknown control
+  assert.equal(m.visibilityNote(redis, byKey), 'Used when Run steps on is Shared workers.');
+  assert.equal(m.visibilityNote(grace, byKey), 'Used when Preempt is on.');
+});
+
+const sections = [
+  { id: 'execution', label: 'Execution', groups: [{ title: 'Where steps run', fields: [backend, redis] }] },
+  { id: 'storage', label: 'Storage', groups: [{ title: 'Artifact store', fields: [{ key: 'S3_BUCKET', label: 'S3 bucket', help: '' }] }] },
+];
+
+test('search matches every word across label, variable, help and group, in catalog order', () => {
+  assert.deepEqual(m.searchSettings(sections, '  '), []);
+  const hits = m.searchSettings(sections, 'redis');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].section.id, 'execution');
+  assert.deepEqual(hits[0].fields.map((f) => f.key), ['REDIS_URL']);
+  assert.deepEqual(m.searchSettings(sections, 'artifact bucket')[0].fields.map((f) => f.key), ['S3_BUCKET']);
+  assert.deepEqual(m.searchSettings(sections, 's3_bucket')[0].fields.map((f) => f.key), ['S3_BUCKET']);  // by variable
+});
+
+test('sections with unsaved changes are named', () => {
+  assert.deepEqual([...m.sectionsWithChanges(sections, { ORCHESTRATION_BACKEND: 'shared_memory' })], ['execution']);
+  assert.deepEqual([...m.sectionsWithChanges(sections, {})], []);
+});

@@ -57,6 +57,11 @@ class SettingField(BaseModel):
     step: float | None = Field(default=None, description="For an editable number: 1 for whole numbers")
     requires_restart: bool = Field(default=False, description="For an editable setting: a change applies after a restart")
     overridden: bool = Field(default=False, description="The value was saved from the Settings screen and overrides .env")
+    visible_when: dict[str, list[Any]] = Field(
+        default_factory=dict,
+        description="Shown only while each named setting has one of the listed values (e.g. REDIS_URL while "
+        "ORCHESTRATION_BACKEND is shared_memory); empty = always shown",
+    )
     pending: Any = Field(
         default=None, description="For a setting applied after a restart: the saved value waiting for that restart"
     )
@@ -104,18 +109,31 @@ def _field(
 
 
 def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
-    """The effective configuration, grouped for the Settings screen."""
+    """The effective configuration, grouped for the Settings screen: one section per thing an admin looks for, each in
+    titled groups, with ``visible_when`` hiding fields that do not apply to the chosen mode."""
 
     def f(
-        key: str, label: str, type_: FieldType, help_: str = "", options: list[SettingOption] | None = None
+        key: str,
+        label: str,
+        type_: FieldType,
+        help_: str = "",
+        options: list[SettingOption] | None = None,
+        when: dict[str, list[Any]] | None = None,
     ) -> SettingField:
-        return _field(cfg, key, label, type_, help_, options)
+        field = _field(cfg, key, label, type_, help_, options)
+        field.visible_when = when or {}
+        return field
+
+    shared = {"ORCHESTRATION_BACKEND": ["shared_memory"]}
+    claude, local_model = {"ASSISTANT_PROVIDER": ["anthropic"]}, {"ASSISTANT_PROVIDER": ["openai"]}
+    s3 = {"ARTIFACT_STORE": ["s3"]}
 
     return [
         SettingSection(
             id="general",
             label="General",
             icon="general",
+            description="The application and its chat assistant.",
             groups=[
                 SettingGroup(
                     title="Application",
@@ -131,16 +149,50 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         ),
                     ],
                 ),
+                SettingGroup(
+                    title="Assistant",
+                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API or a local model).",
+                    fields=[
+                        f(
+                            "ASSISTANT_PROVIDER",
+                            "Provider",
+                            "choice",
+                            "A local server must answer the OpenAI chat API with tool calls (vLLM: "
+                            "--enable-auto-tool-choice and a --tool-call-parser).",
+                            [
+                                SettingOption(value="anthropic", label="Claude (Anthropic API)"),
+                                SettingOption(value="openai", label="Local model (OpenAI-compatible, e.g. vLLM)"),
+                            ],
+                        ),
+                        f("ANTHROPIC_API_KEY", "Claude API key", "secret", "Empty means the assistant is off.", when=claude),
+                        f(
+                            "ASSISTANT_BASE_URL",
+                            "Local model URL",
+                            "text",
+                            "For a local model, e.g. http://host.docker.internal:8001/v1. Empty means the assistant is off.",
+                            when=local_model,
+                        ),
+                        f(
+                            "ASSISTANT_API_KEY",
+                            "Local model key",
+                            "secret",
+                            "Only if the server was started with a key.",
+                            when=local_model,
+                        ),
+                        f("ASSISTANT_MODEL", "Model", "text", "For a local model: the name the server serves.", when=local_model),
+                        f("ASSISTANT_TIMEOUT_SECONDS", "Reply timeout (seconds)", "number"),
+                    ],
+                ),
             ],
         ),
         SettingSection(
             id="execution",
-            label="Compute",
+            label="Execution",
             icon="execution",
+            description="Where pipeline steps run and what happens when one cannot start or its worker dies.",
             groups=[
                 SettingGroup(
-                    title="Pipelines",
-                    description="How pipeline steps are run.",
+                    title="Where steps run",
                     fields=[
                         f(
                             "ORCHESTRATION_BACKEND",
@@ -161,59 +213,29 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "Workers of the local job pool; a change resizes it at once (steps are not capped by it, "
                             "ISS-0194).",
                         ),
+                        f("REDIS_URL", "Redis", "text", "The queue shared workers take steps from.", when=shared),
+                        f("SHARED_MEMORY_LEASE_SECONDS", "Worker lease (s)", "number", when=shared),
+                        f("SHARED_MEMORY_NODE_TIMEOUT_SECONDS", "Step timeout (s)", "number", "0 means no limit.", when=shared),
                         f(
                             "COMPUTE_IDLE_GPU_TAKES_CPU",
                             "Idle GPU units take CPU steps",
                             "boolean",
                             "A GPU unit with nothing to do may run a CPU step while no GPU step waits.",
-                        ),
-                        f("REDIS_URL", "Redis", "text", "Used by shared_memory mode."),
-                        f("SHARED_MEMORY_LEASE_SECONDS", "Worker lease (s)", "number"),
-                        f("SHARED_MEMORY_NODE_TIMEOUT_SECONDS", "Step timeout (s)", "number", "0 means no limit."),
-                    ],
-                ),
-                SettingGroup(
-                    title="Cost tracking",
-                    description="The Compute screen prices GPU-hours of steps with these values.",
-                    fields=[
-                        f("COMPUTE_GPU_HOUR_RATE", "Price per GPU-hour", "number", "0 means no rate (costs show 0)."),
-                        f("COMPUTE_CURRENCY", "Currency", "text", "ISO 4217 code, e.g. USD or EUR."),
-                        f("COMPUTE_MONTHLY_BUDGET", "Monthly budget", "number", "0 means no budget."),
-                        f(
-                            "COMPUTE_MACHINE_RATES",
-                            "Machine rates",
-                            "list",
-                            "machine_id=price per GPU-hour; other machines use the price above.",
+                            when=shared,
                         ),
                         f(
-                            "COMPUTE_REQUIRE_REGISTRATION",
-                            "Require machine registration",
-                            "boolean",
-                            "Shared workers must join with a token; results of unregistered machines are refused.",
+                            "COMPUTE_RAY_ADDRESS",
+                            "Ray address",
+                            "text",
+                            "The Ray cluster steps run on.",
+                            when={"ORCHESTRATION_BACKEND": ["ray"]},
                         ),
                     ],
                 ),
                 SettingGroup(
-                    title="Quotas and recovery",
-                    description="Limits per project (a project can override them from Compute) and what happens when a "
-                    "step cannot start or its worker dies.",
+                    title="Recovery and priority",
+                    description="What happens when a step cannot start or its worker dies.",
                     fields=[
-                        f("COMPUTE_QUOTA_MAX_CONCURRENT_STEPS", "Concurrent steps per project", "number", "0 means no limit."),
-                        f("COMPUTE_QUOTA_GPU_HOURS_MONTH", "GPU-hours per project and month", "number", "0 means no limit."),
-                        f("COMPUTE_QUOTA_MEMORY_GB", "Reserved memory per project (GB)", "number", "0 means no limit."),
-                        f(
-                            "COMPUTE_FAIR_SHARE_HOURS",
-                            "Fair-share window (hours)",
-                            "number",
-                            "Waiting steps of the project that used the least compute in this window go first; 0 orders "
-                            "them by priority and age only.",
-                        ),
-                        f(
-                            "COMPUTE_ENFORCE_BUDGET",
-                            "Enforce the monthly budget",
-                            "boolean",
-                            "Refuse new GPU steps once the month's cost reaches the budget.",
-                        ),
                         f(
                             "COMPUTE_PREEMPTION",
                             "Preempt lower-priority steps",
@@ -226,6 +248,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "number",
                             "Time a preempted training step gets to save a checkpoint and end before it is cancelled. "
                             "0 cancels it at once.",
+                            when={"COMPUTE_PREEMPTION": [True]},
                         ),
                         f(
                             "COMPUTE_CRASH_RESUME_MAX_ATTEMPTS",
@@ -234,21 +257,26 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "Times a step whose worker died is queued again, resuming from its latest checkpoint. "
                             "0 means no limit and no resume.",
                         ),
-                        f("COMPUTE_RAY_ADDRESS", "Ray address", "text", "For ORCHESTRATION_BACKEND=ray."),
-                        f("COMPUTE_CLOUD_SSH_KEY_PATH", "Cloud GPU SSH key file", "path", "Private key used to start workers on provisioned GPU machines."),
-                        f("COMPUTE_CLOUD_SSH_USER", "Cloud GPU SSH user", "text"),
-                        f("COMPUTE_LAMBDA_API_KEY", "Lambda Cloud API key", "secret"),
+                    ],
+                ),
+            ],
+        ),
+        SettingSection(
+            id="machines",
+            label="Machines",
+            icon="machines",
+            description="Machines that join as workers, the containers they run, cloud GPUs and clusters.",
+            groups=[
+                SettingGroup(
+                    title="Joining machines",
+                    description="What Register Machine (Compute) gives a new machine.",
+                    fields=[
                         f(
-                            "COMPUTE_LAMBDA_SSH_KEY_NAME",
-                            "Lambda SSH key name",
-                            "text",
-                            "Name of the SSH key registered at Lambda whose private key is the cloud GPU SSH key file.",
+                            "COMPUTE_REQUIRE_REGISTRATION",
+                            "Require machine registration",
+                            "boolean",
+                            "Shared workers must join with a token; results of unregistered machines are refused.",
                         ),
-                        f("COMPUTE_LAMBDA_API_URL", "Lambda Cloud API", "text"),
-                        f("COMPUTE_RUNPOD_API_KEY", "RunPod API key", "secret"),
-                        f("COMPUTE_RUNPOD_API_URL", "RunPod API", "text"),
-                        f("COMPUTE_RUNPOD_CLOUD", "RunPod cloud", "text", "SECURE or COMMUNITY."),
-                        f("COMPUTE_RUNPOD_DISK_GB", "RunPod container disk (GB)", "number"),
                         f(
                             "COMPUTE_WORKER_PACKAGE",
                             "Worker package",
@@ -263,6 +291,11 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "The REDIS_URL a machine you register joins with, when it reaches Redis by another "
                             "address than this server (empty = REDIS_URL).",
                         ),
+                    ],
+                ),
+                SettingGroup(
+                    title="Worker containers and environments",
+                    fields=[
                         f(
                             "COMPUTE_WORKER_IMAGE",
                             "Worker image",
@@ -283,19 +316,43 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "list",
                             "environment=image, for engines with their own dependencies (docker runtime).",
                         ),
+                    ],
+                ),
+                SettingGroup(
+                    title="Cloud GPUs",
+                    description="Machines the Compute screen creates or reaches: over SSH, on Lambda Cloud or on RunPod.",
+                    fields=[
                         f(
-                            "SPARK_MASTER_URL",
-                            "Spark cluster",
-                            "text",
-                            "Where the Spark plugin (modelwright-spark) runs its jobs: spark://host:7077, yarn or "
-                            "k8s://...; empty = a local Spark inside the worker.",
+                            "COMPUTE_CLOUD_SSH_KEY_PATH",
+                            "Cloud GPU SSH key file",
+                            "path",
+                            "Private key used to start workers on provisioned GPU machines.",
                         ),
+                        f("COMPUTE_CLOUD_SSH_USER", "Cloud GPU SSH user", "text"),
+                        f("COMPUTE_LAMBDA_API_KEY", "Lambda Cloud API key", "secret"),
+                        f(
+                            "COMPUTE_LAMBDA_SSH_KEY_NAME",
+                            "Lambda SSH key name",
+                            "text",
+                            "Name of the SSH key registered at Lambda whose private key is the cloud GPU SSH key file.",
+                        ),
+                        f("COMPUTE_LAMBDA_API_URL", "Lambda Cloud API", "text"),
+                        f("COMPUTE_RUNPOD_API_KEY", "RunPod API key", "secret"),
+                        f("COMPUTE_RUNPOD_API_URL", "RunPod API", "text"),
+                        f("COMPUTE_RUNPOD_CLOUD", "RunPod cloud", "text", "SECURE or COMMUNITY."),
+                        f("COMPUTE_RUNPOD_DISK_GB", "RunPod container disk (GB)", "number"),
+                    ],
+                ),
+                SettingGroup(
+                    title="Kubernetes",
+                    description="The cluster a kubernetes node runs its worker pods in.",
+                    fields=[
                         f(
                             "COMPUTE_KUBERNETES_CONTEXT",
                             "Kubernetes context",
                             "text",
-                            "kubeconfig context of the cluster a kubernetes node runs its worker pods in; empty = the "
-                            "in-cluster service account, else the current context.",
+                            "kubeconfig context of the cluster; empty = the in-cluster service account, else the "
+                            "current context.",
                         ),
                         f("COMPUTE_KUBERNETES_NAMESPACE", "Kubernetes namespace", "text", "Namespace of the worker pods."),
                         f(
@@ -305,11 +362,68 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "How long a stopping worker pod may finish its step before it is killed.",
                         ),
                         f("COMPUTE_KUBERNETES_PULL_SECRET", "Kubernetes image pull secret", "text"),
+                    ],
+                ),
+                SettingGroup(
+                    title="Spark",
+                    description="Where the Spark plugin (modelwright-spark) runs its jobs.",
+                    fields=[
                         f(
-                            "SPARK_CONF",
-                            "Spark settings",
+                            "SPARK_MASTER_URL",
+                            "Spark cluster",
+                            "text",
+                            "spark://host:7077, yarn or k8s://...; empty = a local Spark inside the worker.",
+                        ),
+                        f("SPARK_CONF", "Spark settings", "list", "spark.key=value entries passed to every Spark job."),
+                    ],
+                ),
+            ],
+        ),
+        SettingSection(
+            id="costs",
+            label="Costs & quotas",
+            icon="costs",
+            description="How compute is priced, the monthly budget and the limits each project gets.",
+            groups=[
+                SettingGroup(
+                    title="Prices",
+                    description="The Compute screen prices GPU-hours of steps with these values.",
+                    fields=[
+                        f("COMPUTE_GPU_HOUR_RATE", "Price per GPU-hour", "number", "0 means no rate (costs show 0)."),
+                        f("COMPUTE_CURRENCY", "Currency", "text", "ISO 4217 code, e.g. USD or EUR."),
+                        f(
+                            "COMPUTE_MACHINE_RATES",
+                            "Machine rates",
                             "list",
-                            "spark.key=value entries passed to every Spark job (modelwright-spark plugin).",
+                            "machine_id=price per GPU-hour; other machines use the price above.",
+                        ),
+                    ],
+                ),
+                SettingGroup(
+                    title="Budget",
+                    fields=[
+                        f("COMPUTE_MONTHLY_BUDGET", "Monthly budget", "number", "0 means no budget."),
+                        f(
+                            "COMPUTE_ENFORCE_BUDGET",
+                            "Enforce the monthly budget",
+                            "boolean",
+                            "Refuse new GPU steps once the month's cost reaches the budget.",
+                        ),
+                    ],
+                ),
+                SettingGroup(
+                    title="Per-project quotas",
+                    description="Limits per project; a project can override them from Compute.",
+                    fields=[
+                        f("COMPUTE_QUOTA_MAX_CONCURRENT_STEPS", "Concurrent steps per project", "number", "0 means no limit."),
+                        f("COMPUTE_QUOTA_GPU_HOURS_MONTH", "GPU-hours per project and month", "number", "0 means no limit."),
+                        f("COMPUTE_QUOTA_MEMORY_GB", "Reserved memory per project (GB)", "number", "0 means no limit."),
+                        f(
+                            "COMPUTE_FAIR_SHARE_HOURS",
+                            "Fair-share window (hours)",
+                            "number",
+                            "Waiting steps of the project that used the least compute in this window go first; 0 orders "
+                            "them by priority and age only.",
                         ),
                     ],
                 ),
@@ -319,6 +433,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
             id="storage",
             label="Storage",
             icon="storage",
+            description="Where runs write, the run history and the artifact store.",
             groups=[
                 SettingGroup(
                     title="Folders",
@@ -332,33 +447,42 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                     ],
                 ),
                 SettingGroup(
-                    title="Run history and artifacts",
+                    title="Run history",
                     fields=[
                         f("RUN_STORE_URL", "Run history database", "text", "Empty means SQLite at var/runs.db."),
+                    ],
+                ),
+                SettingGroup(
+                    title="Artifact store",
+                    fields=[
                         f(
                             "ARTIFACT_STORE",
                             "Artifact store",
                             "text",
                             "local keeps files; s3 also uploads step outputs.",
                         ),
-                        f("S3_ENDPOINT_URL", "S3 endpoint", "text", "Empty means AWS S3."),
-                        f("S3_BUCKET", "S3 bucket", "text"),
-                        f("S3_REGION", "S3 region", "text"),
-                        f("S3_ACCESS_KEY_ID", "S3 access key", "secret"),
-                        f("S3_SECRET_ACCESS_KEY", "S3 secret key", "secret"),
+                        f("S3_ENDPOINT_URL", "S3 endpoint", "text", "Empty means AWS S3.", when=s3),
+                        f("S3_BUCKET", "S3 bucket", "text", when=s3),
+                        f("S3_REGION", "S3 region", "text", when=s3),
+                        f("S3_ACCESS_KEY_ID", "S3 access key", "secret", when=s3),
+                        f("S3_SECRET_ACCESS_KEY", "S3 secret key", "secret", when=s3),
                     ],
                 ),
+            ],
+        ),
+        SettingSection(
+            id="data",
+            label="Data inputs",
+            icon="data",
+            description="What stages, uploads, scrapers and data generators may read or reach.",
+            groups=[
                 SettingGroup(
-                    title="Inputs and uploads",
+                    title="Uploads",
+                    fields=[f("MAX_UPLOAD_MB", "Upload limit (MB)", "number", "Checked from the next upload.")],
+                ),
+                SettingGroup(
+                    title="Input paths",
                     fields=[
-                        f("MAX_UPLOAD_MB", "Upload limit (MB)", "number", "Checked from the next upload."),
-                        f(
-                            "SCRAPER_MAX_REQUESTS_PER_SECOND",
-                            "Scraper rate ceiling (requests/s)",
-                            "number",
-                            "Each scraper is held to it, whatever its run asks for; applies from the next run "
-                            "(shared workers: after they restart).",
-                        ),
                         f(
                             "INPUT_PATH_ROOTS",
                             "Extra input folders",
@@ -366,6 +490,18 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "Folders stage inputs may read besides the runtime folder.",
                         ),
                         f("INPUT_PATH_CHECK", "Check input paths", "boolean"),
+                    ],
+                ),
+                SettingGroup(
+                    title="Scrapers and model servers",
+                    fields=[
+                        f(
+                            "SCRAPER_MAX_REQUESTS_PER_SECOND",
+                            "Scraper rate ceiling (requests/s)",
+                            "number",
+                            "Each scraper is held to it, whatever its run asks for; applies from the next run "
+                            "(shared workers: after they restart).",
+                        ),
                         f(
                             "SCRAPER_ALLOW_PRIVATE_NETWORKS",
                             "Scrapers may reach private networks",
@@ -384,8 +520,9 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
         ),
         SettingSection(
             id="security",
-            label="Access",
+            label="Security",
             icon="security",
+            description="Sign-in, secrets, the audit log and which browsers may call the API.",
             groups=[
                 SettingGroup(
                     title="Sign-in",
@@ -416,8 +553,9 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
         ),
         SettingSection(
             id="deployment",
-            label="Deploy",
+            label="Deployment",
             icon="deployment",
+            description="How model servers are built and started.",
             groups=[
                 SettingGroup(
                     title="Model containers",
@@ -437,33 +575,6 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "Set a different name on each stack sharing one Docker host; each then manages only its "
                             "own model containers. Leave empty on the stack whose deployments predate the setting.",
                         ),
-                    ],
-                ),
-                SettingGroup(
-                    title="Assistant",
-                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API or a local model).",
-                    fields=[
-                        f(
-                            "ASSISTANT_PROVIDER",
-                            "Provider",
-                            "choice",
-                            "A local server must answer the OpenAI chat API with tool calls (vLLM: "
-                            "--enable-auto-tool-choice and a --tool-call-parser).",
-                            [
-                                SettingOption(value="anthropic", label="Claude (Anthropic API)"),
-                                SettingOption(value="openai", label="Local model (OpenAI-compatible, e.g. vLLM)"),
-                            ],
-                        ),
-                        f("ANTHROPIC_API_KEY", "Claude API key", "secret", "Empty means the assistant is off."),
-                        f(
-                            "ASSISTANT_BASE_URL",
-                            "Local model URL",
-                            "text",
-                            "For a local model, e.g. http://host.docker.internal:8001/v1. Empty means the assistant is off.",
-                        ),
-                        f("ASSISTANT_API_KEY", "Local model key", "secret", "Only if the server was started with a key."),
-                        f("ASSISTANT_MODEL", "Model", "text", "For a local model: the name the server serves."),
-                        f("ASSISTANT_TIMEOUT_SECONDS", "Reply timeout (seconds)", "number"),
                     ],
                 ),
             ],

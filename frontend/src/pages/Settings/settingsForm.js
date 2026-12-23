@@ -45,3 +45,53 @@ export function fieldErrors(err) {
   }
   return errors;
 }
+
+// The value a field has on screen: the edit when there is one, else a value waiting for a restart, else the one in effect.
+export function screenValue(field, drafts) {
+  if (field.key in drafts) return field.type === 'boolean' ? Boolean(drafts[field.key]) : drafts[field.key];
+  return field.pending ?? field.value;
+}
+
+// Whether a field applies: every setting its `visible_when` names has one of the listed values on screen. A rule that
+// names a setting the catalog does not have is ignored.
+export function isVisible(field, byKey, drafts) {
+  return Object.entries(field.visible_when || {}).every(
+    ([key, values]) => !byKey[key] || values.includes(screenValue(byKey[key], drafts)),
+  );
+}
+
+// Why a hidden field is hidden, e.g. "Used when Run steps on is Shared workers (Redis queue)".
+export function visibilityNote(field, byKey) {
+  const parts = Object.entries(field.visible_when || {}).filter(([key]) => byKey[key]).map(([key, values]) => {
+    const control = byKey[key];
+    const label = (v) => (control.options || []).find((o) => o.value === v)?.label
+      || (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
+    return `${control.label} is ${values.map(label).join(' or ')}`;
+  });
+  return parts.length ? `Used when ${parts.join(' and ')}.` : '';
+}
+
+// Search across every section: fields whose label, variable, help or group title holds every word of the query,
+// as [{ section, group, fields }] in catalog order.
+export function searchSettings(sections, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const out = [];
+  for (const section of sections) {
+    for (const group of section.groups) {
+      const fields = group.fields.filter((field) => {
+        const text = [field.label, field.key, field.help, group.title, section.label].join(' ').toLowerCase();
+        return words.every((w) => text.includes(w));
+      });
+      if (fields.length) out.push({ section, group, fields });
+    }
+  }
+  return out;
+}
+
+// The ids of sections that hold an unsaved change.
+export function sectionsWithChanges(sections, changes) {
+  return new Set(
+    sections.filter((s) => s.groups.some((g) => g.fields.some((f) => f.key in changes))).map((s) => s.id),
+  );
+}

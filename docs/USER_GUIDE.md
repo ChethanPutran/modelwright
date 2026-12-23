@@ -6,6 +6,12 @@
 that file and restarting the API. A few can be changed on the screen: enter a value within the range shown next to it
 and press **Save**. A value out of range is refused, with the reason under the field.
 
+The settings are grouped into tabs (General, Execution, Machines, Costs & quotas, Storage, Data inputs, Security,
+Deployment), each in titled groups. The search box above the tabs finds a setting by its name, its variable (e.g.
+`REDIS_URL`) or its help text, across every tab. A setting that only matters for a choice (the Redis settings for shared
+workers, the S3 settings for the S3 artifact store, an assistant provider's key) is shown only while that choice is
+made; search still finds it and says when it is used. A dot on a tab marks unsaved changes there.
+
 | Setting | Variable | Takes effect |
 |---|---|---|
 | Parallel steps | `PIPELINE_WORKERS` | At once (the local worker pool is resized) |
@@ -105,18 +111,18 @@ worker's GPU list gives only how many it gets. Stopping a worker lets it finish 
 `COMPUTE_KUBERNETES_DRAIN_SECONDS`.
 
 Each step goes to a worker whose pools fit it: training, evaluation, optimization and batch inference to `gpu`,
-deployment to `deploy`, the rest to `cpu`; an idle GPU worker also takes CPU steps (Settings > Pipelines, "Idle GPU
-workers take CPU steps"). A step's Advanced fields can name a pool, a number of GPUs or a node. A step waits, with the
+deployment to `deploy`, the rest to `cpu`; an idle GPU worker also takes CPU steps (Settings > Execution, "Idle GPU
+units take CPU steps"). A step's Advanced fields can name a pool, a number of GPUs or a node. A step waits, with the
 reason in the Compute queue, while the fitting workers are busy, and fails at once when no worker could ever run it.
 Workers started without an agent keep taking any step. The run view shows the worker that ran each step.
 
 Several projects share the workers. When steps of different projects wait for the same workers, the project that used
-the least compute recently goes first (Settings > Quotas and recovery, "Fair-share window"), then the more urgent run,
+the least compute recently goes first (Settings > Costs & quotas, "Fair-share window"), then the more urgent run,
 then the older one. To guarantee a project capacity, pick it in a worker's "Projects" column in `Edit workers…`: that
 worker then runs only that project's steps. Default limits per project (concurrent steps, GPU-hours per month,
-memory) are on the same Settings group; a project can override them from Compute.
+memory) are in the same Settings group; a project can override them from Compute.
 
-With "Preempt lower-priority steps" on (same Settings group), a more urgent step that cannot start makes room by
+With "Preempt lower-priority steps" on (Settings > Execution), a more urgent step that cannot start makes room by
 preempting a less urgent one: of its own project when it waits for a worker or for the project's quota, of any project
 when the machine's memory is short. A training step is asked to save a
 checkpoint and end; it has the "Preemption grace" (120 seconds by default) before it is cancelled, then waits in the
@@ -146,7 +152,7 @@ from the single-process engine; `stats.json` names the engine). It needs PySpark
 installed, or the image built with `--build-arg ENGINE_EXTRA=spark --build-context plugins=../plugins`). "Spark cores" and "Spark driver
 memory" size the local Spark inside the worker; to use a Spark cluster instead, set `SPARK_MASTER_URL`
 (e.g. `spark://head:7077`) and any `SPARK_CONF` entries in the `.env` of the machines that run the step (shown under
-Settings as "Spark cluster" and "Spark settings"). The cluster's executors must
+Settings > Machines as "Spark cluster" and "Spark settings"). The cluster's executors must
 read the input at the same path.
 
 ## Classroom and federated learning
