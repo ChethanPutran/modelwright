@@ -8,6 +8,7 @@ export const listFrameworks = () => apiService.request('/data-pipelines/framewor
 export const listDataPipelines = () => apiService.request('/data-pipelines');
 export const getDataPipeline = (id) => apiService.request(path(id));
 export const getYaml = (id) => apiService.request(`${path(id)}/yaml`);
+export const getCode = (name, document) => apiService.request('/data-pipelines/code', { method: 'POST', data: { name, document } });
 export const createDataPipeline = (name) =>
   apiService.request('/data-pipelines', { method: 'POST', data: { name, document: { nodes: [], edges: [] }, base_revision: null } });
 export const saveDataPipeline = (p) =>

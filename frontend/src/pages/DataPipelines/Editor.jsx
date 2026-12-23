@@ -1,4 +1,4 @@
-// One data pipeline (redesign screen "DataPipeline"): its graph (or the steps as a list, or the YAML), the selected
+// One data pipeline (redesign screen "DataPipeline"): its graph (or the steps as a list, the YAML, or the code for its framework), the selected
 // step's settings and output, a sampled before/after preview at that step, and Build Dataset.
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
@@ -21,7 +21,7 @@ import GeneratorRevisionField from './GeneratorRevisionField.jsx';
 // DataPreviewRequest.sample_rows: the contract's default.
 const SAMPLE_ROWS = 200;
 const DEFAULT_FRAMEWORK = 'python';
-const VIEWS = [{ id: 'graph', label: 'Graph' }, { id: 'steps', label: 'Steps' }, { id: 'yaml', label: 'YAML' }];
+const VIEWS = [{ id: 'graph', label: 'Graph' }, { id: 'steps', label: 'Steps' }, { id: 'yaml', label: 'YAML' }, { id: 'code', label: 'Code' }];
 
 function StepsTable({ pipeline, specs, onSelect }) {
   return (
@@ -69,6 +69,7 @@ export default function DataPipelineEditor() {
   const [frameworks, setFrameworks] = useState([]);
   const [view, setView] = useState('graph');
   const [yaml, setYaml] = useState(null);
+  const [code, setCode] = useState(null);
   const centerRef = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -103,6 +104,19 @@ export default function DataPipelineEditor() {
       .catch((e) => !cancelled && setYaml({ text: `# ${errorText(e)}` }));
     return () => { cancelled = true; };
   }, [view, id]);
+
+  // The Code tab shows the pipeline as edited (saved or not) for its framework; asked again after a short pause.
+  const codeKey = view === 'code' && pipeline ? JSON.stringify([pipeline.name, pipeline.document]) : null;
+  useEffect(() => {
+    if (!codeKey) return undefined;
+    let cancelled = false;
+    const [name, document] = JSON.parse(codeKey);
+    const timer = setTimeout(() => {
+      api.getCode(name, document).then((c) => { if (!cancelled) setCode({ key: codeKey, text: c.text }); })
+        .catch((e) => !cancelled && setCode({ key: codeKey, text: `# ${errorText(e)}` }));
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [codeKey]);
 
   const nodes = pipeline?.document?.nodes || [];
   const node = nodes.find((n) => n.id === selectedId) || null;
@@ -285,6 +299,11 @@ export default function DataPipelineEditor() {
           {view === 'yaml' && (
             <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
               <CodeBlock code={yaml ? yaml.text : 'Loading…'} sx={{ minHeight: 200 }} />
+            </Box>
+          )}
+          {view === 'code' && (
+            <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
+              <CodeBlock code={code ? code.text : 'Loading…'} sx={{ minHeight: 200, opacity: code?.key === codeKey ? 1 : 0.6 }} />
             </Box>
           )}
           {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} problems={(preview.diagnostics || []).map((d) => ({ ...d, title: nodes.find((x) => x.id === d.node_id)?.title || d.node_id }))} />}

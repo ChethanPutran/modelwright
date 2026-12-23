@@ -37,11 +37,12 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `service.py`: Data pipelines of a project: save and load documents, YAML, cached previews, and what a build runs.
 - `store.py`: Cached previews of data pipelines: table ``data_previews`` (Alembic revision 0015) in the run-store database.
 - `writer.py`: Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, online augmentation, source); the image trainer compiles the last two into its loader transform.
+- `codegen/`: The Code view of a data pipeline: the pipeline as a script for its framework.
 - `steps/`: The data steps, by id, in the catalog's order: sources, transforms (image, then table), split, output.
 
 ### Used by other packages (its public interface)
 
-`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `framework_options`, `frameworks.DataFramework`, `frameworks.register_framework`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `writer.MANIFEST`
+`DataPipelineBuildConfig`, `DataPipelineService`, `DocumentError`, `PreviewNotFoundError`, `PreviewTimeout`, `StepError`, `build.generation_cost`, `build_dataset`, `config.DEFAULT_SAMPLE_ROWS`, `config.MAX_SAMPLE_ROWS`, `config.PREVIEW_TTL_SECONDS`, `framework_options`, `frameworks.DataFramework`, `frameworks.register_framework`, `generator_refs.generator_job_extras`, `generator_refs.latest_dataset_id`, `get_preview_store`, `preview.recorded_files`, `preview_worker.PREVIEW_SETTINGS`, `preview_worker.PreviewJob`, `preview_worker.run_preview`, `step_catalog`, `steps.base.field_specs`, `steps.generator.STEP_ID`, `steps.generator.generator_key`, `steps.generator.referenced_generators`, `store.PreviewStore`, `write_script`, `writer.MANIFEST`
 
 ### Depends on
 
@@ -59,6 +60,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 - `backend/tests/api/test_data_generators.py`
 - `backend/tests/api/test_data_pipelines.py`
+- `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_columns.py`
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`

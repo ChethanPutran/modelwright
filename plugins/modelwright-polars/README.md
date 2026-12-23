@@ -23,6 +23,7 @@ page. Disabling it there removes the framework.
 In a data pipeline, choose **Framework: Polars**. These table steps run on Polars: filter rows, select columns,
 remove duplicate rows, drop and fill missing values, rename columns, sort rows and convert a column's type. Sources,
 image steps, split and output run on the built-in engine.
+The editor's **Code** view shows these steps as Polars code.
 
 ## Limits
 

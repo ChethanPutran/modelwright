@@ -56,6 +56,7 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 - `backend/tests/api/test_custom_components.py`
 - `backend/tests/api/test_custom_in_graphs.py`
 - `backend/tests/api/test_data_jobs.py`
+- `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_federated_routes.py`
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_machine_registration.py`

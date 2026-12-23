@@ -232,8 +232,8 @@ var/                            runtime output (git-ignored), see Configuration
 - **A setting on the Settings screen:** add the field to `core/platform/settings_catalog.py` (only settings the code reads); the
   screen renders the catalog and needs no change.
 - **A data-pipeline framework:** a plugin of kind `data_framework` (see `plugins/modelwright-polars`): a `DataFramework`
-  with a runner and a version of each table step it supports, on a frame from `native_bridge`. pandas is the only
-  built-in DataFrame framework.
+  with a runner and a version of each table step it supports, on a frame from `native_bridge`, and a `CodeWriter`
+  (`data_pipelines/codegen/writer.py`) for the Code view. pandas is the only built-in DataFrame framework.
 - **A Preprocessing or Featurize engine:** a plugin of kind `processing_engine` (see `plugins/modelwright-spark`): a
   `ProcessingEngine` in `core/engines/ml/processing_engines.py` with its stage functions, form fields and environment.
 - **A deployment target:** a managed cloud is a `CloudTarget` module in `core/engines/ml/serving/cloud/` registered in

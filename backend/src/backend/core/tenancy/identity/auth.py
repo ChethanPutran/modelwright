@@ -69,6 +69,7 @@ _HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
 OPEN_PATHS = ("/health", "/auth/config", "/auth/invites/accept")  # accept: the invite token is the credential
 # POST routes that only compute an answer from the request body: viewers may call them.
 READ_ONLY_POSTS = (
+    "/data-pipelines/code",
     "/model-studio/validate",
     "/model-studio/codegen",
     "/model-studio/code-sync",
