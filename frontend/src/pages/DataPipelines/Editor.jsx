@@ -1,7 +1,7 @@
 // One data pipeline (redesign screen "DataPipeline"): its graph (or the steps as a list, the YAML, or the code for its framework), the selected
 // step's settings and output, a sampled before/after preview at that step, and Build Dataset.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, Tooltip } from '@mui/material';
 import { useParams } from 'react-router-dom';
 import { PageHeading, fullBleedSx } from '../../components/ui';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
@@ -170,6 +170,8 @@ export default function DataPipelineEditor() {
     edit((d) => ({ nodes: d.nodes.map((n) => (n.id === next.id ? next : n)) }));
   };
   const changeFramework = (value) => edit(() => ({ framework: value }));
+  // A framework that can run consecutive steps as one plan (Spark) offers it for builds (document.fuse).
+  const fuses = frameworks.find((f) => f.value === framework)?.fuses;
 
   // Palette and canvas edits: add a step (dropped at a position, or placed in the next free slot), move, connect, remove.
   const addStep = (stepId, position) => {
@@ -278,6 +280,13 @@ export default function DataPipelineEditor() {
               </MenuItem>
             ))}
           </Select>
+        )}
+        {pipeline && fuses && (
+          <Tooltip title="Builds run consecutive steps as one plan: rows enter the framework once. The steps before the last of each run show no row counts.">
+            <FormControlLabel sx={{ mr: 0, whiteSpace: 'nowrap', '& .MuiFormControlLabel-label': { fontSize: 12 } }} label="One plan"
+              control={<Checkbox size="small" checked={Boolean(pipeline.document.fuse)} disabled={busy}
+                onChange={(e) => edit(() => ({ fuse: e.target.checked }))} />} />
+          </Tooltip>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={view} options={VIEWS} onChange={setView} />
         {dirty && <Can action="write" what="save a data pipeline"><Button variant="outlined" onClick={save} disabled={busy} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>Save</Button></Can>}

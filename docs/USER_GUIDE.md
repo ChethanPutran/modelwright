@@ -217,6 +217,11 @@ backend. The plugin then shows on the **Plugins** page, and disabling it there r
 removes plugins it does not know about, so use `uv sync --inexact` or install the plugin again. Each plugin's README
 lists its steps and limits.
 
+With Apache Spark, the **One plan** box next to the Framework menu makes builds run consecutive Spark steps as one
+Spark plan: the rows enter Spark once and leave once, instead of passing through the backend after every step. Previews
+still run step by step. In a built dataset's step figures, the steps before the last of each run have no row counts.
+Fill missing values always runs on its own.
+
 The editor's **Code** view shows the pipeline as a script for the chosen framework: plain Python, pandas, Polars or
 PySpark code for each table step, in run order. It follows your edits before you save. Steps the framework does not run
 (sources, image steps, splits, outputs) show as comments with their settings, and `...` stands for their rows, so

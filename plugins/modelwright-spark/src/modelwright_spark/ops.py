@@ -42,6 +42,11 @@ def _data_columns(df: Any) -> list[str]:
     return [name for name in df.columns if name not in HIDDEN]
 
 
+def _hidden(df: Any) -> list[Any]:
+    """The bookkeeping columns (``POS`` and, in a fused run, ``SRC``) a step that selects columns keeps."""
+    return [_col(name) for name in df.columns if name in HIDDEN]
+
+
 def _need_column(node_id: str, df: Any, name: str, message: str = "Enter the column") -> None:
     if not name:
         raise StepError(message, node_id, "column")
@@ -125,7 +130,7 @@ def spark_select(node_id: str, s: Any, df: Any, ctx: RunContext) -> NativeResult
     warnings: Warnings = [(f"No column {', '.join(map(repr, unknown))} in the input", "columns")] if unknown else []
     wanted = set(names)
     kept = [name for name in _data_columns(df) if (name in wanted) == (s.mode == "keep")]
-    return NativeResult(df.select(_col(POS), *[_col(name) for name in kept]), warnings)
+    return NativeResult(df.select(*_hidden(df), *[_col(name) for name in kept]), warnings)
 
 
 # --- remove duplicate rows --------------------------------------------------------------------------------------------
@@ -192,7 +197,7 @@ def spark_rename(node_id: str, s: Any, df: Any, ctx: RunContext) -> NativeResult
     final: dict[str, str] = {}  # new name -> source column: a later column wins a shared name, as in the row engine
     for name in _data_columns(df):
         final[pairs.get(name, name)] = name
-    selected = df.select(_col(POS), *[_col(source).alias(new) for new, source in final.items()])
+    selected = df.select(*_hidden(df), *[_col(source).alias(new) for new, source in final.items()])
     return NativeResult(selected, warnings, final)
 
 

@@ -96,7 +96,7 @@ def build_dataset(
             secret_errors=secret_errors,
             progress=in_step,
         )
-        run = engine.run_graph(document, output_id, ctx, on_step=planned)
+        run = engine.run_graph(document, output_id, ctx, on_step=planned, fuse=bool(document.get("fuse")))
         if run.error is not None:
             raise run.error
     except BaseException:

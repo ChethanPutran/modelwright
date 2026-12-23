@@ -75,6 +75,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_pipelines/test_columns.py`
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`
+- `backend/tests/data_pipelines/test_fused_build.py`
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
