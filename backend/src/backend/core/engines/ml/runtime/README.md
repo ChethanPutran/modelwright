@@ -24,7 +24,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.data_files`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 

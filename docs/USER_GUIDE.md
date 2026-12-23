@@ -138,11 +138,12 @@ rank" or the master address yourself. If one machine fails, the whole step fails
 fresh set). Set `ARTIFACT_STORE=s3` so the result is stored where every machine can reach it, and `MW_NODE_ADDRESS` on a
 node whose address towards Redis is not the one the others should use.
 
-Preprocessing on Spark: set the Preprocess step's "Engine" to PySpark. The same cleaning, filters, deduplication,
+Preprocessing on Spark: install the `modelwright-spark` plugin (see "Data-pipeline frameworks" below; without it the
+Preprocess and Featurize steps have no "Engine" choice), then set the Preprocess step's "Engine" to PySpark. The same cleaning, filters, deduplication,
 chunking and splits run as Spark jobs and write the same files (near duplicates and the held-out pick can differ slightly
 from the single-process engine; `stats.json` names the engine). It needs PySpark and Java 17+ where the step runs: with
-`ORCHESTRATION_BACKEND=shared_memory` it runs only on workers whose "Environment" is `spark` (a venv made with
-`uv sync --extra spark`, or the image built with `--build-arg ENGINE_EXTRA=spark`). "Spark cores" and "Spark driver
+`ORCHESTRATION_BACKEND=shared_memory` it runs only on workers whose "Environment" is `spark` (a venv with the plugin
+installed, or the image built with `--build-arg ENGINE_EXTRA=spark --build-context plugins=../plugins`). "Spark cores" and "Spark driver
 memory" size the local Spark inside the worker; to use a Spark cluster instead, set `SPARK_MASTER_URL`
 (e.g. `spark://head:7077`) and any `SPARK_CONF` entries in the `.env` of the machines that run the step (shown under
 Settings as "Spark cluster" and "Spark settings"). The cluster's executors must
@@ -184,6 +185,7 @@ offers the built-in engine and pandas. Two optional plugins add more:
 
 - **Polars** (`plugins/modelwright-polars`): fast columnar frames on one machine.
 - **Apache Spark** (`plugins/modelwright-spark`): local mode, or the cluster in `SPARK_MASTER_URL`. Needs Java 17 or later.
+  The same plugin adds the PySpark engine of the Preprocess step and of the Featurize step for image-caption data.
 
 To add one, run `cd backend && uv pip install ../plugins/modelwright-polars` (or `modelwright-spark`) and restart the
 backend. The plugin then shows on the **Plugins** page, and disabling it there removes the framework. `uv sync`

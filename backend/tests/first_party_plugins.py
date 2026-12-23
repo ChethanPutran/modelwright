@@ -1,0 +1,59 @@
+"""The first-party plugins in ``plugins/`` in tests: their sources on the import path (of this process and of the
+Python workers Spark starts, as an install would give), and registered as the platform registers them."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import shutil
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from importlib import import_module
+from pathlib import Path
+from types import ModuleType
+
+from backend.core.features.plugins.context import PluginContext, PluginError
+
+PLUGINS = Path(__file__).resolve().parents[2] / "plugins"
+
+
+def use(package: str) -> None:
+    """Make ``package`` (e.g. ``modelwright-spark``) importable here and in Spark's Python workers."""
+    src = str(PLUGINS / package / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    paths = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+    if src not in paths:
+        os.environ["PYTHONPATH"] = os.pathsep.join([src, *paths])
+
+
+@contextmanager
+def registered(package: str) -> Iterator[ModuleType]:
+    """The plugin registered with the kinds its manifest declares and removed afterwards; when the platform already
+    loaded it (an installed plugin and an app start-up in this test process), it is left as it is."""
+    use(package)
+    plugin = import_module(f"{package.replace('-', '_')}.plugin")
+    context = PluginContext(package, plugin.MANIFEST["kinds"])
+    try:
+        plugin.register(context)
+    except PluginError as exc:
+        context.rollback()
+        if "already registered" not in str(exc):
+            raise
+    try:
+        yield plugin
+    finally:
+        context.rollback()
+
+
+def polars_ready() -> bool:
+    return importlib.util.find_spec("polars") is not None
+
+
+def spark_ready() -> bool:
+    """PySpark and Java 17 or later are there (what the Spark plugin needs)."""
+    if importlib.util.find_spec("pyspark") is None:
+        return False
+    java_home = os.environ.get("JAVA_HOME")
+    return bool(java_home and (Path(java_home) / "bin" / "java").exists()) or shutil.which("java") is not None

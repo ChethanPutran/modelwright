@@ -2,18 +2,20 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
-# Data types whose featurizer can run as Spark jobs (D24 phase 6b); the others have one engine.
-SPARK_MODALITIES: tuple[str, ...] = ("image_text",)
-FeaturizeEngine = Literal["pandas", "pyspark"]
+# The engine a featurize step runs on: "pandas" (built in) or one a plugin registers in ml/processing_engines.py for
+# the step's data type (pyspark: modelwright-spark, image_text), checked when the step runs.
+ENGINE_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
 
 
 class FeaturizeConfig(BaseModel):
-    engine: FeaturizeEngine = Field(
+    engine: str = Field(
         default="pandas",
-        description="pandas (one process) or pyspark (Spark jobs; for the data types that support it: image_text)",
+        pattern=ENGINE_PATTERN,
+        description="pandas (one process) or an engine a plugin adds for the data type (pyspark: image_text)",
     )
+    # Settings of the pyspark engine (modelwright-spark plugin), kept here so saved pipelines stay valid without it.
     spark_cores: int = Field(default=0, ge=0, le=512, description="PySpark local mode: worker threads (0 = all cores)")
     spark_memory_gb: float = Field(default=0, ge=0, le=1024, description="PySpark: driver memory in GB (0 = Spark's default)")
     modality: str = Field(
@@ -82,10 +84,3 @@ class FeaturizeConfig(BaseModel):
     frames_per_clip: int = Field(default=8, ge=1, le=256, description="Evenly spaced frames sampled from each clip")
     frame_size: int = Field(default=112, ge=8, le=1024, description="Side of the square frames written (pixels)")
 
-    @model_validator(mode="after")
-    def _engine_fits_the_data_type(self) -> "FeaturizeConfig":
-        if self.engine == "pyspark" and self.modality not in SPARK_MODALITIES:
-            raise ValueError(
-                f"The PySpark engine cleans {', '.join(SPARK_MODALITIES)} data; '{self.modality}' runs on one process"
-            )
-        return self

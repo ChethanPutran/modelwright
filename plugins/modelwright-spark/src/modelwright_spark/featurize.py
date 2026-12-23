@@ -1,5 +1,5 @@
 """The PySpark engine of image-caption cleaning (D24 phase 6b, D23 §10.1): the same steps and the same output as
-``featurize.clean_pairs``, run as Spark jobs, in a local Spark inside the worker (``local[N]``) or on a Spark cluster.
+``backend.core.engines.ml.modalities.image_text.featurize.clean_pairs``, run as Spark jobs, in a local Spark inside the worker (``local[N]``) or on a Spark cluster.
 
 Each row is cleaned by the functions of the single-process engine (``normalise_caption``, ``store_image``,
 ``split_of``, ``manifest_line``): empty captions, missing and undecodable images are dropped and counted, images are
@@ -8,8 +8,8 @@ and the first of several identical (image, caption) pairs in manifest order is k
 input order, so the output is the single-process engine's byte for byte.
 
 The image files must be readable by the executors at the same path (always true in local mode), and the output folder
-writable by them. PySpark is the optional ``spark`` extra and needs Java 17 or later; a step using it runs in the
-``spark`` engine environment (``compute/environments.py``)."""
+writable by them. Part of the ``modelwright-spark`` plugin; it needs Java 17 or later, and a step using it runs in the
+``spark`` compute environment."""
 
 from __future__ import annotations
 
@@ -20,15 +20,26 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.modalities.text.preprocess_spark import (
+from backend.core.engines.ml.modalities.image_text.data import (
+    IMAGES_DIR,
+    MANIFEST,
+    PairError,
+    accepts,
+    image_file,
+    read_rows,
+)
+from backend.core.engines.ml.modalities.image_text.featurize import (
+    manifest_line,
+    normalise_caption,
+    split_of,
+    store_image,
+)
+from modelwright_spark.preprocess import (
     _SESSION_LOCK,
     SparkOptions,
     _Monitor,
     spark_session,
 )
-
-from .data import IMAGES_DIR, MANIFEST, PairError, accepts, image_file, read_rows
-from .featurize import manifest_line, normalise_caption, split_of, store_image
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +98,9 @@ def clean_pairs_spark(
     spark = spark or SparkOptions()
     root = Path(dataset_path)
     if not accepts(root):
-        raise PairError(f"Not an image-text dataset: {root} (a folder with {IMAGES_DIR}/ and {MANIFEST})")
+        raise PairError(
+            f"Not an image-text dataset: {root} (a folder with {IMAGES_DIR}/ and {MANIFEST})"
+        )
     rows = [(position, row) for position, (_, row) in enumerate(read_rows(root))]
     images = output_dir / IMAGES_DIR
     images.mkdir(parents=True, exist_ok=True)
@@ -147,7 +160,11 @@ def _run(
     monitor.enter("Removing exact duplicates", 70, 85)
     ok = cleaned.filter(lambda c: c[1] == "ok")
     # the earliest row of each (image, caption) wins, as in the single-process engine
-    unique = ok.map(lambda c: ((c[2][0], c[2][3]), c)).reduceByKey(lambda a, b: a if a[0] <= b[0] else b).values()
+    unique = (
+        ok.map(lambda c: ((c[2][0], c[2][3]), c))
+        .reduceByKey(lambda a, b: a if a[0] <= b[0] else b)
+        .values()
+    )
     kept = sorted(unique.collect(), key=lambda c: c[0])
     dropped = Counter({k: v for k, v in tally.items() if k != "ok"})
     duplicates = tally.get("ok", 0) - len(kept)
@@ -166,7 +183,9 @@ def _run(
             chars += len(caption)
     pairs = sum(splits.values())
     if not pairs:
-        raise PairError(f"No usable pairs in {root.name}: {dict(dropped) or 'the manifest is empty'}")
+        raise PairError(
+            f"No usable pairs in {root.name}: {dict(dropped) or 'the manifest is empty'}"
+        )
     stats = {
         "pairs": pairs,
         "images": len(images_used),

@@ -14,7 +14,6 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from backend.core.engines.ml.modalities.text.preprocess_spark import _SESSION_LOCK, SparkOptions, spark_session
 from backend.core.features.data_pipelines.native_bridge import (
     ORD,
     POS,
@@ -27,6 +26,7 @@ from backend.core.features.data_pipelines.native_bridge import (
 from backend.core.features.data_pipelines.rows import Row, RunContext
 from backend.core.features.data_pipelines.steps.base import NativeResult, StepResult, StepRunNative
 from backend.core.platform.config import settings
+from modelwright_spark.preprocess import _SESSION_LOCK, SparkOptions, spark_session
 
 if TYPE_CHECKING:
     from pyspark.sql import DataFrame, SparkSession

@@ -37,6 +37,7 @@ KIND_LABELS = {
     "metric": "Metrics",
     "deployment_target": "Deployment targets",
     "data_framework": "Data-pipeline frameworks",
+    "processing_engine": "Processing engines",
 }
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")
 

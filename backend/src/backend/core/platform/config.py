@@ -122,8 +122,8 @@ class Settings(BaseSettings):
     COMPUTE_KUBERNETES_NAMESPACE: str = "modelwright"
     COMPUTE_KUBERNETES_DRAIN_SECONDS: int = Field(default=24 * 3600, ge=0)
     COMPUTE_KUBERNETES_PULL_SECRET: str = ""
-    # The PySpark preprocessing engine (D23 §10.1): empty runs a local Spark inside the worker; a cluster URL
-    # (spark://host:7077, yarn, k8s://...) sends its jobs there. SPARK_CONF entries are 'spark.key=value'.
+    # Where the modelwright-spark plugin runs its Spark jobs (D23 §10.1): empty runs a local Spark inside the worker; a
+    # cluster URL (spark://host:7077, yarn, k8s://...) sends them there. SPARK_CONF entries are 'spark.key=value'.
     SPARK_MASTER_URL: str = ""
     SPARK_CONF: list[str] = Field(default_factory=list)
     # An idle GPU compute unit may take CPU steps while no GPU step waits (D23 §8.2; core/pipeline/engine/placement.py).
