@@ -470,6 +470,51 @@ def _adaptive_pool2d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorTyp
     return {"out": x.with_shape([x.shape[0], x.shape[1], sp.Integer(oh), sp.Integer(ow)])}
 
 
+# 3D (video clips [B, C, T, H, W]): a time size and one spatial size per window, so (1, 3, 3) kernels need no new
+# parameter kind.
+def _sizes3d(p: Params, name: str) -> tuple[int, int, int]:
+    return int(p[f"{name}_time"]), int(p[name]), int(p[name])
+
+
+def _conv3d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    expect_floating(x, "x", "Conv3d")
+    expect_rank(x, (5,), "x", "[B, C, T, H, W]")
+    expect_dim(env, x, 1, p["in_channels"], "in_channels", "x", "Conv3d")
+    ks, ss, ps = _sizes3d(p, "kernel_size"), _sizes3d(p, "stride"), _sizes3d(p, "padding")
+    out = [conv_out(x.shape[2 + a], ks[a], ss[a], ps[a], 1) for a in range(3)]
+    _check_positive(env, out, x, "Conv3d")
+    return {"out": x.with_shape([x.shape[0], sp.Integer(p["out_channels"]), *out])}
+
+
+def _check_positive(env: ShapeEnv, dims: list[sp.Expr], x: TensorType, label: str) -> None:
+    for a, d in enumerate(dims):
+        v = env.concrete(d)
+        if v is not None and v < 1:
+            axis = ("T", "H", "W")[a]
+            raise ShapeError(
+                "E-SHAPE-002", f"{label} window is larger than the input {fmt_shape(x)} along {axis}", port="x"
+            )
+
+
+def _max_pool3d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    expect_floating(x, "x", "MaxPool3d")
+    expect_rank(x, (5,), "x", "[B, C, T, H, W]")
+    ks = _sizes3d(p, "kernel_size")
+    out = [conv_out(x.shape[2 + a], ks[a], ks[a], 0, 1) for a in range(3)]  # stride = kernel, as PyTorch's default
+    _check_positive(env, out, x, "MaxPool3d")
+    return {"out": x.with_shape([x.shape[0], x.shape[1], *out])}
+
+
+def _adaptive_pool3d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    expect_floating(x, "x", "AdaptiveAvgPool3d")
+    expect_rank(x, (5,), "x", "[B, C, T, H, W]")
+    t, side = sp.Integer(p["output_time"]), sp.Integer(p["output_size"])
+    return {"out": x.with_shape([x.shape[0], x.shape[1], t, side, side])}
+
+
 def _batchnorm(ranks: tuple[int, ...], layout: str, label: str) -> Rule:
     def rule(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
         x = i["x"]
@@ -1015,6 +1060,82 @@ def _build() -> list[Component]:
             color="#a855f7",
             inline=["output_size"],
         ),
+        # ---- 3D (video clips) ------------------------------------------------------------------------------------
+        Component(
+            id="core.nn.Conv3d",
+            version=1,
+            category="cnn",
+            label="Conv3d",
+            summary="3D convolution over video clips [B, C, T, H, W]",
+            inputs=[PortSpec("x", rank="[B, C, T, H, W]")],
+            outputs=["out"],
+            params=[
+                Param("in_channels", "int", minimum=1, description="Input channels", infer_from="x:1"),
+                Param("out_channels", "int", minimum=1, description="Output channels (filters)", suggested=32),
+                Param("kernel_size", "int", default=3, minimum=1, description="Kernel height and width"),
+                Param("kernel_size_time", "int", default=3, minimum=1, description="Kernel length in frames"),
+                Param("stride", "int", default=1, minimum=1, description="Stride in height and width"),
+                Param("stride_time", "int", default=1, minimum=1, description="Stride in frames"),
+                Param("padding", "int", default=0, minimum=0, description="Zero padding in height and width"),
+                Param("padding_time", "int", default=0, minimum=0, description="Zero padding in frames"),
+                Param("bias", "bool", default=True, description="Learn an additive bias"),
+            ],
+            rule=_conv3d,
+            count=lambda p: (
+                p["out_channels"] * p["in_channels"] * p["kernel_size_time"] * p["kernel_size"] ** 2
+                + (p["out_channels"] if p["bias"] else 0)
+            ),
+            member=lambda p: (
+                f"nn.Conv3d({p['in_channels']}, {p['out_channels']}, "
+                f"kernel_size={_r(_compact(_sizes3d(p, 'kernel_size')))}"
+                + (f", stride={_r(_compact(_sizes3d(p, 'stride')))}" if _sizes3d(p, "stride") != (1, 1, 1) else "")
+                + (f", padding={_r(_compact(_sizes3d(p, 'padding')))}" if _sizes3d(p, "padding") != (0, 0, 0) else "")
+                + ("" if p["bias"] else ", bias=False")
+                + ")"
+            ),
+            call=_call_self,
+            docs_url=TORCH_DOCS.format("Conv3d"),
+            color="#7c3aed",
+            inline=["out_channels", "kernel_size", "kernel_size_time"],
+        ),
+        Component(
+            id="core.nn.MaxPool3d",
+            version=1,
+            category="cnn",
+            label="MaxPool3d",
+            summary="3D max pooling over [B, C, T, H, W] (stride = window)",
+            inputs=[PortSpec("x", rank="[B, C, T, H, W]")],
+            outputs=["out"],
+            params=[
+                Param("kernel_size", "int", default=2, minimum=1, description="Window height and width"),
+                Param("kernel_size_time", "int", default=1, minimum=1, description="Window length in frames"),
+            ],
+            rule=_max_pool3d,
+            member=lambda p: f"nn.MaxPool3d({_r(_compact(_sizes3d(p, 'kernel_size')))})",
+            call=_call_self,
+            docs_url=TORCH_DOCS.format("MaxPool3d"),
+            color="#a855f7",
+            inline=["kernel_size", "kernel_size_time"],
+        ),
+        Component(
+            id="core.nn.AdaptiveAvgPool3d",
+            version=1,
+            category="cnn",
+            label="AdaptiveAvgPool3d",
+            summary="Average-pool a clip to a fixed size; 1 and 1 give global average pooling over time and space",
+            inputs=[PortSpec("x", rank="[B, C, T, H, W]")],
+            outputs=["out"],
+            params=[
+                Param("output_size", "int", default=1, minimum=1, description="Output height and width"),
+                Param("output_time", "int", default=1, minimum=1, description="Output frames"),
+            ],
+            rule=_adaptive_pool3d,
+            member=lambda p: f"nn.AdaptiveAvgPool3d({_r(_compact((p['output_time'], p['output_size'], p['output_size'])))})",
+            call=_call_self,
+            docs_url=TORCH_DOCS.format("AdaptiveAvgPool3d"),
+            color="#a855f7",
+            inline=["output_size"],
+        ),
         # ---- Normalisation -------------------------------------------------------------------------------------
         Component(
             id="core.nn.BatchNorm1d",
@@ -1054,6 +1175,26 @@ def _build() -> list[Component]:
             member=lambda p: f"nn.BatchNorm2d({p['num_features']}{_kwargs(p, {'eps': 1e-5, 'momentum': 0.1})})",
             call=_call_self,
             docs_url=TORCH_DOCS.format("BatchNorm2d"),
+            color="#0891b2",
+        ),
+        Component(
+            id="core.nn.BatchNorm3d",
+            version=1,
+            category="norm",
+            label="BatchNorm3d",
+            summary="Batch normalisation over video clips [B, C, T, H, W]",
+            inputs=[PortSpec("x", rank="[B, C, T, H, W]")],
+            outputs=["out"],
+            params=[
+                Param("num_features", "int", minimum=1, description="Channels C", infer_from="x:1"),
+                Param("eps", "float", default=1e-5, minimum=0.0, description="Added to the variance"),
+                Param("momentum", "float", default=0.1, minimum=0.0, maximum=1.0, description="Running-stat momentum"),
+            ],
+            rule=_batchnorm((5,), "[B, C, T, H, W]", "BatchNorm3d"),
+            count=lambda p: 2 * p["num_features"],
+            member=lambda p: f"nn.BatchNorm3d({p['num_features']}{_kwargs(p, {'eps': 1e-5, 'momentum': 0.1})})",
+            call=_call_self,
+            docs_url=TORCH_DOCS.format("BatchNorm3d"),
             color="#0891b2",
         ),
         Component(

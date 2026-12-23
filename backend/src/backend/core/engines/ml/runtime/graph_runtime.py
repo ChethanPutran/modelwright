@@ -87,6 +87,11 @@ def image_array(img: Any, size: Sequence[int]) -> np.ndarray:
     return arr[None] if channels == GRAYSCALE_CHANNELS else arr.transpose(2, 0, 1)
 
 
+def clip_frame_indices(count: int, frames: int) -> list[int]:
+    """``frames`` evenly spaced frame numbers of a clip of ``count`` frames (repeated when the clip is shorter)."""
+    return [int(i) for i in np.linspace(0, count - 1, frames).round()] if count else []
+
+
 def normalise_images(x: np.ndarray, mean: Sequence[float] | None, std: Sequence[float] | None) -> np.ndarray:
     """``[N, C, H, W]`` pixels in ``[0, 1]`` normalised per channel (the dataset manifest's normalisation, ISS-0157).
 
@@ -143,7 +148,7 @@ class GraphModel:
     def example_input(self, batch: int = 1) -> Any:
         import torch
 
-        if self.kind == "image_folder":
+        if self.kind in ("image_folder", "video_clips"):  # [C, H, W], or [C, T, H, W] for clips
             return torch.rand(batch, *[int(v) for v in self.spec["image_size"]])
         return torch.randn(batch, len(self.spec.get("features") or []))
 
@@ -179,12 +184,28 @@ class GraphModel:
 
     def image_array(self, images: Sequence[Any]) -> np.ndarray:
         """PIL images as a ``[N, C, H, W]`` array, preprocessed like training."""
+        if self.kind == "video_clips":
+            raise GraphInputError("This model takes clips of frames ('clips'), not single images")
         if self.kind != "image_folder":
             raise GraphInputError("This model takes table rows, not images")
         size = self.spec["image_size"]
         if not images:
             return np.empty((0, *size), np.float32)
         return self.normalise_images(np.stack([image_array(img, size) for img in images]))
+
+    def clip_array(self, clips: Sequence[Sequence[Any]]) -> np.ndarray:
+        """Clips (lists of PIL frames) as a ``[N, C, T, H, W]`` array: ``T`` evenly spaced frames of each, as in
+        training (``spec.image_size`` is ``[C, T, H, W]``)."""
+        if self.kind != "video_clips":
+            raise GraphInputError("This model was not trained on clips of frames")
+        channels, frames, height, width = (int(v) for v in self.spec["image_size"])
+        out = np.empty((len(clips), channels, frames, height, width), dtype=np.float32)
+        for i, clip in enumerate(clips):
+            if not clip:
+                raise GraphInputError(f"Clip {i + 1} has no frames")
+            picked = [clip[j] for j in clip_frame_indices(len(clip), frames)]
+            out[i] = np.stack([image_array(f, (channels, height, width)) for f in picked], axis=1)
+        return out
 
     def normalise_images(self, x: np.ndarray) -> np.ndarray:
         """Image pixels in ``[0, 1]`` normalised as in training (``spec.mean`` / ``spec.std`` per channel)."""

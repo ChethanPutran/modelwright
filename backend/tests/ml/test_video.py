@@ -183,3 +183,90 @@ def test_video_is_registered_for_classification_on_graphs() -> None:
     for key in ("frames_per_clip", "frame_size"):
         field = next(f for f in stage["fields"] if f["key"] == key)
         assert field["showWhen"] == {"modality": ["video"]}
+
+
+# ---- a temporal model: classes told apart only by motion ------------------------------------------------------------
+
+
+def _moving_square_frames(root: Path, clips_per_class: int = 12, frames: int = FRAMES, side: int = SIDE) -> Path:
+    """Featurized video frames (``<class>/<clip>_f<k>.png`` and ``video.json``) of a bright square that moves right
+    or left: any single frame of one class could come from the other, so only a model that sees time tells them apart."""
+    from PIL import Image
+
+    rng = np.random.default_rng(0)
+    for label, step in (("right", 1), ("left", -1)):
+        (root / label).mkdir(parents=True)
+        for c in range(clips_per_class):
+            y0, x0 = int(rng.integers(0, side - 4)), int(rng.integers(4, side - 8))
+            for k in range(frames):
+                arr = rng.integers(0, 40, size=(side, side, 3)).astype(np.uint8)
+                x = x0 + step * (k // 2)
+                arr[y0 : y0 + 4, x : x + 4] = 255
+                Image.fromarray(arr).save(root / label / f"clip{c}_f{k}.png")
+    (root / "video.json").write_text(json.dumps({"frames_per_clip": frames, "frame_size": side}))
+    return root
+
+
+def _clip_package(t: int = FRAMES, side: int = SIDE) -> dict:
+    from backend.core.engines.model_studio.templates import get_template
+
+    template = get_template("small_3d_cnn")
+    assert template is not None
+    package = copy.deepcopy(template["package"])
+    package["definitions"]["Model"]["inputs"][0]["type"]["shape"] = ["B", 3, t, side, side]
+    return package
+
+
+def test_clips_are_read_as_frame_stacks_in_frame_order(tmp_path: Path) -> None:
+    from backend.core.engines.ml.modalities.image.data import load_clips
+
+    root = _moving_square_frames(tmp_path / "frames", clips_per_class=2)
+    x, y, spec = load_clips(root, (3, 4, SIDE, SIDE))  # 4 of the 8 frames: 0, 2, 5, 7
+    assert x.shape == (4, 3, 4, SIDE, SIDE) and sorted(y.tolist()) == [0, 0, 1, 1]
+    assert spec.kind == "video_clips" and spec.image_size == [3, 4, SIDE, SIDE] and spec.classes == ["left", "right"]
+    bright = x[y.tolist().index(1), 0].reshape(4, -1).argmax(axis=1) % SIDE  # the square's column, frame by frame
+    assert (np.diff(bright) >= 0).all() and bright[-1] > bright[0]  # it moves right: frames in order, f2 before f10
+    with pytest.raises(DataError, match="not a featurized video folder"):
+        load_clips(tmp_path, (3, 4, SIDE, SIDE))
+
+
+def test_a_3d_cnn_learns_motion_and_serves_clips(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from model_studio.test_graph_model_stages import _server
+
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+    from backend.core.engines.ml.serving.deploy import build_context
+    from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
+
+    frames = _moving_square_frames(tmp_path / "frames")
+    package = _clip_package()
+    head = next(n for n in package["definitions"]["Model"]["nodes"] if n["id"] == "head")
+    assert head["params"]["out_features"] == 2
+    result = train_graph(
+        GraphTrainingParams(
+            package=package,
+            dataset_path=str(frames),
+            output_dir=str(tmp_path / "model"),
+            batch_size=4,
+            num_epochs=15,
+            learning_rate=3e-3,
+            validation_split=0.25,
+            early_stopping_patience=0,
+        )
+    )
+    assert result["data_kind"] == "video_clips" and result["classes"] == ["left", "right"]
+    assert result["metrics"]["val_accuracy"] >= 0.8  # 6 held-out clips; a frame model sits at chance here
+
+    report = evaluate_graph_model(str(tmp_path / "model"), str(frames))
+    assert report["split"] == "validation" and report["metrics"]["evaluated_samples"] == 6
+
+    client = _server(build_context(str(tmp_path / "model"), tmp_path / "ctx"), monkeypatch)
+    assert client.get("/info").json()["input"] == "video_clips"
+    clips = [
+        [base64.b64encode(f.read_bytes()).decode() for f in sorted((frames / name).glob("clip0_f*.png"))]
+        for name in ("left", "right")
+    ]
+    preds = client.post("/predict", json={"clips": clips}).json()["predictions"]
+    assert [p["label"] for p in preds] == ["left", "right"]
+    assert client.post("/predict", json={"clips": [clips[0][:3]]}).status_code == 200  # short clips repeat frames
+    refused = client.post("/predict", json={"images": clips[0][:1]})
+    assert refused.status_code == 400 and "'clips'" in refused.json()["detail"]

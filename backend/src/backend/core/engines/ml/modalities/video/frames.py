@@ -4,9 +4,9 @@ Each clip gives ``frames_per_clip`` evenly spaced frames, written as ``out/<clas
 plain image folder, so the image reader and any image graph train on it unchanged: the model classifies single frames,
 and a clip's prediction is the majority vote (or the mean of the class probabilities) over its frames.
 
-Why frames and not a clip tensor or a mosaic: a ``[T, C, H, W]`` input needs 3D or temporal components that the Model
-Studio library does not have yet, and a mosaic ties the graph's input size to ``frames_per_clip``. Frame-level
-classification reuses the image path end to end; motion-dependent classes need a temporal model later (TODO.md).
+Why frames and not a clip tensor or a mosaic: frame-level classification reuses the image path end to end, and the same
+folder also feeds a temporal model. A graph with a ``[B, C, T, H, W]`` input (3D components, the ``small_3d_cnn``
+template) reads it as clips of ``T`` evenly spaced frames (`image/data.load_clips`), for classes told apart by motion.
 
 Frames of one clip are near duplicates, so the settings are written beside the class folders (``video.json``): the image
 reader then groups frames by clip, training and evaluation hold out whole clips, and the model server can answer one

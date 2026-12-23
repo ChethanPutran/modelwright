@@ -24,7 +24,7 @@ per-batch transform of the image trainer's loader.
 
 ### Used by other packages (its public interface)
 
-`data.IMAGE_SUFFIXES`, `data.image_files`, `loader_transform`, `transforms.augment`, `transforms.center_crop`, `transforms.random_augment_op`, `transforms.seeded`, `transforms.square_resize`
+`data.IMAGE_SUFFIXES`, `data.image_files`, `data.load_clips`, `loader_transform`, `transforms.augment`, `transforms.center_crop`, `transforms.random_augment_op`, `transforms.seeded`, `transforms.square_resize`
 
 ### Depends on
 
@@ -42,6 +42,7 @@ None.
 
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
+- `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 
 <!-- module-facts:end -->

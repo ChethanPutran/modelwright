@@ -440,3 +440,23 @@ def test_api_rejects_malformed_documents(client: TestClient) -> None:
     package = _template("mlp_regressor")
     _node(package, "fc1")["id"] = "Bad-Id"
     assert client.post("/api/v1/model-studio/validate", json={"package": package}).status_code == 422
+
+
+def test_3d_components_agree_with_pytorch_on_strides_and_windows() -> None:
+    """Conv3d (kernel (1, 3, 3), stride (2, 2, 2)), MaxPool3d (2, 3, 3) and AdaptiveAvgPool3d (2, 1, 1) on [2, 3, 9, 20, 20]."""
+    package = _template("small_3d_cnn")
+    model = _model(package)
+    model["inputs"][0]["type"]["shape"] = ["B", 3, 9, 20, 20]
+    _node(package, "conv1")["params"].update({"kernel_size_time": 1, "padding_time": 0, "stride": 2, "stride_time": 2})
+    _node(package, "pool1")["params"].update({"kernel_size": 3, "kernel_size_time": 2})
+    _node(package, "gap")["params"].update({"output_time": 2})
+    _node(package, "head")["params"]["in_features"] = 64
+    analysis = analyze(ModelPackage.model_validate(package))
+    result = report(analysis)
+    assert result["valid"], result["diagnostics"]
+    module = _build(package)
+    out = module(torch.rand(2, 3, 9, 20, 20))
+    assert result["summary"]["parameters"] == sum(p.numel() for p in module.parameters())
+    assert list(out.shape) == [2, 2]
+    assert module.conv1.kernel_size == (1, 3, 3) and module.conv1.stride == (2, 2, 2)
+    assert module.pool1.kernel_size == (2, 3, 3) and module.gap.output_size == (2, 1, 1)

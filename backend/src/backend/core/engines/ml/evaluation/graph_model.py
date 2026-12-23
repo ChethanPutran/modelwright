@@ -23,9 +23,10 @@ import numpy as np
 
 from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
+from backend.core.engines.ml.modalities.data import DataError, frame_groups, split_indices
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
-from backend.core.engines.ml.modalities.data import frame_groups, split_indices
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
+from backend.core.engines.ml.modalities.image.data import load_clips
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.modalities.timeseries.windows import is_window_table
@@ -56,9 +57,16 @@ def _tabular(gm: graph_runtime.GraphModel, path: Path) -> tuple[np.ndarray, list
     return x, labels, frame
 
 
-def _images(gm: graph_runtime.GraphModel, root: Path) -> tuple[np.ndarray, list[Any], list[str]]:
-    """The images, their labels and their paths relative to ``root``."""
+def _images(gm: graph_runtime.GraphModel, root: Path) -> tuple[np.ndarray, list[Any], list[str] | None]:
+    """The images, their labels and their paths relative to ``root``; clips (``video_clips``) without paths."""
     from PIL import Image
+
+    if gm.kind == "video_clips":
+        try:
+            x, y, spec = load_clips(root, tuple(int(v) for v in gm.spec["image_size"]))  # type: ignore[arg-type]
+        except DataError as exc:
+            raise GraphTrainingError(str(exc)) from exc
+        return x, [spec.classes[i] for i in y], None
 
     items = _image_files(root)
     if not items:
@@ -187,7 +195,8 @@ def evaluate_graph_model(
             files = [files[i] for i in ids] if files else None
     y = torch.from_numpy(_targets(gm, labels))
 
-    report(30, f"Scoring {len(x)} {'images' if gm.kind == 'image_folder' else 'rows'} ({split})")
+    noun = {"image_folder": "images", "video_clips": "clips"}.get(gm.kind, "rows")
+    report(30, f"Scoring {len(x)} {noun} ({split})")
     started = time.perf_counter()
     out = gm.forward(x)
     seconds = time.perf_counter() - started

@@ -18,7 +18,8 @@ featurize stage) also takes base64 WAV clips on `/predict` (`{"audio": [...]}`, 
 into spectrograms with the featurize stage's settings and code.
 A graph model trained on video frames also takes
 `{"clips": [[base64 frame, ...], ...]}` on `/predict` and answers one prediction per clip, the mean of its frames' class
-probabilities (`MAX_IMAGES` frames in all). The Deployments screen shows every deployment, its status,
+probabilities (`MAX_IMAGES` frames in all). A clip model (a graph with 3D components, trained on clips) takes only `clips`: it picks its
+number of frames evenly from each clip (`MAX_VIDEO_CLIPS`, 8, clips and `MAX_FRAMES`, 512, frames per request). The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
 ## Plugins in the platform's images
