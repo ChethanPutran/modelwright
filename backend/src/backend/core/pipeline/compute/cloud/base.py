@@ -16,6 +16,15 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, Field
 
 
+class JoinCommand(BaseModel):
+    """How a provisioned machine joins: ``env`` holds the secrets (the join token, the Redis address with its
+    password), ``command`` starts the node agent. Targets hand ``env`` over out of band (a private file over SSH,
+    the pod's environment), never on a command line other users of the machine can read (ISS-0453)."""
+
+    env: dict[str, str]
+    command: str
+
+
 class CloudComputeError(RuntimeError):
     """A provider refused or failed a request (the message says what to do)."""
 
@@ -79,9 +88,9 @@ class CloudComputeTarget(ABC):
         return Availability(available=True)
 
     @abstractmethod
-    def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
-        """Get the machine ready and start the worker with ``join_command`` (blocking); the record has no id yet
-        in the store sense: the caller assigns ``registration_id``."""
+    def provision(self, spec: ProvisionSpec, join: JoinCommand) -> CloudMachine:
+        """Get the machine ready and start the worker with ``join`` (blocking); the record has no id yet in the
+        store sense: the caller assigns ``registration_id``."""
 
     @abstractmethod
     def terminate(self, machine: CloudMachine) -> None:

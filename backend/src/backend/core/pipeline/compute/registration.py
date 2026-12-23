@@ -11,6 +11,7 @@ import shlex
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from backend.core.pipeline.compute.cloud.base import JoinCommand
 from backend.core.pipeline.compute.join import JOIN_TOKEN_ENV, seal_worker_key, token_hash, worker_key
 from backend.core.pipeline.compute.registration_store import RegistrationStore
 from backend.core.platform.config import settings
@@ -82,7 +83,7 @@ async def create_registration(
     await store.add(registration_id, token_hash(token), created_by_id, expires_at, sealed)
     url = worker_redis_url()
     redis_url = url if reveal_credentials else mask_url_credentials(url)
-    return {
+    out: dict[str, Any] = {
         "registration_id": registration_id,
         "command": f"REDIS_URL={redis_url} {JOIN_TOKEN_ENV}={token} {WORKER_COMMAND}",
         "token_expires_at": expires_at,
@@ -91,3 +92,6 @@ async def create_registration(
             redis_url != url, bool(settings.COMPUTE_WORKER_PACKAGE.strip()), not settings.COMPUTE_WORKER_REDIS_URL.strip()
         ),
     }
+    if reveal_credentials:  # the platform starts the agent itself: the secrets travel apart from the command
+        out["join"] = JoinCommand(env={"REDIS_URL": redis_url, JOIN_TOKEN_ENV: token}, command=WORKER_COMMAND)
+    return out

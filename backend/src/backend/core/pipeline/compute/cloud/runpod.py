@@ -29,6 +29,7 @@ from backend.core.pipeline.compute.cloud.base import (
     CloudComputeError,
     CloudComputeTarget,
     CloudMachine,
+    JoinCommand,
     ProvisionSpec,
 )
 from backend.core.pipeline.compute.cloud.lambda_cloud import HTTP_TIMEOUT_SECONDS, http_error
@@ -93,7 +94,7 @@ class RunPodTarget(CloudComputeTarget):
             raise CloudComputeError(f"RunPod sent an unreadable answer to {method} {path}") from exc
         return data if isinstance(data, dict) else {}
 
-    def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
+    def provision(self, spec: ProvisionSpec, join: JoinCommand) -> CloudMachine:
         if not spec.instance_type:
             raise CloudComputeConfigError("Give the RunPod GPU type (e.g. NVIDIA GeForce RTX 4090)")
         if not settings.COMPUTE_WORKER_IMAGE:
@@ -106,7 +107,8 @@ class RunPodTarget(CloudComputeTarget):
             "gpu": {"id": spec.instance_type, "count": spec.gpu_count},
             "cloud": settings.COMPUTE_RUNPOD_CLOUD,
             "disk": settings.COMPUTE_RUNPOD_DISK_GB,
-            "cmd": ["sh", "-c", f"{join_command} --node-id {shlex.quote(machine_id)}"],
+            "cmd": ["sh", "-c", f"{join.command} --node-id {shlex.quote(machine_id)}"],
+            "env": join.env,  # the secrets: the pod's environment, not its command (ISS-0453)
         }
         if spec.region:
             body["dataCenterIds"] = [spec.region]

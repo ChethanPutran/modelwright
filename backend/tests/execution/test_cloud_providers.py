@@ -11,23 +11,33 @@ from typing import Any
 import httpx
 import pytest
 
-from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeError, ProvisionSpec
+from backend.core.pipeline.compute.cloud.base import (
+    CloudComputeConfigError,
+    CloudComputeError,
+    JoinCommand,
+    ProvisionSpec,
+)
 from backend.core.pipeline.compute.cloud.lambda_cloud import LambdaCloudTarget
 from backend.core.pipeline.compute.cloud.provisioning import CloudMachineStore, provision_machine, terminate_machine
 from backend.core.pipeline.compute.cloud.runpod import RunPodTarget
 from backend.core.platform.config import settings
 
+JOIN = JoinCommand(env={"MW_JOIN_TOKEN": "mwj_x"}, command="join")
+
 
 class FakeSsh:
     def __init__(self, unreachable: int = 0) -> None:
         self.commands: list[tuple[str, str]] = []
+        self.stdin: list[str] = []
         self.unreachable = unreachable  # the first n logins fail (sshd still starting)
 
-    def run(self, host: str, user: str, key_path: str, command: str) -> tuple[int, str, str]:
+    def run(self, host: str, user: str, key_path: str, command: str, stdin: str = "") -> tuple[int, str, str]:
         if self.unreachable:
             self.unreachable -= 1
             raise CloudComputeError(f"Could not reach {host} over SSH: connection refused")
         self.commands.append((host, command))
+        if stdin:
+            self.stdin.append(stdin)
         if command == "hostname":
             return 0, "lambda-vm-1\n", ""
         if command.startswith("nohup"):
@@ -125,7 +135,8 @@ def test_lambda_launches_an_instance_waits_and_starts_the_worker_over_ssh(tmp_pa
     assert machine.provider == "lambda" and machine.instance_id == "i-1" and machine.host == "198.51.100.7"
     assert machine.machine_id == "lambda-vm-1" and machine.process_id == "777" and machine.gpu_hour_rate == 0.75
     start = ssh.commands[-1][1]
-    assert "pip install modelwright-worker==1.0" in start and "MW_JOIN_TOKEN=mwj_" in start
+    assert "pip install modelwright-worker==1.0" in start and "mwj_" not in start  # the token is in the env file
+    assert "MW_JOIN_TOKEN=mwj_" in ssh.stdin[-1]
     assert start.index("pip install") < start.index("node-agent")  # installed first, then the agent joins
 
     asyncio.run(terminate_machine(machine.id, store, **deps))
@@ -138,7 +149,7 @@ def test_lambda_deletes_an_instance_that_never_becomes_usable() -> None:
     api, clock = _lambda_api(["booting", "unhealthy"]), Clock()
     target = LambdaCloudTarget(transport=api.client(), ssh=FakeSsh(), sleep=clock.sleep, clock=clock)
     with pytest.raises(CloudComputeError, match="unhealthy"):
-        target.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), "join")
+        target.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), JOIN)
     assert api.calls[-1][1] == "/api/v1/instance-operations/terminate"
 
     stuck, clock = _lambda_api(["active"]), Clock()
@@ -146,7 +157,7 @@ def test_lambda_deletes_an_instance_that_never_becomes_usable() -> None:
         transport=stuck.client(), ssh=FakeSsh(unreachable=10_000), sleep=clock.sleep, clock=clock
     )
     with pytest.raises(CloudComputeError, match="over SSH"):
-        unreachable.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), "join")
+        unreachable.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), JOIN)
     assert stuck.calls[-1][1] == "/api/v1/instance-operations/terminate"
 
 
@@ -158,12 +169,12 @@ def test_lambda_reports_what_is_missing_and_what_the_api_said(monkeypatch: pytes
     )
     target = LambdaCloudTarget(transport=api.client(), ssh=FakeSsh())
     with pytest.raises(CloudComputeError, match=r"HTTP 400\): Not enough capacity"):
-        target.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), "join")
+        target.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), JOIN)
     with pytest.raises(CloudComputeConfigError, match="instance type"):
-        target.provision(ProvisionSpec(region="us-east-1"), "join")
+        target.provision(ProvisionSpec(region="us-east-1"), JOIN)
     monkeypatch.setattr(settings, "COMPUTE_WORKER_PACKAGE", "")
     with pytest.raises(CloudComputeConfigError, match="COMPUTE_WORKER_PACKAGE"):
-        target.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), "join")
+        target.provision(ProvisionSpec(instance_type="gpu_1x_a10", region="us-east-1"), JOIN)
     monkeypatch.setattr(settings, "COMPUTE_LAMBDA_API_KEY", "")
     with pytest.raises(CloudComputeConfigError, match="COMPUTE_LAMBDA_API_KEY"):
         LambdaCloudTarget(ssh=FakeSsh())._client()
@@ -195,7 +206,8 @@ def test_runpod_runs_the_worker_image_with_the_join_command_and_deletes_the_pod(
     }
     assert body["cloud"] == "SECURE" and body["disk"] == 50 and body["dataCenterIds"] == ["EU-RO-1"]
     shell, flag, command = body["cmd"]
-    assert (shell, flag) == ("sh", "-c") and "MW_JOIN_TOKEN=mwj_" in command
+    assert (shell, flag) == ("sh", "-c") and "mwj_" not in command  # the secrets are the pod's environment
+    assert body["env"]["MW_JOIN_TOKEN"].startswith("mwj_") and body["env"]["REDIS_URL"].startswith("redis://")
     assert command.endswith(f"node-agent --node-id {machine.machine_id}")  # the machine id that keys the price
     assert machine.provider == "runpod" and machine.instance_id == "pod-7" and machine.machine_id.startswith("runpod-")
 
@@ -207,7 +219,7 @@ def test_runpod_deletes_a_pod_that_fails_to_start_and_ignores_one_already_gone()
     api, clock = _runpod_api(["STARTING", "ERROR"]), Clock()
     target = RunPodTarget(transport=api.client(), sleep=clock.sleep, clock=clock)
     with pytest.raises(CloudComputeError, match="error"):
-        target.provision(ProvisionSpec(instance_type="NVIDIA A40"), "join")
+        target.provision(ProvisionSpec(instance_type="NVIDIA A40"), JOIN)
     assert api.calls[-1][:2] == ("DELETE", "/v2/pods/pod-7")
 
     del api.routes[("DELETE", "/v2/pods/pod-7")]
@@ -217,10 +229,10 @@ def test_runpod_deletes_a_pod_that_fails_to_start_and_ignores_one_already_gone()
 def test_runpod_needs_a_gpu_type_and_an_image(monkeypatch: pytest.MonkeyPatch) -> None:
     target = RunPodTarget(transport=_runpod_api(["RUNNING"]).client())
     with pytest.raises(CloudComputeConfigError, match="GPU type"):
-        target.provision(ProvisionSpec(), "join")
+        target.provision(ProvisionSpec(), JOIN)
     monkeypatch.setattr(settings, "COMPUTE_WORKER_IMAGE", "")
     with pytest.raises(CloudComputeConfigError, match="COMPUTE_WORKER_IMAGE"):
-        target.provision(ProvisionSpec(instance_type="NVIDIA A40"), "join")
+        target.provision(ProvisionSpec(instance_type="NVIDIA A40"), JOIN)
 
 
 def test_a_new_machines_host_key_is_pinned_and_a_reused_address_forgotten(tmp_path: Path) -> None:
