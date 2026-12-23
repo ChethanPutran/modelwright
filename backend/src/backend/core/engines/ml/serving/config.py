@@ -126,6 +126,10 @@ POLICY_FIELDS = (
 )
 
 
+# What can change on a running deployment (PATCH /deployments/{id}/policy, ISS-0552): the policy and the retention.
+EDITABLE_POLICY_FIELDS = (*POLICY_FIELDS, "store_inputs_retention_days")
+
+
 def serving_policy(config: DeploymentConfig) -> dict[str, Any]:
     """The limits a model server enforces (``metrics.py`` Policy), from the deployment's settings."""
     return {"require_key": config.require_api_key, **{name: getattr(config, name) for name in POLICY_FIELDS}}

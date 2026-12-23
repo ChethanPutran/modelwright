@@ -40,4 +40,6 @@ export const createKey = (id, data) => apiService.request(`${dep(id)}/keys`, { m
 export const revokeKey = (id, keyId) => apiService.request(`${dep(id)}/keys/${enc(keyId)}`, { method: 'DELETE' });
 export const stopDeployment = (id) => apiService.request(`${dep(id)}/stop`, { method: 'POST' });
 export const startDeployment = (id) => apiService.request(`${dep(id)}/start`, { method: 'POST' });
+// Limits, CORS and stored inputs of a running deployment (ISS-0552): only the changed settings are sent.
+export const updatePolicy = (id, data) => apiService.request(`${dep(id)}/policy`, { method: 'PATCH', data });
 export const getStoredInputs = (id, limit = 50) => apiService.request(`${dep(id)}/inputs`, { params: { limit } });

@@ -189,7 +189,14 @@ What differs from §5.1 to §5.7:
 - **GPU:** the image takes the default PyTorch wheels (they carry the CUDA libraries; the driver comes from the NVIDIA
   runtime), not an `nvidia/cuda` base. Language models only (ISS-0550). The deploy checks for the NVIDIA runtime first.
 - **Stop and Start:** Docker only (ISS-0551).
-- **Not built:** `PATCH /deployments/{id}/policy` and a screen to change limits without deploying again (ISS-0552).
+- **Changing the policy** (ISS-0552): `PATCH /deployments/{id}/policy` (deploy role, audited as
+  `deployment_policy_changed`) takes any of the limits, `cors_origins`, `store_inputs`, `store_inputs_sample_rate` and
+  `store_inputs_retention_days` (`EDITABLE_POLICY_FIELDS`), checks them against `DeploymentConfig`, keeps them in the
+  `deployment_policies` table (migration 0035; the run keeps what it ran with) and pushes the policy with the keys.
+  `Deployments` merges the kept settings into the step wherever it is read, so restarts, Start, the collector's push
+  after Docker restarts a container (now also without keys) and the stored-input sweep use them. The deployment detail
+  returns `policy`; the Access dialog on the Deployments screen renders the deployment stage's own catalog fields for
+  it. A cloud endpoint has no policy (the provider's limits apply).
 
 ## 6. Phase 5: runtimes, OpenAI-compatible API, one request and error shape
 

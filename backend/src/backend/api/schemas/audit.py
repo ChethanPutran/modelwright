@@ -44,6 +44,7 @@ class AuditActionOption(Contract):
         "deployment_started",
         "deployment_key_created",
         "deployment_key_revoked",
+        "deployment_policy_changed",
         "bundle_exported",
         "bundle_imported",
         "machine_registered",

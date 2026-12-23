@@ -704,6 +704,9 @@ class FakeRunStore:
     def __init__(self, steps: list[dict[str, Any]]) -> None:
         self._steps = steps
 
+    async def deployment_policies(self, job_ids: list[str]) -> dict[str, dict[str, Any]]:
+        return {}
+
     async def steps(
         self,
         step_types: Any = None,

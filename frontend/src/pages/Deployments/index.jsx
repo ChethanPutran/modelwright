@@ -23,6 +23,7 @@ import { stopStart } from './keys';
 import TryIt from './TryIt';
 import LiveLogs from './LiveLogs';
 import Keys from './Keys';
+import Access from './Access';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
@@ -84,6 +85,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   const [notice, setNotice] = useState(null);
   const [logsOpen, setLogsOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [accessOpen, setAccessOpen] = useState(false);
   const loader = useCallback(() => getDeployment(deploymentId), [deploymentId]);
   const { data, error, reload } = useApiData(loader);
 
@@ -165,6 +167,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
         )}
         <Button variant="outlined" onClick={() => navigate(`${base}/rollouts`)}>{rolloutLabel}</Button>
         {data?.summary?.target === 'docker' && <Can action="deploy" what="upgrade a deployment"><ActionButton icon={SystemUpdateAltOutlined} label="Upgrade…" onClick={upgrade}/></Can>}
+        {data?.policy && <Button variant="outlined" title="Rate and concurrency limits, CORS and stored requests, changed without deploying again" onClick={() => setAccessOpen(true)}>Access</Button>}
         {data?.api_key_required && <Button variant="outlined" onClick={() => setKeysOpen(true)}>API keys</Button>}
         {data && stopStart(data.summary) && (
           <Can action="deploy" what="stop or start a deployment">
@@ -177,6 +180,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
       {confirmDialog}
       <LiveLogs deploymentId={deploymentId} open={logsOpen} onClose={() => setLogsOpen(false)} />
       <Keys deploymentId={deploymentId} open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <Access deploymentId={deploymentId} policy={data?.policy} open={accessOpen} onClose={() => setAccessOpen(false)} onSaved={reload} />
     </>
   );
   if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;

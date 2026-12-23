@@ -69,6 +69,9 @@ class FakeRunStore:
             "ended_at": None,
         }
 
+    async def deployment_policies(self, job_ids: list[str]) -> dict[str, dict[str, Any]]:
+        return {}
+
     async def steps(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
         return [self.step]
 
