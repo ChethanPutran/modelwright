@@ -3,7 +3,8 @@
 They act on one text column of each row (``text`` by default) and reuse the text preprocessing engine
 (``engines.ml.modalities.text.preprocess``), so a data pipeline cleans texts as the Preprocess stage does. A row
 without the column (an image row, after Combine rows) passes through unchanged. They are for text rows
-(``modalities``); on Polars and Spark they run on the built-in engine.
+(``modalities``). The Spark plugin has its own versions of the first three (``modelwright_spark.text``); on Polars,
+and Split into chunks on Spark, they run on the built-in engine.
 """
 
 from __future__ import annotations
@@ -81,10 +82,14 @@ class FilterTextSettings(TextColumnSettings):
     )
 
 
-def run_filter_text(node_id: str, s: FilterTextSettings, rows: list[Row], ctx: RunContext) -> StepResult:
-    _text_rows(node_id, s.column, rows)
+def check_lengths(node_id: str, s: FilterTextSettings) -> None:
     if s.max_chars < s.min_chars:
         raise StepError("The longest text must not be shorter than the shortest", node_id, "max_chars")
+
+
+def run_filter_text(node_id: str, s: FilterTextSettings, rows: list[Row], ctx: RunContext) -> StepResult:
+    _text_rows(node_id, s.column, rows)
+    check_lengths(node_id, s)
     out = []
     for row in rows:
         ctx.checkpoint()

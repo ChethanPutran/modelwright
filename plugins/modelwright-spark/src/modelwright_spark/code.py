@@ -8,6 +8,7 @@ from backend.core.features.data_pipelines.codegen.writer import CodeWriter, lite
 from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.data_pipelines.steps.base import as_number
 from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.text_steps import check_lengths
 
 PRELUDE = '''from pyspark.sql import Column, SparkSession
 from pyspark.sql import functions as F
@@ -108,6 +109,41 @@ def _convert(s: Any, src: str, dst: str) -> list[str]:
     return [f"{dst} = {src}.withColumn({column}, {value})"]
 
 
+# --- text steps: the platform's own text functions as UDFs (see ``text``) ----------------------------------------------
+TEXT_FUNCTIONS = "from backend.core.engines.ml.modalities.text.preprocess import PreprocessOptions, clean_text, looks_like_language"
+
+
+def _clean_text(s: Any, src: str, dst: str) -> list[str]:
+    column = repr(required(s.column, "text column"))
+    return [
+        TEXT_FUNCTIONS,
+        f"options = PreprocessOptions(clean_method={s.method!r}, remove_urls={s.remove_urls!r}, lowercase={s.lowercase!r})",
+        "clean = F.udf(lambda text: None if text is None else clean_text(text, options), 'string')",
+        f"{dst} = {src}.withColumn({column}, clean(F.col({column}).cast('string')))",
+    ]
+
+
+def _filter_text(s: Any, src: str, dst: str) -> list[str]:
+    column = repr(required(s.column, "text column"))
+    check_lengths("", s)
+    lines = [f"text = F.col({column}).cast('string')", f"keep = F.length(text).between({s.min_chars}, {s.max_chars})"]
+    if s.language != "any":
+        lines = [
+            TEXT_FUNCTIONS,
+            *lines,
+            f"keep = keep & F.udf(lambda t: looks_like_language(t, {s.language!r}), 'boolean')(text)",
+        ]
+    return [*lines, f"{dst} = {src}.filter(text.isNull() | keep)  # an empty cell passes"]
+
+
+def _near_duplicates(s: Any, src: str, dst: str) -> list[str]:
+    column = repr(required(s.column, "text column"))
+    return [
+        "from modelwright_spark.text import drop_near_duplicates  # MinHash over 5-word phrases; the earlier row stays",
+        f"{dst} = drop_near_duplicates({src}, {column}, {s.threshold!r})",
+    ]
+
+
 SPARK_CODE = CodeWriter(
     prelude=PRELUDE,
     steps={
@@ -119,5 +155,8 @@ SPARK_CODE = CodeWriter(
         "rename_columns": _rename,
         "sort_rows": _sort,
         "convert_type": _convert,
+        "clean_text": _clean_text,
+        "filter_text": _filter_text,
+        "remove_near_duplicates": _near_duplicates,
     },
 )

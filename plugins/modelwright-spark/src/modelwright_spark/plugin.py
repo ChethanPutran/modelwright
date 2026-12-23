@@ -2,7 +2,8 @@
 
 ``register`` adds:
 
-- the data-pipeline framework ``spark``: the table steps in ``ops.OPS`` run on Spark, the others on the row engine,
+- the data-pipeline framework ``spark``: the table steps in ``ops.OPS`` and the text steps in ``text.OPS`` run on
+  Spark, the others on the row engine,
   and the Code view writes them as PySpark code (``code.SPARK_CODE``);
 - the processing engine ``pyspark`` of the Preprocessing stage (text, ``preprocess``) and of the Featurize stage
   (image-caption data, ``featurize``), whose steps run on compute units of the ``spark`` environment.
@@ -21,20 +22,21 @@ from backend.core.features.data_pipelines.rows import Row, RunContext
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult
 from backend.core.features.plugins.context import PluginContext
 from backend.core.platform.config import settings
-from modelwright_spark import bridge
+from modelwright_spark import bridge, text
 from modelwright_spark.code import SPARK_CODE
 from modelwright_spark.featurize import clean_pairs_spark
-from modelwright_spark.ops import OPS
+from modelwright_spark.ops import OPS as TABLE_OPS
 from modelwright_spark.preprocess import SparkOptions, check_available, preprocess_spark
 
 MANIFEST = {
     "name": "modelwright-spark",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Apache Spark for data pipelines, text preprocessing and image-caption cleaning (local mode, or "
     "the cluster in SPARK_MASTER_URL).",
     "kinds": ["data_framework", "processing_engine"],
     "plugin_api": "1.0",
 }
+OPS = {**TABLE_OPS, **text.OPS}  # step id -> its Spark version
 SPARK_ENVIRONMENT = "spark"  # compute units whose interpreter or image has this plugin and Java (D23 §10.3)
 
 

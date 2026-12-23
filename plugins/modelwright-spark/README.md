@@ -31,8 +31,10 @@ plugin there too. That means a venv with the plugin in `COMPUTE_ENVIRONMENT_PYTH
 `COMPUTE_ENVIRONMENT_IMAGES`.
 
 **Data pipelines:** in a data pipeline, choose **Framework: Apache Spark**. These table steps run on Spark: filter rows, select columns,
-remove duplicate rows, drop and fill missing values, rename columns, sort rows and convert a column's type. Sources,
-image steps, split and output run on the built-in engine.
+remove duplicate rows, drop and fill missing values, rename columns, sort rows and convert a column's type. So do the
+text steps clean text, filter texts and remove near duplicates: they call the platform's own text functions on Spark's
+executors, and near duplicates use the banded MinHash of the PySpark Preprocess engine. Sources, image steps, split
+into chunks, split and output run on the built-in engine.
 The editor's **Code** view shows these steps as PySpark code.
 
 ## Docker image of the spark environment
@@ -55,5 +57,8 @@ Spark runs in local mode inside the process that runs the step. To use a cluster
 - A data-pipeline preview starts Spark in the preview process, which takes a few seconds.
 - Data-pipeline results match the built-in engine. One exception: text counts as a number only in decimal or
   scientific notation. See ISS-0554 in `docs/design/ISSUES.md`.
+- Text steps: a text similar to an earlier one is dropped even when that earlier one was dropped too, so a chain of
+  similar texts keeps only its first (the built-in step can keep a later one). An empty (null) text passes unchanged.
+  See ISS-0557.
 - Preprocessing: near duplicates and the held-out pick can differ slightly from the single-process engine. See D23
   §10.1.
