@@ -20,8 +20,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, EndpointStatus
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
+from backend.core.engines.ml.serving.config import EDITABLE_POLICY_FIELDS, DeploymentConfig
 from backend.core.engines.ml.serving.deploy import DeploymentError, usage
 from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, HEARTBEAT_SECONDS
 from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
@@ -85,6 +88,15 @@ def _target(step: dict[str, Any]) -> str:
     if value == "kubernetes" or is_cloud_target(value):
         return value
     return "docker"
+
+
+def _policy_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    return {name: settings[name] for name in EDITABLE_POLICY_FIELDS if name in settings}
+
+
+def policy_view(config: DeploymentConfig) -> dict[str, Any]:
+    """The serving settings a running deployment can change (``EDITABLE_POLICY_FIELDS``), as they are now."""
+    return {name: getattr(config, name) for name in EDITABLE_POLICY_FIELDS}
 
 
 def is_kubernetes(step: dict[str, Any]) -> bool:
@@ -164,7 +176,35 @@ class Deployments:
         steps = await self.run_store.steps(
             [DEPLOYMENT_STEP], project_id, limit=DEPLOYMENT_SCAN_LIMIT, include_removed=False
         )
-        return [s for s in steps if s.get("job_id")]
+        steps = [s for s in steps if s.get("job_id")]
+        changed = await self.run_store.deployment_policies([str(s["job_id"]) for s in steps])
+        for step in steps:  # serving settings changed since the deployment was made (ISS-0552)
+            policy = changed.get(str(step["job_id"]))
+            if policy:
+                step["settings"] = {**(step.get("settings") or {}), **policy}
+                step["policy_changed"] = True
+        return steps
+
+    async def update_policy(self, project_id: str, deployment_id: str, changes: dict[str, Any], user: str) -> dict[str, Any]:
+        """Keep ``changes`` (limits, CORS, stored inputs) as the deployment's serving settings; returns its policy now.
+        The replicas get it from ``push_policy``. DeploymentRequestError for a cloud endpoint or a value out of range."""
+        step = await self._step(project_id, deployment_id)
+        if is_cloud_target(_target(step)):
+            raise DeploymentRequestError("A cloud endpoint's limits are set by the provider; change them there")
+        unknown = sorted(set(changes) - set(EDITABLE_POLICY_FIELDS))
+        if unknown:
+            raise DeploymentRequestError(f"Not a serving setting that can change: {', '.join(unknown)}")
+        settings = {**(step.get("settings") or {}), **changes}
+        try:
+            config = DeploymentConfig.model_validate({k: settings[k] for k in EDITABLE_POLICY_FIELDS if k in settings})
+        except ValidationError as exc:
+            problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+            raise DeploymentRequestError(f"Invalid serving settings: {problems}") from exc
+        job_id = str(step["job_id"])
+        kept = (await self.run_store.deployment_policies([job_id])).get(job_id, {})
+        kept.update({name: getattr(config, name) for name in changes})
+        await self.run_store.set_deployment_policy(job_id, project_id, kept, user)
+        return policy_view(config)
 
     async def steps(self, project_id: str | None = None) -> list[dict[str, Any]]:
         """Deployment steps with a job id, newest first; ``None`` = of every project (the metrics collector)."""
@@ -283,6 +323,7 @@ class Deployments:
             "runtime_label": facts.get("optimization"),
             "routes": routes,
             "api_key_required": with_key,
+            "policy": None if is_cloud_target(target) else policy_view(DeploymentConfig.model_validate(_policy_settings(settings))),
             "health": health
             or {"status": "unknown", "checked_at": datetime.now(UTC), "response_ms": None, "path": HEALTH_PATH},
             "traffic_24h": await self.traffic(summary["deployment_id"]) if self.traffic else None,
@@ -688,7 +729,7 @@ async def push_policy(
     """Send the deployment's serving policy (its settings and ``keys``) to every running replica (``/_policy``, with
     the routing token); returns the replicas that took it. Raises DeploymentRequestError when a replica refuses it, or
     when the deployment has none to tell (the keys then apply when the replicas next get a push, e.g. after a restart)."""
-    from backend.core.engines.ml.serving.config import POLICY_FIELDS, DeploymentConfig, serving_policy
+    from backend.core.engines.ml.serving.config import POLICY_FIELDS, serving_policy
     from backend.core.engines.ml.serving.metrics import POLICY_PATH, ROUTING_TOKEN_HEADER
 
     step = await deployments.step(project_id, deployment_id)

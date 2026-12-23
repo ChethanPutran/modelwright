@@ -76,6 +76,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/deployment/test_deployment_keys.py`
 - `backend/tests/deployment/test_deployment_logs.py`
+- `backend/tests/deployment/test_deployment_policy.py`
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/deployment/test_runner_token.py`
 - `backend/tests/deployment/test_serving_policy.py`

@@ -9,6 +9,19 @@ from pydantic import Field
 
 from backend.api.schemas.base import Contract
 
+POLICY_EXAMPLE: dict[str, Any] = {
+    "rate_limit_per_minute": 600,
+    "rate_limit_burst": 20,
+    "max_concurrent": 4,
+    "queue_limit": 32,
+    "request_timeout_s": 60,
+    "max_body_mb": 10,
+    "cors_origins": ["https://app.example.com"],
+    "store_inputs": True,
+    "store_inputs_sample_rate": 0.1,
+    "store_inputs_retention_days": 30,
+}
+
 
 class DeploymentDetail(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
@@ -33,6 +46,7 @@ class DeploymentDetail(Contract):
         "runtime_label": "CPU, int8",
         "routes": ["POST /predict"],
         "api_key_required": True,
+        "policy": POLICY_EXAMPLE,
         "health": {
             "status": "ok",
             "checked_at": "2026-12-18T10:31:48Z",
@@ -65,6 +79,9 @@ class DeploymentDetail(Contract):
     runtime_label: str | None = Field(None, description="e.g. 'CPU, int8'")
     routes: list[str] = Field(description="e.g. ['POST /predict']")
     api_key_required: bool
+    policy: dict[str, Any] | None = Field(
+        None, description="limits, CORS and stored inputs as they are now (PATCH .../policy changes them); None for a cloud endpoint"
+    )
     health: DeploymentHealth
     traffic_24h: DeploymentTraffic | None = Field(
         None, description="None until the model server keeps request counters (ISS-0114)"
@@ -266,3 +283,33 @@ class CreatedDeploymentKey(DeploymentKey):
     EXAMPLE: ClassVar[dict[str, Any]] = {**DeploymentKey.EXAMPLE, "key": "mw_Qx3kT0pAx2hZ-example-only", "applied_to": ["llm-model-7f3a1c9e2b44-0"]}
     key: str = Field(description="the API key: send it as X-API-Key or as a bearer token; it cannot be shown again")
     applied_to: list[str] = Field(description="the replicas that already accept it")
+
+
+class DeploymentPolicyUpdate(Contract):
+    """The serving settings to change; the others keep their value. Limits are the deployment stage's
+    (``DeploymentConfig``), checked when the change is applied."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {"rate_limit_per_minute": 600, "cors_origins": ["https://app.example.com"]}
+    rate_limit_per_minute: int | None = None
+    rate_limit_burst: int | None = None
+    max_concurrent: int | None = None
+    queue_limit: int | None = None
+    request_timeout_s: int | None = None
+    max_body_mb: int | None = None
+    cors_origins: list[str] | str | None = Field(None, description="a list, or one line of comma-separated origins")
+    store_inputs: bool | None = None
+    store_inputs_sample_rate: float | None = None
+    store_inputs_retention_days: int | None = None
+
+
+class DeploymentPolicyResult(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "policy": POLICY_EXAMPLE,
+        "applied_to": ["llm-model-7f3a1c9e2b44-0"],
+        "problem": None,
+    }
+    policy: dict[str, Any] = Field(description="the serving settings now")
+    applied_to: list[str] = Field(description="the replicas that took the new policy")
+    problem: str | None = Field(
+        None, description="why the replicas were not told (e.g. none running); they get the policy when they next start"
+    )

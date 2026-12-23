@@ -253,14 +253,15 @@ class MetricsCollector:
             logger.warning("Could not file the stored inputs of deployment %s: %s", deployment_id, exc)
 
     async def _give_keys_again(self, step: dict[str, Any]) -> None:
-        """A container Docker restarted starts from its deploy-time policy, which has no per-user keys: push them."""
+        """A container Docker restarted starts from its deploy-time policy, which has no per-user keys and not the
+        serving settings changed since (ISS-0552): push them."""
         from backend.core.features.deployment.deployments import push_policy
         from backend.core.features.deployment.keys import get_key_store
 
         project_id, deployment_id = str(step["project_id"]), str(step["job_id"])
         try:
             keys = await get_key_store().policy_keys(project_id, deployment_id)
-            if keys:
+            if keys or step.get("policy_changed"):
                 await push_policy(self.deployments, project_id, deployment_id, keys)
         except (DeploymentRequestError, DeploymentNotFoundError, SQLAlchemyError) as exc:
             logger.warning("Could not give deployment %s its keys after a restart: %s", deployment_id, exc)

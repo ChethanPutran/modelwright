@@ -413,6 +413,19 @@ class JobName(Base):
     renamed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class DeploymentPolicy(Base):
+    """Serving settings of a deployment changed after it was made (Alembic revision 0035, ISS-0552): they override the
+    deployment step's settings wherever the step is read; the run keeps what it ran with."""
+
+    __tablename__ = "deployment_policies"
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(64), index=True)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON)
+    updated_by: Mapped[str] = mapped_column(String(255))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class RunArtifact(Base):
     __tablename__ = "run_artifacts"
 
@@ -834,6 +847,26 @@ class RunStore:
                 session.add(JobName(job_id=job_id, project_id=project_id, name=name, renamed_at=datetime.now(UTC)))
             else:
                 row.name, row.renamed_at = name, datetime.now(UTC)
+
+    async def set_deployment_policy(self, job_id: str, project_id: str, settings: dict[str, Any], user: str) -> None:
+        """Keep ``settings`` as the deployment's changed serving settings (replacing earlier ones)."""
+        async with self._session() as session, session.begin():
+            row = await session.get(DeploymentPolicy, job_id)
+            now = datetime.now(UTC)
+            if row is None:
+                session.add(
+                    DeploymentPolicy(job_id=job_id, project_id=project_id, settings=settings, updated_by=user, updated_at=now)
+                )
+            else:
+                row.settings, row.updated_by, row.updated_at = settings, user, now
+
+    async def deployment_policies(self, job_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """The changed serving settings of those deployments (deployments never changed are absent)."""
+        if not job_ids:
+            return {}
+        async with self._session() as session:
+            rows = (await session.execute(select(DeploymentPolicy).where(DeploymentPolicy.job_id.in_(job_ids)))).scalars()
+            return {row.job_id: dict(row.settings) for row in rows}
 
     async def job_names(self, job_ids: list[str]) -> dict[str, str]:
         """The names users gave to those jobs (jobs never renamed are absent)."""

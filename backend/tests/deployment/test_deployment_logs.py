@@ -216,6 +216,9 @@ class FakeRunStore:
             {"line": 1, "timestamp": "2026-12-22T07:00:00Z", "level": "info", "message": "Building image"},
         ]
 
+    async def deployment_policies(self, job_ids: list[str]) -> dict[str, dict[str, Any]]:
+        return {}
+
     async def steps(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
         status = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
         if status == "completed" and len(self.entries) == 1:

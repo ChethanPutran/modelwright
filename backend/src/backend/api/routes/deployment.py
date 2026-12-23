@@ -27,6 +27,8 @@ from backend.api.schemas.deployment import (
     DeploymentDeleteResponse,
     DeploymentDetail,
     DeploymentKey,
+    DeploymentPolicyResult,
+    DeploymentPolicyUpdate,
     DeploymentSummary,
     DeploymentTryRequest,
     DeploymentTryResponse,
@@ -397,6 +399,35 @@ async def start_deployment(
     if problem:
         logger.warning("Deployment %s started, but its keys were not pushed: %s", deployment_id, problem)
     return summary
+
+
+@router.patch("/deployments/{deployment_id}/policy", response_model=DeploymentPolicyResult)
+async def update_deployment_policy(
+    deployment_id: str,
+    body: DeploymentPolicyUpdate,
+    http_request: Request,
+    principal: Principal = Depends(current_principal),
+    deployments: Deployments = Depends(get_deployments),
+) -> dict[str, Any]:
+    """Change the limits, CORS and stored-input settings of a running deployment without deploying again: they are
+    kept and pushed to every replica, which applies them at once (ISS-0552)."""
+    project_id = current_project(http_request)
+    changes = body.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=400, detail="Send at least one setting to change")
+    try:
+        step = await deployments.step(project_id, deployment_id)
+        policy = await deployments.update_policy(project_id, str(step["job_id"]), changes, principal.name)
+    except (DeploymentNotFoundError, DeploymentRequestError) as exc:
+        raise _deployment_error(exc) from exc
+    before = step.get("settings") or {}
+    audit_events.annotate(
+        http_request, action="deployment_policy_changed", resource_id=deployment_id,
+        summary="changed the serving settings " + ", ".join(sorted(changes)),
+        changes={name: (str(before[name]) if name in before else None, str(policy[name])) for name in sorted(changes)},
+    )
+    applied, problem = await _apply_keys(deployments, project_id, str(step["job_id"]), get_key_store())
+    return {"policy": policy, "applied_to": applied, "problem": problem}
 
 
 @router.post("/deployments/{deployment_id}/routing-token", response_model=DeploymentSummary)

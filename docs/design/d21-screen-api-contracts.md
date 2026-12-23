@@ -1430,6 +1430,7 @@ Live monitoring of one deployment over a time window: request/error/latency tile
 | Endpoint | What the screen uses |
 |---|---|
 | `GET /deployment/deployments/{deployment_id}` | (new, Deployments screen) header: model, version, target, replicas |
+| `PATCH /deployment/deployments/{deployment_id}/policy` | Access dialog: change the limits, CORS and stored inputs of a running deployment (DeploymentPolicyUpdate → DeploymentPolicyResult; the detail's `policy` fills it; ISS-0552) |
 
 **New (planned)**
 
