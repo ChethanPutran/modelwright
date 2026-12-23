@@ -35,19 +35,29 @@ def install_command() -> str:
     return f"python3 -m venv mw-worker && . mw-worker/bin/activate && pip install {shlex.quote(package)}"
 
 
-def _instructions(has_credentials: bool, has_package: bool) -> str:
+def worker_redis_url() -> str:
+    """The Redis address a new machine joins with: ``COMPUTE_WORKER_REDIS_URL``, else the server's own ``REDIS_URL``."""
+    return settings.COMPUTE_WORKER_REDIS_URL.strip() or settings.REDIS_URL
+
+
+def _instructions(has_credentials: bool, has_package: bool, own_address: bool) -> str:
     where = (
         "Run the install command once on the new machine (no checkout needed), then the join command"
         if has_package
         else "Run this on the new machine from a checkout with the backend installed"
     )
     text = (
-        f"{where}, within {TOKEN_TTL_MINUTES} minutes. "
-        "The token works once. Replace the Redis host if the new machine reaches Redis by another address. "
-        "The command starts the node agent, which runs the machine's workers; add -d to run it in the background, then add the machine under Compute > Nodes to choose its workers."
+        f"{where}, within {TOKEN_TTL_MINUTES} minutes. The token works once. "
+        + (
+            "The command uses this server's own Redis address: replace the host if the new machine reaches Redis by "
+            "another address (an administrator can set COMPUTE_WORKER_REDIS_URL for it). "
+            if own_address
+            else ""
+        )
+        + "The command starts the node agent, which runs the machine's workers; add -d to run it in the background, then add the machine under Compute > Nodes to choose its workers."
     )
     if has_credentials:
-        text += " The Redis password is hidden (***): fill it in from the server's REDIS_URL."
+        text += " The Redis password is hidden (***): ask an administrator for it."
     return text
 
 
@@ -70,11 +80,14 @@ async def create_registration(
     except SecretKeyError as exc:
         raise RegistrationUnavailableError(f"The machine's key cannot be sealed: {exc}") from exc
     await store.add(registration_id, token_hash(token), created_by_id, expires_at, sealed)
-    redis_url = settings.REDIS_URL if reveal_credentials else mask_url_credentials(settings.REDIS_URL)
+    url = worker_redis_url()
+    redis_url = url if reveal_credentials else mask_url_credentials(url)
     return {
         "registration_id": registration_id,
         "command": f"REDIS_URL={redis_url} {JOIN_TOKEN_ENV}={token} {WORKER_COMMAND}",
         "token_expires_at": expires_at,
         "install_command": install_command(),
-        "instructions": _instructions(redis_url != settings.REDIS_URL, bool(settings.COMPUTE_WORKER_PACKAGE.strip())),
+        "instructions": _instructions(
+            redis_url != url, bool(settings.COMPUTE_WORKER_PACKAGE.strip()), not settings.COMPUTE_WORKER_REDIS_URL.strip()
+        ),
     }

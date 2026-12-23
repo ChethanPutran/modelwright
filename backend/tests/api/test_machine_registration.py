@@ -107,6 +107,19 @@ def test_registration_offers_an_install_command_when_a_worker_package_is_set(
     assert "no checkout needed" in body["instructions"]
 
 
+def test_registration_gives_new_machines_the_worker_redis_address(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Compose REDIS_URL names the `redis` container; a machine elsewhere joins by COMPUTE_WORKER_REDIS_URL."""
+    assert "replace the host" in _register(client)[0]["instructions"]
+    monkeypatch.setattr(settings, "REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setattr(settings, "COMPUTE_WORKER_REDIS_URL", "redis://:s3cret@gpu-gateway.example.com:6380/0")
+    body, _ = _register(client)
+    assert body["command"].startswith("REDIS_URL=redis://***@gpu-gateway.example.com:6380/0 ")
+    assert "redis:6379" not in body["command"] and "s3cret" not in body["command"]
+    assert "replace the host" not in body["instructions"] and "password is hidden" in body["instructions"]
+
+
 def test_registration_needs_shared_workers(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
     refused = client.post("/api/v1/compute/machines/registrations")

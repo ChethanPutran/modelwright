@@ -61,6 +61,27 @@ the seed process open `var/runs.db`; SQLite is in WAL mode with a busy timeout, 
 `ORCHESTRATION_BACKEND=local` only when no worker is running. Check with
 `docker ps --filter label=modelwright.deployment` (`llm-platform.deployment` for containers from before the rename) and `GET /api/v1/deployment/deployments`.
 
+## Machines that join the Compose stack
+
+Register Machine (Compute) gives a join command with the Redis address workers use. On Compose the server's own
+`REDIS_URL` is `redis://redis:6379/0`, a name only the stack's containers resolve, and Redis is not published, so a
+machine elsewhere cannot use it (ISS-0487). To let other machines join:
+
+1. Give Redis a password and publish it, in a `docker-compose.override.yml`:
+
+   ```yaml
+   services:
+     redis:
+       command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+       ports: ["6379:6379"]
+   ```
+
+   and use the password in every service's `REDIS_URL` (`redis://:${REDIS_PASSWORD}@redis:6379/0`). Publish the port
+   only on a network the workers share (a VPN or a firewall rule), never on the open internet.
+2. Set `COMPUTE_WORKER_REDIS_URL` to the address the machines reach, e.g.
+   `redis://:<password>@gpu-gateway.example.com:6379/0` (Settings > Compute, or `backend/.env`). The join command and
+   cloud GPU provisioning use it; the password is masked in the command shown on screen.
+
 ## Cloud targets
 
 The implementation is `backend/src/backend/core/engines/ml/serving/cloud/` (one module per provider behind
