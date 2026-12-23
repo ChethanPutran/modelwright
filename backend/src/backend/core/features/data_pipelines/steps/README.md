@@ -14,6 +14,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 - `__init__.py`: The data steps, by id, in the catalog's order: sources, transforms (image, text, domain filter, then table), split, output.
 - `base.py`: What a data step is: its catalog entry, its settings model (defaults and limits) and the function that runs it.
+- `caption.py`: Caption images: a vision-language model (SmolVLM-256M by default) writes a caption for each image row. With the Image-text output format the result is an image-text dataset (D24) for training a vision-language model; with a generator upstream, it captions generated images (D25 §2).
 - `combine.py`: The Combine rows step: every row of every input as one table (real rows and generated ones before a split).
 - `generator.py`: The generator source step (D25): rows from a saved data generator of the project, or the newest dataset it wrote.
 - `image_steps.py`: Image transform steps (Pillow): remove bad files, labels from a CSV, resize + normalise, centre crop, augment.
@@ -33,7 +34,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
 
 ### Imported by
 
@@ -45,6 +46,7 @@ None.
 
 ### Tests
 
+- `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_fused_build.py`
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`

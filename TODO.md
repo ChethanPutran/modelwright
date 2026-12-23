@@ -324,4 +324,5 @@ multi-node, PySpark).
 - [x] Phase 3 UI leftovers: utility of two runs side by side in the Runs tab, an excluded-rows count with "Clear" in the editor.
 - [x] Phase 4a: tables learned from a real table: Gaussian copula and TVAE (`feat/data-generation-heavy`).
 - [x] Phase 4b: images from prompts (`image.diffusion`, SD-Turbo by default, the `diffusion` extra).
-- [ ] Phase 4b leftovers: TTS (Kokoro-82M) and VLM captions (SmolVLM-256M); CTGAN with the `ctgan` package; diffusion on a GPU compute unit (D23) and from a local model folder.
+- [x] Phase 4b: captions from a vision-language model: the `caption_images` data-pipeline step (SmolVLM-256M by default) and the `image_text` output format.
+- [ ] Phase 4b leftovers: TTS (Kokoro-82M); CTGAN with the `ctgan` package; diffusion on a GPU compute unit (D23) and from a local model folder.

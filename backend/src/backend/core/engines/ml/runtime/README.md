@@ -32,7 +32,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
+`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -42,6 +42,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/federated/test_federated.py`

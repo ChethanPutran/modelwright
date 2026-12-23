@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from backend.core.features.data_pipelines.steps import (
+    caption,
     combine,
     generator,
     image_steps,
@@ -24,7 +25,7 @@ from backend.core.features.data_pipelines.steps import (
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, catalog_entry
 
 STEPS: dict[str, StepDef] = {
-    step.id: step for module in (sources, generator, image_steps, text_steps, url_filter, table_steps, table_clean, synthetic, combine, join, split, output) for step in module.STEPS
+    step.id: step for module in (sources, generator, image_steps, caption, text_steps, url_filter, table_steps, table_clean, synthetic, combine, join, split, output) for step in module.STEPS
 }
 
 

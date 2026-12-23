@@ -11,7 +11,14 @@ from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt
 from backend.core.features.data_pipelines.steps.sources import parquet_available
 
-FORMAT_LABELS = {"image_folder": "Image folder", "csv": "CSV", "jsonl": "JSON Lines", "parquet": "Parquet"}
+FORMAT_LABELS = {
+    "image_folder": "Image folder",
+    "image_text": "Image-text pairs",
+    "csv": "CSV",
+    "jsonl": "JSON Lines",
+    "parquet": "Parquet",
+}
+CAPTION_COLUMN = "caption"  # what an image-text dataset pairs with each image (D24 §3)
 
 
 class OutputSettings(StepSettings):
@@ -21,14 +28,18 @@ class OutputSettings(StepSettings):
         description="Building again with the same name adds a version of that dataset",
         json_schema_extra={"label": "Dataset", "type": "text"},
     )
-    format: Literal["image_folder", "csv", "jsonl", "parquet"] = Field(
+    format: Literal["image_folder", "image_text", "csv", "jsonl", "parquet"] = Field(
         default="image_folder",
-        description="Image folder: one folder per label plus manifest.csv; tables keep images under images/",
+        description=(
+            "Image folder: one folder per label plus manifest.csv; Image-text pairs: images/ plus manifest.jsonl with "
+            "each image's caption; tables keep images under images/"
+        ),
         json_schema_extra={
             "label": "Format",
             "type": "select",
             "options": [
                 opt("image_folder", FORMAT_LABELS["image_folder"]),
+                opt("image_text", FORMAT_LABELS["image_text"]),
                 opt("csv", FORMAT_LABELS["csv"]),
                 opt("jsonl", FORMAT_LABELS["jsonl"]),
                 opt(
@@ -48,8 +59,18 @@ def run_output(node_id: str, s: OutputSettings, rows: list[Row], ctx: RunContext
         raise StepError("Parquet needs pyarrow, which is not installed; choose another format", node_id, "format")
     if s.format == "image_folder" and any(row.image is None for row in rows):
         raise StepError("An image folder needs an image in every row; choose a table format", node_id, "format")
+    if s.format == "image_text":
+        if any(row.image is None for row in rows):
+            raise StepError("Image-text pairs need an image in every row; choose a table format", node_id, "format")
+        missing = sum(1 for row in rows if not str(row.fields.get(CAPTION_COLUMN) or "").strip())
+        if missing:
+            raise StepError(
+                f"{missing:,} of {len(rows):,} rows have no '{CAPTION_COLUMN}'; add a 'Caption images' step",
+                node_id,
+                "format",
+            )
     images = any(row.image is not None for row in rows)
-    label = FORMAT_LABELS[s.format] + (" + images" if images and s.format != "image_folder" else "")
+    label = FORMAT_LABELS[s.format] + (" + images" if images and s.format not in ("image_folder", "image_text") else "")
     return StepResult(rows, outputs=label)
 
 

@@ -55,6 +55,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/deployment/test_deployment_logs.py`

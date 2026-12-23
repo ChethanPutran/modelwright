@@ -130,7 +130,8 @@ export default function DataGeneratorEditor() {
   };
 
   const excludedCount = (saved?.document?.exclusions || []).length;
-  const formatOptions = formats.filter((o) => (kind?.output === 'image_folder' ? true : o.value !== 'image_folder'));
+  // Image-text pairs need captions, which a Caption images step adds in a data pipeline; a generator cannot write them.
+  const formatOptions = formats.filter((o) => o.value !== 'image_text' && (kind?.output === 'image_folder' || o.value !== 'image_folder'));
   const errorIndex = problem?.field?.startsWith('verifiers.') ? Number(problem.field.split('.')[1]) : null;
   const subtitle = doc ? [MODALITY_LABELS[doc.modality] || doc.modality, kind?.name || doc.kind, `r${saved.revision}`].join(' · ') : undefined;
   const settingsFields = [...(kind?.fields || []), ...(advanced ? kind?.advanced_fields || [] : [])];

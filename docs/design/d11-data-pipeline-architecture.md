@@ -306,8 +306,8 @@ Steps built: sources `image_folder` (class sub-folders give the label) and `tabl
 `remove_bad_files` (undecodable files, byte-identical duplicates), `labels_from_csv`, `resize_normalise`, `center_crop`,
 `augment` (flip, rotation, colour jitter: N copies of train rows, or, with "At load time (per batch)", no copies and an
 `online_augment` entry in `dataset.json` that the image trainer applies per training batch); table transforms `filter_rows`, `select_columns`,
-`dedupe_rows`; `split` (train/validation/test, stratified by a label column, seeded); `write_dataset` (image folder, CSV
-or JSON Lines). All random choices are seeded by row id and node id, so a preview shows exactly what a build writes.
+`dedupe_rows`; `split` (train/validation/test, stratified by a label column, seeded); `caption_images` (a vision-language
+model writes a caption per image; D24 §4); `write_dataset` (image folder, image-text pairs, CSV or JSON Lines). All random choices are seeded by row id and node id, so a preview shows exactly what a build writes.
 
 Merging inputs: a step with several inputs takes the rows present in all of them with their values combined; the output
 step takes every row of every input (a split and an augment of its train rows both feed it).

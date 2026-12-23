@@ -99,6 +99,12 @@ multimodal.jsonl      {"parts": [{"type": "image", "file": "images/ab12.jpg"},
 - unsafe-content filter: a pluggable `ImageFilter` step run after download and before the row is written. The default checks decoding and size only. A classifier-based NSFW filter is an optional model loaded the same way as other Hub models; when a filter is configured but cannot load, the run fails rather than silently skipping it;
 - `checkpoint()` in every loop; stop keeps the pairs collected so far; tested with a fake HTTP client.
 
+**Captions from a model (D25 phase 4b).** Images without captions (an image folder, scraped or generated images) get them
+from a vision-language model in a data pipeline: the `caption_images` step (SmolVLM-256M-Instruct by default, or a
+model folder on the server) writes a `caption` column through `vlm_runtime.caption_images`, the code the trained model's
+server uses, and `write_dataset` with the `image_text` format writes `images/` plus `manifest.jsonl`. Model-written
+captions inherit the model's mistakes; spot-check them before training on them.
+
 Scraping personal images at scale raises privacy and copyright questions this platform cannot settle for the user. The stage documentation says so, and the default sources are the licensed ones.
 
 ## 5. Modeling
