@@ -114,7 +114,9 @@ def pandas_fill_missing(node_id: str, s: FillMissingSettings, df: Any, ctx: RunC
         return df
     fill = _fill_with(node_id, s, list(df[s.column]))
     df = df.copy()
-    df[s.column] = df[s.column].map(lambda cell: fill if _missing(cell) else cell)
+    # A list into an object column: Series.map would infer a dtype and turn whole numbers into floats (ISS-0555).
+    cells = [fill if _missing(cell) else cell for cell in df[s.column]]
+    df[s.column] = pd.Series(cells, index=df.index, dtype=object)
     return df
 
 

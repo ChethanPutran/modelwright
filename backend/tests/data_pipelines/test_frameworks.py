@@ -148,8 +148,8 @@ def typed_table(tmp_path: Path) -> Path:
     return path
 
 
-# pandas is left out: its frame turns whole numbers into floats where a column has gaps (ISS-0560).
-TYPED_FRAMEWORKS = OTHERS[1:]
+# pandas keeps types too: its frames hold object columns (ISS-0555).
+TYPED_FRAMEWORKS = OTHERS
 
 
 @pytest.mark.parametrize("framework", TYPED_FRAMEWORKS)
