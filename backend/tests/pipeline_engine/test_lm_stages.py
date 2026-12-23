@@ -437,3 +437,46 @@ def test_a_step_cannot_read_another_projects_outputs_or_datasets(tmp_path, monke
     monkeypatch.setattr(settings, "TEMP_PATH", runtime / "temp")
     with pytest.raises(ArtifactResolutionError, match="platform files"):
         run(str(runtime / "temp" / "previews" / "x.csv"))
+
+
+def test_lm_evaluation_checks_the_evaluated_texts_against_the_training_texts(raw_corpus, tmp_path):
+    from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
+    from backend.core.engines.ml.modalities.text.tokenizer import train_tokenizer
+    from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, load_corpus, train_language_model
+
+    data = preprocess(str(raw_corpus), tmp_path / "p", PreprocessOptions(chunk_size_words=40))["output_path"]
+    tok = train_tokenizer(data, tmp_path / "tok", "bpe", vocab_size=400, min_frequency=1)["output_path"]
+    model = train_language_model(LMTrainingParams(
+        dataset_path=data, output_dir=str(tmp_path / "m"), init="scratch", tokenizer_path=tok, n_layer=1, n_embd=32,
+        n_head=2, max_steps=2, batch_size=2, max_length=32, keep_checkpoints=False))["model_path"]
+
+    trained_on, _ = load_corpus(data, None, 0.1)
+    fresh = "Glaciers carve deep valleys as they move slowly downhill under their own enormous weight over centuries."
+    probe = tmp_path / "probe.jsonl"
+    probe.write_text("\n".join(json.dumps({"text": t}) for t in [trained_on[0], fresh, trained_on[1] + " Indeed."]))
+    check = evaluate_language_model(model, str(probe), max_length=32, max_batches=1)["leakage_check"]
+    assert check["status"] == "failed" and check["exact"] == 1 and check["near"] == 1
+    assert check["examples"] == ["text 0", "text 2"]
+
+    clean = tmp_path / "clean.jsonl"
+    clean.write_text(json.dumps({"text": fresh}))
+    assert evaluate_language_model(model, str(clean), max_length=32, max_batches=1)["leakage_check"]["status"] == "passed"
+
+    refused = evaluate_language_model(model, str(clean), max_length=32, max_batches=1, may_read=lambda path: False)
+    assert refused["leakage_check"]["status"] == "not_run" and "may read" in refused["leakage_check"]["method"]
+
+    (tmp_path / "m" / "training_summary.json").unlink()
+    gone = evaluate_language_model(model, str(clean), max_length=32, max_batches=1)["leakage_check"]
+    assert gone["status"] == "not_run" and "no training record" in gone["method"]
+
+
+def test_the_evaluation_step_reads_training_data_only_where_a_step_may(tmp_path, monkeypatch):
+    from backend.common.job_models import EvaluationJob
+    from backend.core.features.stages.evaluation import _may_read
+    from backend.core.platform.config import settings
+
+    may_read = _may_read(EvaluationJob())
+    assert may_read(str(settings.RUNTIME_PATH / "data" / "train.csv"))
+    assert not may_read("/etc/passwd")
+    monkeypatch.setattr(settings, "INPUT_PATH_ROOTS", [tmp_path])
+    assert may_read(str(tmp_path / "train.csv"))

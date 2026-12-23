@@ -38,7 +38,7 @@ PREVIOUS_VERSION = "previous_version"
 
 LEAKAGE_NOT_RUN = {
     "status": "not_run",
-    "method": "the leakage check runs for image-folder classifiers; this report has none",
+    "method": "the leakage check runs for classifiers of image folders and tables, and for language models; this report has none",
     "duplicates": 0,
 }
 

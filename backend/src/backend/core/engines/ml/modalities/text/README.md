@@ -16,7 +16,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 - `__init__.py`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
 - `corpus.py`: Text view of the record readers: which field of a record is its text. The readers live in `core.ml.runtime.records`.
-- `evaluate.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples.
+- `evaluate.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples, and the leakage check.
 - `modality.py`: The text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 - `models.py`: Text-model helpers the neutral optimizer needs: GPT-2 layer swap and a tokenizer-based latency probe.
 - `preprocess.py`: Turn collected documents into a training-ready text dataset:
@@ -31,7 +31,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Depends on
 
-`engines.ml.runtime`, `engines.ml.training`
+`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 

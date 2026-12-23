@@ -135,7 +135,8 @@ Rules:
 - [x] Streaming record sources (`s3://` platform bucket shards, `hf://`) behind `load_records` (ISS-0414).
 - [x] Synthetic rows: the `synthesize` data-pipeline step (table, text, image).
 - [x] `graph` and `point_cloud` modalities featurized into descriptor tables (ISS-0413).
-- [ ] Leakage and slices for table and text evaluation; a native graph/point-cloud network; epoch-wise streaming training.
+- [x] Leakage and slices for table and text evaluation (ISS-0412).
+- [ ] A native graph/point-cloud network; epoch-wise streaming training.
 
 ## Evaluation and deployment (d07, d18)
 - [x] Batch inference stage (run a stored model over a dataset). Branch `feat/batch-inference`.

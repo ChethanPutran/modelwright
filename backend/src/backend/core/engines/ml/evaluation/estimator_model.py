@@ -15,6 +15,13 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.engines.ml.evaluation.diagnostics import (
+    LEAKAGE_REFUSED,
+    MayRead,
+    refused,
+    table_diagnostics,
+    training_table,
+)
 from backend.core.engines.ml.modalities.data import DataError, split_indices
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES, read_table
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
@@ -25,7 +32,10 @@ SILHOUETTE_SAMPLE = 5000
 
 
 def evaluate_estimator_model(
-    model_path: str, dataset_path: str, report: Callable[[float, str], None] | None = None
+    model_path: str,
+    dataset_path: str,
+    report: Callable[[float, str], None] | None = None,
+    may_read: MayRead | None = None,
 ) -> dict[str, Any]:
     import torch
 
@@ -48,10 +58,12 @@ def evaluate_estimator_model(
     trained = graph_runtime.training_metrics(model_path)
     split = "all"
     ids = list(range(len(x)))
+    held_out: list[int] | None = None
     if trained.get("dataset_path") == str(path.resolve()) and trained.get("dataset_rows") == len(x):
         val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)))
         if len(val_idx):
             x, split, ids = x[val_idx], "validation", [int(i) for i in val_idx]
+            held_out = ids
             labels = [labels[i] for i in ids] if supervised else []
     report(30, f"Scoring {len(x)} rows ({split})")
     started = time.perf_counter()
@@ -70,6 +82,11 @@ def evaluate_estimator_model(
         y = torch.from_numpy(np.asarray([index[str(v)] for v in labels], dtype=np.int64))
         metrics, details = classification_metrics(torch.from_numpy(out.astype(np.float32)), y, em.classes)
         details["mistakes"] = mistakes(torch.from_numpy(out.astype(np.float32)), y, em.classes, ids, None)
+        predicted = [em.classes[int(i)] for i in out.argmax(axis=-1)]
+        train = training_table(frame, path, trained, held_out, may_read)
+        details.update(table_diagnostics(frame, ids, [str(v) for v in labels], predicted, train, features, [target]))
+        if refused(trained, path, may_read):
+            details["leakage_check"] = LEAKAGE_REFUSED
         samples = [{"target": labels[i], **shown[i]} for i in range(len(shown))]
     elif em.task == "regression":
         try:
