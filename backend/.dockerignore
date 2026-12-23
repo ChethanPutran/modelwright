@@ -1,4 +1,4 @@
-# The Dockerfile copies only pyproject.toml, uv.lock, .python-version, README.md, config/ and src/. This file keeps
+# The Dockerfile copies only pyproject.toml, uv.lock, .python-version, README.md, docker/, config/ and src/. This file keeps
 # secrets, local environments and bulky files out of the build context and out of those copies.
 
 # Secrets and local environment

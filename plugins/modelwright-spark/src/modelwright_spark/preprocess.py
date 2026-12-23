@@ -94,7 +94,7 @@ def check_available() -> None:
     except ImportError as exc:
         raise SparkUnavailableError(
             "The PySpark engine needs PySpark in the worker's environment: install the modelwright-spark plugin "
-            "(uv pip install plugins/modelwright-spark) or run the step on a unit of the spark environment"
+            "(cd backend && uv sync --extra plugin-spark, with your other extras) or run the step on a unit of the spark environment"
         ) from exc
     java_home = os.environ.get("JAVA_HOME")
     if not (java_home and (Path(java_home) / "bin" / "java").exists()) and shutil.which("java") is None:

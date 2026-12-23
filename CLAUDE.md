@@ -48,6 +48,7 @@ python3 scripts/check_pr_body.py --file body.md
 
 # Install / update backend dependencies (uv; the lock file is backend/uv.lock)
 cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB)
+#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text (keep them in every sync)
 cd backend && uv add <package>          # never pip install into the venv
 
 # Full stack in Docker: frontend (nginx) + API + coordinator + workers + Redis

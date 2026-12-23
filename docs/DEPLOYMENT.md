@@ -16,6 +16,21 @@ The model server image is the same everywhere: `GET /health`, `GET /info`, `POST
 `POST /generate` or `POST /fill-mask` (language models). The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
+## Plugins in the platform's images
+
+The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps) are not in
+the default backend image. Name the ones you want in the `PLUGINS` build argument (space-separated: `polars`, `spark`,
+`web-text`) and pass the plugins folder as a second build context; `spark` also installs Java:
+
+```bash
+PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build      # Compose: the API and workers
+docker build --build-arg PLUGINS="polars spark web-text" --build-context plugins=plugins -t modelwright-backend backend
+```
+
+The image installs them through the backend's `plugin-<name>` extras, so they are pinned by `uv.lock`. A plugin named
+without the build context stops the build with the reason. The registry also has `ghcr.io/<owner>/modelwright-backend`
+with the suffix `-plugins` (for example `:main-plugins`), which has all three.
+
 ## Two stacks on one Docker host
 
 When prod and dev (or any two stacks) share a Docker daemon, give them different `DEPLOY_STACK` values in their `.env`

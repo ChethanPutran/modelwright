@@ -197,8 +197,8 @@ select, sort, split and write work on any rows. The palette shows a step's kinds
 that do not fit the rows of the selected step. Connecting a step to rows it is not for is refused, with the reason.
 Steps whose rows are not known in advance, such as a generator, are never refused.
 
-To clean a web crawl, install the `modelwright-web-text` plugin (`cd backend && uv pip install
-../plugins/modelwright-web-text`, then restart). It adds a **WARC file** source, **Extract text** (the main text of each
+To clean a web crawl, install the `modelwright-web-text` plugin (`cd backend && uv sync --extra cpu --extra
+plugin-web-text`, with your other extras, then restart). It adds a **WARC file** source, **Extract text** (the main text of each
 HTML page), **Detect language** (fastText; the model, under 1 MB, is downloaded once into `var/models/fasttext/`) and
 **Tokenize** (a Hugging Face tokenizer or a `tokenizer.json`). A typical pipeline is: WARC file → Extract text →
 Filter texts → Detect language → Remove near duplicates → Tokenize → Write dataset.
@@ -212,10 +212,10 @@ offers the built-in engine and pandas. Two optional plugins add more:
 - **Apache Spark** (`plugins/modelwright-spark`): local mode, or the cluster in `SPARK_MASTER_URL`. Needs Java 17 or later.
   The same plugin adds the PySpark engine of the Preprocess step and of the Featurize step for image-caption data.
 
-To add one, run `cd backend && uv pip install ../plugins/modelwright-polars` (or `modelwright-spark`) and restart the
-backend. The plugin then shows on the **Plugins** page, and disabling it there removes the framework. `uv sync`
-removes plugins it does not know about, so use `uv sync --inexact` or install the plugin again. Each plugin's README
-lists its steps and limits.
+To add one, run `cd backend && uv sync --extra cpu --extra plugin-polars` (or `plugin-spark`, with your other
+extras) and restart the backend. Keep the plugin's extra in later syncs: a sync without it removes the plugin. In
+Docker, list it in the `PLUGINS` build argument (`docs/DEPLOYMENT.md`). The plugin then shows on the **Plugins** page,
+and disabling it there removes the framework. Each plugin's README lists its steps and limits.
 
 With Apache Spark, the **One plan** box next to the Framework menu makes builds run consecutive Spark steps as one
 Spark plan: the rows enter Spark once and leave once, instead of passing through the backend after every step. Previews

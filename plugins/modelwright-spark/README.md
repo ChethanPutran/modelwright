@@ -13,11 +13,12 @@ Install the plugin into the backend's environment. It needs Java 17 or later on 
 
 ```bash
 cd backend
-uv pip install ../plugins/modelwright-spark      # pulls in PySpark
+uv sync --extra cpu --extra plugin-spark      # pulls in PySpark
 ```
 
-`uv sync` removes packages that are not in `uv.lock`. Run `uv sync --inexact` to keep the plugin, or install it again
-after a sync.
+The backend's `plugin-spark` extra installs the plugin from this folder (editable). Keep the extra in every later
+`uv sync`, with your other extras; a sync without it removes the plugin. In Docker, name it in the image's `PLUGINS`
+build argument (see `docs/DEPLOYMENT.md`).
 
 Restart the backend. The plugin has no permissions to approve, so it loads at start-up and shows on the **Plugins**
 page. Disabling it there removes the framework. If Java is missing, the plugin shows as failed, with the reason.
@@ -44,7 +45,7 @@ the steps before the last of each run show no row counts.
 ## Docker image of the spark environment
 
 ```bash
-docker build --build-arg ENGINE_EXTRA=spark --build-context plugins=plugins -t modelwright-spark-worker backend
+docker build --build-arg PLUGINS=spark --build-context plugins=plugins -t modelwright-spark-worker backend
 ```
 
 Run this from the repository root. The image adds a Java runtime and this plugin, with PySpark, to the backend image.
