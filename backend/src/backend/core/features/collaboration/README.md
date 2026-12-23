@@ -35,7 +35,7 @@ Modules: ``store`` (tables), ``mentions`` (``@handle`` resolution), ``service`` 
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.bundles`, `dependencies`, `main`
+`api.routes`, `controllers`, `features.bundles`, `features.stages`, `dependencies`, `main`
 
 ### Settings read
 
