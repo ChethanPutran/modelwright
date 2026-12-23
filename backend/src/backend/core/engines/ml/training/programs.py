@@ -157,7 +157,12 @@ PROGRAMS.register(
 )
 PROGRAMS.register(
     "flow_matching",
-    ProgramSpec("flow_matching", "Flow matching", "Velocity regression along straight paths", "", available=False),
+    ProgramSpec(
+        "flow_matching",
+        "Flow matching",
+        "Velocity regression along straight paths from noise, Euler sampler",
+        "backend.core.engines.model_studio.generative:FlowMatchingProgram",
+    ),
 )
 
 

@@ -1,4 +1,4 @@
-"""VAE and diffusion training programs for Model Studio graphs (loop programs of ml/training/programs.py).
+"""VAE, diffusion and flow-matching training programs for Model Studio graphs (loop programs of ml/training/programs.py).
 
 **VAE**: one graph with one input ``x`` and three outputs named ``recon``, ``mu`` and ``logvar`` (``pack.vae.Reparameterize``
 between encoder and decoder). Loss: squared error summed over features plus ``beta`` times the Gaussian KL (the
@@ -7,6 +7,10 @@ between encoder and decoder). Loss: squared error summed over features plus ``be
 **Diffusion (DDPM)**: one graph with two inputs, the noisy sample (any rank) and the timestep ``t`` (rank 1, e.g. into
 ``pack.diffusion.TimestepEmbedding``), and one output shaped like the sample: the predicted noise. Linear beta schedule
 scaled to ``timesteps``; ``ddpm_sample`` is the ancestral sampler.
+
+**Flow matching**: the same graph as diffusion, but the output is a velocity. Straight paths from noise (t = 0) to
+data (t = 1); the graph sees ``t * time_scale`` (default 1000, the range of DDPM step indices, so a sinusoidal timestep
+embedding varies across it). ``flow_sample`` integrates the velocity with ``steps`` Euler steps.
 
 Data is a table (numeric columns, standardised) or an image folder (pixels in [-1, 1]), as for the GAN.
 """
@@ -37,6 +41,7 @@ DIFFUSION_INPUTS = 2
 SAMPLE_COUNT = 256
 BETA_START, BETA_END, REFERENCE_STEPS = 1e-4, 0.02, 1000  # the DDPM paper's schedule, rescaled to ``timesteps``
 DEFAULT_TIMESTEPS = 100
+DEFAULT_FLOW_STEPS = 50  # Euler steps when sampling a flow-matching model
 
 
 def _concrete(a: Analysis, shape: Any) -> list[int | None]:
@@ -179,54 +184,48 @@ def ddpm_sample(
     return x
 
 
-class DiffusionProgram(_Generative):
-    kind = "diffusion"
+class _TimeConditioned(_Generative):
+    """What diffusion and flow matching share: a graph taking the sample and a time ``t`` [B] and returning a tensor
+    shaped like the sample, validation on fixed noise, the noise stream in checkpoints, and the sample check."""
 
-    def setup(self, ctx: ProgramContext) -> ProgramSetup:
+    x_first: bool
+    int_t: bool
+    noise: torch.Generator
+
+    def _setup_graph(self, ctx: ProgramContext, label: str, target: str) -> ProgramSetup:
         a = _analysis(ctx)
         d = a.definition
         assert d is not None
         if len(d.inputs) != DIFFUSION_INPUTS or len(d.outputs) != 1:
             raise DataError(
-                "A diffusion graph needs two inputs (the noisy sample and the timestep t [B]) and one output (the noise)"
+                f"A {label} graph needs two inputs (the noisy sample and the timestep t [B]) and one output (the {target})"
             )
         types = [a.types[(GRAPH_IN, i.name)] for i in d.inputs]
         t_index = next((i for i, t in enumerate(types) if t.rank == 1), None)
         if t_index is None:
-            raise DataError("One diffusion input must be the timestep t of shape [B]")
+            raise DataError(f"One {label} input must be the timestep t of shape [B]")
         self.x_first = t_index == 1
         x_index = 1 - t_index
         sample = _concrete(a, types[x_index].shape)
         out = _concrete(a, a.types[a.output_sources[d.outputs[0].name].key].shape)
         if out != sample:
-            raise DataError(f"The graph predicts {out} but the sample is {sample}; the noise must match the sample")
+            raise DataError(f"The graph predicts {out} but the sample is {sample}; the {target} must match the sample")
         self.int_t = types[t_index].dtype.startswith(("int", "uint"))
-        self.timesteps = int(ctx.params.options.get("timesteps", DEFAULT_TIMESTEPS))
-        if self.timesteps < 2:  # noqa: PLR2004
-            raise DataError("timesteps must be at least 2")
         x, spec = _load_real(Path(ctx.params.dataset_path), sample)
-        spec.kind = spec.kind.replace("gan_", "diffusion_")
+        spec.kind = spec.kind.replace("gan_", f"{self.kind}_")
         spec.input_name, spec.output_name = d.inputs[x_index].name, d.outputs[0].name
         self.spec, self.analysis, self.real = spec, a, x
         module, self.source = build_module(a)
-        self.betas = beta_schedule(self.timesteps)
-        self.bar = torch.cumprod(1.0 - self.betas, 0)
         self.noise = torch.Generator().manual_seed(ctx.params.seed + 7 + (ctx.dist.rank if ctx.dist else 0))
         train, val = _split(x, ctx)
         return ProgramSetup(module.build_model(), train, val)
 
+    def _call(self, model: nn.Module, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+        out: torch.Tensor = model(x, t) if self.x_first else model(t, x)
+        return out
+
     def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
-        (x,) = batch
-        x = x.to(ctx.device)
-        n = len(x)
-        t = torch.randint(0, self.timesteps, (n,), generator=self.noise).to(ctx.device)
-        eps = torch.randn(x.shape, generator=self.noise).to(ctx.device)
-        bar = self.bar.to(ctx.device)[t].reshape(n, *([1] * (x.dim() - 1)))
-        xt = torch.sqrt(bar) * x + torch.sqrt(1 - bar) * eps
-        tt = t if self.int_t else t.float()
-        pred = model(xt, tt) if self.x_first else model(tt, xt)
-        loss: torch.Tensor = ((pred - eps) ** 2).mean()
-        return loss
+        raise NotImplementedError
 
     def step(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
         return self._loss(model, batch, ctx), {}
@@ -245,6 +244,50 @@ class DiffusionProgram(_Generative):
         if "noise" in state:
             self.noise.set_state(state["noise"].cpu())
 
+    def _record(self, ctx: ProgramContext) -> dict[str, Any]:
+        return {
+            "model_format": graph_runtime.FORMAT,
+            "graph_revision": content_hash(ModelPackage.model_validate(ctx.params.package)),
+            "data_kind": self.spec.kind,
+            "dataset_rows": len(self.real),
+        }
+
+    def _moment_gap(self, samples: torch.Tensor) -> float:
+        """Mean absolute gap of the per-feature mean and spread between generated and real data (0 = same moments)."""
+        made = samples.cpu().numpy().reshape(len(samples), -1)
+        real = self.real.reshape(len(self.real), -1)
+        gap = float(np.abs(made.mean(0) - real.mean(0)).mean() + np.abs(made.std(0) - real.std(0)).mean())
+        return round(gap if math.isfinite(gap) else float("nan"), 6)
+
+    @staticmethod
+    def _can_sample(ctx: ProgramContext) -> bool:
+        return ctx.dist is None or ctx.dist.strategy != "fsdp"  # a sharded forward is collective, rank 0 cannot run it alone
+
+
+class DiffusionProgram(_TimeConditioned):
+    kind = "diffusion"
+
+    def setup(self, ctx: ProgramContext) -> ProgramSetup:
+        self.timesteps = int(ctx.params.options.get("timesteps", DEFAULT_TIMESTEPS))
+        if self.timesteps < 2:  # noqa: PLR2004
+            raise DataError("timesteps must be at least 2")
+        setup = self._setup_graph(ctx, "diffusion", "noise")
+        self.betas = beta_schedule(self.timesteps)
+        self.bar = torch.cumprod(1.0 - self.betas, 0)
+        return setup
+
+    def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
+        (x,) = batch
+        x = x.to(ctx.device)
+        n = len(x)
+        t = torch.randint(0, self.timesteps, (n,), generator=self.noise).to(ctx.device)
+        eps = torch.randn(x.shape, generator=self.noise).to(ctx.device)
+        bar = self.bar.to(ctx.device)[t].reshape(n, *([1] * (x.dim() - 1)))
+        xt = torch.sqrt(bar) * x + torch.sqrt(1 - bar) * eps
+        pred = self._call(model, xt, t if self.int_t else t.float())
+        loss: torch.Tensor = ((pred - eps) ** 2).mean()
+        return loss
+
     def save(
         self, out_dir: Path, model: nn.Module, weights: dict[str, torch.Tensor], ctx: ProgramContext
     ) -> dict[str, Any]:
@@ -261,32 +304,82 @@ class DiffusionProgram(_Generative):
                 indent=2,
             )
         )
-        extra: dict[str, Any] = {
-            "model_format": graph_runtime.FORMAT,
-            "graph_revision": content_hash(ModelPackage.model_validate(ctx.params.package)),
-            "data_kind": self.spec.kind,
-            "timesteps": self.timesteps,
-            "dataset_rows": len(self.real),
-        }
-        if (
-            ctx.dist is None or ctx.dist.strategy != "fsdp"
-        ):  # a sharded forward is collective, rank 0 cannot run it alone
-            samples = (
-                ddpm_sample(
-                    model,
-                    self.betas.to(ctx.device),
-                    list(self.spec.sample_shape),
-                    min(len(self.real), SAMPLE_COUNT),
-                    self.x_first,
-                    self.int_t,
-                    ctx.params.seed,
-                    ctx.device,
-                )
-                .cpu()
-                .numpy()
-                .reshape(-1, int(np.prod(self.spec.sample_shape)))
+        extra = {**self._record(ctx), "timesteps": self.timesteps}
+        if self._can_sample(ctx):
+            samples = ddpm_sample(
+                model, self.betas.to(ctx.device), list(self.spec.sample_shape), min(len(self.real), SAMPLE_COUNT),
+                self.x_first, self.int_t, ctx.params.seed, ctx.device,
             )
-            real = self.real.reshape(len(self.real), -1)
-            gap = float(np.abs(samples.mean(0) - real.mean(0)).mean() + np.abs(samples.std(0) - real.std(0)).mean())
-            extra["moment_gap"] = round(gap if math.isfinite(gap) else float("nan"), 6)
+            extra["moment_gap"] = self._moment_gap(samples)
+        return extra
+
+
+def flow_time(t: torch.Tensor, time_scale: float, int_t: bool) -> torch.Tensor:
+    """The time the graph sees: ``t`` in [0, 1] scaled to the range a sinusoidal timestep embedding expects (the
+    diffusion step indices), rounded for an integer input."""
+    scaled = t * time_scale
+    return scaled.round().long() if int_t else scaled
+
+
+@torch.no_grad()
+def flow_sample(
+    model: nn.Module,
+    shape: list[int],
+    n: int,
+    steps: int,
+    time_scale: float,
+    x_first: bool = True,
+    int_t: bool = False,
+    seed: int = 0,
+    device: torch.device | None = None,
+) -> torch.Tensor:
+    """Euler integration of the learned velocity from noise at t = 0 to data at t = 1, in ``steps`` equal steps."""
+    device = device or next(model.parameters()).device
+    x = torch.randn(n, *shape, generator=torch.Generator().manual_seed(seed)).to(device)
+    model.eval()
+    dt = 1.0 / steps
+    for i in range(steps):
+        t = flow_time(torch.full((n,), i * dt, device=device), time_scale, int_t)
+        v = model(x, t) if x_first else model(t, x)
+        x = x + dt * v
+    return x
+
+
+class FlowMatchingProgram(_TimeConditioned):
+    """Conditional flow matching with straight (rectified-flow) paths: ``x_t = (1 - t) noise + t data`` with ``t``
+    uniform in [0, 1]; the graph regresses the velocity ``data - noise``. Sampling integrates it with Euler steps."""
+
+    kind = "flow_matching"
+
+    def setup(self, ctx: ProgramContext) -> ProgramSetup:
+        self.steps = int(ctx.params.options.get("steps", DEFAULT_FLOW_STEPS))
+        self.time_scale = float(ctx.params.options.get("time_scale", REFERENCE_STEPS))
+        if self.steps < 1 or self.time_scale <= 0:
+            raise DataError("steps must be at least 1 and time_scale above 0")
+        return self._setup_graph(ctx, "flow matching", "velocity")
+
+    def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
+        (x1,) = batch
+        x1 = x1.to(ctx.device)
+        n = len(x1)
+        t = torch.rand(n, generator=self.noise).to(ctx.device)
+        x0 = torch.randn(x1.shape, generator=self.noise).to(ctx.device)
+        tb = t.reshape(n, *([1] * (x1.dim() - 1)))
+        pred = self._call(model, (1 - tb) * x0 + tb * x1, flow_time(t, self.time_scale, self.int_t))
+        loss: torch.Tensor = ((pred - (x1 - x0)) ** 2).mean()
+        return loss
+
+    def save(
+        self, out_dir: Path, model: nn.Module, weights: dict[str, torch.Tensor], ctx: ProgramContext
+    ) -> dict[str, Any]:
+        self._files(out_dir, weights, ctx)
+        settings = {"steps": self.steps, "time_scale": self.time_scale, "x_first": self.x_first, "int_t": self.int_t}
+        (out_dir / "flow_matching.json").write_text(json.dumps(settings, indent=2))
+        extra = {**self._record(ctx), "steps": self.steps}
+        if self._can_sample(ctx):
+            samples = flow_sample(
+                model, list(self.spec.sample_shape), min(len(self.real), SAMPLE_COUNT), self.steps, self.time_scale,
+                self.x_first, self.int_t, ctx.params.seed, ctx.device,
+            )
+            extra["moment_gap"] = self._moment_gap(samples)
         return extra
