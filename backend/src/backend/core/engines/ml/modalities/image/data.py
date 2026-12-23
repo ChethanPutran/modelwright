@@ -60,11 +60,56 @@ def load_images(root: Path, size: tuple[int, int, int]) -> tuple[np.ndarray, np.
     return x, y, spec
 
 
+def load_clips(root: Path, size: tuple[int, int, int, int]) -> tuple[np.ndarray, np.ndarray, DataSpec]:
+    """A folder of video frames (featurized video, ``video.json``) as ``[N, C, T, H, W]`` clips: ``T`` evenly spaced
+    frames of each clip (`graph_runtime.clip_frame_indices`), for graphs with 3D components."""
+    from PIL import Image
+
+    channels, frames, height, width = size
+    if not (settings := root / VIDEO_SETTINGS_FILE).is_file():
+        raise DataError(
+            f"A [B, C, T, H, W] graph input reads clips of video frames; {root} is not a featurized video folder "
+            "(featurize the videos first, or give the graph a [B, C, H, W] input)"
+        )
+    if channels not in (1, 3):
+        raise DataError(f"Clip graphs need 1 or 3 input channels, the graph input has {channels}")
+    items = image_files(root)
+    clips: dict[str, list[tuple[Path, str]]] = {}
+    for (f, label), clip in zip(items, frame_groups(root, [f.relative_to(root).as_posix() for f, _ in items]), strict=True):
+        clips.setdefault(clip, []).append((f, label))
+    classes = sorted({c for _, c in items})
+    if len(classes) < 2:  # noqa: PLR2004 (classification needs two classes)
+        raise DataError(f"{root} needs at least two class folders with clips (found {len(classes)})")
+    index = {c: i for i, c in enumerate(classes)}
+    x = np.empty((len(clips), channels, frames, height, width), dtype=np.float32)
+    y = np.empty(len(clips), dtype=np.int64)
+    for i, members in enumerate(clips.values()):
+        members.sort(key=lambda m: int(m[0].stem.rsplit("_f", 1)[1]))  # frame order, f2 before f10
+        for t, j in enumerate(graph_runtime.clip_frame_indices(len(members), frames)):
+            with Image.open(members[j][0]) as img:
+                x[i, :, t] = graph_runtime.image_array(img, (channels, height, width))
+        y[i] = index[members[0][1]]
+    spec = DataSpec(
+        kind="video_clips",
+        task="classification",
+        input_name="",
+        output_name="",
+        classes=classes,
+        image_size=[channels, frames, height, width],
+        video=json.loads(settings.read_text(encoding="utf-8")),
+    )
+    return x, y, spec
+
+
 def load_dataset(
     path: Path, target: str, task: str, in_shape: list[int | None]
 ) -> tuple[np.ndarray, np.ndarray, DataSpec]:
+    if len(in_shape) == 5 and all(d is not None for d in in_shape[1:]):  # noqa: PLR2004 ([B, C, T, H, W]: clips)
+        return load_clips(path, tuple(int(d) for d in in_shape[1:]))  # type: ignore[arg-type]
     if len(in_shape) != 4 or any(d is None for d in in_shape[1:]):  # noqa: PLR2004 ([B, C, H, W])
-        raise DataError(f"An image folder needs a graph input of [B, C, H, W]; it is {in_shape}")
+        raise DataError(
+            f"An image folder needs a graph input of [B, C, H, W] (or [B, C, T, H, W] for video clips); it is {in_shape}"
+        )
     return load_images(path, (int(in_shape[1]), int(in_shape[2]), int(in_shape[3])))  # type: ignore[arg-type]
 
 

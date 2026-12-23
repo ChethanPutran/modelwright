@@ -643,6 +643,10 @@ def _input_reference(spec: DataSpec, x_train: np.ndarray, data_path: Path, seed:
         sizes = input_stats.image_sizes([files[i] for i in picked])
         features = input_stats.image_features(x_train, sizes)
         return input_stats.build_reference(spec.kind, features, input_stats.image_vectors(x_train), seed)
+    if spec.kind == "video_clips":  # brightness, contrast and per-channel statistics over a clip's frames
+        return input_stats.build_reference(
+            spec.kind, input_stats.image_features(x_train), input_stats.image_vectors(x_train), seed
+        )
     features = input_stats.tabular_features(x_train, spec.features)
     return input_stats.build_reference(spec.kind, features, x_train, seed)
 

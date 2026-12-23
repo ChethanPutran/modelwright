@@ -2,7 +2,7 @@
 
     POST /predict     {"inputs": [rows]} or {"images": [base64]}; a model trained on audio spectrograms also takes
                       {"audio": [base64 WAV]}, and one trained on video frames {"clips": [[base64 frame, ...]]}
-                      (one prediction per clip)
+                      (one prediction per clip); a clip model (3D components) takes only "clips"
 
 Source text of files copied into the image by `deploy.build_context`; this module is never imported by the server.
 """
@@ -27,6 +27,8 @@ import server_metrics
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/app/model"))
 MAX_ROWS = int(os.environ.get("MAX_ROWS", "1024"))
 MAX_IMAGES = int(os.environ.get("MAX_IMAGES", "64"))  # also the most frames over all clips of one request
+MAX_VIDEO_CLIPS = int(os.environ.get("MAX_VIDEO_CLIPS", "8"))  # clips per request to a clip (3D) model
+MAX_FRAMES = int(os.environ.get("MAX_FRAMES", "512"))  # frames over all clips of a request to a clip model
 MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "16"))
 torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
 
@@ -124,7 +126,16 @@ def clip_predictions(clips, top_k):
 @app.post("/predict")
 def predict(req: PredictRequest):
     try:
-        if gm.kind == "image_folder" and req.clips:
+        if gm.kind == "video_clips":  # a clip model (3D components): T evenly spaced frames of each clip
+            if not req.clips or len(req.clips) > MAX_VIDEO_CLIPS or sum(len(c) for c in req.clips) > MAX_FRAMES:
+                raise HTTPException(
+                    400, f"Send 1 to {MAX_VIDEO_CLIPS} clips in 'clips', {MAX_FRAMES} base64 frames in all"
+                )
+            x = gm.clip_array([_decode(c) for c in req.clips])
+            preds = gm.predictions(gm.forward(x), req.top_k)
+            if INPUTS is not None:
+                INPUTS.observe(input_stats.image_features(x), input_stats.image_vectors(x))
+        elif gm.kind == "image_folder" and req.clips:
             preds = clip_predictions(req.clips, req.top_k)
         elif gm.kind == "image_folder":
             if req.audio:

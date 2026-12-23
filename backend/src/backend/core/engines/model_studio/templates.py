@@ -184,6 +184,30 @@ def _templates() -> list[dict[str, Any]]:
         doc="Conv stem, one residual block, pooling and a linear classifier (CIFAR-10 sized).",
         offsets={"conv1": -170, "bn1": -170, "act1": -170, "conv2": -170, "bn2": -170},
     )
+    c3d = _chain(
+        "small_3d_cnn",
+        [{"name": "x", "type": {"dtype": "float32", "shape": ["B", 3, "T", "H", "W"]}}],
+        "logits",
+        [
+            ("conv1", "core.nn.Conv3d@1", {"in_channels": 3, "out_channels": 16, "padding": 1, "padding_time": 1}),
+            ("bn1", "core.nn.BatchNorm3d@1", {"num_features": 16}),
+            ("act1", "core.act.ReLU@1", {}),
+            ("pool1", "core.nn.MaxPool3d@1", {"kernel_size": 2, "kernel_size_time": 1}),
+            ("conv2", "core.nn.Conv3d@1", {"in_channels": 16, "out_channels": 32, "padding": 1, "padding_time": 1}),
+            ("bn2", "core.nn.BatchNorm3d@1", {"num_features": 32}),
+            ("act2", "core.act.ReLU@1", {}),
+            ("gap", "core.nn.AdaptiveAvgPool3d@1", {}),
+            ("flatten", "core.tensor.Flatten@1", {}),
+            ("head", "core.nn.Linear@1", {"in_features": 32, "out_features": 2}),
+        ],
+        symbols={
+            "B": {"kind": "batch", "min": 1, "example": 4},
+            "T": {"kind": "seq", "min": 1, "example": 8},
+            "H": {"kind": "spatial", "min": 2, "example": 32},
+            "W": {"kind": "spatial", "min": 2, "example": 32},
+        },
+        doc="Two 3D convolutions over frames and space, global pooling and a linear classifier: sees motion.",
+    )
     lstm = _chain(
         "lstm_sequence_classifier",
         [{"name": "x", "type": {"dtype": "float32", "shape": ["B", "T", 32]}}],
@@ -274,6 +298,16 @@ def _templates() -> list[dict[str, Any]]:
             "description": "Deeper ResNet; about 2× slower to train.",
             "rank": 2,
             "package": resnet34,
+        },
+        {
+            "id": "small_3d_cnn",
+            "name": "Small 3D CNN",
+            "task": "Video classification",
+            "modality": "video",
+            "task_id": "classification",
+            "description": "3D convolutions over clips of frames (featurize video first), for classes told apart by motion.",
+            "rank": 1,
+            "package": c3d,
         },
         {
             "id": "lstm_sequence_classifier",
