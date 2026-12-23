@@ -42,6 +42,9 @@ def input_columns(document: dict[str, Any], node_id: str, ctx: RunContext) -> di
     inputs = graph.inputs_of(document, node_id, order)
     if not inputs:
         return {"columns": [], "message": "Connect a step to this one to choose from its columns"}
+    step = graph.step_of(graph.nodes_by_id(document)[node_id])
+    if step.run_inputs is not None:  # a Join's pickers offer the columns of all its inputs
+        inputs = graph.inputs_as_connected(document, node_id)
     rows: list[list[Row]] = []
     for source in inputs:
         run = engine.run_graph(document, source, ctx)
@@ -49,6 +52,8 @@ def input_columns(document: dict[str, Any], node_id: str, ctx: RunContext) -> di
             reason = str(run.error) if run.error is not None else "did not run"
             return {"columns": [], "message": f"The columns are unknown until the steps before this one run: {reason}"}
         rows.append(run.rows(source))
-    step = graph.step_of(graph.nodes_by_id(document)[node_id])
-    merged = graph.merge(step.category, rows, append=step.appends_inputs)
+    if step.run_inputs is not None:
+        merged = [row for part in rows for row in part]
+    else:
+        merged = graph.merge(step.category, rows, append=step.appends_inputs)
     return {"columns": describe(merged), "message": None}

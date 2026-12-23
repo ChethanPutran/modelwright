@@ -47,6 +47,9 @@ class NativeResult:
 
 
 StepRun = Callable[[str, Any, list[Row], RunContext], StepResult]
+# A step that takes its inputs apart (Join): (node id, settings, each input's rows in the order they were connected,
+# context) -> result.
+StepRunInputs = Callable[[str, Any, list[list[Row]], RunContext], StepResult]
 # The same step on a pandas DataFrame (document framework "pandas"): (node id, settings, frame, context) -> frame.
 StepRunPandas = Callable[[str, Any, Any, RunContext], Any]
 # A step's version for a plugin framework (Polars, Spark) on its frame: the frame carries a position column
@@ -69,10 +72,11 @@ class StepDef:
     # The kinds of rows the step is for (modality ids: "image", "tabular", "text"): a source gives them, any other
     # step takes only them (graph.check_document refuses an input of another kind). Empty: any kind.
     modalities: tuple[str, ...] = ()
+    run_inputs: StepRunInputs | None = None  # instead of ``run``: the inputs apart, not merged (graph.merge)
 
     @property
     def disabled(self) -> bool:
-        return self.run is None
+        return self.run is None and self.run_inputs is None
 
     def parse(self, node_id: str, settings: dict[str, Any] | None) -> Any:
         """The node's settings as this step's model; a bad value is a StepError naming the field."""

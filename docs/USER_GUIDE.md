@@ -178,6 +178,14 @@ An automation can watch a deployment's model: **Model inputs changed** fires whe
 
 A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
 
+## Joining two inputs in a data pipeline
+
+The **Join** step matches the rows of two inputs on key columns, for example people and their cities on `city_id`,
+and puts their columns side by side. The first input you connect is the first side: choose **Keep: Every row of the
+first input** to keep its rows without a match. Key values compare as numbers when they are numbers (`1` matches
+`1.0`). A row with several matches gives one row per match. A column of the second input that the first also has gets
+the suffix `_2`.
+
 ## Kinds of rows in a data pipeline
 
 Some data-pipeline steps are for one kind of rows. An image folder gives image rows, and a table file gives table or text

@@ -17,6 +17,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 - `combine.py`: The Combine rows step: every row of every input as one table (real rows and generated ones before a split).
 - `generator.py`: The generator source step (D25): rows from a saved data generator of the project, or the newest dataset it wrote.
 - `image_steps.py`: Image transform steps (Pillow): remove bad files, labels from a CSV, resize + normalise, centre crop, augment.
+- `join.py`: The Join step: the rows of two inputs matched on key columns, side by side (a table join).
 - `output.py`: The output step: names the dataset a build writes and its format. Planning it checks the settings against its input; ``core/features/data_pipelines/writer.py`` writes the files during a build.
 - `sources.py`: Source steps: an image folder or a table file, from an uploaded dataset or a folder steps may read.
 - `split.py`: The split step: train / validation / test, stratified by a label column, reproducible by its seed.

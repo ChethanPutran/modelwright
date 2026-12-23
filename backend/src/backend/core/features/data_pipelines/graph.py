@@ -149,6 +149,15 @@ def inputs_of(document: dict[str, Any], node_id: str, order: list[str]) -> list[
     return [n for n in order if n in sources]
 
 
+def inputs_as_connected(document: dict[str, Any], node_id: str) -> list[str]:
+    """The steps feeding ``node_id`` in the order their edges were drawn (a Join's first input is its left side)."""
+    sources: list[str] = []
+    for source, target in _edges(document):
+        if target == node_id and source not in sources:
+            sources.append(source)
+    return sources
+
+
 def ancestors(document: dict[str, Any], node_id: str) -> set[str]:
     """``node_id`` and every step upstream of it."""
     found = {node_id}
