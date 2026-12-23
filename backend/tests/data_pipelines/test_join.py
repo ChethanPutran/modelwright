@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from backend.core.features.data_pipelines import engine
+from backend.core.features.data_pipelines import engine, step_catalog
 from backend.core.features.data_pipelines.columns import input_columns
 
 from .test_frameworks import context, edges, node, store  # noqa: F401  (a fixture)
@@ -39,6 +39,11 @@ def joined(store: Any, doc: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     run = engine.run_graph(doc, "join", context(store))
     assert run.error is None, run.error
     return [(row.id, row.fields) for row in run.rows("join")]
+
+
+def test_the_catalog_says_only_the_join_tells_its_inputs_apart() -> None:
+    ordered = [spec["id"] for spec in step_catalog() if spec["ordered_inputs"]]
+    assert ordered == ["join"]  # the editor numbers the edges into it
 
 
 def test_rows_match_on_the_key_and_a_repeated_column_gets_the_suffix(store: Any, tmp_path: Path) -> None:

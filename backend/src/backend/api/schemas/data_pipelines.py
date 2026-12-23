@@ -492,6 +492,11 @@ class DataStepSpec(Contract):
     frameworks: list[str] = Field(
         ["python"], description="the document frameworks this step runs on; 'python' is the built-in row engine"
     )
+    ordered_inputs: bool = Field(
+        False,
+        description="the step tells its inputs apart (a Join), in the order their edges were drawn; the editor numbers"
+        " them on the canvas",
+    )
 
 
 class DatasetField(Contract):

@@ -181,8 +181,9 @@ A **Featurize** step on tabular data fits the mean and standard deviation of the
 ## Joining two inputs in a data pipeline
 
 The **Join** step matches the rows of two inputs on key columns, for example people and their cities on `city_id`,
-and puts their columns side by side. The first input you connect is the first side: choose **Keep: Every row of the
-first input** to keep its rows without a match. Key values compare as numbers when they are numbers (`1` matches
+and puts their columns side by side. The first input you connect is the first side; the canvas labels the two
+connections **first input** and **second input**. To swap them, delete the first connection and draw it again. Choose
+**Keep: Every row of the first input** to keep its rows without a match. Key values compare as numbers when they are numbers (`1` matches
 `1.0`). A row with several matches gives one row per match. A column of the second input that the first also has gets
 the suffix `_2`.
 
