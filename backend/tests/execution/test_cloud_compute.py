@@ -170,3 +170,36 @@ def test_the_join_secrets_reach_the_agent_through_a_private_file_that_is_then_de
     assert shell.modes[0] == 0o600  # only the user could read it
     assert not (tmp_path / ".modelwright-join.env").exists()  # and it is gone
     assert "s3cret" not in seen.with_suffix(".args").read_text()  # nor on the agent's command line
+
+
+def test_an_ssh_machine_installs_the_worker_package_first_when_one_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ssh = FakeSsh()
+    asyncio.run(
+        provision_machine(
+            "ssh",
+            ProvisionSpec(host="h"),
+            FakeRegistrations(),
+            "u1",
+            CloudMachineStore(tmp_path / "a.json"),
+            client=ssh,
+        )  # type: ignore[arg-type]
+    )
+    assert "pip install" not in ssh.commands[-1]  # no package: the machine has the repository
+    monkeypatch.setattr(
+        settings, "COMPUTE_WORKER_PACKAGE", "backend @ https://example.com/backend-1.0.0-py3-none-any.whl"
+    )
+    ssh = FakeSsh()
+    asyncio.run(
+        provision_machine(
+            "ssh",
+            ProvisionSpec(host="h"),
+            FakeRegistrations(),
+            "u1",
+            CloudMachineStore(tmp_path / "b.json"),
+            client=ssh,
+        )  # type: ignore[arg-type]
+    )
+    start = ssh.commands[-1]
+    assert start.index("pip install") < start.index("example.com/backend-1.0.0") < start.index("node-agent")
