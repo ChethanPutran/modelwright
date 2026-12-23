@@ -1,4 +1,4 @@
-"""The data steps, by id, in the catalog's order: sources, transforms (image, then table), split, output."""
+"""The data steps, by id, in the catalog's order: sources, transforms (image, text, then table), split, output."""
 
 from __future__ import annotations
 
@@ -12,11 +12,12 @@ from backend.core.features.data_pipelines.steps import (
     synthetic,
     table_clean,
     table_steps,
+    text_steps,
 )
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, catalog_entry
 
 STEPS: dict[str, StepDef] = {
-    step.id: step for module in (sources, generator, image_steps, table_steps, table_clean, synthetic, combine, split, output) for step in module.STEPS
+    step.id: step for module in (sources, generator, image_steps, text_steps, table_steps, table_clean, synthetic, combine, split, output) for step in module.STEPS
 }
 
 
