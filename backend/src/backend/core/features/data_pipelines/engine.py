@@ -88,13 +88,20 @@ def _run_steps(
             settings = step.parse(node_id, node.get("settings"))
             inputs = graph.inputs_of(document, node_id, full_order)
             rows_in: list[Row] | None = None
-            if step.category != "source":
-                if not inputs:
-                    raise StepError(f"{node.get('title') or node_id} has no input; connect a step to it", node_id)
-                rows_in = graph.merge(step.category, [run.rows(source) for source in inputs], append=step.appends_inputs)
-            if step.run is None:  # check_document refuses disabled steps; kept for type narrowing
-                raise StepError(f"{step.name} cannot be used yet", node_id)
-            result = _execute(step, framework, node_id, settings, rows_in or [], ctx)
+            if step.category != "source" and not inputs:
+                raise StepError(f"{node.get('title') or node_id} has no input; connect a step to it", node_id)
+            if step.run_inputs is not None:  # a Join: each input's rows, in the order they were connected
+                parts = [run.rows(source) for source in graph.inputs_as_connected(document, node_id)]
+                rows_in = [row for part in parts for row in part]
+                result = step.run_inputs(node_id, settings, parts, ctx)
+            else:
+                if step.category != "source":
+                    rows_in = graph.merge(
+                        step.category, [run.rows(source) for source in inputs], append=step.appends_inputs
+                    )
+                if step.run is None:  # check_document refuses disabled steps; kept for type narrowing
+                    raise StepError(f"{step.name} cannot be used yet", node_id)
+                result = _execute(step, framework, node_id, settings, rows_in or [], ctx)
         except StepError as exc:
             exc.node_id = exc.node_id or node_id
             run.error = exc
