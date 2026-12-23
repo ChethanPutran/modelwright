@@ -32,7 +32,7 @@ generator (registry, per modality)  ->  verifier chain (ordered steps)  ->  data
 
 1. **Generator.** A class in a registry (same shape as `SCRAPER_CLASSES` and `MODALITIES`): a pydantic config (single source of defaults and limits), a `seed`, `generate(n)` yielding records in the target modality's dataset format, `checkpoint()` calls so pause and stop work, and progress through `RunHooks`. Unbuilt ones are registered `available=False` ("coming soon").
 2. **Verifier.** `verify(records, context) -> VerifyResult(kept, dropped_by_reason, flags, metrics)`. Verifiers live in a registry beside the generators (§8.2) and run as the generator's chain, in previews and runs. A verifier never mutates silently: every drop has a reason and a count.
-3. **Provenance.** Each row carries `synthetic = {generator, version, seed, prompt_id, model}` (a column, or a sidecar `provenance.jsonl` for typed folders). The explorer shows the synthetic share.
+3. **Provenance.** Each row carries `synthetic = {generator, version, seed, prompt_id, model}` (a column, or a sidecar `provenance.jsonl` for typed folders). The explorer shows the synthetic share, and its Samples tab filters rows and images to the original or the synthetic ones: the build writes `.synthetic.json` beside the content (positions of synthetic rows in the table, synthetic image files; `engines/datasets/variants.py`), read by `GET /datasets/{id}/rows` and `/samples` with `variant=synthetic|original` (ISS-0563).
 4. **Split safety.** Default: synthetic rows go to **train only**; validation and test stay real. Evaluation reports metrics on real rows and, separately, on synthetic ones. Training on a dataset whose validation split holds synthetic rows is allowed but warned about.
 
 ## 4. Generators by modality

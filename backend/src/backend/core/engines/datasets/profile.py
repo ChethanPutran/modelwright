@@ -30,6 +30,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from backend.core.engines.datasets import variants
+
 logger = logging.getLogger(__name__)
 
 MAX_PROFILE_ROWS = 200_000
@@ -886,25 +888,45 @@ def columns_of(meta: dict[str, Any]) -> dict[str, str]:
 ROW_PREVIEW_LIMIT = 500
 
 
-def table_rows(meta: dict[str, Any], limit: int = 200) -> dict[str, Any]:
+def _variant_positions(meta: dict[str, Any], variant: variants.Variant, limit: int) -> list[int]:
+    """The positions of the first ``limit`` rows of ``variant`` (a version without marks has only original rows)."""
+    marks = variants.read(meta)
+    synthetic = marks.rows if marks is not None else frozenset()
+    if variant == "synthetic":
+        return sorted(synthetic)[:limit]
+    out: list[int] = []
+    position = 0
+    while len(out) < limit:
+        if position not in synthetic:
+            out.append(position)
+        position += 1
+    return out
+
+
+def table_rows(meta: dict[str, Any], limit: int = 200, variant: variants.Variant | None = None) -> dict[str, Any]:
     """The first ``limit`` rows (at most ``ROW_PREVIEW_LIMIT``) of a table or time series dataset as JSON-safe values,
-    for the explorer's table view; ``message`` says why another kind has none (ProfileError when unreadable)."""
+    for the explorer's table view, optionally only its synthetic or original rows (``variants``); ``message`` says why
+    another kind has none (ProfileError when unreadable)."""
     if meta.get("kind") not in {"table", "time_series"}:
         return {"columns": [], "rows": [], "message": "Only a table or time series dataset has rows to show"}
     limit = max(1, min(limit, ROW_PREVIEW_LIMIT))
     files = _files(Path(meta["path"]), TABLE_SUFFIXES)
     if not files:
         raise ProfileError("The dataset has no CSV or Parquet file")
+    positions = _variant_positions(meta, variant, limit) if variant else None
+    wanted = (max(positions) + 1 if positions else 1) if positions is not None else limit
     try:
         if files[0].suffix.lower() == ".parquet":
             import pyarrow.parquet as pq
 
-            batch = next(pq.ParquetFile(files[0]).iter_batches(batch_size=limit), None)
+            batch = next(pq.ParquetFile(files[0]).iter_batches(batch_size=wanted), None)
             frame = flatten_nested(batch.to_pandas() if batch is not None else pd.DataFrame())
         else:
-            frame = pd.read_csv(files[0], nrows=limit)
+            frame = pd.read_csv(files[0], nrows=wanted)
     except (OSError, ValueError, pd.errors.ParserError) as exc:
         raise ProfileError(f"{files[0].name} cannot be read as a table: {exc}") from exc
+    if positions is not None:
+        frame = frame.iloc[[p for p in positions if p < len(frame)]]
     frame = frame.head(limit)
     columns = [{"name": str(c), "dtype": str(frame[c].dtype)} for c in frame.columns]
     cells = frame.astype(object).where(frame.notna(), None)

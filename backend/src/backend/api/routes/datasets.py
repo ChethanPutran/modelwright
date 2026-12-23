@@ -26,8 +26,13 @@ from backend.controllers.dataset_controller import DatasetController
 from backend.core.engines.datasets.explorer import SampleNotFoundError
 from backend.core.engines.datasets.profile import ProfileError
 from backend.core.engines.datasets.store import KIND_LABELS, KIND_SHORT_LABELS, DatasetError, DatasetTooLargeError
+from backend.core.engines.datasets.variants import Variant
 from backend.core.tenancy.identity.auth import current_project
 
+VARIANT_HELP = (
+    "only the synthetic or the original rows of a data-pipeline build (it records which are synthetic); "
+    "a version without that record has only original rows"
+)
 router = APIRouter(prefix="/datasets", tags=["datasets"])
 _controller: DatasetController | None = None
 
@@ -201,11 +206,12 @@ async def get_dataset_rows(
     request: Request,
     version: str | None = Query(None, description="version id; default the version dataset_id names"),
     limit: int = Query(200, ge=1, le=500, description="how many of the first rows"),
+    variant: Variant | None = Query(None, description=VARIANT_HELP),
     controller: DatasetController = Depends(get_dataset_controller),
 ) -> dict[str, Any]:
     """The first rows of a table or time series version, for the explorer's sortable table view."""
     try:
-        return await controller.rows(dataset_id, current_project(request), version, limit)
+        return await controller.rows(dataset_id, current_project(request), version, limit, variant)
     except DatasetError as exc:
         raise _missing(exc) from exc
     except ProfileError as exc:
@@ -280,13 +286,14 @@ async def get_dataset_samples(
     request: Request,
     version: str | None = Query(None),
     label: str | None = Query(None, description="class name filter"),
+    variant: Variant | None = Query(None, description=VARIANT_HELP),
     limit: int = Query(DEFAULT_SAMPLE_PAGE, ge=1, le=MAX_PAGE),
     cursor: str | None = Query(None),
     controller: DatasetController = Depends(get_dataset_controller),
 ) -> Page[DatasetSampleRef]:
     """Samples of a version (images of an image folder, else its files), optionally of one label."""
     try:
-        items = await controller.samples(dataset_id, current_project(request), version, label)
+        items = await controller.samples(dataset_id, current_project(request), version, label, variant)
     except DatasetError as exc:
         raise _missing(exc) from exc
     return _page(items, cursor, limit)

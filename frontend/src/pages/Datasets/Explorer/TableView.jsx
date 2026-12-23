@@ -7,9 +7,9 @@ import { sortRows } from './sortRows';
 
 const NUMERIC = /int|float|double|decimal/i;
 
-export default function TableView({ datasetId, version }) {
+export default function TableView({ datasetId, version, variant }) {
   const [sort, setSort] = useState({ index: null, direction: 'asc' });
-  const load = useCallback(() => getRows(datasetId, { version }), [datasetId, version]);
+  const load = useCallback(() => getRows(datasetId, { version, variant }), [datasetId, version, variant]);
   const rows = useApiData(load);
   const data = rows.data;
   const sorted = useMemo(() => sortRows(data?.rows || [], sort.index, sort.direction), [data, sort]);
@@ -51,7 +51,7 @@ export default function TableView({ datasetId, version }) {
         </Table>
       </TableContainer>
       <Typography variant="caption" color="text.secondary">
-        The first {data.rows.length.toLocaleString()} rows; click a heading to sort them (a third click restores the file order).
+        The first {data.rows.length.toLocaleString()} {variant ? `${variant} ` : ''}rows; click a heading to sort them (a third click restores the file order).
       </Typography>
     </Box>
   );

@@ -20,13 +20,14 @@ export const getVersions = (id) => apiService.request(`${ds(id)}/versions`);
 export const getVersionDiff = (id, version, against) =>
   apiService.request(`${ds(id)}/versions/${encodeURIComponent(version)}/diff`, { params: { against } });
 /** A page of samples, optionally of one label. */
-export const getSamples = (id, { version, label, cursor } = {}) =>
-  apiService.request(`${ds(id)}/samples`, { params: { version, label: label || undefined, cursor, limit: 60 } });
+export const getSamples = (id, { version, label, variant, cursor } = {}) =>
+  apiService.request(`${ds(id)}/samples`, { params: { version, label: label || undefined, variant: variant || undefined, cursor, limit: 60 } });
 /** Files and first records (existing endpoint). */
 export const getDetails = (id) => apiService.request(`${ds(id)}/details`);
 
 /** The first rows of a table or time series version ({ columns, rows, message }). */
-export const getRows = (id, { version, limit = 200 } = {}) => apiService.request(`${ds(id)}/rows`, { params: { version, limit } });
+export const getRows = (id, { version, variant, limit = 200 } = {}) =>
+  apiService.request(`${ds(id)}/rows`, { params: { version, variant: variant || undefined, limit } });
 
 /** Column types, gaps, distributions, correlations, time structure or text lengths of a table, time series or text version. */
 export const getProfile = (id, version) => apiService.request(`${ds(id)}/profile`, { params: { version } });
