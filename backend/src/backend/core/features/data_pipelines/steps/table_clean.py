@@ -12,6 +12,7 @@ from typing import Any, Literal
 import pandas as pd
 from pydantic import Field
 
+from backend.core.features.data_pipelines.pandas_bridge import RENAMED
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt, split_names
 from backend.core.features.data_pipelines.steps.base import as_number as _as_number
@@ -149,7 +150,11 @@ def run_rename(node_id: str, s: RenameSettings, rows: list[Row], ctx: RunContext
 
 
 def pandas_rename(node_id: str, s: RenameSettings, df: Any, ctx: RunContext) -> Any:
-    return df.rename(columns=parse_renames(node_id, s))
+    pairs = parse_renames(node_id, s)
+    out = df.rename(columns=pairs)
+    # new name -> old, so a row without the old column does not get the new one (pandas_bridge.RENAMED, ISS-0558)
+    out.attrs[RENAMED] = {new: old for old, new in pairs.items() if old in df.columns}
+    return out
 
 
 # --- sort rows --------------------------------------------------------------------------------------------------------
@@ -217,9 +222,14 @@ def _cast_warning(cells: list[Any], converted: list[Any], column: str) -> list[t
 
 def run_cast(node_id: str, s: CastSettings, rows: list[Row], ctx: RunContext) -> StepResult:
     _need_column(node_id, s.column, rows)
-    cells = [row.fields.get(s.column) for row in rows]
-    converted = [_cast(c, s.to) for c in cells]
-    out = [row.with_fields(**{s.column: value}) for row, value in zip(rows, converted, strict=True)]
+    out, cells, converted = [], [], []
+    for row in rows:
+        if s.column not in row.fields:  # a row without the column passes unchanged (ISS-0558)
+            out.append(row)
+            continue
+        cells.append(row.fields[s.column])
+        converted.append(_cast(cells[-1], s.to))
+        out.append(row.with_fields(**{s.column: converted[-1]}))
     return StepResult(out, warnings=_cast_warning(cells, converted, s.column))
 
 
@@ -280,7 +290,8 @@ STEPS = [
         id="convert_type",
         name="Convert column type",
         category="transform",
-        description="Converts a column to numbers, whole numbers or text; values that are not numbers become empty.",
+        description="Converts a column to numbers, whole numbers or text; values that are not numbers become empty. "
+        "Rows without the column are left as they are.",
         settings=CastSettings,
         run=run_cast,
         run_pandas=pandas_cast,

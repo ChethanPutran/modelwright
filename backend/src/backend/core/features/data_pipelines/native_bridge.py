@@ -88,7 +88,8 @@ def result_rows(
     records: Iterable[dict[str, Any]], rows: list[Row], plans: dict[str, ColumnPlan], done: NativeResult
 ) -> list[Row]:
     """Rows from a step's result records (in order): each keeps the id, image and variant of the input row at its
-    ``POS``; renamed and untouched cells get their original values back, marked cells the filled value."""
+    ``POS``; renamed and untouched cells get their original values back, marked cells the filled value. A row keeps
+    only the fields it had: an empty cell of an input column the row did not have is left out (ISS-0558)."""
     out = []
     for record in records:
         source = rows[record[POS]]
@@ -96,6 +97,8 @@ def result_rows(
         for name, value in record.items():
             if name not in HIDDEN:
                 origin = done.renamed.get(name, name)
+                if value is None and origin in plans and origin not in source.fields:
+                    continue
                 fields[name] = restore(plans, origin, value, source.fields.get(origin))
         if record.get(FILLED):
             fields.update(done.filled)

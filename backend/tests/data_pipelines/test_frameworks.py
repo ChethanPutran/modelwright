@@ -163,6 +163,39 @@ def test_typed_values_keep_their_types(
     assert [[type(v) for v in f.values()] for _, f in got] == [[type(v) for v in f.values()] for _, f in expected]
 
 
+# Rows with different fields, as after Combine rows or from JSON lines without some keys (ISS-0558).
+RAGGED = [
+    {"id": 1, "city": "Oslo", "score": 5},
+    {"id": 2, "score": 9},
+    {"id": 3, "city": "Rome"},
+    {"id": 4, "city": None, "score": 1},
+]
+RAGGED_CHAINS: dict[str, list[tuple[str, dict[str, Any]]]] = {
+    "filter": [("filter_rows", {"column": "id", "operator": "greater", "value": "1"})],
+    "sort": [("sort_rows", {"column": "score"})],
+    "select": [("select_columns", {"columns": "id, city"})],
+    "rename": [("rename_columns", {"mapping": "city:town"})],
+    "cast": [("convert_type", {"column": "score", "to": "text"})],
+    "fill": [("fill_missing", {"column": "city", "strategy": "value", "value": "none"})],
+}
+
+
+@pytest.fixture
+def ragged_table(tmp_path: Path) -> Path:
+    path = tmp_path / "ragged.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in RAGGED))
+    return path
+
+
+@pytest.mark.parametrize("framework", OTHERS)
+@pytest.mark.parametrize("name", sorted(RAGGED_CHAINS))
+def test_rows_keep_only_the_fields_they_had(
+    ready: None, store: DatasetStore, ragged_table: Path, name: str, framework: str
+) -> None:
+    expected = rows_of(store, ragged_table, RAGGED_CHAINS[name], "python")
+    assert rows_of(store, ragged_table, RAGGED_CHAINS[name], framework) == expected
+
+
 def test_only_the_built_in_frameworks_without_plugins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(frameworks, "FRAMEWORKS", dict(BUILT_IN))  # whatever plugins this process loaded
     assert [f["value"] for f in frameworks.framework_options()] == ["python", "pandas"]
