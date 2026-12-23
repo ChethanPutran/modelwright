@@ -224,7 +224,8 @@ export default function Datasets() {
         </Box>
       )}
       {dataset && view === 'preview' && s && (
-        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isImage={s.modality === 'image'} modality={s.modality} />
+        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isImage={s.modality === 'image'} modality={s.modality}
+          hasSynthetic={(s?.produced_by?.synthetic_rows || 0) > 0} />
       )}
       {dataset && view === 'versions' && (
         <VersionsTab versions={versionList} selected={version} onSelect={(v) => setPicked({ id, version: v })} diff={diff.data} unit={unit} />

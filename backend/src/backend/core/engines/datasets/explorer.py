@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets import profile as profiler
+from backend.core.engines.datasets import variants
 from backend.core.engines.datasets.store import IMAGE_SUFFIXES, DatasetError, DatasetStore
 
 logger = logging.getLogger(__name__)
@@ -603,8 +604,12 @@ def _ref(meta: dict[str, Any], relative: str, label: str | None, note: str | Non
     }
 
 
-def samples(meta: dict[str, Any], label: str | None) -> list[dict[str, Any]]:
-    """Every sample of the version (images of an image folder, else its files), optionally of one label."""
+def samples(meta: dict[str, Any], label: str | None, variant: variants.Variant | None = None) -> list[dict[str, Any]]:
+    """Every sample of the version (images of an image folder, else its files), optionally of one label and of one
+    variant: the synthetic or the original images of a build (``variants``; without marks every image is original)."""
+    if variant is not None:
+        marks = variants.read(meta) or variants.SyntheticMarks(frozenset(), frozenset())
+        return [s for s in samples(meta, label) if marks.keeps(variant, file=s["path"])]
     root = Path(meta["path"])
     if meta.get("kind") in PAIRED_KINDS:  # one sample per file, its first text as the note
         if label is not None:

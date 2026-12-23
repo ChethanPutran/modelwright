@@ -18,6 +18,7 @@ from typing import Any
 
 from PIL import UnidentifiedImageError
 
+from backend.core.engines.datasets import variants
 from backend.core.features.data_pipelines import profile
 from backend.core.features.data_pipelines.rows import Row, StepError, materialise
 from backend.core.features.data_pipelines.steps.output import OutputSettings
@@ -93,6 +94,8 @@ def write_dataset(
     names = profile.columns(rows)
     has_images = any(row.image is not None for row in rows)
     records: list[dict[str, Any]] = []
+    synthetic_rows: list[int] = []  # positions in the written table, and the image files, of synthetic rows
+    synthetic_files: list[str] = []
     for index, row in enumerate(rows, start=1):
         checkpoint()
         record = dict(row.fields)
@@ -106,6 +109,11 @@ def write_dataset(
         elif row.image is not None:
             record["image"] = _write_image(row, folder / "images", node_id).relative_to(folder).as_posix()
         records.append(record)
+        if row.variant == "synthetic":
+            synthetic_rows.append(index - 1)
+            image_file = record.get("file") if settings.format == "image_folder" else record.get("image")
+            if image_file:
+                synthetic_files.append(str(image_file))
         report(index, len(rows))
     if settings.format == "image_folder":
         manifest_names = ["file", *[n for n in names if n != "file"]]
@@ -117,6 +125,7 @@ def write_dataset(
     else:
         table_names = [*names, *(["image"] if has_images else [])]
         path = _write_table(records, table_names, settings.format, folder)  # a stage reads the table file
+    variants.write(folder, synthetic_rows, synthetic_files)  # the explorer's synthetic filter (D25 §3)
     first_image = next((row.image for row in rows if row.image is not None), None)
     manifest: dict[str, Any] = {
         "rows": len(rows),
