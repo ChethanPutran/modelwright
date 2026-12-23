@@ -22,7 +22,7 @@ Cloud GPU machines that join the shared worker queue (d21 "Compute").
 
 ### Used by other packages (its public interface)
 
-`base.CloudComputeConfigError`, `base.CloudComputeError`, `base.ProvisionSpec`, `provisioning.get_cloud_machine_store`, `provisioning.machine_rates`, `provisioning.provision_machine`, `provisioning.terminate_machine`, `registry`
+`base.CloudComputeConfigError`, `base.CloudComputeError`, `base.JoinCommand`, `base.ProvisionSpec`, `provisioning.get_cloud_machine_store`, `provisioning.machine_rates`, `provisioning.provision_machine`, `provisioning.terminate_machine`, `registry`
 
 ### Depends on
 

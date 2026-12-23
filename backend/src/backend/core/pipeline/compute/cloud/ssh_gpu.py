@@ -16,6 +16,7 @@ from backend.core.pipeline.compute.cloud.base import (
     CloudComputeError,
     CloudComputeTarget,
     CloudMachine,
+    JoinCommand,
     ProvisionSpec,
 )
 from backend.core.platform.config import settings
@@ -24,14 +25,16 @@ logger = logging.getLogger(__name__)
 
 SSH_TIMEOUT_SECONDS = 30.0
 WORKER_LOG = "~/modelwright-worker.log"
+# The join secrets, written over stdin with umask 077; the start command reads the file and deletes it.
+JOIN_ENV_FILE = "~/.modelwright-join.env"
 # Drains the workers the machine's node agent started (D23 §6.3): run after the agent is stopped.
 STOP_UNITS_COMMAND = "python -m backend.core.pipeline.engine.orchestration.runner node-agent --stop-units"
 
 
 class SshClient(Protocol):
-    """What the target needs of SSH: run one command, get (exit status, stdout, stderr)."""
+    """What the target needs of SSH: run one command with ``stdin``, get (exit status, stdout, stderr)."""
 
-    def run(self, host: str, user: str, key_path: str, command: str) -> tuple[int, str, str]: ...
+    def run(self, host: str, user: str, key_path: str, command: str, stdin: str = "") -> tuple[int, str, str]: ...
 
 
 KNOWN_HOSTS_FILE_NAME = "compute_known_hosts"
@@ -81,7 +84,7 @@ class ParamikoClient:
     def __init__(self, pin_new_host_key: bool = False) -> None:
         self.pin_new_host_key = pin_new_host_key
 
-    def run(self, host: str, user: str, key_path: str, command: str) -> tuple[int, str, str]:
+    def run(self, host: str, user: str, key_path: str, command: str, stdin: str = "") -> tuple[int, str, str]:
         import paramiko  # lazy: the platform runs without it
 
         client = paramiko.SSHClient()
@@ -92,7 +95,10 @@ class ParamikoClient:
         client.set_missing_host_key_policy(_PinNewHostKey() if self.pin_new_host_key else paramiko.RejectPolicy())
         try:
             client.connect(host, username=user, key_filename=key_path, timeout=SSH_TIMEOUT_SECONDS)
-            _stdin, stdout, stderr = client.exec_command(command, timeout=SSH_TIMEOUT_SECONDS)
+            channel_in, stdout, stderr = client.exec_command(command, timeout=SSH_TIMEOUT_SECONDS)
+            if stdin:
+                channel_in.write(stdin)
+            channel_in.channel.shutdown_write()
             return stdout.channel.recv_exit_status(), stdout.read().decode(), stderr.read().decode()
         except (OSError, paramiko.SSHException) as exc:
             raise CloudComputeError(f"Could not reach {host} over SSH: {exc}") from exc
@@ -130,19 +136,24 @@ class SshGpuTarget(CloudComputeTarget):
             raise CloudComputeConfigError("Set COMPUTE_CLOUD_SSH_KEY_PATH to the private key file used to log in")
         return spec.user or settings.COMPUTE_CLOUD_SSH_USER, settings.COMPUTE_CLOUD_SSH_KEY_PATH
 
-    def _run(self, spec_host: str, user: str, key: str, command: str) -> str:
-        status, out, err = self._ssh().run(spec_host, user, key, command)
+    def _run(self, spec_host: str, user: str, key: str, command: str, stdin: str = "") -> str:
+        status, out, err = self._ssh().run(spec_host, user, key, command, stdin)
         if status != 0:
             raise CloudComputeError(f"Command failed on {spec_host} (exit {status}): {err.strip() or out.strip()}")
         return out.strip()
 
-    def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
+    def provision(self, spec: ProvisionSpec, join: JoinCommand) -> CloudMachine:
         if not spec.host:
             raise CloudComputeConfigError("Give the address of the GPU machine (host)")
         user, key = self._login(spec)
         hostname = self._run(spec.host, user, key, "hostname")
-        # The command starts the node agent (its machine id is the hostname); it runs detached and prints its pid.
-        start = f"nohup sh -c {shlex.quote(join_command)} > {WORKER_LOG} 2>&1 & echo $!"
+        # The secrets go over stdin into a file only the user can read, never into a command line (ISS-0453).
+        env_text = "".join(f"{name}={shlex.quote(value)}\n" for name, value in join.env.items())
+        self._run(spec.host, user, key, f"umask 077 && cat > {JOIN_ENV_FILE}", env_text)
+        # The command loads and deletes the file, then starts the node agent (its machine id is the hostname); it
+        # runs detached and prints its pid.
+        script = f"set -a && . {JOIN_ENV_FILE} && rm -f {JOIN_ENV_FILE} && set +a && {join.command}"
+        start = f"nohup sh -c {shlex.quote(script)} > {WORKER_LOG} 2>&1 & echo $!"
         process_id = self._run(spec.host, user, key, start)
         logger.info("Started a worker on %s (machine %s, pid %s)", spec.host, hostname, process_id)
         return CloudMachine(

@@ -103,7 +103,7 @@ async def provision_machine(
     """Provision ``spec`` with the target; the machine then joins the worker queue with its one-time token."""
     target = get_target(target_id, **target_dependencies)
     created = await create_registration(registrations, created_by_id, reveal_credentials=True)
-    machine = await asyncio.to_thread(target.provision, spec, created["command"])
+    machine = await asyncio.to_thread(target.provision, spec, created["join"])
     machine.registration_id = created["registration_id"]
     (store or get_cloud_machine_store()).add(machine)
     return machine

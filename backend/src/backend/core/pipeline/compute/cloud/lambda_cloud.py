@@ -28,6 +28,7 @@ from backend.core.pipeline.compute.cloud.base import (
     CloudComputeError,
     CloudComputeTarget,
     CloudMachine,
+    JoinCommand,
     ProvisionSpec,
 )
 from backend.core.pipeline.compute.cloud.ssh_gpu import ParamikoClient, SshClient, SshGpuTarget, forget_host
@@ -120,7 +121,7 @@ class LambdaCloudTarget(CloudComputeTarget):
     def _bootstrap(self) -> SshGpuTarget:
         return SshGpuTarget(client=self._ssh or ParamikoClient(pin_new_host_key=True))
 
-    def provision(self, spec: ProvisionSpec, join_command: str) -> CloudMachine:
+    def provision(self, spec: ProvisionSpec, join: JoinCommand) -> CloudMachine:
         if not spec.instance_type or not spec.region:
             raise CloudComputeConfigError("Give the Lambda instance type (e.g. gpu_1x_a10) and region (e.g. us-east-1)")
         if not settings.COMPUTE_LAMBDA_SSH_KEY_NAME:
@@ -148,7 +149,8 @@ class LambdaCloudTarget(CloudComputeTarget):
         try:
             ip = self._wait_active(instance_id)
             forget_host(ip)  # the address may have belonged to an earlier, deleted instance
-            machine = self._start_worker(spec.model_copy(update={"host": ip}), f"{install} && {join_command}")
+            started = JoinCommand(env=join.env, command=f"{install} && {join.command}")
+            machine = self._start_worker(spec.model_copy(update={"host": ip}), started)
         except Exception:
             self._delete(instance_id)  # never leave a billed instance behind a failed provisioning
             raise
@@ -167,11 +169,11 @@ class LambdaCloudTarget(CloudComputeTarget):
                 raise CloudComputeError(f"Lambda instance {instance_id} was not active after {BOOT_SECONDS // 60} min")
             self._sleep(POLL_SECONDS)
 
-    def _start_worker(self, spec: ProvisionSpec, command: str) -> CloudMachine:
+    def _start_worker(self, spec: ProvisionSpec, join: JoinCommand) -> CloudMachine:
         deadline = self._clock() + SSH_READY_SECONDS
         while True:
             try:
-                return self._bootstrap().provision(spec, command)
+                return self._bootstrap().provision(spec, join)
             except CloudComputeError as exc:
                 if self._clock() > deadline:
                     raise
