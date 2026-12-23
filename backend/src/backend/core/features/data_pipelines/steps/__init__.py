@@ -1,4 +1,4 @@
-"""The data steps, by id, in the catalog's order: sources, transforms (image, text, then table), split, output.
+"""The data steps, by id, in the catalog's order: sources, transforms (image, text, domain filter, then table), split, output.
 
 Plugins of kind ``data_step`` add steps (``register_step``), listed after the built-in ones.
 """
@@ -19,11 +19,12 @@ from backend.core.features.data_pipelines.steps import (
     table_clean,
     table_steps,
     text_steps,
+    url_filter,
 )
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, catalog_entry
 
 STEPS: dict[str, StepDef] = {
-    step.id: step for module in (sources, generator, image_steps, text_steps, table_steps, table_clean, synthetic, combine, join, split, output) for step in module.STEPS
+    step.id: step for module in (sources, generator, image_steps, text_steps, url_filter, table_steps, table_clean, synthetic, combine, join, split, output) for step in module.STEPS
 }
 
 

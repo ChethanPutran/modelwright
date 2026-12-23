@@ -38,7 +38,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `store.py`: Cached previews of data pipelines: table ``data_previews`` (Alembic revision 0015) in the run-store database.
 - `writer.py`: Writes the rows of a build as dataset files, plus ``dataset.json`` (rows, splits, schema, normalisation, online augmentation, source); the image trainer compiles the last two into its loader transform.
 - `codegen/`: The Code view of a data pipeline: the pipeline as a script for its framework.
-- `steps/`: The data steps, by id, in the catalog's order: sources, transforms (image, text, then table), split, output.
+- `steps/`: The data steps, by id, in the catalog's order: sources, transforms (image, text, domain filter, then table), split, output.
 
 ### Used by other packages (its public interface)
 
@@ -73,6 +73,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
 - `backend/tests/data_pipelines/test_text_steps.py`
+- `backend/tests/data_pipelines/test_url_filter.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/plugins/test_plugins.py`
