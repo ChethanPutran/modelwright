@@ -189,8 +189,11 @@ Recommendation: **Python packages with entry points plus a declarative manifest*
 - **OCI image plugins** for heavyweight kinds (simulators, deployment targets with big SDKs) where the manifest points at an image instead of a Python entry point.
 
 **Implemented (2026-12-21, `core/features/plugins`).** The entry-point group is `modelwright.plugins` (this supersedes the
-`platform.plugins` name above). The entry point names a module with `MANIFEST` (validated by `PluginManifest`: name,
-semver version, kinds, `plugin_api`, permissions) and `register(context)`. Folder plugins (`RUNTIME_PATH/plugins/<name>/plugin.json`)
+`platform.plugins` name above). The entry point names a module with `register(context)`; its manifest (validated by
+`PluginManifest`: name, semver version, kinds, `plugin_api`, permissions) is a `plugin.json` beside the module, which
+discovery finds with `importlib.machinery.PathFinder` and reads without importing anything, so a disabled plugin's code
+never runs; the module is imported when the plugin is enabled (ISS-0460). An older package with a `MANIFEST` dict in the
+module and no `plugin.json` is still imported to read it. Folder plugins (`RUNTIME_PATH/plugins/<name>/plugin.json`)
 load only with `PLUGINS_ALLOW_DIRECTORY=true` and after an admin enables them. State (enabled, approved permissions) is
 `plugins/state.json`. Registered components and cloud targets are tracked and removed on disable or on a failed
 `register`; a plugin that fails to import, validate or register is recorded as `failed` and never stops startup. The

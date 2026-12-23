@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-web-text",
+  "version": "0.1.0",
+  "description": "Data-pipeline steps for web text: a WARC source, text extraction, language detection, tokenize.",
+  "kinds": [
+    "data_step"
+  ],
+  "plugin_api": "1.0"
+}

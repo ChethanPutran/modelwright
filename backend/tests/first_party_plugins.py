@@ -4,6 +4,7 @@ Python workers Spark starts, as an install would give), and registered as the pl
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import shutil
 import sys
@@ -14,6 +15,7 @@ from pathlib import Path
 from types import ModuleType
 
 from backend.core.features.plugins.context import PluginContext, PluginError
+from backend.core.features.plugins.manifest import MANIFEST_FILE
 
 PLUGINS = Path(__file__).resolve().parents[2] / "plugins"
 
@@ -34,7 +36,8 @@ def registered(package: str) -> Iterator[ModuleType]:
     loaded it (an installed plugin and an app start-up in this test process), it is left as it is."""
     use(package)
     plugin = import_module(f"{package.replace('-', '_')}.plugin")
-    context = PluginContext(package, plugin.MANIFEST["kinds"])
+    manifest = json.loads((Path(str(plugin.__file__)).parent / MANIFEST_FILE).read_text(encoding="utf-8"))
+    context = PluginContext(package, manifest["kinds"])
     try:
         plugin.register(context)
     except PluginError as exc:

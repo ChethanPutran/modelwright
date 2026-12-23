@@ -1,7 +1,8 @@
 """The plugin registry: discovers plugins, keeps their enabled state, loads and unloads them with failure isolation.
 
-Sources: Python packages that declare the ``modelwright.plugins`` entry point (a module with ``MANIFEST`` and
-``register(context)``), and folders under ``RUNTIME_PATH/plugins/<name>/`` with a ``plugin.json`` manifest and a Python
+Sources: Python packages that declare the ``modelwright.plugins`` entry point (a module with ``register(context)``
+and its manifest in a ``plugin.json`` beside it, read without importing the module, so a disabled plugin's code never
+runs; an older package with ``MANIFEST`` in the module is imported to read it), and folders under ``RUNTIME_PATH/plugins/<name>/`` with a ``plugin.json`` manifest and a Python
 file (only when ``PLUGINS_ALLOW_DIRECTORY`` is on). A plugin that fails to import, has a bad manifest or raises in
 ``register`` is recorded as failed with its error and rolled back; it never stops the platform or other plugins.
 Plugin code runs in the API process, so installing is the operator's job (``uv add``) and the API cannot upload code.
@@ -17,6 +18,7 @@ import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from importlib.machinery import PathFinder
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from types import ModuleType
@@ -59,6 +61,7 @@ class PluginRecord:
     compatible_message: str | None
     module: ModuleType | None = None
     folder: Path | None = None
+    entry_point: EntryPoint | None = field(default=None, repr=False)  # loaded when the plugin is enabled
     status: PluginStatus = "disabled"
     error: str | None = None
     context: PluginContext | None = field(default=None, repr=False)
@@ -157,16 +160,19 @@ class PluginRegistry:
             return records
         for point in points:
             ref = point.dist.name if point.dist is not None else point.name
+            module: ModuleType | None = None
             try:
-                module = point.load()
-                manifest = PluginManifest.model_validate(getattr(module, "MANIFEST", None))
-                if not callable(getattr(module, "register", None)):
-                    raise PluginError("the entry point module has no register(context) function")
+                shipped = _shipped_manifest(point.module)
+                if shipped is not None:  # read without importing: a disabled plugin's code never runs
+                    manifest = PluginManifest.model_validate_json(shipped.read_text(encoding="utf-8"))
+                else:  # an older package with MANIFEST in its module: importing it is the only way to read it
+                    module = _load_entry_point(point)
+                    manifest = PluginManifest.model_validate(getattr(module, "MANIFEST", None))
             except Exception as exc:
                 logger.exception("Plugin entry point %s failed to load", point.name)
                 self._failures.append({"name": point.name, "ref": ref, "error": _short(exc)})
                 continue
-            record = PluginRecord(manifest, "pip", ref, compatibility(manifest), module=module)
+            record = PluginRecord(manifest, "pip", ref, compatibility(manifest), module=module, entry_point=point)
             if record.compatible_message:
                 record.status = "incompatible"
             records.append(record)
@@ -216,7 +222,12 @@ class PluginRegistry:
             return
         context = PluginContext(record.plugin_id, record.manifest.kinds)
         try:
-            module = record.module or self._import_folder(record)
+            if record.module is not None:
+                module = record.module
+            elif record.entry_point is not None:
+                module = _load_entry_point(record.entry_point)
+            else:
+                module = self._import_folder(record)
             module.register(context)
         except Exception as exc:
             logger.exception("Plugin %s failed to register", record.plugin_id)
@@ -298,6 +309,32 @@ class PluginRegistry:
             elif enabled is False and record.status in ("loaded", "failed"):
                 self._deactivate(record)
             return record, entry
+
+
+def _shipped_manifest(module_path: str) -> Path | None:
+    """The ``plugin.json`` next to an entry point's module, found without importing anything (``PathFinder`` only
+    searches the path), or None when the package does not ship one."""
+    parts = module_path.split(".")
+    search: list[str] | None = None
+    spec = None
+    for part in parts:
+        spec = PathFinder.find_spec(part, search)
+        if spec is None:
+            return None
+        search = list(spec.submodule_search_locations or [])
+    if spec is None or not spec.origin:
+        return None
+    candidate = Path(spec.origin).parent / MANIFEST_FILE
+    return candidate if candidate.is_file() else None
+
+
+def _load_entry_point(point: EntryPoint) -> ModuleType:
+    module = point.load()
+    if not isinstance(module, ModuleType):
+        raise PluginError(f"the entry point {point.value!r} names an object, not a module")
+    if not callable(getattr(module, "register", None)):
+        raise PluginError("the entry point module has no register(context) function")
+    return module
 
 
 def _approved(record: PluginRecord, entry: dict[str, Any]) -> bool:

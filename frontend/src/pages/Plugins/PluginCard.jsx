@@ -1,4 +1,5 @@
-// One installed plugin: what it provides, where it came from, whether it fits this platform, and its on/off switch.
+// One installed plugin: what it provides, where it came from, whether it fits this platform, why it failed to load
+// (status 'failed'), and its on/off switch.
 import { Box, Paper, Tooltip, Typography } from '@mui/material';
 import InitialsAvatar from '../../components/ui/InitialsAvatar';
 import Tag from '../../components/ui/Tag';
@@ -10,6 +11,7 @@ export default function PluginCard({ plugin, onToggle }) {
   const pending = plugin.permissions.filter((p) => !p.approved);
   let tip = enabled ? 'Enabled' : 'Disabled';
   if (!compatible) tip = 'Cannot enable: incompatible';
+  else if (plugin.status === 'failed') tip = 'Enabled, but it failed to load: see the error';
   return (
     <Paper variant="outlined" sx={{ borderRadius: '10px', p: '12px 14px', display: 'flex', alignItems: 'center', gap: '14px', opacity: compatible ? 1 : 0.75 }}>
       <InitialsAvatar name={plugin.name} id={plugin.id} size={36} fontSize={13} variant="rounded" muted={!compatible} />
@@ -21,6 +23,9 @@ export default function PluginCard({ plugin, onToggle }) {
         </Box>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{plugin.description}</Typography>
         <Typography sx={{ fontSize: 11, lineHeight: '1.55 !important', color: 'text.secondary', fontFamily: MONO_STACK }}>{`${plugin.source.type}: ${plugin.source.ref}`}</Typography>
+        {plugin.status === 'failed' && (
+          <Typography sx={{ fontSize: 11, color: 'error.main' }}>Failed to load: {plugin.error || 'unknown error'}</Typography>
+        )}
         {pending.length > 0 && (
           <Typography sx={{ fontSize: 11, color: 'warning.main' }}>
             Asks for: {pending.map((p) => `${p.id} (${p.detail})`).join(', ')}

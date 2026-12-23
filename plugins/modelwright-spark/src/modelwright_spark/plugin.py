@@ -29,14 +29,6 @@ from modelwright_spark.featurize import clean_pairs_spark
 from modelwright_spark.ops import OPS as TABLE_OPS
 from modelwright_spark.preprocess import SparkOptions, check_available, preprocess_spark
 
-MANIFEST = {
-    "name": "modelwright-spark",
-    "version": "0.5.0",
-    "description": "Apache Spark for data pipelines, text preprocessing and image-caption cleaning (local mode, or "
-    "the cluster in SPARK_MASTER_URL).",
-    "kinds": ["data_framework", "processing_engine"],
-    "plugin_api": "1.0",
-}
 OPS = {**TABLE_OPS, **text.OPS}  # step id -> its Spark version
 SPARK_ENVIRONMENT = "spark"  # compute units whose interpreter or image has this plugin and Java (D23 §10.3)
 
