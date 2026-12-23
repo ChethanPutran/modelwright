@@ -1,4 +1,4 @@
-// Calls of the Training recipe screen (d21 "TrainingRecipe"). Planned endpoints answer with their contract example.
+// Calls of the Training recipe screen (d21 "TrainingRecipe").
 import { apiService } from '../../services/api';
 
 const recipe = (id) => `/recipes/${encodeURIComponent(id)}`;
