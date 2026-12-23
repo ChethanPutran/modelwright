@@ -111,6 +111,7 @@ Rules:
 - [x] Plugins in Docker and through `uv sync`: the backend's `plugin-<name>` extras, the image's `PLUGINS` build
   argument (Compose, the GHCR `-plugins` backend image; ISS-0560).
 - [x] Data pipelines: a Code view that shows the pipeline as a script for its framework (next to YAML).
+- [x] Data pipelines: Filter by domain, a URL blacklist step (ISS-0561).
 - [x] Data pipelines: a `modalities` tag on steps and row streams, so the palette shows the steps that fit and the
   validator refuses a wrong connection; universal steps stay untagged.
 - [x] Data pipelines: text steps that reuse the text engine: clean, filter by length and language, near-duplicate

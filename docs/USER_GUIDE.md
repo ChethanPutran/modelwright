@@ -200,8 +200,13 @@ Steps whose rows are not known in advance, such as a generator, are never refuse
 To clean a web crawl, install the `modelwright-web-text` plugin (`cd backend && uv sync --extra cpu --extra
 plugin-web-text`, with your other extras, then restart). It adds a **WARC file** source, **Extract text** (the main text of each
 HTML page), **Detect language** (fastText; the model, under 1 MB, is downloaded once into `var/models/fasttext/`) and
-**Tokenize** (a Hugging Face tokenizer or a `tokenizer.json`). A typical pipeline is: WARC file → Extract text →
-Filter texts → Detect language → Remove near duplicates → Tokenize → Write dataset.
+**Tokenize** (a Hugging Face tokenizer or a `tokenizer.json`). A typical pipeline is: WARC file → Filter by domain →
+Extract text → Filter texts → Detect language → Remove near duplicates → Tokenize → Write dataset.
+
+**Filter by domain** (built in) drops the rows whose URL column (`url` by default) is on a list of domains, such as a
+blacklist, or keeps only those. A domain covers its subdomains. Type the domains (separated by commas or spaces), or
+give a file with one domain per line (`#` starts a comment), as public blacklists such as UT1's are published; the
+file must be under `var/` or a folder in `INPUT_PATH_ROOTS`.
 
 ## Data-pipeline frameworks
 
