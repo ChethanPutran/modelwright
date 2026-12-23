@@ -137,9 +137,12 @@ def test_a_preview_reads_the_first_pages_and_the_steps_name_bad_settings(
         tokenize.run("t", tokenize.parse("t", {}), [Row("r", {"text": "x"})], ctx)  # type: ignore[misc]
 
 
-def test_the_plugin_adds_text_steps_and_disabling_removes_them() -> None:
+def test_the_plugin_adds_text_steps_and_disabling_removes_them(monkeypatch: pytest.MonkeyPatch) -> None:
     def catalog() -> dict[str, Any]:
         return {step["id"]: step for step in step_catalog()}
+
+    for step_id in ("warc_source", "extract_text", "detect_language", "tokenize"):
+        monkeypatch.delitem(STEPS, step_id, raising=False)  # an app start-up in this process may have loaded it
 
     assert "warc_source" not in catalog()
     with registered("modelwright-web-text"):
