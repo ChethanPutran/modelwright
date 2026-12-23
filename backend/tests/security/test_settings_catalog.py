@@ -71,3 +71,14 @@ def test_every_tab_is_grouped_and_visibility_rules_name_real_settings_and_values
     # Settings of a mode not in use are hidden: Redis only for shared workers, S3 only for the s3 store.
     assert fields["REDIS_URL"].visible_when == {"ORCHESTRATION_BACKEND": ["shared_memory"]}
     assert fields["S3_BUCKET"].visible_when == {"ARTIFACT_STORE": ["s3"]} and not fields["ARTIFACT_STORE"].visible_when
+
+
+def test_advanced_settings_are_real_and_leave_every_group_something_to_show() -> None:
+    from backend.core.platform.settings_catalog import ADVANCED_KEYS
+
+    groups = [g for s in settings_catalog() for g in s.groups]
+    keys = {f.key for g in groups for f in g.fields}
+    assert ADVANCED_KEYS <= keys
+    for group in groups:
+        assert any(not f.advanced for f in group.fields), group.title
+        assert all(f.advanced == (f.key in ADVANCED_KEYS) for f in group.fields)
