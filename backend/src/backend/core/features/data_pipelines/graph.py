@@ -14,6 +14,7 @@ table file); a step or input whose kinds are not known (a generator) is never re
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import yaml
@@ -208,7 +209,7 @@ def merge(category: str, inputs: list[list[Row]], append: bool = False) -> list[
             for row in rows:
                 row_id = row.id if row.id not in seen else f"{row.id}~in{index}"
                 seen.add(row_id)
-                appended.append(row if row_id == row.id else Row(row_id, row.fields, row.image, row.variant))
+                appended.append(row if row_id == row.id else replace(row, id=row_id))
         return appended
     if category == "output":
         merged: dict[str, Row] = {}
@@ -232,7 +233,8 @@ def merge(category: str, inputs: list[list[Row]], append: bool = False) -> list[
             fields.update(version.fields)
         image = next((v.image for v in reversed(rows_of) if v.image is not None), None)
         variant = next((v.variant for v in reversed(rows_of) if v.variant is not None), None)
-        out.append(Row(row.id, fields, image, variant))
+        audio = next((v.audio for v in reversed(rows_of) if v.audio is not None), None)
+        out.append(Row(row.id, fields, image, variant, audio))
     return out
 
 

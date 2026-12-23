@@ -425,6 +425,7 @@ class DataSample(Contract):
     label: Literal["original", "augmented", "synthetic"] | None = Field(None)
     before_file: str | None = Field(None, description="file name for the files endpoint")
     after_file: str | None = Field(None)
+    audio_file: str | None = Field(None, description="the row's clip (WAV) for the files endpoint")
     thumbnail_url: str | None = Field(
         None, description="inline picture of the sample after the step (data: URL); without it the UI loads after_file"
     )

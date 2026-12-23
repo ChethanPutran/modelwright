@@ -326,4 +326,5 @@ multi-node, PySpark).
 - [x] Phase 4b: images from prompts (`image.diffusion`, SD-Turbo by default, the `diffusion` extra).
 - [x] Phase 4b: captions from a vision-language model: the `caption_images` data-pipeline step (SmolVLM-256M by default) and the `image_text` output format.
 - [x] CTGAN for the fitted-table generator, written on PyTorch and scikit-learn (the `ctgan` package is BUSL-1.1).
-- [ ] Phase 4b leftovers: TTS (Kokoro-82M); diffusion on a GPU compute unit (D23) and from a local model folder.
+- [x] TTS: kind `audio.speech` with SpeechT5 and audio datasets (D25 §8.17).
+- [ ] Phase 4b leftovers: diffusion on a GPU compute unit (D23) and from a local model folder; an ASR round-trip check for speech.

@@ -17,7 +17,8 @@ from backend.core.engines.data_generation.kinds import GENERATOR_KINDS, Generato
 from backend.core.engines.data_generation.records import GeneratorError
 from backend.core.engines.data_generation.verifiers import VERIFIERS, Verifier
 
-Format = Literal["image_folder", "csv", "jsonl", "parquet"]
+Format = Literal["image_folder", "audio_folder", "audio_text", "csv", "jsonl", "parquet"]
+AUDIO_FORMATS = ("audio_folder", "audio_text")
 
 
 class VerifierStep(BaseModel):
@@ -83,6 +84,8 @@ def parse(document: dict[str, Any]) -> ParsedGenerator:
         raise GeneratorError(f"{kind.name} makes {kind.modality} data, not {doc.modality}", "modality")
     if doc.output.format == "image_folder" and kind.output != "image_folder":
         raise GeneratorError("An image folder needs images; choose a table format", "output.format")
+    if doc.output.format in AUDIO_FORMATS and kind.output != "audio_folder":
+        raise GeneratorError("An audio dataset needs audio clips; choose a table format", "output.format")
     try:
         settings = kind.settings.model_validate(doc.settings)
     except ValidationError as exc:
@@ -124,5 +127,5 @@ def default_document(kind: GeneratorKind) -> dict[str, Any]:
         kind=kind.id,
         settings=settings,
         verifiers=[VerifierStep.model_validate(step) for step in chain],
-        output=OutputSpec(format="image_folder" if kind.output == "image_folder" else "csv"),
+        output=OutputSpec(format=kind.output if kind.output in ("image_folder", "audio_folder") else "csv"),
     ).model_dump(mode="json")

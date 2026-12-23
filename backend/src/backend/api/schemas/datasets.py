@@ -174,7 +174,7 @@ class DatasetSummary(Contract):
     id: str
     name: str
     path: str = Field(description="server path a stage reads")
-    kind: Literal["table", "time_series", "text", "image_folder", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "folder", "file"]
+    kind: Literal["table", "time_series", "text", "image_folder", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "audio_folder", "folder", "file"]
     size_bytes: int
     files: int
     created_at: float = Field(description="epoch seconds (existing field)")

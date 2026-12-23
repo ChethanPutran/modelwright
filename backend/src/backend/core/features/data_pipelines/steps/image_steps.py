@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -162,7 +163,7 @@ class ResizeSettings(StepSettings):
 
 
 def _for_images(rows: list[Row], change: Any) -> list[Row]:
-    return [row if row.image is None else Row(row.id, row.fields, change(row.image), row.variant) for row in rows]
+    return [row if row.image is None else replace(row, image=change(row.image)) for row in rows]
 
 
 def run_resize(node_id: str, s: ResizeSettings, rows: list[Row], ctx: RunContext) -> StepResult:
@@ -244,7 +245,7 @@ def run_augment(node_id: str, s: AugmentSettings, rows: list[Row], ctx: RunConte
     out = []
     for row in rows:
         ctx.checkpoint()
-        out.append(Row(row.id, row.fields, row.image, row.variant or "original"))
+        out.append(replace(row, variant=row.variant or "original"))
         if row.image is None or (s.apply_to == "train" and row.fields.get("split") != "train"):
             continue
         for copy in range(1, s.copies + 1):

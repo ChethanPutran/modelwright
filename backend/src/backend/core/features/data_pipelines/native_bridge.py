@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from backend.core.features.data_pipelines.rows import Row
@@ -102,5 +102,5 @@ def result_rows(
                 fields[name] = restore(plans, origin, value, source.fields.get(origin))
         if record.get(FILLED):
             fields.update(done.filled)
-        out.append(Row(source.id, fields, source.image, source.variant))
+        out.append(replace(source, fields=fields))
     return out

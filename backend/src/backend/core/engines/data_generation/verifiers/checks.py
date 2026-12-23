@@ -17,8 +17,8 @@ from backend.core.engines.data_generation.verifiers.base import Verifier, Verifi
 from backend.core.engines.data_generation.verifiers.fidelity import FIDELITY_VERIFIERS
 from backend.core.engines.data_generation.verifiers.text_checks import TEXT_VERIFIERS
 
-ALL = frozenset({"tabular", "timeseries", "image", "text"})
-LABELLED = frozenset({"tabular", "image", "text"})
+ALL = frozenset({"tabular", "timeseries", "image", "text", "audio"})
+LABELLED = frozenset({"tabular", "image", "text", "audio"})
 MAX_BALANCE_ROUNDS = 50
 
 
@@ -75,7 +75,7 @@ def check_validity(records: list[GeneratedRecord], s: ValiditySettings, ctx: Gen
 class DedupSettings(VerifierSettings):
     columns: list[str] = Field(
         default_factory=list,
-        description="Columns that make a row a duplicate; empty for all (and the image's bytes)",
+        description="Columns that make a row a duplicate; empty for all (and the image's or clip's bytes)",
         json_schema_extra={"label": "Compare columns", "type": "tags"},
     )
 
@@ -85,6 +85,8 @@ def _key(record: GeneratedRecord, columns: list[str]) -> str:
     digest = hashlib.sha256(json.dumps(values, sort_keys=True, default=str).encode())
     if record.image is not None and not columns:
         digest.update(record.image.read_bytes())
+    if record.audio is not None and not columns:
+        digest.update(record.audio.read_bytes())
     return digest.hexdigest()
 
 

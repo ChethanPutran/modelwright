@@ -107,7 +107,7 @@ class GeneratorKindSpec(Contract):
     name: str
     modality: str
     description: str
-    output: Literal["table", "image_folder"]
+    output: Literal["table", "image_folder", "audio_folder"]
     fields: list[dict[str, Any]] = Field(description="form fields, as the data-pipeline step catalog gives them")
     advanced_fields: list[dict[str, Any]]
     available: bool

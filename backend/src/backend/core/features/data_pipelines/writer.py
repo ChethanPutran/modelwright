@@ -5,7 +5,11 @@ augmentation, source); the image trainer compiles the last two into its loader t
   and ``manifest.csv`` with each file's split and values.
 - ``image_text``: ``images/<name>`` and ``manifest.jsonl``, one object per image with ``image``, ``caption`` and the
   row's other values: the image-text dataset of D24 §3.
-- ``csv`` / ``jsonl`` / ``parquet``: ``data.<ext>``; images, if any, under ``images/`` with their path in ``image``.
+- ``audio_folder``: ``<label>/<name>.wav`` and ``manifest.csv``, the layout the audio modality reads.
+- ``audio_text``: ``audio/<name>.wav`` and ``manifest.jsonl`` with ``audio``, ``transcript`` and the row's other
+  values (D24 §3.1).
+- ``csv`` / ``jsonl`` / ``parquet``: ``data.<ext>``; images, if any, under ``images/`` with their path in ``image``,
+  and clips under ``audio/`` with theirs in ``audio``.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import shutil
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -58,6 +63,22 @@ def _write_image(row: Row, folder: Path, node_id: str) -> Path:
         img.save(target, format="JPEG", quality=95)
     else:
         img.save(target, format="PNG")
+    return target
+
+
+def _write_audio(row: Row, folder: Path, node_id: str) -> Path:
+    """Copy the row's clip (a WAV file a generator wrote in the run's work folder) under ``folder``."""
+    source = Path(row.audio) if row.audio else None
+    if source is None or not source.is_file():
+        raise StepError(f"Row {row.id} has no audio clip", node_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = SAFE_NAME.sub("_", row.id.replace("/", "__")).strip("._") or "clip"
+    target = folder / f"{stem}.wav"
+    counter = 1
+    while target.exists():
+        counter += 1
+        target = target.with_name(f"{stem}-{counter}.wav")
+    shutil.copyfile(source, target)
     return target
 
 
@@ -108,29 +129,40 @@ def write_dataset(
                 "file": written.relative_to(folder).as_posix(),
                 **{k: v for k, v in record.items() if k != "file"},
             }
+        elif settings.format == "audio_folder":
+            label = str(row.fields.get("label") or "unlabelled")
+            written = _write_audio(row, folder / SAFE_NAME.sub("_", label).strip("._"), node_id)
+            record = {
+                "file": written.relative_to(folder).as_posix(),
+                **{k: v for k, v in record.items() if k != "file"},
+            }
         elif row.image is not None:
             record["image"] = _write_image(row, folder / "images", node_id).relative_to(folder).as_posix()
+        if row.audio is not None and settings.format != "audio_folder":
+            record["audio"] = _write_audio(row, folder / "audio", node_id).relative_to(folder).as_posix()
         records.append(record)
         if row.variant == "synthetic":
             synthetic_rows.append(index - 1)
-            image_file = record.get("file") if settings.format == "image_folder" else record.get("image")
+            in_folder = settings.format in ("image_folder", "audio_folder")
+            image_file = record.get("file") if in_folder else record.get("image") or record.get("audio")
             if image_file:
                 synthetic_files.append(str(image_file))
         report(index, len(rows))
-    if settings.format == "image_folder":
+    if settings.format in ("image_folder", "audio_folder"):
         manifest_names = ["file", *[n for n in names if n != "file"]]
         with (folder / "manifest.csv").open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=manifest_names, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(records)
         path = folder
-    elif settings.format == "image_text":
+    elif settings.format in ("image_text", "audio_text"):
         with (folder / "manifest.jsonl").open("w", encoding="utf-8") as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         path = folder
     else:
-        table_names = [*names, *(["image"] if has_images else [])]
+        has_audio = any(row.audio is not None for row in rows)
+        table_names = [*names, *(["image"] if has_images else []), *(["audio"] if has_audio else [])]
         path = _write_table(records, table_names, settings.format, folder)  # a stage reads the table file
     variants.write(folder, synthetic_rows, synthetic_files)  # the explorer's synthetic filter (D25 §3)
     first_image = next((row.image for row in rows if row.image is not None), None)

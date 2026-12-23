@@ -11,6 +11,15 @@ function Sample({ pipelineId, previewId, sample, fileUrl }) {
   const file = sample.after_file || sample.before_file;
   const image = sample.thumbnail_url || (file ? fileUrl(pipelineId, previewId, file) : null);
   const values = Object.entries(sample.fields || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  if (sample.audio_file) {
+    // A generated clip: a player and the row's values (label, transcript, voice).
+    return (
+      <Box title={values} sx={{ width: 220, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 11, lineHeight: 1.45, color: 'text.secondary' }}>
+        <audio controls preload="none" src={fileUrl(pipelineId, previewId, sample.audio_file)} style={{ width: '100%', height: 28 }} aria-label={values || sample.id} />
+        <Box sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{values}</Box>
+      </Box>
+    );
+  }
   if (!image && values) {
     // A row of a table: its first few values as text (the thumbnail tile has nothing to draw).
     const shown = Object.entries(sample.fields || {}).slice(0, 4);

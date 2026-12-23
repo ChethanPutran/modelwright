@@ -94,7 +94,7 @@ def run_join(node_id: str, s: JoinSettings, inputs: list[list[Row]], ctx: RunCon
                 if column not in names
             }
             row_id = row.id if len(matches) == 1 else f"{row.id}~j{k}"
-            out.append(Row(row_id, {**row.fields, **extra}, row.image or other.image, row.variant))
+            out.append(Row(row_id, {**row.fields, **extra}, row.image or other.image, row.variant, row.audio or other.audio))
     return StepResult(out, outputs=f"{matched:,} of {len(left):,} rows matched")
 
 
