@@ -17,7 +17,7 @@ to have it and to reach pod IPs, that is to run inside the cluster:
   deployment's Secret). A weighted split of one Service by replica counts was rejected: it only gives shares in steps
   of one replica and needs the candidate scaled like the baseline.
 
-Not verified on a live cluster here: the tests fake ``kubectl``.
+The tests fake ``kubectl``; ``scale`` (Stop and Start) was also run against a kind cluster.
 """
 
 from __future__ import annotations
@@ -60,6 +60,7 @@ CANDIDATE_ROLE = "candidate"
 SERVICE_PORT = 80
 KUBECTL_TIMEOUT_SECONDS = 120
 LIST_TIMEOUT_SECONDS = 20
+ROLLOUT_WAIT_SECONDS = 240  # a started deployment's pods load the model before they are ready
 
 Kubectl = Callable[[list[str], float], subprocess.CompletedProcess[str]]
 
@@ -273,6 +274,26 @@ def list_pods(deployment_id: str, namespace: str, context: str = "", run: Kubect
         raise DeploymentError(f"kubectl get pods did not return JSON: {exc}") from exc
     views = [_pod_view(pod, deployment_id, namespace, context) for pod in items]
     return [v for v in views if v is not None]
+
+
+def scale(
+    deployment_id: str, namespace: str, replicas: int, context: str = "", wait: bool = False, run: Kubectl | None = None
+) -> dict[str, Any]:
+    """Scale a deployment's replicas (0 stops it, its Service, Secret and image kept; ISS-0551). ``wait`` returns once
+    the rollout is ready (``kubectl rollout status``), so the pods can be given the per-user keys at once."""
+    if not NAME_PATTERN.match(namespace):
+        raise DeploymentError(f"Namespace {namespace!r} is not a valid Kubernetes name")
+    target = f"deployment/{resource_name(deployment_id)}"
+    out = _kubectl(["scale", target, f"--replicas={replicas}", "-n", namespace], context, KUBECTL_TIMEOUT_SECONDS, run)
+    if wait and replicas > 0:
+        waited = _kubectl(
+            ["rollout", "status", target, "-n", namespace, f"--timeout={ROLLOUT_WAIT_SECONDS}s"],
+            context,
+            ROLLOUT_WAIT_SECONDS + 10,
+            run,
+        )
+        out = f"{out}\n{waited}"
+    return {"deployment_id": deployment_id, "replicas": replicas, "kubectl_output": out}
 
 
 # ``kubectl logs --prefix``: "[pod/<pod>/<container>] " before each line.

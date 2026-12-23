@@ -16,5 +16,11 @@ export function keyLine(key, now = Date.now()) {
   return parts.join(' · ');
 }
 
-/** Stop is offered on a running Docker deployment, Start on a stopped one. */
-export const stopStart = (s) => (s.target !== 'docker' ? null : s.status === 'stopped' ? 'start' : s.status === 'failed' || s.status === 'starting' ? null : 'stop');
+/** Stop is offered on a running Docker or Kubernetes deployment, Start on a stopped one. A Kubernetes deployment's
+ * status comes from its pods in the detail; 'unknown' (pods not listed, or manifests never applied) offers neither. */
+export const stopStart = (s) => {
+  if (s.target !== 'docker' && s.target !== 'kubernetes') return null;
+  if (s.status === 'stopped') return 'start';
+  if (s.status === 'failed' || s.status === 'starting' || (s.target === 'kubernetes' && s.status === 'unknown')) return null;
+  return 'stop';
+};

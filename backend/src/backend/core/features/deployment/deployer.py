@@ -131,6 +131,10 @@ class Deployer(Protocol):
 
     def kubernetes_pods(self, deployment_id: str, namespace: str, kube_context: str = "") -> list[dict[str, Any]]: ...
 
+    def kubernetes_scale(
+        self, deployment_id: str, namespace: str, replicas: int, kube_context: str = "", wait: bool = False
+    ) -> dict[str, Any]: ...
+
     def logs(
         self,
         deployment_id: str,
@@ -265,6 +269,13 @@ class LocalDeployer:
         from backend.core.features.deployment.kubernetes import list_pods
 
         return list_pods(deployment_id, namespace, kube_context)
+
+    def kubernetes_scale(
+        self, deployment_id: str, namespace: str, replicas: int, kube_context: str = "", wait: bool = False
+    ) -> dict[str, Any]:
+        from backend.core.features.deployment.kubernetes import scale
+
+        return scale(deployment_id, namespace, replicas, kube_context, wait)
 
     def logs(
         self,
@@ -447,6 +458,15 @@ class RunnerDeployer:
         query = urllib.parse.urlencode({"namespace": namespace, "kube_context": kube_context})
         with self._request("GET", f"/deployments/{deployment_id}/pods?{query}") as response:
             return list(json.loads(response.read()))
+
+    def kubernetes_scale(
+        self, deployment_id: str, namespace: str, replicas: int, kube_context: str = "", wait: bool = False
+    ) -> dict[str, Any]:
+        body = {"namespace": namespace, "kube_context": kube_context, "replicas": replicas, "wait": wait}
+        with self._request(
+            "POST", f"/deployments/{deployment_id}/scale", body, timeout=START_TIMEOUT_SECONDS + 30
+        ) as response:
+            return dict(json.loads(response.read()))
 
     def logs(
         self,

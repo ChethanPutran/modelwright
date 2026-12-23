@@ -150,3 +150,21 @@ def test_the_runner_is_used_only_when_configured(monkeypatch: pytest.MonkeyPatch
     with pytest.raises(DeploymentError, match="not reachable"):
         deployer.list_deployments()
     assert deployer_module.DEPLOY_TIMEOUT >= 600
+
+
+def test_kubernetes_scaling_goes_through_the_runner(runner: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.features.deployment import kubernetes
+
+    calls: list[tuple[str, str, int, str, bool]] = []
+
+    def fake_scale(deployment_id: str, namespace: str, replicas: int, context: str = "", wait: bool = False) -> dict[str, Any]:
+        calls.append((deployment_id, namespace, replicas, context, wait))
+        return {"deployment_id": deployment_id, "replicas": replicas, "kubectl_output": "scaled"}
+
+    monkeypatch.setattr(kubernetes, "scale", fake_scale)
+    client = RunnerDeployer(runner, TOKEN)
+    assert client.kubernetes_scale(DEPLOYMENT_ID, "ml", 0)["replicas"] == 0
+    assert client.kubernetes_scale(DEPLOYMENT_ID, "ml", 2, "kind", wait=True)["replicas"] == 2
+    assert calls == [(DEPLOYMENT_ID, "ml", 0, "", False), (DEPLOYMENT_ID, "ml", 2, "kind", True)]
+    with pytest.raises(DeploymentError, match="422"):
+        client.kubernetes_scale("not-an-id", "ml", 1)

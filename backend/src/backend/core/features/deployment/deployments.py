@@ -302,7 +302,7 @@ class Deployments:
     async def detail(self, project_id: str, deployment_id: str) -> dict[str, Any]:
         step = await self._step(project_id, deployment_id)
         containers = await self._containers()
-        summary = await self._summary(project_id, step, containers)
+        summary = await self.detail_summary(project_id, step, containers)
         settings = step.get("settings") or {}
         model_uri = summary["model_uri"]
         facts = await asyncio.to_thread(describe_model, model_uri) if model_uri else {}
@@ -574,11 +574,16 @@ class Deployments:
         return await self._summary(project_id, step, await self._containers())
 
     async def stop(self, project_id: str, deployment_id: str) -> dict[str, Any]:
-        """Stop the containers of a Docker deployment and keep them, their image and the keys (D26 §5.6)."""
+        """Stop the containers of a Docker deployment and keep them, their image and the keys (D26 §5.6); a Kubernetes
+        deployment is scaled to 0 replicas (ISS-0551)."""
         step = await self._step(project_id, deployment_id)
         self._check_stoppable(step)
         if self.active_rollout and await self.active_rollout(str(step["job_id"])):
             raise DeploymentRequestError("End the rollout before stopping the deployment")
+        if is_kubernetes(step):
+            await self._scale(step, 0)
+            logger.info("Scaled Kubernetes deployment %s to 0 replicas", step["job_id"])
+            return await self.detail_summary(project_id, step)
         stopped = await asyncio.to_thread(get_deployer().stop, str(step["job_id"]))
         if not stopped.get("stopped_containers"):
             raise DeploymentRequestError("The deployment has no containers to stop")
@@ -586,9 +591,15 @@ class Deployments:
         return await self._summary(project_id, step, await self._containers())
 
     async def start(self, project_id: str, deployment_id: str) -> dict[str, Any]:
-        """Start a stopped Docker deployment again and wait until it is healthy."""
+        """Start a stopped Docker deployment again and wait until it is healthy; a Kubernetes deployment is scaled back
+        to its replicas and waited for until its rollout is ready."""
         step = await self._step(project_id, deployment_id)
         self._check_stoppable(step)
+        if is_kubernetes(step):
+            desired = int((step.get("settings") or {}).get("replicas") or 1)
+            await self._scale(step, desired, wait=True)
+            logger.info("Scaled Kubernetes deployment %s to %d replicas", step["job_id"], desired)
+            return await self.detail_summary(project_id, step)
         started = await asyncio.to_thread(get_deployer().start, str(step["job_id"]))
         if not started.get("started_containers"):
             raise DeploymentRequestError("The deployment has no containers to start; deploy it again")
@@ -597,8 +608,36 @@ class Deployments:
 
     @staticmethod
     def _check_stoppable(step: dict[str, Any]) -> None:
-        if _target(step) != "docker" or step.get("status") != "completed":
-            raise DeploymentRequestError("Stop and Start are offered for deployments running in Docker")
+        if step.get("status") != "completed" or not (_target(step) == "docker" or is_applied(step)):
+            raise DeploymentRequestError(
+                "Stop and Start are offered for deployments running in Docker or applied to a Kubernetes cluster"
+            )
+
+    async def _scale(self, step: dict[str, Any], replicas: int, wait: bool = False) -> None:
+        settings = step.get("settings") or {}
+        await asyncio.to_thread(
+            get_deployer().kubernetes_scale,
+            str(step["job_id"]),
+            str(settings.get("k8s_namespace") or "default"),
+            replicas,
+            str(settings.get("kube_context") or ""),
+            wait,
+        )
+
+    async def detail_summary(
+        self, project_id: str, step: dict[str, Any], containers: dict[str, list[dict[str, Any]]] | None = None
+    ) -> dict[str, Any]:
+        """The summary with a Kubernetes deployment's status read from its pods (the list does not ask the cluster);
+        ``containers``: a Docker listing already made."""
+        summary = await self._summary(project_id, step, containers if containers is not None else await self._containers())
+        if is_kubernetes(step) and is_applied(step):
+            pods = await self.kubernetes_pods(step)
+            if pods is not None:
+                ready = sum(1 for p in pods if p.get("status") == "running" and p.get("role") != CANDIDATE_ROLE)
+                desired = summary["replicas_desired"]
+                summary["replicas_ready"] = ready
+                summary["status"] = "stopped" if ready == 0 else "healthy" if ready >= desired else "degraded"
+        return summary
 
     async def try_request(
         self, project_id: str, deployment_id: str, route: str | None, body: dict[str, Any]
