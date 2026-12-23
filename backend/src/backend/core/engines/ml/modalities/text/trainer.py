@@ -243,6 +243,19 @@ OPTIMIZERS = {"adamw": "adamw_torch", "sgd": "sgd", "adafactor": "adafactor"}
 SCHEDULERS = {"linear": "linear", "cosine": "cosine", "constant": "constant_with_warmup"}
 
 
+def load_corpus(dataset_path: str, text_field: str | None, validation_split: float) -> tuple[list[str], list[str]]:
+    """(training texts, validation texts) of a run: the validation split, or the first ``validation_split`` of the
+    training texts when the dataset has none (and enough texts). Evaluation reads it again for the leakage check."""
+    train_texts = load_texts(dataset_path, split="train", field=text_field, min_chars=20)
+    val_texts: list[str] = []
+    if resolve_split(dataset_path, "validation"):
+        val_texts = load_texts(dataset_path, split="validation", field=text_field, min_chars=20)
+    if not val_texts and validation_split > 0 and len(train_texts) >= MIN_TEXTS_FOR_VALIDATION_SPLIT:
+        n_val = max(1, int(len(train_texts) * validation_split))
+        val_texts, train_texts = train_texts[:n_val], train_texts[n_val:]
+    return train_texts, val_texts
+
+
 def latest_checkpoint(output_dir: str | Path | None) -> Path | None:
     """The newest ``checkpoints/checkpoint-<step>`` folder of a training output, if any."""
     if not output_dir:
@@ -323,15 +336,9 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         use_cpu = dctx.device.type == "cpu"
 
     run_hooks.report(2, "Loading dataset", {})
-    train_texts = load_texts(params.dataset_path, split="train", field=params.text_field, min_chars=20)
-    val_texts: list[str] = []
-    if resolve_split(params.dataset_path, "validation"):
-        val_texts = load_texts(params.dataset_path, split="validation", field=params.text_field, min_chars=20)
+    train_texts, val_texts = load_corpus(params.dataset_path, params.text_field, params.validation_split)
     if not train_texts:
         raise ValueError(f"No training text in {params.dataset_path}")
-    if not val_texts and params.validation_split > 0 and len(train_texts) >= MIN_TEXTS_FOR_VALIDATION_SPLIT:
-        n_val = max(1, int(len(train_texts) * params.validation_split))
-        val_texts, train_texts = train_texts[:n_val], train_texts[n_val:]
 
     run_hooks.report(5, "Loading tokenizer and model", {})
     tok, tok_source = _load_tokenizer(params)

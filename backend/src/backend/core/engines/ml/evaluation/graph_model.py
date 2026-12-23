@@ -21,6 +21,7 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.data import split_indices
@@ -40,7 +41,8 @@ from backend.core.engines.ml.tasks.metrics import (
 SAMPLES = 5
 
 
-def _tabular(gm: graph_runtime.GraphModel, path: Path) -> tuple[np.ndarray, list[Any]]:
+def _tabular(gm: graph_runtime.GraphModel, path: Path) -> tuple[np.ndarray, list[Any], Any]:
+    """The feature array, the labels and the table itself (for slices and the leakage check)."""
     frame = _read_table(path)
     features = list(gm.spec.get("features") or [])
     targets = list(gm.spec.get("targets") or [gm.spec.get("target") or ""])
@@ -51,7 +53,7 @@ def _tabular(gm: graph_runtime.GraphModel, path: Path) -> tuple[np.ndarray, list
         )
     x = gm.tabular_array(frame[features].to_numpy(dtype=np.float32).tolist())
     labels = frame[targets].to_numpy().tolist() if len(targets) > 1 else frame[targets[0]].tolist()
-    return x, labels
+    return x, labels, frame
 
 
 def _images(gm: graph_runtime.GraphModel, root: Path) -> tuple[np.ndarray, list[Any], list[str]]:
@@ -84,43 +86,83 @@ def _targets(gm: graph_runtime.GraphModel, labels: list[Any]) -> np.ndarray:
 
 
 def _image_diagnostics(
-    gm: graph_runtime.GraphModel, path: Path, trained: dict[str, Any], files: list[str], y: Any, out: Any, train_files: list[str]
+    gm: graph_runtime.GraphModel,
+    path: Path,
+    trained: dict[str, Any],
+    files: list[str],
+    y: Any,
+    out: Any,
+    train_files: list[str],
+    may_read: MayRead | None,
 ) -> dict[str, Any]:
     """Slices and the leakage check of an image-folder classifier (``diagnostics.image_diagnostics``)."""
-    from backend.core.engines.ml.evaluation.diagnostics import image_diagnostics
+    from backend.core.engines.ml.evaluation.diagnostics import LEAKAGE_REFUSED, image_diagnostics
 
+    true = [gm.classes[int(v)] for v in y.tolist()]
+    pred = [gm.classes[int(v)] for v in out.argmax(dim=-1).tolist()]
     train_root = path
     if not train_files:  # evaluating another folder: compare with the folder the model was trained on
         trained_path = Path(str(trained.get("dataset_path") or ""))
         if trained_path.is_dir() and trained_path.resolve() != path.resolve():
+            if may_read is not None and not may_read(str(trained_path)):
+                return {**image_diagnostics(path, files, true, pred, path, []), "leakage_check": LEAKAGE_REFUSED}
             train_root = trained_path
             train_files = [
                 f.relative_to(trained_path).as_posix() for f, _ in _image_files(trained_path)
             ]
+    return image_diagnostics(path, files, true, pred, train_root, train_files)
+
+
+def _table_diagnostics(
+    gm: graph_runtime.GraphModel,
+    path: Path,
+    frame: Any,
+    trained: dict[str, Any],
+    held_out: list[int] | None,
+    ids: list[int],
+    y: Any,
+    out: Any,
+    may_read: MayRead | None,
+) -> dict[str, Any]:
+    """Slices and the leakage check of a table classifier (``diagnostics.table_diagnostics``)."""
+    from backend.core.engines.ml.evaluation.diagnostics import (
+        LEAKAGE_REFUSED,
+        refused,
+        table_diagnostics,
+        training_table,
+    )
+
     true = [gm.classes[int(v)] for v in y.tolist()]
     pred = [gm.classes[int(v)] for v in out.argmax(dim=-1).tolist()]
-    return image_diagnostics(path, files, true, pred, train_root, train_files)
+    targets = [str(t) for t in (gm.spec.get("targets") or [gm.spec.get("target") or ""])]
+    train = training_table(frame, path, trained, held_out, may_read)
+    found = table_diagnostics(frame, ids, true, pred, train, list(gm.spec.get("features") or []), targets)
+    return {**found, "leakage_check": LEAKAGE_REFUSED} if refused(trained, path, may_read) else found
 
 
 def evaluate_graph_model(
     model_path: str,
     dataset_path: str,
     report: Callable[[float, str], None] | None = None,
+    may_read: MayRead | None = None,
 ) -> dict[str, Any]:
+    """``may_read`` decides whether the training data the model's record names may be read for the leakage check
+    (the evaluation step passes the platform's input-path rules); None reads it."""
     import torch
 
     if estimator_runtime.is_estimator_model(model_path):  # a scikit-learn estimator graph
-        return evaluate_estimator_model(model_path, dataset_path, report)
+        return evaluate_estimator_model(model_path, dataset_path, report, may_read)
     report = report or (lambda p, m: None)
     report(5, f"Loading graph model {model_path}")
     gm = graph_runtime.load(model_path)
     path = Path(dataset_path)
     report(15, f"Reading {path.name}")
     files: list[str] | None = None
+    frame = None  # the evaluated table
     if path.is_dir():
         x, labels, files = _images(gm, path)
     elif path.suffix.lower() in TABULAR_SUFFIXES and path.is_file():
-        x, labels = _tabular(gm, path)
+        x, labels, frame = _tabular(gm, path)
     else:
         raise GraphTrainingError(f"Dataset not found or not supported: {path} (CSV, Parquet, JSONL or an image folder)")
 
@@ -131,11 +173,13 @@ def evaluate_graph_model(
     split = "all"
     train_files: list[str] = []  # the images the model trained on, for the leakage check
     ids = list(range(len(x)))  # a sample's id: its row number, or its image's place in the folder listing
+    held_out: list[int] | None = None  # the scored rows, when they are the training table's validation split
     if trained.get("dataset_path") == str(path.resolve()) and trained.get("dataset_rows") == len(x):
         val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)))
         if len(val_idx):
             x, labels, split = x[val_idx], [labels[i] for i in val_idx], "validation"
             ids = [int(i) for i in val_idx]
+            held_out = ids
             if files:
                 held = set(ids)
                 train_files = [f for i, f in enumerate(files) if i not in held]
@@ -151,7 +195,9 @@ def evaluate_graph_model(
         metrics, details = classification_metrics(out, y, gm.classes)
         details["mistakes"] = mistakes(out, y, gm.classes, ids, files)
         if files:
-            details.update(_image_diagnostics(gm, path, trained, files, y, out, train_files))
+            details.update(_image_diagnostics(gm, path, trained, files, y, out, train_files, may_read))
+        elif frame is not None:
+            details.update(_table_diagnostics(gm, path, frame, trained, held_out, ids, y, out, may_read))
     elif forecasting:
         metrics = forecasting_metrics(out, y, scale)
     else:

@@ -260,6 +260,10 @@ def test_classifier_trains_saves_safely_and_serves(tmp_path: Path) -> None:
     ev = evaluate_graph_model(str(out), str(data))
     assert ev["split"] == "validation" and ev["metrics"]["accuracy"] > 0.9 and "macro_f1" in ev["metrics"]
     assert headline(ev).startswith("accuracy")
+    assert ev["leakage_check"]["status"] == "passed" and {"Class: no", "Class: yes"} <= {s["name"] for s in ev["slices"]}
+    copied = pd.concat([pd.read_csv(data)] * 2, ignore_index=True)  # every row twice: the training rows come back
+    copied.to_csv(tmp_path / "twice.csv", index=False)
+    assert evaluate_graph_model(str(out), str(tmp_path / "twice.csv"))["leakage_check"]["status"] == "failed"
 
 
 def test_model_file_is_hash_and_type_checked(tmp_path: Path) -> None:

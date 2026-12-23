@@ -121,6 +121,30 @@ def test_evaluating_on_new_data_scores_every_row(classifier: tuple[Path, Path], 
     assert result["metrics"]["accuracy"] > 0.8
 
 
+def test_table_evaluation_slices_and_checks_leakage(classifier: tuple[Path, Path], tmp_path: Path) -> None:
+    from backend.core.engines.ml.modalities.data import split_indices
+
+    model, data = classifier
+    held_out = evaluate_graph_model(str(model), str(data))
+    assert held_out["leakage_check"]["status"] == "passed" and "the same feature values" in held_out["leakage_check"]["method"]
+    assert {"Class: no", "Class: yes"} <= {s["name"] for s in held_out["slices"]}
+
+    # A new table with three rows the model trained on, and a region column to slice by.
+    frame = _classification_frame(ROWS, 1)
+    _, train_idx = split_indices(ROWS, 0.2, 42)
+    fresh = pd.concat([frame.iloc[train_idx[:3]], _classification_frame(57, 9)], ignore_index=True)
+    fresh["region"] = ["north", "south", "east"] * 20
+    fresh.to_csv(tmp_path / "fresh.csv", index=False)
+    result = evaluate_graph_model(str(model), str(tmp_path / "fresh.csv"))
+    check = result["leakage_check"]
+    assert check["status"] == "failed" and check["exact"] == 3 and check["examples"] == ["row 0", "row 1", "row 2"]
+    assert {"region: north", "region: south", "region: east"} <= {s["name"] for s in result["slices"]}
+
+    refused = evaluate_graph_model(str(model), str(tmp_path / "fresh.csv"), may_read=lambda path: False)
+    assert refused["leakage_check"]["status"] == "not_run" and "may read" in refused["leakage_check"]["method"]
+    assert refused["slices"] == result["slices"]
+
+
 def test_evaluation_explains_missing_columns_and_unknown_labels(classifier: tuple[Path, Path], tmp_path: Path) -> None:
     model, _ = classifier
     frame = _classification_frame(20, 3)

@@ -17,7 +17,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `captioning.py`: Caption metrics in plain Python (no extra dependency): BLEU-4 and CIDEr.
 - `config.py`: Evaluation stage config: the single source of its defaults and limits.
 - `criteria.py`: Pass criteria of an evaluation step: ``accuracy >= 0.9, macro_f1 >= 0.85`` checked against the step's metrics.
-- `diagnostics.py`: Slices and the leakage check of an evaluated image-folder classifier (ISS-0112), from the folder's files.
+- `diagnostics.py`: Slices and the leakage check of an evaluated classifier (ISS-0112, ISS-0412): image folders and tables.
 - `estimator_model.py`: Evaluate a model trained from a Model Studio estimator graph (scikit-learn) on a table.
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
@@ -27,7 +27,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Used by other packages (its public interface)
 
-`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `vlm_model.evaluate_vlm`
+`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
@@ -35,7 +35,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Imported by
 
-`api.routes`, `config`, `controllers`, `engines.datasets`, `engines.ml.optimization`, `features.evaluation`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `config`, `controllers`, `engines.datasets`, `engines.ml.modalities.text`, `engines.ml.optimization`, `features.evaluation`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

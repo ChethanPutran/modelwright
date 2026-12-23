@@ -3,6 +3,7 @@ vision-language model (caption loss, BLEU-4, CIDEr, samples)."""
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
@@ -13,6 +14,11 @@ from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_m
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
 from backend.core.engines.ml.runtime.vlm_runtime import is_vlm_model
 from backend.core.features.evaluation.reports import write_mistakes
+from backend.core.pipeline.engine.artifact_resolver import (
+    ArtifactResolutionError,
+    check_input_path,
+    check_input_project,
+)
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
@@ -24,10 +30,26 @@ class CriteriaNotMetError(RuntimeError):
     """The model was evaluated, but at least one of the step's pass criteria failed."""
 
 
+def _may_read(job: EvaluationJob) -> Callable[[str], bool]:
+    """The leakage check reads the training data a model's record names: only where the step itself could read."""
+
+    def allowed(path: str) -> bool:
+        try:
+            check_input_path(path, "training data of the model")
+            check_input_project(path, "training data of the model", job_project(job))
+        except ArtifactResolutionError as exc:
+            logger.info("Leakage check left out: %s", exc)
+            return False
+        return True
+
+    return allowed
+
+
 class EvaluationHandler(BaseHandler[EvaluationJob]):
     async def execute(self, job: EvaluationJob) -> dict[str, Any]:
         await self._mark_started(job)
         c = job.config
+        may_read = _may_read(job)
         try:
             if not c.model_path or not c.dataset_path:
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
@@ -36,7 +58,7 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             if graph:
                 result: dict[str, Any] = await self._run_with_progress(
                     job, lambda report: evaluate_graph_model(c.model_path, c.dataset_path,
-                                                             report=lambda pr, m: report(pr, m)))
+                                                             report=lambda pr, m: report(pr, m), may_read=may_read))
             elif vlm:
                 result = await self._run_with_progress(
                     job, lambda report: evaluate_vlm(c.model_path, c.dataset_path, batch_size=c.batch_size,
@@ -47,7 +69,7 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                     job, lambda report: evaluate_language_model(
                         c.model_path, c.dataset_path, max_length=c.max_length,
                         batch_size=c.batch_size, max_batches=c.max_batches,
-                        prompts=c.prompt_list(), report=lambda pr, m: report(pr, m)))
+                        prompts=c.prompt_list(), report=lambda pr, m: report(pr, m), may_read=may_read))
             report_path = project_output_path(
                 settings.DATA_STORAGE_PATH, "evaluations", job_project(job), f"{job.job_id}.json"
             ).resolve()

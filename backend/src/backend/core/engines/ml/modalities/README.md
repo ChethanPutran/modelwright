@@ -41,7 +41,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Depends on
 
-`engines.ml.runtime`, `engines.ml.training`
+`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 
@@ -60,6 +60,7 @@ None.
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
+- `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
@@ -69,6 +70,7 @@ None.
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_estimators.py`
+- `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_training_controls.py`

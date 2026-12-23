@@ -1244,7 +1244,7 @@ Contract module: `api/planned/ship.py`.
   dict); other formats are listed as coming soon or not applicable (ISS-0110, ISS-0111, ISS-0116).
 - Evaluation: `GET /evaluation/reports`, `/{id}`, `/{id}/mistakes`, `/{id}/samples/{sample_id}/image` in
   `api/routes/evaluation.py` over `core/features/evaluation/reports.py`; the evaluation stage now stores every wrong prediction
-  in `<job id>.mistakes.jsonl` beside its report. No slices or leakage check yet (ISS-0112).
+  in `<job id>.mistakes.jsonl` beside its report. Slices and the leakage check: image-folder classifiers (ISS-0112), table classifiers and language models (leakage only) since 2026-12-23 (ISS-0412).
 - Deployments: `GET /deployment/deployments`, `/{id}`, `POST /{id}/restart` (new `Deployer.restart`, also on the deploy
   runner) and `POST /{id}/predict` (proxy with the stored API key, model-server routes only) in
   `api/routes/deployment.py` over `core/features/deployment/deployments.py`. `traffic_24h` comes from the monitoring buckets

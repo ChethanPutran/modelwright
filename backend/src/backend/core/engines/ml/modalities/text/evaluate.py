@@ -1,4 +1,9 @@
-"""Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples."""
+"""Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples, and the leakage check.
+
+The leakage check compares the evaluated texts with the texts the model trained on, read again from the dataset its
+training record names (``training_summary.json``, or ``source_training_summary.json`` beside an optimized model):
+the same text or a near copy (word shingles, ``ml/evaluation/leakage.py``) inflates the perplexity it reports.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +14,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from backend.core.engines.ml.evaluation import leakage
+from backend.core.engines.ml.evaluation.diagnostics import LEAKAGE_REFUSED, MayRead
 from backend.core.engines.ml.runtime.records import resolve_split
 
 from .corpus import load_texts
-from .trainer import generate_samples
+from .trainer import generate_samples, load_corpus
 
 if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
@@ -20,6 +27,35 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 IGNORE_INDEX = -100  # label of positions the loss skips (padding, unmasked tokens)
+TRAINING_RECORDS = ("training_summary.json", "source_training_summary.json")
+MAX_TRAIN_TEXTS = 20000  # training texts compared with the evaluated ones
+
+
+def text_leakage(model_path: str, texts: list[str], may_read: MayRead | None = None) -> dict[str, Any]:
+    """The report's ``leakage_check`` for ``texts`` against the training texts of the model at ``model_path``;
+    ``may_read`` decides whether the training dataset its record names may be read (None: it may)."""
+    import json
+
+    record = next((Path(model_path) / name for name in TRAINING_RECORDS if (Path(model_path) / name).is_file()), None)
+    if record is None:
+        return {"status": "not_run", "method": "no training record beside the model to find its training texts",
+                "duplicates": 0}
+    params = json.loads(record.read_text(encoding="utf-8")).get("params") or {}
+    source = str(params.get("dataset_path") or "")
+    if not source or not Path(source).exists():
+        return {"status": "not_run", "method": f"the training dataset {source or '(unnamed)'} is gone", "duplicates": 0}
+    if may_read is not None and not may_read(source):
+        return LEAKAGE_REFUSED
+    try:
+        train, _ = load_corpus(source, params.get("text_field"), float(params.get("validation_split", 0.0)))
+    except (OSError, ValueError) as exc:  # a dataset the corpus reader cannot read: the check says so, scoring goes on
+        logger.warning("Leakage check skipped: cannot read the training texts of %s: %s", source, exc)
+        return {"status": "not_run", "method": f"the training dataset {source} cannot be read", "duplicates": 0}
+    method = f"the same text, or word {leakage.SHINGLE_WORDS}-gram Jaccard >= {leakage.JACCARD_MIN}, against the training texts"
+    if len(train) > MAX_TRAIN_TEXTS:
+        method += f" (first {MAX_TRAIN_TEXTS})"
+    overlap = leakage.text_overlap(train[:MAX_TRAIN_TEXTS], texts)
+    return leakage.leakage_check(method, overlap, (), [f"text {i}" for i in range(len(texts))])
 
 
 def load_model_any(model_path: str) -> tuple[PreTrainedModel, PreTrainedTokenizerBase, dict[str, Any]]:
@@ -72,6 +108,7 @@ def evaluate_language_model(
     prompts: list[str] | None = None,
     text_field: str | None = None,
     report: Callable[[float, str], None] | None = None,
+    may_read: MayRead | None = None,
 ) -> dict[str, Any]:
     import torch
     from transformers import DataCollatorForLanguageModeling
@@ -114,6 +151,8 @@ def evaluate_language_model(
             correct += int((logits.argmax(-1)[mask] == labels[mask]).sum())
             report(20 + 60 * (b + 1) / len(batches), f"Batch {b + 1}/{len(batches)}")
     seconds = time.time() - started
+    report(82, "Checking the evaluated texts against the training texts")
+    leakage_check = text_leakage(model_path, texts, may_read)
     loss = total_loss / max(1, total_tokens)
     metrics = {
         "loss": round(loss, 4),
@@ -135,4 +174,5 @@ def evaluate_language_model(
         "dataset_path": dataset_path,
         "split": split or "all",
         "model_format": info.get("format", "hf"),
+        "leakage_check": leakage_check,
     }

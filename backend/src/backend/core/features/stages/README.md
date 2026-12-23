@@ -72,6 +72,7 @@ No other backend package.
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_hub.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
+- `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
