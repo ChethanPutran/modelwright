@@ -24,7 +24,7 @@ import numpy as np
 from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
-from backend.core.engines.ml.modalities.data import split_indices
+from backend.core.engines.ml.modalities.data import frame_groups, split_indices
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
@@ -175,7 +175,8 @@ def evaluate_graph_model(
     ids = list(range(len(x)))  # a sample's id: its row number, or its image's place in the folder listing
     held_out: list[int] | None = None  # the scored rows, when they are the training table's validation split
     if trained.get("dataset_path") == str(path.resolve()) and trained.get("dataset_rows") == len(x):
-        val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)))
+        groups = frame_groups(path, files) if files and gm.spec.get("video") else None  # clips held out whole
+        val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)), groups)
         if len(val_idx):
             x, labels, split = x[val_idx], [labels[i] for i in val_idx], "validation"
             ids = [int(i) for i in val_idx]

@@ -1,7 +1,8 @@
 """Server and Dockerfile templates for Model Studio graph models (tabular, image).
 
     POST /predict     {"inputs": [rows]} or {"images": [base64]}; a model trained on audio spectrograms also takes
-                      {"audio": [base64 WAV]}
+                      {"audio": [base64 WAV]}, and one trained on video frames {"clips": [[base64 frame, ...]]}
+                      (one prediction per clip)
 
 Source text of files copied into the image by `deploy.build_context`; this module is never imported by the server.
 """
@@ -25,7 +26,7 @@ import server_metrics
 
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/app/model"))
 MAX_ROWS = int(os.environ.get("MAX_ROWS", "1024"))
-MAX_IMAGES = int(os.environ.get("MAX_IMAGES", "64"))
+MAX_IMAGES = int(os.environ.get("MAX_IMAGES", "64"))  # also the most frames over all clips of one request
 MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "16"))
 torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
 
@@ -53,6 +54,7 @@ class PredictRequest(BaseModel):
     inputs: list[Any] = Field(default_factory=list, description="table rows: objects keyed by feature, or lists")
     images: list[str] = Field(default_factory=list, description="base64-encoded image files")
     audio: list[str] = Field(default_factory=list, description="base64-encoded WAV clips (models trained on audio)")
+    clips: list[list[str]] = Field(default_factory=list, description="video clips as lists of base64 frames")
     top_k: int = Field(3, ge=1, le=20)
 
 
@@ -71,6 +73,7 @@ def model_info():
         "features": gm.spec.get("features") or None,
         "image_size": gm.spec.get("image_size") or None,
         "audio": AUDIO or None,
+        "video": gm.spec.get("video") or None,
         "classes": gm.classes or None,
         "parameters": gm.parameters(),
         "optimization": gm.info or None,
@@ -95,17 +98,42 @@ def clip_images(clips):
     return out
 
 
+def _decode(blobs):
+    return [Image.open(io.BytesIO(base64.b64decode(b, validate=True))) for b in blobs]
+
+
+# One prediction per clip of a frame model: the mean of its frames' class probabilities, as evaluation would vote.
+def clip_predictions(clips, top_k):
+    if not gm.spec.get("video") or gm.task != "classification":
+        raise HTTPException(400, "This model was not trained on video frames; send 'images'")
+    frames = sum(len(c) for c in clips)
+    if any(not c for c in clips) or frames > MAX_IMAGES:
+        raise HTTPException(400, f"Send clips of 1 or more frames, {MAX_IMAGES} frames in all")
+    images = [img for clip in clips for img in _decode(clip)]
+    x = gm.image_array(images)
+    probs = gm.forward(x).softmax(dim=-1)
+    if INPUTS is not None:
+        INPUTS.observe(input_stats.image_features(x, [img.size for img in images]), input_stats.image_vectors(x))
+    means, start = [], 0
+    for clip in clips:
+        means.append(probs[start : start + len(clip)].mean(dim=0))
+        start += len(clip)
+    return gm.predictions(torch.stack(means).clamp_min(1e-12).log(), top_k)
+
+
 @app.post("/predict")
 def predict(req: PredictRequest):
     try:
-        if gm.kind == "image_folder":
+        if gm.kind == "image_folder" and req.clips:
+            preds = clip_predictions(req.clips, req.top_k)
+        elif gm.kind == "image_folder":
             if req.audio:
                 images = clip_images(req.audio)
             elif not req.images or len(req.images) > MAX_IMAGES:
                 hint = f" or 1 to {MAX_CLIPS} base64 WAV clips in 'audio'" if AUDIO else ""
                 raise HTTPException(400, f"Send 1 to {MAX_IMAGES} base64 images in 'images'{hint}")
             else:
-                images = [Image.open(io.BytesIO(base64.b64decode(b, validate=True))) for b in req.images]
+                images = _decode(req.images)
             x = gm.image_array(images)
             preds = gm.predictions(gm.forward(x), req.top_k)
             if INPUTS is not None:

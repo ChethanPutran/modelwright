@@ -315,6 +315,8 @@ def test_graph_server_predicts_images(
     assert client.post("/predict", json={"inputs": [[1, 2]]}).status_code == 400  # rows sent to an image model
     no_audio = client.post("/predict", json={"audio": blobs})  # trained on images, not on audio clips
     assert no_audio.status_code == 400 and "not trained on audio" in no_audio.json()["detail"]
+    not_video = client.post("/predict", json={"clips": [blobs]})  # trained on images, not on video frames
+    assert not_video.status_code == 400 and "not trained on video frames" in not_video.json()["detail"]
 
 
 def test_a_graph_model_serves_on_a_gpu_unless_it_runs_on_the_cpu_only(

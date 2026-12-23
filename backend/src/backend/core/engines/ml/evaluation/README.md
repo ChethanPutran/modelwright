@@ -49,6 +49,7 @@ None.
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`
+- `backend/tests/ml/test_video.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`

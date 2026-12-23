@@ -7,7 +7,13 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import AUDIO_SETTINGS_FILE, DataError, DataSpec
+from backend.core.engines.ml.modalities.data import (
+    AUDIO_SETTINGS_FILE,
+    VIDEO_SETTINGS_FILE,
+    DataError,
+    DataSpec,
+    frame_groups,
+)
 from backend.core.engines.ml.runtime import graph_runtime
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
@@ -48,6 +54,9 @@ def load_images(root: Path, size: tuple[int, int, int]) -> tuple[np.ndarray, np.
     )
     if (settings := root / AUDIO_SETTINGS_FILE).is_file():  # spectrograms of audio clips (audio/modality.py)
         spec.audio = json.loads(settings.read_text(encoding="utf-8"))
+    if (settings := root / VIDEO_SETTINGS_FILE).is_file():  # frames of video clips (video/frames.py): split by clip
+        spec.video = json.loads(settings.read_text(encoding="utf-8"))
+        spec.groups = frame_groups(root, [f.relative_to(root).as_posix() for f, _ in items])
     return x, y, spec
 
 

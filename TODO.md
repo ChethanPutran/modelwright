@@ -251,7 +251,8 @@ Rules:
 - [x] Step 5 (first modality): time series = windows (`ml/modalities/timeseries/windows.py`) read by the tabular reader and trained by a graph as regression; task `forecasting`.
 - [x] Audio modality: WAV class folders featurized into log-mel spectrogram images (`ml/modalities/audio`), read by the image reader and trained by a graph as classification.
 - [x] Video modality: `ml/modalities/video` samples evenly spaced frames per clip (PyAV) into an image folder that image graphs train on (frame-level classification; a clip's prediction is the majority or mean over its frames); `frames_per_clip` and `frame_size` in the featurize stage.
-- [ ] Video follow-ups: a temporal model (3D or frame-sequence components) for motion-dependent classes, a clip-level train/validation split, and clip-level prediction on the server.
+- [x] Video: a clip-level train/validation split (the featurize stage writes `video.json`; the image reader groups frames by clip; training and evaluation hold out whole clips) and clip-level prediction on the server (`/predict` `clips`: the mean of the frames' class probabilities). Branch `feat/video-clip-split`.
+- [ ] Video follow-up: a temporal model (3D or frame-sequence components) for motion-dependent classes.
 - [x] Image and audio featurizers for the `featurize` stage (image: resize, grayscale and seeded augmented copies in `ml/modalities/image/featurize.py`, pixel ops shared with the data-pipeline steps in `image/transforms.py`; audio: log-mel spectrogram images in `ml/modalities/audio/modality.py`).
 - [x] Raw-audio codec for `/predict`: the featurize stage writes `audio.json`, the model's spec carries it, and the graph server turns base64 WAV clips into the same spectrograms (`audio_mel.py` in the image). Branch `feat/audio-predict`.
 - [ ] Audio follow-ups: formats other than WAV, and enabling the "Keyword spotting" pipeline template (add a featurize step).

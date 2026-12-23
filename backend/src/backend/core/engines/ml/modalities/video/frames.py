@@ -8,12 +8,14 @@ Why frames and not a clip tensor or a mosaic: a ``[T, C, H, W]`` input needs 3D 
 Studio library does not have yet, and a mosaic ties the graph's input size to ``frames_per_clip``. Frame-level
 classification reuses the image path end to end; motion-dependent classes need a temporal model later (TODO.md).
 
-Frames of one clip are near duplicates, so the trainer's random train/validation split puts frames of the same clip on
-both sides and validation accuracy is optimistic; hold out whole clips to measure generalization.
+Frames of one clip are near duplicates, so the settings are written beside the class folders (``video.json``): the image
+reader then groups frames by clip, training and evaluation hold out whole clips, and the model server can answer one
+prediction per clip (the mean of its frames' class probabilities).
 """
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -21,7 +23,7 @@ from typing import Any
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import DataError
+from backend.core.engines.ml.modalities.data import VIDEO_SETTINGS_FILE, DataError
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +121,8 @@ def sample_frames(
         written = len(frames)
         frames_per_class[label] += written
         total += written
+    settings = {"frames_per_clip": frames_per_clip, "frame_size": frame_size}
+    (output_dir / VIDEO_SETTINGS_FILE).write_text(json.dumps(settings), encoding="utf-8")
     logger.info("Sampled %d frames from %d clips into %s", total, len(clips), output_dir)
     report(95, f"Wrote {total} frames")
     return {
