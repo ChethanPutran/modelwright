@@ -106,6 +106,10 @@ class Settings(BaseSettings):
     # What a machine installs to run a worker instead of checking out the repository: a pip requirement for the
     # backend package, e.g. "backend[cu] @ https://host/backend-0.1.0-py3-none-any.whl" (built with `uv build --wheel`).
     COMPUTE_WORKER_PACKAGE: str = ""
+    # The Redis address a machine outside the server's network joins with (ISS-0487), e.g.
+    # "redis://:password@gpu-gateway.example.com:6379/0"; empty = REDIS_URL, which on Compose names a host
+    # (`redis`) only the stack's own containers resolve.
+    COMPUTE_WORKER_REDIS_URL: str = ""
     # The docker runtime of compute nodes (D23 §7.2): the image each unit's container runs (built from backend/Dockerfile,
     # with TORCH_EXTRA=cu for GPUs; empty = the docker runtime is not set up) and the Docker network of the containers
     # ("host" lets them reach Redis at the node's own addresses).

@@ -257,6 +257,13 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "(a wheel URL from `uv build --wheel`, or a package index name).",
                         ),
                         f(
+                            "COMPUTE_WORKER_REDIS_URL",
+                            "Redis address for new machines",
+                            "text",
+                            "The REDIS_URL a machine you register joins with, when it reaches Redis by another "
+                            "address than this server (empty = REDIS_URL).",
+                        ),
+                        f(
                             "COMPUTE_WORKER_IMAGE",
                             "Worker image",
                             "text",
