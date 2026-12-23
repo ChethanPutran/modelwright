@@ -15,7 +15,10 @@ The deployment stage serves a model produced by training, fine-tuning or optimiz
 The model server image is the same everywhere: `GET /health`, `GET /info`, `POST /predict` (every model),
 `POST /generate` or `POST /fill-mask` (language models). A graph model trained on audio clips (spectrograms from the
 featurize stage) also takes base64 WAV clips on `/predict` (`{"audio": [...]}`, up to `MAX_CLIPS`, 16) and turns them
-into spectrograms with the featurize stage's settings and code. The Deployments screen shows every deployment, its status,
+into spectrograms with the featurize stage's settings and code.
+A graph model trained on video frames also takes
+`{"clips": [[base64 frame, ...], ...]}` on `/predict` and answers one prediction per clip, the mean of its frames' class
+probabilities (`MAX_IMAGES` frames in all). The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
 ## Plugins in the platform's images

@@ -25,7 +25,6 @@ import json
 import logging
 import math
 import time
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -388,7 +387,7 @@ def _write_model(
     (out_dir / "model.py").write_text(generate(analysis)["files"]["model.py"], encoding="utf-8")
     (out_dir / "graph.json").write_text(json.dumps(package.model_dump(mode="json"), indent=2), encoding="utf-8")
     document = {
-        **asdict(spec),
+        **spec.saved(),
         "format": estimator_runtime.FORMAT,
         "model_sha256": digest,
         "sklearn_version": sklearn.__version__,

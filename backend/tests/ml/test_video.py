@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import base64
 import copy
+import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import numpy as np
 import pytest
 
-from backend.core.engines.ml.modalities.data import DataError
+from backend.core.engines.ml.modalities.data import DataError, frame_groups, split_indices
 from backend.core.engines.ml.modalities.video.frames import frame_indices, sample_frames
 
 FRAMES = 8
@@ -102,6 +104,51 @@ def test_featurized_frames_train_an_image_graph(tmp_path: Path) -> None:
     assert result["data_kind"] == "image_folder" and result["task"] == "classification"
     assert result["classes"] == ["blue", "red"]
     assert result["metrics"]["val_accuracy"] >= 0.8
+    spec = json.loads((tmp_path / "model" / "spec.json").read_text())
+    assert spec["video"] == {"frames_per_clip": FRAMES, "frame_size": SIDE} and "groups" not in spec
+
+
+def test_the_split_holds_out_whole_clips() -> None:
+    groups = [f"{c}/clip{i}" for c in ("blue", "red") for i in range(4) for _ in range(FRAMES)]
+    val, train = split_indices(len(groups), 0.25, seed=42, groups=groups)
+    held = {groups[i] for i in val}
+    assert len(held) == 2 and not held & {groups[i] for i in train}  # 2 of 8 clips, every frame on one side
+    assert len(val) == 2 * FRAMES and len(val) + len(train) == len(groups)
+    assert (split_indices(len(groups), 0.25, 42, groups)[0] == val).all()  # evaluation repeats it
+
+
+def test_frames_are_grouped_by_clip_only_in_a_video_frame_folder(tmp_path: Path) -> None:
+    files = ["red/clip0_f0.png", "red/clip0_f1.png", "red/sub__clip1_f0.png", "blue/clip0_f10.png"]
+    assert frame_groups(tmp_path, files) == []  # no video.json: plain images
+    (tmp_path / "video.json").write_text("{}")
+    assert frame_groups(tmp_path, files) == ["red/clip0", "red/clip0", "red/sub__clip1", "blue/clip0"]
+
+
+def test_a_frame_model_is_evaluated_on_held_out_clips_and_served_per_clip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from model_studio.test_graph_model_stages import _server
+
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+    from backend.core.engines.ml.serving.deploy import build_context
+
+    test_featurized_frames_train_an_image_graph(tmp_path)
+    model, frames = tmp_path / "model", tmp_path / "frames"
+    report = evaluate_graph_model(str(model), str(frames))
+    # 8 clips, validation_split 0.2: one clip held out whole, so the leakage check finds no training frame twin.
+    assert report["split"] == "validation" and report["metrics"]["evaluated_samples"] == FRAMES
+
+    client = _server(build_context(str(model), tmp_path / "ctx"), monkeypatch)
+    assert client.get("/info").json()["video"]["frames_per_clip"] == FRAMES
+    clips = [
+        [base64.b64encode(f.read_bytes()).decode() for f in sorted((frames / name).glob("clip0_f*.png"))]
+        for name in ("red", "blue")
+    ]
+    preds = client.post("/predict", json={"clips": clips, "top_k": 2}).json()["predictions"]
+    assert [p["label"] for p in preds] == ["red", "blue"] and len(preds[0]["top"]) == 2
+    assert abs(sum(t["score"] for t in preds[0]["top"]) - 1.0) < 1e-4  # the mean of the frames' probabilities
+    assert client.post("/predict", json={"clips": [[]]}).status_code == 400
+    assert client.post("/predict", json={"clips": clips * 5}).status_code == 400  # over MAX_IMAGES frames
 
 
 @pytest.mark.asyncio

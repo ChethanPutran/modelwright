@@ -280,7 +280,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     _check_fit(spec, in_shape, out_shape, x.shape[1] if x.ndim == 2 else 0)  # noqa: PLR2004
 
     # split
-    val_idx, train_idx = split_indices(len(x), params.validation_split, params.seed)
+    val_idx, train_idx = split_indices(len(x), params.validation_split, params.seed, spec.groups)
     n_val = len(val_idx)
     if spec.kind == "tabular":
         mean, std = _feature_statistics(x, train_idx, spec, params.normalization_path)
@@ -582,7 +582,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     save_file({k: v.contiguous() for k, v in final_weights.items()}, str(out_dir / "weights.safetensors"))
     (out_dir / "model.py").write_text(source)
     (out_dir / "graph.json").write_text(json.dumps(package.model_dump(mode="json"), indent=2))
-    (out_dir / "spec.json").write_text(json.dumps(asdict(spec), indent=2))
+    (out_dir / "spec.json").write_text(json.dumps(spec.saved(), indent=2))
     if objective is not None:
         (out_dir / "objective.py").write_text(objective.source)
     input_stats.write_reference(out_dir, _input_reference(spec, x[train_idx], data_path, params.seed))

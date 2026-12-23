@@ -5,14 +5,20 @@ Readers live beside their modality (`tabular/`, `image/`); `load_dataset` picks 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 MIN_ROWS = 4
 # Beside the class folders of spectrogram images: the audio settings that made them (sample_rate, clip_seconds, n_mels)
 AUDIO_SETTINGS_FILE = "audio.json"
+# Beside the class folders of video frames (``<class>/<clip>_f<k>.png``): the settings that sampled them
+VIDEO_SETTINGS_FILE = "video.json"
+_FRAME_SUFFIX = re.compile(r"_f\d+$")
 
 
 class DataError(ValueError):
@@ -35,13 +41,41 @@ class DataSpec:
     std: list[float] = field(default_factory=list)
     image_size: list[int] = field(default_factory=list)  # [C, H, W]
     audio: dict[str, float] = field(default_factory=dict)  # spectrogram settings when the images were audio clips
+    video: dict[str, int] = field(default_factory=dict)  # frame sampling settings when the images are video frames
+    # The clip of every sample (video frames): the split keeps a clip's frames on one side. Not saved.
+    groups: list[str] = field(default_factory=list)
+
+    def saved(self) -> dict[str, Any]:
+        """The spec as spec.json holds it (without the per-sample groups)."""
+        out = asdict(self)
+        out.pop("groups")
+        return out
 
 
-def split_indices(n: int, validation_split: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """(validation, train) row indices; evaluation repeats this to score the held-out rows."""
-    order = np.random.RandomState(seed).permutation(n)
-    n_val = max(1, int(n * validation_split)) if validation_split > 0 else 0
-    return order[:n_val], order[n_val:]
+def split_indices(
+    n: int, validation_split: float, seed: int, groups: Sequence[str] | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """(validation, train) row indices; evaluation repeats this to score the held-out rows. With ``groups`` (a clip
+    per sample), whole groups are held out, so near-duplicate frames of one clip never sit on both sides."""
+    if not groups:
+        order = np.random.RandomState(seed).permutation(n)
+        n_val = max(1, int(n * validation_split)) if validation_split > 0 else 0
+        return order[:n_val], order[n_val:]
+    names = sorted(set(groups))
+    order = np.random.RandomState(seed).permutation(len(names))
+    n_val = max(1, int(len(names) * validation_split)) if validation_split > 0 else 0
+    held = {names[i] for i in order[:n_val]}
+    rows = np.arange(n)
+    in_val = np.array([g in held for g in groups], dtype=bool)
+    return rows[in_val], rows[~in_val]
+
+
+def frame_groups(root: Path, files: Sequence[str]) -> list[str]:
+    """The clip of each frame (``<class>/<clip>``, from ``<class>/<clip>_f<k>.png`` relative to ``root``), or [] when
+    ``root`` is not a folder of video frames."""
+    if not (root / VIDEO_SETTINGS_FILE).is_file():
+        return []
+    return [_FRAME_SUFFIX.sub("", f.rsplit(".", 1)[0]) for f in files]
 
 
 def load_dataset(
