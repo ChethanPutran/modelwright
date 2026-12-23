@@ -77,13 +77,40 @@ def test_the_default_chain_drops_rows_with_missing_values_and_counts_them() -> N
     )
 
 
-@pytest.mark.parametrize("method", ["gaussian_copula", "tvae"])
+@pytest.mark.parametrize("method", ["gaussian_copula", "tvae", "ctgan"])
 def test_the_same_seed_gives_the_same_rows_and_another_seed_other_rows(method: str) -> None:
     first, _ = _run(rows=100, seed=5, method=method, epochs=5)
     again, _ = _run(rows=100, seed=5, method=method, epochs=5)
     other, _ = _run(rows=100, seed=6, method=method, epochs=5)
     assert [r.fields for r in first.records] == [r.fields for r in again.records]
     assert [r.fields for r in first.records] != [r.fields for r in other.records]
+
+
+def test_ctgan_learns_each_categorys_values_including_a_rare_category() -> None:
+    """A value whose modes depend on the category (0, 10 and 20; the last in 5% of rows): training-by-sampling makes
+    the generator learn each category's mode, the rare one included."""
+    rng = np.random.default_rng(0)
+    group = rng.choice(["a", "b", "rare"], 1000, p=[0.6, 0.35, 0.05])
+    centre = np.select([group == "a", group == "b"], [0.0, 10.0], 20.0)
+    real = [{"group": g, "value": float(v)} for g, v in zip(group, centre + rng.normal(0, 1, 1000), strict=True)]
+    document = default_document(GENERATOR_KINDS["tabular.fitted"])
+    document["settings"].update({"dataset_id": "r", "method": "ctgan", "epochs": 150, "batch_size": 100})
+    document["verifiers"] = []
+    ctx = GenerationContext(seed=1, reference_rows={"r": real})
+    synthetic = pd.DataFrame([r.fields for r in generate(parse(document), 1000, ctx).records])
+    shares = synthetic["group"].value_counts(normalize=True)
+    means = synthetic.groupby("group")["value"].mean()
+    assert abs(shares["a"] - 0.6) < 0.06 and abs(shares["b"] - 0.35) < 0.06 and 0.02 < shares["rare"] < 0.1
+    assert abs(means["a"]) < 1.5 and abs(means["b"] - 10) < 1.5 and abs(means["rare"] - 20) < 1.5
+    fitted = ctx.metrics["fitted"]
+    assert fitted["method"] == "ctgan" and fitted["epochs"] == 150 and fitted["device"] in {"cpu", "cuda"}
+    assert {"loss", "discriminator_loss"} <= fitted.keys()
+
+
+def test_ctgan_learns_a_table_without_categories() -> None:
+    result, ctx = _run(rows=50, method="ctgan", epochs=3, columns=["x", "y"])
+    assert len(result.records) == 50 and ctx.metrics["fitted"]["columns"] == ["x", "y"]
+    assert all(isinstance(r.fields["y"], float) for r in result.records)
 
 
 def test_a_preview_learns_from_fewer_rows_and_epochs_and_reports_progress() -> None:
