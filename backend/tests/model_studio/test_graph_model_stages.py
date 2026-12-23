@@ -237,6 +237,7 @@ def test_graph_server_predicts_table_rows(
     info = client.get("/info").json()
     assert info["task"] == "classification" and info["classes"] == ["no", "yes"]
     assert info["endpoints"] == ["/predict"] and info["optimization"]["format"] == "quantized_state_dict"
+    assert info["device"] == "cpu"  # an int8 model stays on the CPU whatever DEVICE says
 
     frame = pd.read_csv(data).head(4)
     rows = frame.drop(columns=["label"]).to_dict(orient="records")
@@ -288,6 +289,34 @@ def test_graph_server_predicts_images(
     assert len(metrics["input_sample"]) == 2 and len(metrics["input_sample"][0]) == 6  # mean and std of 3 channels
     assert client.post("/predict", json={"images": ["not base64!"]}).status_code == 400
     assert client.post("/predict", json={"inputs": [[1, 2]]}).status_code == 400  # rows sent to an image model
+
+
+def test_a_graph_model_serves_on_a_gpu_unless_it_runs_on_the_cpu_only(
+    classifier: tuple[Path, Path], tmp_path: Path
+) -> None:
+    from backend.core.engines.ml.serving.deploy import DeploymentError, build_context
+
+    model, data = classifier
+    dockerfile = (build_context(str(model), tmp_path / "gpu", gpu=True) / "Dockerfile").read_text()
+    assert "pip install torch==" in dockerfile and "download.pytorch.org" not in dockerfile  # the CUDA wheels
+    quantized = optimize_graph_model(str(model), tmp_path / "q", "quantization")["model_path"]
+    with pytest.raises(DeploymentError, match="quantized to int8 serves on the CPU"):
+        build_context(quantized, tmp_path / "ctx", gpu=True)
+    gm = graph_runtime.load(quantized).to("cuda")  # int8 layers are CPU kernels: the model stays where it is
+    assert gm.runs_on_cpu_only and gm.device == "cpu"
+    rows = pd.read_csv(data).head(3).drop(columns=["label"]).to_dict(orient="records")
+    assert len(gm.predict_rows(rows)) == 3
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a CUDA GPU")
+def test_a_graph_model_predicts_the_same_on_the_gpu(classifier: tuple[Path, Path]) -> None:
+    model, data = classifier
+    rows = pd.read_csv(data).head(16).drop(columns=["label"]).to_dict(orient="records")
+    on_cpu = graph_runtime.load(model)
+    on_gpu = graph_runtime.load(model).to("cuda")
+    assert on_gpu.device == "cuda" and next(on_gpu.model.parameters()).is_cuda
+    cpu_out, gpu_out = on_cpu.forward(on_cpu.tabular_array(rows)), on_gpu.forward(on_gpu.tabular_array(rows))
+    assert gpu_out.device.type == "cpu" and torch.allclose(cpu_out, gpu_out, atol=1e-4)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -373,7 +402,7 @@ def test_onnx_export_runs_evaluates_and_deploys(
     classifier: tuple[Path, Path], image_model: tuple[Path, Path], tmp_path: Path
 ) -> None:
     """ISS-0006: ONNX export is an optimization of graph models, checked with onnxruntime."""
-    from backend.core.engines.ml.serving.deploy import build_context
+    from backend.core.engines.ml.serving.deploy import DeploymentError, build_context
 
     model_dir, data = classifier
     result = optimize_graph_model(str(model_dir), tmp_path / "onnx", "onnx", dataset_path=str(data))
@@ -390,6 +419,8 @@ def test_onnx_export_runs_evaluates_and_deploys(
 
     dockerfile = (build_context(str(tmp_path / "onnx"), tmp_path / "ctx") / "Dockerfile").read_text()
     assert "onnxruntime==" in dockerfile and (tmp_path / "ctx" / "model" / "model.onnx").exists()
+    with pytest.raises(DeploymentError, match="exported to ONNX serves on the CPU"):  # CPU provider only
+        build_context(str(tmp_path / "onnx"), tmp_path / "gpu-ctx", gpu=True)
 
     images = optimize_graph_model(str(image_model[0]), tmp_path / "img-onnx", "onnx")
     assert images["metrics"]["onnx_max_abs_diff"] < 1e-3

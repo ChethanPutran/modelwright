@@ -26,7 +26,8 @@ MAX_ROWS = int(os.environ.get("MAX_ROWS", "1024"))
 MAX_IMAGES = int(os.environ.get("MAX_IMAGES", "64"))
 torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
 
-gm = graph_runtime.load(MODEL_DIR)
+# GPU deployments set DEVICE=cuda (D26 §5.5); an ONNX or int8 model stays on the CPU (deploy refuses a GPU for it).
+gm = graph_runtime.load(MODEL_DIR).to(os.environ.get("DEVICE", "cpu"))
 TRAINED = graph_runtime.training_metrics(MODEL_DIR)
 STARTED = time.time()
 app = FastAPI(title="Modelwright graph model server")
@@ -55,6 +56,7 @@ def model_info():
     return {
         "model_format": graph_runtime.FORMAT,
         "task": gm.task,
+        "device": gm.device,
         "input": gm.kind,
         "features": gm.spec.get("features") or None,
         "image_size": gm.spec.get("image_size") or None,
@@ -92,7 +94,7 @@ def predict(req: PredictRequest):
 
 GRAPH_DOCKERFILE = """FROM python:3.12-slim
 ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN pip install torch=={torch} --index-url https://download.pytorch.org/whl/cpu \\
+RUN pip install torch=={torch}{torch_index} \\
  && pip install numpy safetensors pillow fastapi==0.* "uvicorn[standard]"==0.*{extra_packages}
 WORKDIR /app
 COPY graph_runtime.py input_stats.py server.py server_metrics.py /app/
