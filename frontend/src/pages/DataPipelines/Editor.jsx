@@ -13,6 +13,7 @@ import DataGraph from './DataGraph.jsx';
 import StepInspector from './StepInspector.jsx';
 import PreviewPane from './PreviewPane.jsx';
 import StepPalette from './StepPalette.jsx';
+import { connectionProblem, streamKinds } from './modalities.js';
 import ColumnField from './ColumnFields.jsx';
 import Can from '../../components/ui/Can.jsx';
 import { listGenerators } from '../DataGenerators/api';
@@ -190,6 +191,11 @@ export default function DataPipelineEditor() {
   const moveNode = (id, position) => edit((d) => ({ nodes: d.nodes.map((x) => (x.id === id ? { ...x, position } : x)) }));
   const connect = (source, target) => {
     if (source === target || (pipeline.document.edges || []).some((e) => e.source === source && e.target === target)) return;
+    const problem = connectionProblem(pipeline.document, specs, source, target);
+    if (problem) {
+      setNotice({ severity: 'warning', text: problem });
+      return;
+    }
     edit((d) => ({ edges: [...(d.edges || []), { source, target }] }));
   };
   const remove = (nodeIds, edgePairs) => {
@@ -286,7 +292,7 @@ export default function DataPipelineEditor() {
         <>
           {view === 'graph' && (
             <Box sx={{ flexGrow: 1, display: 'flex', minHeight: 0 }}>
-              <StepPalette specs={specs} onAdd={addStep} />
+              <StepPalette specs={specs} onAdd={addStep} given={node ? streamKinds(pipeline.document, specs).get(node.id) : null} givenBy={node?.title} />
               <DataGraph centerRef={centerRef} document={namedDocument} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
                 onAddAt={addStep} onMove={moveNode} onConnect={connect} onRemove={remove} />
             </Box>

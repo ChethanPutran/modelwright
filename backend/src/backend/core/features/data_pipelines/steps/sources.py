@@ -160,6 +160,7 @@ STEPS = [
         description="Images in class sub-folders (the folder is the label), or a flat folder with a labels file.",
         settings=SourceSettings,
         run=run_image_folder,
+        modalities=("image",),
         summary=_summary,
     ),
     StepDef(
@@ -169,6 +170,7 @@ STEPS = [
         description="Rows of a CSV, JSON Lines or JSON file" + (", or Parquet" if parquet_available() else "") + ".",
         settings=SourceSettings,
         run=run_table_file,
+        modalities=("tabular", "text"),  # a table, or texts in a column
         summary=_summary,
     ),
     StepDef(

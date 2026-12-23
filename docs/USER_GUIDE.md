@@ -178,6 +178,14 @@ An automation can watch a deployment's model: **Model inputs changed** fires whe
 
 A **Featurize** step on tabular data fits the mean and standard deviation of the feature columns on the train split and writes them as a file; a graph **Training** step reads it ("Fitted feature statistics"), otherwise it fits them itself.
 
+## Kinds of rows in a data pipeline
+
+Some data-pipeline steps are for one kind of rows. An image folder gives image rows, and a table file gives table or text
+rows. Image steps (remove bad files, labels from CSV, resize, crop, augment) take only image rows. Steps such as filter,
+select, sort, split and write work on any rows. The palette shows a step's kinds next to its name, and dims the steps
+that do not fit the rows of the selected step. Connecting a step to rows it is not for is refused, with the reason.
+Steps whose rows are not known in advance, such as a generator, are never refused.
+
 ## Data-pipeline frameworks
 
 A data pipeline's table steps run on the framework chosen in the editor's **Framework** menu. A default install

@@ -112,7 +112,7 @@ Rules:
   `--build-context plugins=../plugins`); the API image (Compose, GHCR) has no way to add plugins yet, and a plugin
   installed with `uv pip` does not survive `uv sync` (today `--inexact` or a reinstall).
 - [x] Data pipelines: a Code view that shows the pipeline as a script for its framework (next to YAML).
-- [ ] Data pipelines: a `modalities` tag on steps and row streams, so the palette shows the steps that fit and the
+- [x] Data pipelines: a `modalities` tag on steps and row streams, so the palette shows the steps that fit and the
   validator refuses a wrong connection; universal steps stay untagged.
 - [ ] Data pipelines: text steps (WARC source, extract text, filter by language, near-duplicate removal, tokenize and
   pad) and a join step with a second input, each with Polars and Spark versions where the framework helps.
