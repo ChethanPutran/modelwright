@@ -117,7 +117,7 @@ class APIService {
   }
 
   cancelDataCollectionJob(jobId) {
-    return this.request(`/data-collection/cancel/${jobId}`, {
+    return this.request(`/data-collection/remove/${jobId}`, {
       method: 'POST'
     });
   }

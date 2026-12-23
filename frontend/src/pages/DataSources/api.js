@@ -1,4 +1,4 @@
-// Calls of the Data sources screen (d21 "DataSources"). Planned endpoints answer with their contract example.
+// Calls of the Data sources screen (d21 "DataSources").
 import { apiService } from '../../services/api';
 
 const src = (id) => `/data-sources/${encodeURIComponent(id)}`;

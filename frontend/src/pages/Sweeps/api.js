@@ -1,4 +1,4 @@
-// Calls of the Sweeps screen (d21 "Sweeps"). Planned endpoints answer with their contract example.
+// Calls of the Sweeps screen (d21 "Sweeps").
 import { apiService } from '../../services/api';
 
 const sweep = (id) => `/sweeps/${encodeURIComponent(id)}`;

@@ -227,14 +227,16 @@ Rules:
   `SCRAPER_MAX_REQUESTS_PER_SECOND`; saved in `var/config/runtime_settings.json`. Branch `feat/editable-runtime-settings`.
 - [x] API contracts for every proposed screen, written before the screens (d21): planned endpoints with models and
   examples in `api/planned/`, answering 501 until implemented. Branch `feat/api-contracts`.
-- [ ] Implement the planned endpoints screen by screen (d21); each implementation removes its `planned(...)` call.
+- [x] Implement the planned endpoints screen by screen (d21); each implementation removes its `planned(...)` call. Verified 2026-12-23: no `planned(...)` route is left (no route answers 501), and every frontend API call has a route (`tests/api/test_frontend_calls_have_routes.py`, ISS-0566). Branch `fix/frontend-dead-cancel`.
 - [x] UI redesign phase 3a: Pipeline Canvas as a workspace (stage palette · canvas · inspector; Run, import, export,
   save and clear in the toolbar; canvas follows dark mode; the broken custom zoom buttons, minimap and floating Run
   button removed). Branch `feat/canvas-workspace-layout`.
 - [x] UI redesign phase 3b: Model Studio document actions (New, Open, Export, Save, Train) in the toolbar. Branch
   `feat/studio-toolbar`.
-- [ ] UI redesign phase 4: screens that need new backend features (training recipe, checkpoints, sweeps, evaluation
-  report, lineage, compute, batch inference, export).
+- [x] UI redesign phase 4: screens that need new backend features (training recipe, checkpoints, sweeps, evaluation
+  report, lineage, compute, batch inference, export). Verified 2026-12-23: all eight screens exist (`pages/Recipes`,
+  `Runs/Checkpoints`, `Sweeps`, `Evaluation`, `Runs/Lineage`, `Compute`, `BatchInference`, `Models/Export`) on
+  implemented routes. Branch `fix/frontend-dead-cancel`.
 - [x] Code-split the bundle (ISS-0010). Branch `chore/frontend-hygiene`.
 - [x] Fix the lint errors that predate the current work (ISS-0009). Branch `chore/frontend-hygiene`.
 

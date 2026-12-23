@@ -1,4 +1,4 @@
-// Calls of the Labeling screen (d21 "Labeling"). Planned endpoints answer with their contract example.
+// Calls of the Labeling screen (d21 "Labeling").
 import { apiService } from '../../services/api';
 import { saveBlob } from '../../utils/download';
 
