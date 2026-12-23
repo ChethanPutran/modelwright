@@ -11,14 +11,11 @@ from __future__ import annotations
 import asyncio
 import base64
 import itertools
-import json
 import logging
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
 
-from backend.core.features.deployment.deployments import Deployments
+from backend.core.features.deployment.deployments import DeploymentRequestError, Deployments
 from backend.core.features.evaluation.reports import EvaluationReports
 from backend.core.features.monitoring import MetricsCollector, MonitoringService, get_monitoring_store
 from backend.core.features.monitoring.drift import MIN_PREDICTIONS
@@ -28,14 +25,14 @@ from backend.dependencies.controller import get_orchestrator
 from backend.seed.context import MODEL_NAME, SeedContext
 from backend.seed.project import DEPLOY_PIPELINE
 from backend.seed.rollout import seed_rollout
-from backend.seed.runs import run_document, step
+from backend.seed.runs import SeedRunError, run_document, step
 
 logger = logging.getLogger(__name__)
 
 PIPELINE_NAME = DEPLOY_PIPELINE
 IMAGES_PER_CLASS = 20
 TRAFFIC_REQUESTS = MIN_PREDICTIONS + 20  # above the minimum a drift score needs
-REQUEST_TIMEOUT_SECONDS = 60
+HTTP_OK = 200
 COLUMN_GAP = 260
 DEPLOY_SETTINGS = {
     "serving_framework": "docker",
@@ -71,25 +68,25 @@ def _images(dataset_path: str) -> list[bytes]:
     return [image for group in zip(*per_class, strict=False) for image in group]
 
 
-def _predict(endpoint: str, image: bytes) -> None:
-    body = json.dumps({"images": [base64.b64encode(image).decode()], "top_k": 1}).encode()
-    request = urllib.request.Request(
-        f"{endpoint}/predict", data=body, headers={"Content-Type": "application/json"}, method="POST"
-    )
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:  # a model container we started
-        response.read()
-
-
-async def _send_traffic(endpoint: str, dataset_path: str) -> int:
-    """TRAFFIC_REQUESTS predictions, cycling through the pictures (enough for a drift score)."""
+async def _send_traffic(deployments: Deployments, project_id: str, deployment_id: str, dataset_path: str) -> int:
+    """TRAFFIC_REQUESTS predictions, cycling through the pictures (enough for a drift score). They go the way Try it
+    goes (``Deployments.try_request``: the deploy runner, the container's address on ``DEPLOY_NETWORK``), not to the
+    recorded endpoint, which on Compose is ``localhost`` of the backend container (ISS-0353)."""
     images = await asyncio.to_thread(_images, dataset_path)
     sent = 0
     for image in itertools.islice(itertools.cycle(images), TRAFFIC_REQUESTS if images else 0):
+        body = {"images": [base64.b64encode(image).decode()], "top_k": 1}
         try:
-            await asyncio.to_thread(_predict, endpoint, image)
+            answer = await deployments.try_request(project_id, deployment_id, "/predict", body)
+        except DeploymentRequestError as exc:
+            logger.warning("A demo request to deployment %s failed: %s", deployment_id, exc)
+            continue
+        if answer["status_code"] == HTTP_OK:
             sent += 1
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            logger.warning("A demo request to %s failed: %s", endpoint, exc)
+        else:
+            logger.warning("A demo request answered %s: %s", answer["status_code"], answer["body"])
+    if images and not sent:
+        raise SeedRunError(f"None of the {TRAFFIC_REQUESTS} demo requests to deployment {deployment_id} succeeded")
     return sent
 
 
@@ -106,7 +103,7 @@ async def seed_deployment(ctx: SeedContext) -> str:
     training, deploy = step(snapshot, "model_training"), step(snapshot, "model_deployment")
     await _register(ctx, training, execution_id)
     deployment_id = str(deploy["job_id"])
-    await _collect(ctx, orchestrator, str(deploy["outputs"]["endpoint"]), deployment_id)
+    await _collect(ctx, orchestrator, deployment_id)
     await seed_rollout(ctx, orchestrator, deployment_id)
     return deployment_id
 
@@ -131,7 +128,7 @@ async def _register(ctx: SeedContext, training: dict[str, Any], execution_id: st
     ctx.count("model_versions")
 
 
-async def _collect(ctx: SeedContext, orchestrator: Any, endpoint: str, deployment_id: str) -> None:
+async def _collect(ctx: SeedContext, orchestrator: Any, deployment_id: str) -> None:
     """Scrape once (the baseline), send traffic, scrape again: the second scrape files the requests as buckets."""
     run_store = orchestrator.run_store
     registry = get_registry_store()
@@ -140,7 +137,7 @@ async def _collect(ctx: SeedContext, orchestrator: Any, endpoint: str, deploymen
     reports = EvaluationReports(run_store, registry)
     collector = MetricsCollector(deployments, reports, monitoring)
     await collector.collect_once()
-    sent = await _send_traffic(endpoint, str(ctx.dataset["path"]))
+    sent = await _send_traffic(deployments, ctx.project_id, deployment_id, str(ctx.dataset["path"]))
     await collector.collect_once()
     ctx.count("predict_requests", sent)
     rules = await MonitoringService(monitoring, deployments, reports).rules(ctx.project_id, deployment_id)

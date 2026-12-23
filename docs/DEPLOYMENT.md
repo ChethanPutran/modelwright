@@ -56,7 +56,7 @@ Saved browser state (`llmPlatform.*` keys) moves to `modelwright.*` on the first
 image and starts a container through the deploy runner (`DEPLOY_RUNNER_URL` is set in the backend container). Keep the
 backend, coordinator, deploy runner and at least one worker running; do not stop the backend for it. Both the API and
 the seed process open `var/runs.db`; SQLite is in WAL mode with a busy timeout, so they share it. Use
-`ORCHESTRATION_BACKEND=local` only when no worker is running. Check with
+`ORCHESTRATION_BACKEND=local` only when no worker is running. The demo traffic (70 predictions, for the drift score) goes through the same path as Try it, so it reaches the container from inside the stack; the seed stops with an error if none of the requests succeeds (ISS-0353). Check with
 `docker ps --filter label=modelwright.deployment` (`llm-platform.deployment` for containers from before the rename) and `GET /api/v1/deployment/deployments`.
 
 ## Cloud targets
