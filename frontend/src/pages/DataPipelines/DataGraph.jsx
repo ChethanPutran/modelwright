@@ -15,6 +15,7 @@ const FIT_VIEW = { maxZoom: 1, padding: 0.3 };
 import { snapChanges } from '../../utils/alignGuides';
 import { categoryColor, CATEGORY_COLOR } from './categories';
 import { STEP_DRAG_TYPE } from './StepPalette.jsx';
+import { inputLabels } from './inputOrder.js';
 
 const W = 140;
 
@@ -58,6 +59,7 @@ function StepCard({ data, selected }) {
 }
 
 const nodeTypes = { step: StepCard };
+const EDGE_LABEL_STYLE = { fontSize: 10, fontWeight: 600 };
 
 // The alignment lines of a drag, over the canvas.
 function GuidesLayer({ guides }) {
@@ -90,7 +92,15 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
     setSyncedKey(key);
     setNodes((cur) => source.map((n) => ({ ...n, measured: cur.find((c) => c.id === n.id)?.measured })));
   }
-  const edges = useMemo(() => (document?.edges || []).map((e) => ({ id: `${e.source}->${e.target}`, source: e.source, target: e.target })), [document]);
+  // Edges into a step that tells its inputs apart (a Join) say which input they are.
+  const edges = useMemo(() => {
+    const labels = inputLabels(document, specs);
+    return (document?.edges || []).map((e) => {
+      const id = `${e.source}->${e.target}`;
+      const label = labels.get(id);
+      return { id, source: e.source, target: e.target, ...(label && { label, labelStyle: EDGE_LABEL_STYLE, labelBgPadding: [4, 2] }) };
+    });
+  }, [document, specs]);
 
   // Position changes of a drag snap onto the other cards' edges (guides shown); removals go through the owner instead.
   const onNodesChange = (changes) => {

@@ -120,6 +120,7 @@ def catalog_entry(step: StepDef) -> dict[str, Any]:
         "fields": field_specs(step.settings),
         "disabled": step.disabled,
         "modalities": list(step.modalities),
+        "ordered_inputs": step.run_inputs is not None,
     }
     return entry
 
