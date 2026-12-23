@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-spark",
+  "version": "0.5.0",
+  "description": "Apache Spark for data pipelines, text preprocessing and image-caption cleaning (local mode, or the cluster in SPARK_MASTER_URL).",
+  "kinds": [
+    "data_framework",
+    "processing_engine"
+  ],
+  "plugin_api": "1.0"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-polars",
+  "version": "0.2.0",
+  "description": "Runs data-pipeline table steps on Polars, a fast columnar DataFrame library.",
+  "kinds": [
+    "data_framework"
+  ],
+  "plugin_api": "1.0"
+}

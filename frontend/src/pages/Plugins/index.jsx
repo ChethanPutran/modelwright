@@ -1,4 +1,5 @@
-// Plugins (d21 "Plugins"): installed plugin packages, what they provide, compatibility, and enable / disable.
+// Plugins (d21 "Plugins"): installed plugin packages, what they provide, compatibility, their load state and errors,
+// packages that could not be read, and enable / disable. Packages are installed by the operator, then registered here.
 // Kinds (the filter tabs) and the platform plugin API version come from GET /plugins.
 import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
@@ -24,8 +25,8 @@ export default function Plugins() {
     return result.severity === 'success';
   };
 
-  const install = async () => {
-    if (await act(() => installPlugin(source.trim()), `Installing ${source.trim()}; it starts disabled.`)) setSource('');
+  const register = async () => {
+    if (await act(() => installPlugin(source.trim()), `Found ${source.trim()}.`)) setSource('');
   };
 
   const toggle = async (plugin, enabled) => {
@@ -51,12 +52,13 @@ export default function Plugins() {
       {confirmDialog}
       <PageHeading title="Plugins" subtitle={`Platform plugin API ${catalog.plugin_api_version} · ${catalog.items.length} installed`}>
         <TextField
-          size="small" placeholder="Package name or wheel URL" value={source} sx={{ width: 240, ...compactInputSx }}
-          slotProps={{ htmlInput: { 'aria-label': 'Package name, wheel URL or git URL' } }}
+          size="small" placeholder="Installed package or plugin name" value={source} sx={{ width: 240, ...compactInputSx }}
+          slotProps={{ htmlInput: { 'aria-label': 'Installed package or plugin name' } }}
           onChange={(e) => setSource(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && source.trim()) install(); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && source.trim()) register(); }}
         />
-        <Button variant="contained" onClick={() => (source.trim() ? install() : null)}>Install from Package…</Button>
+        <Button variant="contained" title="Look for newly installed plugin packages and show the one named"
+                onClick={() => (source.trim() ? register() : null)}>Find installed plugin</Button>
       </PageHeading>
 
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
@@ -66,18 +68,29 @@ export default function Plugins() {
         options={[{ id: 'all', label: 'All' }, ...catalog.kinds]}
       />
 
+      {(catalog.unreadable || []).length > 0 && (
+        <Alert severity="warning">
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Plugin packages that could not be read</Typography>
+          {catalog.unreadable.map((u) => (
+            <Typography key={`${u.ref}:${u.name}`} variant="body2">{u.ref}: {u.error}</Typography>
+          ))}
+        </Alert>
+      )}
+
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         {shown.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            {catalog.items.length ? 'No plugin of this kind.' : 'No plugins installed. Install one from a package name, wheel URL or git URL.'}
+            {catalog.items.length ? 'No plugin of this kind.' : 'No plugins installed. Install a plugin package on the server, then find it here by name.'}
           </Typography>
         )}
         {shown.map((p) => <PluginCard key={p.id} plugin={p} onToggle={toggle} />)}
       </Box>
 
       <Callout tone="info" sx={{ lineHeight: 1.45 }}>
-        Plugin code runs in a sandbox: its own container with no network unless the manifest asks for it and an owner
-        approves. Components, stages and metrics show up in the palette and stage catalog once enabled.
+        Plugin code runs inside the platform's own processes, with the platform's access, so install only packages you
+        trust: an operator adds them on the server (or to the image), then they appear here. A plugin that asks for
+        permissions starts disabled until an owner approves them. What an enabled plugin provides appears where it
+        belongs (the component palette, the deployment targets, the data-pipeline steps and frameworks).
       </Callout>
     </Box>
   );

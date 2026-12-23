@@ -17,14 +17,6 @@ from modelwright_polars import bridge
 from modelwright_polars.code import POLARS_CODE
 from modelwright_polars.ops import OPS
 
-MANIFEST = {
-    "name": "modelwright-polars",
-    "version": "0.2.0",
-    "description": "Runs data-pipeline table steps on Polars, a fast columnar DataFrame library.",
-    "kinds": ["data_framework"],
-    "plugin_api": "1.0",
-}
-
 
 def run(step: StepDef, node_id: str, settings: Any, rows: list[Row], ctx: RunContext) -> StepResult | None:
     """The framework's runner: the step's Polars version, or None for the row engine."""

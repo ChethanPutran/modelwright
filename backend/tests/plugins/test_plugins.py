@@ -394,3 +394,56 @@ def test_a_process_other_than_the_api_loads_plugins_without_writing_their_state(
     finally:
         registry.update("frames-pack", enabled=False, approve=None)
     assert "frames" not in frameworks.FRAMEWORKS
+
+
+def test_a_shipped_manifest_is_read_without_importing_and_the_module_loads_only_when_enabled(
+    tmp_path: Path, packages: Path
+) -> None:
+    """ISS-0460: a package with plugin.json beside its module is described without running its code."""
+    package = packages / "fake_shipped"
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "plugin.py").write_text(
+        "import pathlib\n"
+        f"pathlib.Path({str(tmp_path / 'imported')!r}).touch()\n"
+        "def register(context):\n    context.register_components([], [])\n",
+        encoding="utf-8",
+    )
+    manifest = {"name": "shipped", "version": "1.2.0", "kinds": ["component"],
+                "permissions": [{"id": "network", "detail": "Fetch records"}]}
+    (package / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+    point = EntryPoint(name="shipped", value="fake_shipped.plugin", group="modelwright.plugins")
+
+    registry = _registry(tmp_path, [point])
+    registry.startup()
+    ((record, entry),) = registry.records()
+    assert record.manifest.version == "1.2.0" and record.status == "disabled" and entry["enabled"] is False
+    assert not (tmp_path / "imported").exists() and "fake_shipped.plugin" not in sys.modules  # nothing ran
+
+    registry.update("shipped", True, ["network"])
+    assert registry.get("shipped").status == "loaded" and (tmp_path / "imported").exists()
+
+
+def test_a_shipped_manifest_whose_module_has_no_register_fails_when_enabled(tmp_path: Path, packages: Path) -> None:
+    package = packages / "fake_no_register"
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "plugin.py").write_text("X = 1\n", encoding="utf-8")
+    (package / "plugin.json").write_text(
+        json.dumps({"name": "no-register", "version": "1.0.0", "kinds": ["component"]}), encoding="utf-8"
+    )
+    registry = _registry(tmp_path, [EntryPoint(name="nr", value="fake_no_register.plugin", group="modelwright.plugins")])
+    registry.startup()  # no permissions: enabled by default, so it is imported now
+    record = registry.get("no-register")
+    assert record.status == "failed" and "no register(context)" in (record.error or "")
+
+
+def test_the_first_party_plugins_ship_their_manifest() -> None:
+    from backend.core.features.plugins.manifest import PluginManifest
+
+    root = Path(__file__).resolve().parents[3] / "plugins"
+    shipped = sorted(root.glob("*/src/*/plugin.json"))
+    assert len(shipped) == len(list(root.glob("*/pyproject.toml"))) >= 3
+    for path in shipped:
+        manifest = PluginManifest.model_validate_json(path.read_text(encoding="utf-8"))
+        assert manifest.name == path.parents[2].name  # the package folder, e.g. modelwright-polars
