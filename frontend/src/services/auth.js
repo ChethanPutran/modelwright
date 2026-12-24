@@ -1,4 +1,6 @@
 // API token for a backend that has API_TOKENS set (ISS-0001). Kept in this browser only.
+import { clearApiDataCache } from './apiDataCache.js';
+
 const KEY = 'modelwright.auth.token';
 export const AUTH_REQUIRED_EVENT = 'modelwright:auth-required';
 
@@ -11,6 +13,7 @@ export const getToken = () => {
 };
 
 export const setToken = (token) => {
+  clearApiDataCache(); // what was loaded belongs to the previous token
   try {
     if (token) window.localStorage.setItem(KEY, token);
     else window.localStorage.removeItem(KEY);
