@@ -8,7 +8,7 @@ import { alpha } from '@mui/material/styles';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { runLogsPath } from '../../navigation/objectRoutes';
 import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
-import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
+import { COMPACT_TABLE_SX, LIST_TABLE_SX, LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 import PageHeading from '../../components/ui/PageHeading';
 import ConfusionMatrix from '../../components/ui/ConfusionMatrix';
 import SliceTable from '../../components/ui/SliceTable';
@@ -237,8 +237,8 @@ function Report({ reportId }) {
 function ReportList({ reports }) {
   const navigate = useNavigate();
   return (
-    <Panel title="Evaluations" bodySx={{ px: 0, pb: 0.5 }}>
-      <Table size="small" sx={COMPACT_TABLE_SX}>
+    <Panel title="Evaluations" bodySx={LIST_PANEL_BODY_SX}>
+      <Table size="small" aria-label="Evaluations" sx={LIST_TABLE_SX}>
         <TableHead>
           <TableRow>
             <TableCell>Model</TableCell>

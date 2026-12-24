@@ -13,6 +13,7 @@ import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { blankTemplate } from './blankTemplate';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function ModelGraphs() {
   const navigate = useNavigate();
@@ -65,7 +66,7 @@ export default function ModelGraphs() {
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {list.error && <Alert severity="error">{list.error}</Alert>}
-      <Panel title="Models" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Models" bodySx={LIST_PANEL_BODY_SX}>
         {list.loading && <LinearProgress />}
         {!list.loading && items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>

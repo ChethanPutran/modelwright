@@ -5,13 +5,15 @@ import { useState } from 'react';
 import { Alert, Box, Button, ButtonBase, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { Panel, useConfirm } from '../../../components/ui';
-import { COMPACT_TABLE_SX } from '../../../components/ui/tableStyles';
 import PageHeading from '../../../components/ui/PageHeading';
 import Can from '../../../components/ui/Can.jsx';
+import ActionButton from '../../../components/ui/ActionButton.jsx';
+import { DeleteOutline } from '@mui/icons-material';
 import useApiData from '../../../hooks/useApiData';
 import { deleteComparison, listComparisons, listRuns } from '../api';
 import { KIND_LABELS } from '../RunsView/runKinds';
 import { comparableKinds, comparePath } from './compareKinds';
+import { LIST_PANEL_BODY_SX } from '../../../components/ui/tableStyles';
 
 const when = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -60,25 +62,25 @@ export default function CompareHome({ runs: known = null }) {
         </Panel>
       )}
 
-      <Panel title="Saved comparisons" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Saved comparisons" bodySx={LIST_PANEL_BODY_SX}>
         {!saved.loading && !items.length ? (
           <Typography sx={{ p: '4px 14px 10px', fontSize: 12, color: 'text.secondary' }}>
             No saved comparisons yet. Press Compare new, pick the runs and choose Save comparison.
           </Typography>
         ) : (
-          <Table size="small" sx={COMPACT_TABLE_SX}>
+          <Table size="small" aria-label="Saved comparisons">
             <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Kind</TableCell><TableCell align="right">Runs</TableCell><TableCell>Saved</TableCell><TableCell /></TableRow></TableHead>
             <TableBody>
               {items.map((c) => (
                 <TableRow key={c.id} hover tabIndex={0} role="link" aria-label={`Open ${c.name}`} sx={{ cursor: 'pointer' }}
                           onClick={() => navigate(comparePath(c.kind, c.run_ids))} onKeyDown={(e) => { if (e.key === 'Enter') navigate(comparePath(c.kind, c.run_ids)); }}>
-                  <TableCell>{c.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.name}>{c.name}</TableCell>
                   <TableCell>{KIND_LABELS[c.kind] || c.kind}</TableCell>
                   <TableCell align="right">{c.run_ids.length}</TableCell>
                   <TableCell>{`${when(c.created_at)}${c.created_by?.name ? ` · ${c.created_by.name}` : ''}`}</TableCell>
                   <TableCell align="right">
                     <Can action="write" what="delete a comparison">
-                      <ButtonBase aria-label={`Delete ${c.name}`} onClick={(e) => { e.stopPropagation(); remove(c); }} sx={{ fontSize: 11, color: 'error.main' }}>Delete</ButtonBase>
+                      <ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${c.name}`} onClick={(e) => { e.stopPropagation(); remove(c); }} />
                     </Can>
                   </TableCell>
                 </TableRow>

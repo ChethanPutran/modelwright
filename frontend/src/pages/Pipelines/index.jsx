@@ -12,6 +12,7 @@ import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import { createDefinition, deleteDefinition, getDefinition, listDefinitions, saveDefinition } from '../Dashboard/components/builder/api';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function Pipelines() {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ export default function Pipelines() {
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {list.error && <Alert severity="error">{list.error}</Alert>}
-      <Panel title="Pipelines" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Pipelines" bodySx={LIST_PANEL_BODY_SX}>
         {list.loading && <LinearProgress />}
         {!list.loading && items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>

@@ -11,6 +11,7 @@ import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipeli
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function DataPipelines() {
   const navigate = useNavigate();
@@ -59,7 +60,7 @@ export default function DataPipelines() {
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {state.error && <Alert severity="error">{state.error}</Alert>}
-      <Panel title="Data pipelines" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Data pipelines" bodySx={LIST_PANEL_BODY_SX}>
         {state.loading && <LinearProgress />}
         {!state.loading && state.items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>

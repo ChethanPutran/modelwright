@@ -13,6 +13,7 @@ import { STRATEGY, objectiveText, sweepBody } from './format';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const ENDED = ['completed', 'stopped', 'failed'];
 
@@ -44,7 +45,7 @@ export default function SweepList() {
       {sweeps.loading && <LinearProgress />}
       {sweeps.error && <Alert severity="error">{sweeps.error}</Alert>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
-      <Panel title="Sweeps" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Sweeps" bodySx={LIST_PANEL_BODY_SX}>
         {sweeps.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No sweeps yet.</Typography>
         ) : (

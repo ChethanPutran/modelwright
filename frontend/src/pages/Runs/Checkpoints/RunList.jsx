@@ -3,7 +3,7 @@
 import { Alert, Box, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { Panel } from '../../../components/ui';
-import { COMPACT_TABLE_SX } from '../../../components/ui/tableStyles';
+import { LIST_TABLE_SX, LIST_PANEL_BODY_SX } from '../../../components/ui/tableStyles';
 import useApiData from '../../../hooks/useApiData';
 import { utcDate } from '../time';
 import { listRuns } from '../api';
@@ -24,8 +24,8 @@ export default function CheckpointRuns() {
   }
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Panel title="Runs with checkpoints" bodySx={{ px: 0, pb: 0.5 }}>
-        <Table size="small" sx={COMPACT_TABLE_SX}>
+      <Panel title="Runs with checkpoints" bodySx={LIST_PANEL_BODY_SX}>
+        <Table size="small" aria-label="Runs with checkpoints" sx={LIST_TABLE_SX}>
           <TableHead>
             <TableRow>
               <TableCell>Run</TableCell>

@@ -13,6 +13,7 @@ import { createTask, deleteTask, getTaskCreateForm, getTaskEditForm, listTasks, 
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, EditOutlined } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function TaskList() {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ export default function TaskList() {
       {tasks.loading && <LinearProgress />}
       {tasks.error && <Alert severity="error">{tasks.error}</Alert>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
-      <Panel title="Labeling tasks" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Labeling tasks" bodySx={LIST_PANEL_BODY_SX}>
         {tasks.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No labeling tasks in this project.</Typography>
         ) : (
