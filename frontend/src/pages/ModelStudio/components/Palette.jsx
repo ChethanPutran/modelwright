@@ -14,7 +14,7 @@ const ROW = {
 
 const GROUP_HEADER = {
   display: 'flex', alignItems: 'center', gap: '6px', fontSize: 11, fontWeight: 700, color: 'text.primary', textTransform: 'uppercase',
-  letterSpacing: 0.4, p: '12px 8px 4px', cursor: 'pointer', userSelect: 'none', background: 'none', border: 0, width: '100%', textAlign: 'left',
+  letterSpacing: 0.4, p: '8px 6px 4px', cursor: 'pointer', userSelect: 'none', background: 'none', border: 0, width: '100%', textAlign: 'left',
 };
 
 const Palette = ({ catalog, onAdd, onAddPort }) => {
@@ -61,7 +61,8 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
           const open = searching || !folded.has(group.name);
           const count = group.categories.reduce((n, cat) => n + cat.items.length, 0);
           return (
-            <Box key={group.name} sx={{ display: 'contents' }}>
+            <Box key={group.name} role="group" aria-label={group.name}
+                 sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', p: '0 4px 4px', mb: '8px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
               <Box component="button" type="button" aria-expanded={open} onClick={() => toggleGroup(group.name)} sx={GROUP_HEADER}>
                 <Box component="span" aria-hidden sx={{ width: 10, fontSize: 9 }}>{open ? '▾' : '▸'}</Box>
                 {group.name}
