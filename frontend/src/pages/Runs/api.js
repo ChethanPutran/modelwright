@@ -6,8 +6,9 @@ import { saveBlob } from '../../utils/download';
 const run = (id) => `/pipelines/executions/${encodeURIComponent(id)}`;
 
 /** Recent runs with their steps (existing endpoint). */
-export const listRuns = (limit = 50) =>
-  apiService.request('/pipelines/executions', { params: { limit } }).then((d) => d?.executions || []);
+/** The runs of the project, newest first: `limit` of them after the first `offset` (a page of the list). */
+export const listRuns = (limit = 50, offset = 0) =>
+  apiService.request('/pipelines/executions', { params: offset ? { limit, offset } : { limit } }).then((d) => d?.executions || []);
 
 /** Per step: lines, warnings and errors. */
 export const getLogSummary = (id) => apiService.request(`${run(id)}/log-summary`);

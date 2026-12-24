@@ -5,7 +5,7 @@
 // from GET /pipelines/executions/{id} (RunDetail, d21), the chart from the run's stored metrics. A project without runs
 // shows the Runs empty state (EmptyStates design) instead. A failed run links to its FailedRun screen. A run that a
 // recipe configured names it under the heading (RunRecipe), with a re-run that keeps the same recipe revision.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, MenuItem, Select } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { runLogsPath } from '../../../navigation/objectRoutes';
@@ -50,9 +50,9 @@ const RUN_POLL_MS = 2000;
 const fixed3 = (v) => (typeof v === 'number' ? v.toFixed(3) : '—');
 const last = (points) => (points?.length ? points[points.length - 1][1] : null);
 
-// Runs are listed 50 at a time; the backend serves at most 200.
+// Runs are listed 50 at a time.
 const RUNS_PAGE = 50;
-const RUNS_MAX = 200;
+const withDisplayStatus = (all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }));
 
 export default function RunsView({ onOpenInBuilder }) {
   // The moment the screen opened: step times and the running timer are measured to it.
@@ -60,19 +60,27 @@ export default function RunsView({ onOpenInBuilder }) {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
   // A paused run keeps status 'running' with control 'paused' (ISS-0254): show it as paused.
-  // The list is fetched a page at a time: the newest PAGE runs first, more as you reach the end of the list.
-  const [limit, setLimit] = useState(RUNS_PAGE);
-  const page = useApiData(
-    () => listRuns(limit).then((all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
-    `runs|${limit}`,
-  );
-  // While a bigger page is on its way the rows already shown stay.
-  const [kept, setKept] = useState(null);
-  if (page.data && page.data !== kept) setKept(page.data);
-  const runs = { ...page, data: page.data || kept };
-  const moreRuns = runs.data && runs.data.length >= limit && limit < RUNS_MAX
-    ? { onMore: () => setLimit((n) => Math.min(n + RUNS_PAGE, RUNS_MAX)), busy: page.loading }
-    : null;
+  // The list is fetched a page at a time: the newest RUNS_PAGE runs (refreshed as before), and the next page of older
+  // ones each time the end of the list is reached. A run is listed once, whichever page brought it.
+  const page = useApiData(() => listRuns(RUNS_PAGE).then(withDisplayStatus), 'runs');
+  const [older, setOlder] = useState([]);
+  const [exhausted, setExhausted] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const listed = page.data ? [...page.data, ...older.filter((o) => !page.data.some((r) => r.execution_id === o.execution_id))] : null;
+  const runs = { ...page, data: listed };
+  const listedCount = listed?.length ?? 0;
+  const loadMoreRuns = useCallback(async () => {
+    if (loadingMore || !listedCount) return;
+    setLoadingMore(true);
+    try {
+      const next = withDisplayStatus(await listRuns(RUNS_PAGE, listedCount));
+      setOlder((prev) => [...prev, ...next.filter((n) => !prev.some((p) => p.execution_id === n.execution_id))]);
+      if (next.length < RUNS_PAGE) setExhausted(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, listedCount]);
+  const moreRuns = listed && listed.length >= RUNS_PAGE && !exhausted ? { onMore: loadMoreRuns, busy: loadingMore } : null;
   const kind = params.get('kind') || 'all';
   const kinds = kindOptions(runs.data);
   const setKind = (next) => setParams((p) => {
