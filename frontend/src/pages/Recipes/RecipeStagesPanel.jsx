@@ -66,7 +66,7 @@ export default function RecipeStagesPanel({ stages, onChange, columns, unused = 
         </NativeSelect>
         <InputBase value={stepId} onChange={(e) => setStepId(e.target.value)} placeholder="step id (optional)" inputProps={{ 'aria-label': 'Step id' }}
           sx={{ fontSize: 12, border: 1, borderColor: 'line.frame', borderRadius: '5px', px: 1, height: 26 }} />
-        <Button size="small" variant="outlined" disabled={!adding || held.includes(key)} onClick={() => { onChange({ ...stages, [key]: {} }); setAdding(''); setStepId(''); }}>Add</Button>
+        <Button size="small" variant="outlined" disabled={!adding || held.includes(key)} onClick={() => { onChange({ [key]: {}, ...stages }); setAdding(''); setStepId(''); }}>Add</Button>
       </Box>
     </Can>
   );
