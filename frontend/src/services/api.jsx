@@ -3,6 +3,7 @@ import axios from 'axios';
 import { getToken, signalAuthRequired } from './auth.js';
 import { getProjectId } from './project.js';
 import { readSse } from './sse.js';
+import { shareInflight } from './inflight.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -28,6 +29,8 @@ class APIService {
       },
     );
   }
+
+  inflight = new Map();
 
   withUser(data = {}) {
     return { user_id: data.userId || data.user_id || 'system', ...data };
@@ -66,8 +69,16 @@ class APIService {
     await readSse(response, onEvent);
   }
 
-  // Generic request handler
-  async request(endpoint, options = {}) {
+  // Generic request handler. Reads (GET) asked for at the same moment, by the sidebar and the page for example, share one
+  // call to the backend; everything else is sent as asked.
+  request(endpoint, options = {}) {
+    const method = String(options.method || 'GET').toUpperCase();
+    if (method !== 'GET' || options.signal || options.responseType) return this.send(endpoint, options);
+    const key = JSON.stringify([endpoint, options.params ?? null, getProjectId(), getToken()]);
+    return shareInflight(this.inflight, key, () => this.send(endpoint, options));
+  }
+
+  async send(endpoint, options = {}) {
     try {
       const response = await this.client({
         url: endpoint,
