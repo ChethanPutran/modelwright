@@ -12,6 +12,8 @@ import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
 import { statusLabel } from '../../components/ui/status';
 import { MONO_STACK } from '../../components/Theme';
 import { useApiData } from '../../hooks/useApiData';
+import { usePagedList } from '../../hooks/usePagedList';
+import { offsetPage } from '../../utils/offsetPage';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { formatPercent, sinceText } from '../../utils/metricFormat';
 import {
@@ -237,10 +239,14 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   );
 }
 
+// Deployments are listed 30 at a time; more are read when the end of the list is reached.
+const loadDeploymentsPage = offsetPage(30, listDeployments);
+const idOfDeployment = (d) => d.deployment_id;
+
 export default function Deployments() {
   const navigate = useNavigate();
   const { deploymentId } = useParams();
-  const list = useApiData(listDeployments);
+  const list = usePagedList(loadDeploymentsPage, 'deployments|page', idOfDeployment);
   const catalog = useApiData(getStageCatalog);
   const deployments = list.data || [];
   const selected = deploymentId || deployments[0]?.deployment_id || null;
@@ -265,6 +271,7 @@ export default function Deployments() {
         selectedId={selected}
         onSelect={(id) => navigate(`/deployments/${encodeURIComponent(id)}`)}
         empty="No deployments yet. Deploy a model version from Models."
+        more={list.more}
         note={soon.length ? `Coming soon: ${soon.join(', ')}.` : null}
       />
       {list.error && <Alert severity="error">{list.error}</Alert>}

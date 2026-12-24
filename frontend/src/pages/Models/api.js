@@ -4,7 +4,7 @@ import { apiService } from '../../services/api';
 const enc = encodeURIComponent;
 const versionPath = (name, version) => `/models/${enc(name)}/versions/${enc(version)}`;
 
-export const listModels = () => apiService.request('/models');
+export const listModels = (params) => apiService.request('/models', { params });
 export const getModel = (name) => apiService.request(`/models/${enc(name)}`);
 export const getModelVersion = (name, version) => apiService.request(versionPath(name, version));
 export const updateModelVersion = (name, version, data) =>

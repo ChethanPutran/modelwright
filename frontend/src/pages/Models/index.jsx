@@ -13,6 +13,8 @@ import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
 import ConfusionMatrix from '../../components/ui/ConfusionMatrix';
 import { useApiData } from '../../hooks/useApiData';
+import { usePagedList } from '../../hooks/usePagedList';
+import { offsetPage } from '../../utils/offsetPage';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
 import { keyLabel } from '../../utils/metricFormat';
@@ -230,10 +232,14 @@ function ModelDetail({ name, onDeleted }) {
   );
 }
 
+// Models are listed 30 at a time; more are read when the end of the list is reached.
+const loadModelsPage = offsetPage(30, listModels);
+const idOfModel = (m) => m.name;
+
 export default function Models() {
   const navigate = useNavigate();
   const { modelName } = useParams();
-  const list = useApiData(listModels);
+  const list = usePagedList(loadModelsPage, 'models|page', idOfModel);
   const models = list.data || [];
   const selected = modelName || models[0]?.name || null;
   const [registering, setRegistering] = useState(false);
@@ -266,6 +272,7 @@ export default function Models() {
         selectedId={selected}
         onSelect={(id) => navigate(`/models/${encodeURIComponent(id)}`)}
         empty="No registered models yet."
+        more={list.more}
       />
       {list.error && <Alert severity="error">{list.error}</Alert>}
       {selected && (

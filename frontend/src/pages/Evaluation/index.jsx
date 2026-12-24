@@ -13,6 +13,8 @@ import PageHeading from '../../components/ui/PageHeading';
 import ConfusionMatrix from '../../components/ui/ConfusionMatrix';
 import SliceTable from '../../components/ui/SliceTable';
 import { useApiData } from '../../hooks/useApiData';
+import { usePagedList } from '../../hooks/usePagedList';
+import LoadMore from '../../components/ui/LoadMore';
 import { errorText, PLANNED_ACTION_TEXT } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
 import { formatDelta, formatMetric, keyLabel } from '../../utils/metricFormat';
@@ -234,7 +236,7 @@ function Report({ reportId }) {
 }
 
 // The list of reports (newest first): one row per evaluation, with the headline metrics; a row opens its report.
-function ReportList({ reports }) {
+function ReportList({ reports, more }) {
   const navigate = useNavigate();
   return (
     <Panel title="Evaluations" bodySx={LIST_PANEL_BODY_SX}>
@@ -276,15 +278,20 @@ function ReportList({ reports }) {
           ))}
         </TableBody>
       </Table>
+      {more && <LoadMore onMore={more.onMore} busy={more.busy} />}
     </Panel>
   );
 }
 
+// Evaluations are listed 50 at a time; the page's cursor is what the backend gave for the next one.
+const loadReportsPage = (cursor) => listReports(cursor ? { cursor } : {}).then((page) => ({ items: page.items, next: page.next_cursor }));
+const idOfReport = (r) => r.report_id;
+
 // /evaluation lists the evaluations; /evaluation/:reportId opens one (links from Models and Runs come here).
 export default function Evaluation() {
   const { reportId } = useParams();
-  const list = useApiData(listReports);
-  const reports = list.data?.items || [];
+  const list = usePagedList(loadReportsPage, 'evaluation|reports', idOfReport);
+  const reports = list.data || [];
 
   return (
     <Box sx={{ minWidth: 0 }}>
@@ -296,7 +303,7 @@ export default function Evaluation() {
           No evaluation reports yet. Add an Evaluate step to a pipeline to create one.
         </Typography>
       )}
-      {!reportId && reports.length > 0 && <ReportList reports={reports} />}
+      {!reportId && reports.length > 0 && <ReportList reports={reports} more={list.more} />}
     </Box>
   );
 }
