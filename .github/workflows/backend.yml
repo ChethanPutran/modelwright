@@ -59,6 +59,18 @@ jobs:
         # web-text steps, the PySpark engines; the runner image has Java); a default install has none of them.
         run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra plugin-polars --extra plugin-spark --extra plugin-web-text
 
+      - name: Start a kind cluster
+        # For the kubernetes launcher's real-cluster tests (pods start, drain, are adopted, a missing image is
+        # reported). A cluster that does not come up leaves KUBERNETES_TEST_CONTEXT unset: those tests are skipped
+        # with a warning.
+        run: |
+          if kind create cluster --name ci --wait 120s && docker pull -q python:3.12-slim \
+              && kind load docker-image python:3.12-slim --name ci; then
+            echo "KUBERNETES_TEST_CONTEXT=kind-ci" >> "$GITHUB_ENV"
+          else
+            echo "::warning::the kind cluster did not start; the real-cluster kubernetes tests are skipped"
+          fi
+
       - name: Run tests
         env:
           REDIS_TEST_URL: redis://localhost:6379/15
