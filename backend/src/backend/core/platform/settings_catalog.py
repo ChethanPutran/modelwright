@@ -20,6 +20,39 @@ FieldType = Literal["text", "number", "boolean", "path", "list", "secret", "choi
 # Input step of an editable setting that is not a whole number (requests per second).
 STEP_FRACTION = 0.1
 
+# Settings most installations leave at their default: tuning knobs, provider API addresses, sub-folders of the runtime
+# folder, sign-in details beyond issuer and client. The screen folds them under "advanced" in their group.
+ADVANCED_KEYS = frozenset(
+    {
+        "ENVIRONMENT",
+        "DEBUG",
+        "ASSISTANT_TIMEOUT_SECONDS",
+        "SHARED_MEMORY_LEASE_SECONDS",
+        "SHARED_MEMORY_NODE_TIMEOUT_SECONDS",
+        "COMPUTE_PREEMPTION_GRACE_SECONDS",
+        "COMPUTE_WORKER_REDIS_URL",
+        "COMPUTE_DOCKER_NETWORK",
+        "COMPUTE_ENVIRONMENT_PYTHONS",
+        "COMPUTE_ENVIRONMENT_IMAGES",
+        "COMPUTE_LAMBDA_API_URL",
+        "COMPUTE_RUNPOD_API_URL",
+        "COMPUTE_RUNPOD_DISK_GB",
+        "COMPUTE_KUBERNETES_DRAIN_SECONDS",
+        "COMPUTE_KUBERNETES_PULL_SECRET",
+        "COMPUTE_FAIR_SHARE_HOURS",
+        "DATA_STORAGE_PATH",
+        "MODEL_STORAGE_PATH",
+        "TEMP_PATH",
+        "LOG_PATH",
+        "S3_REGION",
+        "OIDC_AUDIENCE",
+        "OIDC_SCOPES",
+        "OIDC_ROLE_CLAIM",
+        "OIDC_DEFAULT_ROLE",
+        "DEPLOY_STACK",
+    }
+)
+
 _URL_CREDENTIALS = re.compile(r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)[^/@\s]+@")
 
 
@@ -65,6 +98,7 @@ class SettingField(BaseModel):
     pending: Any = Field(
         default=None, description="For a setting applied after a restart: the saved value waiting for that restart"
     )
+    advanced: bool = Field(default=False, description="Usually left at its default; the screen folds it in its group")
 
 
 class SettingGroup(BaseModel):
@@ -97,7 +131,9 @@ def _field(
         value = raw.value
     else:
         value = raw
-    field = SettingField(key=key, label=label, type=type_, value=value, help=help_, options=options or [])
+    field = SettingField(
+        key=key, label=label, type=type_, value=value, help=help_, options=options or [], advanced=key in ADVANCED_KEYS
+    )
     if key in runtime_settings.EDITABLE_KEYS:
         field.editable = True
         field.min, field.max = runtime_settings.limits(key)

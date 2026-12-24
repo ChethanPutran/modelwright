@@ -95,3 +95,22 @@ export function sectionsWithChanges(sections, changes) {
     sections.filter((s) => s.groups.some((g) => g.fields.some((f) => f.key in changes))).map((s) => s.id),
   );
 }
+
+// A group's fields split for the screen: `shown` (basic ones, plus advanced ones while the group is opened or while one
+// has an edit, an error or a saved value waiting for a restart) and `folded` (the advanced ones left behind the toggle).
+export function splitAdvanced(fields, { open = false, drafts = {}, errors = {} } = {}) {
+  const shown = [];
+  const folded = [];
+  for (const field of fields) {
+    const busy = field.key in drafts || field.key in errors || (field.pending !== null && field.pending !== undefined);
+    (field.advanced && !open && !busy ? folded : shown).push(field);
+  }
+  return { shown, folded };
+}
+
+// Saved values that wait for an API restart, as [{ section, field }] in catalog order.
+export function waitingForRestart(sections) {
+  return sections.flatMap((section) => section.groups.flatMap((g) => g.fields)
+    .filter((field) => field.pending !== null && field.pending !== undefined)
+    .map((field) => ({ section, field })));
+}

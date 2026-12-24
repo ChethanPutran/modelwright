@@ -86,3 +86,25 @@ test('sections with unsaved changes are named', () => {
   assert.deepEqual([...m.sectionsWithChanges(sections, { ORCHESTRATION_BACKEND: 'shared_memory' })], ['execution']);
   assert.deepEqual([...m.sectionsWithChanges(sections, {})], []);
 });
+
+test('advanced fields fold unless the group is open or the field is being changed or waits for a restart', () => {
+  const fs = [
+    { key: 'A', advanced: false },
+    { key: 'B', advanced: true },
+    { key: 'C', advanced: true, pending: 3 },
+    { key: 'D', advanced: true },
+  ];
+  const keys = (list) => list.map((f) => f.key);
+  const closed = m.splitAdvanced(fs, { drafts: { D: 1 } });
+  assert.deepEqual([keys(closed.shown), keys(closed.folded)], [['A', 'C', 'D'], ['B']]);
+  assert.deepEqual(keys(m.splitAdvanced(fs, { errors: { B: 'bad' } }).folded), ['D']);
+  assert.deepEqual(keys(m.splitAdvanced(fs, { open: true }).shown), ['A', 'B', 'C', 'D']);
+});
+
+test('saved values waiting for a restart are listed with their section', () => {
+  const sections = [
+    { id: 's1', groups: [{ fields: [{ key: 'A', pending: null }, { key: 'B', pending: 'x' }] }] },
+    { id: 's2', groups: [{ fields: [{ key: 'C', pending: false }] }] },
+  ];
+  assert.deepEqual(m.waitingForRestart(sections).map((w) => `${w.section.id}/${w.field.key}`), ['s1/B', 's2/C']);
+});

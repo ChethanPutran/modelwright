@@ -1,7 +1,8 @@
 // Settings as the design's preferences window: a side list of the catalog's sections (with a search over every setting)
 // next to a form of titled groups of right-aligned "Label:" rows. Everything comes from GET /settings/catalog: the
 // sections, groups and which fields apply (`visible_when`, followed as you edit). The section is in the URL
-// (?section=storage), the search too (?q=redis).
+// (?section=storage), the search too (?q=redis). Settings the catalog marks `advanced` fold under a toggle in their
+// group; saved values that wait for an API restart are listed above the form and marked on their tabs.
 // Values are set in backend/.env and each control names the variable that sets it. Fields the catalog marks `editable`
 // (with their min/max/step) can be changed here: Save sends PATCH /settings/runtime and shows its 422 errors by field.
 import { useCallback, useEffect, useState } from 'react';
@@ -12,7 +13,8 @@ import { apiService } from '../../services/api';
 import { DesignIcon, PageHeading, ToolbarActions, designPageSx } from '../../components/ui';
 import { MONO_STACK } from '../../components/Theme';
 import {
-  changedValues, fieldErrors, isVisible, searchSettings, sectionsWithChanges, visibilityNote,
+  changedValues, fieldErrors, isVisible, searchSettings, sectionsWithChanges, splitAdvanced, visibilityNote,
+  waitingForRestart,
 } from './settingsForm';
 import BackupPanel from './BackupPanel';
 import Can from '../../components/ui/Can.jsx';
@@ -213,6 +215,7 @@ export default function Settings() {
   const [drafts, setDrafts] = useState({}); // edited values of editable fields, by key
   const [errors, setErrors] = useState({}); // the backend's validation errors, by key ('' = not tied to a field)
   const [saving, setSaving] = useState(false);
+  const [openGroups, setOpenGroups] = useState(() => new Set()); // groups whose advanced settings are shown
   const [isAdmin, setIsAdmin] = useState(false); // backups, import, export and reset are admins' (GET /auth/me)
 
   useEffect(() => {
@@ -250,13 +253,25 @@ export default function Settings() {
   const changes = changedValues(allFields, drafts);
   const hasChanges = Object.keys(changes).length > 0;
   const unsaved = sectionsWithChanges(sections || [], changes);
+  const waiting = waitingForRestart(sections || []);
+  const restartTabs = new Set(waiting.map((w) => w.section.id));
+  const toggleGroup = (id) => setOpenGroups((open) => {
+    const next = new Set(open);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const hits = query ? searchSettings(sections || [], query) : [];
   // What the panel shows: the search's hits (hidden fields too, with why), or the current section's groups (only the
   // fields that apply to the values on screen; a group with none left is dropped).
   const blocks = query
     ? hits.map((h) => ({ key: `${h.section.id}/${h.group.title}`, where: h.section.label, group: h.group, fields: h.fields }))
-    : (current?.groups || []).map((g) => ({ key: g.title, group: g, fields: g.fields.filter((f) => isVisible(f, byKey, drafts)) }))
-      .filter((b) => b.fields.length);
+    : (current?.groups || []).map((g) => {
+      const key = `${current.id}/${g.title}`;
+      const applying = g.fields.filter((f) => isVisible(f, byKey, drafts));
+      const { shown, folded } = splitAdvanced(applying, { open: openGroups.has(key), drafts, errors });
+      const toggle = applying.some((f) => f.advanced);
+      return { key, group: g, fields: shown, folded: folded.length, open: openGroups.has(key), toggle };
+    }).filter((b) => b.fields.length || b.folded);
   const shownEditable = blocks.some((b) => b.fields.some((f) => f.editable));
   const save = () => {
     setSaving(true);
@@ -278,6 +293,11 @@ export default function Settings() {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {errors[''] && <Alert severity="error" sx={{ mb: 2 }}>{errors['']}</Alert>}
       {sections === null && <LinearProgress />}
+      {waiting.length > 0 && (
+        <Alert severity="info" sx={{ mb: 2, maxWidth: 1080, mx: 'auto' }}>
+          {`Saved, waiting for an API restart: ${waiting.map((w) => `${w.field.label} (${w.section.label})`).join(', ')}.`}
+        </Alert>
+      )}
 
       {current && (
         <Paper
@@ -312,6 +332,9 @@ export default function Settings() {
                   >
                     <DesignIcon name={SECTION_ICONS[s.icon] || 'settingsGeneral'} size={18} strokeWidth={1.6} color={on ? 'primary.main' : 'text.secondary'} />
                     <Box component="span" sx={{ flex: 1 }}>{s.label}</Box>
+                    {restartTabs.has(s.id) && (
+                      <Box component="span" aria-label="waiting for a restart" title="A saved value waits for an API restart" sx={{ fontSize: 11, color: 'warning.main' }}>↻</Box>
+                    )}
                     {unsaved.has(s.id) && (
                       <Box component="span" aria-label="unsaved changes" title="Unsaved changes" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'primary.main' }} />
                     )}
@@ -341,6 +364,13 @@ export default function Settings() {
                     note={query && !isVisible(field, byKey, drafts) ? visibilityNote(field, byKey) : ''}
                   />
                 ))}
+                {b.toggle && (
+                  <Box sx={{ gridColumn: { sm: 2 } }}>
+                    <Button size="small" sx={{ p: 0, minWidth: 0, textTransform: 'none', fontSize: 12 }} aria-expanded={b.open} onClick={() => toggleGroup(b.key)}>
+                      {b.open ? 'Hide advanced settings' : `Show ${b.folded} advanced setting${b.folded === 1 ? '' : 's'}`}
+                    </Button>
+                  </Box>
+                )}
               </Box>
             ))}
             {(shownEditable || hasChanges) && (

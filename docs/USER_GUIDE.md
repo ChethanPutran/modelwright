@@ -11,6 +11,10 @@ Deployment), each in titled groups. The search box above the tabs finds a settin
 `REDIS_URL`) or its help text, across every tab. A setting that only matters for a choice (the Redis settings for shared
 workers, the S3 settings for the S3 artifact store, an assistant provider's key) is shown only while that choice is
 made; search still finds it and says when it is used. A dot on a tab marks unsaved changes there.
+Settings most installations leave at their default (timeouts, provider API addresses, sub-folders of the runtime folder,
+OIDC details beyond issuer and client) are folded under "Show N advanced settings" in their group; one with an edit or a
+value waiting for a restart stays in view. Values saved here that only apply after an API restart are listed in a note
+above the form, and their tabs carry ↻ until the restart.
 
 | Setting | Variable | Takes effect |
 |---|---|---|
