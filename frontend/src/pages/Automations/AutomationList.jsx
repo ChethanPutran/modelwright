@@ -39,12 +39,7 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
       width={290}
       actions={(
         <Can action="write" what="create an automation">
-          <Box sx={{ display: 'flex', gap: '6px' }}>
-            {templates.length > 0 && (
-              <Button variant="outlined" onClick={(e) => setAnchor(e.currentTarget)} aria-haspopup="menu" sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>From template ▾</Button>
-            )}
-            <Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>+ New</Button>
-          </Box>
+          <Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5, whiteSpace: 'nowrap', flexShrink: 0 }}>+ New</Button>
         </Can>
       )}
     >
@@ -57,6 +52,13 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
         ))}
       </Menu>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        {templates.length > 0 && (
+          <Can action="write" what="create an automation">
+            <Button variant="outlined" onClick={(e) => setAnchor(e.currentTarget)} aria-haspopup="menu" sx={{ minHeight: 26, height: 26, fontSize: 12, mb: '6px', whiteSpace: 'nowrap', justifyContent: 'space-between' }}>
+              <span>From template</span><span aria-hidden="true">▾</span>
+            </Button>
+          </Can>
+        )}
         {automations.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>No automations yet.{templates.length > 0 && ' Start from a template, or add one with + New.'}</Typography>
         )}
