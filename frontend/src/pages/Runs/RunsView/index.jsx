@@ -20,6 +20,7 @@ import { apiService } from '../../../services/api';
 import { deleteRun, getMetrics, getRun, listRuns, rerun } from '../api';
 import { utcDate } from '../time';
 import RunChart from './RunChart';
+import RunSummaryTiles from './RunSummaryTiles';
 import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
@@ -94,6 +95,8 @@ export default function RunsView({ onOpenInBuilder }) {
   }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics]);
 
   const d = detail.data;
+  // Loss, accuracy and the learning rate belong to a run that trains; the other kinds show what their steps did.
+  const trains = (run?.run_kinds || []).includes('train');
   const step = trainingStep(run?.steps);
   const series = metrics.data?.metrics?.[step?.node_id] || {};
   const detailStep = (d?.steps || []).find((s) => s.node_id === step?.node_id) || d?.steps?.[0];
@@ -234,6 +237,8 @@ export default function RunsView({ onOpenInBuilder }) {
       {confirmDialog}
       {run && (
         <>
+          {trains ? (
+          <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Validation accuracy" value={fixed3(acc)}
                       hint={gain !== null ? `${gain >= 0 ? '+' : '−'}${Math.abs(gain).toFixed(3)} vs run #${d.previous_number}` : ' '}
@@ -248,6 +253,8 @@ export default function RunsView({ onOpenInBuilder }) {
                       hint={detailStep?.memory_reserved_gb != null ? `of ${detailStep.memory_reserved_gb} GB reserved` : ' '} />
           </Box>
           <RunChart series={series} epochs={detailStep?.epochs_total} epoch={detailStep?.epoch} />
+          </>
+          ) : <RunSummaryTiles run={run} now={now} />}
           <StepTable now={now} steps={run.steps || []} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
         </>
       )}

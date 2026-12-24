@@ -123,6 +123,7 @@ export default function LogsView({ executionId }) {
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading
         untitled
+        back={{ to: runId ? `/dashboard?tab=runs&run=${encodeURIComponent(runId)}` : '/dashboard?tab=runs', label: run?.run_number ? `Run #${run.run_number}` : 'Runs' }}
         beside={(
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Box component="select" aria-label="Step" value={nodeId || ''} onChange={(e) => pickStep(e.target.value || null)} disabled={!run}

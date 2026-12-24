@@ -1,11 +1,13 @@
 // Read-only code or text in a bordered monospace block that scrolls. With a title or step it gets a header with a copy
 // button (a command in a how-to); without one it is a plain block (YAML, JSON, logs). `look="design"` takes the
 // API & SDK design: a tinted header, a blue step disc and a light grey code area (a plain block loses its border).
+// `language` (yaml, json, python) colours the code; without it the language is guessed, and other text stays plain.
 import { useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { MONO_STACK } from '../Theme.jsx';
+import { HighlightedText } from './highlight.jsx';
 
-export default function CodeBlock({ code, children, title, step, aside, minHeight, maxHeight, sx, look = 'default' }) {
+export default function CodeBlock({ code, children, title, step, aside, minHeight, maxHeight, sx, look = 'default', language }) {
   const design = look === 'design';
   const [copied, setCopied] = useState(false);
   const text = code ?? children;
@@ -51,7 +53,7 @@ export default function CodeBlock({ code, children, title, step, aside, minHeigh
           flexGrow: 1, minHeight: minHeight ?? (hasHeader || design ? undefined : 120), maxHeight,
         }}
       >
-        {text}
+        {typeof text === 'string' ? <HighlightedText code={text} language={language} /> : text}
       </Box>
     </Box>
   );

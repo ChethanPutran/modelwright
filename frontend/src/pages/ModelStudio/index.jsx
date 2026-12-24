@@ -70,6 +70,7 @@ import { runGuardedDelete } from '../../utils/plannedAction';
 import { firstView } from './firstView.js';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
+import { blankTemplate } from './blankTemplate';
 import { ShareOutlined, FileDownloadOutlined } from '@mui/icons-material';
 
 // The unsaved draft belongs to the current project (switching projects reloads the app).
@@ -116,7 +117,8 @@ function Studio({ graphId }) {
   const params = useParams();
   // The graph in the URL (/studio/models/:graphId), or the one a sheet over the studio names (?graph=).
   // /studio/models/new is the working copy that is not saved yet; /studio/models is the list of graphs.
-  const routeGraphId = (graphId ?? params.graphId) === 'new' ? undefined : graphId ?? params.graphId;
+  const isNewCopy = (graphId ?? params.graphId) === 'new';
+  const routeGraphId = isNewCopy ? undefined : graphId ?? params.graphId;
   const flow = useReactFlow();
   const canvasRef = useRef(null);
   // The first view of a graph (firstView.js): 100 % when it fits, else fitted, but not below a readable zoom.
@@ -241,8 +243,8 @@ function Studio({ graphId }) {
         setCatalog({ ...components, byId });
         setTemplates(tmpl);
         setLoadError(null);
-        // A new working copy starts from the first starter graph (the list may also hold ranked choices without one).
-        const starter = tmpl.filter((t) => t.package)[1] || tmpl.find((t) => t.package);
+        // A new working copy starts from the blank graph (the list may also hold ranked choices without a package).
+        const starter = blankTemplate(tmpl);
         if (!useStudioStore.getState().doc && starter) {
           load({ graphId: null, pkg: structuredClone(starter.package), dirty: true });
         }
@@ -252,6 +254,15 @@ function Studio({ graphId }) {
       alive = false;
     };
   }, [reloadTick]);
+
+  // /studio/models/new is a new, unsaved model: when the studio still holds a saved graph (kept across visits), start
+  // over from the blank graph instead of showing that model under the "unsaved" name.
+  useEffect(() => {
+    if (!isNewCopy || !templates.length || !useStudioStore.getState().doc?.graphId) return;
+    const blank = blankTemplate(templates);
+    if (blank) load({ graphId: null, pkg: structuredClone(blank.package), dirty: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNewCopy, templates]);
 
   // Open the graph named in the URL (/studio/models/:graphId).
   useEffect(() => {

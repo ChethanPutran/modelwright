@@ -224,23 +224,65 @@ function Report({ reportId }) {
   );
 }
 
-// The design shows one report without a list pane: the one named in the URL (links from Models and Runs), else the
-// newest.
+// The list of reports (newest first): one row per evaluation, with the headline metrics; a row opens its report.
+function ReportList({ reports }) {
+  const navigate = useNavigate();
+  return (
+    <Panel title="Evaluations" bodySx={{ px: 0, pb: 0.5 }}>
+      <Table size="small" sx={COMPACT_TABLE_SX}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Model</TableCell>
+            <TableCell>Dataset</TableCell>
+            <TableCell>Split</TableCell>
+            <TableCell align="right">Samples</TableCell>
+            <TableCell>Headline</TableCell>
+            <TableCell>Run</TableCell>
+            <TableCell>Date</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {reports.map((r) => (
+            <TableRow
+              key={r.report_id} hover tabIndex={0} role="link" aria-label={`Open the evaluation of ${reportTitle(r)}`}
+              onClick={() => navigate(`/evaluation/${encodeURIComponent(r.report_id)}`)}
+              onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/evaluation/${encodeURIComponent(r.report_id)}`); }}
+              sx={{ cursor: 'pointer' }}
+            >
+              <TableCell>{reportTitle(r)}</TableCell>
+              <TableCell>{r.dataset_name}</TableCell>
+              <TableCell>{r.split}</TableCell>
+              <TableCell align="right">{r.samples.toLocaleString()}</TableCell>
+              <TableCell>
+                {Object.entries(r.headline || {}).map(([k, v]) => `${keyLabel(k)} ${formatMetric(v, 3)}`).join(' · ')}
+              </TableCell>
+              <TableCell>{r.run_number ? `Run #${r.run_number}` : '—'}</TableCell>
+              <TableCell>{shortDate(r.created_at)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Panel>
+  );
+}
+
+// /evaluation lists the evaluations; /evaluation/:reportId opens one (links from Models and Runs come here).
 export default function Evaluation() {
   const { reportId } = useParams();
   const list = useApiData(listReports);
   const reports = list.data?.items || [];
-  const selected = reportId || reports[0]?.report_id || null;
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      {list.error && <Alert severity="error">{list.error}</Alert>}
-      {!selected && !list.loading && !list.error && (
+      {list.error && !reportId && <Alert severity="error">{list.error}</Alert>}
+      {reportId && <Report key={reportId} reportId={reportId} />}
+      {!reportId && list.loading && <Typography variant="body2" color="text.secondary">Loading evaluations…</Typography>}
+      {!reportId && !list.loading && !list.error && !reports.length && (
         <Typography variant="body2" color="text.secondary">
           No evaluation reports yet. Add an Evaluate step to a pipeline to create one.
         </Typography>
       )}
-      {selected && <Report key={selected} reportId={selected} />}
+      {!reportId && reports.length > 0 && <ReportList reports={reports} />}
     </Box>
   );
 }

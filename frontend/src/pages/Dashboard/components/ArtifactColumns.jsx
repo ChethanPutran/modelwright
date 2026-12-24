@@ -14,7 +14,7 @@ const STATUS_COLOR = { running: 'info.main', failed: 'error.main', stopped: 'tex
 const Column = ({ children, label }) => (
   <Box role="listbox" aria-label={label} sx={{
     flex: '0 0 210px', borderRight: 1, borderColor: 'divider', p: '6px', boxSizing: 'border-box',
-    display: 'flex', flexDirection: 'column', gap: '1px', overflowY: 'auto',
+    display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto',
   }}>
     {children}
   </Box>
@@ -27,7 +27,7 @@ const Item = ({ state, onClick, children }) => (
     aria-selected={Boolean(state)}
     onClick={onClick}
     sx={{
-      display: 'flex', alignItems: 'center', gap: 1, height: 26, px: 1, borderRadius: '5px', fontSize: 12,
+      display: 'flex', alignItems: 'center', gap: 1, minHeight: 30, px: 1, borderRadius: '5px', fontSize: 12,
       cursor: 'pointer', flexShrink: 0,
       ...(state === 'selected' && { bgcolor: 'primary.main', color: 'primary.contrastText' }),
       ...(state === 'path' && { bgcolor: 'background.pathSelected' }),
@@ -139,8 +139,9 @@ export default function ArtifactColumns({ summary, query, onDownload, onLineage,
   const files = useApiData(overviewLoader).data?.files || [];
 
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', minHeight: '100%', lineHeight: 'normal' }}>
-      <Box sx={{ flex: '999 1 640px', minWidth: 0, overflowX: 'auto', display: 'flex' }}>
+    <Box sx={{ display: 'flex', flexWrap: 'nowrap', minHeight: '100%', lineHeight: 'normal' }}>
+      {/* The preview stays on the right at every width: the columns scroll sideways instead of pushing it below. */}
+      <Box sx={{ flex: '1 1 0', minWidth: 0, overflowX: 'auto', display: 'flex' }}>
         <Column label="Categories">
           {categories.map((c) => (
             <Item key={c.category} state={c.category === category ? 'selected' : null}
@@ -179,7 +180,7 @@ export default function ArtifactColumns({ summary, query, onDownload, onLineage,
       </Box>
       {artifact && (
         <Box component="aside" aria-label="Preview" sx={{
-          flex: '0 0 340px', borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector', p: 2,
+          flex: '0 0 340px', overflowY: 'auto', borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector', p: 2,
           boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: 12,
         }}>
           <Preview key={`${artifact}:${file}`} uri={artifact} file={file} onDownload={onDownload} onLineage={onLineage} onCopy={onCopy} />

@@ -82,6 +82,7 @@ export default function Federated() {
   if (!jobs.loading && !jobId) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
+        <PageHeading back={{ to: '/recipes', label: 'Recipes' }} />
         <Alert severity="info" sx={{ alignSelf: 'stretch' }}>No federated jobs in this project. A job trains one model over simulated sites; each site keeps its own data in this server&apos;s process.</Alert>
         <ActionNotice notice={action.notice} onClose={action.clear} />
         <Button variant="contained" disabled={action.busy} onClick={start}>Start a simulated job</Button>
@@ -94,6 +95,7 @@ export default function Federated() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', mt: '-18px', mx: '-20px', px: '20px', lineHeight: 'normal' }}>
       <PageHeading
+        back={{ to: '/recipes', label: 'Recipes' }}
         title={`Federated training · ${j.name}`}
         tag={j.preview ? 'PREVIEW' : undefined}
         subtitle={`${j.model_label} · ${plural(j.sites.length, j.site_noun || 'site')} · coordinator on ${j.coordinator}`}

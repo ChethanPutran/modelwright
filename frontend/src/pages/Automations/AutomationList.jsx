@@ -1,5 +1,6 @@
 // The automations of the project in the list pane: an enable switch, the name and the backend's status line.
-import { Box, Button, ButtonBase, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Button, ButtonBase, Menu, MenuItem, Typography } from '@mui/material';
 import ListPane from '../../components/ui/ListPane';
 import Can from '../../components/ui/Can.jsx';
 
@@ -30,16 +31,34 @@ function Toggle({ on, label, onChange }) {
   );
 }
 
-export default function AutomationList({ automations, selectedId, onSelect, onToggle, onNew }) {
+export default function AutomationList({ automations, selectedId, onSelect, onToggle, onNew, templates = [], onTemplate }) {
+  const [anchor, setAnchor] = useState(null);
   return (
     <ListPane
       title="Automations"
       width={290}
-      actions={<Can action="write" what="create an automation"><Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>+ New</Button></Can>}
+      actions={(
+        <Can action="write" what="create an automation">
+          <Box sx={{ display: 'flex', gap: '6px' }}>
+            {templates.length > 0 && (
+              <Button variant="outlined" onClick={(e) => setAnchor(e.currentTarget)} aria-haspopup="menu" sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>From template ▾</Button>
+            )}
+            <Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5 }}>+ New</Button>
+          </Box>
+        </Can>
+      )}
     >
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        {templates.map((t) => (
+          <MenuItem key={t.id} onClick={() => { setAnchor(null); onTemplate(t); }} sx={{ display: 'block', maxWidth: 360, whiteSpace: 'normal' }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography>
+            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{t.description}</Typography>
+          </MenuItem>
+        ))}
+      </Menu>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         {automations.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>No automations yet.</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>No automations yet.{templates.length > 0 && ' Start from a template, or add one with + New.'}</Typography>
         )}
         {automations.map((a) => {
           const selected = a.id === selectedId;

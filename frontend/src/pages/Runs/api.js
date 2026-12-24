@@ -84,3 +84,8 @@ export async function downloadAuditBundle(id) {
 export const getLineage = (uri, direction = 'both') => apiService.request('/pipelines/lineage', { params: { uri, direction } });
 /** Stored run artifacts, optionally of one kind (model_path, checkpoint, ...). */
 export const listArtifacts = (kind) => apiService.request('/pipelines/artifacts', { params: { kind } });
+
+/** Saved comparisons of the project (newest first), optionally of one run kind. */
+export const listComparisons = (kind) => apiService.request('/comparisons', { params: { kind: kind || undefined } });
+export const createComparison = (body) => apiService.request('/comparisons', { method: 'POST', data: body });
+export const deleteComparison = (id) => apiService.request(`/comparisons/${encodeURIComponent(id)}`, { method: 'DELETE' });

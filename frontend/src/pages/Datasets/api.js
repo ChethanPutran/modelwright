@@ -34,3 +34,5 @@ export const getProfile = (id, version) => apiService.request(`${ds(id)}/profile
 /** Choose the column to predict ({ column: null } clears it); statistics then show its balance, baseline and leakage. */
 export const setTarget = (id, version, { column, task = 'auto' }) =>
   apiService.request(`${ds(id)}/target`, { method: 'PUT', params: { version }, data: { column, task } });
+/** Suggested charts for exploring a version, by what it holds: generic chart specs (bar, box, scatter, line). */
+export const getEda = (id, version) => apiService.request(`${ds(id)}/eda`, { params: { version } });

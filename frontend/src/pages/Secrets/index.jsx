@@ -39,7 +39,7 @@ export default function Secrets() {
   if (loading) return <><WorkspaceSettingsPane active="secrets" /><LinearProgress /></>;
   if (error) return <><WorkspaceSettingsPane active="secrets" /><Alert severity="error">Could not load secrets: {error}</Alert></>;
 
-  const { secrets, usage, stages, projectName, runs } = data;
+  const { secrets, usage, stages, projectName, runs, kinds } = data;
   const stageLabel = (id) => stages.find((s) => s.id === id)?.label || keyLabel(id);
   const due = secrets.filter((s) => DUE[s.rotation_state]);
 
@@ -111,7 +111,7 @@ export default function Secrets() {
 
       <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <AddSecretForm
-          nameRef={nameRef} stages={stages} runs={runs}
+          nameRef={nameRef} stages={stages} runs={runs} kinds={kinds}
           onAdd={(form) => act(() => createSecret(form), `${form.name} added.`)}
         />
         <Panel variant="card" title="Recent use">

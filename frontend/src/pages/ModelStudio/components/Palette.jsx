@@ -12,17 +12,36 @@ const ROW = {
   '&:hover': { bgcolor: 'action.hover' },
 };
 
+const GROUP_HEADER = {
+  display: 'flex', alignItems: 'center', gap: '6px', fontSize: 11, fontWeight: 700, color: 'text.primary', textTransform: 'uppercase',
+  letterSpacing: 0.4, p: '12px 8px 4px', cursor: 'pointer', userSelect: 'none', background: 'none', border: 0, width: '100%', textAlign: 'left',
+};
+
 const Palette = ({ catalog, onAdd, onAddPort }) => {
   const [query, setQuery] = useState('');
+  // Groups the user folded; a search opens them all, so a match is never hidden.
+  const [folded, setFolded] = useState(() => new Set());
+  const toggleGroup = (name) => setFolded((prev) => {
+    const next = new Set(prev);
+    if (next.has(name)) next.delete(name); else next.add(name);
+    return next;
+  });
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const match = (c) =>
       !q || c.label.toLowerCase().includes(q) || c.summary.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
-    return catalog.categories
+    const categories = catalog.categories
       .map((cat) => ({ ...cat, items: catalog.components.filter((c) => c.category === cat.id && match(c)) }))
       .filter((cat) => cat.items.length > 0);
+    // The backend names the groups (their order and each category's group); the package's own blocks come last.
+    const names = [...new Set([...(catalog.groups || []), 'Other']), 'My blocks'];
+    const groupOf = (cat) => (cat.id === 'subgraph' ? 'My blocks' : cat.group || 'Other');
+    return names
+      .map((name) => ({ name, categories: categories.filter((cat) => groupOf(cat) === name) }))
+      .filter((g) => g.categories.length > 0);
   }, [catalog, query]);
+  const searching = Boolean(query.trim());
   const ports = !query.trim() || 'input output'.includes(query.trim().toLowerCase());
 
   return (
@@ -38,26 +57,41 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
         />
       </Box>
       <Box sx={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1px', mx: '-8px', px: '8px' }}>
-        {grouped.map((cat, i) => (
-          <Box key={cat.id} sx={{ display: 'contents' }}>
-            <Typography sx={{ ...HEADER, pt: i === 0 ? '6px' : '10px' }}>{cat.id === 'subgraph' ? 'My blocks' : cat.label}</Typography>
-            {cat.items.map((c) => (
-              <Tooltip key={c.id} title={c.available === false && c.disabled_note ? `${c.summary} (${c.disabled_note})` : c.summary} placement="right" enterDelay={600}>
-                <Box
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData(DRAG_TYPE, c.id);
-                    e.dataTransfer.effectAllowed = 'move';
-                  }}
-                  onDoubleClick={() => onAdd(c.id)}
-                  sx={{ ...ROW, color: c.subgraph ? 'info.main' : 'text.primary', opacity: c.available === false ? 0.5 : 1 }}
-                >
-                  {c.label}
+        {grouped.map((group) => {
+          const open = searching || !folded.has(group.name);
+          const count = group.categories.reduce((n, cat) => n + cat.items.length, 0);
+          return (
+            <Box key={group.name} sx={{ display: 'contents' }}>
+              <Box component="button" type="button" aria-expanded={open} onClick={() => toggleGroup(group.name)} sx={GROUP_HEADER}>
+                <Box component="span" aria-hidden sx={{ width: 10, fontSize: 9 }}>{open ? '▾' : '▸'}</Box>
+                {group.name}
+                <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary', ml: 'auto' }}>{count}</Box>
+              </Box>
+              {open && group.categories.map((cat) => (
+                <Box key={cat.id} sx={{ display: 'contents' }}>
+                  {(group.categories.length > 1 || cat.label !== group.name) && cat.id !== 'subgraph' && (
+                    <Typography sx={{ ...HEADER, pt: '6px' }}>{cat.label}</Typography>
+                  )}
+                  {cat.items.map((c) => (
+                    <Tooltip key={c.id} title={c.available === false && c.disabled_note ? `${c.summary} (${c.disabled_note})` : c.summary} placement="right" enterDelay={600}>
+                      <Box
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(DRAG_TYPE, c.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDoubleClick={() => onAdd(c.id)}
+                        sx={{ ...ROW, color: c.subgraph ? 'info.main' : 'text.primary', opacity: c.available === false ? 0.5 : 1 }}
+                      >
+                        {c.label}
+                      </Box>
+                    </Tooltip>
+                  ))}
                 </Box>
-              </Tooltip>
-            ))}
-          </Box>
-        ))}
+              ))}
+            </Box>
+          );
+        })}
         {ports && (
           <>
             <Typography sx={HEADER}>Graph</Typography>

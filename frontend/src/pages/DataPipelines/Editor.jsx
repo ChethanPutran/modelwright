@@ -313,12 +313,12 @@ export default function DataPipelineEditor() {
           )}
           {view === 'yaml' && (
             <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
-              <CodeBlock code={yaml ? yaml.text : 'Loading…'} sx={{ minHeight: 200 }} />
+              <CodeBlock code={yaml ? yaml.text : 'Loading…'} language="yaml" sx={{ minHeight: 200 }} />
             </Box>
           )}
           {view === 'code' && (
             <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
-              <CodeBlock code={code ? code.text : 'Loading…'} sx={{ minHeight: 200, opacity: code?.key === codeKey ? 1 : 0.6 }} />
+              <CodeBlock code={code ? code.text : 'Loading…'} language="python" sx={{ minHeight: 200, opacity: code?.key === codeKey ? 1 : 0.6 }} />
             </Box>
           )}
           {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} problems={(preview.diagnostics || []).map((d) => ({ ...d, title: nodes.find((x) => x.id === d.node_id)?.title || d.node_id }))} />}

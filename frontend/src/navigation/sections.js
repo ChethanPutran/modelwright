@@ -40,7 +40,7 @@ export const SECTIONS = [
       { id: 'recipes', label: 'Recipes', icon: 'recipes', path: '/recipes' },
       { id: 'compare', label: 'Compare', icon: 'compare', path: '/compare' },
       { id: 'sweeps', label: 'Sweeps', icon: 'sweeps', path: '/sweeps' },
-      { id: 'checkpoints', label: 'Checkpoints', icon: 'checkpoints', path: '/runs/latest/checkpoints' },
+      { id: 'checkpoints', label: 'Checkpoints', icon: 'checkpoints', path: '/checkpoints' },
     ],
   },
   {
@@ -139,6 +139,7 @@ function pageFor(pathname, search, storedTab) {
 
 // Screens reached from another screen rather than the sidebar: their toolbar title and the sidebar row they belong to.
 const DETAIL_SCREENS = [
+  { pattern: /^\/checkpoints\/?$/, title: 'Checkpoints', item: 'checkpoints' },
   { pattern: /^\/runs\/[^/]+\/checkpoints\/?$/, title: 'Checkpoints', item: 'checkpoints' },
   { pattern: /^\/deployments\/[^/]+\/monitoring\/?$/, title: 'Monitoring', item: 'monitoring' },
   { pattern: /^\/runs\/[^/]+\/failure\/?$/, title: 'Failed run', item: 'runs' },

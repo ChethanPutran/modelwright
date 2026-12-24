@@ -57,6 +57,7 @@ const Sweeps = lazy(() => import('./pages/Sweeps'));
 const Pipelines = lazy(() => import('./pages/Pipelines'));
 const PipelineOverview = lazy(() => import('./pages/Pipelines/Overview.jsx'));
 const Checkpoints = lazy(() => import('./pages/Runs/Checkpoints'));
+const CheckpointRuns = lazy(() => import('./pages/Runs/Checkpoints/RunList'));
 const FailedRun = lazy(() => import('./pages/Runs/FailedRun'));
 const Lineage = lazy(() => import('./pages/Runs/Lineage'));
 const Compare = lazy(() => import('./pages/Runs/Compare'));
@@ -146,6 +147,7 @@ function App() {
                 <Route path="/pipelines/:pipelineId/overview" element={<PipelineOverview />} />
                 <Route path="/sweeps" element={<Sweeps />} />
                 <Route path="/sweeps/:sweepId" element={<Sweeps />} />
+                <Route path="/checkpoints" element={<CheckpointRuns />} />
                 <Route path="/runs/:executionId/checkpoints" element={<Checkpoints />} />
                 <Route path="/runs/:executionId/failure" element={<FailedRun />} />
                 <Route path="/lineage" element={<Lineage />} />
