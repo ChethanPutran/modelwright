@@ -40,7 +40,7 @@ Rules:
 - [x] The Model Studio first view of a graph is readable and the sidebar counts follow navigation (ISS-0514).
 - [x] The Runs loss chart labels a language model's steps as steps while it is in its first epochs. Branch `fix/ui-cosmetics-2`.
 - [x] The Model Studio open dialog asks first and offers Delete anyway (ISS-0514).
-- [ ] Delete guard (ISS-0384, ISS-0394): a model graph a registered model was exported from is not guarded.
+- [x] Delete guard (ISS-0384, ISS-0394): a model graph a registered model was trained from is guarded (ISS-0570). Branch `fix/graph-delete-guard`.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base

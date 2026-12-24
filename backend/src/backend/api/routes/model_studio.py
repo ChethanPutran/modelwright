@@ -338,8 +338,8 @@ async def delete_graph(
     controller: ModelStudioController = Depends(get_model_studio_controller),
     force: bool = Query(False, description="delete although something uses it (the users are then left pointing at nothing)"),
 ) -> Response:
-    """Delete a model graph; refused with 409 (naming them) while a saved pipeline or a recipe uses it, unless
-    ``force`` is set."""
+    """Delete a model graph; refused with 409 (naming them) while a saved pipeline or a recipe uses it or a registered
+    model was trained from it, unless ``force`` is set."""
     users = await dependents.users_of_graph(current_project(request), graph_id)
     if users and not force:
         raise HTTPException(status_code=409, detail=dependents.refusal("model graph", users))
