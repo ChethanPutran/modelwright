@@ -55,3 +55,30 @@ def test_the_saved_pipelines_that_name_an_object_are_its_users(workspace: None) 
 def test_the_refusal_names_what_uses_it() -> None:
     text = dependents.refusal("recipe", [{"kind": "pipeline", "id": "pl_1", "name": "Gamma"}])
     assert text == "This recipe is used by saved pipeline 'Gamma'. Remove it from those first."
+
+
+class _Lineage:
+    def __init__(self, upstream: dict[str, list[str]]) -> None:
+        self.upstream = upstream
+
+    async def lineage(self, uri: str, project_id: str, direction: str) -> dict[str, Any]:
+        assert direction == "up"
+        nodes = [{"uri": u, "kind": u.split(":")[0]} for u in self.upstream.get(f"{project_id}/{uri}", [])]
+        return {"nodes": nodes, "edges": []}
+
+
+class _Registry:
+    async def list_models(self, project_id: str) -> list[dict[str, Any]]:
+        return [
+            {"name": "digits", "versions": [{"model_uri": "m/v2"}, {"model_uri": "m/v1"}]},
+            {"name": "other", "versions": [{"model_uri": "m/o1"}]},
+        ]
+
+
+def test_a_registered_model_trained_from_a_graph_uses_it() -> None:
+    runs = _Lineage({"default/m/v1": ["dataset:d1", "graph:mg_1"], "default/m/o1": ["graph:mg_2"]})
+    found = asyncio.run(dependents.models_trained_from("default", "mg_1", runs, _Registry()))
+    assert found == [{"kind": "registered_model", "id": "digits", "name": "digits"}]  # an older version is enough
+    assert asyncio.run(dependents.models_trained_from("elsewhere", "mg_1", runs, _Registry())) == []
+    text = dependents.refusal("model graph", found)
+    assert text == "This model graph is used by registered model 'digits'. Remove it from those first."
