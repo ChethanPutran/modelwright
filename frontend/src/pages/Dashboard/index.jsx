@@ -121,6 +121,8 @@ const Dashboard = () => {
     const offExec = subscribe('execution_update', (data) => {
       console.log('Execution update received:', data);
       execution.updatePipelineStatus(data);
+      // No run is polled for while none is live, so a run that starts elsewhere (CLI, an automation) shows up here.
+      if (!runs.liveCount) runs.refresh();
     });
 
     const offJob = subscribe('job_update', (data) => {
@@ -133,7 +135,7 @@ const Dashboard = () => {
       offJob();
       // No wsService.disconnect() here — the provider owns the socket lifecycle.
     };
-  }, [subscribe, execution.updatePipelineStatus, jobs.updateFromSocket]);
+  }, [subscribe, execution.updatePipelineStatus, jobs.updateFromSocket, runs.liveCount, runs.refresh]);
 
   // -------------------- Handlers --------------------
   const handleRun = useCallback(async () => {
