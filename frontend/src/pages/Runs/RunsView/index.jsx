@@ -50,16 +50,29 @@ const RUN_POLL_MS = 2000;
 const fixed3 = (v) => (typeof v === 'number' ? v.toFixed(3) : '—');
 const last = (points) => (points?.length ? points[points.length - 1][1] : null);
 
+// Runs are listed 50 at a time; the backend serves at most 200.
+const RUNS_PAGE = 50;
+const RUNS_MAX = 200;
+
 export default function RunsView({ onOpenInBuilder }) {
   // The moment the screen opened: step times and the running timer are measured to it.
   const [now] = useState(() => Date.now());
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
   // A paused run keeps status 'running' with control 'paused' (ISS-0254): show it as paused.
-  const runs = useApiData(
-    () => listRuns(50).then((all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
-    'runs',
+  // The list is fetched a page at a time: the newest PAGE runs first, more as you reach the end of the list.
+  const [limit, setLimit] = useState(RUNS_PAGE);
+  const page = useApiData(
+    () => listRuns(limit).then((all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
+    `runs|${limit}`,
   );
+  // While a bigger page is on its way the rows already shown stay.
+  const [kept, setKept] = useState(null);
+  if (page.data && page.data !== kept) setKept(page.data);
+  const runs = { ...page, data: page.data || kept };
+  const moreRuns = runs.data && runs.data.length >= limit && limit < RUNS_MAX
+    ? { onMore: () => setLimit((n) => Math.min(n + RUNS_PAGE, RUNS_MAX)), busy: page.loading }
+    : null;
   const kind = params.get('kind') || 'all';
   const kinds = kindOptions(runs.data);
   const setKind = (next) => setParams((p) => {
@@ -194,6 +207,7 @@ export default function RunsView({ onOpenInBuilder }) {
         selectedId={chosenId}
         onSelect={(id) => setParams((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true })}
         loading={runs.loading && !runs.data}
+        more={moreRuns}
         empty="No runs yet. Build a pipeline and press Run."
         footer={<Button variant="outlined" component={RouterLink} to="/compare" fullWidth sx={{ fontSize: 12 }}>Compare selected runs…</Button>}
         footerSx={{ borderTop: 0, p: 0, m: 'auto 12px 14px' }}
