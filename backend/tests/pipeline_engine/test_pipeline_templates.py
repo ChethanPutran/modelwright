@@ -97,3 +97,12 @@ def test_disabled_template_cannot_be_instantiated(monkeypatch: pytest.MonkeyPatc
     client = _client()
     assert client.get("/pipelines/templates").json()["templates"][0]["disabled"] is True
     assert client.post("/pipelines/templates/soon/instantiate").status_code == 409
+
+
+def test_keyword_spotting_turns_clips_into_spectrograms_before_the_graph_is_trained_and_served() -> None:
+    body = _client().post("/pipelines/templates/keyword_spotting/instantiate").json()
+    stages = body["stages"]
+    assert [s["type"] for s in stages] == ["featurize", "model_graph", "training", "evaluation", "deployment"]
+    assert stages[0]["config"]["modality"] == "audio"
+    assert stages[2]["config"]["graph_task"] == "classification"
+    assert templates.check_templates([t for t in templates.TEMPLATES if t.id == "keyword_spotting"]) == []
