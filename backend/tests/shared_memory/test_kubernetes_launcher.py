@@ -1,5 +1,6 @@
 """D23 phase 7a: the kubernetes runtime runs each unit as a pod (against a fake CoreV1Api; a real cluster is in
-``test_a_real_cluster_runs_a_unit_pod`` when KUBERNETES_TEST_CONTEXT names one)."""
+the ``test_a_real_cluster_*`` tests when KUBERNETES_TEST_CONTEXT names one, e.g. ``kind create cluster`` then
+KUBERNETES_TEST_CONTEXT=kind-kind; load the test image with ``kind load docker-image python:3.12-slim``)."""
 
 from __future__ import annotations
 
@@ -196,10 +197,15 @@ def test_the_runtime_needs_an_image_an_object_store_and_a_reachable_cluster(
 
 def test_without_a_cluster_the_runtime_says_why(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     pytest.importorskip("kubernetes")
+    from kubernetes.config import kube_config
+
     monkeypatch.setattr(settings, "COMPUTE_WORKER_IMAGE", "img")
     monkeypatch.setattr(settings, "ARTIFACT_STORE", "s3")
     monkeypatch.setattr(settings, "COMPUTE_KUBERNETES_CONTEXT", "")
     monkeypatch.setenv("KUBECONFIG", str(tmp_path / "missing"))
+    # The client read KUBECONFIG when it was imported: point its default at nothing too, or a machine with a cluster
+    # configured (a developer's, or CI's kind) finds ~/.kube/config.
+    monkeypatch.setattr(kube_config, "KUBE_CONFIG_DEFAULT_LOCATION", str(tmp_path / "missing"))
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
     reason = KubernetesLauncher(namespace="mw").availability().reason
     assert "no Kubernetes cluster is configured" in reason
@@ -262,22 +268,82 @@ def test_auto_runs_a_kubernetes_nodes_units_as_pods_with_the_images_python() -> 
     assert agent.heartbeat().runtime == "kubernetes"
 
 
-@pytest.mark.skipif(not os.environ.get("KUBERNETES_TEST_CONTEXT"), reason="KUBERNETES_TEST_CONTEXT names no cluster")
-def test_a_real_cluster_runs_a_unit_pod(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Against a real cluster (e.g. kind): a pod of a small image starts, runs and reports its exit code."""
-    import time
+# --- against a real cluster (kind in CI; .github/workflows/backend.yml) -------------------------------------------------
 
+real_cluster = pytest.mark.skipif(
+    not os.environ.get("KUBERNETES_TEST_CONTEXT"), reason="KUBERNETES_TEST_CONTEXT names no cluster"
+)
+# A worker that drains: SIGTERM is noted and ignored, as the worker finishes its step before it leaves.
+DRAINING = ["python", "-c", "import signal, time; signal.signal(signal.SIGTERM, lambda *_: None); time.sleep(600)"]
+
+
+@pytest.fixture
+def real_launcher(monkeypatch: pytest.MonkeyPatch) -> KubernetesLauncher:
     monkeypatch.setattr(settings, "COMPUTE_KUBERNETES_CONTEXT", os.environ["KUBERNETES_TEST_CONTEXT"])
     monkeypatch.setattr(settings, "COMPUTE_WORKER_IMAGE", os.environ.get("KUBERNETES_TEST_IMAGE", "python:3.12-slim"))
     monkeypatch.setattr(settings, "ARTIFACT_STORE", "s3")
+    monkeypatch.setattr(settings, "COMPUTE_KUBERNETES_DRAIN_SECONDS", 60)
     launcher = KubernetesLauncher(namespace=os.environ.get("KUBERNETES_TEST_NAMESPACE", "default"))
     assert launcher.availability().available, launcher.availability().reason
+    return launcher
+
+
+def _wait(check: Any, seconds: float = 180) -> Any:
+    import time
+
+    deadline = time.monotonic() + seconds
+    while not (result := check()) and time.monotonic() < deadline:
+        time.sleep(1)
+    return result
+
+
+@real_cluster
+def test_a_real_cluster_runs_a_unit_pod(real_launcher: KubernetesLauncher) -> None:
+    """A pod of a small image starts, runs and reports its exit code."""
     unit = ComputeUnit.make("kind-test", "cpu0", cpu_cores=0.5, memory_gb=0.25)
-    handle = launcher.start(unit, ["/venv/bin/python", "-c", "import sys; sys.exit(7)"], {})  # the image's python
+    handle = real_launcher.start(unit, ["python", "-c", "import sys; sys.exit(7)"], {})  # the image's python
     try:
-        deadline = time.monotonic() + 180
-        while (code := launcher.status(handle)) is None and time.monotonic() < deadline:
-            time.sleep(1)
-        assert code == 7
+        assert _wait(lambda: real_launcher.status(handle) is not None)
+        assert real_launcher.status(handle) == 7
     finally:
-        launcher.forget(handle)
+        real_launcher.forget(handle)
+
+
+@real_cluster
+def test_a_real_cluster_drains_adopts_and_stops_a_running_unit(real_launcher: KubernetesLauncher) -> None:
+    """A running pod is adopted by a restarted agent; a graceful stop leaves it draining (still running) until a hard
+    stop removes it."""
+    unit = ComputeUnit.make("kind-drain", "cpu0", cpu_cores=0.5, memory_gb=0.25)
+    handle = real_launcher.start(unit, DRAINING, {})
+    try:
+        def phase() -> str | None:
+            pod = real_launcher._core().read_namespaced_pod(handle.native, real_launcher.namespace())
+            return k8s._field(pod, "status", "phase")
+
+        assert _wait(lambda: phase() == "Running"), phase()
+        assert real_launcher.status(handle) is None
+
+        restarted = KubernetesLauncher(namespace=real_launcher.namespace())  # a new agent finds what is running
+        assert [(h.native, u.id) for h, u in restarted.adopt_all("kind-drain")] == [(handle.native, unit.id)]
+
+        real_launcher.stop(handle, graceful=True)
+        assert real_launcher.status(handle) is None  # draining: deletion asked, the worker still finishing
+        real_launcher.stop(handle, graceful=False)
+        assert _wait(lambda: real_launcher.status(handle) == EXIT_CODE_UNKNOWN, 90)
+        assert restarted.adopt_all("kind-drain") == []
+    finally:
+        real_launcher.forget(handle)
+
+
+@real_cluster
+def test_a_real_cluster_reports_an_image_that_cannot_be_pulled(
+    real_launcher: KubernetesLauncher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pod whose image never arrives is reported as exited, so the agent restarts or gives up instead of waiting."""
+    monkeypatch.setattr(settings, "COMPUTE_WORKER_IMAGE", "registry.invalid/modelwright/no-such-worker:0")
+    unit = ComputeUnit.make("kind-stuck", "cpu0", cpu_cores=0.5, memory_gb=0.25)
+    handle = real_launcher.start(unit, ["python", "-c", "pass"], {})
+    try:
+        assert _wait(lambda: real_launcher.status(handle) == EXIT_CODE_UNKNOWN, 120)
+    finally:
+        real_launcher.forget(handle)
