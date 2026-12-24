@@ -5,7 +5,7 @@ import {
   Alert, Box, Button, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { runLogsPath } from '../../navigation/objectRoutes';
 import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
 import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
@@ -21,7 +21,16 @@ import SampleThumb from './SampleThumb';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { ShareOutlined } from '@mui/icons-material';
 
-const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : s.model_uri);
+// A model by name; one without a registered name by what it is and a short id ("training · c9b69005"), never by its path.
+const shortModel = (uri) => {
+  const parts = String(uri || '').replace(/\/+$/, '').split('/');
+  const last = parts.pop() || '';
+  const id = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(last) ? last.slice(0, 8) : last;
+  return parts.length && parts[parts.length - 1] !== 'models' ? `${parts[parts.length - 1]} · ${id}` : id;
+};
+const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : shortModel(s.model_uri));
+// Where the model is stored, in the Artifacts column view.
+const modelHref = (uri) => `/dashboard?${new URLSearchParams({ tab: 'artifacts', category: 'model', artifact: uri })}`;
 const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const singular = (unit) => String(unit || 'samples').replace(/s$/, '');
 
@@ -233,6 +242,7 @@ function ReportList({ reports }) {
         <TableHead>
           <TableRow>
             <TableCell>Model</TableCell>
+            <TableCell>Location</TableCell>
             <TableCell>Dataset</TableCell>
             <TableCell>Split</TableCell>
             <TableCell align="right">Samples</TableCell>
@@ -249,7 +259,11 @@ function ReportList({ reports }) {
               onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/evaluation/${encodeURIComponent(r.report_id)}`); }}
               sx={{ cursor: 'pointer' }}
             >
-              <TableCell>{reportTitle(r)}</TableCell>
+              <TableCell title={r.model_uri}>{reportTitle(r)}</TableCell>
+              <TableCell>
+                <Link component={RouterLink} to={modelHref(r.model_uri)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+                      title={`Open ${r.model_uri} in Artifacts`} aria-label={`Open the model of ${reportTitle(r)} in Artifacts`}>Open</Link>
+              </TableCell>
               <TableCell>{r.dataset_name}</TableCell>
               <TableCell>{r.split}</TableCell>
               <TableCell align="right">{r.samples.toLocaleString()}</TableCell>
