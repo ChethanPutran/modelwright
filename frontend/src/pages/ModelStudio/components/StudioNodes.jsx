@@ -35,6 +35,12 @@ export const CARD_PORT_Y = 30;
 
 const KIND = { input: 'secondary.main', module: 'primary.main', loss: 'graph.customBar' };
 
+/** "[B, 32, 112, 112]": the size a node produces (its first output, as the checker worked it out), or '' before it is checked. */
+const outputSize = (info) => {
+  const t = Object.values(info?.outputs || {})[0];
+  return t?.shape ? `[${t.shape.join(', ')}]` : t?.label || '';
+};
+
 /** "uint8 [B, 3, 224, 224]": a declared port type as a card caption. */
 const typeCaption = (type) => (type ? `${type.dtype} [${(type.shape || []).join(', ')}]` : '');
 
@@ -134,7 +140,7 @@ const nodeBox = (selected, severity, io) => ({
 });
 
 export const ComponentNode = memo(({ data, selected }) => {
-  const { node, manifest, severity, pin, card, presence } = data;
+  const { node, manifest, info, severity, pin, card, presence } = data;
   const inputs = manifest?.inputs || [];
   const outputs = manifest?.outputs || [];
   const inline = manifest?.subgraph ? Object.keys(node.params || {}) : manifest?.ui?.inline_params || [];
@@ -142,6 +148,7 @@ export const ComponentNode = memo(({ data, selected }) => {
   const detail = node.note || paramSummary(inline, node.params);
   // A block shows its name in bold; a node the user labelled shows the label plainly.
   const bold = Boolean(manifest?.subgraph) && !node.label;
+  const size = outputSize(info);
   if (card) {
     return (
       <Card
@@ -163,8 +170,11 @@ export const ComponentNode = memo(({ data, selected }) => {
       {inputs.map((p, i) => (
         <Handle key={p.name} id={p.name} type="target" position={Position.Top} style={handleStyle(i, inputs.length)} />
       ))}
-      <Box component={bold ? 'b' : 'span'}>{node.label || manifest?.label || node.op}</Box>
-      {detail && <Box component="span" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{detail}</Box>}
+      {/* The small coloured square of the card design, then the name, the headline settings and the output size. */}
+      <Box component="span" aria-hidden="true" sx={{ width: 8, height: 8, flexShrink: 0, borderRadius: '2px', bgcolor: KIND[manifest?.category === 'loss' ? 'loss' : 'module'] }} />
+      <Box component={bold ? 'b' : 'span'} sx={{ flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{node.label || manifest?.label || node.op}</Box>
+      {detail && <Box component="span" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flexGrow: 1 }}>{detail}</Box>}
+      {size && <Box component="span" title={`Output ${size}`} sx={{ ml: 'auto', flexShrink: 0, fontFamily: MONO_STACK, fontSize: 10, color: 'text.secondary' }}>{size}</Box>}
       <Badge severity={severity} />
       {pin && !severity && (
         <ThreadPin thread={pin} size={22} sx={{ position: 'absolute', top: -11, right: -11, border: 2, borderColor: 'background.paper', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', fontSize: 11 }} />

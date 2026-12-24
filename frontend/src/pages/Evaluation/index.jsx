@@ -5,14 +5,16 @@ import {
   Alert, Box, Button, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { runLogsPath } from '../../navigation/objectRoutes';
 import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
-import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
+import { COMPACT_TABLE_SX, LIST_TABLE_SX, LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 import PageHeading from '../../components/ui/PageHeading';
 import ConfusionMatrix from '../../components/ui/ConfusionMatrix';
 import SliceTable from '../../components/ui/SliceTable';
 import { useApiData } from '../../hooks/useApiData';
+import { usePagedList } from '../../hooks/usePagedList';
+import LoadMore from '../../components/ui/LoadMore';
 import { errorText, PLANNED_ACTION_TEXT } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
 import { formatDelta, formatMetric, keyLabel } from '../../utils/metricFormat';
@@ -21,7 +23,16 @@ import SampleThumb from './SampleThumb';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { ShareOutlined } from '@mui/icons-material';
 
-const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : s.model_uri);
+// A model by name; one without a registered name by what it is and a short id ("training · c9b69005"), never by its path.
+const shortModel = (uri) => {
+  const parts = String(uri || '').replace(/\/+$/, '').split('/');
+  const last = parts.pop() || '';
+  const id = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(last) ? last.slice(0, 8) : last;
+  return parts.length && parts[parts.length - 1] !== 'models' ? `${parts[parts.length - 1]} · ${id}` : id;
+};
+const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : shortModel(s.model_uri));
+// Where the model is stored, in the Artifacts column view.
+const modelHref = (uri) => `/dashboard?${new URLSearchParams({ tab: 'artifacts', category: 'model', artifact: uri })}`;
 const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const singular = (unit) => String(unit || 'samples').replace(/s$/, '');
 
@@ -224,23 +235,75 @@ function Report({ reportId }) {
   );
 }
 
-// The design shows one report without a list pane: the one named in the URL (links from Models and Runs), else the
-// newest.
+// The list of reports (newest first): one row per evaluation, with the headline metrics; a row opens its report.
+function ReportList({ reports, more }) {
+  const navigate = useNavigate();
+  return (
+    <Panel title="Evaluations" bodySx={LIST_PANEL_BODY_SX}>
+      <Table size="small" aria-label="Evaluations" sx={LIST_TABLE_SX}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Model</TableCell>
+            <TableCell>Location</TableCell>
+            <TableCell>Dataset</TableCell>
+            <TableCell>Split</TableCell>
+            <TableCell align="right">Samples</TableCell>
+            <TableCell>Headline</TableCell>
+            <TableCell>Run</TableCell>
+            <TableCell>Date</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {reports.map((r) => (
+            <TableRow
+              key={r.report_id} hover tabIndex={0} role="link" aria-label={`Open the evaluation of ${reportTitle(r)}`}
+              onClick={() => navigate(`/evaluation/${encodeURIComponent(r.report_id)}`)}
+              onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/evaluation/${encodeURIComponent(r.report_id)}`); }}
+              sx={{ cursor: 'pointer' }}
+            >
+              <TableCell title={r.model_uri}>{reportTitle(r)}</TableCell>
+              <TableCell>
+                <Link component={RouterLink} to={modelHref(r.model_uri)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+                      title={`Open ${r.model_uri} in Artifacts`} aria-label={`Open the model of ${reportTitle(r)} in Artifacts`}>Open</Link>
+              </TableCell>
+              <TableCell>{r.dataset_name}</TableCell>
+              <TableCell>{r.split}</TableCell>
+              <TableCell align="right">{r.samples.toLocaleString()}</TableCell>
+              <TableCell>
+                {Object.entries(r.headline || {}).map(([k, v]) => `${keyLabel(k)} ${formatMetric(v, 3)}`).join(' · ')}
+              </TableCell>
+              <TableCell>{r.run_number ? `Run #${r.run_number}` : '—'}</TableCell>
+              <TableCell>{shortDate(r.created_at)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {more && <LoadMore onMore={more.onMore} busy={more.busy} />}
+    </Panel>
+  );
+}
+
+// Evaluations are listed 50 at a time; the page's cursor is what the backend gave for the next one.
+const loadReportsPage = (cursor) => listReports(cursor ? { cursor } : {}).then((page) => ({ items: page.items, next: page.next_cursor }));
+const idOfReport = (r) => r.report_id;
+
+// /evaluation lists the evaluations; /evaluation/:reportId opens one (links from Models and Runs come here).
 export default function Evaluation() {
   const { reportId } = useParams();
-  const list = useApiData(listReports);
-  const reports = list.data?.items || [];
-  const selected = reportId || reports[0]?.report_id || null;
+  const list = usePagedList(loadReportsPage, 'evaluation|reports', idOfReport);
+  const reports = list.data || [];
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      {list.error && <Alert severity="error">{list.error}</Alert>}
-      {!selected && !list.loading && !list.error && (
+      {list.error && !reportId && <Alert severity="error">{list.error}</Alert>}
+      {reportId && <Report key={reportId} reportId={reportId} />}
+      {!reportId && list.loading && <Typography variant="body2" color="text.secondary">Loading evaluations…</Typography>}
+      {!reportId && !list.loading && !list.error && !reports.length && (
         <Typography variant="body2" color="text.secondary">
           No evaluation reports yet. Add an Evaluate step to a pipeline to create one.
         </Typography>
       )}
-      {selected && <Report key={selected} reportId={selected} />}
+      {!reportId && reports.length > 0 && <ReportList reports={reports} more={list.more} />}
     </Box>
   );
 }

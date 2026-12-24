@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from backend.api.schemas.common import JobAccepted, ModelVersionSummary
 from backend.api.schemas.forms import CreateForm
@@ -61,10 +61,14 @@ def _http_error(exc: Exception) -> HTTPException:
     responses={200: {"content": {"application/json": {"example": MODELS_EXAMPLE}}}},
 )
 async def list_models(
-    http_request: Request, registry: ModelRegistry = Depends(get_model_registry)
+    http_request: Request,
+    limit: int | None = Query(None, ge=1, le=500, description="Page size; omitted = every model"),
+    offset: int = Query(0, ge=0, description="Models to skip"),
+    registry: ModelRegistry = Depends(get_model_registry),
 ) -> list[dict[str, Any]]:
     """Registered models of the current project with version count and the production/staging version."""
-    return await registry.list_models(current_project(http_request))
+    found = await registry.list_models(current_project(http_request))
+    return found[offset:] if limit is None else found[offset : offset + limit]
 
 
 @router.post("", response_model=RegisteredModel, status_code=status.HTTP_201_CREATED)

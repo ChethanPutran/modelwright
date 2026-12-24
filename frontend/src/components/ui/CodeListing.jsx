@@ -4,10 +4,11 @@
 import { useEffect, useRef } from 'react';
 import { Box } from '@mui/material';
 import { MONO_STACK } from '../Theme';
+import { TokenSource } from './highlight.jsx';
 
 const STUDIO_TINT = { primary: ['primary.main', 'graph.selectedTint'], warning: ['graph.customBar', 'graph.customTint'] };
 
-export default function CodeListing({ source, marks = {}, focusLine, sx, look = 'default' }) {
+export default function CodeListing({ source, marks = {}, focusLine, sx, look = 'default', language = 'python' }) {
   const ref = useRef(null);
   const studio = look === 'studio';
   useEffect(() => {
@@ -22,7 +23,7 @@ export default function CodeListing({ source, marks = {}, focusLine, sx, look = 
         overflow: 'auto', height: '100%', ...sx,
       }}
     >
-      {String(source || '').split('\n').map((text, i) => {
+      <TokenSource code={source} language={language}>{(tokens, spans) => String(source || '').split('\n').map((text, i) => {
         const n = i + 1;
         const tone = marks[n];
         const tint = studio && STUDIO_TINT[tone];
@@ -45,11 +46,11 @@ export default function CodeListing({ source, marks = {}, focusLine, sx, look = 
               {n}
             </Box>
             <Box component="span" sx={studio && /^\s*(#|""")/.test(text) ? { color: tone === 'warning' ? 'warning.main' : 'success.main' } : undefined}>
-              {text || ' '}
+              {(tokens[i] || []).length ? spans(tokens[i]) : ' '}
             </Box>
           </Box>
         );
-      })}
+      })}</TokenSource>
     </Box>
   );
 }

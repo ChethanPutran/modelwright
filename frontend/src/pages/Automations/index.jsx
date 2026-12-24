@@ -31,6 +31,7 @@ export default function Automations() {
   const [draft, setDraft] = useState(null);
   const [runs, setRuns] = useState({ items: [], error: null });
   const [pickers, setPickers] = useState({ datasets: [], pipelines: [] });
+  const [templates, setTemplates] = useState([]);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
@@ -40,6 +41,7 @@ export default function Automations() {
   useEffect(() => {
     let cancelled = false;
     api.getCatalog().then((c) => { if (!cancelled) setCatalog(c); }).catch((e) => !cancelled && fail(e));
+    api.getTemplates().then((t) => { if (!cancelled) setTemplates(Array.isArray(t) ? t : []); }).catch(() => {}); // templates are a convenience
     Promise.allSettled([api.listDatasets(), api.listPipelines()]).then(([ds, pl]) => {
       if (cancelled) return;
       setPickers({
@@ -115,6 +117,13 @@ export default function Automations() {
       setVersion((v) => v + 1);
     }
   };
+  // A template opens as an unsaved draft; what the user still has to pick is listed above it.
+  const createFromTemplate = (t) => {
+    setSelectedId(null);
+    setRuns({ items: [], error: null });
+    setDraft({ id: null, name: t.name, enabled: true, revision: null, trigger: t.trigger, conditions: t.conditions, actions: t.actions });
+    setNotice({ severity: 'info', text: `${t.description} Still to pick: ${t.needs.join('; ')}.` });
+  };
   const createNew = () => { setNotice(null); setSelectedId(null); setRuns({ items: [], error: null }); setDraft(newDraft(catalog)); };
 
   const optionsFor = (field) => {
@@ -141,7 +150,7 @@ export default function Automations() {
         <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>
       </PageHeading>
 
-      <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={createNew} />
+      <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={createNew} templates={templates} onTemplate={createFromTemplate} />
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, mt: '-2px', lineHeight: 'normal', '& .MuiTypography-root': { lineHeight: 'normal' } }}>
         {(!catalog || !list.loaded) && <LinearProgress />}

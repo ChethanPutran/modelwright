@@ -14,7 +14,8 @@ import ChartLegend from '../../components/ui/ChartLegend';
 import { useApiData } from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { chartPoints, formatPercent, keyLabel, shortDeploymentId } from '../../utils/metricFormat';
-import { getDeployment, getMonitoring, listAlerts } from './api';
+import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
+import { getDeployment, getMonitoring, listAlerts, listDeployments } from './api';
 import { deploymentTitle, replicaLine } from './format';
 import AlertRulesDialog from './AlertRulesDialog';
 
@@ -90,6 +91,8 @@ export default function Monitoring() {
   const metricsLoader = useCallback(() => getMonitoring(deploymentId, span), [deploymentId, span]);
   const alertsLoader = useCallback(() => listAlerts(deploymentId), [deploymentId]);
   const dep = useApiData(depLoader);
+  // The sidebar opens "latest"; with no deployment yet there is nothing to monitor, which is not an error.
+  const deployments = useApiData(listDeployments, deploymentId === 'latest' ? 'monitoring|deployments' : null);
   const metrics = useApiData(metricsLoader);
   const alerts = useApiData(alertsLoader);
   const m = metrics.data;
@@ -110,6 +113,10 @@ export default function Monitoring() {
     { key: 'p95', label: 'p95', points: p95, color: 'orange.main' },
   ];
   const link = m?.banner_link;
+
+  if (deploymentId === 'latest' && Array.isArray(deployments.data) && deployments.data.length === 0) {
+    return <ProjectEmptyScreen area="deployments" title="Monitoring" />;
+  }
 
   return (
     // The design's content padding is 16 px at the top, 2 px less than the shell's.

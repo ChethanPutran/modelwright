@@ -12,6 +12,7 @@ import { setBuilderPrefill } from '../../../utils/builderPrefill';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions, listDatasets } from '../api';
 import { builderTarget } from '../builderTarget';
 import { producerInfo } from '../producer';
+import EdaTab from './EdaTab';
 import QualityTab from './QualityTab';
 import SamplesTab from './SamplesTab';
 import StatisticsTab from './StatisticsTab';
@@ -20,6 +21,7 @@ import VersionsTab from './VersionsTab';
 const TABS = [
   { id: 'samples', label: 'Samples' },
   { id: 'statistics', label: 'Statistics' },
+  { id: 'eda', label: 'Explore' },
   { id: 'quality', label: 'Quality' },
   { id: 'versions', label: 'Versions' },
 ];
@@ -118,6 +120,7 @@ export default function DatasetExplorer() {
         <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isImage={summary.data?.modality === 'image'} modality={summary.data?.modality}
           hasSynthetic={(producer?.synthetic_rows || 0) > 0} />
       )}
+      {tab === 'eda' && <EdaTab datasetId={datasetId} version={version} />}
       {tab === 'quality' && <QualityTab datasetId={datasetId} version={version} quality={quality.data} />}
       {tab === 'versions' && (
         <VersionsTab versions={versionList} selected={version} onSelect={setPicked} diff={diff.data} unit={unit} />

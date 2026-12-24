@@ -36,6 +36,7 @@ class DataSourceProvider(Contract):
     note: str | None = Field(None)
     result_types: list[Literal["datasets", "models"]] = Field(description="hubs only")
     sort_options: list[DataSourceProviderSortOptionsItem] = Field(description="hubs only")
+    needs_secret: bool = Field(False, description="searching needs a project secret with the hub's credentials (Kaggle)")
 
 
 class DataSourceProviderSortOptionsItem(Contract):
@@ -170,6 +171,7 @@ class StorageConnection(Contract):
         "id": "sc_7d1e0a4b9c2f3e18",
         "provider_id": "s3",
         "uri": "s3://retina-raw",
+        "display_uri": "s3://retina-raw",
         "access": "read_only",
         "status": "connected",
         "detail": None,
@@ -180,6 +182,7 @@ class StorageConnection(Contract):
     id: str
     provider_id: str = Field(description="e.g. 's3', 'local'")
     uri: str = Field(description="e.g. 's3://retina-raw'")
+    display_uri: str = Field(description="The uri as the screen shows it: a local folder relative to the application root")
     access: Literal["read_only", "read_write"]
     status: Literal["connected", "error"]
     detail: str | None = Field(None, description="error text")

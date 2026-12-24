@@ -13,6 +13,7 @@ import { createRecipe, deleteRecipe, getRecipeCreateForm, listRecipes } from './
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function RecipeList() {
   const navigate = useNavigate();
@@ -41,7 +42,7 @@ export default function RecipeList() {
       {recipes.loading && <LinearProgress />}
       {recipes.error && <Alert severity="error">{recipes.error}</Alert>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
-      <Panel title="Training recipes" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Training recipes" bodySx={LIST_PANEL_BODY_SX}>
         {recipes.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No recipes yet.</Typography>
         ) : (

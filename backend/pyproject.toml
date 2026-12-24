@@ -87,6 +87,10 @@ cloud-storage = [
 diffusion = [
     "diffusers>=0.43",
 ]
+hubs = [
+    "kaggle>=2.2.6",
+    "openml>=0.15.2",
+]
 
 [project.scripts]
 backend = "backend:main"

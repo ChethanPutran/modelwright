@@ -10,7 +10,7 @@ import PageHeading from '../../components/ui/PageHeading';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
-import { createConnection, deleteConnection, getConnectionForm, getConnections, updateConnection, getFilters, getProviders, searchHub } from './api';
+import { createConnection, deleteConnection, getConnectionForm, getConnections, updateConnection, getFilters, getProviders, searchHub, listSecrets } from './api';
 import ImportDialog from './ImportDialog';
 import ResultCard from './ResultCard';
 import SourcesPane from './SourcesPane';
@@ -56,20 +56,25 @@ export default function DataSources() {
   });
 
   const filterKey = activeFilters.join(',');
+  // A hub that needs credentials (Kaggle) is searched once a project secret holding them is picked.
+  const secrets = useApiData(listSecrets);
+  const [secretChoice, setSecretChoice] = useState('');
+  const tokenSecret = provider?.needs_secret ? secretChoice : '';
+  const waitingForSecret = Boolean(provider?.needs_secret && !tokenSecret);
   const results = useApiData(
-    () => providerId && sort && searchHub(providerId, { q, type, sort, filters: activeFilters }),
-    `${providerId}|${q}|${type}|${sort}|${filterKey}`,
+    () => providerId && sort && !waitingForSecret && searchHub(providerId, { q, type, sort, filters: activeFilters, tokenSecret }),
+    `${providerId}|${q}|${type}|${sort}|${filterKey}|${tokenSecret}|${waitingForSecret}`,
   );
   const [selectedRef, setSelectedRef] = useState(null);
   const [importing, setImporting] = useState(null);
 
   const removeConnection = async (c) => {
     const ok = await confirm({
-      title: `Remove ${c.uri}?`,
+      title: `Remove ${c.display_uri ?? c.uri}?`,
       message: 'The connection is forgotten. Nothing in the bucket or folder is deleted, and datasets already imported stay.',
       confirmLabel: 'Remove', destructive: true,
     });
-    if (ok) action.run(() => deleteConnection(c.id).then(connections.reload), `Removed ${c.uri}.`);
+    if (ok) action.run(() => deleteConnection(c.id).then(connections.reload), `Removed ${c.display_uri ?? c.uri}.`);
   };
   const editing = connecting && connecting !== 'new' ? connecting : null;
   const editInitial = useMemo(
@@ -95,6 +100,13 @@ export default function DataSources() {
         {!browsed && provider?.result_types?.length > 1 && (
           <SegmentedControl variant="pill" ariaLabel="Result type" value={type} onChange={setType}
                             options={provider.result_types.map((t) => ({ id: t, label: TYPE_LABEL[t] || t }))} />
+        )}
+        {provider?.needs_secret && !browsed && (
+          <Box component="select" aria-label="Credentials secret" value={secretChoice} onChange={(e) => setSecretChoice(e.target.value)}
+               sx={{ ...field, font: 'inherit', borderRadius: '6px', fontSize: 12, color: 'text.primary' }}>
+            <option value="">Credentials secret…</option>
+            {(secrets.data || []).map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+          </Box>
         )}
         {provider && !browsed && (
           <Box component="select" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}
@@ -138,7 +150,12 @@ export default function DataSources() {
       </Box>
       {results.loading && <LinearProgress />}
       {results.error && <Alert severity="error">{results.error}</Alert>}
-      {!results.loading && !items.length && provider && <Box sx={{ p: '14px 20px', fontSize: 12, color: 'text.secondary' }}>No results.</Box>}
+      {waitingForSecret && (
+        <Box sx={{ p: '14px 20px', fontSize: 12, color: 'text.secondary' }}>
+          {`${provider.name} needs credentials: pick a project secret holding ${provider.note?.replace('Needs a secret ', '') || 'them'} above. Add one under Secrets (allowed for data collection).`}
+        </Box>
+      )}
+      {!results.loading && !waitingForSecret && !items.length && provider && <Box sx={{ p: '14px 20px', fontSize: 12, color: 'text.secondary' }}>No results.</Box>}
       {!provider && !providers.loading && <Box sx={{ p: '14px 20px', fontSize: 12, color: 'text.secondary' }}>No public source is available.</Box>}
       <Box sx={{ p: '14px 20px', display: 'grid', gap: '12px', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', alignContent: 'start' }}>
         {items.map((item) => (

@@ -202,3 +202,59 @@ def test_a_key_file_is_made_when_no_key_is_set(tmp_path: Path, monkeypatch: pyte
 def test_store_usage_rejects_a_bad_cursor(client: TestClient) -> None:
     assert client.get("/api/v1/secrets/usage", params={"cursor": "%%"}).status_code == 422
     assert asyncio.run(get_secret_store().list_secrets("default")) == []
+
+
+GCP_KEY = '{"type": "service_account", "client_email": "a@b.iam.gserviceaccount.com", "private_key": "-----BEGIN"}'
+AZURE_CONN = "DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=abc==;EndpointSuffix=core.windows.net"
+
+
+def test_secret_types_list_each_cloud(client: TestClient) -> None:
+    types = client.get("/api/v1/secrets/types").json()
+    assert {t["provider"] for t in types} >= {"aws", "gcp", "azure", "huggingface"}
+    assert all(t["format_hint"] and t["suggested_name"] for t in types)
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("aws_access_keys", "AKIAEXAMPLE:wJalrSecret"),
+        ("gcp_service_account", GCP_KEY),
+        ("azure_connection_string", AZURE_CONN),
+        ("azure_service_principal", '{"tenant_id": "t", "client_id": "c", "client_secret": "s"}'),
+        ("huggingface_token", "hf_abc123"),
+    ],
+)
+def test_add_secret_accepts_a_well_formed_value(client: TestClient, kind: str, value: str) -> None:
+    resp = client.post(
+        "/api/v1/secrets",
+        json={"name": "CLOUD_KEY", "value": value, "scope": "project", "stages": ["data_collection"], "kind": kind},
+    )
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("aws_access_keys", "justonetoken"),
+        ("gcp_service_account", "not json"),
+        ("gcp_service_account", '{"type": "authorized_user"}'),
+        ("azure_connection_string", "AccountName=only"),
+        ("huggingface_token", "abc"),
+    ],
+)
+def test_add_secret_rejects_a_malformed_value_without_echoing_it(client: TestClient, kind: str, value: str) -> None:
+    resp = client.post(
+        "/api/v1/secrets",
+        json={"name": "CLOUD_KEY", "value": value, "scope": "project", "stages": ["data_collection"], "kind": kind},
+    )
+    assert resp.status_code == 422
+    assert value not in resp.text
+    assert client.get("/api/v1/secrets").json() == []
+
+
+def test_add_secret_without_a_kind_is_unchecked(client: TestClient) -> None:
+    assert _add(client, value="anything").status_code == 201
+
+
+def test_add_secret_with_unknown_kind_is_refused(client: TestClient) -> None:
+    assert _add(client, kind="nope").status_code == 422

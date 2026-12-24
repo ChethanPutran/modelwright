@@ -12,6 +12,7 @@ import { formatAgo } from '../../utils/format';
 import { createGenerator, deleteGenerator, getGenerator, listGenerators, listKinds } from './api';
 import { MODALITY_LABELS } from './generatorDocument';
 import NewGeneratorDialog from './NewGeneratorDialog.jsx';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const ACTIVE = ['running', 'queued', 'pending', 'paused'];
 const POLL_MS = 5000;
@@ -102,7 +103,7 @@ export default function DataGenerators() {
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {state.error && <Alert severity="error">{state.error}</Alert>}
-      <Panel title="Data generators" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Data generators" bodySx={LIST_PANEL_BODY_SX}>
         {state.loading && <LinearProgress />}
         {!state.loading && state.items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>

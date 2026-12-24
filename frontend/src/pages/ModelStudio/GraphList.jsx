@@ -11,7 +11,9 @@ import { apiService } from '../../services/api';
 import { formatAgo } from '../../utils/format';
 import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import ActionButton from '../../components/ui/ActionButton.jsx';
+import { blankTemplate } from './blankTemplate';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function ModelGraphs() {
   const navigate = useNavigate();
@@ -21,13 +23,13 @@ export default function ModelGraphs() {
   const items = Array.isArray(list.data) ? list.data : [];
   const open = (id) => navigate(`/studio/models/${encodeURIComponent(id)}`);
 
-  // A new model starts from the first starter graph, as the studio's own new working copy does.
+  // A new model starts from the blank graph, as the studio's own new working copy does.
   const create = async () => {
     const name = await confirm({ title: 'New model', input: { label: 'Name' }, confirmLabel: 'Create' });
     if (!name) return;
     const outcome = await runAction(async () => {
       const templates = await apiService.getModelTemplates();
-      const starter = templates.filter((t) => t.package)[1] || templates.find((t) => t.package);
+      const starter = blankTemplate(templates);
       if (!starter) throw new Error('There is no starter graph to create a model from');
       return apiService.createModelGraph({ ...structuredClone(starter.package), name });
     });
@@ -58,11 +60,13 @@ export default function ModelGraphs() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 1200 }}>
       <ToolbarActions>
+        {/* The task wizard picks the modality, task and data, then starts from a matching graph. */}
+        <Can action="write" what="create a model graph"><Button variant="outlined" onClick={() => navigate('/new')}>Task wizard</Button></Can>
         <Can action="write" what="create a model graph"><Button variant="contained" startIcon={<AddIcon />} onClick={create}>New model</Button></Can>
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {list.error && <Alert severity="error">{list.error}</Alert>}
-      <Panel title="Models" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Models" bodySx={LIST_PANEL_BODY_SX}>
         {list.loading && <LinearProgress />}
         {!list.loading && items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>

@@ -6,13 +6,14 @@ import { formatTime } from '../../utils/format';
 import { getCourseBundles } from './api';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { FileDownloadOutlined } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function BundlesView({ onDownload }) {
   const { data, error, loading } = useApiData(getCourseBundles);
   if (loading) return <LinearProgress />;
   if (error) return <Alert severity="error">Could not load the course bundles: {error}</Alert>;
   return (
-    <Panel title="Published bundles" bodySx={{ px: 0, pb: 0.5 }}>
+    <Panel title="Published bundles" bodySx={LIST_PANEL_BODY_SX}>
       {data.length === 0 ? <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>Nothing published yet.</Typography> : (
         <Table size="small" aria-label="Published bundles">
           <TableHead><TableRow><TableCell>Title</TableCell><TableCell>File</TableCell><TableCell>Published</TableCell><TableCell /></TableRow></TableHead>

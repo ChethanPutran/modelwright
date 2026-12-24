@@ -240,7 +240,9 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
 // item count and the search in the toolbar.
 export const ArtifactsTab = () => {
   const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'list' ? 'list' : 'columns';
+  // The list is the default view. A link that names an artifact (`artifact=`, from an evaluation or a model) opens the
+  // column view, where that artifact is selected; `view=` in the address always wins.
+  const view = params.get('view') || (params.get('artifact') ? 'columns' : 'list');
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const [notice, setNotice] = useState(null);
@@ -249,7 +251,7 @@ export const ArtifactsTab = () => {
 
   const setView = (next) => setParams((prev) => {
     const p = new URLSearchParams(prev);
-    if (next === 'list') p.set('view', 'list'); else p.delete('view');
+    p.set('view', next);
     return p;
   });
   const download = async (artifact) => {

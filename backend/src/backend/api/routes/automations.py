@@ -10,6 +10,7 @@ from backend.api.schemas.automations import (
     AutomationCatalog,
     AutomationRun,
     AutomationSummary,
+    AutomationTemplate,
     AutomationToggle,
     AutomationWrite,
 )
@@ -20,6 +21,7 @@ from backend.core.features.automations import (
     AutomationNotFoundError,
     AutomationService,
 )
+from backend.core.features.automations.templates import templates
 from backend.core.features.workspace.people import actor_of
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.dependencies.studio import get_automation_service
@@ -43,6 +45,12 @@ ERRORS = (AutomationNotFoundError, AutomationConflictError, AutomationError)
 async def get_catalog(service: AutomationService = Depends(get_automation_service)) -> AutomationCatalog:
     """Trigger, condition and action types with their form fields."""
     return AutomationCatalog.model_validate(service.catalog())
+
+
+@router.get("/templates", response_model=list[AutomationTemplate])
+async def get_templates() -> list[AutomationTemplate]:
+    """Starting points: common automations with their trigger, conditions and actions filled in."""
+    return [AutomationTemplate.model_validate(t) for t in templates()]
 
 
 @router.get("", response_model=list[AutomationSummary])

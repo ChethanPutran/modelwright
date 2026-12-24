@@ -10,6 +10,7 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { getPlugins, installPlugin, updatePlugin } from './api';
 import PluginCard from './PluginCard';
+import AvailablePlugins from './AvailablePlugins';
 
 export default function Plugins() {
   const { data: catalog, error, loading, reload } = useApiData(getPlugins);
@@ -85,6 +86,8 @@ export default function Plugins() {
         )}
         {shown.map((p) => <PluginCard key={p.id} plugin={p} onToggle={toggle} />)}
       </Box>
+
+      <AvailablePlugins />
 
       <Callout tone="info" sx={{ lineHeight: 1.45 }}>
         Plugin code runs inside the platform's own processes, with the platform's access, so install only packages you

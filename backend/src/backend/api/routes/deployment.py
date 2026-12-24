@@ -295,10 +295,14 @@ def _deployment_error(exc: Exception) -> HTTPException:
     responses={200: {"content": {"application/json": {"example": DEPLOYMENTS_EXAMPLE}}}},
 )
 async def list_deployments(
-    http_request: Request, deployments: Deployments = Depends(get_deployments)
+    http_request: Request,
+    limit: int | None = Query(None, ge=1, le=500, description="Page size; omitted = every deployment"),
+    offset: int = Query(0, ge=0, description="Deployments to skip"),
+    deployments: Deployments = Depends(get_deployments),
 ) -> list[dict[str, Any]]:
     """Deployments of the current project with model, target, status and replica readiness, newest first."""
-    return await deployments.list_deployments(current_project(http_request))
+    found = await deployments.list_deployments(current_project(http_request))
+    return found[offset:] if limit is None else found[offset : offset + limit]
 
 
 @router.get("/deployments/{deployment_id}", response_model=DeploymentDetail)

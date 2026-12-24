@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.http_cache import ReferenceCacheMiddleware
 from backend.api.planned import router as planned_routes
 from backend.api.project_scope import job_in_project
 from backend.api.routes import assistant as assistant_routes
@@ -21,6 +22,7 @@ from backend.api.routes import bundles as bundles_routes
 from backend.api.routes import checkpoints as checkpoints_routes
 from backend.api.routes import classroom as classroom_routes
 from backend.api.routes import collaboration as collaboration_routes
+from backend.api.routes import comparisons as comparisons_routes
 from backend.api.routes import compute as compute_routes
 from backend.api.routes import (
     data_collection,
@@ -234,6 +236,9 @@ app = FastAPI(
     dependencies=[Depends(job_in_project)],
 )
 
+# Reference data (catalogs, templates, types) is cached by the browser. Added first, so it sits inside the token check.
+app.add_middleware(ReferenceCacheMiddleware, prefix=settings.API_V1_PREFIX, revalidate_only=settings.DEBUG)
+
 # API tokens (ISS-0001). Added before CORS so CORS wraps it and a 401 still carries the CORS headers.
 app.add_middleware(TokenAuthMiddleware, prefix=settings.API_V1_PREFIX)
 
@@ -262,6 +267,7 @@ app.include_router(run_actions_routes.router, prefix=settings.API_V1_PREFIX)  # 
 app.include_router(pipeline.router, prefix=settings.API_V1_PREFIX)
 app.include_router(runs_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(recipes_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(comparisons_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(settings_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(general_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_routes.router, prefix=settings.API_V1_PREFIX)

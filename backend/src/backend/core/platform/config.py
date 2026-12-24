@@ -259,12 +259,19 @@ class Settings(BaseSettings):
 
     # Artifact store (d16 §4): "local" keeps step outputs as files under RUNTIME_PATH (workers share the folder);
     # "s3" also uploads them to S3-compatible storage (MinIO locally) so workers without the folder can fetch inputs.
-    ARTIFACT_STORE: Literal["local", "s3"] = "local"
+    ARTIFACT_STORE: Literal["local", "s3", "gcs", "azure"] = "local"
     S3_ENDPOINT_URL: str = ""  # e.g. http://minio:9000; empty = AWS S3
     S3_BUCKET: str = "modelwright"
     S3_REGION: str = "us-east-1"
     S3_ACCESS_KEY_ID: str = ""
     S3_SECRET_ACCESS_KEY: str = ""
+    # ARTIFACT_STORE=gcs: the bucket must exist; empty file = Application Default Credentials.
+    GCS_BUCKET: str = "modelwright"
+    GCS_SERVICE_ACCOUNT_FILE: str = ""
+    # ARTIFACT_STORE=azure: a connection string, or an account URL with DefaultAzureCredential; the container is created.
+    AZURE_STORAGE_CONTAINER: str = "modelwright"
+    AZURE_STORAGE_CONNECTION_STRING: str = ""
+    AZURE_STORAGE_ACCOUNT_URL: str = ""
 
     # ---------------------------------------------------------
     # Configuration paths

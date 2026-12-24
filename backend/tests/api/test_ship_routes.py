@@ -287,6 +287,10 @@ def test_models_register_list_promote_and_stay_in_their_project(client: TestClie
     assert promoted.json()["stage"] == "production"
     listed = client.get("/api/v1/models").json()
     assert listed[0]["production_version"] == 1 and listed[0]["version_count"] == 2  # v2 was archived
+    # The list can be read a page at a time; without limit it is every model.
+    assert client.get("/api/v1/models", params={"limit": 1}).json() == listed[:1]
+    assert client.get("/api/v1/models", params={"limit": 1, "offset": 1}).json() == []
+    assert client.get("/api/v1/models", params={"limit": 0}).status_code == 422
 
     detail = client.get("/api/v1/models/colours/versions/1").json()
     assert detail["evaluation_report_id"] == EVAL_ID and detail["confusion_matrix"]["labels"] == ["blue", "red"]
@@ -372,6 +376,8 @@ def test_deployments_join_steps_with_containers(client: TestClient, trained: dic
         1,
         2,
     )
+    assert client.get("/api/v1/deployment/deployments", params={"limit": 1}).json() == listed
+    assert client.get("/api/v1/deployment/deployments", params={"limit": 1, "offset": 1}).json() == []
     detail = client.get("/api/v1/deployment/deployments/latest").json()
     assert detail["health"]["status"] == "ok" and detail["routes"] == ["POST /predict"]
     assert detail["traffic_24h"] is None and detail["input_kind"] == "image_folder" and "predict" in detail["usage"]

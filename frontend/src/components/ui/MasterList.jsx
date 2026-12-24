@@ -3,12 +3,14 @@
 // caller's. `note` is a small grey paragraph right after the rows (e.g. targets coming soon). `wrapPrimary` lets a long
 // primary line wrap (as the batch jobs list does) instead of ending in an ellipsis. `width` and `footerSx` go to the
 // ListPane; a `footer` that is not text (a button) is placed as it is. `inline` puts the secondary text on the same
-// line, at the right ("fundus … Images · v3").
+// line, at the right ("fundus … Images · v3"). `more` ({ onMore, busy }) adds a Load more button, which also fires when it
+// scrolls into view, for a list that is fetched a page at a time.
 import { List, ListItemButton, Typography } from '@mui/material';
 import ListPane from './ListPane';
+import LoadMore from './LoadMore';
 
 export default function MasterList({
-  title, subtitle, actions, items, selectedId, onSelect, empty, footer, loading, note, wrapPrimary = false, width, footerSx, inline = false,
+  title, subtitle, actions, items, selectedId, onSelect, empty, footer, loading, note, wrapPrimary = false, width, footerSx, inline = false, more = null,
 }) {
   const foot = typeof footer === 'string' ? <Typography component="div" variant="caption">{footer}</Typography> : footer;
   return (
@@ -36,6 +38,7 @@ export default function MasterList({
           </ListItemButton>
         ))}
       </List>
+      {more && <LoadMore onMore={more.onMore} busy={more.busy} />}
       {note && (
         <Typography component="div" sx={{ px: 1.5, py: 1, fontSize: 11, lineHeight: 1.5, color: 'text.secondary' }}>{note}</Typography>
       )}

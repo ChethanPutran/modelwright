@@ -15,7 +15,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 ### Files
 
 - `__init__.py`: Object storage for step outputs (d16).
-- `artifact_store.py`: Artifact store (d16 §4, §8 step 3): step outputs in S3-compatible object storage (MinIO locally).
+- `artifact_store.py`: Artifact store (d16 §4, §8 step 3): step outputs in object storage (S3-compatible such as MinIO or AWS S3, Google Cloud Storage, Azure Blob Storage).
 - `content_hash.py`: Content hashes of step inputs (ISS-0093): sha256 of a file, or of a folder's relative paths and file hashes.
 - `contracts.py`: Artifact contracts (D22 §6.2): what a consumer of a dataset or tokenizer depends on, read from the files.
 - `sizes.py`: Disk size of a stored file or folder.
@@ -23,7 +23,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Used by other packages (its public interface)
 
-`artifact_store.ArtifactStore`, `artifact_store.ArtifactStoreError`, `artifact_store.LocalArtifactStore`, `artifact_store.S3ArtifactStore`, `artifact_store.get_artifact_store`, `content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.InputHash`, `step_artifacts.with_artifacts`
+`artifact_store.ArtifactStore`, `artifact_store.ArtifactStoreError`, `artifact_store.LocalArtifactStore`, `artifact_store.ObjectArtifactStore`, `artifact_store.get_artifact_store`, `content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.InputHash`, `step_artifacts.with_artifacts`
 
 ### Depends on
 
@@ -35,7 +35,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Settings read
 
-`ARTIFACT_STORE`, `RUNTIME_PATH`, `S3_ACCESS_KEY_ID`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_SECRET_ACCESS_KEY`
+`ARTIFACT_STORE`, `AZURE_STORAGE_ACCOUNT_URL`, `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER`, `GCS_BUCKET`, `GCS_SERVICE_ACCOUNT_FILE`, `RUNTIME_PATH`, `S3_ACCESS_KEY_ID`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_SECRET_ACCESS_KEY`
 
 ### Tests
 
@@ -46,6 +46,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/shared_memory/test_reachability.py`
 - `backend/tests/storage/test_artifact_store.py`
+- `backend/tests/storage/test_cloud_artifact_stores.py`
 - `backend/tests/storage/test_content_hash.py`
 - `backend/tests/storage/test_sizes.py`
 

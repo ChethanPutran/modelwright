@@ -187,7 +187,7 @@ def test_the_runtime_needs_an_image_an_object_store_and_a_reachable_cluster(
     launcher = KubernetesLauncher(cluster, namespace="mw")
     assert launcher.availability() == Availability(True)
     monkeypatch.setattr(settings, "ARTIFACT_STORE", "local")
-    assert "ARTIFACT_STORE=s3" in launcher.availability().reason
+    assert "set ARTIFACT_STORE to s3, gcs or azure" in launcher.availability().reason
     monkeypatch.setattr(settings, "ARTIFACT_STORE", "s3")
     cluster.fail_list = True
     assert "cannot list pods in mw" in launcher.availability().reason

@@ -48,7 +48,7 @@ class FakeOrchestrator:
         return self.runs.get(str(execution_id))
 
     async def list_executions_with_history(
-        self, limit: int = 20, project_id: str | None = None
+        self, limit: int = 20, project_id: str | None = None, offset: int = 0
     ) -> list[dict[str, Any]]:
         return [{"execution_id": k, "project_id": v} for k, v in self.runs.items() if v == project_id]
 

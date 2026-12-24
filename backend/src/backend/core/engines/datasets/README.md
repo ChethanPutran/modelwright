@@ -35,6 +35,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `__init__.py`: (no module docstring)
 - `config.py`: Dataset loading configuration.
 - `data_job_configs.py`: Configs of the data jobs started from the data screens (ISS-0200): a Hub or storage-connection import, scoring a labeling task's items with its suggestion model, and saving a labeling task's labels as a new dataset version.
+- `eda.py`: Exploratory data analysis of a dataset version: the charts worth looking at first, chosen by what the data is.
 - `explorer.py`: What the Datasets and Dataset Explorer screens show of an uploaded dataset (d21 "Datasets", "DatasetExplorer").
 - `pipeline_build_config.py`: Config of a data-pipeline build job: one saved revision of a data pipeline, in its project (stage config).
 - `profile.py`: Statistics of an uploaded dataset that need no model and no task: what a table, a time series or a text corpus holds.
@@ -43,7 +44,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Used by other packages (its public interface)
 
-`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
+`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `eda`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
 
 ### Depends on
 
@@ -84,6 +85,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_dataset_eda.py`
 - `backend/tests/data_uploads/test_dataset_profile.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/data_uploads/test_parquet_item_count.py`

@@ -4,7 +4,8 @@
 # installed as copies (--no-editable): their sources, the plugins build context, are mounted only during the build.
 set -e
 plugins="$PLUGINS"
-options="--extra ${TORCH_EXTRA:-cpu}"
+# cloud-storage (GCS and Azure Blob) and hubs (Kaggle and OpenML) are always installed.
+options="--extra ${TORCH_EXTRA:-cpu} --extra cloud-storage --extra hubs"
 if [ "$ENGINE_EXTRA" = spark ]; then
     plugins="$plugins spark"
 elif [ -n "$ENGINE_EXTRA" ]; then

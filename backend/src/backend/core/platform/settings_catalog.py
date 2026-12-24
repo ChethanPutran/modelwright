@@ -9,6 +9,7 @@ set or not set, never shown, and credentials inside URLs are masked. Settings th
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -61,6 +62,19 @@ def mask_url_credentials(value: str) -> str:
     return _URL_CREDENTIALS.sub(r"\g<scheme>***@", value)
 
 
+def display_path(path: Path | str, cfg: Settings = settings) -> str:
+    """A folder as the Settings screen shows it: relative to the application root (the repository, ``/app`` in Docker).
+
+    The root itself is ``.``; a folder outside the root (a mounted volume, ``/data``) keeps its absolute path.
+    """
+    resolved = Path(path)
+    try:
+        relative = resolved.relative_to(cfg.REPO_ROOT)
+    except ValueError:
+        return str(resolved)
+    return relative.as_posix()
+
+
 def storage_locations(cfg: Settings = settings) -> dict[str, str]:
     """Where runs read and write, as resolved from backend/.env (RUNTIME_PATH and friends)."""
     return {
@@ -75,6 +89,18 @@ def storage_locations(cfg: Settings = settings) -> dict[str, str]:
 class SettingOption(BaseModel):
     value: str
     label: str
+
+
+AWS_REGIONS = [
+    SettingOption(value=r, label=r)
+    for r in (
+        "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "eu-west-1", "eu-west-2", "eu-west-3",
+        "eu-central-1", "eu-north-1", "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1",
+        "ap-northeast-2", "sa-east-1",
+    )
+]
+CURRENCIES = [SettingOption(value=c, label=c) for c in ("USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "CHF")]
+ROLES = ("viewer", "developer", "maintainer", "admin")
 
 
 class SettingField(BaseModel):
@@ -124,15 +150,18 @@ def _field(
     elif type_ == "list":
         value = [str(v) for v in raw]
     elif type_ == "path":
-        value = str(raw)
+        value = display_path(raw, cfg)
     elif isinstance(raw, str):
         value = mask_url_credentials(raw)
     elif hasattr(raw, "value"):  # enums
         value = raw.value
     else:
         value = raw
+    choices = list(options or [])
+    if type_ == "choice" and value not in {o.value for o in choices}:
+        choices.append(SettingOption(value=value, label=f"Custom: {value}"))  # set in .env to something not listed
     field = SettingField(
-        key=key, label=label, type=type_, value=value, help=help_, options=options or [], advanced=key in ADVANCED_KEYS
+        key=key, label=label, type=type_, value=value, help=help_, options=choices, advanced=key in ADVANCED_KEYS
     )
     if key in runtime_settings.EDITABLE_KEYS:
         field.editable = True
@@ -162,7 +191,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
 
     shared = {"ORCHESTRATION_BACKEND": ["shared_memory"]}
     claude, local_model = {"ASSISTANT_PROVIDER": ["anthropic"]}, {"ASSISTANT_PROVIDER": ["openai"]}
-    s3 = {"ARTIFACT_STORE": ["s3"]}
+    s3, gcs, azure = ({"ARTIFACT_STORE": [name]} for name in ("s3", "gcs", "azure"))
 
     return [
         SettingSection(
@@ -375,7 +404,15 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("COMPUTE_LAMBDA_API_URL", "Lambda Cloud API", "text"),
                         f("COMPUTE_RUNPOD_API_KEY", "RunPod API key", "secret"),
                         f("COMPUTE_RUNPOD_API_URL", "RunPod API", "text"),
-                        f("COMPUTE_RUNPOD_CLOUD", "RunPod cloud", "text", "SECURE or COMMUNITY."),
+                        f(
+                            "COMPUTE_RUNPOD_CLOUD",
+                            "RunPod cloud",
+                            "choice",
+                            options=[
+                                SettingOption(value="SECURE", label="Secure cloud"),
+                                SettingOption(value="COMMUNITY", label="Community cloud"),
+                            ],
+                        ),
                         f("COMPUTE_RUNPOD_DISK_GB", "RunPod container disk (GB)", "number"),
                     ],
                 ),
@@ -426,7 +463,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                     description="The Compute screen prices GPU-hours of steps with these values.",
                     fields=[
                         f("COMPUTE_GPU_HOUR_RATE", "Price per GPU-hour", "number", "0 means no rate (costs show 0)."),
-                        f("COMPUTE_CURRENCY", "Currency", "text", "ISO 4217 code, e.g. USD or EUR."),
+                        f("COMPUTE_CURRENCY", "Currency", "choice", options=CURRENCIES),
                         f(
                             "COMPUTE_MACHINE_RATES",
                             "Machine rates",
@@ -473,7 +510,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
             groups=[
                 SettingGroup(
                     title="Folders",
-                    description="Where runs read and write. Relative values are resolved under the runtime folder.",
+                    description="Where runs read and write, shown relative to the application root (/app in Docker). Relative values in .env are resolved under the runtime folder.",
                     fields=[
                         f("RUNTIME_PATH", "Runtime folder", "path"),
                         f("DATA_STORAGE_PATH", "Data", "path"),
@@ -494,14 +531,39 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f(
                             "ARTIFACT_STORE",
                             "Artifact store",
-                            "text",
-                            "local keeps files; s3 also uploads step outputs.",
+                            "choice",
+                            "Where step outputs are kept. Anything but this machine also uploads them, so workers on "
+                            "other machines can fetch their inputs.",
+                            options=[
+                                SettingOption(value="local", label="This machine's folder only"),
+                                SettingOption(value="s3", label="Amazon S3 or S3-compatible (MinIO)"),
+                                SettingOption(value="gcs", label="Google Cloud Storage"),
+                                SettingOption(value="azure", label="Azure Blob Storage"),
+                            ],
                         ),
                         f("S3_ENDPOINT_URL", "S3 endpoint", "text", "Empty means AWS S3.", when=s3),
                         f("S3_BUCKET", "S3 bucket", "text", when=s3),
-                        f("S3_REGION", "S3 region", "text", when=s3),
+                        f("S3_REGION", "S3 region", "choice", options=AWS_REGIONS, when=s3),
                         f("S3_ACCESS_KEY_ID", "S3 access key", "secret", when=s3),
                         f("S3_SECRET_ACCESS_KEY", "S3 secret key", "secret", when=s3),
+                        f("GCS_BUCKET", "GCS bucket", "text", "The bucket must already exist.", when=gcs),
+                        f(
+                            "GCS_SERVICE_ACCOUNT_FILE",
+                            "GCS service account file",
+                            "path",
+                            "Empty means Application Default Credentials (gcloud auth application-default login, "
+                            "or the machine's service account).",
+                            when=gcs,
+                        ),
+                        f("AZURE_STORAGE_CONTAINER", "Azure container", "text", "Created if missing.", when=azure),
+                        f(
+                            "AZURE_STORAGE_CONNECTION_STRING",
+                            "Azure connection string",
+                            "secret",
+                            "Or set the account URL below and sign in with DefaultAzureCredential.",
+                            when=azure,
+                        ),
+                        f("AZURE_STORAGE_ACCOUNT_URL", "Azure account URL", "text", when=azure),
                     ],
                 ),
             ],
@@ -570,7 +632,13 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("OIDC_AUDIENCE", "OIDC audience", "text"),
                         f("OIDC_SCOPES", "OIDC scopes", "text"),
                         f("OIDC_ROLE_CLAIM", "Role claim", "text"),
-                        f("OIDC_DEFAULT_ROLE", "Default role", "text"),
+                        f(
+                            "OIDC_DEFAULT_ROLE",
+                            "Default role",
+                            "choice",
+                            "The role of a signed-in user whose token carries none.",
+                            options=[SettingOption(value=r, label=r.capitalize()) for r in ROLES],
+                        ),
                     ],
                 ),
                 SettingGroup(
@@ -599,11 +667,23 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f(
                             "DEPLOY_RUNNER_URL",
                             "Deploy runner",
-                            "text",
-                            "Empty means the API uses the local Docker socket.",
+                            "choice",
+                            "Where Docker work for deployments runs. A runner on another address shows as custom.",
+                            options=[
+                                SettingOption(value="", label="This machine's Docker socket"),
+                                SettingOption(value="http://deploy-runner:8100", label="The Compose deploy-runner service"),
+                            ],
                         ),
                         f("DEPLOY_RUNNER_TOKEN", "Deploy runner token", "secret"),
-                        f("DEPLOY_NETWORK", "Docker network", "text"),
+                        f(
+                            "DEPLOY_NETWORK",
+                            "Docker network",
+                            "choice",
+                            options=[
+                                SettingOption(value="", label="The host network"),
+                                SettingOption(value="modelwright-models", label="The Compose model network"),
+                            ],
+                        ),
                         f(
                             "DEPLOY_STACK",
                             "Stack name",

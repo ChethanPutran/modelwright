@@ -38,7 +38,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 
 ### Depends on
 
-`engines.data_collection`, `engines.datasets`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.secrets`
+`engines.data_collection`, `engines.datasets`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`, `platform.settings_catalog`, `tenancy.secrets`
 
 ### Imported by
 

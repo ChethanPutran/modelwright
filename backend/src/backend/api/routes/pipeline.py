@@ -373,11 +373,12 @@ async def get_execution_status(
 async def list_executions(
     http_request: HttpRequest,
     limit: int = Query(20, ge=1, le=200),
+    offset: int = Query(0, ge=0, description="Runs to skip (newest first), to read the next page"),
     controller: PipelineController = Depends(get_pipeline_controller),
 ) -> dict[str, Any]:
     """Recent pipeline executions of the current project, newest first (for the Execution Logs tab)."""
     executions = await controller.orchestrator.list_executions_with_history(
-        limit=limit, project_id=current_project(http_request)
+        limit=limit, project_id=current_project(http_request), offset=offset
     )
     return {"executions": executions}
 

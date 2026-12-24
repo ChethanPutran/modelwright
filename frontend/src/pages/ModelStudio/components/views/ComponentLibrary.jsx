@@ -72,13 +72,17 @@ export default function ComponentLibrary({ onClose }) {
   const shown = current === CUSTOM ? [] : components.filter((c) => c.category === current && matches(c));
   const shownCustom = customList.filter((c) => (current === CUSTOM || c.category === current) && matches(c));
   const currentLabel = current === CUSTOM ? 'Custom' : categories.find((c) => c.id === current)?.label;
+  // The backend names the groups and their order and puts each category in one; categories it does not place go last.
+  const groupOrder = [...new Set([...(catalog.data?.groups || []), 'Other'])];
+  const groupRank = (c) => { const i = groupOrder.indexOf(c.group || 'Other'); return i < 0 ? groupOrder.length : i; };
   const rows = [
-    ...categories.map((c) => ({
+    ...[...categories].sort((a, b) => groupRank(a) - groupRank(b)).map((c) => ({
       id: c.id,
       label: c.label,
+      group: c.group || 'Other',
       count: components.filter((x) => x.category === c.id).length + customList.filter((x) => x.category === c.id).length,
     })),
-    ...(categories.length ? [{ id: CUSTOM, label: 'Custom', count: customList.length }] : []),
+    ...(categories.length ? [{ id: CUSTOM, label: 'Custom', group: 'My components', count: customList.length }] : []),
   ];
 
   const open = (component) => {
@@ -109,7 +113,7 @@ export default function ComponentLibrary({ onClose }) {
         </>
       }
     >
-      <ListPane title="Components" width={180}>
+      <ListPane title="Components" width={260}>
         {catalog.loading && <CircularProgress size={16} sx={{ m: 1 }} />}
         <CountedList items={rows} value={current} onChange={setCategory} />
       </ListPane>

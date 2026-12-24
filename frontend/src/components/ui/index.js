@@ -31,6 +31,7 @@ export { default as Histogram } from './Histogram';
 export { default as Heatmap } from './Heatmap';
 export { default as CommentThread } from './CommentThread';
 export { default as MasterList } from './MasterList';
+export { default as LoadMore } from './LoadMore';
 export { default as PageHeading } from './PageHeading';
 export { default as ConfusionMatrix } from './ConfusionMatrix';
 export { default as BarChart } from './BarChart';

@@ -460,3 +460,16 @@ def test_3d_components_agree_with_pytorch_on_strides_and_windows() -> None:
     assert list(out.shape) == [2, 2]
     assert module.conv1.kernel_size == (1, 3, 3) and module.conv1.stride == (2, 2, 2)
     assert module.pool1.kernel_size == (2, 3, 3) and module.gap.output_size == (2, 1, 1)
+
+
+def test_every_component_category_is_in_a_palette_group() -> None:
+    from backend.core.engines.model_studio.components import OTHER_GROUP, catalog
+
+    cat = catalog()
+    assert cat["groups"][-1] == OTHER_GROUP and len(set(cat["groups"])) == len(cat["groups"])
+    assert all(c["group"] in cat["groups"] for c in cat["categories"])
+    assert {c["id"]: c["group"] for c in cat["categories"]}["cnn"] == "Layers"
+    # A category the groups do not name (a plugin's) still shows, under Other.
+    from backend.core.engines.model_studio.components import group_of
+
+    assert group_of("some-plugin-category") == OTHER_GROUP

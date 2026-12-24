@@ -17,6 +17,10 @@ HUB_SORTS = [
     {"value": "updated", "label": "Recently updated"},
     {"value": "likes", "label": "Most liked"},
 ]
+# Hubs with their own connector return their results in their own order: one sort choice, so the screen still searches.
+CONNECTOR_SORTS = [{"value": "default", "label": "Default order"}]
+# Hubs whose search needs the credentials of a project secret (the screen offers a picker of the project's secrets).
+SECRET_HUBS = {"kaggle"}
 NOT_BUILT = "Not built yet"
 
 
@@ -31,7 +35,8 @@ def _provider(pid: str, name: str, badge: str, color: str, kind: str, status: st
         "status": status,
         "note": note,
         "result_types": ["datasets", "models"] if hub and pid == HUGGINGFACE else ["datasets"] if hub else [],
-        "sort_options": HUB_SORTS if pid == HUGGINGFACE and status == "available" else [],
+        "sort_options": HUB_SORTS if pid == HUGGINGFACE and status == "available" else CONNECTOR_SORTS if hub and status == "available" else [],
+        "needs_secret": pid in SECRET_HUBS,
     }
 
 

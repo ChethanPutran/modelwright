@@ -26,10 +26,11 @@ Modules: ``cron`` (schedules), ``catalog`` (types), ``steps`` (checking and text
 - `service.py`: Automations of a project (d21 "Automations"): CRUD, the views the screen shows, Run Now and the run history.
 - `steps.py`: Checking automation steps against the catalog, and the read-only texts the screen shows (summary, detail, config_labels).
 - `store.py`: The ``automations`` and ``automation_runs`` tables (Alembic revision 0017).
+- `templates.py`: Starting points for an automation (``GET /automations/templates``): the common ones, built only from the trigger, condition and action types the catalog offers. A template is a draft: ``needs`` names what the user still picks (a pipeline, a dataset, a model name) before it can be saved.
 
 ### Used by other packages (its public interface)
 
-`AutomationConflictError`, `AutomationError`, `AutomationNotFoundError`, `AutomationService`, `catalog.LOWER_IS_BETTER`, `get_automation_store`, `reset_automation_store`, `run_scheduler`, `service.RUN_AS`, `store.get_automation_store`
+`AutomationConflictError`, `AutomationError`, `AutomationNotFoundError`, `AutomationService`, `catalog.LOWER_IS_BETTER`, `get_automation_store`, `reset_automation_store`, `run_scheduler`, `service.RUN_AS`, `store.get_automation_store`, `templates.templates`
 
 ### Depends on
 
@@ -45,6 +46,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_automation_templates.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/pipeline_engine/test_retrain_trigger.py`

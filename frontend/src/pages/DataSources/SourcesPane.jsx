@@ -46,7 +46,7 @@ export default function SourcesPane({ providers, connections, selected, browsing
             role={browsable ? 'button' : undefined}
             tabIndex={browsable ? 0 : undefined}
             aria-pressed={browsable ? active : undefined}
-            aria-label={browsable ? `Browse ${c.uri}` : undefined}
+            aria-label={browsable ? `Browse ${c.display_uri ?? c.uri}` : undefined}
             onClick={browsable ? () => onBrowse(c) : undefined}
             onKeyDown={browsable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onBrowse(c); } } : undefined}
             sx={{
@@ -58,9 +58,9 @@ export default function SourcesPane({ providers, connections, selected, browsing
           >
             <Box sx={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: 13 }}>
               <SourceBadge code={provider?.badge || c.provider_id.slice(0, 2)} colorKey={c.provider_id} color={provider?.badge_color} />
-              <Box component="span" sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}>{c.uri}</Box>
-              {onEdit && <ButtonBase aria-label={`Edit ${c.uri}`} onClick={(e) => { e.stopPropagation(); onEdit(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'primary.dark' }}>Edit</ButtonBase>}
-              {onRemove && <ButtonBase aria-label={`Remove ${c.uri}`} onClick={(e) => { e.stopPropagation(); onRemove(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'error.main' }}>Remove</ButtonBase>}
+              <Box component="span" sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}>{c.display_uri ?? c.uri}</Box>
+              {onEdit && <ButtonBase aria-label={`Edit ${c.display_uri ?? c.uri}`} onClick={(e) => { e.stopPropagation(); onEdit(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'primary.dark' }}>Edit</ButtonBase>}
+              {onRemove && <ButtonBase aria-label={`Remove ${c.display_uri ?? c.uri}`} onClick={(e) => { e.stopPropagation(); onRemove(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'error.main' }}>Remove</ButtonBase>}
             </Box>
             <Box component="span" sx={{ fontSize: 11, color: active ? 'inherit' : ok ? 'success.main' : 'error.main', pl: '30px' }}>
               {`● ${ok ? `Connected · ${c.status_note || ACCESS[c.access]}` : c.detail || 'Error'}`}

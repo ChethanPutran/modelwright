@@ -3,11 +3,12 @@ import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } fro
 import { Panel } from '../../../components/ui';
 import { formatTime } from '../../../utils/format';
 import { DiffSummary } from './VersionStrip';
+import { LIST_PANEL_BODY_SX } from '../../../components/ui/tableStyles';
 
 export default function VersionsTab({ versions, selected, onSelect, diff, unit }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Panel title="Versions" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Versions" bodySx={LIST_PANEL_BODY_SX}>
         <Table size="small" aria-label="Versions">
           <TableHead>
             <TableRow>
