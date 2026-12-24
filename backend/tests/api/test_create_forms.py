@@ -12,6 +12,7 @@ from backend.api.routes import labeling, models, recipes, sweeps
 from backend.api.schemas.labeling import LabelingTaskCreate
 from backend.api.schemas.models import ModelVersionCreate
 from backend.core.features.registry.service import TASK_LABELS
+from backend.core.features.sweeps.space import UNSEARCHABLE_KEYS
 from backend.core.features.training.recipes import setting_keys
 from backend.core.pipeline.engine.run_insights import METRIC_LABELS
 
@@ -69,7 +70,7 @@ def test_sweep_form_offers_metrics_and_training_settings(client: TestClient) -> 
     assert form["objective.direction"]["default"] == "minimize"  # the default metric is a loss
     assert form["recipe_id"]["source"] == "recipes"
     rows = {f["key"]: f for f in form["search_space"]["item_fields"]}
-    assert set(_values(rows["key"])) == setting_keys()
+    assert set(_values(rows["key"])) == setting_keys() - UNSEARCHABLE_KEYS  # not the data, place or bookkeeping
     assert _values(rows["kind"]) == ["choice", "uniform", "log_uniform", "int_uniform"]
     labels = [o["label"] for o in rows["key"]["options"]]
     assert len(labels) == len(set(labels))  # two settings called 'Task' are told apart (ISS-0258)
