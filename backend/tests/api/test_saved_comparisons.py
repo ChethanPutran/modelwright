@@ -78,7 +78,9 @@ def test_store_keeps_comparisons_per_project(tmp_path: Path) -> None:
         store.get("../../etc/passwd", "p1")
 
 
-@pytest.mark.parametrize("bad", ["../cmp_0123456789ab", "cmp_0123456789ab\n", "cmp_0123456789ab/../x", "/etc/passwd", ""])
+@pytest.mark.parametrize(
+    "bad", ["../cmp_0123456789ab", "cmp_0123456789ab\n", "cmp_0123456789ab/../x", "/etc/passwd", ""]
+)
 def test_an_id_that_is_not_a_comparison_id_never_reaches_the_disk(tmp_path: Path, bad: str) -> None:
     store = ComparisonStore(tmp_path / "comparisons")
     (tmp_path / "cmp_0123456789ab.json").write_text("{}", encoding="utf-8")
