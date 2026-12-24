@@ -46,8 +46,10 @@ const Aside = ({ trailing, selected }) => (
 
 const fileBadge = (name) => (String(name).split('.').pop() || '').slice(0, 4).toUpperCase();
 
+// A long name wraps inside the panel instead of running out of it.
 const Chip = ({ children }) => (
-  <Box component="span" sx={{ px: 1, py: '4px', border: 1, borderColor: 'line.control', borderRadius: '6px', bgcolor: 'background.paper', color: 'text.secondary' }}>
+  <Box component="span" title={typeof children === 'string' ? children : undefined}
+       sx={{ px: 1, py: '4px', border: 1, borderColor: 'line.control', borderRadius: '6px', bgcolor: 'background.paper', color: 'text.secondary', maxWidth: '100%', minWidth: 0, overflowWrap: 'anywhere' }}>
     {children}
   </Box>
 );
@@ -93,7 +95,7 @@ function Preview({ uri, file, onDownload, onLineage, onCopy }) {
         </Box>
       )}
       {preview.error && <Alert severity="warning">{preview.error}</Alert>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: '6px 10px' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '96px minmax(0, 1fr)', gap: '6px 10px', overflowWrap: 'anywhere' }}>
         {rows.map(([k, v]) => [
           <Box key={`${k}-k`} component="span" sx={{ color: 'text.secondary' }}>{k}</Box>,
           <span key={`${k}-v`}>{v}</span>,
@@ -102,7 +104,7 @@ function Preview({ uri, file, onDownload, onLineage, onCopy }) {
       {o.made_from.length > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Made from</Box>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', color: 'text.secondary' }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', color: 'text.secondary', minWidth: 0 }}>
             {o.made_from.map((name, i) => [
               i > 0 && <span key={`a${name}`}>←</span>,
               <Chip key={name}>{name}</Chip>,
