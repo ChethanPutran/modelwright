@@ -33,13 +33,12 @@ Rules:
 - [ ] Still not browser-tested: Batch Inference beyond loading; Automations edit of triggers and conditions, and a schedule
   firing on its own; Rollouts; deployment API keys and Try it; Compute machine rename and remove against shared workers (ISS-0411).
 - [x] Restart on a deployment and Stop on a sweep now ask first (ISS-0514, branch `fix/ui-cosmetics`).
-- [ ] Cosmetics seen 2026-12-21, not fixed: the Monitoring latency chart draws nothing while there is a single data point; the automation header
-  shows a raw user UUID after "runs as"; the cron field clips "Every day at…"; the Setting list of a sweep offers settings
-  that cannot be searched (Data type, Target column, Resume from); the alert text says "for 5 minutes" but measures the last
-  5 minutes as one window, so a short burst opens it; a model server's "cannot identify image file <_io.BytesIO …>" leaks a
-  Python repr.
+- [x] Cosmetics seen 2026-12-21: a single latency point is drawn as a dot; the seeded automation runs as the project
+  automation account, not a user id (ISS-0567); a cron field keeps its expression with the words under it; the sweep
+  Setting list leaves out settings a sweep cannot vary (ISS-0568); alert texts say "over the last N minutes" and the
+  rule column is "Window (min)"; an unreadable image is named, not PIL's repr (ISS-0569). Branch `fix/ui-cosmetics-2`.
 - [x] The Model Studio first view of a graph is readable and the sidebar counts follow navigation (ISS-0514).
-- [ ] Cosmetics seen, not fixed: the Runs loss chart labels steps as epochs.
+- [x] The Runs loss chart labels a language model's steps as steps while it is in its first epochs. Branch `fix/ui-cosmetics-2`.
 - [x] The Model Studio open dialog asks first and offers Delete anyway (ISS-0514).
 - [ ] Delete guard (ISS-0384, ISS-0394): a model graph a registered model was exported from is not guarded.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
@@ -282,7 +281,7 @@ Rules:
 - [x] Phase 6: the PySpark preprocessing engine, local and on a configured cluster (ISS-0417; #236).
 - [x] Phase 7: the kubernetes launcher and the Lambda and RunPod cloud targets (ISS-0417, ISS-0453; branch `feat/compute-kubernetes-launcher`).
 - [ ] Prove the Lambda and RunPod targets with real accounts, and the kubernetes runtime on a GPU cluster (ISS-0453).
-- [ ] Worker package: publish the wheel and define a worker-only extra (ISS-0415).
+- [x] Worker package: the wheel is published with each release and installed on ssh machines (ISS-0415, #333). [ ] A worker-only extra.
 
 
 ## Vision-language models from scraped images (gap check 2026-12-21)

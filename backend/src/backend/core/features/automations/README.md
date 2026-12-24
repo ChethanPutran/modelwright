@@ -29,7 +29,7 @@ Modules: ``cron`` (schedules), ``catalog`` (types), ``steps`` (checking and text
 
 ### Used by other packages (its public interface)
 
-`AutomationConflictError`, `AutomationError`, `AutomationNotFoundError`, `AutomationService`, `catalog.LOWER_IS_BETTER`, `get_automation_store`, `reset_automation_store`, `run_scheduler`, `store.get_automation_store`
+`AutomationConflictError`, `AutomationError`, `AutomationNotFoundError`, `AutomationService`, `catalog.LOWER_IS_BETTER`, `get_automation_store`, `reset_automation_store`, `run_scheduler`, `service.RUN_AS`, `store.get_automation_store`
 
 ### Depends on
 

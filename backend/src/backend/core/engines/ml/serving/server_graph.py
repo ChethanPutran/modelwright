@@ -100,8 +100,17 @@ def clip_images(clips):
     return out
 
 
+# Pictures from base64; a blob PIL cannot read is named by its place, not by PIL's repr of the buffer.
 def _decode(blobs):
-    return [Image.open(io.BytesIO(base64.b64decode(b, validate=True))) for b in blobs]
+    out = []
+    for i, b in enumerate(blobs):
+        try:
+            out.append(Image.open(io.BytesIO(base64.b64decode(b, validate=True))))
+        except UnidentifiedImageError:
+            raise graph_runtime.GraphInputError(
+                f"image {i + 1} is not a picture this server can read; send PNG or JPEG bytes, base64-encoded"
+            ) from None
+    return out
 
 
 # One prediction per clip of a frame model: the mean of its frames' class probabilities, as evaluation would vote.

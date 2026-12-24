@@ -247,7 +247,7 @@ export default function RunsView({ onOpenInBuilder }) {
                       value={detailStep?.memory_used_gb != null ? `${detailStep.memory_used_gb} GB` : '—'}
                       hint={detailStep?.memory_reserved_gb != null ? `of ${detailStep.memory_reserved_gb} GB reserved` : ' '} />
           </Box>
-          <RunChart series={series} epochs={detailStep?.epochs_total} />
+          <RunChart series={series} epochs={detailStep?.epochs_total} epoch={detailStep?.epoch} />
           <StepTable now={now} steps={run.steps || []} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
         </>
       )}

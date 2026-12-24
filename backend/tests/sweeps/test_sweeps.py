@@ -249,6 +249,8 @@ def test_routes_keep_sweeps_in_their_project_and_validate(client: TestClient) ->
     assert "not a valid training setting" in client.post("/api/v1/sweeps", json=bad_lr).json()["detail"]
     unknown = _body(search_space=[{"key": "colour", "label": "", "kind": "choice", "values": [1]}])
     assert client.post("/api/v1/sweeps", json=unknown).status_code == 400
+    data_setting = _body(search_space=[{"key": "validation_split", "label": "", "kind": "choice", "values": [0.1, 0.2]}])
+    assert "cannot vary" in client.post("/api/v1/sweeps", json=data_setting).json()["detail"]
     ranged = _body(search_space=[{"key": "learning_rate", "label": "", "kind": "uniform", "low": 0.1, "high": 0.2}])
     assert "endless" in client.post("/api/v1/sweeps", json=ranged).json()["detail"]
     assert (
@@ -329,3 +331,14 @@ def test_a_sweep_over_a_saved_pipeline_runs_that_pipeline_at_its_revision(tmp_pa
         await service.shutdown()
 
     asyncio.run(scenario())
+
+
+def test_the_new_sweep_form_offers_only_settings_a_sweep_can_vary() -> None:
+    from backend.controllers.create_forms import sweep_form
+    from backend.core.features.sweeps.space import UNSEARCHABLE_KEYS
+    from backend.core.features.training import recipes
+
+    assert UNSEARCHABLE_KEYS <= {f["key"] for f in recipes.training_fields()}  # every excluded key is a real setting
+    space_field = next(f for f in sweep_form().fields if f.key == "search_space")
+    offered = {o.value for o in next(f for f in space_field.item_fields or [] if f.key == "key").options}
+    assert "learning_rate" in offered and not offered & UNSEARCHABLE_KEYS

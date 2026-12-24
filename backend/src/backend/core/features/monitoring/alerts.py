@@ -101,13 +101,13 @@ async def _breach(store: MonitoringStore, deployment_id: str, rule: dict[str, An
             return False, ""
         if metric == "error_rate":
             rate = sum(b["errors"] for b in buckets) / requests
-            return rate > threshold, f"Error rate {rate:.1%} above {threshold:.1%} for {minutes} minutes"
+            return rate > threshold, f"Error rate {rate:.1%} above {threshold:.1%} over the last {minutes} minutes"
         if requests < MIN_LATENCY_REQUESTS:
             return False, ""
         p95 = histogram.percentile(histogram.merge(b["latency_hist"] for b in buckets), 0.95)
         return (
             p95 is not None and p95 > threshold,
-            f"p95 latency {p95 or 0:.0f} ms above {threshold:.0f} ms for {minutes} minutes ({requests} requests)",
+            f"p95 latency {p95 or 0:.0f} ms above {threshold:.0f} ms over the last {minutes} minutes ({requests} requests)",
         )
     if metric in DRIFT_MEASURES:
         measure = DRIFT_MEASURES[metric]

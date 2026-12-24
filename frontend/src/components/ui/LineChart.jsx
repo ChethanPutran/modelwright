@@ -33,7 +33,8 @@ export default function LineChart({
   const span = Math.max(t1 - t0, 1);
   const RIGHT = W - 10;
   const BOTTOM = H - 24;
-  const x = (t) => LEFT + ((t - t0) / span) * (RIGHT - LEFT);
+  // A single moment (one measurement so far) sits at the right end, where the latest values are.
+  const x = (t) => (t1 === t0 ? RIGHT : LEFT + ((t - t0) / span) * (RIGHT - LEFT));
   // The design look puts the top of the scale at y = 16 (146 - 100 × 1.3).
   const top = givenTop ?? (look === 'design' ? 16 : TOP);
   const y = (v) => BOTTOM - (Math.max(0, Math.min(v, yMax)) / yMax) * (BOTTOM - top);
@@ -66,7 +67,12 @@ export default function LineChart({
             <text x={LEFT - 6} y={y(g) + 3} textAnchor="end" fontSize={font} fill={muted}>{`${g}${unit}`}</text>
           </g>
         ))}
-        {series.map((s, i) => (
+        {series.map((s, i) => (s.points.length === 1 ? (
+          // One point draws no line: a dot, so a chart with a single measurement is not empty.
+          <circle key={s.key} cx={x(new Date(s.points[0].t).getTime())} cy={y(s.points[0].value)} r={design ? 3 : 2.5} fill={color(i)}>
+            <title>{s.label}</title>
+          </circle>
+        ) : (
           <polyline
             key={s.key}
             fill="none"
@@ -77,7 +83,7 @@ export default function LineChart({
           >
             <title>{s.label}</title>
           </polyline>
-        ))}
+        )))}
         {xTicks.map((tick, i) => (
           <text
             key={tick.t} x={x(new Date(tick.t).getTime())} y={design ? H - 8 : H - 8} fontSize={font} fill={muted}

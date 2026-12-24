@@ -20,3 +20,8 @@ test('a language-model run reported every 10 steps is drawn whole, by step, from
   assert.equal(a.unit, 'step');
   assert.equal(xAxis(500, null, 43.3).unit, 'step');
 });
+
+test('steps of a language model still in its first epochs are steps, not epochs', () => {
+  assert.equal(xAxis(12, 30, 43.3, 1).unit, 'step'); // step 12 while epoch 1 of 30 runs
+  assert.equal(xAxis(12, 30, 43.3, 12).unit, 'epoch'); // a graph trainer at epoch 12
+});

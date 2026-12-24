@@ -312,6 +312,9 @@ def test_graph_server_predicts_images(
     assert all(sum(metrics["input_hist"][name]) == 2 for name in reference["bins"])
     assert len(metrics["input_sample"]) == 2 and len(metrics["input_sample"][0]) == 6  # mean and std of 3 channels
     assert client.post("/predict", json={"images": ["not base64!"]}).status_code == 400
+    unreadable = client.post("/predict", json={"images": [base64.b64encode(b"not a picture").decode()]})
+    assert unreadable.status_code == 400
+    assert unreadable.json()["detail"].startswith("image 1 is not a picture") and "BytesIO" not in unreadable.text
     assert client.post("/predict", json={"inputs": [[1, 2]]}).status_code == 400  # rows sent to an image model
     no_audio = client.post("/predict", json={"audio": blobs})  # trained on images, not on audio clips
     assert no_audio.status_code == 400 and "not trained on audio" in no_audio.json()["detail"]

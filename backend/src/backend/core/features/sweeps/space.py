@@ -20,6 +20,37 @@ from typing import Any
 
 from backend.core.features.sweeps.models import Parameter, ParameterKind, Strategy, SweepError
 
+# Training settings a sweep does not vary: what the data is, where training starts, where it runs, how checkpoints are
+# kept and how a trial is measured (a different validation split or fold count makes trials incomparable).
+UNSEARCHABLE_KEYS = frozenset(
+    {
+        "modality",
+        "learning_task",
+        "graph_task",
+        "target_column",
+        "init",
+        "resume_from",
+        "validation_split",
+        "cv_folds",
+        "num_processes",
+        "num_nodes",
+        "node_rank",
+        "master_addr",
+        "master_port",
+        "distributed_backend",
+        "compute_pool",
+        "compute_gpus",
+        "compute_node",
+        "run_if",
+        "checkpoint_steps",
+        "checkpoint_every_epochs",
+        "save_total_limit",
+        "checkpoint_retention",
+        "keep_best",
+        "keep_best_metric",
+        "keep_last",
+    }
+)
 MAX_GRID_POINTS = 1000
 TPE_STARTUP_TRIALS = 4
 TPE_GAMMA = 0.25
