@@ -279,19 +279,40 @@ TEMPLATES: list[TemplateDef] = [
     TemplateDef(
         id="keyword_spotting",
         name="Keyword spotting",
-        summary="Short audio clips into a small CNN.",
-        description="Turn short audio clips into mel spectrograms and train a small CNN to spot keywords.",
+        summary="Short audio clips into mel spectrograms and a small CNN.",
+        description=(
+            "Turn short WAV clips into log-mel spectrograms, train a small CNN from Model Studio to spot keywords, "
+            "evaluate it and package it as a model server that takes raw WAV clips."
+        ),
         modality="audio",
-        chips=["Audio", "Mel", "Train"],
+        tags=["model studio", "classification", "audio"],
+        chips=["Audio", "Mel", "Train", "Serve"],
+        source="Folder of WAV clips",
         steps=[
+            TemplateStepDef(key="mel", stage="featurize", config={"modality": "audio"}, label="Mel spectrograms"),
             TemplateStepDef(key="graph", stage="model_graph", label="Small CNN graph", kind="model"),
-            TemplateStepDef(key="train", stage="training", config={"model_type": "graph"}, kind="train"),
+            TemplateStepDef(
+                key="train",
+                stage="training",
+                config={"model_type": "graph", "graph_task": "classification"},
+                label="Train",
+                kind="train",
+            ),
+            TemplateStepDef(key="evaluate", stage="evaluation", label="Evaluate", kind="eval"),
+            TemplateStepDef(key="serve", stage="deployment", label="Docker model server (WAV in)", kind="deploy"),
         ],
         inputs=[
-            TemplateInputDef(step="graph", field="model_graph", help="A graph saved in Model Studio."),
-            TemplateInputDef(step="train", field="dataset_path", help="A folder of clips, one sub-folder per keyword."),
+            TemplateInputDef(
+                step="mel", field="dataset_path", help="An uploaded folder of WAV clips, one sub-folder per keyword."
+            ),
+            TemplateInputDef(
+                step="graph",
+                field="model_graph",
+                help="A graph saved in Model Studio (the small ResNet CNN template, one output per keyword).",
+            ),
         ],
-        disabled_reason="Coming soon",
+        provide="A folder with one sub-folder of short WAV clips per keyword (and one for silence or other words).",
+        estimate="About 3 min on the CPU for 2,000 one-second clips",
     ),
 ]
 
