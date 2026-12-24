@@ -81,7 +81,7 @@ export default function Checkpoints() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', mt: '-2px', lineHeight: 'normal' }}>
-      <PageHeading back={{ to: '/dashboard?tab=runs', label: `Run #${c.run_number}` }} title="Checkpoints" subtitle={c.summary}>
+      <PageHeading back={{ to: '/checkpoints', label: 'Checkpoints' }} title="Checkpoints" subtitle={c.summary}>
         <Box component="span" sx={{ ...lab, lineHeight: 'normal' }}>{`Storage used ${size(c.storage_used_bytes)}`}</Box>
         <Can action="deploy" what="change the retention policy"><Button variant="outlined" onClick={() => setDialog({ kind: 'retention' })}>Retention…</Button></Can>
       </PageHeading>

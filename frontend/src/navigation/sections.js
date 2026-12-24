@@ -164,7 +164,8 @@ const BACK_LINKS = [
   { pattern: /^\/studio\/models\/[^/]+\/?$/, to: () => '/studio/models', label: 'Models' },
   { pattern: /^\/data-pipelines\/[^/]+\/?$/, to: () => '/data-pipelines', label: 'Data pipelines' },
   { pattern: /^\/data-generators\/[^/]+\/?$/, to: () => '/data-generators', label: 'Generators' },
-  { pattern: /^\/runs\/[^/]+\/(?:checkpoints|failure)\/?$/, to: () => '/dashboard?tab=runs', label: 'Runs' },
+  { pattern: /^\/runs\/[^/]+\/checkpoints\/?$/, to: () => '/checkpoints', label: 'Checkpoints' },
+  { pattern: /^\/runs\/[^/]+\/failure\/?$/, to: () => '/dashboard?tab=runs', label: 'Runs' },
 ];
 
 /** The "back" link of a detail screen ({ to, label }), or null on a list or top-level screen. */

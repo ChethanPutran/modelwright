@@ -63,8 +63,12 @@ export const tokens = {
     // Run screens: a finished step's dot and bar; the log view's paper, search hits (the current one stronger), the
     // current hit's row and a warning's row.
     doneMark: '#28A745',
-    // Compare: a setting of the reference run that differs from the others.
-    diffCell: '#FFF6E5',
+    // Compare: a setting of the reference run that differs (removed), the value it has in another run (added), and the
+    // part of the text that changed, as a code diff marks them.
+    diffRemoved: '#FFE9E7',
+    diffRemovedStrong: '#FFC2BC',
+    diffAdded: '#E3F6E8',
+    diffAddedStrong: '#B0E8BF',
     logPaper: '#FBFBFC',
     logHit: '#FFF3B0',
     logHitCurrent: '#FFD60A',
@@ -160,7 +164,10 @@ export const tokens = {
     secondaryTint: 'rgba(191, 90, 242, 0.18)',
     avatars: ['#FF9F0A', '#BF5AF2', '#64B5FF', '#30D158'],
     doneMark: '#30D158',
-    diffCell: '#3A2E1A',
+    diffRemoved: 'rgba(255, 69, 58, 0.16)',
+    diffRemovedStrong: 'rgba(255, 69, 58, 0.42)',
+    diffAdded: 'rgba(48, 209, 88, 0.14)',
+    diffAddedStrong: 'rgba(48, 209, 88, 0.4)',
     logPaper: '#1A1A1C',
     logHit: 'rgba(255, 214, 10, 0.28)',
     logHitCurrent: 'rgba(255, 214, 10, 0.6)',
@@ -239,7 +246,7 @@ const build = (mode) => {
       switchOn: t.switchOn,
       // Avatar fills of people in a list, in order; a log excerpt on a dark panel, in both appearances.
       avatars: t.avatars,
-      run: { done: t.doneMark, diffCell: t.diffCell },
+      run: { done: t.doneMark, diffRemoved: t.diffRemoved, diffRemovedStrong: t.diffRemovedStrong, diffAdded: t.diffAdded, diffAddedStrong: t.diffAddedStrong },
       log: { paper: t.logPaper, hit: t.logHit, hitCurrent: t.logHitCurrent, currentRow: t.logCurrentRow, warnRow: t.logWarnRow },
       terminal: { bg: '#1D1D1F', text: '#E5E5EA', lineNumber: '#8E8E93', warning: '#FFD60A', error: '#FFD5D2', errorRow: 'rgba(255,69,58,0.28)' },
       graph: {

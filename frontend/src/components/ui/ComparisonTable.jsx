@@ -2,11 +2,8 @@
 // per row. columns: [{ key, label }]; rows: [{ key, label, values: { [columnKey]: node }, best?: columnKey }].
 // `sx` styles the table (e.g. cardTableSx); `labelColor` colours the row labels (grey by default). look="grid" is the
 // Compare design's borderless grid: a grey head row, 12 px cells 8 px apart, the best value bold with ▲.
+import { CLAMP } from './clampText';
 import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
-
-// A long value wraps, and past three lines is cut with an ellipsis (the full text is the cell's tooltip), so it never
-// widens its column or pushes the others out of line.
-const CLAMP = { minWidth: 0, overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3 };
 
 function Grid({ columns, rows, labelHeader, ariaLabel, labelColor }) {
   const head = { color: 'text.secondary', ...CLAMP };

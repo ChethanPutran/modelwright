@@ -7,7 +7,7 @@ import { getRunDiff } from '../api';
 
 const STATUS = { changed: 'Changed', inherited: 'Unchanged', added: 'Only in the second run', removed: 'Only in the first run' };
 const COLOR = { changed: 'warning.main', inherited: 'text.secondary', added: 'info.main', removed: 'info.main' };
-const lab = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
+const lab = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal', overflowWrap: 'anywhere', minWidth: 0 };
 const shown = (v) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 const revision = (h) => [h.pipeline_revision != null ? `pipeline r${h.pipeline_revision}` : null,
   h.recipe_binding ? `recipe ${h.recipe_binding.revision} (${h.recipe_binding.requested})` : null].filter(Boolean).join(' · ') || 'no revision recorded';

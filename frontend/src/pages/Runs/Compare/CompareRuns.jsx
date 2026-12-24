@@ -17,6 +17,7 @@ import { listReports } from '../../Evaluation/api';
 import { KIND_LABELS } from '../RunsView/runKinds';
 import { minutesSeconds, runSeconds } from '../RunsView/runText';
 import { metricsForKind, stepOfKind } from './compareKinds';
+import { flattenSettings, splitKey } from './settingsDiff';
 import RunDiffPanel from './RunDiffPanel';
 import SettingsDiff from './SettingsDiff';
 
@@ -37,10 +38,12 @@ const best = (values, way) => {
   return known.reduce((a, b) => ((way === 'max' ? b[1] > a[1] : b[1] < a[1]) ? b : a))[0];
 };
 
-/** Catalog fields by key (the first stage that has the key wins), for setting labels and option labels. */
-const catalogFields = () => {
+/** Catalog fields by key, for setting labels and option labels. Stages of the compared kind come first: several stages
+ *  use a key such as `task` for different things, and a run's setting must read as its own stage's field. */
+const catalogFields = (kind) => {
   const out = {};
-  STAGE_DEFINITIONS.forEach((d) => [...(d.fields || []), ...(d.advancedFields || [])].forEach((f) => { if (!out[f.key]) out[f.key] = f; }));
+  const own = (d) => (d.compare?.kind === kind ? 0 : 1);
+  [...STAGE_DEFINITIONS].sort((a, b) => own(a) - own(b)).forEach((d) => [...(d.fields || []), ...(d.advancedFields || [])].forEach((f) => { if (!out[f.key]) out[f.key] = f; }));
   return out;
 };
 
@@ -85,19 +88,28 @@ export default function CompareRuns({ kind, from = null }) {
   });
 
   // Training settings of each run, labelled from the catalog.
-  const fields = catalogFields();
+  const fields = catalogFields(kind);
   const show = (k, v) => {
     const option = fields[k]?.options?.find((o) => String(o.value) === String(v));
     if (option) return option.label;
     // Small rates as the designs write them ('3e-4').
     if (typeof v === 'number' && v !== 0 && Math.abs(v) < 0.01) return v.toExponential();
-    return v === undefined ? '—' : String(v);
+    if (v === undefined || v === null) return '—';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
   };
-  const settings = chosen.map((r) => stepOfKind(r, kind)?.settings || {});
+  // A setting that holds an object (extra parameters, a task) is one row per value inside it, so a difference shows on
+  // the value that changed. Its label is the setting's label, then the path inside it.
+  const settings = chosen.map((r) => flattenSettings(stepOfKind(r, kind)?.settings));
   const settingKeys = [...new Set(settings.flatMap((s) => Object.keys(s)))];
   const differs = (k) => new Set(settings.map((s) => JSON.stringify(s[k]))).size > 1;
+  const labelOf = (k) => {
+    const [top, path] = splitKey(k);
+    return path ? `${fields[top]?.label || top} › ${path.replaceAll('.', ' › ')}` : fields[k]?.label || k;
+  };
+  const showAt = (k, v) => (k.includes('.') ? show('', v) : show(k, v));
   const rows = settingKeys.filter((k) => !onlyDiff || differs(k)).map((k) => ({
-    key: k, label: fields[k]?.label || k, differs: differs(k), values: chosen.map((r, i) => show(k, settings[i][k])),
+    key: k, label: labelOf(k), differs: differs(k), values: chosen.map((r, i) => showAt(k, settings[i][k])),
   }));
   const same = settingKeys.filter((k) => !differs(k));
 
@@ -206,7 +218,7 @@ export default function CompareRuns({ kind, from = null }) {
       <SettingsDiff title={onlyDiff ? 'Setting (differences only)' : 'Setting'} columns={columns} rows={rows} />
       {chosen.length > 1 && same.length > 0 && (
         <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
-          {`Same in ${runNames}: ${same.slice(0, 5).map((k) => `${(fields[k]?.label || k).toLowerCase()} ${show(k, settings[0][k])}`).join(', ')}`}
+          {`Same in ${runNames}: ${same.slice(0, 5).map((k) => `${labelOf(k).toLowerCase()} ${showAt(k, settings[0][k])}`).join(', ')}`}
           {same.length > 5 ? ` and ${same.length - 5} more settings.` : '.'}
         </Box>
       )}
