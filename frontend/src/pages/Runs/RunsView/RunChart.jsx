@@ -1,4 +1,4 @@
-// The run's metric chart by epoch (the design's 700 x 210 card chart): loss (train and validation), accuracy or the
+// The run's metric chart by epoch or step (the design's 700 x 210 card chart): loss (train and validation), accuracy or the
 // learning rate, with a dashed line at the latest epoch and its values beside it.
 import { useState } from 'react';
 import { Box } from '@mui/material';
@@ -18,14 +18,14 @@ const PAD = { left: 40, right: 10, top: 20, bottom: 40 };
 // The smallest round top within 5 % of the largest value (the design lets a 1.55 start rise just above a 1.5 top).
 const niceTop = (v) => [0.01, 0.1, 0.5, 1, 1.5, 2, 3, 5, 10].find((t) => t >= v * 0.95) ?? v;
 
-export default function RunChart({ series, epochs }) {
+export default function RunChart({ series, epochs, epoch = null }) {
   const [view, setView] = useState('loss');
   const v = VIEWS.find((x) => x.id === view);
   const lines = v.lines.filter(([key]) => series[key]?.length);
   const values = lines.flatMap(([key]) => series[key].map((p) => p[1]));
   const top = niceTop(Math.max(...values, 0));
   const lastEpoch = Math.max(0, ...lines.flatMap(([key]) => series[key].map((p) => p[0])));
-  const { xMax, ticks, unit } = xAxis(lastEpoch, epochs, (W - PAD.left - PAD.right) / 15);
+  const { xMax, ticks, unit } = xAxis(lastEpoch, epochs, (W - PAD.left - PAD.right) / 15, epoch);
   const fmt = (n) => (top < 0.1 ? n.toExponential(0) : n === 0 ? '0' : n.toFixed(1));
   return (
     <Panel
@@ -45,7 +45,7 @@ export default function RunChart({ series, epochs }) {
       actions={<SegmentedControl variant="pill" ariaLabel="Metric" value={view} onChange={setView} options={VIEWS} small />}
     >
       <XYChart
-        ariaLabel={`${v.title} by epoch`}
+        ariaLabel={`${v.title} by ${unit}`}
         width={W}
         height={H}
         pad={PAD}

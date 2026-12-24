@@ -30,7 +30,7 @@ the orchestrator and the recipes.
 
 ### Used by other packages (its public interface)
 
-`SweepError`, `SweepNotFoundError`, `SweepService`, `SweepStateError`, `get_sweep_store`, `models.SweepError`, `models.SweepStatus`, `models.TrialStatus`, `pruner`, `reset_sweep_store`, `service.MAX_PARALLEL_TRIALS`, `service.MAX_TRIALS`, `store.get_sweep_store`
+`SweepError`, `SweepNotFoundError`, `SweepService`, `SweepStateError`, `get_sweep_store`, `models.SweepError`, `models.SweepStatus`, `models.TrialStatus`, `pruner`, `reset_sweep_store`, `service.MAX_PARALLEL_TRIALS`, `service.MAX_TRIALS`, `space.UNSEARCHABLE_KEYS`, `store.get_sweep_store`
 
 ### Depends on
 
@@ -46,6 +46,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_create_forms.py`
 - `backend/tests/api/test_notification_settings_and_events.py`
 - `backend/tests/sweeps/test_space_and_pruner.py`
 - `backend/tests/sweeps/test_sweeps.py`

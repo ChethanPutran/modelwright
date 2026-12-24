@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from backend.api.schemas.automations import AutomationWrite
+from backend.core.features.automations.service import RUN_AS
 from backend.core.features.automations.store import get_automation_store
 from backend.seed.context import SeedContext
 
@@ -21,5 +22,5 @@ async def seed_automation(ctx: SeedContext) -> None:
         "conditions": example["conditions"],
         "actions": actions,
     }
-    await get_automation_store().create(ctx.project_id, fields, ctx.user_id, ctx.actor)
+    await get_automation_store().create(ctx.project_id, fields, RUN_AS, ctx.actor)
     ctx.count("automations")

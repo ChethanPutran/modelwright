@@ -40,7 +40,7 @@ function RulesEditor({ deploymentId, initial, options, onClose }) {
               <TableCell>Metric</TableCell>
               <TableCell>Input</TableCell>
               <TableCell>Threshold</TableCell>
-              <TableCell>For (min)</TableCell>
+              <TableCell title="Each check measures the last this many minutes as one window">Window (min)</TableCell>
               <TableCell>Severity</TableCell>
               <TableCell>On</TableCell>
               <TableCell />

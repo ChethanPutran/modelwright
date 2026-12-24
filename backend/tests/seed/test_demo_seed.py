@@ -124,6 +124,7 @@ def test_people_studio_and_data_areas(api: Any) -> None:
     assert len(automations) == 3 and not any(a["enabled"] for a in automations)
     automation = next(a for a in automations if a["name"].startswith("Nightly"))
     assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
+    assert api(f"/automations/{automation['id']}")["run_as"] == "project automation account"  # not the user's id
     assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
     assert len(api("/sweeps")) == 1
     # The sweep's recipe, and one per saved Training step whose own settings moved into a recipe (ISS-0490): the long

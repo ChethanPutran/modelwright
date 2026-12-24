@@ -13,6 +13,7 @@ from backend.api.schemas.sweeps import SweepCreate, SweepCreateObjective, SweepC
 from backend.core.features.data_sources import providers as data_source_providers
 from backend.core.features.registry.service import NAME_MAX_CHARS, TASK_LABELS
 from backend.core.features.sweeps.service import MAX_PARALLEL_TRIALS, MAX_TRIALS
+from backend.core.features.sweeps.space import UNSEARCHABLE_KEYS
 from backend.core.features.training import recipes
 from backend.core.pipeline.engine.run_insights import LOWER_IS_BETTER, METRIC_LABELS
 
@@ -43,9 +44,9 @@ def _pruner_kinds() -> list[str]:
 
 
 def _setting_options() -> list[FormOption]:
-    """The recipe settings a sweep can vary. Two settings may share a label ('Task' of a text model and of a graph),
+    """The recipe settings a sweep can vary (not those in ``UNSEARCHABLE_KEYS``). Two settings may share a label ('Task' of a text model and of a graph),
     so a repeated label is followed by its key (ISS-0258)."""
-    keys = recipes.setting_keys()
+    keys = recipes.setting_keys() - UNSEARCHABLE_KEYS
     fields = [f for f in recipes.training_fields() if f["key"] in keys]
     labels = [str(f.get("label") or f["key"]) for f in fields]
     return [

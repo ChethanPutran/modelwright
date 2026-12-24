@@ -36,6 +36,7 @@ const FieldLabel = ({ label, strong }) => (
 function CompactField({ field, current, options, valueLabel, onChange, disabled, strongLabel = false }) {
   const [focused, setFocused] = useState(false);
   let control;
+  let caption = null; // a text value's words (a cron schedule's "Every day at 01:00 UTC"), wrapped under its input
   if (field.type === 'select') {
     const known = options.some((o) => o.value === current);
     control = (
@@ -48,10 +49,13 @@ function CompactField({ field, current, options, valueLabel, onChange, disabled,
     );
   } else {
     const numeric = field.type === 'number' || field.type === 'slider';
+    // A number's label stands in for it until focused; a text value stays as typed, its words under it, unclipped.
+    const inline = numeric ? valueLabel : null;
+    caption = numeric ? null : valueLabel;
     control = (
       <InputBase
-        type={numeric && (focused || !valueLabel) ? 'number' : 'text'}
-        value={!focused && valueLabel ? valueLabel : current}
+        type={numeric && (focused || !inline) ? 'number' : 'text'}
+        value={!focused && inline ? inline : current}
         disabled={disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -65,6 +69,7 @@ function CompactField({ field, current, options, valueLabel, onChange, disabled,
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       <FieldLabel label={field.label} strong={strongLabel} />
       {control}
+      {caption && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{caption}</Typography>}
     </Box>
   );
 }

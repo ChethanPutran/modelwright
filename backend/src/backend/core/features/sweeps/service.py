@@ -101,6 +101,8 @@ class SweepService:
         parameters = [Parameter.from_dict(p) for p in body["search_space"]]
         space.validate_space(parameters, strategy)
         for p in parameters:
+            if p.key in space.UNSEARCHABLE_KEYS:
+                raise SweepError(f"{p.key} describes the data, the run's place or its bookkeeping; a sweep cannot vary it")
             if self.recipes.setting_label(p.key) is None:
                 raise SweepError(f"{p.key} is not a training setting")
             probes = list(p.values) if p.kind is ParameterKind.CHOICE else [p.low, p.high]
