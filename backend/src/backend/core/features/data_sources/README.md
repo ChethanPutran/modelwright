@@ -53,5 +53,6 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 - `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
+- `backend/tests/storage/test_storage_emulators.py`
 
 <!-- module-facts:end -->

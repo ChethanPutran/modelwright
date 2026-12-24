@@ -57,7 +57,30 @@ jobs:
         # CPU PyTorch: no CUDA wheels on CI. The kubernetes extra runs the kubernetes launcher's tests. The plugin
         # extras install the first-party plugins, whose tests run with the backend's (data-pipeline frameworks and
         # web-text steps, the PySpark engines; the runner image has Java); a default install has none of them.
-        run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra plugin-polars --extra plugin-spark --extra plugin-web-text
+        # cloud-storage: the GCS and Azure SDKs, for the storage emulator tests below.
+        run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra cloud-storage --extra plugin-polars --extra plugin-spark --extra plugin-web-text
+
+      - name: Start storage emulators
+        # S3 (SeaweedFS, as in docker-compose.yml), GCS (fake-gcs-server) and Azure Blob (Azurite) for
+        # tests/storage/test_storage_emulators.py. An emulator that does not start (e.g. a registry refusing the pull)
+        # leaves its address unset, so its test is skipped with a warning instead of failing the run.
+        run: |
+          start() {  # name, variable, address, ready URL, docker run arguments...
+            local name=$1 variable=$2 address=$3 ready=$4; shift 4
+            if docker run -d --rm --name "$name" "$@" > /dev/null; then
+              for _ in $(seq 1 30); do
+                if curl -s -o /dev/null "$ready"; then echo "$variable=$address" >> "$GITHUB_ENV"; return; fi
+                sleep 1
+              done
+            fi
+            echo "::warning::$name did not start; its storage emulator test is skipped"
+          }
+          start emu-s3 MW_S3_EMULATOR http://127.0.0.1:18333 http://127.0.0.1:18333 \
+            -p 18333:8333 chrislusf/seaweedfs:4.58 server -s3 -dir=/data
+          start emu-gcs MW_GCS_EMULATOR http://127.0.0.1:18444 http://127.0.0.1:18444/storage/v1/b \
+            -p 18444:4443 fsouza/fake-gcs-server:1.56.1 -scheme http -port 4443
+          start emu-azure MW_AZURITE_BLOB http://127.0.0.1:18000/devstoreaccount1 http://127.0.0.1:18000 \
+            -p 18000:10000 mcr.microsoft.com/azure-storage/azurite:3.38.0 azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
 
       - name: Run tests
         env:

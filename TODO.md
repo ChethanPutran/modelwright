@@ -29,7 +29,11 @@ Rules:
   (deploy, restart, remove) and Monitoring (traffic, drift, alert rules). Found ISS-0462 to ISS-0465.
 - [x] Browse and import from a storage connection (S3 and local folder), 2026-12-21, branch `feat/storage-browse-import` (ISS-0466).
 - [x] GCS and Azure Blob connections browsed and imported from (ISS-0467).
-- [ ] Storage browsing is not yet checked against a real AWS S3 bucket, a real GCS bucket (paging) or Azure account, with a secret holding other keys than the platform's, or with auth on (a viewer is refused); images do not install the `cloud-storage` extra.
+- [x] Storage browsing through the real SDKs against emulators in CI: S3 (SeaweedFS) with a connection's own keys, GCS
+  (fake-gcs-server) and Azure (Azurite), listings that need the provider's cursor, walks, reads and the root boundary
+  (`tests/storage/test_storage_emulators.py`). Branch `test/storage-emulators`.
+- [ ] Storage browsing is not yet checked against a real AWS S3 bucket, GCS bucket or Azure account (sign-in, IAM
+  refusals), or with auth on (a viewer is refused); images do not install the `cloud-storage` extra.
 - [ ] Still not browser-tested: Batch Inference beyond loading; Automations edit of triggers and conditions, and a schedule
   firing on its own; Rollouts; deployment API keys and Try it; Compute machine rename and remove against shared workers (ISS-0411).
 - [x] Restart on a deployment and Stop on a sweep now ask first (ISS-0514, branch `fix/ui-cosmetics`).
