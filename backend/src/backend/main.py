@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.http_cache import ReferenceCacheMiddleware
 from backend.api.planned import router as planned_routes
 from backend.api.project_scope import job_in_project
 from backend.api.routes import assistant as assistant_routes
@@ -234,6 +235,9 @@ app = FastAPI(
     # Routes naming a job answer only for the request's project (ISS-0046).
     dependencies=[Depends(job_in_project)],
 )
+
+# Reference data (catalogs, templates, types) is cached by the browser. Added first, so it sits inside the token check.
+app.add_middleware(ReferenceCacheMiddleware, prefix=settings.API_V1_PREFIX, revalidate_only=settings.DEBUG)
 
 # API tokens (ISS-0001). Added before CORS so CORS wraps it and a 401 still carries the CORS headers.
 app.add_middleware(TokenAuthMiddleware, prefix=settings.API_V1_PREFIX)

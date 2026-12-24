@@ -734,17 +734,22 @@ class PipelineOrchestrator:
         )
         return [self._execution_entry(ctx) for ctx in contexts[:limit]]
 
-    async def list_executions_with_history(self, limit: int = 20, project_id: str | None = None) -> list[dict[str, Any]]:
-        """Runs in memory plus earlier ones from the run store, newest first."""
-        current = self.list_executions(limit, project_id)
+    async def list_executions_with_history(
+        self, limit: int = 20, project_id: str | None = None, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        """Runs in memory plus earlier ones from the run store, newest first: ``limit`` of them after the first
+        ``offset`` (a page of the list)."""
+        wanted = limit + offset  # both sources are asked for the newest ``wanted`` runs, then merged and cut to the page
+        current = self.list_executions(wanted, project_id)
         stored = (
-            await self.run_store.list(limit, exclude={r["execution_id"] for r in current}, project_id=project_id)
+            await self.run_store.list(wanted, exclude={r["execution_id"] for r in current}, project_id=project_id)
             if self.run_store is not None
             else []
         )
         merged = current + stored
         merged.sort(key=lambda r: r.get("started_at") or "", reverse=True)
-        for run in merged[:limit]:  # entries are fresh dicts (snapshots), so they are annotated in place
+        page = merged[offset : offset + limit]
+        for run in page:  # entries are fresh dicts (snapshots), so they are annotated in place
             run["headline_metric"] = headline_metric(run.get("steps") or [])
             run["pipeline_kind"] = pipeline_kind(run.get("steps") or [])
             run["run_kinds"] = run_kinds(run.get("steps") or [])
@@ -754,7 +759,7 @@ class PipelineOrchestrator:
                 str(step.get("node_id")): STEP_KINDS.get(str(step.get("type") or ""), "other")
                 for step in run.get("steps") or []
             }
-        return merged[:limit]
+        return page
 
     async def record_refused_run(
         self,
