@@ -115,3 +115,22 @@ class PluginUpdate(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {"enabled": True, "approve_permissions": ["network"]}
     enabled: bool | None = Field(None)
     approve_permissions: list[str] | None = Field(None, description="permission ids to approve")
+
+
+class AvailablePlugin(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "name": "example",
+        "label": "Example plugin",
+        "kind": "data_step",
+        "description": "What the plugin adds.",
+        "installed": False,
+        "install_command": "cd backend && uv sync --extra cpu --extra plugin-example",
+        "docker_command": 'docker build --build-arg PLUGINS="example" --build-context plugins=plugins -t <image> backend',
+    }
+    name: str = Field(description="the plugin's short name (the PLUGINS build argument)")
+    label: str
+    kind: str = Field(description="a kind of GET /plugins")
+    description: str
+    installed: bool = Field(description="a registered plugin matches it")
+    install_command: str = Field(description="installs it into a local backend environment")
+    docker_command: str = Field(description="builds an image that includes it")

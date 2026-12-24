@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 from backend.api.schemas.base import Page
 from backend.api.schemas.data_pipelines import DataInputColumns
 from backend.api.schemas.datasets import (
+    DatasetEda,
     DatasetProfile,
     DatasetQualityCheck,
     DatasetRows,
@@ -177,6 +178,23 @@ async def get_dataset_profile(
     time structure or text lengths, and with a target column its balance, baseline score and leakage suspects."""
     try:
         return await controller.profile(dataset_id, current_project(request), version)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    except ProfileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{dataset_id}/eda", response_model=DatasetEda)
+async def get_dataset_eda(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """Suggested charts for exploring one version, chosen by what it holds (tables: missing values, distributions,
+    box plots, class balance and the strongest pair; time series; text; images), as generic chart specs."""
+    try:
+        return await controller.eda(dataset_id, current_project(request), version)
     except DatasetError as exc:
         raise _missing(exc) from exc
     except ProfileError as exc:

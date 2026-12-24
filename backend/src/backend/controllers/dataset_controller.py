@@ -8,6 +8,7 @@ from typing import Any, Protocol
 
 from starlette.concurrency import run_in_threadpool
 
+from backend.core.engines.datasets import eda as eda_charts
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets import profile as profiler
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
@@ -99,6 +100,11 @@ class DatasetController:
         if result is None:
             raise DatasetError(f"A {meta['kind']} dataset has no profile; images have statistics and quality checks")
         return {**result, "target_setting": meta.get("target")}
+
+    async def eda(self, dataset_id: str, project_id: str, version: str | None) -> dict[str, Any]:
+        """Suggested charts for exploring one version, by what the data is (tables, time series, text, images)."""
+        meta = await self._version(dataset_id, project_id, version)
+        return await run_in_threadpool(eda_charts.eda, meta)
 
     async def columns(self, dataset_id: str, project_id: str, version: str | None) -> dict[str, Any]:
         """The columns of a table or time series version for a column picker; ProfileError when it cannot be read."""

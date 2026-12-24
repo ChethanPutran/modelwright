@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.api.schemas.plugins import (
+    AvailablePlugin,
     Plugin,
     PluginCatalog,
     PluginFailure,
@@ -22,6 +23,7 @@ from backend.api.schemas.plugins import (
     PluginUpdate,
 )
 from backend.core.features.plugins import get_plugin_registry
+from backend.core.features.plugins.first_party import FIRST_PARTY, is_installed
 from backend.core.features.plugins.manifest import PLUGIN_API_VERSION
 from backend.core.features.plugins.registry import PluginNotFoundError, PluginRecord, PluginStateError
 from backend.core.tenancy.audit.events import annotate
@@ -79,6 +81,25 @@ async def list_plugins() -> PluginCatalog:
         items=[_view(r, e) for r, e in registry.records()],
         unreadable=[PluginFailure(**f) for f in registry.failures()],
     )
+
+
+@router.get("/available", response_model=list[AvailablePlugin])
+async def list_available_plugins() -> list[AvailablePlugin]:
+    """The first-party plugins in the repository's plugins/ folder, whether each is installed, and how to install it."""
+    registry = get_plugin_registry()
+    installed = {value for r, _ in registry.records() for value in (r.plugin_id, r.source_ref)}
+    return [
+        AvailablePlugin(
+            name=p.name,
+            label=p.label,
+            kind=p.kind,
+            description=p.description,
+            installed=is_installed(p, installed),
+            install_command=p.install,
+            docker_command=p.docker,
+        )
+        for p in FIRST_PARTY
+    ]
 
 
 @router.post("", response_model=Plugin, response_model_by_alias=True, status_code=status.HTTP_201_CREATED)

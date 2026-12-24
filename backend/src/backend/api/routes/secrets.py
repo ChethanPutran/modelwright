@@ -12,12 +12,20 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from backend.api.schemas.base import Page
-from backend.api.schemas.secrets import Secret, SecretCreate, SecretRotate, SecretUpdate, SecretUseEvent
+from backend.api.schemas.secrets import (
+    Secret,
+    SecretCreate,
+    SecretKindInfo,
+    SecretRotate,
+    SecretUpdate,
+    SecretUseEvent,
+)
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
 from backend.core.tenancy.secrets.crypto import SecretKeyError
+from backend.core.tenancy.secrets.formats import SECRET_KINDS, SecretFormatError, validate_secret_value
 from backend.core.tenancy.secrets.store import (
     MAX_VALUE_CHARS,
     SecretError,
@@ -87,6 +95,13 @@ def _http_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
 
 
+@router.get("/types", response_model=list[SecretKindInfo])
+async def list_secret_types(principal: Principal = Depends(auth.current_principal)) -> list[SecretKindInfo]:
+    """The credential kinds the Add secret form offers: what to paste, an example and a suggested name."""
+    _maintainer(principal)
+    return [SecretKindInfo.model_validate(kind, from_attributes=True) for kind in SECRET_KINDS]
+
+
 @router.get("", response_model=list[Secret])
 async def list_secrets(
     project_id: str = Depends(auth.current_project), principal: Principal = Depends(auth.current_principal)
@@ -108,6 +123,11 @@ async def create_secret(
     annotate(request, resource_id=body.name, resource_label=body.name)
     _check_stages(body.stages)
     _check_value(body.value)
+    if body.kind:
+        try:
+            validate_secret_value(body.kind, body.value)
+        except SecretFormatError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     label = await _scope_label(body.scope, body.execution_id, project_id)
     try:
         secret = await get_secret_store().create(

@@ -318,3 +318,22 @@ AUTOMATION_RUNS_EXAMPLE: list[dict[str, Any]] = [
         "duration_seconds": 3480,
     },
 ]
+
+
+class AutomationTemplate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "example_template",
+        "name": "Example automation",
+        "description": "What it does and when.",
+        "trigger": {"type": "schedule", "config": {"cron": "0 3 * * *"}},
+        "conditions": [],
+        "actions": [{"type": "notify", "config": {}}],
+        "needs": ["What the user still picks"],
+    }
+    id: str
+    name: str
+    description: str
+    trigger: AutomationStep
+    conditions: list[AutomationStep]
+    actions: list[AutomationStep]
+    needs: list[str] = Field(description="what the user still picks before saving (a pipeline, a dataset, a model name)")

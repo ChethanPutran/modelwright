@@ -21,6 +21,7 @@ from backend.api.routes import bundles as bundles_routes
 from backend.api.routes import checkpoints as checkpoints_routes
 from backend.api.routes import classroom as classroom_routes
 from backend.api.routes import collaboration as collaboration_routes
+from backend.api.routes import comparisons as comparisons_routes
 from backend.api.routes import compute as compute_routes
 from backend.api.routes import (
     data_collection,
@@ -262,6 +263,7 @@ app.include_router(run_actions_routes.router, prefix=settings.API_V1_PREFIX)  # 
 app.include_router(pipeline.router, prefix=settings.API_V1_PREFIX)
 app.include_router(runs_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(recipes_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(comparisons_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(settings_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(general_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_routes.router, prefix=settings.API_V1_PREFIX)

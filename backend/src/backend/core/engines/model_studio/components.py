@@ -1688,6 +1688,25 @@ CATEGORIES = [
     {"id": "loss", "label": "Losses (objective graphs)"},
 ]
 
+# The palette groups categories by their role in a model, in this order. A category (also a pack's or a plugin's) not
+# listed here falls into "Other", so a new category needs no change in the screen.
+GROUPS: list[tuple[str, tuple[str, ...]]] = [
+    ("Layers", ("mlp", "cnn", "rnn", "attention", "embedding", "ssm", "graph", "vision")),
+    ("Normalisation & regularisation", ("norm", "regularization")),
+    ("Activations", ("activation",)),
+    ("Tensor & math", ("tensor", "math")),
+    ("Losses & metrics", ("loss", "metric")),
+    ("Generative & specialised", ("generative", "flow", "pointcloud")),
+    ("Classical ML", ("estimator",)),
+    ("External & custom", ("external",)),
+]
+OTHER_GROUP = "Other"
+
+
+def group_of(category: str) -> str:
+    return next((name for name, ids in GROUPS if category in ids), OTHER_GROUP)
+
+
 COMPONENTS: dict[str, Component] = {c.ref: c for c in _build()}
 
 
@@ -1730,7 +1749,8 @@ def get_component(op: str) -> Component | None:
 def catalog() -> dict[str, Any]:
     return {
         "library": "mgir-core",
-        "categories": CATEGORIES,
+        "groups": [name for name, _ in GROUPS] + [OTHER_GROUP],
+        "categories": [{**c, "group": group_of(c["id"])} for c in CATEGORIES],
         "components": [c.manifest() for c in COMPONENTS.values()],
         "dtypes": sorted(FLOATING | INTEGRAL | {"bool"}),
     }

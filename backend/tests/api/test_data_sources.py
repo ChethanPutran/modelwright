@@ -188,6 +188,9 @@ def test_providers_say_what_is_built(env: dict[str, Any]) -> None:
     providers = {p["id"]: p for p in env["client"].get(f"{URL}/providers").json()}
     assert providers["huggingface"]["status"] == "available" and providers["huggingface"]["sort_options"]
     assert all(providers[p]["status"] == "available" for p in ("kaggle", "openml", "torchvision", "gcs", "azure", "hf_bucket"))
+    # Hubs with their own connector have one sort choice, so the screen searches; Kaggle also needs a credentials secret.
+    assert all(providers[p]["sort_options"] for p in ("kaggle", "openml", "torchvision"))
+    assert providers["kaggle"]["needs_secret"] and not providers["openml"]["needs_secret"]
     assert providers["s3"]["kind"] == "storage" and providers["zenodo"]["status"] == "coming_soon"
     assert env["client"].get(f"{URL}/zenodo/search", params={"q": "x"}).status_code == 501
     assert env["client"].get(f"{URL}/nope/filters").status_code == 404
@@ -480,6 +483,17 @@ def test_connections_are_checked_live(env: dict[str, Any]) -> None:
     assert env["client"].get(f"{URL}/connections", headers={"X-Project-Id": "other"}).json() == []
 
 
+def test_a_local_folder_connection_shows_its_path_relative_to_the_application_root() -> None:
+    from backend.core.features.data_sources.connections import view
+    from backend.core.features.data_sources.models import StorageConnectionRow
+    from backend.core.platform.config import settings
+
+    row = StorageConnectionRow(id="sc_1", project_id="default", provider_id="local", uri=str(settings.REPO_ROOT / "var" / "data" / "raw"), access="read_only")
+    assert view(row, ("connected", None, None))["display_uri"] == "var/data/raw"
+    s3 = StorageConnectionRow(id="sc_2", project_id="default", provider_id="s3", uri="s3://bucket/x", access="read_only")
+    assert view(s3, ("connected", None, None))["display_uri"] == "s3://bucket/x"
+
+
 def test_connections_can_be_added_edited_and_removed(env: dict[str, Any]) -> None:
     client, folder = env["client"], env["tmp"] / "raw"
     folder.mkdir()
@@ -489,6 +503,8 @@ def test_connections_can_be_added_edited_and_removed(env: dict[str, Any]) -> Non
     assert made.status_code == 201, made.text
     assert made.json()["status"] == "connected" and made.json()["secret_name"] is None
     cid = made.json()["id"]
+    # The screen shows a folder under the application root relative to it; one outside the root keeps its path.
+    assert made.json()["uri"] == str(folder) and made.json()["display_uri"] == str(folder)
 
     s3 = client.post(
         f"{URL}/connections", json={"provider_id": "s3", "uri": "s3://retina-raw/fundus/", "secret_name": "S3_KEYS"}

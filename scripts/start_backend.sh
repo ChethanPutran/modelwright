@@ -50,6 +50,9 @@ echo "uv version: $(uv --version)"
 
 # PyTorch build: cpu (default) or cu (CUDA), the extras in backend/pyproject.toml.
 TORCH_EXTRA="${TORCH_EXTRA:-cpu}"
+# Always installed: GCS and Azure Blob support (artifact store, storage connections) and the Kaggle and OpenML hubs
+# of Data sources. `uv run` syncs exactly the extras it is given, so an extra left out here would be removed at every start.
+EXTRAS=(--extra "$TORCH_EXTRA" --extra cloud-storage --extra hubs)
 export ENVIRONMENT=development
 export DEBUG=true
 
@@ -75,7 +78,7 @@ if [ ! -d "$BACKEND_DIR/.venv" ]; then
     echo "Creating backend environment with uv..."
 
     cd "$BACKEND_DIR"
-    uv sync --extra "$TORCH_EXTRA"
+    uv sync "${EXTRAS[@]}"
 else
     echo "Backend virtual environment found."
 fi
@@ -95,7 +98,7 @@ echo ""
 echo "Press Ctrl+C to stop"
 echo ""
 
-uv run --extra "$TORCH_EXTRA" uvicorn backend.main:app \
+uv run "${EXTRAS[@]}" uvicorn backend.main:app \
     --reload \
     --host 0.0.0.0 \
     --port 8000 \

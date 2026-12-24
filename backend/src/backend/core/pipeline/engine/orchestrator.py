@@ -18,6 +18,7 @@ from backend.core.pipeline.compute.metering import PEAK_KEY, PLACEMENT_KEY
 from backend.core.pipeline.engine import fingerprints, lineage_status
 from backend.core.pipeline.engine.builder import PipelineBuilder
 from backend.core.pipeline.engine.code_generator import PipelineCodeGenerator
+from backend.core.pipeline.engine.compare_metrics import primary_kind
 from backend.core.pipeline.engine.connections import manager
 from backend.core.pipeline.engine.control import (
     controls,
@@ -35,7 +36,7 @@ from backend.core.pipeline.engine.optimizer import PipelineOptimizer
 from backend.core.pipeline.engine.plugins import NodeDispatcher, load_named
 from backend.core.pipeline.engine.quotas import get_quota_gate
 from backend.core.pipeline.engine.retry_handler import RetryHandler
-from backend.core.pipeline.engine.run_store import RunStore, pipeline_kind, run_kinds
+from backend.core.pipeline.engine.run_store import STEP_KINDS, RunStore, pipeline_kind, run_kinds
 from backend.core.pipeline.engine.scheduler import PipelineScheduler, PriorityScheduler, node_requirements
 from backend.core.pipeline.engine.state_manager import PipelineStateManager, RedisStateStorage
 from backend.core.pipeline.execution.async_executor import AsyncExecutor
@@ -747,6 +748,12 @@ class PipelineOrchestrator:
             run["headline_metric"] = headline_metric(run.get("steps") or [])
             run["pipeline_kind"] = pipeline_kind(run.get("steps") or [])
             run["run_kinds"] = run_kinds(run.get("steps") or [])
+            run["compare_kind"] = primary_kind(run["run_kinds"])
+            # Beside the steps, not in them: a step is part of the run record that bundles and comparisons read.
+            run["step_kinds"] = {
+                str(step.get("node_id")): STEP_KINDS.get(str(step.get("type") or ""), "other")
+                for step in run.get("steps") or []
+            }
         return merged[:limit]
 
     async def record_refused_run(

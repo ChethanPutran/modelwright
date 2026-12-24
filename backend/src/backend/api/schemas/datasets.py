@@ -497,3 +497,32 @@ class DatasetRows(Contract):
     columns: list[DatasetRowsColumn]
     rows: list[list[Any]] = Field(description="one list per row, in column order; missing values are null")
     message: str | None = Field(None, description="why there are no rows (not a table)")
+
+
+class EdaChart(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "dist:age",
+        "title": "Distribution of age",
+        "type": "bar",
+        "why": "The shape of a feature: a long tail suggests a log transform.",
+        "data": [{"label": "18–30", "value": 120}, {"label": "30–42", "value": 340}],
+        "x_label": None,
+        "y_label": "rows",
+    }
+    id: str
+    title: str
+    type: Literal["bar", "box", "scatter", "line"] = Field(
+        description="bar: data [{label, value}]; box: [{label, min, q1, median, q3, max, outliers}]; "
+        "scatter: [{x, y}]; line: [{name, points: [{x, y}]}]"
+    )
+    why: str = Field(description="what to look for, in a sentence")
+    data: list[dict[str, Any]]
+    x_label: str | None = None
+    y_label: str | None = None
+
+
+class DatasetEda(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"kind": "table", "charts": [EdaChart.EXAMPLE], "note": None}
+    kind: str
+    charts: list[EdaChart]
+    note: str | None = Field(None, description="why there are no charts (a kind with none yet)")

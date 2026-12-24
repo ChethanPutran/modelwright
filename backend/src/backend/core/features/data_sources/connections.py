@@ -27,6 +27,7 @@ from typing import Any
 
 from backend.core.features.data_sources.models import StorageConnectionRow
 from backend.core.features.data_sources.providers import BROWSABLE_STORAGE
+from backend.core.platform.settings_catalog import display_path
 
 logger = logging.getLogger(__name__)
 
@@ -240,6 +241,8 @@ def view(row: StorageConnectionRow, status: Check) -> dict[str, Any]:
         "id": row.id,
         "provider_id": row.provider_id,
         "uri": row.uri,
+        # What the screen shows: a local folder relative to the application root, anything else as it is.
+        "display_uri": display_path(row.uri) if row.provider_id == "local" else row.uri,
         "access": row.access,
         "status": state,
         "detail": detail,

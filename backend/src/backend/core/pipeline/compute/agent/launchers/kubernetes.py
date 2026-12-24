@@ -209,8 +209,8 @@ class KubernetesLauncher:
 
         if not settings.COMPUTE_WORKER_IMAGE:
             return Availability(False, "COMPUTE_WORKER_IMAGE is not set on this node")
-        if settings.ARTIFACT_STORE != "s3":
-            return Availability(False, "pods share no disk with the platform: set ARTIFACT_STORE=s3")
+        if settings.ARTIFACT_STORE == "local":
+            return Availability(False, "pods share no disk with the platform: set ARTIFACT_STORE to s3, gcs or azure")
         try:
             self._core().list_namespaced_pod(self.namespace(), limit=1)
         except LauncherUnavailableError as exc:

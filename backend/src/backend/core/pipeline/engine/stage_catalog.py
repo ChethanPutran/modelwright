@@ -22,6 +22,8 @@ from typing import Any, get_args
 
 from pydantic import BaseModel
 
+from backend.core.pipeline.engine.compare_metrics import compare_for
+
 UPSTREAM_DATA = "Empty = output of the previous data step"
 UPSTREAM_MODEL = "Empty = output of the previous model step"
 COMING_SOON = "coming soon"
@@ -1400,6 +1402,8 @@ def stage_catalog() -> list[dict[str, Any]]:
     recipe_fields = [  # any stage can take its settings from a recipe's entry for that stage (D22 §4.1)
         dict(f) for f in (training or {}).get("fields", []) if f["key"] in ("recipe", "recipe_revision")
     ]
+    for stage in stages:
+        stage["compare"] = compare_for(stage["id"])  # the kind of run it makes and the metrics Compare lines up
     for stage in stages:  # every stage can be gated (D22 §4.7)
         extra = recipe_fields if stage["id"] != "training" else []
         if stage["id"] in HUB_TOKEN_STAGES:
