@@ -6,6 +6,7 @@ Files, like recipes (D22: files stay files): a comparison is a small list of run
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import uuid
@@ -34,9 +35,14 @@ class ComparisonStore:
         self._lock = threading.RLock()
 
     def _path(self, comparison_id: str) -> Path:
-        if not ID_PATTERN.match(comparison_id):
+        if not ID_PATTERN.fullmatch(comparison_id):
             raise ComparisonNotFoundError(comparison_id)
-        return self.root / f"{comparison_id}.json"
+        # The id is a fixed shape, and the file must still lie directly inside the store's folder.
+        root = os.path.realpath(self.root)
+        full = os.path.normpath(os.path.join(root, f"{comparison_id}.json"))
+        if not full.startswith(root + os.sep):
+            raise ComparisonNotFoundError(comparison_id)
+        return Path(full)
 
     def create(
         self, project_id: str, name: str, kind: str, run_ids: list[str], actor: dict[str, Any] | None
