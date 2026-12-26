@@ -41,23 +41,50 @@ def _lookup(state: dict[str, torch.Tensor], key: str, prefixes: set[str]) -> tor
     return None
 
 
+def binding_options(binding: list[Any]) -> dict[str, Any]:
+    """The third element of a binding ``[key, shape, options]``: ``join`` (more keys, concatenated on dim 0, each of
+    the same shape), ``transpose``, and ``also`` (other names of a tied weight)."""
+    options: dict[str, Any] = binding[-1] if isinstance(binding[-1], dict) else {}
+    return options
+
+
+def binding_names(binding: list[Any]) -> list[str]:
+    """Every original weight a binding copies."""
+    return [binding[0], *binding_options(binding).get("join", [])]
+
+
 def bind_weights(checkpoint: Path, fmt: str, bindings: dict[str, list[Any]], out: Path) -> dict[str, int]:
     """Write the bound weights to ``out``; returns counts of bound, missing and mismatched weights."""
     from safetensors.torch import save_file
 
-    state = _load(checkpoint, fmt)
-    prefixes = {original.split(".", 1)[0] for original, _ in bindings.values() if "." in original}
-    bound: dict[str, torch.Tensor] = {}
-    missing = mismatched = 0
-    for key, (original, shape) in bindings.items():
-        tensor = _lookup(state, original, prefixes)
-        if tensor is None:
-            missing += 1
-        elif list(tensor.shape) != list(shape):
-            mismatched += 1
-        else:
-            bound[key] = tensor.contiguous()
+    bound, counts = bind_state(_load(checkpoint, fmt), bindings)
     out.parent.mkdir(parents=True, exist_ok=True)
     save_file(bound, str(out))
-    logger.info("Bound %d weight(s) to %s (%d missing, %d of another shape)", len(bound), out, missing, mismatched)
-    return {"bound": len(bound), "missing": missing, "mismatched": mismatched}
+    logger.info(
+        "Bound %d weight(s) to %s (%d missing, %d of another shape)",
+        counts["bound"], out, counts["missing"], counts["mismatched"],
+    )
+    return counts
+
+
+def bind_state(
+    state: dict[str, torch.Tensor], bindings: dict[str, list[Any]]
+) -> tuple[dict[str, torch.Tensor], dict[str, int]]:
+    """The graph's state dict taken from a library model's ``state``, and the bound / missing / mismatched counts."""
+    prefixes = {name.split(".", 1)[0] for b in bindings.values() for name in binding_names(b) if "." in name}
+    bound: dict[str, torch.Tensor] = {}
+    missing = mismatched = 0
+    for key, binding in bindings.items():
+        extra = binding_options(binding)
+        found = [_lookup(state, name, prefixes) for name in (binding[0], *extra.get("join", []))]
+        if found == [None]:  # a tied weight is stored once, under one of its names
+            found = [next((t for n in extra.get("also", []) if (t := _lookup(state, n, prefixes)) is not None), None)]
+        parts = [t for t in found if t is not None]
+        if len(parts) != len(found):
+            missing += 1
+        elif any(list(t.shape) != list(binding[1]) for t in parts):
+            mismatched += 1
+        else:
+            tensor = torch.cat(parts) if len(parts) > 1 else parts[0]
+            bound[key] = (tensor.t() if extra.get("transpose") else tensor).contiguous()
+    return bound, {"bound": len(bound), "missing": missing, "mismatched": mismatched}
