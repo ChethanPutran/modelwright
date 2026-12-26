@@ -40,6 +40,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `graph_runs.py`: Runs that trained a model graph, read from stored run snapshots (GET /model-graphs/{id}/runs, d21 GraphDiff).
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.
+- `language.py`: Language-model training programs for Model Studio graphs (loop programs of ml/training/programs.py).
 - `live.py`: Live co-editing room per model graph (d21 CoEditing, ISS-0121).
 - `live_ops.py`: Graph operations of the live co-editing room (d21 CoEditing, ISS-0121): what they are, how they apply, what changed.
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
@@ -59,7 +60,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 
@@ -104,6 +105,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_components.py`
+- `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_model_import.py`

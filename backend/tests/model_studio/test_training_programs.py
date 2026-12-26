@@ -118,7 +118,15 @@ def _params(tmp_path: Path, program: str, package: dict[str, Any], **kw: Any) ->
 
 def test_registry_lists_the_programs_and_refuses_an_unbuilt_one(monkeypatch: pytest.MonkeyPatch) -> None:
     names = {n: PROGRAMS.get(n).available for n in PROGRAMS}
-    assert names == {"supervised": True, "gan": True, "vae": True, "diffusion": True, "flow_matching": True}
+    assert names == {
+        "supervised": True,
+        "gan": True,
+        "vae": True,
+        "diffusion": True,
+        "flow_matching": True,
+        "language_modeling": True,
+        "masked_language_modeling": True,
+    }
     unbuilt = programs.ProgramSpec("later", "Later", "Not yet", "", available=False)
     monkeypatch.setattr(programs.PROGRAMS, "get", lambda name: unbuilt)
     with pytest.raises(ProgramError, match="not built"):

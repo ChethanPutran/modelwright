@@ -15,6 +15,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 ### Files
 
 - `__init__.py`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
+- `codec.py`: Text to token ids and back for graph language models: a tokenizer directory, or UTF-8 bytes when none is given.
 - `corpus.py`: Text view of the record readers: which field of a record is its text. The readers live in `core.ml.runtime.records`.
 - `evaluate.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples, and the leakage check.
 - `modality.py`: The text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
@@ -27,7 +28,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Used by other packages (its public interface)
 
-`corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
+`codec.CodecError`, `codec.TokenCodec`, `codec.load_codec`, `codec.save_codec`, `corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
 
 ### Depends on
 
@@ -35,7 +36,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `engines.ml.inference`, `engines.ml.modalities.image_text`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `engines.ml.inference`, `engines.ml.modalities.image_text`, `engines.model_studio`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -46,6 +47,7 @@ None.
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`

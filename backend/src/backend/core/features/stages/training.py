@@ -26,6 +26,7 @@ from backend.core.features.checkpoints import DEFAULT_POLICY, RetentionPolicy
 from backend.core.features.checkpoints.apply import apply_retention
 from backend.core.features.checkpoints.enforce import enforce_project_quota
 from backend.core.features.checkpoints.store import get_project_settings_store
+from backend.core.pipeline.engine.artifact_resolver import check_input_path
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.pipeline.engine.run_insights import LOWER_IS_BETTER, METRIC_LABELS
@@ -42,6 +43,16 @@ VLM_MODEL_TYPE = "vlm"  # a pretrained vision-language model, fine-tuned with Lo
 
 def _extras(c: Any) -> OptimExtras:
     return OptimExtras.model_validate({k: getattr(c, k) for k in OptimExtras.model_fields})
+
+
+def _program_options(c: Any) -> dict[str, Any]:
+    """The step's program settings; a tokenizer from the pipeline (``tokenizer_path``) reaches the language programs."""
+    options = parse_options(c.program_options)
+    if "tokenizer_path" in options:  # typed in the settings, so not checked by the artifact resolver
+        check_input_path(str(options["tokenizer_path"]), "program_options tokenizer_path")
+    elif getattr(c, "tokenizer_path", ""):
+        options["tokenizer_path"] = c.tokenizer_path
+    return options
 
 
 def _distribution(c: Any) -> DistributedConfig:
@@ -223,7 +234,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps, optimizer=c.optimizer,
             scheduler=c.scheduler, grad_clip=c.grad_clip, seed=c.seed, data_seed=c.data_seed, device="cpu" if c.device == "cpu" else "auto",
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
-            validation_split=c.validation_split, resume_from=c.resume_from, options=parse_options(c.program_options),
+            validation_split=c.validation_split, resume_from=c.resume_from, options=_program_options(c),
             extras=_extras(c), distributed=distribution,
         )
 
