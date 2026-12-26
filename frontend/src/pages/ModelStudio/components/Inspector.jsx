@@ -62,7 +62,11 @@ const parseInts = (text) =>
     .filter(Boolean)
     .map((t) => Number(t));
 
-const toText = (value) => (Array.isArray(value) ? value.join(', ') : value ?? '');
+const toText = (value) => {
+  if (Array.isArray(value)) return value.join(', ');
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return value ?? '';
+};
 
 /** Convert the text a user typed into the value the schema expects; invalid text is kept so the validator reports it. */
 const parseValue = (kind, text) => {
@@ -82,6 +86,13 @@ const parseValue = (kind, text) => {
   if (kind === 'int_list') {
     const ints = parseInts(raw);
     return ints.some(Number.isNaN) ? raw : ints;
+  }
+  if (kind === 'json') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
   }
   return raw;
 };
@@ -236,6 +247,9 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
       {nodeProblems.map((d, i) => (
         <Typography key={i} sx={{ fontSize: 12, color: d.severity === 'warning' ? 'warning.main' : 'error.main' }}>{d.message}</Typography>
       ))}
+      {info?.backing === 'library' && (
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>{info.backing_note}</Typography>
+      )}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 188px', gap: '8px 10px', alignItems: 'center' }}>
         <Box component="span" sx={SECTION}>Parameters</Box>
         {order.length === 0 && <Box component="span" sx={{ gridColumn: '1 / -1', color: 'text.secondary' }}>No parameters.</Box>}

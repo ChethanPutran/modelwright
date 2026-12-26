@@ -112,6 +112,8 @@ class ValidationNode(Contract):
         "resolved_params": {"in_channels": 32, "out_channels": 256, "repeat": 4},
         "inputs": {"x": "float32 [B, 32, 112, 112]"},
         "activation_bytes": 41000000,
+        "backing": "component",
+        "backing_note": "",
     }
     component: str = Field(description="component ref, e.g. core.nn.Conv2d@1")
     label: str
@@ -123,6 +125,10 @@ class ValidationNode(Contract):
     activation_bytes: int | None = Field(
         None, description="NEW: fp32 bytes of this node's outputs at the example symbol values"
     )
+    backing: Literal["component", "library", "not_trainable"] = Field(
+        "component", description="what computes the node; a not_trainable node stops a run"
+    )
+    backing_note: str = Field("", description="why, for a node that is not an ordinary component")
 
 
 class ValidationSummary(Contract):
