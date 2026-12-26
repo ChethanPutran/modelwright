@@ -34,7 +34,7 @@ module may import the engine and any engine-layer package, which is why they liv
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`training.custom_library`
 
 ### Depends on
 
@@ -42,7 +42,7 @@ Nothing imports it directly (loaded by name or a leaf).
 
 ### Imported by
 
-No other backend package.
+`controllers`
 
 ### Settings read
 

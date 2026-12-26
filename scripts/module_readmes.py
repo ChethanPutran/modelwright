@@ -57,6 +57,7 @@ TEAM = {
     "features.training": "ML and training",
     "features.checkpoints": "ML and training",
     "features.sweeps": "ML and training",
+    "features.experiments": "ML and training",
     "features.evaluation": "ML and training",
     "features.reports": "ML and training",
     "features.stages": "Pipeline engine",

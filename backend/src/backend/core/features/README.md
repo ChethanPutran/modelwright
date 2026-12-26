@@ -22,6 +22,7 @@ L4 features: built on runs and artifacts; may import every layer below.
 | [`data_sources/`](data_sources/README.md) | Data | Data sources (d21 "DataSources", D22 §3.2): the provider catalog, the project's storage connections with a live status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``). |
 | [`deployment/`](deployment/README.md) | Serving and release | This module packages trained or optimized models for serving and tracks deployment metadata. |
 | [`evaluation/`](evaluation/README.md) | ML and training | This module evaluates model outputs using task-quality and system-performance metrics. |
+| [`experiments/`](experiments/README.md) | ML and training | Experiments: several model graphs trained with the same data, settings and seeds, and compared fairly (d21 "Experiments"). |
 | [`federated/`](federated/README.md) | Serving and release | Federated learning jobs (d21 Federated): a server and simulated sites trained in-process, with persisted rounds. |
 | [`inference/`](inference/README.md) | Serving and release | Batch inference: run a stored model over a dataset and write its predictions. |
 | [`labeling/`](labeling/README.md) | Data | Labeling (d21 "Labeling", D22 §3.2): tasks on a dataset version, each labeler's queue, annotations with boxes, agreement between labelers (Cohen's kappa), export, model suggestions, and saving the labels as a new dataset version. |

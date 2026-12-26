@@ -13,7 +13,7 @@ from typing import Any
 from backend.core.pipeline.engine.run_store import STEP_KINDS
 
 # A training metric is better when lower if its name ends with one of these; otherwise higher is better.
-_LOWER_SUFFIXES = ("loss", "rmse", "mae", "mse", "perplexity")
+_LOWER_SUFFIXES = ("loss", "rmse", "mae", "mse", "perplexity", "smape", "mase", "recon", "kl", "gap")
 
 _TRAINING = {
     "val_accuracy": "Accuracy",
@@ -26,12 +26,13 @@ _TRAINING = {
 }
 
 
-def _better(key: str) -> str:
+def better(key: str) -> str:
+    """``min`` or ``max``: which way a training metric is better."""
     return "min" if key.endswith(_LOWER_SUFFIXES) else "max"
 
 
 def _rows(labels: dict[str, str], source: str) -> list[dict[str, Any]]:
-    return [{"key": k, "label": label, "better": _better(k), "source": source} for k, label in labels.items()]
+    return [{"key": k, "label": label, "better": better(k), "source": source} for k, label in labels.items()]
 
 
 def compare_for(stage_id: str) -> dict[str, Any]:

@@ -39,6 +39,7 @@ from backend.api.routes import data_pipelines as data_pipelines_routes
 from backend.api.routes import data_sources as data_sources_routes
 from backend.api.routes import datasets as datasets_routes
 from backend.api.routes import evaluation as evaluation_routes
+from backend.api.routes import experiments as experiments_routes
 from backend.api.routes import federated as federated_routes
 from backend.api.routes import general as general_router
 from backend.api.routes import labeling as labeling_routes
@@ -69,6 +70,7 @@ from backend.core.features.checkpoints.store import reset_project_settings_store
 from backend.core.features.classroom import reset_classroom_store
 from backend.core.features.collaboration.store import reset_collaboration_store
 from backend.core.features.data_sources import get_data_source_store, reset_data_source_store
+from backend.core.features.experiments import reset_experiment_store
 from backend.core.features.federated import get_federated_store, reset_federated_store
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.monitoring import reset_monitoring_store, run_collector
@@ -94,7 +96,12 @@ from backend.core.tenancy.secrets.store import reset_secret_store
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import build_collector
 from backend.dependencies.studio import get_automation_service
-from backend.dependencies.training import get_sweep_service, shutdown_sweep_service
+from backend.dependencies.training import (
+    get_experiment_service,
+    get_sweep_service,
+    shutdown_experiment_service,
+    shutdown_sweep_service,
+)
 from backend.seed.startup import seed_on_first_start
 
 # Setup logging
@@ -152,6 +159,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await get_sweep_service().resume_unfinished()
     except SQLAlchemyError as exc:
         logger.error("Could not resume sweeps: %s", exc)
+    try:
+        await get_experiment_service().resume_unfinished()
+    except SQLAlchemyError as exc:
+        logger.error("Could not resume experiments: %s", exc)
     # Deployment metrics, drift, alerts and rollout steps (core/features/monitoring/collector.py); 0 seconds = off.
     if settings.MONITORING_INTERVAL_SECONDS > 0:
         app.state.metrics_collector = asyncio.create_task(run_collector(build_collector))
@@ -181,6 +192,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await background
 
     await shutdown_sweep_service()
+    await shutdown_experiment_service()
     await federated_routes.shutdown_federated_service()
     await model_studio_routes.get_model_studio_controller().close_live()  # save live rooms' pending revisions
     for task_name in ("utilization_sampler", "metrics_collector"):
@@ -211,6 +223,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await reset_data_source_store()
     await reset_sample_store()
     await reset_sweep_store()
+    await reset_experiment_store()
     await reset_step_resource_store()
     await reset_project_settings_store()
     await reset_monitoring_store()
@@ -288,6 +301,7 @@ app.include_router(data_sources_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_pipelines_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_generators_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(sweeps_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(experiments_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(checkpoints_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(monitoring_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(rollouts_routes.router, prefix=settings.API_V1_PREFIX)

@@ -54,7 +54,7 @@ Training should report metrics, artifact paths, and failures in a structured sha
 
 ### Imported by
 
-`api.routes`, `controllers`
+`api.routes`, `controllers`, `features.experiments`
 
 ### Settings read
 

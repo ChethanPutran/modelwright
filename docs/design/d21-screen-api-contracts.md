@@ -803,26 +803,28 @@ Train several model graphs with the same data, settings and seeds, and say wheth
 calls these routes over HTTP to compare a paper's model with a reader's variant of it, so their paths and fields only
 grow.
 
-**New (planned)**: contracts in `api/planned/studio.py`; they answer 501 until implemented.
+**Status (2026-12-26): implemented** (branch `feat/experiments`): `api/routes/experiments.py`, contracts in
+`api/schemas/experiments.py` and `api/schemas/studio_capabilities.py`; `core/features/experiments/` (`plan` checks a
+request, pins the graph revisions and counts parameters and operations; `runner` starts and watches the runs through the
+sweeps' launcher; `stats`; `views`; `store`: tables `experiments` and `experiment_runs`, Alembic 0036).
 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
-| `GET /model-studio/capabilities` | What this server can train | StudioCapabilities | Programs and tasks from their registries, a hash of the component catalog, `check_graph_execution` for custom code, devices from torch. Not `GET /auth/capabilities`, which is what the caller may do. |
-| `POST /experiments` | Start one run per arm and seed | ExperimentAccepted (201) | Needs a data seed apart from the run seed. An arm is a graph revision with optional setting overrides. May be built on the sweep driver. |
-| `GET /experiments/{experiment_id}` | Runs, each arm's mean, deviation and 95 % interval, and the paired difference to the baseline | Experiment | Paired t-test over the seeds, bootstrap with fewer than 5. Parameters, estimated compute and time stand beside the metric, so a gain from a bigger model is visible. |
+| `GET /model-studio/capabilities` | What this server can train | StudioCapabilities | Programs and tasks from their registries, a hash of the component catalog, `check_graph_execution` for custom code, devices from torch (`controllers/studio_capabilities.py`). Not `GET /auth/capabilities`, which is what the caller may do. |
+| `POST /experiments` | Start one run per arm and seed | ExperimentAccepted (201) | An arm is a graph revision with optional setting overrides; it may not change the split, the target or the task. `max_steps` is 0 unless given. Runs start seed by seed, `parallel_runs` (1) at a time. |
+| `POST /experiments/estimate` | How long the same request would take | ExperimentEstimate | Times a few training steps of each arm on this server (`model_studio/compute.py`); nothing is started. Not for custom components, scikit-learn graphs or very large models: null. |
+| `GET /experiments/{experiment_id}` | Runs, each arm's mean, deviation and 95 % interval, and the paired difference to the baseline | Experiment | Paired t-test over the seeds; with fewer than 5 a percentile bootstrap interval and an exact sign-flip p-value. Parameters, estimated compute and time stand beside the metric, so a gain from a bigger model is visible. |
 | `POST /experiments/{experiment_id}/{action}` | Pause, resume or stop the whole experiment (action: pause\|resume\|stop) | Experiment | Finished runs are kept. |
 | `GET /experiments` | Experiments of the project, newest first | Page[ExperimentSummary] | `limit`, `cursor`. |
 
 Choices the request leaves open, settled here:
 
 - The baseline is the arm named in `baseline`, or the first arm.
-- `significant` means that the 95 % interval of the difference leaves out 0. It is null with one shared seed.
+- `significant` means that the 95 % interval of the difference leaves out 0 and p < 0.05 (for the t-test these are the same
+  thing). It is null with one shared seed and never true with fewer than 5: two seeds agree in sign half the time by
+  chance, and a bootstrap interval alone would call that a difference.
+- `training_flops` counts matrix products, convolutions and attention of the forward pass, times 3 for training.
 - An experiment holds at most 10 arms and 20 seeds; labels and seeds are distinct.
-
-**Open question**
-
-- The estimated total time has to be shown before an experiment starts. That needs an estimate route (as recipes have)
-  or an estimate-only option of `POST /experiments`.
 
 ### Assistant
 

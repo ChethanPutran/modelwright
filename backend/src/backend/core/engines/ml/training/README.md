@@ -32,7 +32,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.experiments`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -40,6 +40,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_studio_capabilities.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/model_studio/test_data_seed.py`

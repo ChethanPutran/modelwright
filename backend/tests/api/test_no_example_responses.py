@@ -40,6 +40,7 @@ CODE_DEFINED_CATALOGS = {
     "/api/v1/compute/runtimes",
     "/api/v1/data-generators/kinds",
     "/api/v1/data-sources/providers",
+    "/api/v1/model-studio/capabilities",
     "/api/v1/model-studio/import-sources",
     "/api/v1/model-studio/tasks",
     "/api/v1/notification-settings",

@@ -20,6 +20,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `component_packs.py`: Component packs beyond torch.nn (d09 §9): state-space, temporal convolution, diffusion, VAE, graph neural network, vision transformer layers and metrics.
 - `component_packs_flow_pointcloud.py`: Normalizing-flow and point-cloud component packs (d09 §9).
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
+- `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
 - `custom_components.py`: Custom components of a project (the ComponentLibrary screen, d21): drafts, tests and registration.
 - `custom_lowering.py`: Registered custom components as graph components (ISS-0123, d21).
@@ -53,7 +54,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Used by other packages (its public interface)
 
-`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.node_labels`, `components.CATEGORIES`, `components.COMPONENTS`, `components.Component`, `components.catalog`, `components.get_component`, `components.register`, `components.scoped_components`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `live.LiveHub`, `live.RedisBus`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphConflictError`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainer.GraphTrainingParams`, `trainer.train_graph`, `validator.NodeCache`, `validator.analyze`, `validator.downstream_nodes`, `validator.report`, `wizard.modality_tasks`
+`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.node_labels`, `components.CATEGORIES`, `components.COMPONENTS`, `components.Component`, `components.catalog`, `components.get_component`, `components.register`, `components.scoped_components`, `compute`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `live.LiveHub`, `live.RedisBus`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphConflictError`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainer.GraphTrainingParams`, `trainer.OBJECTIVE_SUBMODEL`, `trainer.train_graph`, `validator.NodeCache`, `validator.analyze`, `validator.downstream_nodes`, `validator.report`, `wizard.modality_tasks`
 
 ### Depends on
 
@@ -61,7 +62,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Imported by
 
-`api.routes`, `common`, `controllers`, `engines.model_import`, `features.bundles`, `features.deployment`, `features.plugins`, `features.samples`, `features.stages`, `pipeline.engine`, `seed`
+`api.routes`, `common`, `controllers`, `engines.model_import`, `features.bundles`, `features.deployment`, `features.experiments`, `features.plugins`, `features.samples`, `features.stages`, `pipeline.engine`, `seed`
 
 ### Settings read
 
@@ -78,10 +79,12 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_provenance.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/api/test_studio_capabilities.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/experiments/test_experiments.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`

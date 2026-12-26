@@ -70,6 +70,7 @@ OPEN_PATHS = ("/health", "/auth/config", "/auth/invites/accept")  # accept: the 
 # POST routes that only compute an answer from the request body: viewers may call them.
 READ_ONLY_POSTS = (
     "/data-pipelines/code",
+    "/experiments/estimate",
     "/model-studio/validate",
     "/model-studio/codegen",
     "/model-studio/code-sync",
