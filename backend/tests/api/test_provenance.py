@@ -8,12 +8,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.api.studio_app import studio_app, template
 
 from backend.core.engines.model_studio.code_sync import sync
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.validator import analyze
+
+from .studio_app import studio_app, template
 
 PAPER = {
     "source": "doc-explainer",
