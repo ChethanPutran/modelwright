@@ -192,6 +192,8 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
         import tokenizers
 
         extra = f"{extra} tokenizers=={tokenizers.__version__}"
+    if graph:  # library modules of an imported graph (D2): the image installs the host's version of each library
+        extra += library_packages((src / graph_runtime.MODEL_FILE).read_text(encoding="utf-8"))
     extra_files = ""
     if (context_dir / AUDIO_MEL_FILE).is_file():
         import scipy
@@ -543,6 +545,24 @@ def wait_healthy(
         time.sleep(2)
     if pending:
         raise DeploymentError(f"Model server did not become healthy within {health_timeout:.0f}s: {sorted(pending)}")
+
+
+LIBRARY_PACKAGES = {"transformers": "transformers", "timm": "timm", "torchvision": "torchvision"}
+
+
+def library_packages(model_source: str) -> str:
+    """`` pkg==version`` for each library a graph's library nodes build from (``mgir_library("<lib>.``), pinned to
+    this host's version; torch is always in the image."""
+    import importlib.metadata
+
+    extra = ""
+    for module, package in LIBRARY_PACKAGES.items():
+        if f'mgir_library("{module}.' in model_source:
+            try:
+                extra += f" {package}=={importlib.metadata.version(package).split('+')[0]}"
+            except importlib.metadata.PackageNotFoundError as exc:
+                raise DeploymentError(f"The model uses {package} modules, which this host does not have") from exc
+    return extra
 
 
 def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, str]:

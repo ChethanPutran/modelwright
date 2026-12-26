@@ -41,6 +41,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.
 - `language.py`: Language-model training programs for Model Studio graphs (loop programs of ml/training/programs.py).
+- `library_nodes.py`: Library-backed nodes: a module of an installed, allowed library rebuilt from its class path and constructor (D2).
 - `live.py`: Live co-editing room per model graph (d21 CoEditing, ISS-0121).
 - `live_ops.py`: Graph operations of the live co-editing room (d21 CoEditing, ISS-0121): what they are, how they apply, what changed.
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
@@ -53,13 +54,14 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
+- `trainability.py`: What each node of a graph is, for training: a component, a library module or neither (D3).
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
 - `wizard.py`: What the new-model wizard offers (d21 TaskWizard, steps 1-2): the modalities and, for each, the tasks a starter template exists for. Derived from ``templates.TEMPLATES``, so a task appears when a template for it is added.
 
 ### Used by other packages (its public interface)
 
-`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.node_labels`, `components.CATEGORIES`, `components.COMPONENTS`, `components.Component`, `components.catalog`, `components.get_component`, `components.register`, `components.scoped_components`, `compute`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `live.LiveHub`, `live.RedisBus`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphConflictError`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainer.GraphTrainingParams`, `trainer.OBJECTIVE_SUBMODEL`, `trainer.train_graph`, `validator.NodeCache`, `validator.analyze`, `validator.downstream_nodes`, `validator.report`, `wizard.modality_tasks`
+`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.node_labels`, `components.CATEGORIES`, `components.COMPONENTS`, `components.Component`, `components.catalog`, `components.get_component`, `components.register`, `components.scoped_components`, `compute`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `library_nodes.FORBIDDEN_CONFIG_KEYS`, `library_nodes.allowed`, `library_nodes.component_id`, `live.LiveHub`, `live.RedisBus`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphConflictError`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainability.node_backing`, `trainer.GraphTrainingParams`, `trainer.OBJECTIVE_SUBMODEL`, `trainer.train_graph`, `validator.NodeCache`, `validator.analyze`, `validator.downstream_nodes`, `validator.report`, `wizard.modality_tasks`
 
 ### Depends on
 
@@ -111,6 +113,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_language_components.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_language_templates.py`
+- `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_model_import.py`
@@ -122,6 +125,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`
+- `backend/tests/model_studio/test_trainability.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/plugins/test_plugins.py`
