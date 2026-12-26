@@ -150,6 +150,8 @@ def build_huggingface(model_id: str, config: dict[str, Any]) -> BuiltModel:
         inputs = {
             main: torch.zeros(MODEL_IMPORT.trace_batch, MODEL_IMPORT.trace_sequence, dtype=torch.long, device="meta")
         }
+        if getattr(cfg, "is_encoder_decoder", False):  # the target tokens, as the encoder's source
+            inputs["decoder_input_ids"] = inputs[main].clone()
         dims = _dims(sequence=True)
     else:
         raise ModelImportError(f"Models whose input is {main!r} cannot be imported yet (images and token ids can)")

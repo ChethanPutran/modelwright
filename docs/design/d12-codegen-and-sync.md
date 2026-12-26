@@ -514,6 +514,14 @@ def trace_with_fallback(model: nn.Module, registry) -> fx.GraphModule:
   and writes the bound weights as safetensors next to the graph (`imports/<job>.safetensors`); a torch checkpoint is
   read with `weights_only=True`. Gaps: no Python-file source, no pause/stop of the job, only `model.safetensors` on
   the Hub (ISS-0181).
+- **Model-family mappings (D1, ISS-0596).** `model_import/families.py` expands an attention, embedding, norm or
+  activation module of BERT, GPT-2, Llama, T5, ViT (transformers) and timm's ViT into component nodes, matched by exact
+  class name. A binding is `[key, shape, options]`; the options `join` (separate query, key and value projections into
+  the packed one), `transpose` (GPT-2's `Conv1D`) and `also` (other names of a tied weight) are applied when weights are
+  copied. Settings the components do not reproduce (scaled RoPE, per-layer attention scaling) keep the library module.
+  A head tied to an embedding node becomes `shares`. Still library modules: BERT's embeddings (token types) and masked-LM
+  head, and T5's encoder and decoder stacks (relative position bias shared between blocks); a weight tied across two
+  library modules binds in both but is then trained separately.
 - **Library-backed nodes (D2, ISS-0595).** While a model is built, `model_import/library.recording_constructors`
   wraps the `__init__` of each loaded module class, so every module keeps its constructor arguments. An unmapped
   module whose class is in torch, torchvision, timm or transformers, whose arguments encode as stored values (plain

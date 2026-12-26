@@ -15,6 +15,7 @@ from backend.core.engines.model_import.config import MODEL_IMPORT
 from backend.core.engines.model_import.errors import ModelImportError
 from backend.core.engines.model_import.graph import BuiltGraph, build
 from backend.core.engines.model_import.tracer import record
+from backend.core.engines.model_import.weights import binding_names, binding_options
 from backend.core.engines.model_studio.config import MODEL_STUDIO
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.validator import analyze, report
@@ -46,6 +47,7 @@ def _replace_head(graph: BuiltGraph, classes: int) -> str | None:
         return None
     before = head["params"]["out_features"]
     head["params"]["out_features"] = classes
+    head.pop("shares", None)
     for key in [k for k in graph.bindings if k.split(".", 1)[0] == head["id"]]:
         del graph.bindings[key]
     return f"The {before}-class head is replaced by a {classes}-class head, as in the target graph."
@@ -123,7 +125,7 @@ def analyse(built: BuiltModel, target_classes: int | None = None) -> dict[str, A
     head = _replace_head(graph, target_classes) if target_classes else None
     summary = report(analyze(ModelPackage.model_validate(graph.package)))["summary"]
     parameters = dict(built.module.named_parameters())
-    bound = {original for original, _ in graph.bindings.values()}
+    bound = {name for b in graph.bindings.values() for name in (*binding_names(b), *binding_options(b).get("also", []))}
     unbound = [name for name in parameters if name not in bound]
     return {
         "model_class": built.model_class,

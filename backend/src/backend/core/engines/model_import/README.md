@@ -25,6 +25,7 @@ and functions to components), ``graph`` (MGIR), ``analyse``, ``store`` (analyses
 - `builders.py`: Build a library model on the meta device from its name or config: the module, example inputs and where its weights are. Nothing here downloads weights or runs a model's own code.
 - `config.py`: Model import limits and defaults (single source for the API, the analysis and the import job).
 - `errors.py`: Errors of model import; each message says what to change.
+- `families.py`: Model-family modules (Hugging Face transformers, timm) rebuilt from MGIR components.
 - `graph.py`: A recorded trace (``tracer.record``) as an MGIR package, with the weight bindings of its nodes.
 - `hub.py`: Files from the Hugging Face Hub (and other model hosts) over the polite HTTP client (ISS-0023 rules: public addresses only, timeouts, a rate limit). Tests pass a fake client with the same two methods; they never touch the network.
 - `job.py`: The import job: download the weights (when the model has any), create the graph, bind the weights.
