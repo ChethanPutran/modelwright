@@ -48,6 +48,13 @@ echo "uv version: $(uv --version)"
 # Environment variables
 # ------------------------------------------------------------
 
+# Port of the API. Another one lets the server run beside a program that already uses 8000 (Doc Explainer does).
+MW_PORT="${MW_PORT:-8000}"
+if ! [[ "$MW_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( MW_PORT > 65535 )); then
+    echo "ERROR: MW_PORT must be a port number from 1 to 65535, got '$MW_PORT'."
+    exit 1
+fi
+
 # PyTorch build: cpu (default) or cu (CUDA), the extras in backend/pyproject.toml.
 TORCH_EXTRA="${TORCH_EXTRA:-cpu}"
 # Always installed: GCS and Azure Blob support (artifact store, storage connections) and the Kaggle and OpenML hubs
@@ -91,15 +98,16 @@ cd "$BACKEND_DIR"
 
 echo ""
 echo "Starting FastAPI backend..."
-echo "API      : http://localhost:8000"
-echo "Swagger  : http://localhost:8000/docs"
-echo "ReDoc    : http://localhost:8000/redoc"
+echo "API      : http://localhost:$MW_PORT"
+echo "Swagger  : http://localhost:$MW_PORT/docs"
+echo "ReDoc    : http://localhost:$MW_PORT/redoc"
 echo ""
 echo "Press Ctrl+C to stop"
 echo ""
 
-uv run "${EXTRAS[@]}" uvicorn backend.main:app \
+# As a module: the .venv/bin/uvicorn launcher holds an absolute path and breaks when the project folder is renamed.
+uv run "${EXTRAS[@]}" python -m uvicorn backend.main:app \
     --reload \
     --host 0.0.0.0 \
-    --port 8000 \
+    --port "$MW_PORT" \
     --log-level info
