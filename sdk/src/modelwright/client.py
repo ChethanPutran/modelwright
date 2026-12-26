@@ -1,4 +1,4 @@
-"""``Client``: pipelines, runs, datasets, models and deployments over the Modelwright REST API (httpx)."""
+"""``Client``: pipelines, runs, datasets, models, deployments, model graphs and experiments over the Modelwright REST API (httpx)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from typing import Any
 
 import httpx
 
+from modelwright.area import Area
 from modelwright.pipeline import Pipeline
+from modelwright.studio import CustomComponents, Experiments, Graphs, Studio
 
 DEFAULT_URL = "http://localhost:8000/api/v1"
 TOKEN_ENV = "MW_TOKEN"
@@ -52,6 +54,10 @@ class Client:
         self.datasets = Datasets(self)
         self.models = Models(self)
         self.deployments = Deployments(self)
+        self.studio = Studio(self)
+        self.graphs = Graphs(self)
+        self.custom_components = CustomComponents(self)
+        self.experiments = Experiments(self)
 
     def request(self, method: str, path: str, **kwargs: Any) -> Any:
         """One call; the JSON answer, or ``ModelwrightError`` carrying the server's message."""
@@ -68,12 +74,7 @@ class Client:
         self._http.close()
 
 
-class _Area:
-    def __init__(self, client: Client) -> None:
-        self._client = client
-
-
-class Pipelines(_Area):
+class Pipelines(Area):
     """Saved pipelines and starting runs."""
 
     def list(self) -> list[dict[str, Any]]:
@@ -107,7 +108,7 @@ class Pipelines(_Area):
         )
 
 
-class Runs(_Area):
+class Runs(Area):
     """Pipeline runs."""
 
     def list(self, limit: int = 20) -> list[dict[str, Any]]:
@@ -140,7 +141,7 @@ class Runs(_Area):
             time.sleep(poll_seconds)
 
 
-class Datasets(_Area):
+class Datasets(Area):
     def list(self) -> list[dict[str, Any]]:
         return list(self._client.request("GET", "/datasets"))
 
@@ -148,7 +149,7 @@ class Datasets(_Area):
         return dict(self._client.request("GET", f"/datasets/{dataset_id}"))
 
 
-class Models(_Area):
+class Models(Area):
     def list(self) -> list[dict[str, Any]]:
         return list(self._client.request("GET", "/models"))
 
@@ -156,7 +157,7 @@ class Models(_Area):
         return dict(self._client.request("GET", f"/models/{name}"))
 
 
-class Deployments(_Area):
+class Deployments(Area):
     def list(self) -> list[dict[str, Any]]:
         return list(self._client.request("GET", "/deployment/deployments"))
 

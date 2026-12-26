@@ -84,6 +84,7 @@ Assistant (2026-12-20, `core/features/assistant/`, d21 "Assistant"): a chat on t
 
 Classroom (2026-12-21, `core/features/classroom/`, `/classroom`): a course per project with students, assignments, submissions linked to runs (the metric is read from the run's training step) and models, results, and bundles published from finished exports; instructors are maintainers and above. Gaps: reminders, roster sync, metered GPU hours (ISS-0484).
 
+Since 2026-12-26 the SDK also covers Model Studio graphs, custom components and experiments (ISS-0598).
 SDK and CLI (2026-12-21, `sdk/`, package `modelwright-sdk`, import `modelwright`, command `mw`): an httpx client for pipelines (save, run, code), runs (list, status, logs, wait, control), datasets, models and deployments; `GET /pipelines/definitions/{id}/code?format=python` writes SDK code; `GET /sdk` lists the clients (ISS-0101, ISS-0105, ISS-0084 closed; ISS-0481).
 
 Training a drawn graph works (2026-12-18): "Train" in Model Studio opens the builder with a training stage set to "Custom graph (Model Studio)", and `core/engines/model_studio/trainer.py` trains it on tabular data or an image folder (d13 status note). Language models still use the GPT-2-style and BERT-style path.
