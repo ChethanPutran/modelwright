@@ -1,8 +1,8 @@
-// Graph diff (d21 "GraphDiff"): compare two revisions of the graph, merged or side by side, with the changed settings,
+// Graph diff (d21 "GraphDiff"): compare two revisions of the graph, or this graph with another one (?other=<graph id>), merged or side by side, with the changed settings,
 // size deltas and the runs trained on each revision; restore the older one. Data: GET revisions (+ one revision),
 // GET /model-graphs/{id}/diff and /runs, PUT /model-graphs/{id} to restore.
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Link, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import SegmentedControl from '../../../../components/ui/SegmentedControl';
@@ -11,7 +11,7 @@ import { MONO_STACK } from '../../../../components/Theme';
 import GraphPreview from './GraphPreview.jsx';
 import { definitionView } from './graphView.js';
 import { errorText, useLoad } from './viewUtils.js';
-import { getGraphDiff, getGraphRuns, getRevision, getRevisions, saveGraph } from '../../api.js';
+import { getGraph, getGraphDiff, getGraphRuns, getRevision, getRevisions, listGraphs, saveGraph } from '../../api.js';
 import { mainDefinitionName } from '../../mgirOps.js';
 import Can from '../../../../components/ui/Can.jsx';
 
@@ -141,28 +141,49 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
   const navigate = useNavigate();
   const revisions = useLoad(() => getRevisions(graphId), graphId);
   const revs = useMemo(() => (Array.isArray(revisions.data) ? revisions.data : []), [revisions.data]);
+  // The other graph is part of the URL, so a link (Doc Explainer's, say) opens the comparison.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const otherId = searchParams.get('other') || null;
+  const headGraph = otherId || graphId;
+  const graphs = useLoad(listGraphs, 'graphs');
+  const otherRevisions = useLoad(() => getRevisions(otherId), otherId);
   const [picked, setPicked] = useState({ base: null, head: null });
+  const pickGraph = (id) => {
+    setPicked({ base: null, head: null });
+    setSearchParams(id ? { view: 'diff', other: id } : { view: 'diff' });
+  };
   const [layout, setLayout] = useState('merged');
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState(null);
   // Latest saved revision against the one before it, as the design opens; the working copy is one of the choices.
-  const head = picked.head || revs[0]?.hash || WORKING;
-  const base = picked.base || revs[1]?.hash || revs[0]?.hash || null;
-  const numberOf = (hash) => {
+  // With another graph: the latest revision of each.
+  const headRevs = otherId ? (Array.isArray(otherRevisions.data) ? otherRevisions.data : []) : revs;
+  const head = picked.head || headRevs[0]?.hash || WORKING;
+  const base = picked.base || (otherId ? null : revs[1]?.hash) || revs[0]?.hash || null;
+  const numberOf = (hash, list = revs) => {
     if (hash === WORKING) return 'working copy';
-    const i = revs.findIndex((r) => r.hash === hash);
-    return i < 0 ? String(hash).slice(0, 14) : `rev ${revs[i].number ?? revs.length - i}`;
+    const i = list.findIndex((r) => r.hash === hash);
+    return i < 0 ? String(hash).slice(0, 14) : `rev ${list[i].number ?? list.length - i}`;
   };
 
-  const diff = useLoad(() => getGraphDiff(graphId, base, head), base ? `${base}|${head}` : null);
+  const diff = useLoad(() => getGraphDiff(graphId, base, head, otherId), base && (!otherId || otherRevisions.data) ? `${base}|${headGraph}|${head}` : null);
   const basePkg = useLoad(() => getRevision(graphId, base), base);
-  const headPkg = useLoad(() => getRevision(graphId, head), head !== WORKING ? head : null);
+  const headPkg = useLoad(
+    () => (head === WORKING ? getGraph(headGraph).then((g) => g.package) : getRevision(headGraph, head)),
+    head !== WORKING || otherId ? `${headGraph}|${head}` : null,
+  );
   const runs = useLoad(() => getGraphRuns(graphId), graphId);
+  const otherRuns = useLoad(() => getGraphRuns(otherId), otherId);
 
   const d = diff.data;
   // The diff names the two revisions it compared (number, date, author); fall back to the picked hashes.
-  const baseName = revLabel(d?.base) || numberOf(base);
-  const headName = head === WORKING ? 'working copy' : revLabel(d?.head) || numberOf(head);
+  const baseRev = revLabel(d?.base) || numberOf(base);
+  const headRev = head === WORKING ? 'working copy' : revLabel(d?.head) || numberOf(head, headRevs);
+  const allGraphs = Array.isArray(graphs.data) ? graphs.data : [];
+  const otherName = otherId ? d?.head?.graph?.name || allGraphs.find((g) => g.id === otherId)?.name || otherId : null;
+  // Two graphs can both be at rev 1, so their columns and runs carry the graph's name too.
+  const baseName = otherId ? `${pkg.name} ${baseRev}` : baseRev;
+  const headName = otherId ? `${otherName} ${headRev}` : headRev;
   const byUid = useMemo(() => Object.fromEntries((d?.nodes || []).map((n) => [n.uid, n.status])), [d]);
   const statusOf = useMemo(() => (uid) => byUid[uid], [byUid]);
   const placed = (d?.nodes || []).length > 0 && d.nodes.every((n) => Array.isArray(n.position));
@@ -178,9 +199,10 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
   }), [d]);
   const size = d?.size;
   const allRuns = Array.isArray(runs.data) ? runs.data : [];
+  const headRuns = otherId ? (Array.isArray(otherRuns.data) ? otherRuns.data : []) : allRuns;
   const runRows = [
     ...allRuns.filter((r) => d?.base && r.revision === d.base.hash).map((r) => ({ ...r, side: baseName })),
-    ...allRuns.filter((r) => d?.head && head !== WORKING && r.revision === d.head.hash).map((r) => ({ ...r, side: headName })),
+    ...headRuns.filter((r) => d?.head && head !== WORKING && r.revision === d.head.hash).map((r) => ({ ...r, side: headName })),
   ];
   const sameSetup = runRows.length > 1 && runRows.every((r) => r.dataset === runRows[0].dataset && r.recipe_hash === runRows[0].recipe_hash);
 
@@ -191,7 +213,8 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
       .catch((err) => setNotice(errorText(err)));
   };
 
-  const revOptions = revs.map((r, i) => <option key={r.hash} value={r.hash}>rev {r.number ?? revs.length - i}{r.author?.name ? ` · ${r.author.name}` : ''}</option>);
+  const optionsOf = (list) => list.map((r, i) => <option key={r.hash} value={r.hash}>rev {r.number ?? list.length - i}{r.author?.name ? ` · ${r.author.name}` : ''}</option>);
+  const loadError = diff.error || revisions.error || otherRevisions.error || graphs.error || notice;
   const counts = d?.counts || {};
   const sizeRows = size
     ? [
@@ -211,26 +234,26 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
     <ViewFrame
       screen
       onClose={onClose}
-      title={`${pkg.name} · compare revisions`}
+      title={otherId ? `${pkg.name} · compare with ${otherName}` : `${pkg.name} · compare revisions`}
       subtitle="Model Studio · graph diff"
       actions={
         <>
-          <RevisionPicker ariaLabel="Base revision" label={baseName} revision={d?.base} value={base || ''} onChange={(v) => setPicked({ ...picked, base: v })}>
-            {revOptions}
+          <RevisionPicker ariaLabel="Base revision" label={baseRev} revision={d?.base} value={base || ''} onChange={(v) => setPicked({ ...picked, base: v })}>
+            {optionsOf(revs)}
           </RevisionPicker>
           <Box component="span" sx={LAB}>→</Box>
-          <RevisionPicker ariaLabel="Head revision" label={headName} revision={head === WORKING ? null : d?.head} value={head} onChange={(v) => setPicked({ ...picked, head: v })}>
+          <RevisionPicker ariaLabel="Head revision" label={headRev} revision={head === WORKING ? null : d?.head} value={head} onChange={(v) => setPicked({ ...picked, head: v })}>
             <option value={WORKING}>Working copy</option>
-            {revOptions}
+            {optionsOf(headRevs)}
           </RevisionPicker>
           <SegmentedControl variant="track" ariaLabel="Diff layout" value={layout} onChange={setLayout} options={[{ id: 'merged', label: 'Merged' }, { id: 'side', label: 'Side by side' }]} />
-          <Can action="write" what="restore a revision"><Button variant="outlined" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} disabled={!basePkg.data} onClick={() => setConfirm(true)}>{`Restore ${baseName}…`}</Button></Can>
+          {!otherId && <Can action="write" what="restore a revision"><Button variant="outlined" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} disabled={!basePkg.data} onClick={() => setConfirm(true)}>{`Restore ${baseRev}…`}</Button></Can>}
           <Button variant="contained" sx={{ px: '14px', whiteSpace: 'nowrap', flexShrink: 0 }} disabled={runRows.length < 2} onClick={() => navigate('/dashboard?tab=runs')}>Compare Runs Trained on These</Button>
         </>
       }
     >
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
-        {(diff.error || revisions.error || notice) && <Alert severity="error" sx={{ borderRadius: 0 }}>{diff.error || revisions.error || notice}</Alert>}
+        {loadError && <Alert severity="error" sx={{ borderRadius: 0 }}>{loadError}</Alert>}
         {!revisions.loading && !revs.length && <Alert severity="info" sx={{ borderRadius: 0 }}>Save the graph to create a revision to compare against.</Alert>}
         <Box
           sx={{
@@ -243,22 +266,28 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
           {layout === 'side' && (
             <>
               <Side title={baseName} pkg={basePkg.data} catalog={catalog} statusOf={statusOf} />
-              <Side title={headName} pkg={head === WORKING ? pkg : headPkg.data} catalog={catalog} statusOf={statusOf} />
+              <Side title={headName} pkg={head === WORKING && !otherId ? pkg : headPkg.data} catalog={catalog} statusOf={statusOf} />
             </>
           )}
-          {d?.counts && (
-            <Box
-              sx={{
-                position: 'absolute', right: 14, top: 12, display: 'flex', gap: '12px', fontSize: 11, p: '5px 10px', borderRadius: '6px',
-                border: 1, borderColor: 'divider', bgcolor: (t) => alpha(t.palette.background.paper, 0.94),
-              }}
-            >
-              <Box component="span" sx={{ color: 'success.main', fontWeight: 600 }}>{`+ Added ${counts.added ?? 0}`}</Box>
-              <Box component="span" sx={{ color: 'error.main', fontWeight: 600 }}>{`− Removed ${counts.removed ?? 0}`}</Box>
-              <Box component="span" sx={{ color: 'info.main', fontWeight: 600 }}>{`~ Changed ${counts.changed ?? 0}`}</Box>
-              <Box component="span" sx={{ color: 'text.secondary' }}>{`Unchanged ${counts.unchanged ?? 0}`}</Box>
-            </Box>
-          )}
+          <Box sx={{ position: 'absolute', right: 14, top: 12, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <RevisionPicker ariaLabel="Graph to compare with" label={`Compare with ${otherName || 'this graph'}`} value={otherId || ''} onChange={pickGraph}>
+              <option value="">This graph</option>
+              {allGraphs.filter((g) => g.id !== graphId).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </RevisionPicker>
+            {d?.counts && (
+              <Box
+                sx={{
+                  display: 'flex', gap: '12px', fontSize: 11, p: '5px 10px', borderRadius: '6px',
+                  border: 1, borderColor: 'divider', bgcolor: (t) => alpha(t.palette.background.paper, 0.94),
+                }}
+              >
+                <Box component="span" sx={{ color: 'success.main', fontWeight: 600 }}>{`+ Added ${counts.added ?? 0}`}</Box>
+                <Box component="span" sx={{ color: 'error.main', fontWeight: 600 }}>{`− Removed ${counts.removed ?? 0}`}</Box>
+                <Box component="span" sx={{ color: 'info.main', fontWeight: 600 }}>{`~ Changed ${counts.changed ?? 0}`}</Box>
+                <Box component="span" sx={{ color: 'text.secondary' }}>{`Unchanged ${counts.unchanged ?? 0}`}</Box>
+              </Box>
+            )}
+          </Box>
         </Box>
         <Box sx={{ p: '16px 20px', display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)', gap: '14px', alignItems: 'start' }}>
           <Box sx={{ ...CARD, pb: '6px' }}>
@@ -314,9 +343,9 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
         </Box>
       </Box>
       <Dialog open={confirm} onClose={() => setConfirm(false)}>
-        <DialogTitle>Restore {baseName}?</DialogTitle>
+        <DialogTitle>Restore {baseRev}?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2">The graph is saved with the package of {baseName} as a new revision. Unsaved changes of the working copy are replaced.</Typography>
+          <Typography variant="body2">The graph is saved with the package of {baseRev} as a new revision. Unsaved changes of the working copy are replaced.</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirm(false)}>Cancel</Button>

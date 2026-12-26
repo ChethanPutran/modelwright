@@ -192,6 +192,12 @@ class GraphDiff(Contract):
     size: DiffSize
 
 
+class GraphRef(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"id": "mg_0a1b2c3d4e5f", "name": "tiny-mlp"}
+    id: str
+    name: str
+
+
 class GraphRevision(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "hash": "sha256:a41f...",
@@ -205,6 +211,7 @@ class GraphRevision(Contract):
     created_at: datetime
     parent: str | None = Field(None)
     author: UserRef | None = Field(None, description="NEW")
+    graph: GraphRef | None = Field(None, description="the graph this revision belongs to (set in a diff)")
 
 
 class GraphRun(Contract):

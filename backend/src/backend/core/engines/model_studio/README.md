@@ -76,6 +76,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/api/test_graph_live.py`
 - `backend/tests/api/test_incremental_validation.py`
 - `backend/tests/api/test_labeling.py`
+- `backend/tests/api/test_provenance.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`

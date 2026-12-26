@@ -21,7 +21,7 @@ is missing is in `docs/design/01-audit.md`. Read it before assuming a feature ex
 
 ```bash
 # Backend (FastAPI with reload, http://localhost:8000, docs at /docs)
-scripts/start_backend.sh
+scripts/start_backend.sh      # MW_PORT=8100 for another port (Doc Explainer uses 8000); same variable for the frontend script
 #   or: cd backend && uv run uvicorn backend.main:app --reload --port 8000
 
 # Frontend (Vite, http://localhost:3000)

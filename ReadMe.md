@@ -166,6 +166,14 @@ cp backend/.env.example backend/.env   # placeholders only; never commit real va
 
 For CUDA PyTorch use `TORCH_EXTRA=cu ./scripts/start_backend.sh`.
 
+The port is `MW_PORT` (default 8000). Doc Explainer also uses 8000 and looks for Modelwright at
+`http://127.0.0.1:8100/api/v1`, so to run the two together start both scripts with the same port:
+
+```bash
+MW_PORT=8100 ./scripts/start_backend.sh
+MW_PORT=8100 ./scripts/start_frontend.sh     # same as VITE_API_URL=http://localhost:8100/api/v1
+```
+
 The script creates the uv virtualenv (`uv sync`), sets `PYTHONPATH`, creates
 `data/` and `models/cache/` directories, and runs Uvicorn with reload:
 
@@ -189,8 +197,7 @@ uv run uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 The script checks Node 24+, installs dependencies if needed, creates a `.env`
-pointing at the backend (`REACT_APP_API_URL=http://localhost:8000/api/v1`,
-`REACT_APP_WS_URL=ws://localhost:8000/ws`), and starts Vite:
+pointing at the backend (`VITE_API_URL=http://localhost:8000/api/v1`), and starts Vite:
 
 - UI: http://localhost:3000
 

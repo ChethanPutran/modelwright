@@ -247,20 +247,28 @@ class ModelStudioController:
     async def revision(self, graph_id: str, digest: str) -> dict[str, Any]:
         return await asyncio.to_thread(self.store.revision, graph_id, digest)
 
-    def _diff_sync(self, graph_id: str, base: str, head: str) -> dict[str, Any]:
-        if head == WORKING_COPY:
-            # The saved working copy is always the latest revision (only the layout may differ, which is not diffed).
-            head = self.store.get(graph_id)["revision"]
+    def _diff_sync(self, graph_id: str, base: str, head: str, other_graph: str | None) -> dict[str, Any]:
         packages, entries = [], []
-        for digest in (base, head):
-            packages.append(ModelPackage.model_validate(self.store.revision(graph_id, digest)))
-            entry = self.store.revision_entry(graph_id, digest)
-            entries.append({k: entry.get(k) for k in ("hash", "number", "created_at", "parent", "author")})
+        for owner, revision in ((graph_id, base), (other_graph or graph_id, head)):
+            graph = self.store.get(owner)
+            # The saved working copy is always the latest revision (only the layout may differ, which is not diffed).
+            digest = graph["revision"] if revision == WORKING_COPY else revision
+            packages.append(ModelPackage.model_validate(self.store.revision(owner, digest)))
+            entry = self.store.revision_entry(owner, digest)
+            entries.append(
+                {
+                    **{k: entry.get(k) for k in ("hash", "number", "created_at", "parent", "author")},
+                    "graph": {"id": owner, "name": graph["name"]},
+                }
+            )
         return {"base": entries[0], "head": entries[1], **diff_packages(packages[0], packages[1])}
 
-    async def diff(self, graph_id: str, base: str, head: str = WORKING_COPY) -> dict[str, Any]:
-        """Structural diff between two revisions (``head`` may be the working copy)."""
-        return await asyncio.to_thread(self._diff_sync, graph_id, base, head)
+    async def diff(
+        self, graph_id: str, base: str, head: str = WORKING_COPY, other_graph: str | None = None
+    ) -> dict[str, Any]:
+        """Structural diff between two revisions (either may be the working copy); ``head`` is a revision of
+        ``other_graph`` when that is given."""
+        return await asyncio.to_thread(self._diff_sync, graph_id, base, head, other_graph)
 
     async def runs(
         self, graph_id: str, run_store: RunStore, project_id: str, revision: str | None = None

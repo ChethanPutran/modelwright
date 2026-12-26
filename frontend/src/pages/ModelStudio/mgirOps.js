@@ -686,3 +686,14 @@ export const addDiscriminator = (pkg, sampleType) => {
   next.layout = { ...(next.layout || {}), [name]: layout };
   return setEditing(next, name);
 };
+
+/**
+ * The inspector line for a node's `x-source` annotation (the place in a paper that describes it, d09 §5.1), or null.
+ * `stated: false` means the paper does not give this value: the reader or a default chose it.
+ */
+export const sourceText = (node) => {
+  const source = node?.['x-source'];
+  if (!source || typeof source !== 'object') return null;
+  const page = source.page == null ? '' : `, page ${source.page}`;
+  return source.stated === false ? `Not stated in the paper${page}` : `From the paper${page}`;
+};

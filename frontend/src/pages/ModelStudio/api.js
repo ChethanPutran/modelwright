@@ -50,7 +50,10 @@ export const resolveComment = (graphId, commentId, resolved) =>
   req(`${graph(graphId)}/comments/${encodeURIComponent(commentId)}`, { method: 'PATCH', data: { resolved } });
 
 // ---- GraphDiff --------------------------------------------------------------------------------------------------
-export const getGraphDiff = (graphId, base, head) => req(`${graph(graphId)}/diff`, { params: { base, head } });
+/** From `base` of this graph to `head`, a revision of `otherGraph` when one is given. */
+export const getGraphDiff = (graphId, base, head, otherGraph = null) =>
+  req(`${graph(graphId)}/diff`, { params: { base, head, ...(otherGraph ? { other_graph: otherGraph } : {}) } });
+export const listGraphs = () => req('/model-graphs');
 export const getGraphRuns = (graphId, revision = null) =>
   req(`${graph(graphId)}/runs`, { params: revision ? { revision } : {} });
 

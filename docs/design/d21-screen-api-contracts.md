@@ -787,6 +787,7 @@ the training step reported; `name` is `Run #<run number>`; `recipe_hash` leaves 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
 | `GET /model-graphs/{graph_id}/diff` | Structural diff between two revisions (nodes by uid, settings, edges, size deltas) | GraphDiff | New core/engines/model_studio/diff.py: match nodes by uid per definition (d09 §5.3), compare params and incoming edges; analyze()+report() both sides for parameters, training_bytes_estimate (scaled to the same batch example) and node counts. Pure function, run with asyncio.to_thread. |
+| `GET /model-graphs/{graph_id}/diff?other_graph=<id>` | From this graph (`base`, its latest revision by default) to another graph of the project (`head`, a revision of that graph, its latest by default) | GraphDiff | Same function on two packages. `base.graph` and `head.graph` name the graphs. Nodes match by uid, so a graph created from a copy of the other's package lines up; graphs built apart show as added and removed nodes. 404 for a graph of another project. The screen opens it with `?view=diff&other=<id>`. |
 | `GET /model-graphs/{graph_id}/runs` | Pipeline runs that trained a revision of this graph, with headline metrics | list[GraphRun] | From run_store: steps of type model_graph whose settings.model_graph = graph_id (results.revision gives the pinned hash) and the training/evaluation steps downstream of them; metrics from the evaluation step; dataset and recipe hash from resolved inputs and training settings. Project filtered. |
 
 **Open questions**
@@ -795,6 +796,33 @@ the training step reported; `name` is `Run #<run number>`; `recipe_hash` leaves 
 - 'Same dataset version and recipe' is computed client-side by comparing dataset and recipe_hash of the two runs. OK?
 - Run numbers ('Run #9') do not exist; executions have UUIDs and names. Use the execution name?
 - 'Compare Runs Trained on These' navigates to the CompareRuns screen (other group) with the two execution ids.
+
+### Experiments
+
+Train several model graphs with the same data, settings and seeds, and say whether one is really better. Doc Explainer
+calls these routes over HTTP to compare a paper's model with a reader's variant of it, so their paths and fields only
+grow.
+
+**New (planned)**: contracts in `api/planned/studio.py`; they answer 501 until implemented.
+
+| Endpoint | Purpose | Response | Backend notes |
+|---|---|---|---|
+| `GET /model-studio/capabilities` | What this server can train | StudioCapabilities | Programs and tasks from their registries, a hash of the component catalog, `check_graph_execution` for custom code, devices from torch. Not `GET /auth/capabilities`, which is what the caller may do. |
+| `POST /experiments` | Start one run per arm and seed | ExperimentAccepted (201) | Needs a data seed apart from the run seed. An arm is a graph revision with optional setting overrides. May be built on the sweep driver. |
+| `GET /experiments/{experiment_id}` | Runs, each arm's mean, deviation and 95 % interval, and the paired difference to the baseline | Experiment | Paired t-test over the seeds, bootstrap with fewer than 5. Parameters, estimated compute and time stand beside the metric, so a gain from a bigger model is visible. |
+| `POST /experiments/{experiment_id}/{action}` | Pause, resume or stop the whole experiment (action: pause\|resume\|stop) | Experiment | Finished runs are kept. |
+| `GET /experiments` | Experiments of the project, newest first | Page[ExperimentSummary] | `limit`, `cursor`. |
+
+Choices the request leaves open, settled here:
+
+- The baseline is the arm named in `baseline`, or the first arm.
+- `significant` means that the 95 % interval of the difference leaves out 0. It is null with one shared seed.
+- An experiment holds at most 10 arms and 20 seeds; labels and seeds are distinct.
+
+**Open question**
+
+- The estimated total time has to be shown before an experiment starts. That needs an estimate route (as recipes have)
+  or an estimate-only option of `POST /experiments`.
 
 ### Assistant
 

@@ -165,3 +165,43 @@ def test_runs_lists_the_projects_training_runs_of_the_graph_by_revision(
         assert [r["execution_id"] for r in only_base] == ["r1"]
         assert client.get(f"/api/v1/model-graphs/{graph_id}/runs", headers=OTHER).status_code == 404
         assert client.get("/api/v1/model-graphs/mg_000000000000/runs").status_code == 404
+
+
+def test_diff_of_two_graphs_runs_from_this_graph_to_the_other(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with TestClient(studio_app(tmp_path, monkeypatch)) as client:
+        paper_id, _, paper_head = _two_revisions(client)
+        idea = template()
+        idea["name"] = "my idea"
+        _node(idea, "fc2")["params"]["out_features"] = 16
+        _node(idea, "head")["params"]["in_features"] = 16
+        idea_id = client.post("/api/v1/model-graphs", json={"package": idea}).json()["id"]
+        url = f"/api/v1/model-graphs/{paper_id}/diff"
+
+        diff = client.get(url, params={"other_graph": idea_id}).json()
+        assert diff["base"]["hash"] == paper_head and diff["base"]["graph"]["id"] == paper_id
+        assert diff["head"]["graph"] == {"id": idea_id, "name": "my idea"} and diff["head"]["number"] == 1
+        status = {n["uid"]: n["status"] for n in diff["nodes"]}
+        assert status["fc1"] == "unchanged" and status["norm"] == "removed" and status["drop"] == "added"
+        changed = {(c["node_uid"], c["setting"]): (c["before"], c["after"]) for c in diff["changes"]}
+        assert changed[("fc2", "out_features")] == ("32", "16")
+
+        first = client.get(f"/api/v1/model-graphs/{paper_id}/revisions").json()[-1]["hash"]
+        pinned = client.get(url, params={"other_graph": idea_id, "base": first, "head": diff["head"]["hash"]}).json()
+        assert pinned["base"]["number"] == 1 and pinned["counts"]["added"] == pinned["counts"]["removed"] == 0
+
+
+def test_diff_with_a_graph_that_is_unknown_or_of_another_project_is_404(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with TestClient(studio_app(tmp_path, monkeypatch)) as client:
+        graph_id, base, _ = _two_revisions(client)
+        url = f"/api/v1/model-graphs/{graph_id}/diff"
+        hidden = client.post("/api/v1/model-graphs", json={"package": template()}, headers=OTHER).json()["id"]
+        for other in (hidden, "mg_000000000000", "nope"):
+            response = client.get(url, params={"other_graph": other})
+            assert response.status_code == 404 and other in response.json()["detail"]
+        # A revision of this graph is not one of the other's.
+        mine = client.post("/api/v1/model-graphs", json={"package": template()}).json()["id"]
+        head = client.get(url, params={"base": base}).json()["head"]["hash"]
+        assert client.get(url, params={"other_graph": mine, "head": head}).status_code == 404
+        assert "other_graph" in client.get(url).json()["detail"]
