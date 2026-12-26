@@ -476,7 +476,7 @@ def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -
     assert by_id == {
         "vision": ["classification"],
         "video": ["classification"],
-        "text": ["classification"],
+        "text": ["classification", "language_modeling", "masked_language_modeling"],
         "tabular": ["regression"],
         "time_series": ["classification", "forecasting"],
     }

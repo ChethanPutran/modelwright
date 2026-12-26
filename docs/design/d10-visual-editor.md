@@ -232,6 +232,12 @@ If profiling shows DOM limits for flat graphs beyond ~3,000 visible nodes, a fal
 
 Curated MGIR packages, each with description, parameter presets, expected input types and a recommended recipe: MLP classifier/regressor · LeNet/ResNet-18/34 · U-Net (segmentation) · ViT-Tiny · TinyGPT (the [d09](d09-graph-ir.md) §5.2 example, replacing the current `n_layer/n_head/n_embd` path) · BERT-mini encoder · LSTM/GRU seq2seq · Temporal ConvNet for time series · VAE (conv) · DCGAN (generator + discriminator submodels) · DDPM UNet denoiser · Flow-matching velocity MLP/UNet · GCN/GAT node classifier · PointNet classifier · Mamba-style SSM block (library component with selective scan). Templates are ordinary packages: "Use template" copies one into the project.
 
+> As implemented (B7, ISS-0590): `templates_language.py` adds Tiny GPT, a tiny Llama-style decoder (RMSNorm, RoPE,
+> SwiGLU, grouped-query attention), a Mamba language model, a mixture-of-experts decoder (the blocks' load-balancing
+> losses summed into an `aux_loss` output), a BERT-style masked-LM encoder and ViT-Tiny (width 192, 12 layers, 3 heads;
+> 4 x 4 patches of a 32 x 32 image). The language models take int64 tokens `[B, T]` with `T` up to 128, have an
+> 8000-token vocabulary (enough for a tokenizer of that size or the byte codec) and tie their head to the embedding.
+
 ### 12.2 Import
 
 | Source | How | Result |

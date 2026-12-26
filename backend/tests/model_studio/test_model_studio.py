@@ -367,8 +367,8 @@ def test_templates_ranked_for_the_wizard(client: TestClient) -> None:
     ranked = client.get(
         "/api/v1/model-studio/templates", params={"modality": "vision", "task_id": "classification"}
     ).json()
-    assert [t["id"] for t in ranked] == ["resnet18", "resnet34", "small_resnet_cnn", "blank"]
-    assert [t["rank_label"] for t in ranked] == ["Best match", "Good", "Good", "Custom"]
+    assert [t["id"] for t in ranked] == ["resnet18", "resnet34", "small_resnet_cnn", "vit_tiny", "blank"]
+    assert [t["rank_label"] for t in ranked] == ["Best match", "Good", "Good", "Good", "Custom"]
     assert all("package" not in t for t in ranked)
     resnet18, resnet34 = ranked[0], ranked[1]
     # torchvision's resnet18 / resnet34 (1000 classes) have exactly these many parameters.

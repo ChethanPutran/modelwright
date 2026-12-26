@@ -1,0 +1,94 @@
+"""The language-model and ViT templates (B7) train: a few steps on a tiny local dataset lower the loss."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from backend.core.engines.ml.training.programs import ProgramParams, run_program
+from backend.core.engines.model_studio.mgir import ModelPackage
+from backend.core.engines.model_studio.templates import get_template
+from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
+from backend.core.engines.model_studio.validator import analyze
+
+from .test_language_programs import _corpus
+
+
+def _package(template_id: str) -> dict[str, Any]:
+    template = get_template(template_id)
+    assert template is not None
+    return copy.deepcopy(template["package"])
+
+
+@pytest.mark.parametrize(
+    ("template_id", "program"),
+    [
+        ("tiny_gpt", "language_modeling"),
+        ("tiny_llama", "language_modeling"),
+        ("mamba_lm", "language_modeling"),
+        ("moe_decoder", "language_modeling"),
+        ("bert_mlm", "masked_language_modeling"),
+    ],
+)
+def test_language_templates_train(tmp_path: Path, template_id: str, program: str) -> None:
+    package = _package(template_id)
+    a = analyze(ModelPackage.model_validate(package))
+    assert not a.errors, [d.message for d in a.errors]
+    assert "head" in a.ties  # the output head shares the embedding
+    result = run_program(
+        ProgramParams(
+            program=program,
+            package=package,
+            dataset_path=str(_corpus(tmp_path, lines=20)),
+            output_dir=str(tmp_path / "out"),
+            learning_rate=2e-3,
+            batch_size=8,
+            num_epochs=3,
+            device="cpu",
+            validation_split=0.1,
+            options={"block_size": 32},
+        )
+    )
+    history = result["history"]
+    assert history[-1]["train_loss"] < history[0]["train_loss"], history
+
+
+def test_vit_tiny_trains_on_an_image_folder(tmp_path: Path) -> None:
+    rng = np.random.RandomState(0)
+    for label, channel in (("red", 0), ("blue", 2)):
+        (tmp_path / "images" / label).mkdir(parents=True)
+        for i in range(12):
+            pixels = rng.randint(0, 60, (32, 32, 3)).astype(np.uint8)
+            pixels[..., channel] = 200
+            Image.fromarray(pixels).save(tmp_path / "images" / label / f"{i}.png")
+    package = _package("vit_tiny")
+    nodes = package["definitions"]["Model"]["nodes"]
+    next(n for n in nodes if n["id"] == "head")["params"]["out_features"] = 2
+    result = train_graph(
+        GraphTrainingParams(
+            package=package,
+            dataset_path=str(tmp_path / "images"),
+            output_dir=str(tmp_path / "out"),
+            num_epochs=3,
+            batch_size=8,
+            learning_rate=5e-4,
+            early_stopping_patience=0,
+            validation_split=0.2,
+            device="cpu",
+        )
+    )
+    history = result["history"]
+    assert history[-1]["train_loss"] < history[0]["train_loss"], history
+
+
+def test_vit_tiny_has_vit_tiny_sizes() -> None:
+    a = analyze(ModelPackage.model_validate(_package("vit_tiny")))
+    assert not a.errors
+    layers = [n for n in a.order if a.components[n.id].id == "core.attn.TransformerEncoderLayer"]
+    assert len(layers) == 12 and {a.params[n.id]["d_model"] for n in layers} == {192}
+    assert 5_000_000 < sum(a.param_counts.values()) < 6_000_000  # ViT-Tiny has about 5.7M parameters
