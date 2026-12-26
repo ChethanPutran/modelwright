@@ -38,6 +38,15 @@ Out (for now): autoscaling, multi-model servers, Triton or TorchServe, request t
 | Actions | Deployments screen | Restart, Remove (stops and deletes the containers), Upgrade, Roll out. No Stop that keeps the deployment. Kubernetes deployments are removed with `kubectl` |
 | Cloud targets | `serving/cloud/` | SageMaker, Azure ML, Vertex AI, Hugging Face. They run our image (SageMaker, Vertex, Azure) or the provider's server (Hugging Face) |
 
+> As built (B6, ISS-0588): graph language and text models. A causal graph language model (`spec.kind
+> language_model`) serves `POST /generate` (`prompt`, `max_new_tokens` up to `MAX_NEW_TOKENS`, `temperature` with 0 =
+> greedy, `top_k` with 0 = all, `seed`) through `GraphModel.generate`, which feeds the last `block_size` tokens and stops
+> at end of text; a masked one has no endpoint yet. A text classifier (`spec.kind text`) takes `{"texts": [...]}` on
+> `/predict`. `/info` lists the model's endpoints and `block_size`. The runtime encodes text with its own `TextCodec`
+> (UTF-8 bytes, or `tokenizer/tokenizer.json` through the `tokenizers` library, which the image installs, pinned to the
+> host, only when the model carries a tokenizer), so the image still has no `transformers` and no `backend` code. int8
+> works for Transformer layers (ISS-0589).
+
 ## 3. Decisions
 
 1. **One place for serving policy.** API keys, rate limits, throttling, body limits, CORS and input logging are

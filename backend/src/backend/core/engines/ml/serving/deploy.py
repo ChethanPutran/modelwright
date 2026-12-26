@@ -188,6 +188,10 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
         import onnxruntime
 
         extra = f" onnxruntime=={onnxruntime.__version__}"
+    if graph and (src / graph_runtime.TOKENIZER_DIR).is_dir():  # a text model encodes with its saved tokenizer
+        import tokenizers
+
+        extra = f"{extra} tokenizers=={tokenizers.__version__}"
     extra_files = ""
     if (context_dir / AUDIO_MEL_FILE).is_file():
         import scipy
@@ -556,7 +560,14 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
         out["generate"] = post.format(path="generate", body=json.dumps({"prompt": "Hello", "max_new_tokens": 40}))
         return out
     spec = graph_runtime.read_json(Path(model_path) / graph_runtime.SPEC_FILE)
-    if spec.get("kind") == "image_folder":
+    if spec.get("kind") == "language_model":
+        body = {"prompt": "Once upon a time", "max_new_tokens": 40, "temperature": 0.8, "top_k": 40}
+        out["generate"] = post.format(path="generate", body=json.dumps(body))
+    elif spec.get("kind") == graph_runtime.TEXT_KIND:
+        out["predict"] = post.format(path="predict", body=json.dumps({"texts": ["a short text to classify"]}))
+    elif spec.get("kind") in graph_runtime.LM_KINDS:
+        pass  # a masked language model has no serving endpoint yet
+    elif spec.get("kind") == "image_folder":
         out["predict"] = (
             f"curl -X POST {endpoint}/predict{key} -H 'Content-Type: application/json' "
             f'-d "{{\\"images\\": [\\"$(base64 -w0 image.png)\\"]}}"'
