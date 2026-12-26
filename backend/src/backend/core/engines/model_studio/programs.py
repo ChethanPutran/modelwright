@@ -35,6 +35,7 @@ def run_supervised(params: ProgramParams, hooks: RunHooks) -> dict[str, Any]:
             early_stopping_patience=o.get("early_stopping_patience", 3),
             validation_split=params.validation_split,
             seed=params.seed,
+            data_seed=params.data_seed,
             device=params.device,
             normalization_path=o.get("normalization_path", ""),
             resume_from=params.resume_from,

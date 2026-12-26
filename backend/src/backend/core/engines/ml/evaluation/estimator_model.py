@@ -22,7 +22,7 @@ from backend.core.engines.ml.evaluation.diagnostics import (
     table_diagnostics,
     training_table,
 )
-from backend.core.engines.ml.modalities.data import DataError, split_indices
+from backend.core.engines.ml.modalities.data import DataError, recorded_split_seed, split_indices
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES, read_table
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
 from backend.core.engines.ml.tasks.metrics import classification_metrics, mistakes, regression_metrics
@@ -60,7 +60,7 @@ def evaluate_estimator_model(
     ids = list(range(len(x)))
     held_out: list[int] | None = None
     if trained.get("dataset_path") == str(path.resolve()) and trained.get("dataset_rows") == len(x):
-        val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)))
+        val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), recorded_split_seed(trained))
         if len(val_idx):
             x, split, ids = x[val_idx], "validation", [int(i) for i in val_idx]
             held_out = ids

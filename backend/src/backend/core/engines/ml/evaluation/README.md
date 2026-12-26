@@ -51,6 +51,7 @@ None.
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`

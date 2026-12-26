@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Any, Literal
 
 import torch
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 
@@ -161,7 +161,11 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     n_embd: int = Field(default=128, ge=16, le=8192, description="Hidden size (scratch models)")
     validation_split: float = Field(default=0.1, ge=0, le=0.5)
     sample_prompts: list[str] = Field(default_factory=list, description="Prompts for sample generations after training")
-    seed: int = Field(default=42)
+    seed: int = Field(default=42, ge=0, lt=2**32, description="Initialisation, shuffling, augmentation and dropout")
+    data_seed: int | None = Field(
+        default=None, ge=0, lt=2**32,
+        description="Which rows are held out for validation (empty = the seed). Runs with the same data seed are evaluated on the same rows, so they can be compared across seeds",
+    )
     # Vision-language model (modality "image_text", model family "vlm"): LoRA on the language side (D24 §5).
     vlm_prompt: str = Field(
         default="Describe this image briefly.", max_length=500, description="The question each image is asked; its caption is the answer"
@@ -214,3 +218,9 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default_factory=lambda: TrainingTaskConfig(task_name="text_classification"),
         description="Configuration for the training task",
     )
+
+    @field_validator("data_seed", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: Any) -> Any:
+        """The form sends an emptied number field as an empty string."""
+        return None if value == "" else value

@@ -28,7 +28,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
-from backend.core.engines.ml.modalities.data import DataError
+from backend.core.engines.ml.modalities.data import DataError, split_seed
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
 from backend.core.engines.model_studio.gan import GanSpec, _load_real
@@ -58,7 +58,7 @@ def _analysis(ctx: ProgramContext) -> Analysis:
 
 
 def _split(x: np.ndarray, ctx: ProgramContext) -> tuple[Any, Any]:
-    rng = np.random.RandomState(ctx.params.seed)
+    rng = np.random.RandomState(split_seed(ctx.params.data_seed, ctx.params.seed))
     order = rng.permutation(len(x))
     n_val = int(len(x) * ctx.params.validation_split)
     val_idx, train_idx = order[:n_val], order[n_val:]

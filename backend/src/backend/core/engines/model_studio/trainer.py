@@ -34,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices
+from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices, split_seed
 from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
@@ -79,7 +79,8 @@ class GraphTrainingParams:
     target_op: str = "<="
     target_value: float = 0.0
     validation_split: float = 0.2
-    seed: int = 42
+    seed: int = 42  # initialisation, shuffling, augmentation and dropout
+    data_seed: int | None = None  # the validation split (None = seed)
     device: str = "auto"
     normalization_path: str = ""  # feature statistics fitted by a Featurize step (empty = fit on the train split here)
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
@@ -280,7 +281,9 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     _check_fit(spec, in_shape, out_shape, x.shape[1] if x.ndim == 2 else 0)  # noqa: PLR2004
 
     # split
-    val_idx, train_idx = split_indices(len(x), params.validation_split, params.seed, spec.groups)
+    val_idx, train_idx = split_indices(
+        len(x), params.validation_split, split_seed(params.data_seed, params.seed), spec.groups
+    )
     n_val = len(val_idx)
     if spec.kind == "tabular":
         mean, std = _feature_statistics(x, train_idx, spec, params.normalization_path)
@@ -595,6 +598,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         "dataset_rows": len(x),
         "validation_split": params.validation_split,
         "seed": params.seed,
+        "data_seed": split_seed(params.data_seed, params.seed),
         "graph_revision": revision,
         "resumed_from": resumed_from,
         "checkpoint": str(checkpoint_path) if (stopped or params.keep_checkpoint) and checkpoint_path.exists() else "",
