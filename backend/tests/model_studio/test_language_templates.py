@@ -92,3 +92,67 @@ def test_vit_tiny_has_vit_tiny_sizes() -> None:
     layers = [n for n in a.order if a.components[n.id].id == "core.attn.TransformerEncoderLayer"]
     assert len(layers) == 12 and {a.params[n.id]["d_model"] for n in layers} == {192}
     assert 5_000_000 < sum(a.param_counts.values()) < 6_000_000  # ViT-Tiny has about 5.7M parameters
+
+
+def test_the_encoder_decoder_template_trains_and_serves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.engines.ml.serving.deploy import build_context
+
+    from .test_graph_model_stages import _server
+    from .test_seq2seq_program import pairs_file
+
+    result = run_program(
+        ProgramParams(
+            program="seq2seq",
+            package=_package("transformer_seq2seq"),
+            dataset_path=str(pairs_file(tmp_path / "pairs.jsonl", repeats=4)),
+            output_dir=str(tmp_path / "model"),
+            learning_rate=1e-3,
+            batch_size=8,
+            num_epochs=3,
+            device="cpu",
+            validation_split=0.25,
+        )
+    )
+    history = result["history"]
+    assert history[-1]["train_loss"] < history[0]["train_loss"], history
+    assert {"val_bleu", "val_exact_match", "val_perplexity"} <= result["metrics"].keys()
+    client = _server(build_context(str(tmp_path / "model"), tmp_path / "ctx"), monkeypatch)
+    response = client.post("/generate", json={"prompt": "the cat", "max_new_tokens": 8})
+    assert response.status_code == 200, response.text
+    assert isinstance(response.json()["completion"], str) and response.json()["tokens"] <= 8
+
+
+def test_the_image_question_template_trains_and_serves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import base64
+    import io
+
+    from backend.core.engines.ml.serving.deploy import build_context
+
+    from .test_graph_model_stages import _server
+    from .test_records_program import _dataset, _image
+
+    package = _package("image_question_classifier")
+    next(n for n in package["definitions"]["Model"]["nodes"] if n["id"] == "head")["params"]["out_features"] = 2
+    result = run_program(
+        ProgramParams(
+            program="records",
+            package=package,
+            dataset_path=str(_dataset(tmp_path / "data")),
+            output_dir=str(tmp_path / "model"),
+            learning_rate=3e-3,
+            batch_size=8,
+            num_epochs=4,
+            device="cpu",
+            validation_split=0.25,
+            options={"input_map": "image:photo"},
+        )
+    )
+    history = result["history"]
+    assert history[-1]["train_loss"] < history[0]["train_loss"], history
+    client = _server(build_context(str(tmp_path / "model"), tmp_path / "ctx"), monkeypatch)
+    buffer = io.BytesIO()
+    _image("red", np.random.RandomState(3)).save(buffer, format="PNG")
+    record = {"photo": base64.b64encode(buffer.getvalue()).decode(), "question": "what colour is it"}
+    response = client.post("/predict", json={"records": [record]})
+    assert response.status_code == 200, response.text
+    assert response.json()["predictions"][0]["label"] in ("red", "blue")
