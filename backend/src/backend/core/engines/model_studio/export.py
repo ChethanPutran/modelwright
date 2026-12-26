@@ -18,6 +18,7 @@ from typing import Any
 from backend.core.engines.model_studio.codegen import CodegenError, generate
 from backend.core.engines.model_studio.config import GENERATOR_VERSION
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
+from backend.core.engines.model_studio.shapes import INTEGRAL
 from backend.core.engines.model_studio.trainer import (
     OBJECTIVE_SUBMODEL,
     GraphTrainingError,
@@ -129,8 +130,10 @@ def export_project(package: ModelPackage, overrides: dict[str, Any] | None = Non
     try:
         _check_graph(a)
         trainable, why_not = True, ""
-    except GraphTrainingError as exc:  # e.g. token inputs: the model and self-test are still exported
+    except GraphTrainingError as exc:  # the model and self-test are still exported
         trainable, why_not = False, str(exc)
+    if trainable and in_type.dtype in INTEGRAL:  # the exported data.py reads tables and images, not text
+        trainable, why_not = False, "token-id inputs read text through a tokenizer, which the exported loop does not do"
     if None in in_shape or None in out_shape:
         raise ValueError("Give every symbol an example value so the exported self-test can build inputs")
     recipe = {**default_recipe(), **{k: v for k, v in (overrides or {}).items() if k in RECIPE_FIELDS}}

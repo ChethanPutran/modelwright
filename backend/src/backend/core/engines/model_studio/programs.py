@@ -38,6 +38,7 @@ def run_supervised(params: ProgramParams, hooks: RunHooks) -> dict[str, Any]:
             data_seed=params.data_seed,
             device=params.device,
             normalization_path=o.get("normalization_path", ""),
+            tokenizer_path=o.get("tokenizer_path", ""),
             resume_from=params.resume_from,
             mixed_precision=params.mixed_precision,
             gradient_accumulation_steps=params.gradient_accumulation_steps,

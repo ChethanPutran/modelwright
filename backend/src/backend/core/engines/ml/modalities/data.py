@@ -42,6 +42,7 @@ class DataSpec:
     image_size: list[int] = field(default_factory=list)  # [C, H, W]
     audio: dict[str, float] = field(default_factory=dict)  # spectrogram settings when the images were audio clips
     video: dict[str, int] = field(default_factory=dict)  # frame sampling settings when the images are video frames
+    text: dict[str, Any] = field(default_factory=dict)  # token length, padding id and tokenizer of a text model
     # The clip of every sample (video frames): the split keeps a clip's frames on one side. Not saved.
     groups: list[str] = field(default_factory=list)
 

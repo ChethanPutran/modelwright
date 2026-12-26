@@ -154,6 +154,8 @@ def optimize_graph_model(
     for name in COPIED_FILES:
         if (src / name).is_file():
             shutil.copy(src / name, output_dir / name)
+    if (src / graph_runtime.TOKENIZER_DIR).is_dir():  # a text model encodes its inputs with it
+        shutil.copytree(src / graph_runtime.TOKENIZER_DIR, output_dir / graph_runtime.TOKENIZER_DIR, dirs_exist_ok=True)
     if (src / "metrics.json").is_file():
         shutil.copy(src / "metrics.json", output_dir / "source_metrics.json")
     (output_dir / graph_runtime.OPTIMIZATION_FILE).write_text(json.dumps(info, indent=2), encoding="utf-8")
