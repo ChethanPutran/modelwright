@@ -1,0 +1,30 @@
+[project]
+name = "modelwright-mcp"
+version = "0.1.0"
+description = "MCP server: check on and start Modelwright runs from an MCP client such as a chat assistant"
+readme = "README.md"
+requires-python = ">=3.12"
+# A client of the REST API through the SDK; it never imports `backend`.
+dependencies = ["httpx>=0.27", "mcp>=2.4,<3", "modelwright-sdk", "pydantic>=2.7", "uvicorn>=0.30"]
+
+[project.scripts]
+modelwright-mcp = "modelwright_mcp.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_mcp"
+
+[tool.uv.sources]
+modelwright-sdk = { path = "../sdk", editable = true }
+
+[dependency-groups]
+dev = ["mypy>=2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src", "tests"]

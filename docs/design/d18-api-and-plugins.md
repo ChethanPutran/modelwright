@@ -153,6 +153,22 @@ The SDK also provides local-first helpers that do not need a server: `ps.mgir.lo
 
 **CLI** (`platform`, built with Typer on the SDK): `login` (OIDC device flow), `project`, `data push/pull/ls/diff`, `graph validate/codegen/import`, `run submit/logs/watch/cancel`, `model ls/promote`, `deploy`, `plugin init/build/validate/publish`. Every CLI command has `--output json` for scripting. **Straightforward**.
 
+### 5.1 MCP server (built 2026-12-26, ISS-0601)
+
+`mcp-server/` (`modelwright-mcp`) offers the platform to assistants outside it over the Model Context Protocol.
+
+- **A client, not a layer.** Each tool calls `/api/v1` through the SDK and never imports `backend`, so roles, projects and
+  audit apply as for any other client. A missing call is added to the SDK.
+- **Small surface.** Ten read tools, `start_pipeline` (saved pipelines only) and `control_run`. No delete, deploy, user,
+  token, secret, settings, file or code tools: logs an assistant reads may try to instruct it, and it can then do no more
+  than these tools allow.
+- **Two tokens.** Clients send `MW_MCP_TOKEN`; the server holds `MW_TOKEN` for Modelwright and never forwards the caller's.
+- **Stateless** Streamable HTTP on `127.0.0.1` with the library's `Host` check on. Calls run in threads with deadlines
+  below the client's 30 seconds. A start that is not confirmed in time says to check `list_runs` before trying again.
+- **Bounded answers** under 50 KB, typed, without server paths or step settings.
+- **The built-in assistant does not use it** (`core/features/assistant/`). It runs in the API process with the signed-in
+  user's project and role and sees the open draft; MCP would add a hop and replace the user by a service token.
+
 ## 6. Plugin architecture
 
 ### 6.1 Plugin kinds

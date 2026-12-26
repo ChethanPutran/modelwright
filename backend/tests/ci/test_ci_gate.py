@@ -44,6 +44,10 @@ def test_a_frontend_change_triggers_only_the_frontend_job() -> None:
     assert gate.expected_checks(["frontend/src/App.jsx"]) == {"frontend": ["lint-build"]}
 
 
+def test_the_sdk_triggers_the_mcp_server_that_uses_it() -> None:
+    assert gate.expected_checks(["sdk/src/modelwright/client.py"]) == {"mcp-server": ["mcp-server"]}
+
+
 def test_the_compose_file_triggers_the_compose_job() -> None:
     assert gate.expected_checks(["docker-compose.yml"]) == {"docker": ["compose"]}
 

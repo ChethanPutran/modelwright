@@ -298,7 +298,7 @@ class PipelineController(BaseController):
             return {
                 "execution_id": str(execution_id),
                 "node_id": node_id,
-                "logs": logs,
+                "logs": logs or [],  # None when nothing was logged yet (ISS-0602)
                 "tail": tail
             }
         except Exception as e:

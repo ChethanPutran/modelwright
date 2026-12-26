@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import builtins
 import os
 import time
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -85,19 +87,26 @@ class Pipelines(Area):
         body = {"name": pipeline.name, "document": pipeline.document()}
         return dict(self._client.request("POST", "/pipelines/definitions", json=body))
 
+    def matches(self, name_or_id: str) -> builtins.list[dict[str, Any]]:
+        """Every saved pipeline with this id or name, most recently edited first (names need not be unique)."""
+        return [p for p in self.list() if name_or_id in (p.get("id"), p.get("name"))]
+
     def find(self, name_or_id: str) -> dict[str, Any]:
         """A saved pipeline by id or name; the newest when several share a name."""
-        matches = [p for p in self.list() if name_or_id in (p.get("id"), p.get("name"))]
+        matches = self.matches(name_or_id)
         if not matches:
             raise ModelwrightError(404, f"No saved pipeline {name_or_id!r}")
         return matches[0]
 
     def run(self, pipeline: Pipeline | str) -> dict[str, Any]:
         """Start a run: a ``Pipeline`` as described, or a saved pipeline by name or id. Returns the execution."""
-        if isinstance(pipeline, Pipeline):
-            body = pipeline.run_request()
-        else:
-            body = {"config": {}, "pipeline_id": self.find(pipeline)["id"]}
+        if not isinstance(pipeline, Pipeline):
+            return self.run_saved(self.find(pipeline)["id"])
+        return dict(self._client.request("POST", "/pipelines/execute", json=pipeline.run_request()))
+
+    def run_saved(self, pipeline_id: str) -> dict[str, Any]:
+        """Start a run of the saved pipeline with this id (no lookup by name). Returns the execution."""
+        body = {"config": {}, "pipeline_id": pipeline_id}
         return dict(self._client.request("POST", "/pipelines/execute", json=body))
 
     def code(self, name_or_id: str, fmt: str = "python") -> str:
@@ -116,6 +125,18 @@ class Runs(Area):
 
     def get(self, execution_id: str) -> dict[str, Any]:
         return dict(self._client.request("GET", f"/pipelines/executions/{execution_id}/status"))
+
+    def detail(self, execution_id: str) -> dict[str, Any]:
+        """The run with the state of each step, also after it left the server's memory."""
+        return dict(self._client.request("GET", f"/pipelines/executions/{execution_id}"))
+
+    def failure(self, execution_id: str) -> dict[str, Any]:
+        """Why the run's first failed step failed: the error, likely cause, last log lines and suggested fixes."""
+        return dict(self._client.request("GET", f"/pipelines/executions/{execution_id}/failure"))
+
+    def metrics(self, execution_id: str) -> dict[str, Any]:
+        """The run's chart points: ``{node_id: {metric: [[step, value], ...]}}``."""
+        return dict(self._client.request("GET", f"/pipelines/executions/{execution_id}/metrics")["metrics"])
 
     def logs(self, execution_id: str, tail: int = 100, node_id: str | None = None) -> dict[str, Any]:
         params: dict[str, Any] = {"tail": tail}
@@ -154,7 +175,7 @@ class Models(Area):
         return list(self._client.request("GET", "/models"))
 
     def get(self, name: str) -> dict[str, Any]:
-        return dict(self._client.request("GET", f"/models/{name}"))
+        return dict(self._client.request("GET", f"/models/{quote(name, safe='')}"))
 
 
 class Deployments(Area):
