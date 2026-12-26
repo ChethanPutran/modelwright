@@ -215,9 +215,37 @@ def seq2seq_arrays(
     return src, dec, labels
 
 
+class EncodeOnce:
+    """While active, each named layer (``spec.encoder_modules``: layers fed by the source alone) runs once and
+    returns its first result afterwards, so decoding token by token encodes the source only once."""
+
+    def __init__(self, model: Any, names: Sequence[str]) -> None:
+        self.model, self.names = model, [n for n in names if hasattr(model, n)]
+        self.cache: dict[str, Any] = {}
+
+    def __enter__(self) -> EncodeOnce:
+        for name in self.names:
+            layer = getattr(self.model, name)
+            original = layer.forward
+
+            def cached(*args: Any, _name: str = name, _original: Any = original, **kwargs: Any) -> Any:
+                if _name not in self.cache:
+                    self.cache[_name] = _original(*args, **kwargs)
+                return self.cache[_name]
+
+            layer.forward = cached
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        for name in self.names:
+            vars(getattr(self.model, name)).pop("forward", None)
+        self.cache.clear()
+
+
 def greedy_decode(model: Any, src: Any, spec: dict[str, Any], max_new_tokens: int | None = None) -> list[list[int]]:
     """Greedy decoding of an encoder-decoder graph: the decoder input grows one token at a time from the start
-    token (padded to ``target_length`` when the graph takes a fixed length), until end of text or the length."""
+    token (padded to ``target_length`` when the graph takes a fixed length), until end of text or the length. The
+    encoder layers run once (``EncodeOnce``)."""
     import torch
 
     t_len = int(spec["target_length"])
@@ -228,7 +256,7 @@ def greedy_decode(model: Any, src: Any, spec: dict[str, Any], max_new_tokens: in
     dec[:, 0] = start
     out: list[list[int]] = [[] for _ in range(batch)]
     done = torch.zeros(batch, dtype=torch.bool)
-    with torch.no_grad():
+    with torch.no_grad(), EncodeOnce(model, spec.get("encoder_modules") or []):
         for i in range(steps):
             inputs = dec if spec.get("fixed_target_length") else dec[:, : i + 1]
             nxt = first_output(model(src, inputs))[:, i].argmax(-1).cpu()
@@ -294,6 +322,9 @@ class GraphModel:
             return torch.zeros(batch, int(self.spec["text"]["length"]), dtype=torch.long)
         if self.kind in LM_KINDS:
             return torch.zeros(batch, int(self.spec["block_size"]), dtype=torch.long)
+        if self.kind == SEQ2SEQ_KIND:
+            source, target = int(self.spec["source_length"]), int(self.spec["target_length"])
+            return (torch.zeros(batch, source, dtype=torch.long), torch.zeros(batch, target, dtype=torch.long))
         if self.kind == RECORDS_KIND:  # one tensor per named input, in the graph's order
             return tuple(
                 torch.zeros(batch, *[int(v) for v in i["shape"]], dtype=torch.long if i["dtype"] == "int64" else torch.float)
@@ -407,6 +438,19 @@ class GraphModel:
         self, records: Sequence[dict[str, Any]], top_k: int = 3, open_image: Any = None
     ) -> list[dict[str, Any]]:
         return self.predictions(self.forward_inputs(self.record_arrays(records, open_image)), top_k)
+
+    def translate(self, sources: Sequence[str], max_new_tokens: int | None = None) -> list[dict[str, Any]]:
+        """Greedy outputs of an encoder-decoder graph for source texts (the source encoded once per text)."""
+        import torch
+
+        if self.kind != SEQ2SEQ_KIND:
+            raise GraphInputError("Only an encoder-decoder model (seq2seq) translates source texts")
+        src, _, _ = seq2seq_arrays(self.codec, sources, None, self.spec)
+        decoded = greedy_decode(self.model, torch.from_numpy(src).to(self.device), self.spec, max_new_tokens)
+        return [
+            {"source": text, "output": self.codec.decode(ids), "tokens": len(ids)}
+            for text, ids in zip(sources, decoded, strict=True)
+        ]
 
     def predict_texts(self, texts: Sequence[str], top_k: int = 3) -> list[dict[str, Any]]:
         return self.predictions(self.forward(self.text_array(texts)), top_k)

@@ -46,6 +46,13 @@ Out (for now): autoscaling, multi-model servers, Triton or TorchServe, request t
 > (UTF-8 bytes, or `tokenizer/tokenizer.json` through the `tokenizers` library, which the image installs, pinned to the
 > host, only when the model carries a tokenizer), so the image still has no `transformers` and no `backend` code. int8
 > works for Transformer layers (ISS-0589).
+>
+> Encoder-decoder graphs (C3, ISS-0593): a `seq2seq` model serves `POST /generate` with the source as `prompt`,
+> decoded greedily (`"decoding": "greedy"`; temperature and top-k are not used). `GraphModel.translate` encodes the
+> source once: the program records in `spec.encoder_modules` the layers fed by the source alone, and `EncodeOnce`
+> caches their outputs for the whole decode while the decoder runs once per token. Records models (C1) take
+> `{"records": [...]}` on `/predict`, image fields base64, and `/info` lists their `fields`. ONNX export is refused
+> for records, seq2seq and language graphs (it takes one float input).
 
 ## 3. Decisions
 

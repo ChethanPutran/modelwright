@@ -6,14 +6,13 @@ first output is logits ``[B, T, V]``. Records hold ``source_field`` and ``target
 shifted right behind a start token (the padding id, as T5 does) and is scored against the target followed by end of
 text; padding is not scored. ``S`` and ``T`` are the inputs' lengths (their value, a symbol's ``max``, else its
 example). Validation reports ``loss``, ``perplexity`` and ``token_accuracy`` (teacher-forced) and, decoding greedily,
-``bleu`` (corpus BLEU-4) and ``exact_match`` on up to ``MAX_DECODED`` pairs. Encoding and decoding are
+``bleu`` (corpus BLEU-4) and ``exact_match`` on up to 256 pairs (``ml/evaluation/seq2seq.py``). Encoding and decoding are
 ``graph_runtime.seq2seq_arrays`` and ``greedy_decode``, so evaluation and the server do exactly the same.
 """
 
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any
 
@@ -21,10 +20,10 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
-from backend.core.engines.ml.evaluation.captioning import bleu
+from backend.core.engines.ml.evaluation.seq2seq import score_pairs
 from backend.core.engines.ml.modalities.data import DataError, split_indices, split_seed
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
-from backend.core.engines.ml.modalities.text.windows import MAX_LOG_LOSS, token_scores
+from backend.core.engines.ml.modalities.text.windows import token_scores
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.graph_runtime import SEQ2SEQ_KIND, first_output
 from backend.core.engines.ml.runtime.records import CorpusError, load_records
@@ -32,11 +31,9 @@ from backend.core.engines.ml.training.programs import ProgramContext, ProgramSet
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL
 from backend.core.engines.model_studio.trainer import build_module
-from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
+from backend.core.engines.model_studio.validator import GRAPH_IN, SUBGRAPH_CATEGORY, Analysis, analyze
 
 TOKEN_RANK, LOGITS_RANK, INPUTS = 2, 3, 2
-MAX_DECODED = 256  # validation pairs decoded for BLEU and exact match
-EVAL_BATCH = 64
 
 
 class Seq2SeqError(DataError):
@@ -76,6 +73,7 @@ def check_seq2seq_graph(a: Analysis) -> dict[str, Any]:
         if a.types[a.output_sources[extra.name].key].rank != 0:
             raise Seq2SeqError(f"Output '{extra.name}' must be a scalar loss (it is added to the loss)")
     source_length, _ = _length(a, d.inputs[0].name)
+    encoder = encoder_modules(a, d.inputs[0].name)
     target_length, fixed = _length(a, d.inputs[1].name)
     return {
         "source_input": d.inputs[0].name,
@@ -85,7 +83,24 @@ def check_seq2seq_graph(a: Analysis) -> dict[str, Any]:
         "target_length": target_length,
         "fixed_target_length": fixed,
         "vocab_size": vocab,
+        "encoder_modules": encoder,
     }
+
+
+def encoder_modules(a: Analysis, source: str) -> list[str]:
+    """The layers (``self.<node id>``) whose inputs come from the source alone: decoding runs them once."""
+    depends: dict[str, set[str]] = {}
+    for node in a.order:
+        found: set[str] = set()
+        for src in a.inputs_of.get(node.id, {}).values():
+            found |= {src.port} if src.node == GRAPH_IN else depends.get(src.node, {"?"})
+        depends[node.id] = found
+    return [
+        n.id
+        for n in a.order
+        if depends[n.id] == {source}
+        and (a.components[n.id].member is not None or a.components[n.id].category == SUBGRAPH_CATEGORY)
+    ]
 
 
 class Seq2SeqProgram:
@@ -180,36 +195,3 @@ class Seq2SeqProgram:
             "dataset_rows": self.rows,
             "validation_split": ctx.params.validation_split,
         }
-
-
-def score_pairs(
-    model: Any,
-    src: torch.Tensor,
-    dec: torch.Tensor,
-    labels: torch.Tensor,
-    targets: list[str],
-    codec: Any,
-    spec: dict[str, Any],
-    device: Any,
-) -> dict[str, float]:
-    """Teacher-forced loss, perplexity and token accuracy, then greedy BLEU and exact match (up to MAX_DECODED)."""
-    total, count, correct = 0.0, 0, 0
-    hypotheses: list[str] = []
-    with torch.no_grad():
-        for start in range(0, len(src), EVAL_BATCH):
-            s, d, y = (t[start : start + EVAL_BATCH].to(device) for t in (src, dec, labels))
-            t_sum, t_count, t_correct = token_scores(first_output(model(s, d)), y)
-            total, count, correct = total + float(t_sum), count + t_count, correct + t_correct
-            if len(hypotheses) < MAX_DECODED:
-                hypotheses += [codec.decode(ids) for ids in graph_runtime.greedy_decode(model, s, spec)]
-    hypotheses = hypotheses[:MAX_DECODED]
-    references = targets[: len(hypotheses)]
-    loss = total / max(count, 1)
-    return {
-        "loss": loss,
-        "perplexity": math.exp(min(loss, MAX_LOG_LOSS)),
-        "token_accuracy": correct / max(count, 1),
-        "bleu": bleu([[r] for r in references], hypotheses) if hypotheses else 0.0,
-        "exact_match": sum(h.strip() == r.strip() for h, r in zip(hypotheses, references, strict=True))
-        / max(len(hypotheses), 1),
-    }

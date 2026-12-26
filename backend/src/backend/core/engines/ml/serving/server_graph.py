@@ -80,7 +80,7 @@ class GenerateRequest(BaseModel):
 
 
 def _endpoints():
-    if gm.kind == "language_model":
+    if gm.kind in ("language_model", graph_runtime.SEQ2SEQ_KIND):
         return ["/generate"]
     if gm.kind == "masked_language_model":
         return []
@@ -108,7 +108,7 @@ def model_info():
         "optimization": gm.info or None,
         "metrics": TRAINED.get("metrics"),
         "endpoints": _endpoints(),
-        "block_size": gm.spec.get("block_size"),
+        "block_size": gm.spec.get("block_size") or gm.spec.get("target_length"),
         # records models: each input's field and encoding (values, text, or a base64 image)
         "fields": [{k: i[k] for k in ("field", "name", "encoding", "shape")} for i in gm.spec.get("inputs") or []] or None,
     }
@@ -164,9 +164,13 @@ def clip_predictions(clips, top_k):
 
 @app.post("/generate")
 def generate(req: GenerateRequest):
+    started = time.time()
+    if gm.kind == graph_runtime.SEQ2SEQ_KIND:  # encoder-decoder: the prompt is the source, decoded greedily
+        out = gm.translate([req.prompt], req.max_new_tokens)[0]
+        return {"prompt": req.prompt, "completion": out["output"], "text": out["output"], "tokens": out["tokens"],
+                "decoding": "greedy", "seconds": round(time.time() - started, 3)}
     if gm.kind != "language_model":
         raise HTTPException(400, "This model does not generate text; see GET /info for its endpoints")
-    started = time.time()
     out = gm.generate(req.prompt, req.max_new_tokens, req.temperature, req.top_k, req.seed)
     return {**out, "seconds": round(time.time() - started, 3)}
 
@@ -174,7 +178,7 @@ def generate(req: GenerateRequest):
 @app.post("/predict")
 def predict(req: PredictRequest):
     try:
-        if gm.kind in graph_runtime.LM_KINDS:
+        if gm.kind in (*graph_runtime.LM_KINDS, graph_runtime.SEQ2SEQ_KIND):
             raise HTTPException(400, "A language model has no /predict; see GET /info for its endpoints")
         if gm.kind == graph_runtime.RECORDS_KIND:  # several named inputs, each read from a field
             if not req.records or len(req.records) > MAX_ROWS:

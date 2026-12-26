@@ -563,6 +563,8 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
     if spec.get("kind") == "language_model":
         body = {"prompt": "Once upon a time", "max_new_tokens": 40, "temperature": 0.8, "top_k": 40}
         out["generate"] = post.format(path="generate", body=json.dumps(body))
+    elif spec.get("kind") == graph_runtime.SEQ2SEQ_KIND:
+        out["generate"] = post.format(path="generate", body=json.dumps({"prompt": "a source text"}))
     elif spec.get("kind") == graph_runtime.TEXT_KIND:
         out["predict"] = post.format(path="predict", body=json.dumps({"texts": ["a short text to classify"]}))
     elif spec.get("kind") in graph_runtime.LM_KINDS:

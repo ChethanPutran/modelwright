@@ -23,6 +23,7 @@ import numpy as np
 
 from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
+from backend.core.engines.ml.evaluation.seq2seq import score_pairs
 from backend.core.engines.ml.modalities.data import DataError, frame_groups, recorded_split_seed, split_indices
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
@@ -171,6 +172,8 @@ def evaluate_graph_model(
         return evaluate_graph_language_model(gm, model_path, dataset_path, report)
     if gm.kind == graph_runtime.RECORDS_KIND:
         return evaluate_graph_records_model(gm, model_path, dataset_path, report)
+    if gm.kind == graph_runtime.SEQ2SEQ_KIND:
+        return evaluate_graph_seq2seq_model(gm, model_path, dataset_path, report)
     path = Path(dataset_path)
     report(15, f"Reading {path.name}")
     files: list[str] | None = None
@@ -293,6 +296,51 @@ def evaluate_graph_records_model(
     }
 
 
+def evaluate_graph_seq2seq_model(
+    gm: graph_runtime.GraphModel, model_path: str, dataset_path: str, report: Callable[[float, str], None]
+) -> dict[str, Any]:
+    """An encoder-decoder graph on (source, target) records: teacher-forced loss and perplexity, greedy BLEU and exact
+    match, on the held-out pairs when the dataset is the one it trained on."""
+    import torch
+
+    report(15, f"Reading {Path(dataset_path).name}")
+    source, target = str(gm.spec.get("source_field") or "source"), str(gm.spec.get("target_field") or "target")
+    try:
+        records = [r for r in load_records(dataset_path) if r.get(source) is not None and r.get(target) is not None]
+    except CorpusError as exc:
+        raise GraphTrainingError(str(exc)) from exc
+    if not records:
+        raise GraphTrainingError(f"No records with '{source}' and '{target}' in {dataset_path}")
+    trained = graph_runtime.training_metrics(model_path)
+    split = "all"
+    if trained.get("dataset_path") == str(Path(dataset_path).resolve()) and trained.get("dataset_rows") == len(records):
+        val_idx, _ = split_indices(len(records), float(trained.get("validation_split", 0)), recorded_split_seed(trained))
+        if len(val_idx):
+            records, split = [records[int(i)] for i in val_idx], "validation"
+    sources, targets = [str(r[source]) for r in records], [str(r[target]) for r in records]
+    src, dec, labels = graph_runtime.seq2seq_arrays(gm.codec, sources, targets, gm.spec)
+    assert dec is not None and labels is not None
+    report(30, f"Scoring {len(records)} pairs ({split})")
+    started = time.perf_counter()
+    s, d, y = (torch.from_numpy(x) for x in (src, dec, labels))
+    metrics = score_pairs(gm.model, s, d, y, targets, gm.codec, gm.spec, gm.device)
+    seconds = time.perf_counter() - started
+    metrics.update({"evaluated_samples": len(records), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
+    shown = gm.translate(sources[:SAMPLES])
+    return {
+        "metrics": metrics,
+        "samples": [{"target": targets[i], **shown[i]} for i in range(len(shown))],
+        "task": "seq2seq",
+        "learning_task": "seq2seq",
+        "classes": [],
+        "model_path": model_path,
+        "dataset_path": dataset_path,
+        "split": split,
+        "model_format": graph_runtime.FORMAT,
+        "optimization": gm.info.get("format"),
+    }
+
+
 def evaluate_graph_language_model(
     gm: graph_runtime.GraphModel, model_path: str, dataset_path: str, report: Callable[[float, str], None]
 ) -> dict[str, Any]:
@@ -347,6 +395,11 @@ def evaluate_graph_language_model(
 def headline(result: dict[str, Any]) -> str:
     """One line for the run summary."""
     m = result["metrics"]
+    if result["task"] == "seq2seq":
+        return (
+            f"BLEU {round(m['bleu'], 4)}, exact match {round(m['exact_match'], 4)}, perplexity {round(m['perplexity'], 3)} "
+            f"on {m['evaluated_samples']} {result['split']} pairs"
+        )
     if "perplexity" in m:
         return (
             f"perplexity {m['perplexity']}, token accuracy {m['token_accuracy']} on "
