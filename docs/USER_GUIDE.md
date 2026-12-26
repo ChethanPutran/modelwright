@@ -52,6 +52,13 @@ the assistant only proposes drafts, and you still accept each step on the canvas
 `mw status [run]`, `mw logs <run> --tail 50`, `mw models`, `mw datasets` and `mw deployments`. The pipeline page's Code
 view (format Python) writes the same pipeline as SDK code. The API & SDK screen shows snippets for your project.
 
+## Connecting a chat assistant (MCP)
+
+`mcp-server/` holds an MCP server, so an assistant such as PAI can check on runs and start saved pipelines for you. Set
+`MW_MCP_TOKEN` (at least 32 characters) and, when Modelwright has authentication on, `MW_TOKEN` with the role `viewer`
+(read only) or `developer` (may also start and control runs), then run `cd mcp-server && uv run modelwright-mcp`. The
+address is `http://127.0.0.1:9101/mcp`. Settings, tools and the Docker set-up are in `mcp-server/README.md`.
+
 ## Adding a machine as a worker
 
 With `ORCHESTRATION_BACKEND=shared_memory`, Compute > Register Machine gives a one-time join command. Run it on the new

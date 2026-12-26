@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One required status check for every pull request: ``gate``.
 
-The backend, frontend, code-standards and docker workflows run only when matching files change, so none of their jobs
+The backend, frontend, code-standards, docker and mcp-server workflows run only when matching files change, so none of their jobs
 can be a required check (a required check that never starts blocks the merge forever). ``gate`` runs on every pull
 request. It reads the ``pull_request.paths`` filter of each of those workflows, decides which of them the changed
 files trigger, and waits until every job of those workflows has finished. It fails if any of them failed. A pull
@@ -27,7 +27,7 @@ from typing import Any
 import yaml
 
 WORKFLOWS_DIR = Path(__file__).resolve().parent.parent / ".github" / "workflows"
-GATED_WORKFLOWS = ("backend", "code-standards", "frontend", "docker")
+GATED_WORKFLOWS = ("backend", "code-standards", "frontend", "docker", "mcp-server")
 POLL_SECONDS = 20
 TIMEOUT_SECONDS = 45 * 60
 FAILED = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"}

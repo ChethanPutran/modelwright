@@ -84,6 +84,8 @@ Assistant (2026-12-20, `core/features/assistant/`, d21 "Assistant"): a chat on t
 
 Classroom (2026-12-21, `core/features/classroom/`, `/classroom`): a course per project with students, assignments, submissions linked to runs (the metric is read from the run's training step) and models, results, and bundles published from finished exports; instructors are maintainers and above. Gaps: reminders, roster sync, metered GPU hours (ISS-0484).
 
+MCP server (2026-12-26, `mcp-server/`, command `modelwright-mcp`): an outside chat assistant can read pipelines, runs, logs, failures, metrics, datasets, models and deployments, start a saved pipeline and pause, resume or stop a run (d18 §5.1, ISS-0601).
+
 Since 2026-12-26 the SDK also covers Model Studio graphs, custom components and experiments (ISS-0598).
 SDK and CLI (2026-12-21, `sdk/`, package `modelwright-sdk`, import `modelwright`, command `mw`): an httpx client for pipelines (save, run, code), runs (list, status, logs, wait, control), datasets, models and deployments; `GET /pipelines/definitions/{id}/code?format=python` writes SDK code; `GET /sdk` lists the clients (ISS-0101, ISS-0105, ISS-0084 closed; ISS-0481).
 

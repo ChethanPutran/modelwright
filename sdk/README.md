@@ -20,6 +20,9 @@ run = client.pipelines.run(pipeline)  # a Pipeline, a saved pipeline's name or i
 print(client.runs.wait(run["execution_id"])["status"])
 ```
 
+`client.runs` also has `detail(id)` (each step's state), `failure(id)`, `metrics(id)`, `logs(id)` and `control(id, action)`;
+`client.pipelines.matches(name)` lists every saved pipeline of a name and `run_saved(id)` starts one by id.
+
 Model graphs and experiments:
 
 ```python

@@ -45,6 +45,9 @@ backend/.venv/bin/python scripts/lint_ratchet.py format-new --staged
 # Module READMEs: regenerate the facts block of every core package README (CI runs --check)
 python3 scripts/module_readmes.py
 
+# MCP server (own environment; settings in mcp-server/README.md)
+cd mcp-server && uv sync && uv run modelwright-mcp      # tests: uv run pytest -q && uv run mypy && uv run ruff check .
+
 # PR description check (same as CI)
 python3 scripts/check_pr_body.py --file body.md
 
@@ -158,6 +161,8 @@ frontend/src/
   pages/Dashboard/              Builder, Pipeline Runs, History, Active Jobs, Execution Logs
   pages/ModelStudio/            /studio/models: canvas (@xyflow/react), palette, inspector, problems, code
   hooks/                        usePersistentState, useJobs, usePipelineRuns, usePipelineExecution
+sdk/                            modelwright-sdk: Python client of /api/v1 and the `mw` command
+mcp-server/                     modelwright-mcp: MCP tools for outside assistants, through the SDK (own environment, d18 §5.1)
 docs/
   design/                       spec, audit, D01–D20 design documents, ISSUES.md
   USER_GUIDE.md, DEPLOYMENT.md
@@ -307,7 +312,7 @@ Conventional Commits, enforced by `scripts/check_commit_msg.py` (types, scopes a
   follow-ups, Breaking changes and migration, Security impact, Checklist. Every section must be present and non-empty,
   and CI checks it (`scripts/check_pr_body.py`).
 - **CI workflows** (`.github/workflows/`): `gate` (the one required check for code: it waits for the path-filtered workflows below that the changed files trigger, `scripts/ci_gate.py`), `backend` (pytest with Redis, split over four runners by `backend/.test_durations`), `frontend` (ESLint ratchet and build),
-  `code-standards` (ruff and mypy ratchets, formatting of new files), `docker` (validates `docker-compose.yml`; images are not built on PRs), `commit-messages` (commits,
+  `code-standards` (ruff and mypy ratchets, formatting of new files), `mcp-server` (lint, types and tests of `mcp-server/`), `docker` (validates `docker-compose.yml`; images are not built on PRs), `commit-messages` (commits,
   PR title, PR body), `security` (pip-audit, npm audit, CodeQL; also weekly) and `publish` (images to GHCR on `main` and
   `v*` tags). Dependabot (`.github/dependabot.yml`) opens weekly grouped `build(deps)` PRs.
 - Server-side: `.github/workflows/commit-messages.yml` (`commits`, `pr-title`). PRs are squash-merged with the PR title as
