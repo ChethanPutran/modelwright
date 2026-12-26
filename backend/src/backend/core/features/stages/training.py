@@ -52,6 +52,8 @@ def _program_options(c: Any) -> dict[str, Any]:
         check_input_path(str(options["tokenizer_path"]), "program_options tokenizer_path")
     elif getattr(c, "tokenizer_path", ""):
         options["tokenizer_path"] = c.tokenizer_path
+    if getattr(c, "target_column", "") and "target_field" not in options:  # the records program's target
+        options["target_field"] = c.target_column
     return options
 
 
