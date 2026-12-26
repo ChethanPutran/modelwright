@@ -27,7 +27,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Used by other packages (its public interface)
 
-`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `vlm_model.evaluate_vlm`
+`captioning.bleu`, `config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
@@ -35,7 +35,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Imported by
 
-`api.routes`, `config`, `controllers`, `engines.datasets`, `engines.ml.modalities.text`, `engines.ml.optimization`, `features.evaluation`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `config`, `controllers`, `engines.datasets`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.model_studio`, `features.evaluation`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

@@ -47,6 +47,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
 - `programs.py`: The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
 - `records_program.py`: Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1).
+- `seq2seq_program.py`: Training program ``seq2seq``: an encoder-decoder graph on (source, target) text pairs (C2).
 - `shapes.py`: Symbolic tensor types and the shape environment (d09 §6).
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
@@ -62,7 +63,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 
@@ -117,6 +118,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_project_export.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`
