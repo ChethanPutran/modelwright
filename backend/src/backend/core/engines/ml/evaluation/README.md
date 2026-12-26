@@ -56,6 +56,7 @@ None.
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`
+- `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 
 <!-- module-facts:end -->

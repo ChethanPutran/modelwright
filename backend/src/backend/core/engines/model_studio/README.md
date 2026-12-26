@@ -46,6 +46,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
 - `programs.py`: The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
+- `records_program.py`: Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1).
 - `shapes.py`: Symbolic tensor types and the shape environment (d09 §6).
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
@@ -115,6 +116,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_model_studio.py`
 - `backend/tests/model_studio/test_project_export.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
+- `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`

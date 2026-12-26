@@ -152,6 +152,41 @@ def first_output(out: Any) -> Any:
     return out[0] if isinstance(out, tuple) else out
 
 
+RECORDS_KIND = "records"  # spec kind of a model with named inputs fed from the fields of records (``records`` program)
+VALUES, TEXT, IMAGE = "values", "text", "image"  # how a record field becomes an input (spec ``inputs[].encoding``)
+
+
+def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, open_image: Any = None) -> np.ndarray:
+    """One graph input for a batch of record field values, as ``inp`` (a ``spec.inputs`` entry) says.
+
+    ``values``: numbers or nested lists reshaped to ``inp["shape"]``. ``text``: strings encoded with ``codec``
+    (``encode(text) -> ids``), truncated and padded on the right to ``inp["shape"][0]``. ``image``: what
+    ``open_image`` turns into a PIL image (a file name in training, a base64 string in the server), resized to
+    ``[C, H, W]`` and scaled to ``[0, 1]``."""
+    name, field_name, shape = inp["name"], inp.get("field", inp["name"]), [int(v) for v in inp["shape"]]
+    dtype = np.int64 if inp.get("dtype") == "int64" else np.float32
+    out = np.zeros((len(values), *shape), dtype=dtype)
+    for i, value in enumerate(values):
+        where = f"Record {i + 1}, field '{field_name}' (input '{name}')"
+        if value is None:
+            raise GraphInputError(f"{where} is missing")
+        if inp.get("encoding") == TEXT:
+            ids = codec.encode(str(value))[: shape[0]]
+            out[i] = int(inp.get("pad_id") or 0)
+            out[i, : len(ids)] = ids
+        elif inp.get("encoding") == IMAGE:
+            if open_image is None:
+                raise GraphInputError(f"{where} is an image, which this caller cannot open")
+            out[i] = image_array(open_image(value), shape)
+        else:
+            try:
+                arr = np.asarray(value, dtype=dtype)
+                out[i] = arr.reshape(shape)
+            except (TypeError, ValueError) as exc:
+                raise GraphInputError(f"{where} does not fit the input's shape {shape}: {exc}") from exc
+    return out
+
+
 @dataclass
 class GraphModel:
     model: Any
@@ -201,6 +236,11 @@ class GraphModel:
             return torch.zeros(batch, int(self.spec["text"]["length"]), dtype=torch.long)
         if self.kind in LM_KINDS:
             return torch.zeros(batch, int(self.spec["block_size"]), dtype=torch.long)
+        if self.kind == RECORDS_KIND:  # one tensor per named input, in the graph's order
+            return tuple(
+                torch.zeros(batch, *[int(v) for v in i["shape"]], dtype=torch.long if i["dtype"] == "int64" else torch.float)
+                for i in self.spec["inputs"]
+            )
         return torch.randn(batch, len(self.spec.get("features") or []))
 
     def standardise(self, x: np.ndarray) -> np.ndarray:
@@ -283,6 +323,32 @@ class GraphModel:
                 new.append(token)
         completion = self.codec.decode(new)
         return {"prompt": prompt, "completion": completion, "text": prompt + completion, "tokens": len(new)}
+
+    def record_arrays(self, records: Sequence[dict[str, Any]], open_image: Any = None) -> list[np.ndarray]:
+        """Records (dicts keyed by field) as one array per graph input, encoded as in training."""
+        if self.kind != RECORDS_KIND:
+            raise GraphInputError("This model does not take records of named inputs")
+        arrays = []
+        for inp in self.spec["inputs"]:
+            field_name = inp.get("field", inp["name"])
+            arrays.append(field_array([r.get(field_name) for r in records], inp, self.codec, open_image))
+        return arrays
+
+    def forward_inputs(self, arrays: Sequence[np.ndarray], batch_size: int = 256) -> Any:
+        """The first output for several input arrays (one per graph input, same length)."""
+        import torch
+
+        outs = []
+        with torch.no_grad():
+            for start in range(0, len(arrays[0]) if arrays else 0, batch_size):
+                chunk = [torch.from_numpy(a[start : start + batch_size]).to(self.device) for a in arrays]
+                outs.append(first_output(self.model(*chunk)).float().cpu())
+        return torch.cat(outs) if outs else torch.empty(0)
+
+    def predict_records(
+        self, records: Sequence[dict[str, Any]], top_k: int = 3, open_image: Any = None
+    ) -> list[dict[str, Any]]:
+        return self.predictions(self.forward_inputs(self.record_arrays(records, open_image)), top_k)
 
     def predict_texts(self, texts: Sequence[str], top_k: int = 3) -> list[dict[str, Any]]:
         return self.predictions(self.forward(self.text_array(texts)), top_k)
@@ -421,9 +487,10 @@ def latency_ms(gm: GraphModel, batch: int = 32, runs: int = 5) -> float:
     import torch
 
     x = gm.example_input(batch)
+    args = x if isinstance(x, tuple) else (x,)  # a records model takes one tensor per input
     with torch.no_grad():
-        gm.model(x)
+        gm.model(*args)
         t = time.perf_counter()
         for _ in range(runs):
-            gm.model(x)
+            gm.model(*args)
     return round(1000 * (time.perf_counter() - t) / runs, 3)
