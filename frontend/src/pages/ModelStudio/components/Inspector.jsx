@@ -247,6 +247,9 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
       {nodeProblems.map((d, i) => (
         <Typography key={i} sx={{ fontSize: 12, color: d.severity === 'warning' ? 'warning.main' : 'error.main' }}>{d.message}</Typography>
       ))}
+      {info?.backing === 'library' && (
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>{info.backing_note}</Typography>
+      )}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 188px', gap: '8px 10px', alignItems: 'center' }}>
         <Box component="span" sx={SECTION}>Parameters</Box>
         {order.length === 0 && <Box component="span" sx={{ gridColumn: '1 / -1', color: 'text.secondary' }}>No parameters.</Box>}

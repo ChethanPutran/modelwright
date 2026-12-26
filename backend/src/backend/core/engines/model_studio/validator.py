@@ -27,6 +27,7 @@ from backend.core.engines.model_studio.config import MODEL_STUDIO, ModelStudioCo
 from backend.core.engines.model_studio.expressions import ExpressionError, evaluate, is_expression
 from backend.core.engines.model_studio.mgir import Definition, ModelPackage, Node, content_hash
 from backend.core.engines.model_studio.shapes import DTYPES, FLOATING, ShapeEnv, ShapeError, TensorType, describe
+from backend.core.engines.model_studio.trainability import node_backing
 
 GRAPH_IN = "$in"
 GRAPH_OUT = "$out"
@@ -265,6 +266,10 @@ def _run(a: Analysis, definition: Definition, bindings: dict[str, Any], input_ty
     _check_structure(a, definition)
     _resolve_params(a, definition, bindings)
     _check_shares(a, definition)
+    for node in definition.nodes:
+        backing, reason = node_backing(node)
+        if backing == "not_trainable":
+            a.add("W-TRAIN-101", f"{node.label or node.id}: {reason}", node=node.id)
     _infer(a, definition, input_types)
 
 
@@ -747,6 +752,7 @@ def report(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, A
     activation_elements = 0
     activations_known = True
     node_info: dict[str, Any] = {}
+    backing = {n.id: node_backing(n) for n in a.definition.nodes} if a.definition else {}
     for node_id, comp in a.components.items():
         outputs = {}
         for port in comp.outputs:
@@ -766,6 +772,7 @@ def report(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, A
             "outputs": outputs,
             "resolved_params": _jsonable(a.params.get(node_id)),
         }
+        node_info[node_id]["backing"], node_info[node_id]["backing_note"] = backing.get(node_id, ("component", ""))
         if node_id in a.definition_of:
             node_info[node_id]["definition"] = a.definition_of[node_id]
     edges = []

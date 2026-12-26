@@ -57,5 +57,6 @@ None.
 
 - `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_model_import.py`
+- `backend/tests/model_studio/test_trainability.py`
 
 <!-- module-facts:end -->

@@ -686,6 +686,7 @@ Compilation (`torch.compile` graph breaks) and JAX targets are not covered. Late
 | `E-DEVICE-002` | error | Precision policy unsupported by target hardware (bf16 on pre-Ampere GPU) | device compatibility |
 | `W-MEM-101` | warning | Estimated peak memory > 90% of smallest device in run spec | memory problems |
 | `E-MEM-001` | error | Parameters + optimizer state alone exceed device memory with chosen strategy | memory problems |
+| `W-TRAIN-101` | warning | External node: it has no PyTorch code, so a run of the graph would stop at it | |
 | `W-CUSTOM-101` | info | Custom node without shape function; shapes unchecked until dry-run | custom operations |
 | `E-EST-001` | error | A neural-network component in an estimator graph (estimators and gradient-trained layers cannot share a graph) | estimator graphs |
 | `E-EST-002` | error | Estimator graph is not one chain: more than one model, a model that is not last, a branch, or a `__` in a node id | estimator graphs |

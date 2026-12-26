@@ -50,6 +50,19 @@ class ImportAnalyseRequest(Contract):
     target_graph_id: str | None = Field(None, description="graph whose head and dataset decide the head replacement")
 
 
+class ImportedNode(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "vit_layernorm",
+        "label": "LayerNorm",
+        "backing": "component",
+        "note": "",
+    }
+    id: str
+    label: str
+    backing: Literal["component", "library", "not_trainable"]
+    note: str = Field(description="why, for a node that is not an ordinary component")
+
+
 class ImportAnalysis(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "analysis_id": "ia_5f0c2a9d81b34e6aa1c07d2e",
@@ -68,6 +81,16 @@ class ImportAnalysis(Contract):
             "Every part maps to a component or a library module: everything trains. 13 part(s) are library modules "
             "(rebuilt from their class: they train and their weights bind, but their inside is not shown)."
         ),
+        "nodes": [
+            {"id": "vit_layernorm", "label": "LayerNorm", "backing": "component", "note": ""},
+            {
+                "id": "vit_pooler",
+                "label": "Library: ViTPooler",
+                "backing": "library",
+                "note": "Library module transformers.models.vit.modeling_vit.ViTPooler: it trains, but its inside is not "
+                "shown.",
+            },
+        ],
         "unbound_weights": ["classifier.weight", "classifier.bias"],
         "head_replacement": "The 1000-class head is replaced by a 5-class head for retina grading.",
         "requires_remote_code": False,
@@ -85,6 +108,7 @@ class ImportAnalysis(Contract):
     opaque_nodes: int = Field(description="external nodes: shown, but not trainable")
     library_nodes: int = Field(0, description="library modules rebuilt from their class: trainable, inside not shown")
     opaque_note: str = Field(description="plain text; `backticks` mark code")
+    nodes: list[ImportedNode] = Field(default_factory=list, description="every node of the graph and what will train")
     unbound_weights: list[str]
     head_replacement: str | None = Field(None)
     requires_remote_code: bool

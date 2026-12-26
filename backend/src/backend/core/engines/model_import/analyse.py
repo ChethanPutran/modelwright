@@ -18,6 +18,7 @@ from backend.core.engines.model_import.tracer import record
 from backend.core.engines.model_import.weights import binding_names, binding_options
 from backend.core.engines.model_studio.config import MODEL_STUDIO
 from backend.core.engines.model_studio.mgir import ModelPackage
+from backend.core.engines.model_studio.trainability import node_backing
 from backend.core.engines.model_studio.validator import analyze, report
 
 LINEAR = "core.nn.Linear@1"
@@ -123,7 +124,12 @@ def analyse(built: BuiltModel, target_classes: int | None = None) -> dict[str, A
     if nodes > MODEL_STUDIO.max_nodes:
         raise ModelImportError(f"The model has {nodes} graph nodes; graphs are limited to {MODEL_STUDIO.max_nodes}")
     head = _replace_head(graph, target_classes) if target_classes else None
-    summary = report(analyze(ModelPackage.model_validate(graph.package)))["summary"]
+    package = ModelPackage.model_validate(graph.package)
+    summary = report(analyze(package))["summary"]
+    listed = []
+    for node in package.main_definition()[1].nodes:
+        backing, note = node_backing(node)
+        listed.append({"id": node.id, "label": node.label, "backing": backing, "note": note})
     parameters = dict(built.module.named_parameters())
     bound = {name for b in graph.bindings.values() for name in (*binding_names(b), *binding_options(b).get("also", []))}
     unbound = [name for name in parameters if name not in bound]
@@ -140,6 +146,7 @@ def analyse(built: BuiltModel, target_classes: int | None = None) -> dict[str, A
         "opaque_nodes": graph.opaque_nodes,
         "library_nodes": graph.library_nodes,
         "opaque_note": _opaque_note(graph),
+        "nodes": listed,
         "unbound_weights": unbound[: MODEL_IMPORT.max_unbound_listed],
         "head_replacement": head,
         "requires_remote_code": False,
