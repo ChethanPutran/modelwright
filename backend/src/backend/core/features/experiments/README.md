@@ -31,7 +31,7 @@ arm's size and compute, ``store`` keeps experiments and runs (migration 0036), `
 
 ### Used by other packages (its public interface)
 
-`ExperimentError`, `ExperimentNotFoundError`, `ExperimentService`, `ExperimentStateError`, `get_experiment_store`, `models.ExperimentError`, `ports.DatasetRef`, `ports.GraphRef`, `reset_experiment_store`
+`ExperimentError`, `ExperimentNotFoundError`, `ExperimentService`, `ExperimentStateError`, `ExperimentStore`, `get_experiment_store`, `models.ExperimentError`, `ports.DatasetRef`, `ports.GraphRef`, `reset_experiment_store`
 
 ### Depends on
 
@@ -47,6 +47,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_saved_comparisons.py`
 - `backend/tests/experiments/test_experiments.py`
 - `backend/tests/experiments/test_stats.py`
 

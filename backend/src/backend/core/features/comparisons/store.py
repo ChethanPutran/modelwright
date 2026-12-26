@@ -45,13 +45,20 @@ class ComparisonStore:
         return Path(full)
 
     def create(
-        self, project_id: str, name: str, kind: str, run_ids: list[str], actor: dict[str, Any] | None
+        self,
+        project_id: str,
+        name: str,
+        kind: str,
+        run_ids: list[str],
+        actor: dict[str, Any] | None,
+        experiment_id: str | None = None,
     ) -> dict[str, Any]:
+        """Save two to five runs, or an experiment (which names its own runs) when ``experiment_id`` is given."""
         name = name.strip()
         if not name or len(name) > MAX_NAME:
             raise ComparisonError(f"A comparison needs a name of 1 to {MAX_NAME} characters")
         unique = list(dict.fromkeys(run_ids))
-        if not MIN_RUNS <= len(unique) <= MAX_RUNS:
+        if experiment_id is None and not MIN_RUNS <= len(unique) <= MAX_RUNS:
             raise ComparisonError(f"A comparison holds {MIN_RUNS} to {MAX_RUNS} different runs")
         comparison_id = f"cmp_{uuid.uuid4().hex[:12]}"
         record: dict[str, Any] = {
@@ -60,6 +67,7 @@ class ComparisonStore:
             "name": name,
             "kind": kind,
             "run_ids": unique,
+            "experiment_id": experiment_id,
             "created_at": datetime.now(UTC).isoformat(),
             "created_by": actor,
         }

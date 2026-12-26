@@ -16,7 +16,7 @@ L4 features: built on runs and artifacts; may import every layer below.
 | [`checkpoints/`](checkpoints/README.md) | ML and training | Training checkpoints: the project's retention policy, pruning a step's checkpoints by it, and promoting a checkpoint to a model version. |
 | [`classroom/`](classroom/README.md) | Serving and release | A course in a project: students, assignments, submissions linked to runs and models, and published bundles. |
 | [`collaboration/`](collaboration/README.md) | Serving and release | Collaboration (ISS-0277, ISS-0230): comment threads and markdown notes on project objects, mentions, and the stored notifications that follow from them. |
-| [`comparisons/`](comparisons/README.md) | Serving and release | Saved run comparisons (d21 "Compare"): a named set of runs of one kind that a project keeps to open again. |
+| [`comparisons/`](comparisons/README.md) | Serving and release | Saved run comparisons (d21 "Compare"): a named set of runs of one kind, or an experiment, that a project keeps to open again. |
 | [`data_generators/`](data_generators/README.md) | Data | Data generators (D25): the Generators screen's saved generators, their previews, runs and reports. |
 | [`data_pipelines/`](data_pipelines/README.md) | Data | Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a source into a new dataset version. |
 | [`data_sources/`](data_sources/README.md) | Data | Data sources (d21 "DataSources", D22 §3.2): the provider catalog, the project's storage connections with a live status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``). |

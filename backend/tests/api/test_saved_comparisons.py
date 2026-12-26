@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.routes import comparisons as routes
 from backend.core.features.comparisons.store import ComparisonError, ComparisonNotFoundError, ComparisonStore
+from backend.core.features.experiments import ExperimentNotFoundError, get_experiment_store
 from backend.core.pipeline.engine.compare_metrics import compare_for, primary_kind
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 from backend.dependencies.controller import get_pipeline_controller
@@ -35,10 +36,18 @@ class _Controller:
     orchestrator = _Orchestrator()
 
 
+class _Experiments:
+    async def get(self, experiment_id: str, project_id: str) -> dict[str, Any]:
+        if (experiment_id, project_id) != ("exp_1", "default"):
+            raise ExperimentNotFoundError(experiment_id)
+        return {"id": experiment_id}
+
+
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     app.dependency_overrides[routes.get_comparison_store] = lambda: ComparisonStore(tmp_path)
     app.dependency_overrides[get_pipeline_controller] = lambda: _Controller()
+    app.dependency_overrides[get_experiment_store] = lambda: _Experiments()
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -99,6 +108,18 @@ def test_save_list_and_delete_a_comparison(client: TestClient) -> None:
     assert client.get("/api/v1/comparisons", params={"kind": "evaluate"}).json() == []
     assert client.delete(f"/api/v1/comparisons/{made.json()['id']}").status_code == 204
     assert client.delete(f"/api/v1/comparisons/{made.json()['id']}").status_code == 404
+
+
+def test_an_experiment_is_saved_instead_of_runs(client: TestClient) -> None:
+    made = client.post("/api/v1/comparisons", json={"name": "Wider?", "experiment_id": "exp_1"})
+    assert made.status_code == 201, made.text
+    assert (made.json()["experiment_id"], made.json()["run_ids"], made.json()["kind"]) == ("exp_1", [], "train")
+    assert client.get("/api/v1/comparisons").json()[0]["experiment_id"] == "exp_1"
+    assert client.post("/api/v1/comparisons", json={"name": "x", "experiment_id": "exp_2"}).status_code == 404
+    both = {"name": "x", "experiment_id": "exp_1", "run_ids": ["t1", "t2"]}
+    for body in (both, {"name": "x"}):
+        refused = client.post("/api/v1/comparisons", json=body)
+        assert refused.status_code == 422 and "either run_ids or an experiment_id" in refused.text
 
 
 def test_runs_of_different_kinds_cannot_be_saved_together(client: TestClient) -> None:
