@@ -90,6 +90,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_programs.py`
+- `backend/tests/model_studio/test_language_templates.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
