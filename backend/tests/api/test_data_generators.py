@@ -135,7 +135,8 @@ def test_the_catalog_lists_kinds_with_defaults_and_coming_soon_ones(env: Any, mo
     schema = kinds["tabular.schema"]["fields"][0]
     assert schema["type"] == "rows" and schema["default"][0]["name"] == "age"
     verifiers = {v["id"]: v for v in client.get(f"{API}/verifiers").json()}
-    assert set(verifiers) == {"validity", "dedup", "balance", "refusal", "near_dedup", "decontaminate", "fidelity"}
+    # A plugin adds its own once another test has started the app, so the built-in ones are a subset.
+    assert set(verifiers) >= {"validity", "dedup", "balance", "refusal", "near_dedup", "decontaminate", "fidelity"}
     assert "timeseries" not in verifiers["balance"]["modalities"] and verifiers["refusal"]["modalities"] == ["text"]
 
 
