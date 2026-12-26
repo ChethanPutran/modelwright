@@ -18,7 +18,17 @@ if "torch-graph" not in BACKENDS:
             "torch-graph",
             "Model Studio graph (PyTorch)",
             modalities=("tabular", "image", "timeseries", "audio", "video"),
-            tasks=("classification", "regression", "forecasting", "gan", "vae", "diffusion", "flow_matching"),  # programs: ml/training/programs.py
+            tasks=(
+                "classification",
+                "regression",
+                "forecasting",
+                "gan",
+                "vae",
+                "diffusion",
+                "flow_matching",
+                "language_modeling",
+                "masked_language_modeling",
+            ),  # programs: ml/training/programs.py
             trainer="backend.core.engines.model_studio.trainer:train_graph",
         ),
     )

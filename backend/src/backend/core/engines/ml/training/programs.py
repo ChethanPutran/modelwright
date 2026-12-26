@@ -167,6 +167,25 @@ PROGRAMS.register(
     ),
 )
 
+PROGRAMS.register(
+    "language_modeling",
+    ProgramSpec(
+        "language_modeling",
+        "Language modeling",
+        "Next-token cross-entropy on windows of a text corpus (GPT-style)",
+        "backend.core.engines.model_studio.language:LanguageModelingProgram",
+    ),
+)
+PROGRAMS.register(
+    "masked_language_modeling",
+    ProgramSpec(
+        "masked_language_modeling",
+        "Masked language modeling",
+        "BERT-style: predict 15 % masked tokens (80/10/10 rule)",
+        "backend.core.engines.model_studio.language:MaskedLanguageModelingProgram",
+    ),
+)
+
 
 def parse_options(spec: str) -> dict[str, Any]:
     """``'beta=0.5,timesteps=200'`` -> ``{'beta': 0.5, 'timesteps': 200}`` (numbers where they parse)."""
