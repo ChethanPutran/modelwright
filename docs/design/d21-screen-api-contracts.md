@@ -787,6 +787,7 @@ the training step reported; `name` is `Run #<run number>`; `recipe_hash` leaves 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
 | `GET /model-graphs/{graph_id}/diff` | Structural diff between two revisions (nodes by uid, settings, edges, size deltas) | GraphDiff | New core/engines/model_studio/diff.py: match nodes by uid per definition (d09 §5.3), compare params and incoming edges; analyze()+report() both sides for parameters, training_bytes_estimate (scaled to the same batch example) and node counts. Pure function, run with asyncio.to_thread. |
+| `GET /model-graphs/{graph_id}/diff?other_graph=<id>` | From this graph (`base`, its latest revision by default) to another graph of the project (`head`, a revision of that graph, its latest by default) | GraphDiff | Same function on two packages. `base.graph` and `head.graph` name the graphs. Nodes match by uid, so a graph created from a copy of the other's package lines up; graphs built apart show as added and removed nodes. 404 for a graph of another project. The screen opens it with `?view=diff&other=<id>`. |
 | `GET /model-graphs/{graph_id}/runs` | Pipeline runs that trained a revision of this graph, with headline metrics | list[GraphRun] | From run_store: steps of type model_graph whose settings.model_graph = graph_id (results.revision gives the pinned hash) and the training/evaluation steps downstream of them; metrics from the evaluation step; dataset and recipe hash from resolved inputs and training settings. Project filtered. |
 
 **Open questions**
