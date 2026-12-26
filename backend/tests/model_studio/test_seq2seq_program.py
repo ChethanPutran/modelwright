@@ -1,0 +1,155 @@
+"""The seq2seq program (C2): an encoder-decoder graph on (source, target) pairs with teacher forcing, BLEU and exact
+match, and the runtime's encoding and greedy decoding it shares with evaluation and serving."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from backend.core.engines.ml.modalities.text.codec import ByteCodec
+from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.training.programs import ProgramParams, run_program
+from backend.core.engines.model_studio.seq2seq_program import Seq2SeqError
+
+PAIRS = {
+    "the cat": "le chat est ici",
+    "a dog": "un chien est la",
+    "red car": "une voiture rouge ici",
+    "big house": "une grande maison la",
+}
+VOCAB, WIDTH = 259, 32
+
+
+def _node(node_id: str, op: str, **params: Any) -> dict[str, Any]:
+    return {"id": node_id, "uid": node_id, "op": op, "params": params}
+
+
+def seq2seq_package(source_length: int = 16, target_length: int = 24) -> dict[str, Any]:
+    """Source and decoder token embeddings with learned positions, one encoder layer, one causal decoder layer with
+    cross-attention to the encoder's output, and a vocabulary head."""
+    layer = {"nhead": 4, "dim_feedforward": 64, "dropout": 0.0}
+    nodes = [
+        _node("src_embed", "core.nn.Embedding@1", num_embeddings=VOCAB, embedding_dim=WIDTH),
+        _node("src_pos", "core.nn.PositionalEmbedding@1", max_len=source_length, dim=WIDTH),
+        _node("encoder", "core.attn.TransformerEncoderLayer@1", d_model=WIDTH, **layer),
+        _node("tgt_embed", "core.nn.Embedding@1", num_embeddings=VOCAB, embedding_dim=WIDTH),
+        _node("tgt_pos", "core.nn.PositionalEmbedding@1", max_len=target_length, dim=WIDTH),
+        _node("decoder", "core.attn.TransformerDecoderLayer@1", d_model=WIDTH, cross_attention=True, **layer),
+        _node("head", "core.nn.Linear@1", in_features=WIDTH, out_features=VOCAB),
+    ]
+    edges = [
+        ("$in:source", "src_embed:x"),
+        ("src_embed:out", "src_pos:x"),
+        ("src_pos:out", "encoder:x"),
+        ("$in:target_in", "tgt_embed:x"),
+        ("tgt_embed:out", "tgt_pos:x"),
+        ("tgt_pos:out", "decoder:x"),
+        ("encoder:out", "decoder:memory"),
+        ("decoder:out", "head:x"),
+        ("head:out", "$out:logits"),
+    ]
+    return {
+        "mgir_version": "0.1.0",
+        "kind": "model_package",
+        "name": "tiny_seq2seq",
+        "symbols": {
+            "B": {"kind": "batch", "min": 1, "example": 8},
+            "S": {"kind": "seq", "min": 1, "example": source_length, "max": source_length},
+            "T": {"kind": "seq", "min": 1, "example": target_length, "max": target_length},
+        },
+        "definitions": {
+            "Model": {
+                "inputs": [
+                    {"name": "source", "type": {"dtype": "int64", "shape": ["B", "S"]}},
+                    {"name": "target_in", "type": {"dtype": "int64", "shape": ["B", "T"]}},
+                ],
+                "outputs": [{"name": "logits"}],
+                "nodes": nodes,
+                "edges": [{"src": s, "dst": d} for s, d in edges],
+            }
+        },
+        "submodels": {"model": {"definition": "Model"}},
+    }
+
+
+def pairs_file(path: Path, repeats: int = 10, source: str = "source", target: str = "target") -> Path:
+    rows = [{source: s, target: t} for _ in range(repeats) for s, t in PAIRS.items()]
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    return path
+
+
+def train_seq2seq(tmp_path: Path, package: dict[str, Any] | None = None, **options: Any) -> dict[str, Any]:
+    return run_program(
+        ProgramParams(
+            program="seq2seq",
+            package=package or seq2seq_package(),
+            dataset_path=str(options.pop("data", None) or pairs_file(tmp_path / "pairs.jsonl")),
+            output_dir=str(tmp_path / "model"),
+            learning_rate=3e-3,
+            batch_size=8,
+            num_epochs=int(options.pop("epochs", 30)),
+            device="cpu",
+            validation_split=0.1,
+            options=options,
+        )
+    )
+
+
+def test_seq2seq_learns_the_pairs_and_reports_bleu_and_exact_match(tmp_path: Path) -> None:
+    result = train_seq2seq(tmp_path)
+    m = result["metrics"]
+    assert result["history"][-1]["train_loss"] < result["history"][0]["train_loss"] / 4
+    assert m["val_exact_match"] == 1.0 and m["val_bleu"] > 0.99, m
+    assert m["val_perplexity"] < 1.5 and 0 <= m["val_token_accuracy"] <= 1
+    spec = json.loads((tmp_path / "model" / "spec.json").read_text())
+    assert spec["kind"] == "seq2seq" and spec["tokenizer"] == "bytes"
+    assert (spec["source_length"], spec["target_length"], spec["fixed_target_length"]) == (16, 24, False)
+
+
+def test_teacher_forcing_shifts_the_target_and_ignores_padding() -> None:
+    codec = ByteCodec()
+    spec = {"source_length": 4, "target_length": 5, "start_id": 258, "eos_id": 256, "pad_id": 258}
+    src, dec, labels = graph_runtime.seq2seq_arrays(codec, ["abcdef"], ["xy"], spec)
+    assert src.tolist() == [[97, 98, 99, 100]]  # truncated to S
+    assert dec is not None and labels is not None
+    assert dec.tolist() == [[258, 120, 121, 256, 258]]  # start, the target, end of text, padding
+    assert labels.tolist() == [[120, 121, 256, -100, -100]]  # the next token at each position; padding not scored
+    _, dec, labels = graph_runtime.seq2seq_arrays(codec, ["a"], ["vwxyz"], spec)
+    assert dec is not None and labels is not None
+    assert dec.tolist() == [[258, 118, 119, 120, 121]] and labels.tolist() == [[118, 119, 120, 121, 122]]
+
+
+def test_greedy_decoding_stops_at_end_of_text() -> None:
+    import torch
+
+    spec = {"target_length": 6, "start_id": 9, "eos_id": 2, "pad_id": 9}
+    script = [5, 6, 2, 7]  # the toy model emits these in turn, whatever it sees
+
+    def model(src: torch.Tensor, dec: torch.Tensor) -> torch.Tensor:
+        logits = torch.zeros(src.shape[0], dec.shape[1], 10)
+        for i in range(dec.shape[1]):
+            logits[:, i, script[min(i, len(script) - 1)]] = 1.0
+        return logits
+
+    assert graph_runtime.greedy_decode(model, torch.zeros(2, 3, dtype=torch.long), spec) == [[5, 6], [5, 6]]
+    assert graph_runtime.greedy_decode(model, torch.zeros(1, 3, dtype=torch.long), spec, max_new_tokens=1) == [[5]]
+
+
+def test_fields_options_and_bad_graphs(tmp_path: Path) -> None:
+    data = pairs_file(tmp_path / "p.jsonl", repeats=2, source="en", target="fr")
+    result = train_seq2seq(tmp_path, data=data, epochs=1, source_field="en", target_field="fr")
+    assert np.isfinite(result["metrics"]["val_loss"])
+    with pytest.raises(Seq2SeqError, match="No records with 'source' and 'target'"):
+        train_seq2seq(tmp_path, data=data, epochs=1)
+    small = seq2seq_package()
+    small["definitions"]["Model"]["nodes"][-1]["params"]["out_features"] = 100
+    with pytest.raises(Seq2SeqError, match="at least 259"):
+        train_seq2seq(tmp_path, small, epochs=1)
+    one_input = seq2seq_package()
+    one_input["definitions"]["Model"]["inputs"].pop()
+    with pytest.raises(Seq2SeqError):  # the decoder input is gone, so its embedding is unconnected
+        train_seq2seq(tmp_path, one_input, epochs=1)

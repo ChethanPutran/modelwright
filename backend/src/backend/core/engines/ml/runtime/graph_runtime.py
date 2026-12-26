@@ -187,6 +187,64 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
     return out
 
 
+SEQ2SEQ_KIND = "seq2seq"  # spec kind of an encoder-decoder graph: source ids and decoder ids in, logits out
+IGNORE_LABEL = -100  # label of positions the loss skips (padding)
+
+
+def seq2seq_arrays(
+    codec: Any, sources: Sequence[str], targets: Sequence[str] | None, spec: dict[str, Any]
+) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    """Source ids ``[N, S]``, and for ``targets`` the decoder input ``[N, T]`` (the target shifted right behind the
+    start token) and labels ``[N, T]`` (the target and end of text; padding ``IGNORE_LABEL``), as training encodes
+    them. ``spec`` holds ``source_length``, ``target_length``, ``start_id``, ``eos_id`` and ``pad_id``."""
+    s_len, t_len = int(spec["source_length"]), int(spec["target_length"])
+    pad, start, eos = int(spec["pad_id"]), int(spec["start_id"]), int(spec["eos_id"])
+    src = np.full((len(sources), s_len), pad, dtype=np.int64)
+    for i, text in enumerate(sources):
+        ids = codec.encode(str(text))[:s_len]
+        src[i, : len(ids)] = ids
+    if targets is None:
+        return src, None, None
+    dec = np.full((len(targets), t_len), pad, dtype=np.int64)
+    labels = np.full((len(targets), t_len), IGNORE_LABEL, dtype=np.int64)
+    for i, text in enumerate(targets):
+        seq = [*codec.encode(str(text)), eos][:t_len]
+        shifted = [start, *seq][:t_len]
+        dec[i, : len(shifted)] = shifted
+        labels[i, : len(seq)] = seq
+    return src, dec, labels
+
+
+def greedy_decode(model: Any, src: Any, spec: dict[str, Any], max_new_tokens: int | None = None) -> list[list[int]]:
+    """Greedy decoding of an encoder-decoder graph: the decoder input grows one token at a time from the start
+    token (padded to ``target_length`` when the graph takes a fixed length), until end of text or the length."""
+    import torch
+
+    t_len = int(spec["target_length"])
+    steps = min(t_len, max_new_tokens or t_len)
+    pad, start, eos = int(spec["pad_id"]), int(spec["start_id"]), int(spec["eos_id"])
+    batch = src.shape[0]
+    dec = torch.full((batch, t_len), pad, dtype=torch.long, device=src.device)
+    dec[:, 0] = start
+    out: list[list[int]] = [[] for _ in range(batch)]
+    done = torch.zeros(batch, dtype=torch.bool)
+    with torch.no_grad():
+        for i in range(steps):
+            inputs = dec if spec.get("fixed_target_length") else dec[:, : i + 1]
+            nxt = first_output(model(src, inputs))[:, i].argmax(-1).cpu()
+            for b in range(batch):
+                if not done[b]:
+                    if int(nxt[b]) == eos:
+                        done[b] = True
+                    else:
+                        out[b].append(int(nxt[b]))
+            if bool(done.all()):
+                break
+            if i + 1 < t_len:
+                dec[:, i + 1] = nxt.to(dec.device)
+    return out
+
+
 @dataclass
 class GraphModel:
     model: Any
