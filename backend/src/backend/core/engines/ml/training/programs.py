@@ -31,6 +31,7 @@ from typing import Any, Literal, Protocol
 import torch
 from torch import nn
 
+from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training import distributed
@@ -64,7 +65,8 @@ class ProgramParams:
     optimizer: str = "adamw"
     scheduler: str = "constant"
     grad_clip: float = 1.0
-    seed: int = 42
+    seed: int = 42  # initialisation, shuffling, noise and dropout
+    data_seed: int | None = None  # the validation split (None = seed)
     device: str = "auto"
     mixed_precision: str = "no"
     gradient_accumulation_steps: int = 1
@@ -440,6 +442,8 @@ def _loop(
         "seconds": round(time.time() - started - paused_seconds, 2),
         "device": device.type,
         "optimizer": params.optimizer,
+        "seed": params.seed,
+        "data_seed": split_seed(params.data_seed, params.seed),
         "precision": amp.mode,
         "gradient_accumulation_steps": accumulation,
         "ema_decay": params.extras.ema_decay,

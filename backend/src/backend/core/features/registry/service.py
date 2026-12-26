@@ -436,7 +436,7 @@ class ModelRegistry:
             return None
         held_out = float(facts.get("validation_split") or 0)
         split = (
-            f"{round(100 * (1 - held_out))} / {round(100 * held_out)} train / validation, random (seed {facts.get('seed')})"
+            f"{round(100 * (1 - held_out))} / {round(100 * held_out)} train / validation, random (seed {facts.get('data_seed')})"
             if held_out
             else "all rows used for training"
         )

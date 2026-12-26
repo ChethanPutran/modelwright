@@ -864,6 +864,14 @@ def _training() -> dict[str, Any]:
                 default=_default(C, "validation_split"), showWhen=graph,
             ),
             _field(
+                "seed", "Seed", "number", min=0, default=_default(C, "seed"),
+                helperText=C.model_fields["seed"].description,
+            ),
+            _field(
+                "data_seed", "Data split seed", "number", min=0, default=None, showWhen=graph,
+                helperText=C.model_fields["data_seed"].description,
+            ),
+            _field(
                 "max_length", "Tokens per block", "number", min=16, max=2048,
                 default=_default(C, "max_length"), showWhen=lm,
             ),

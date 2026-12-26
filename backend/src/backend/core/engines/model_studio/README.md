@@ -92,6 +92,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_component_packs.py`
 - `backend/tests/model_studio/test_component_packs_flow_pointcloud.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
+- `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_gan.py`

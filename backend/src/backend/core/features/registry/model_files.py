@@ -61,7 +61,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
     """What the registry, deployments and export screens show about a model folder.
 
     Keys: ``exists``, ``kind`` (graph | language_model | vlm), ``input_kind`` (image_folder | tabular | text | image_text), ``task``,
-    ``classes``, ``parameters``, ``input_spec``, ``size_bytes``, ``optimization``, ``architecture``, ``seed``,
+    ``classes``, ``parameters``, ``input_spec``, ``size_bytes``, ``optimization``, ``architecture``, ``seed``, ``data_seed``,
     ``device``, ``torch_version``, ``dataset_path``, ``dataset_rows``, ``validation_split``, ``graph_name``.
     Unknown values are None.
     """
@@ -78,6 +78,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
         "optimization": None,
         "architecture": None,
         "seed": None,
+        "data_seed": None,
         "device": None,
         "torch_version": None,
         "dataset_path": None,
@@ -113,6 +114,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
                 "architecture": _json(path / "graph.json").get("name"),
                 "graph_name": _json(path / "graph.json").get("name"),
                 "seed": trained.get("seed"),
+                "data_seed": trained.get("data_seed", trained.get("seed")),
                 "device": trained.get("device"),
                 "dataset_path": trained.get("dataset_path"),
                 "dataset_rows": trained.get("dataset_rows"),

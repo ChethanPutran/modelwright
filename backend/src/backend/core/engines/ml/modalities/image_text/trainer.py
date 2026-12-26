@@ -28,6 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.modalities.image_text.data import Pair
 from backend.core.engines.ml.modalities.image_text.featurize import split_of
 from backend.core.engines.ml.modalities.multimodal.pairs import PROMPT_KEY, vlm_pairs
@@ -70,6 +71,7 @@ class VLMTrainingParams:
     grad_clip: float = 1.0  # 0 = off
     mixed_precision: str = "no"  # no | bf16 | fp16 (GPU only)
     seed: int = 42
+    data_seed: int | None = None  # the validation split (None = seed)
     lora_r: int = 8
     lora_alpha: int = 16
     lora_dropout: float = 0.05
@@ -120,7 +122,8 @@ def _split(params: VLMTrainingParams) -> tuple[list[Pair], list[Pair]]:
     except ValueError:
         val = []
     if not val and params.validation_split > 0 and len({p.image for p in train}) >= MIN_IMAGES_FOR_VALIDATION_SPLIT:
-        held = {p.image for p in train if split_of(p.image.name, params.validation_split, params.seed) == "validation"}
+        seed = split_seed(params.data_seed, params.seed)
+        held = {p.image for p in train if split_of(p.image.name, params.validation_split, seed) == "validation"}
         val = [p for p in train if p.image in held]
         train = [p for p in train if p.image not in held]
     if not train:

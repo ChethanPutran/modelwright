@@ -28,7 +28,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Depends on
 
-`engines.ml.runtime`
+`engines.ml.modalities`, `engines.ml.runtime`
 
 ### Imported by
 
@@ -42,6 +42,7 @@ None.
 
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_vlm_distributed.py`
+- `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`

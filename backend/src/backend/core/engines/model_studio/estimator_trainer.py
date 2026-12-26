@@ -30,7 +30,14 @@ from typing import Any
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import MIN_ROWS, DataError, DataSpec, load_dataset, split_indices
+from backend.core.engines.ml.modalities.data import (
+    MIN_ROWS,
+    DataError,
+    DataSpec,
+    load_dataset,
+    split_indices,
+    split_seed,
+)
 from backend.core.engines.ml.modalities.tabular.data import read_table
 from backend.core.engines.ml.runtime import estimator_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
@@ -175,7 +182,7 @@ def train_estimator(params: Any, hooks: RunHooks | None = None) -> dict[str, Any
             f"it is {in_shape}. Set the input shape in Model Studio."
         )
     spec.input_name, spec.output_name = plan.inputs[0], next(iter(plan.outputs))
-    val_idx, train_idx = split_indices(len(x), params.validation_split, params.seed)
+    val_idx, train_idx = split_indices(len(x), params.validation_split, split_seed(params.data_seed, params.seed))
     n_classes = len(spec.classes)
     if plan.role == "classifier" and y is not None:
         missing = sorted(set(range(n_classes)) - set(y[train_idx].tolist()))
@@ -249,6 +256,7 @@ def train_estimator(params: Any, hooks: RunHooks | None = None) -> dict[str, Any
         "dataset_rows": len(x),
         "validation_split": params.validation_split,
         "seed": params.seed,
+        "data_seed": split_seed(params.data_seed, params.seed),
         "graph_revision": revision,
         "resumed_from": "",
         "checkpoint": "",
@@ -331,14 +339,14 @@ def _cross_validate(
     if plan.role == "classifier":
         smallest = int(np.bincount(y, minlength=n_classes).min())
         if smallest >= folds:
-            splitter: Any = StratifiedKFold(folds, shuffle=True, random_state=params.seed)
+            splitter: Any = StratifiedKFold(folds, shuffle=True, random_state=split_seed(params.data_seed, params.seed))
         else:
             splitter, note = (
-                KFold(folds, shuffle=True, random_state=params.seed),
+                KFold(folds, shuffle=True, random_state=split_seed(params.data_seed, params.seed)),
                 "a class has fewer rows than folds: plain k-fold",
             )
     else:
-        splitter = KFold(folds, shuffle=True, random_state=params.seed)
+        splitter = KFold(folds, shuffle=True, random_state=split_seed(params.data_seed, params.seed))
     base = estimators.build_pipeline(plan)
     per_fold: list[dict[str, float]] = []
     for i, (tr, te) in enumerate(splitter.split(x, y), start=1):

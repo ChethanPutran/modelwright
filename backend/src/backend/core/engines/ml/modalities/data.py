@@ -52,6 +52,17 @@ class DataSpec:
         return out
 
 
+def split_seed(data_seed: int | None, seed: int) -> int:
+    """The seed of the validation split: ``data_seed``, or the run's ``seed`` when it has none. Runs that share a data
+    seed are evaluated on the same examples whatever their own seeds are."""
+    return seed if data_seed is None else data_seed
+
+
+def recorded_split_seed(trained: dict[str, Any]) -> int:
+    """The split seed a trained model's metrics.json names; runs from before ``data_seed`` split with their seed."""
+    return split_seed(trained.get("data_seed"), int(trained.get("seed", 0)))
+
+
 def split_indices(
     n: int, validation_split: float, seed: int, groups: Sequence[str] | None = None
 ) -> tuple[np.ndarray, np.ndarray]:

@@ -1,7 +1,7 @@
 """Evaluate a model trained from a Model Studio graph on a table or an image folder.
 
 When the dataset is the one the model was trained on (same resolved path and row count), only the held-out
-validation rows are scored, using the training split's seed; otherwise every row is scored.
+validation rows are scored, using the training run's data seed; otherwise every row is scored.
 
 For classifiers the result also lists every wrong prediction (``mistakes``: sample id, image file or row, true and
 predicted class, confidence), most confident first, which the evaluation step stores beside its report.
@@ -23,7 +23,7 @@ import numpy as np
 
 from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
-from backend.core.engines.ml.modalities.data import DataError, frame_groups, split_indices
+from backend.core.engines.ml.modalities.data import DataError, frame_groups, recorded_split_seed, split_indices
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.image.data import load_clips
@@ -184,7 +184,7 @@ def evaluate_graph_model(
     held_out: list[int] | None = None  # the scored rows, when they are the training table's validation split
     if trained.get("dataset_path") == str(path.resolve()) and trained.get("dataset_rows") == len(x):
         groups = frame_groups(path, files) if files and gm.spec.get("video") else None  # clips held out whole
-        val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)), groups)
+        val_idx, _ = split_indices(len(x), float(trained.get("validation_split", 0)), recorded_split_seed(trained), groups)
         if len(val_idx):
             x, labels, split = x[val_idx], [labels[i] for i in val_idx], "validation"
             ids = [int(i) for i in val_idx]

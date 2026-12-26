@@ -44,6 +44,7 @@ RECIPE_FIELDS = (
     "early_stopping_patience",
     "validation_split",
     "seed",
+    "data_seed",
     "device",
 )
 
