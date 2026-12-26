@@ -22,12 +22,13 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
 - `metrics.py`: What the evaluation metrics are called, which way is better, and which ones headline each task.
+- `seq2seq.py`: Scoring an encoder-decoder graph on (source, target) pairs: the seq2seq program's validation and the evaluation stage use the same function (C2, C3).
 - `slices.py`: Evaluation slices: classification metrics per subset of the evaluated samples (ISS-0112).
 - `vlm_model.py`: Score a fine-tuned vision-language model on an image-text dataset (D24 §6).
 
 ### Used by other packages (its public interface)
 
-`captioning.bleu`, `config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `vlm_model.evaluate_vlm`
+`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
@@ -57,6 +58,7 @@ None.
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 
 <!-- module-facts:end -->

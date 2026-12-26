@@ -153,3 +153,44 @@ def test_fields_options_and_bad_graphs(tmp_path: Path) -> None:
     one_input["definitions"]["Model"]["inputs"].pop()
     with pytest.raises(Seq2SeqError):  # the decoder input is gone, so its embedding is unconnected
         train_seq2seq(tmp_path, one_input, epochs=1)
+
+
+def test_a_seq2seq_model_is_evaluated_served_and_encodes_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
+    from backend.core.engines.ml.optimization.graph_model import optimize_graph_model
+    from backend.core.engines.ml.serving.deploy import build_context, usage
+
+    from .test_graph_model_stages import _server
+
+    data = pairs_file(tmp_path / "pairs.jsonl")
+    train_seq2seq(tmp_path, data=data)
+    model = str(tmp_path / "model")
+    spec = json.loads((tmp_path / "model" / "spec.json").read_text())
+    assert spec["encoder_modules"] == ["src_embed", "src_pos", "encoder"]
+
+    result = evaluate_graph_model(model, str(data))
+    assert result["split"] == "validation" and result["metrics"]["exact_match"] == 1.0
+    assert result["samples"][0]["output"] == result["samples"][0]["target"]
+    assert headline(result).startswith("BLEU 1.0, exact match 1.0")
+
+    # Decoding runs the encoder layers once per text, the decoder once per generated token.
+    gm = graph_runtime.load(model)
+    calls = {"encoder": 0, "decoder": 0}  # the encoder's own attention counts the times it really computes
+    layers = {"encoder": gm.model.encoder.self_attn, "decoder": gm.model.decoder}
+    for name, layer in layers.items():
+        layer.register_forward_hook(lambda m, i, o, n=name: calls.__setitem__(n, calls[n] + 1))
+    out = gm.translate(["the cat"])[0]
+    assert out["output"] == "le chat est ici"
+    assert calls == {"encoder": 1, "decoder": out["tokens"] + 1}  # the last step predicts end of text
+    assert gm.translate(["a dog"])[0]["output"] == "un chien est la"  # the cache does not outlive a call
+
+    quantized = optimize_graph_model(model, tmp_path / "q", "quantization")["model_path"]
+    assert graph_runtime.load(quantized).translate(["red car"])[0]["output"] == "une voiture rouge ici"
+
+    assert '"prompt"' in usage("http://localhost:9000", model)["generate"]
+    client = _server(build_context(model, tmp_path / "ctx"), monkeypatch)
+    assert client.get("/info").json()["endpoints"] == ["/generate"]
+    response = client.post("/generate", json={"prompt": "big house"})
+    assert response.status_code == 200, response.text
+    assert response.json()["completion"] == "une grande maison la" and response.json()["decoding"] == "greedy"
+    assert client.post("/predict", json={"texts": ["x"]}).status_code == 400
