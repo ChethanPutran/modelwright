@@ -49,6 +49,8 @@ def export_onnx(gm: graph_runtime.GraphModel, path: Path) -> dict[str, Any]:
     import onnxruntime as ort
     import torch
 
+    if gm.kind in (graph_runtime.RECORDS_KIND, *graph_runtime.LM_KINDS):
+        raise ValueError("ONNX export takes one float input; use int8, pruning or bf16 for this model")
     model = gm.model.eval()
     example = gm.example_input(2)
     batch = torch.export.Dim("batch", min=1)

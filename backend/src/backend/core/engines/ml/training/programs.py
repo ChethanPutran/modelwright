@@ -185,6 +185,15 @@ PROGRAMS.register(
         "backend.core.engines.model_studio.language:MaskedLanguageModelingProgram",
     ),
 )
+PROGRAMS.register(
+    "records",
+    ProgramSpec(
+        "records",
+        "Records with several inputs",
+        "Classification or regression on JSONL/CSV records; each graph input reads a field (numbers, text or images)",
+        "backend.core.engines.model_studio.records_program:RecordsProgram",
+    ),
+)
 
 
 def parse_options(spec: str) -> dict[str, Any]:

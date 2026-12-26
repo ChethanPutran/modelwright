@@ -567,6 +567,10 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
         out["predict"] = post.format(path="predict", body=json.dumps({"texts": ["a short text to classify"]}))
     elif spec.get("kind") in graph_runtime.LM_KINDS:
         pass  # a masked language model has no serving endpoint yet
+    elif spec.get("kind") == graph_runtime.RECORDS_KIND:
+        placeholder = {graph_runtime.TEXT: "some text", graph_runtime.IMAGE: "<base64 image>"}
+        record = {i["field"]: placeholder.get(i["encoding"], 0.0) for i in spec.get("inputs") or []}
+        out["predict"] = post.format(path="predict", body=json.dumps({"records": [record]}))
     elif spec.get("kind") == "image_folder":
         out["predict"] = (
             f"curl -X POST {endpoint}/predict{key} -H 'Content-Type: application/json' "

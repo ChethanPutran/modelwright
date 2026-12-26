@@ -64,6 +64,10 @@ class PredictRequest(BaseModel):
     audio: list[str] = Field(default_factory=list, description="base64-encoded WAV clips (models trained on audio)")
     clips: list[list[str]] = Field(default_factory=list, description="video clips as lists of base64 frames")
     texts: list[str] = Field(default_factory=list, description="texts (models trained on a text column)")
+    records: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="records keyed by field (models trained with the records program); image fields in base64",
+    )
     top_k: int = Field(3, ge=1, le=20)
 
 
@@ -105,6 +109,8 @@ def model_info():
         "metrics": TRAINED.get("metrics"),
         "endpoints": _endpoints(),
         "block_size": gm.spec.get("block_size"),
+        # records models: each input's field and encoding (values, text, or a base64 image)
+        "fields": [{k: i[k] for k in ("field", "name", "encoding", "shape")} for i in gm.spec.get("inputs") or []] or None,
     }
 
 
@@ -170,7 +176,13 @@ def predict(req: PredictRequest):
     try:
         if gm.kind in graph_runtime.LM_KINDS:
             raise HTTPException(400, "A language model has no /predict; see GET /info for its endpoints")
-        if gm.kind == graph_runtime.TEXT_KIND:
+        if gm.kind == graph_runtime.RECORDS_KIND:  # several named inputs, each read from a field
+            if not req.records or len(req.records) > MAX_ROWS:
+                raise HTTPException(400, f"Send 1 to {MAX_ROWS} records in 'records'; GET /info lists their fields")
+            if len(req.records) > MAX_IMAGES and any(i["encoding"] == graph_runtime.IMAGE for i in gm.spec["inputs"]):
+                raise HTTPException(400, f"Send at most {MAX_IMAGES} records to a model that takes images")
+            preds = gm.predict_records(req.records, req.top_k, open_image=lambda b: _decode([b])[0])
+        elif gm.kind == graph_runtime.TEXT_KIND:
             if not req.texts or len(req.texts) > MAX_TEXTS or any(len(t) > MAX_TEXT_CHARS for t in req.texts):
                 raise HTTPException(400, f"Send 1 to {MAX_TEXTS} texts of at most {MAX_TEXT_CHARS} characters in 'texts'")
             preds = gm.predict_texts(req.texts, req.top_k)
