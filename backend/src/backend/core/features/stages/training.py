@@ -293,7 +293,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
             extras=_extras(c), distributed=_distribution(c),
             checkpoint_every_epochs=c.checkpoint_every_epochs, keep_checkpoint=policy.keep_last,
-            keep_epoch_checkpoints=policy.keep_best > 0,
+            keep_epoch_checkpoints=policy.keep_best > 0, tokenizer_path=c.tokenizer_path,
         )
         control = self._control_for(job)
         library = await asyncio.to_thread(custom_library, package, store.project(c.model_graph))

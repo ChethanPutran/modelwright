@@ -37,7 +37,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `audio.mel`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
+`MODALITIES`, `audio.mel`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.classification.TEXT_KIND`, `text.classification.encode_texts`, `text.classification.load_text_table`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
 
 ### Depends on
 
@@ -45,7 +45,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -75,6 +75,7 @@ None.
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_loader_transform.py`
+- `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`

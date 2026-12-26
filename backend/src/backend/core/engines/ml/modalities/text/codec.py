@@ -14,8 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from backend.core.engines.ml.runtime import graph_runtime
+
 BYTES = "bytes"
-TOKENIZER_DIR = "tokenizer"
+TOKENIZER_DIR = graph_runtime.TOKENIZER_DIR
 BYTE_VALUES = 256
 
 

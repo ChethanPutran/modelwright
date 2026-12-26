@@ -34,6 +34,8 @@ ONNX_FILE = "model.onnx"
 OPTIMIZATION_FILE = "optimization.json"
 METRICS_FILES = ("metrics.json", "source_metrics.json")
 GRAYSCALE_CHANNELS = 1
+TEXT_KIND = "text"  # spec kind of a model whose input is token ids read from text
+TOKENIZER_DIR = "tokenizer"  # the tokenizer a text model was trained with (absent for UTF-8 bytes)
 
 
 class GraphInputError(ValueError):
@@ -150,6 +152,8 @@ class GraphModel:
 
         if self.kind in ("image_folder", "video_clips"):  # [C, H, W], or [C, T, H, W] for clips
             return torch.rand(batch, *[int(v) for v in self.spec["image_size"]])
+        if self.kind == TEXT_KIND:  # token ids [B, T]
+            return torch.zeros(batch, int(self.spec["text"]["length"]), dtype=torch.long)
         return torch.randn(batch, len(self.spec.get("features") or []))
 
     def standardise(self, x: np.ndarray) -> np.ndarray:
@@ -181,6 +185,20 @@ class GraphModel:
         if np.isnan(out).any():
             raise GraphInputError("Inputs contain missing values")
         return self.standardise(out)
+
+    def text_array(self, texts: Sequence[str]) -> np.ndarray:
+        """Texts as ``[N, T]`` token ids, encoded, truncated and padded as in training."""
+        if self.kind != TEXT_KIND:
+            raise GraphInputError("This model does not take text")
+        from backend.core.engines.ml.modalities.text.classification import encode_texts  # text models only
+        from backend.core.engines.ml.modalities.text.codec import load_codec
+
+        saved = self.spec["text"].get("tokenizer") or "bytes"
+        codec = load_codec(saved if saved == "bytes" else self.directory / saved)
+        return encode_texts(codec, [str(t) for t in texts], int(self.spec["text"]["length"]))
+
+    def predict_texts(self, texts: Sequence[str], top_k: int = 3) -> list[dict[str, Any]]:
+        return self.predictions(self.forward(self.text_array(texts)), top_k)
 
     def image_array(self, images: Sequence[Any]) -> np.ndarray:
         """PIL images as a ``[N, C, H, W]`` array, preprocessed like training."""

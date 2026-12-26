@@ -232,8 +232,8 @@ def _templates() -> list[dict[str, Any]]:
             ("pool", "core.tensor.mean@1", {"dim": 1}),
             ("head", "core.nn.Linear@1", {"in_features": 128, "out_features": 2}),
         ],
-        symbols={"B": {"kind": "batch", "min": 1, "example": 8}, "T": {"kind": "seq", "min": 1, "example": 128}},
-        doc="Token embedding, two pre-norm Transformer encoder layers, mean pooling and a classifier.",
+        symbols={"B": {"kind": "batch", "min": 1, "example": 8}, "T": {"kind": "seq", "min": 1, "example": 128, "max": 128}},
+        doc="Token embedding, two pre-norm Transformer encoder layers, mean pooling and a classifier (texts padded to T).",
     )
     tcn = _chain(
         "tcn_forecaster",

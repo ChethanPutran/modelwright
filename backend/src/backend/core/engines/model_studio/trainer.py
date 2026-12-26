@@ -37,6 +37,8 @@ import numpy as np
 from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices, split_seed
 from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
+from backend.core.engines.ml.modalities.text.classification import TEXT_KIND, load_text_table
+from backend.core.engines.ml.modalities.text.codec import CodecError, load_codec, save_codec
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks.metrics import classification_scores
@@ -46,7 +48,7 @@ from backend.core.engines.ml.training.options import DistributedConfig, OptimExt
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
-from backend.core.engines.model_studio.shapes import INTEGRAL
+from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL
 from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,7 @@ logger = logging.getLogger(__name__)
 OBJECTIVE_SUBMODEL = "objective"  # package.submodels key of an optional loss graph (inputs: prediction, target)
 OBJECTIVE_INPUTS = 2
 CLASSES_IN_MESSAGES = 6  # class names quoted in an error message
+TOKEN_RANK = 2  # token ids are [B, T]
 
 
 GraphTrainingError = DataError  # the graph and the data do not fit together, or the data cannot be read
@@ -92,6 +95,7 @@ class GraphTrainingParams:
     extras: OptimExtras = field(default_factory=OptimExtras)
     distributed: DistributedConfig = field(default_factory=DistributedConfig)
     cv_folds: int = 0  # estimator graphs only: k-fold cross-validation on the train split (0 or 1 = off)
+    tokenizer_path: str = ""  # text data on token-id inputs: the tokenizer directory (empty = UTF-8 bytes)
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
@@ -111,11 +115,38 @@ def _check_graph(a: Analysis) -> tuple[str, str, list[int | None], list[int | No
         raise GraphTrainingError("Training needs a graph with exactly one input and one output")
     inp, out = a.definition.inputs[0].name, a.definition.outputs[0].name
     in_type = a.types[(GRAPH_IN, inp)]
-    if in_type.dtype not in ("float32", "float64", "float16", "bfloat16"):
-        raise GraphTrainingError(f"Graph input '{inp}' is {in_type.dtype}; this trainer feeds float32 features")
+    tokens = in_type.dtype in INTEGRAL and in_type.rank == TOKEN_RANK
+    if in_type.dtype not in FLOATING and not tokens:
+        raise GraphTrainingError(
+            f"Graph input '{inp}' is {in_type.dtype} of rank {in_type.rank}; this trainer feeds float features, "
+            "or int64 token ids [B, T] read from a text column"
+        )
     src = a.output_sources[out]
     out_type = a.types[src.key]
     return inp, out, [a.env.concrete(d) for d in in_type.shape], [a.env.concrete(d) for d in out_type.shape]
+
+
+def token_length(a: Analysis) -> int:
+    """How many tokens a [B, T] token input takes: a fixed T, else the symbol's declared max, else its example."""
+    assert a.definition is not None
+    steps = a.types[(GRAPH_IN, a.definition.inputs[0].name)].shape[1]
+    length = int(steps) if steps.is_number else (a.env.upper_bound(steps) or a.env.concrete(steps))
+    if not length:
+        raise GraphTrainingError("Give the token input's T a value, a max or an example: the text length to pad to")
+    return length
+
+
+def _check_vocabulary(a: Analysis, vocab: int) -> None:
+    """Every Embedding that reads the token ids must have a row for each id the tokenizer can produce."""
+    for node_id, src in a.inputs_of.items():
+        comp = a.components.get(node_id)
+        if comp is not None and comp.id == "core.nn.Embedding" and src.get("x") is not None and src["x"].node == GRAPH_IN:
+            rows = a.params[node_id]["num_embeddings"]
+            if rows < vocab:
+                raise GraphTrainingError(
+                    f"{node_id} has {rows} embeddings but the tokenizer has {vocab} tokens; set num_embeddings to "
+                    f"at least {vocab}"
+                )
 
 
 def _check_fit(spec: DataSpec, in_shape: list[int | None], out_shape: list[int | None], n_features: int) -> None:
@@ -274,7 +305,16 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
 
     data_path = Path(params.dataset_path)
     hooks.report(2, f"Reading {data_path.name}", {})
-    x, y, spec = load_dataset(data_path, params.target_column, params.task, in_shape)
+    codec = None
+    if analysis.types[(GRAPH_IN, inp)].dtype in INTEGRAL:  # token ids: a text column through the tokenizer
+        try:
+            codec = load_codec(params.tokenizer_path)
+        except CodecError as exc:
+            raise GraphTrainingError(str(exc)) from exc
+        _check_vocabulary(analysis, codec.vocab_size)
+        x, y, spec = load_text_table(data_path, params.target_column, params.task, codec, token_length(analysis))
+    else:
+        x, y, spec = load_dataset(data_path, params.target_column, params.task, in_shape)
     if params.task != "auto" and spec.task != params.task:
         raise GraphTrainingError(f"Task is '{params.task}' but this dataset only supports '{spec.task}'")
     spec.input_name, spec.output_name = inp, out
@@ -585,6 +625,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     save_file({k: v.contiguous() for k, v in final_weights.items()}, str(out_dir / "weights.safetensors"))
     (out_dir / "model.py").write_text(source)
     (out_dir / "graph.json").write_text(json.dumps(package.model_dump(mode="json"), indent=2))
+    if codec is not None:
+        spec.text["tokenizer"] = save_codec(codec, out_dir)
     (out_dir / "spec.json").write_text(json.dumps(spec.saved(), indent=2))
     if objective is not None:
         (out_dir / "objective.py").write_text(objective.source)
@@ -651,6 +693,9 @@ def _input_reference(spec: DataSpec, x_train: np.ndarray, data_path: Path, seed:
         return input_stats.build_reference(
             spec.kind, input_stats.image_features(x_train), input_stats.image_vectors(x_train), seed
         )
+    if spec.kind == TEXT_KIND:  # how many real (not padding) tokens each text has
+        tokens = (x_train != spec.text.get("pad_id", 0)).sum(axis=1).astype(np.float64)
+        return input_stats.build_reference(spec.kind, {"tokens": tokens}, x_train.astype(np.float32), seed)
     features = input_stats.tabular_features(x_train, spec.features)
     return input_stats.build_reference(spec.kind, features, x_train, seed)
 
