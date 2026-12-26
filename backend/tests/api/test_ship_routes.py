@@ -376,7 +376,10 @@ def test_deployments_join_steps_with_containers(client: TestClient, trained: dic
         1,
         2,
     )
-    assert client.get("/api/v1/deployment/deployments", params={"limit": 1}).json() == listed
+    paged = client.get("/api/v1/deployment/deployments", params={"limit": 1}).json()
+    listed[0].pop("uptime_seconds")  # the clock may tick between the two calls
+    paged[0].pop("uptime_seconds")
+    assert paged == listed
     assert client.get("/api/v1/deployment/deployments", params={"limit": 1, "offset": 1}).json() == []
     detail = client.get("/api/v1/deployment/deployments/latest").json()
     assert detail["health"]["status"] == "ok" and detail["routes"] == ["POST /predict"]
