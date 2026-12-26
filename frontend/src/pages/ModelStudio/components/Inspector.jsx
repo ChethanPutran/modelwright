@@ -62,7 +62,11 @@ const parseInts = (text) =>
     .filter(Boolean)
     .map((t) => Number(t));
 
-const toText = (value) => (Array.isArray(value) ? value.join(', ') : value ?? '');
+const toText = (value) => {
+  if (Array.isArray(value)) return value.join(', ');
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return value ?? '';
+};
 
 /** Convert the text a user typed into the value the schema expects; invalid text is kept so the validator reports it. */
 const parseValue = (kind, text) => {
@@ -82,6 +86,13 @@ const parseValue = (kind, text) => {
   if (kind === 'int_list') {
     const ints = parseInts(raw);
     return ints.some(Number.isNaN) ? raw : ints;
+  }
+  if (kind === 'json') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
   }
   return raw;
 };

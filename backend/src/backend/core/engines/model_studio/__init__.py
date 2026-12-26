@@ -8,6 +8,7 @@ from backend.core.engines.model_studio import (
     component_packs_language,
     estimators,
     external,
+    library_nodes,
 )
 
 # The graph backend registers from above: core.ml cannot import this package.
@@ -39,4 +40,5 @@ __all__ = [
     "component_packs_language",
     "estimators",
     "external",
+    "library_nodes",
 ]

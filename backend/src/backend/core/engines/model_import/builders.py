@@ -14,6 +14,7 @@ from backend.core.engines.model_import.config import MODEL_IMPORT
 from backend.core.engines.model_import.errors import ModelImportError, RemoteCodeError
 from backend.core.engines.model_import.graph import Dims
 from backend.core.engines.model_import.hub import file_url
+from backend.core.engines.model_import.library import recording_constructors
 
 IMAGE_INPUT_DIMS = 3  # (channels, height, width)
 
@@ -51,7 +52,7 @@ def build_torchvision(model_id: str) -> BuiltModel:
     models = importlib.import_module("torchvision.models")
     if model_id not in models.list_models():
         raise ModelImportError(f"torchvision has no model {model_id!r}")
-    with torch.device("meta"):
+    with torch.device("meta"), recording_constructors():
         module = models.get_model(model_id, weights=None).eval()
     url = None
     try:
@@ -75,7 +76,7 @@ def build_timm(model_id: str) -> BuiltModel:
     timm = importlib.import_module("timm")
     if model_id not in timm.list_models(pretrained=False):
         raise ModelImportError(f"timm has no model {model_id!r}")
-    with torch.device("meta"):
+    with torch.device("meta"), recording_constructors():
         module = timm.create_model(model_id, pretrained=False).eval()
     cfg = getattr(module, "pretrained_cfg", {}) or {}
     channels, size = 3, MODEL_IMPORT.image_size
@@ -137,7 +138,7 @@ def build_huggingface(model_id: str, config: dict[str, Any]) -> BuiltModel:
     cfg = config_class.from_dict(settings)
     architectures = config.get("architectures") or []
     model_class = getattr(transformers, architectures[0]) if architectures else transformers.AutoModel
-    with torch.device("meta"):
+    with torch.device("meta"), recording_constructors():
         module = (model_class(cfg) if architectures else model_class.from_config(cfg)).eval()
     main = getattr(module, "main_input_name", "input_ids")
     if main == "pixel_values":

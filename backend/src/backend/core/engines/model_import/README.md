@@ -28,6 +28,7 @@ and functions to components), ``graph`` (MGIR), ``analyse``, ``store`` (analyses
 - `graph.py`: A recorded trace (``tracer.record``) as an MGIR package, with the weight bindings of its nodes.
 - `hub.py`: Files from the Hugging Face Hub (and other model hosts) over the polite HTTP client (ISS-0023 rules: public addresses only, timeouts, a rate limit). Tests pass a fake client with the same two methods; they never touch the network.
 - `job.py`: The import job: download the weights (when the model has any), create the graph, bind the weights.
+- `library.py`: Library-backed nodes on the import side (D2): record how each module was constructed, and say whether a recorded call can be replayed by a ``core.library.Module*`` node (``model_studio/library_nodes.py``).
 - `mapping.py`: Which PyTorch modules and tensor functions have an MGIR component, and with which parameters.
 - `service.py`: Model import: the sources, analysing a model and starting an import (d21 "ImportModel", ISS-0109).
 - `sources.py`: The import sources (tabs of the Import model screen) and whether this server can use them.
@@ -53,6 +54,7 @@ None.
 
 ### Tests
 
+- `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_model_import.py`
 
 <!-- module-facts:end -->

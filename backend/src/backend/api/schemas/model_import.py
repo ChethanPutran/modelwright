@@ -61,11 +61,12 @@ class ImportAnalysis(Contract):
         "weights_total": 200,
         "parameters": 86600000,
         "training_bytes_estimate": 3328599654,
-        "visual_nodes": 212,
-        "opaque_nodes": 12,
+        "visual_nodes": 211,
+        "opaque_nodes": 0,
+        "library_nodes": 13,
         "opaque_note": (
-            "Attention internals of the 12 blocks become opaque `external` nodes: you can move, connect and replace "
-            "them, but not edit inside. Everything else is editable."
+            "Every part maps to a component or a library module: everything trains. 13 part(s) are library modules "
+            "(rebuilt from their class: they train and their weights bind, but their inside is not shown)."
         ),
         "unbound_weights": ["classifier.weight", "classifier.bias"],
         "head_replacement": "The 1000-class head is replaced by a 5-class head for retina grading.",
@@ -81,7 +82,8 @@ class ImportAnalysis(Contract):
     parameters: int
     training_bytes_estimate: int | None = Field(None)
     visual_nodes: int
-    opaque_nodes: int
+    opaque_nodes: int = Field(description="external nodes: shown, but not trainable")
+    library_nodes: int = Field(0, description="library modules rebuilt from their class: trainable, inside not shown")
     opaque_note: str = Field(description="plain text; `backticks` mark code")
     unbound_weights: list[str]
     head_replacement: str | None = Field(None)

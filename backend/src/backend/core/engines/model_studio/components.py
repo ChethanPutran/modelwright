@@ -38,7 +38,7 @@ Rule = Callable[[ShapeEnv, Params, Inputs], dict[str, TensorType]]
 @dataclass
 class Param:
     name: str
-    kind: str  # int | float | bool | enum | int_or_pair | padding | int_list | optional_int
+    kind: str  # int | float | bool | enum | int_or_pair | padding | int_list | optional_int | text | json
     default: Any = REQUIRED
     minimum: float | None = None
     maximum: float | None = None
@@ -80,6 +80,10 @@ class Param:
             }
         elif self.kind == "int_list":
             base = {"type": "array", "items": {"type": "integer"}}
+        elif self.kind == "text":
+            base = {"type": "string"}
+        elif self.kind == "json":
+            base = {"type": "object"}
         else:
             raise ValueError(f"Unknown param kind {self.kind}")
         if self.minimum is not None:
@@ -237,6 +241,14 @@ def _coerce(p: Param, value: Any) -> Any:
         if not isinstance(value, list | tuple):
             raise ParamError(p.name, f"{p.name} must be a list of integers, got {value!r}")
         return [_as_int(p.name, v) for v in value]
+    if p.kind == "text":
+        if not isinstance(value, str):
+            raise ParamError(p.name, f"{p.name} must be text, got {value!r}")
+        return value
+    if p.kind == "json":
+        if not isinstance(value, dict):
+            raise ParamError(p.name, f"{p.name} must be an object, got {value!r}")
+        return value
     raise ParamError(p.name, f"Unsupported parameter kind {p.kind}")
 
 

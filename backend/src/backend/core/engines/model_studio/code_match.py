@@ -23,7 +23,7 @@ from backend.core.engines.model_studio.components import COMPONENTS, Component
 
 PLACEHOLDER = "__mw_in_{}__"
 MISSING = object()
-_DUMMY = {"int": 1, "float": 0.5, "bool": True, "int_or_pair": 1, "padding": 0, "int_list": [], "optional_int": None}
+_DUMMY = {"int": 1, "float": 0.5, "bool": True, "int_or_pair": 1, "padding": 0, "int_list": [], "optional_int": None, "text": "", "json": {}}
 
 
 def parse_expr(text: str) -> ast.expr | None:

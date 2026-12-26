@@ -274,6 +274,8 @@ def _select(args: tuple[Any, ...]) -> Mapped | None:
     index = list(args[1]) if isinstance(args[1], tuple) else [args[1]]
     while index and _whole(index[-1]):
         index.pop()
+    if not index:  # x[:, :] or x[:, 0:]: the whole tensor
+        return IDENTITY, {}
     if not index or not isinstance(index[-1], int) or isinstance(index[-1], bool):
         return None
     if not all(_whole(i) for i in index[:-1]):
@@ -282,4 +284,4 @@ def _select(args: tuple[Any, ...]) -> Mapped | None:
 
 
 def _whole(item: Any) -> bool:
-    return isinstance(item, slice) and item == slice(None)
+    return isinstance(item, slice) and item.step in (None, 1) and item.start in (None, 0) and item.stop is None

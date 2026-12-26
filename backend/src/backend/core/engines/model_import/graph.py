@@ -18,6 +18,7 @@ from typing import Any
 import torch
 from torch import nn
 
+from backend.core.engines.model_import.library import call_template, class_path, constructor
 from backend.core.engines.model_import.mapping import IDENTITY, PASSTHROUGH, function_op, module_op
 from backend.core.engines.model_import.tracer import GRAPH_INPUT, Call, Source, Trace
 from backend.core.engines.model_studio.components import get_component
@@ -29,6 +30,7 @@ from backend.core.engines.model_studio.external import (
     component_id,
     input_ports,
 )
+from backend.core.engines.model_studio.library_nodes import component_id as library_component_id
 from backend.core.engines.model_studio.mgir import RESERVED_IDS
 
 GAP = 110  # vertical spacing of the default layout, as the templates use
@@ -55,6 +57,9 @@ class BuiltGraph:
     opaque_classes: Counter[str] = field(default_factory=Counter)
     hidden_edges: int = 0  # connections an external node cannot show (more than MAX_INPUTS, or a second output)
     head: dict[str, Any] | None = None  # the node feeding the first output, when it is a Linear
+    library_nodes: int = 0  # library-backed nodes (D2): rebuilt from their library class, trainable
+    retry_parents: set[str] = field(default_factory=set)  # module paths whose call cannot be replayed alone
+    retry_modules: set[str] = field(default_factory=set)  # modules whose forward mixes outside tensors into the graph
 
 
 def _identifier(text: str, taken: set[str]) -> str:
@@ -106,13 +111,17 @@ class _Builder:
         self.ports: dict[int, list[str | None]] = {}  # call index -> endpoint per output
         self.edges: list[tuple[str, str, int]] = []  # src, dst, consumer call index
         self.aliases: dict[int, Source] = {}  # identity calls: their output is their input
+        self.library_calls: dict[int, str] = {}  # call index -> module path, for library nodes
         self.result = BuiltGraph(package={}, bindings={})
+        self.reason = ""  # why the last module call could not be a library node
 
     def endpoint(self, source: Source) -> str | None:
         while source.call in self.aliases:
             source = self.aliases[source.call]
         if source.call == GRAPH_INPUT:
             return f"$in:{source.name}"
+        if source.index and source.call in self.library_calls:  # a library node shows only its first output
+            self.result.retry_parents.add(self.library_calls[source.call])
         ports = self.ports.get(source.call, [])
         return ports[source.index] if source.index < len(ports) else None
 
@@ -132,6 +141,7 @@ class _Builder:
         return found
 
     def add(self, index: int, call: Call) -> None:
+        self.reason = ""
         mapped = self.mapped(call)
         if mapped is not None and mapped[0] == IDENTITY:
             if len(call.inputs) == 1:
@@ -151,7 +161,14 @@ class _Builder:
                 self._bind(node_id, call.target, call.module)
             self.result.visual_nodes += 1
         else:
-            ports, node = self._external(node_id, call)
+            library = self._library(node_id, call) if call.kind == "module" else None
+            if library is not None:
+                ports, node = library
+                self.library_calls[index] = call.target
+            else:
+                if call.kind == "function" and call.tensor_args > len(call.inputs) and call.context:
+                    self.result.retry_modules.add(call.context)  # e.g. a position table added inside a block
+                ports, node = self._external(node_id, call)
             self.ports[index] = [f"{node_id}:out"] + [None] * (len(call.outputs) - 1)
         self.nodes[index] = node
         for port, source in zip(ports, call.inputs, strict=False):
@@ -160,6 +177,42 @@ class _Builder:
                 self.result.hidden_edges += 1
                 continue
             self.edges.append((src, f"{node_id}:{port}", index))
+
+    def _library(self, node_id: str, call: Call) -> tuple[list[str], dict[str, Any]] | None:
+        """A library-backed node for an unmapped module call, or None (the reason goes on the external node)."""
+        assert call.module is not None
+        self.reason = ""
+        if not 1 <= len(call.inputs) <= MAX_INPUTS:
+            self.reason = f"it takes {len(call.inputs)} graph inputs (a node shows 1 to {MAX_INPUTS})"
+            return None
+        init, why = constructor(call.module)
+        if init is None:
+            self.reason = why
+            return None
+        template, why = call_template(call.args, call.kwargs, {t: i for i, t in enumerate(call.graph_ids)})
+        if template is None:
+            self.reason = why
+            self.result.retry_parents.add(call.target)
+            return None
+        first = call.outputs[0]
+        count = len(call.inputs)
+        node = {
+            "id": node_id,
+            "uid": node_id,
+            "op": library_component_id(count),
+            "params": {
+                "class_path": class_path(call.module),
+                "init": init,
+                "call": template,
+                "parameters": sum(p.numel() for p in call.module.parameters()),
+                "out_shape": _marked(first.shape, self.dims),
+                "out_dtype": _dtype(first),
+            },
+            "label": _label(f"Library: {type(call.module).__name__}"),
+        }
+        self._bind(node_id, call.target, call.module)
+        self.result.library_nodes += 1
+        return input_ports(count), node
 
     def _external(self, node_id: str, call: Call) -> tuple[list[str], dict[str, Any]]:
         count = min(len(call.inputs), MAX_INPUTS)
@@ -177,6 +230,7 @@ class _Builder:
                 "kind": "import",
                 "class": f"{type(call.module).__module__}.{name}" if call.module is not None else name,
                 "path": call.target if call.module is not None else None,
+                "reason": self.reason or "no component or library class reproduces it",
             },
         }
         self.result.opaque_nodes += 1
@@ -223,8 +277,9 @@ def build(trace: Trace, dims: Dims, name: str) -> BuiltGraph:
     keep = builder.reachable(outputs)
     nodes = [node for node in builder.nodes.values() if node["id"] in keep]
     result = builder.result
-    result.visual_nodes = sum(1 for n in nodes if EXTRA_KEY not in n)
-    result.opaque_nodes = len(nodes) - result.visual_nodes
+    result.library_nodes = sum(1 for n in nodes if n["op"].startswith("core.library."))
+    result.visual_nodes = sum(1 for n in nodes if EXTRA_KEY not in n) - result.library_nodes
+    result.opaque_nodes = len(nodes) - result.visual_nodes - result.library_nodes
     result.opaque_classes = Counter(n["label"].removeprefix("External: ") for n in nodes if EXTRA_KEY in n)
     result.bindings = {k: v for k, v in result.bindings.items() if k.split(".", 1)[0] in keep}
     edges = [{"src": s, "dst": d} for s, d, _ in builder.edges if d.split(":", 1)[0] in keep]

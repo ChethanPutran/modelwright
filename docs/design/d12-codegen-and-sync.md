@@ -514,6 +514,19 @@ def trace_with_fallback(model: nn.Module, registry) -> fx.GraphModule:
   and writes the bound weights as safetensors next to the graph (`imports/<job>.safetensors`); a torch checkpoint is
   read with `weights_only=True`. Gaps: no Python-file source, no pause/stop of the job, only `model.safetensors` on
   the Hub (ISS-0181).
+- **Library-backed nodes (D2, ISS-0595).** While a model is built, `model_import/library.recording_constructors`
+  wraps the `__init__` of each loaded module class, so every module keeps its constructor arguments. An unmapped
+  module whose class is in torch, torchvision, timm or transformers, whose arguments encode as stored values (plain
+  values, configs `{"$config": path, "values"}`, classes, partials, dtypes, tuples) and whose call takes only graph
+  tensors and plain values becomes a `core.library.Module{1..4}@1` node (`model_studio/library_nodes.py`:
+  `class_path`, `init`, `call`, weight count, recorded output). Codegen builds it with `mgir_library(path, init)`,
+  which imports the class after checking the allowlist again, and calls it as recorded (`mgir_first` takes the first
+  tensor it returns). It computes exactly what the library computes, its weights bind by name and it trains. If a
+  call takes a tensor computed outside the graph (a mask, a position table), or a second output is used, or a tensor
+  function inside a module mixes such tensors in, the enclosing module is recorded as one unit instead (up to six
+  rounds; `analyse.trace_graph`). The validator refuses class paths outside the allowlist and configs with
+  `auto_map` / `trust_remote_code`. A deployed graph's image installs the host's version of each library its
+  library nodes use (`deploy.library_packages`). Node parameters gained the kinds `text` and `json`.
 
 ## 9. Exporting a standalone project
 
