@@ -26,6 +26,7 @@ import {
   GRAPH_OUT,
   definitionRole,
   editingName,
+  sourceText,
 } from '../mgirOps.js';
 import { formatBytes, formatCount } from '../../../utils/format';
 import { MONO_STACK } from '../../../components/Theme';
@@ -204,6 +205,7 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
   const inputs = (report?.edges || []).filter((e) => e.dst.startsWith(`${node.id}:`));
   const outputs = Object.entries(info?.outputs || {});
   const total = report?.summary?.parameters;
+  const source = sourceText(node);
   const activation = outputs.reduce((sum, [, t]) => sum + (t.example || []).reduce((a, b) => a * b, 1) * (DTYPE_BYTES[t.dtype] || 4), 0);
   const lines = [
     ...inputs.map((e) => `in  ${inputs.length > 1 ? `${e.dst.split(':')[1]} ` : ''}${shapeOf(e.type)}`),
@@ -253,6 +255,15 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
           <span>{formatCount(info.params ?? 0)} parameters{total ? ` (${Math.round(((info.params ?? 0) / total) * 100)}%)` : ''}</span>
           {activation > 0 && (
             <span>Activations {formatBytes(activation)}{report?.summary?.batch_example ? ` at batch ${report.summary.batch_example}` : ''}</span>
+          )}
+        </Box>
+      )}
+      {source && (
+        <Box sx={CARD}>
+          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Source</Box>
+          <span>{source}</span>
+          {node['x-source'].quote && (
+            <Box component="span" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>“{String(node['x-source'].quote)}”</Box>
           )}
         </Box>
       )}
