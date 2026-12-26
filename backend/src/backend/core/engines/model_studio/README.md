@@ -52,7 +52,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
-- `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny.
+- `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
 - `wizard.py`: What the new-model wizard offers (d21 TaskWizard, steps 1-2): the modalities and, for each, the tasks a starter template exists for. Derived from ``templates.TEMPLATES``, so a task appears when a template for it is added.

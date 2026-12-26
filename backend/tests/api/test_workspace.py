@@ -474,9 +474,9 @@ def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -
     modalities = TestClient(app).get("/api/v1/model-studio/tasks").json()
     by_id = {m["modality"]: [t["id"] for t in m["tasks"]] for m in modalities}
     assert by_id == {
-        "vision": ["classification"],
+        "vision": ["classification", "visual_question_answering"],
         "video": ["classification"],
-        "text": ["classification", "language_modeling", "masked_language_modeling"],
+        "text": ["classification", "language_modeling", "masked_language_modeling", "seq2seq"],
         "tabular": ["regression"],
         "time_series": ["classification", "forecasting"],
     }

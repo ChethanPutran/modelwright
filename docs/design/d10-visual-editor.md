@@ -237,6 +237,9 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > losses summed into an `aux_loss` output), a BERT-style masked-LM encoder and ViT-Tiny (width 192, 12 layers, 3 heads;
 > 4 x 4 patches of a 32 x 32 image). The language models take int64 tokens `[B, T]` with `T` up to 128, have an
 > 8000-token vocabulary (enough for a tokenizer of that size or the byte codec) and tie their head to the embedding.
+> C4 (ISS-0594) adds `transformer_seq2seq`, a small "Attention Is All You Need" encoder-decoder (post-norm, ReLU,
+> sinusoidal positions, source and target embeddings and the head sharing one weight; for the `seq2seq` program), and
+> `image_question_classifier`, a two-input image + question model (for the `records` program, `input_map`).
 
 ### 12.2 Import
 
