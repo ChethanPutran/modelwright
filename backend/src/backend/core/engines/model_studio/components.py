@@ -102,6 +102,7 @@ class PortSpec:
     name: str
     dtype: str = "floating"  # floating | integral | any
     rank: str = ""  # human description such as "[B, C, H, W]"
+    optional: bool = False  # may stay unconnected: the shape rule does not get it and the lowering is passed None
 
 
 @dataclass
@@ -123,7 +124,9 @@ class Component:
     color: str = "#64748b"
     inline: list[str] = field(default_factory=list)
     helpers: tuple[str, ...] = ()  # helper modules from component_packs.HELPERS that the lowering uses
+    optional_helpers: dict[str, Callable[[Params], bool]] = field(default_factory=dict)  # helpers some params need
     helper_sources: dict[str, str] = field(default_factory=dict)  # helpers of its own (a custom component's class)
+    weight_shape: Callable[[Params], tuple[int, ...]] | None = None  # the ``weight`` another node may share
     available: bool = True  # False: an optional dependency is missing; shown in the palette as unavailable
     disabled_note: str = ""  # why it is unavailable
 
@@ -141,7 +144,10 @@ class Component:
             "label": self.label,
             "summary": self.summary,
             "docs_url": self.docs_url,
-            "inputs": [{"name": p.name, "dtype": p.dtype, "shape": p.rank} for p in self.inputs],
+            "inputs": [
+                {"name": p.name, "dtype": p.dtype, "shape": p.rank, **({"optional": True} if p.optional else {})}
+                for p in self.inputs
+            ],
             "outputs": [{"name": n} for n in self.outputs],
             "params_schema": {
                 "type": "object",
@@ -746,6 +752,48 @@ def _mha_count(e: int, bias: bool) -> int:
     return 4 * e * e + (4 * e if bias else 0)
 
 
+def _kv_heads(p: Params) -> int:
+    return int(p["num_kv_heads"] or p["num_heads"])
+
+
+def _attention_helper(p: Params) -> bool:
+    """Grouped-query heads or rotary positions need ``MgirAttention``; otherwise ``nn.MultiheadAttention`` is used."""
+    return bool(p["rope"]) or _kv_heads(p) != p["num_heads"]
+
+
+def _attention_count(p: Params) -> int:
+    e, bias = int(p["embed_dim"]), bool(p["bias"])
+    if not _attention_helper(p):
+        return _mha_count(e, bias)
+    kv = _kv_heads(p) * (e // int(p["num_heads"]))
+    return 2 * e * e + 2 * e * kv + ((2 * e + 2 * kv) if bias else 0)
+
+
+def _attention_member(p: Params) -> str:
+    if _attention_helper(p):
+        return (
+            f"MgirAttention({p['embed_dim']}, {p['num_heads']}, {_kv_heads(p)}, causal={p['causal']!r}, "
+            f"rope={p['rope']!r}, rope_base={p['rope_base']!r}, dropout={p['dropout']!r}, bias={p['bias']!r})"
+        )
+    return (
+        f"nn.MultiheadAttention({p['embed_dim']}, {p['num_heads']}, batch_first=True"
+        f"{_kwargs(p, {'dropout': 0.0, 'bias': True})})"
+    )
+
+
+def causal_mask(x: str) -> str:
+    """The additive causal mask of a [B, T, E] tensor named ``x``, as an expression of the generated forward."""
+    return f"nn.Transformer.generate_square_subsequent_mask({x}.shape[1], device={x}.device, dtype={x}.dtype)"
+
+
+def _attention_call(p: Params, ins: dict[str, str], ref: str) -> str:
+    x = ins["x"]
+    if _attention_helper(p):
+        return f"{ref}({x})"
+    causal = f", attn_mask={causal_mask(x)}, is_causal=True" if p["causal"] else ""
+    return f"{ref}({x}, {x}, {x}, need_weights=False{causal})[0]"
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # Catalogue
 # --------------------------------------------------------------------------------------------------------------------
@@ -929,6 +977,7 @@ def _build() -> list[Component]:
             ],
             rule=_linear,
             count=lambda p: p["in_features"] * p["out_features"] + (p["out_features"] if p["bias"] else 0),
+            weight_shape=lambda p: (p["out_features"], p["in_features"]),
             member=lambda p: f"nn.Linear({p['in_features']}, {p['out_features']}{_kwargs(p, {'bias': True})})",
             call=_call_self,
             docs_url=TORCH_DOCS.format("Linear"),
@@ -1294,6 +1343,7 @@ def _build() -> list[Component]:
             ],
             rule=_embedding,
             count=lambda p: p["num_embeddings"] * p["embedding_dim"],
+            weight_shape=lambda p: (p["num_embeddings"], p["embedding_dim"]),
             member=lambda p: f"nn.Embedding({p['num_embeddings']}, {p['embedding_dim']})",
             call=_call_self,
             docs_url=TORCH_DOCS.format("Embedding"),
@@ -1366,21 +1416,40 @@ def _build() -> list[Component]:
                 Param("num_heads", "int", default=8, minimum=1, description="Attention heads"),
                 Param("dropout", "float", default=0.0, minimum=0.0, maximum=1.0, description="Attention dropout"),
                 Param("bias", "bool", default=True, description="Bias in the projections"),
+                Param("causal", "bool", default=False, description="Each position sees only itself and earlier ones"),
+                Param(
+                    "num_kv_heads",
+                    "optional_int",
+                    default=None,
+                    minimum=1,
+                    description="Key/value heads for grouped-query attention (empty = num_heads)",
+                ),
+                Param("rope", "bool", default=False, description="Rotary position embedding on queries and keys"),
+                Param("rope_base", "float", default=10000.0, minimum=1.0, description="Rotary frequency base"),
             ],
             rule=_self_attention("embed_dim", "Self-attention"),
-            count=lambda p: _mha_count(p["embed_dim"], p["bias"]),
-            member=lambda p: (
-                f"nn.MultiheadAttention({p['embed_dim']}, {p['num_heads']}, batch_first=True"
-                f"{_kwargs(p, {'dropout': 0.0, 'bias': True})})"
-            ),
-            call=lambda p, ins, ref: f"{ref}({ins['x']}, {ins['x']}, {ins['x']}, need_weights=False)[0]",
+            count=_attention_count,
+            member=_attention_member,
+            call=_attention_call,
             checks=[
                 (
                     lambda p: p["embed_dim"] % p["num_heads"] == 0,
                     "embed_dim must be divisible by num_heads",
                     "num_heads",
-                )
+                ),
+                (
+                    lambda p: p["num_heads"] % _kv_heads(p) == 0,
+                    "num_heads must be a multiple of num_kv_heads",
+                    "num_kv_heads",
+                ),
+                (
+                    lambda p: not p["rope"] or (p["embed_dim"] // p["num_heads"]) % 2 == 0,
+                    "rotary positions need an even head width (embed_dim / num_heads)",
+                    "rope",
+                ),
             ],
+            helpers=("MgirAttention",),
+            optional_helpers={"MgirAttention": _attention_helper},
             docs_url=TORCH_DOCS.format("MultiheadAttention"),
             color="#dc2626",
             inline=["num_heads"],

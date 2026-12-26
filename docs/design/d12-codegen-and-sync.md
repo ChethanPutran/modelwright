@@ -66,7 +66,7 @@ flowchart LR
 | Stateless function component (`add`, `cat`, `gelu` functional form) | Inline expression in `forward` (`a + b`, `torch.cat([...], dim=1)`); no member |
 | Value produced by node `x` | Local variable named after the node id (`conv1 = self.conv1(x)`); multi-output nodes use `<id>_<port>` |
 | `enabled_if` | Member is `nn.Identity()` when disabled; for definitions the condition is emitted in `__init__` (`... if cond else nn.Identity()`) |
-| `shares` | No new member; the call uses the shared member |
+| `shares` | As implemented: ties the node's `weight` to the named node's (`mgir_tie_weights` after member creation; d09 §8) |
 | `ties` | `self.head.weight = self.tok_emb.weight` after member creation |
 | Submodel `model` | `model.py` with `build_model(**overrides) -> nn.Module`; multi-network packages expose `build_generator()`, `build_discriminator()` and a `SUBMODELS` registry |
 | Library component with source template (`CausalSelfAttention`) | Source copied into `components/<library>/attention.py` with its licence header |

@@ -28,7 +28,34 @@ from backend.core.engines.model_studio.components import (
 )
 from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL, ShapeEnv, ShapeError, TensorType, fmt_shape
 
+TIE_HELPER = "mgir_tie_weights"  # added to a generated file when a node shares another node's weight
+
 HELPERS: dict[str, str] = {
+    TIE_HELPER: '''def mgir_tie_weights(module: nn.Module, ties: dict[str, str]) -> None:
+    """Share weights (``{"head.weight": "embed.weight"}``) and keep one copy of each in state dicts.
+
+    The tied name is left out of ``state_dict()`` while it still shares the source's tensor, and loading fills it back
+    from the source, so weight files hold every tensor once and load into the model as built."""
+    for name, source in ties.items():
+        owner, attr = name.rsplit(".", 1)
+        src_owner, src_attr = source.rsplit(".", 1)
+        setattr(module.get_submodule(owner), attr, getattr(module.get_submodule(src_owner), src_attr))
+
+    def drop(mod: nn.Module, state: dict, prefix: str, local_metadata: dict) -> None:
+        for name, source in ties.items():
+            tied, src = state.get(prefix + name), state.get(prefix + source)
+            if tied is not None and src is not None and tied.data_ptr() == src.data_ptr():
+                del state[prefix + name]
+
+    def fill(mod: nn.Module, state: dict, prefix: str, *args: object) -> None:
+        for name, source in ties.items():
+            owner, attr = name.rsplit(".", 1)
+            shared = isinstance(getattr(mod.get_submodule(owner), attr, None), nn.Parameter)
+            if shared and prefix + name not in state and prefix + source in state:
+                state[prefix + name] = state[prefix + source]
+
+    module.register_state_dict_post_hook(drop)
+    module.register_load_state_dict_pre_hook(fill)''',
     "MgirDiagonalSSM": '''class MgirDiagonalSSM(nn.Module):
     """Diagonal state-space layer (S4D-style) over [B, T, D], computed as a causal convolution with an FFT."""
 
