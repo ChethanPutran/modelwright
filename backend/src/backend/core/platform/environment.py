@@ -49,7 +49,7 @@ class RunEnvironment(BaseModel):
     captured_at: datetime
 
 
-def _package_version(name: str) -> str | None:
+def package_version(name: str) -> str | None:
     try:
         return metadata.version(name)
     except metadata.PackageNotFoundError:
@@ -79,7 +79,7 @@ def _code_version() -> tuple[str | None, VersionSource | None]:
     commit = _git_commit()
     if commit:
         return commit, "git"
-    version = _package_version(PLATFORM_DISTRIBUTION)
+    version = package_version(PLATFORM_DISTRIBUTION)
     return (version, "package") if version else (None, None)
 
 
@@ -104,7 +104,7 @@ def _process_environment() -> RunEnvironment:
         code_version=code_version,
         code_version_source=source,
         python=platform.python_version(),
-        packages={name: _package_version(name) for name in RECORDED_PACKAGES},
+        packages={name: package_version(name) for name in RECORDED_PACKAGES},
         device=device,
         gpu_name=gpu_name,
         gpu_count=gpu_count,

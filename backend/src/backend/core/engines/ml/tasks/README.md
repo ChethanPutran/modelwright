@@ -33,7 +33,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.model_studio`, `features.stages`, `pipeline.engine`
+`controllers`, `engines.ml.evaluation`, `engines.model_studio`, `features.experiments`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

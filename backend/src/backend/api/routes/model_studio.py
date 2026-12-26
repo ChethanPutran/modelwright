@@ -26,8 +26,10 @@ from backend.api.schemas.graph_comments import (
 )
 from backend.api.schemas.inspections import AttentionMap, Inspection, InspectionRequest
 from backend.api.schemas.model_studio import GraphDiff, GraphRun, ModalityTasks
+from backend.api.schemas.studio_capabilities import StudioCapabilities
 from backend.controllers import dependents
 from backend.controllers.model_studio_controller import WORKING_COPY, ModelStudioController
+from backend.controllers.studio_capabilities import studio_capabilities
 from backend.core.engines.model_studio.codegen import CodegenError
 from backend.core.engines.model_studio.config import GraphTarget
 from backend.core.engines.model_studio.custom_components import (
@@ -130,6 +132,12 @@ class ValidateRequest(PackageRequest):
         description="Node ids the client edited; only used to report `incremental.downstream_of_changed` (the cache "
         "decides what to re-check, so a wrong hint cannot change the result)",
     )
+
+
+@studio_router.get("/capabilities", response_model=StudioCapabilities)
+def get_capabilities() -> dict[str, Any]:
+    """What this server can train: programs, tasks, the component catalog's hash, custom code and devices."""
+    return studio_capabilities()
 
 
 @studio_router.get("/components")

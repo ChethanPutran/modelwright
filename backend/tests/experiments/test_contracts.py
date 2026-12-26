@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from backend.api.planned.studio import Experiment, ExperimentCreate
+from backend.api.schemas.experiments import Experiment, ExperimentCreate
 from backend.main import app
 
 

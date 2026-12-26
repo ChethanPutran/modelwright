@@ -50,22 +50,15 @@ def dry_run(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, 
     if any(c.category == estimators.CATEGORY for c in a.components.values()):
         return estimators.dry_run(a)  # fits a scikit-learn pipeline on random rows; no tensors
     started = time.perf_counter()
-    code = generate(a)
-    module = types.ModuleType("mgir_generated")
-    exec(compile(code["files"]["model.py"], "<mgir:model.py>", "exec"), module.__dict__)
-
-    shapes, missing = _input_shapes(a)
+    module = generated_module(a)
+    _, missing = _input_shapes(a)
     if missing:
         return {"ok": False, "error": missing, "seconds": 0.0}
 
     def run(device: str) -> Any:
         with torch.device(device), torch.no_grad():
             model = module.build_model().eval()
-            inputs = []
-            for p in a.definition.inputs if a.definition else []:
-                dtype = getattr(torch, _TORCH_DTYPES[a.types[(GRAPH_IN, p.name)].dtype])
-                inputs.append(torch.zeros(shapes[p.name], dtype=dtype))
-            return model(*inputs)
+            return model(*graph_inputs(a))
 
     device = "meta"
     try:
@@ -103,6 +96,28 @@ def dry_run(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, 
     names = [p.name for p in a.definition.outputs] if a.definition else []
     outputs = {name: list(tensor.shape) for name, tensor in zip(names, results, strict=False)}
     return _compare(a, outputs, device, started)
+
+
+def generated_module(a: Analysis) -> types.ModuleType:
+    """The graph's generated module, executed (core component code only, see the module docstring)."""
+    module = types.ModuleType("mgir_generated")
+    exec(compile(generate(a)["files"]["model.py"], "<mgir:model.py>", "exec"), module.__dict__)
+    return module
+
+
+def graph_inputs(a: Analysis) -> list[Any]:
+    """Zeros for every graph input at the symbols' example values, on the current default device; ``ValueError`` for a
+    symbol without an example."""
+    import torch
+
+    shapes, missing = _input_shapes(a)
+    if missing:
+        raise ValueError(missing)
+    inputs = a.definition.inputs if a.definition else []
+    return [
+        torch.zeros(shapes[p.name], dtype=getattr(torch, _TORCH_DTYPES[a.types[(GRAPH_IN, p.name)].dtype]))
+        for p in inputs
+    ]
 
 
 def _input_shapes(a: Analysis) -> tuple[dict[str, list[int]], str | None]:

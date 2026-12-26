@@ -41,7 +41,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Imported by
 
-`api.models`, `api.routes`, `api.schemas`, `common`, `config`, `controllers`, `engines.datasets`, `engines.model_studio`, `features.checkpoints`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.federated`, `features.inference`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `api.routes`, `api.schemas`, `common`, `config`, `controllers`, `engines.datasets`, `engines.model_studio`, `features.checkpoints`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.experiments`, `features.federated`, `features.inference`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -52,6 +52,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/api/test_studio_capabilities.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_image_scraper.py`

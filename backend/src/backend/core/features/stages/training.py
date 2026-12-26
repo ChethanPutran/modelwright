@@ -285,7 +285,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             keep_epoch_checkpoints=policy.keep_best > 0,
         )
         control = self._control_for(job)
-        library = await asyncio.to_thread(_custom_library, package, store.project(c.model_graph))
+        library = await asyncio.to_thread(custom_library, package, store.project(c.model_graph))
         if c.graph_task not in ("auto", "classification", "regression"):
             return await self._train_program(job, c, package, dataset, out_dir, control, library)
         if params.distributed.is_distributed and library:
@@ -318,7 +318,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
         return result
 
 
-def _custom_library(package: dict[str, Any], project_id: str) -> list[Component]:
+def custom_library(package: dict[str, Any], project_id: str) -> list[Component]:
     """The graph components of the project's custom components, when the graph uses any (ISS-0123).
 
     Training runs the graph's code in this process, so a graph with custom code is refused unless the execution

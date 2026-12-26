@@ -910,6 +910,9 @@ class PipelineOrchestrator:
             "resolved_inputs": meta.get("resolved_inputs"),
             "input_hashes": output.get("input_hashes") or meta.get("input_hashes"),
             "metric_series": meta.get(METRIC_SERIES_KEY) or [],
+            # What a training step ended with (the best epoch's model, not the series' last point) and its time.
+            "metrics": output["metrics"] if isinstance(output.get("metrics"), dict) else None,
+            "train_seconds": output.get("seconds"),
             "stats": output["stats"] if isinstance(output.get("stats"), dict) else None,
             "signals": {k: output[k] for k in SIGNAL_KEYS if k in output} or None,
             "node_id": node.id,

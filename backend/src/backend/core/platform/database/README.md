@@ -25,7 +25,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 
 ### Imported by
 
-`features.bundles`, `features.checkpoints`, `features.classroom`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `features.sweeps`, `features.workspace`, `pipeline.compute`, `pipeline.engine`, `pipeline.step_resources`, `platform.db`, `platform.sql_store`, `tenancy.audit`, `tenancy.identity`, `tenancy.secrets`
+`features.bundles`, `features.checkpoints`, `features.classroom`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.experiments`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `features.sweeps`, `features.workspace`, `pipeline.compute`, `pipeline.engine`, `pipeline.step_resources`, `platform.db`, `platform.sql_store`, `tenancy.audit`, `tenancy.identity`, `tenancy.secrets`
 
 ### Settings read
 
