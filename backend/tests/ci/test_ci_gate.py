@@ -5,7 +5,9 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -33,7 +35,7 @@ def test_a_backend_markdown_change_does_not_trigger_backend_tests() -> None:
 
 def test_a_backend_python_change_triggers_tests_and_code_standards() -> None:
     expected = gate.expected_checks(["backend/src/backend/main.py"])
-    assert expected["backend"] == ["tests"]
+    assert expected["backend"] == ["tests", "kubernetes"]
     assert set(expected["code-standards"]) == {"ruff", "mypy", "architecture"}
     assert "frontend" not in expected
 
@@ -78,3 +80,17 @@ def test_status_of_waits_for_missing_and_unfinished_jobs_and_reports_failures() 
 def test_a_skipped_job_counts_as_passed_and_a_cancelled_one_as_failed() -> None:
     assert gate.status_of("a", [{"name": "a", "status": "completed", "conclusion": "skipped"}]) == "passed"
     assert gate.status_of("a", [{"name": "a", "status": "completed", "conclusion": "cancelled"}]) == "failed"
+
+
+def test_a_failed_github_call_is_tried_again_before_the_gate_gives_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = [(1, ""), (0, '{"ok": true}')]
+
+    def run(*args: object, **kwargs: object) -> SimpleNamespace:
+        code, out = answers.pop(0) if answers else (1, "")
+        return SimpleNamespace(returncode=code, stdout=out, stderr="HTTP 502")
+
+    monkeypatch.setattr(gate.subprocess, "run", run)
+    monkeypatch.setattr(gate.time, "sleep", lambda seconds: None)
+    assert gate._gh("x") == {"ok": True}
+    with pytest.raises(RuntimeError, match="did not answer"):
+        gate._gh("x")
