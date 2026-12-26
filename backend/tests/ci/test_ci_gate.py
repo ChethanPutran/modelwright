@@ -35,7 +35,7 @@ def test_a_backend_markdown_change_does_not_trigger_backend_tests() -> None:
 
 def test_a_backend_python_change_triggers_tests_and_code_standards() -> None:
     expected = gate.expected_checks(["backend/src/backend/main.py"])
-    assert expected["backend"] == ["tests", "kubernetes"]
+    assert expected["backend"] == ["tests"]
     assert set(expected["code-standards"]) == {"ruff", "mypy", "architecture"}
     assert "frontend" not in expected
 

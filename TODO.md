@@ -73,6 +73,9 @@ Rules:
 - [x] Versioning and connections (D22, ISS-0359): phases 1 to 7 and per-stage recipes built 2026-12-20 (see D22 "Build status"). Nothing left (recipe entries per step and the `dependency_changed` trigger were built last).
 
 ## CI/CD
+- [ ] Turn the real-cluster Kubernetes tests back on in CI (disabled 2026-12-26, ISS-0600): start a kind cluster in a job
+  of its own, set `KUBERNETES_TEST_CONTEXT` and run `tests/shared_memory/test_kubernetes_launcher.py`.
+  They were already being skipped: `kind load docker-image python:3.12-slim` failed on the runner; fix that first.
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The
   `docker` workflow only builds today; publishing needs `packages: write` and a tagging scheme. `publish.yml`
   (backend and frontend images; `main`, `sha-…`, semver tags). Branch `chore/frontend-hygiene`.

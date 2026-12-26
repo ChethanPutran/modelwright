@@ -1,6 +1,7 @@
 # Backend tests. Installs the locked environment with uv (torch included, so the first run is slow; the uv cache makes
 # later runs fast) and runs pytest against a real Redis for the shared-memory tests: the suite is split over four
-# runners, and each runs one process per core. The tests that need a Kubernetes cluster have their own job.
+# runners, and each runs one process per core. The tests against a real Kubernetes cluster are disabled for now (see
+# TODO.md): without KUBERNETES_TEST_CONTEXT they skip themselves.
 name: backend
 
 on:
@@ -73,60 +74,7 @@ jobs:
         run: >  # --no-sync keeps the CPU torch installed above
           uv run --frozen --no-sync pytest tests -q -p no:cacheprovider
           --splits 4 --group ${{ matrix.group }} --splitting-algorithm least_duration -n auto --dist loadfile
-          --store-durations --clean-durations --durations-path durations-${{ matrix.group }}.json
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: durations-${{ matrix.group }}
-          path: backend/durations-${{ matrix.group }}.json
 
       - name: Shrink the uv cache
         if: always()
         run: uv cache prune --ci
-
-  kubernetes:
-    name: kubernetes
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version-file: backend/.python-version
-
-      - name: Install uv
-        run: python -m pip install "uv==${UV_VERSION}"
-
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-${{ hashFiles('backend/uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
-
-      - name: Install dependencies (locked)
-        # The same extras as the tests job, so both use one cached environment.
-        run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra plugin-polars --extra plugin-spark --extra plugin-web-text
-
-      - name: Start a kind cluster
-        # For the kubernetes launcher's real-cluster tests (pods start, drain, are adopted, a missing image is
-        # reported). A cluster that does not come up leaves KUBERNETES_TEST_CONTEXT unset: those tests are skipped
-        # with a warning.
-        run: |
-          if kind create cluster --name ci --wait 120s && docker pull -q python:3.12-slim \
-              && kind load docker-image python:3.12-slim --name ci; then
-            echo "KUBERNETES_TEST_CONTEXT=kind-ci" >> "$GITHUB_ENV"
-          else
-            echo "::warning::the kind cluster did not start; the real-cluster kubernetes tests are skipped"
-          fi
-
-      - name: Run the kubernetes launcher's tests
-        env:
-          RUNTIME_PATH: ${{ runner.temp }}/var
-        run: uv run --frozen --no-sync pytest tests/shared_memory/test_kubernetes_launcher.py -q -p no:cacheprovider

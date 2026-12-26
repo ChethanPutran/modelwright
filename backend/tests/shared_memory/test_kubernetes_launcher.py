@@ -268,7 +268,7 @@ def test_auto_runs_a_kubernetes_nodes_units_as_pods_with_the_images_python() -> 
     assert agent.heartbeat().runtime == "kubernetes"
 
 
-# --- against a real cluster (kind in CI; .github/workflows/backend.yml) -------------------------------------------------
+# --- against a real cluster (disabled in CI for now, TODO.md) -----------------------------------------------------------
 
 real_cluster = pytest.mark.skipif(
     not os.environ.get("KUBERNETES_TEST_CONTEXT"), reason="KUBERNETES_TEST_CONTEXT names no cluster"
