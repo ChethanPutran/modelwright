@@ -15,7 +15,8 @@ from pathlib import Path
 # count) the threads spin waiting for each other and a training test stalls for minutes (ISS-0516); a few threads are
 # plenty. Set before torch is imported; a value already in the environment is kept, and the DDP tests' subprocesses
 # inherit it.
-_TEST_THREADS = str(min(4, os.cpu_count() or 1))
+_WORKERS = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+_TEST_THREADS = str(max(1, min(4, (os.cpu_count() or 1) // _WORKERS)))
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_name, _TEST_THREADS)
 
@@ -23,6 +24,16 @@ if "RUNTIME_PATH" not in os.environ:
     _runtime = Path(tempfile.mkdtemp(prefix="modelwright-tests-"))
     os.environ["RUNTIME_PATH"] = str(_runtime)
     atexit.register(shutil.rmtree, _runtime, ignore_errors=True)
+
+# With pytest-xdist (``-n``) each worker process has its own runtime folder and its own Redis database (15, 14, ...;
+# never 0, which a developer's server may use), so tests that clear them do not disturb each other.
+_worker = os.environ.get("PYTEST_XDIST_WORKER")
+if _worker:
+    _own = Path(os.environ["RUNTIME_PATH"]) / _worker
+    _own.mkdir(parents=True, exist_ok=True)
+    os.environ["RUNTIME_PATH"] = str(_own)
+    _server = os.environ.get("REDIS_TEST_URL", "redis://localhost:6379/15").rsplit("/", 1)[0]
+    os.environ["REDIS_TEST_URL"] = f"{_server}/{15 - int(_worker.removeprefix('gw')) % 15}"
 
 import asyncio
 from unittest.mock import AsyncMock

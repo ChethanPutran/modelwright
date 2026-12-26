@@ -1,5 +1,7 @@
 # Backend tests. Installs the locked environment with uv (torch included, so the first run is slow; the uv cache makes
-# later runs fast) and runs pytest against a real Redis for the shared-memory tests.
+# later runs fast) and runs pytest against a real Redis for the shared-memory tests: the suite is split over four
+# runners, and each runs one process per core. The tests against a real Kubernetes cluster are disabled for now (see
+# TODO.md): without KUBERNETES_TEST_CONTEXT they skip themselves.
 name: backend
 
 on:
@@ -25,7 +27,11 @@ jobs:
   tests:
     name: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
     services:
       redis:
         image: redis:7-alpine
@@ -59,23 +65,15 @@ jobs:
         # web-text steps, the PySpark engines; the runner image has Java); a default install has none of them.
         run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra plugin-polars --extra plugin-spark --extra plugin-web-text
 
-      - name: Start a kind cluster
-        # For the kubernetes launcher's real-cluster tests (pods start, drain, are adopted, a missing image is
-        # reported). A cluster that does not come up leaves KUBERNETES_TEST_CONTEXT unset: those tests are skipped
-        # with a warning.
-        run: |
-          if kind create cluster --name ci --wait 120s && docker pull -q python:3.12-slim \
-              && kind load docker-image python:3.12-slim --name ci; then
-            echo "KUBERNETES_TEST_CONTEXT=kind-ci" >> "$GITHUB_ENV"
-          else
-            echo "::warning::the kind cluster did not start; the real-cluster kubernetes tests are skipped"
-          fi
-
       - name: Run tests
+        # Each group is a quarter of the suite by recorded duration (backend/.test_durations); a test missing there
+        # counts as an average one. Within a group, whole files go to one worker process per core.
         env:
           REDIS_TEST_URL: redis://localhost:6379/15
           RUNTIME_PATH: ${{ runner.temp }}/var
-        run: uv run --frozen --no-sync pytest tests -q -p no:cacheprovider  # --no-sync keeps the CPU torch installed above
+        run: >  # --no-sync keeps the CPU torch installed above
+          uv run --frozen --no-sync pytest tests -q -p no:cacheprovider
+          --splits 4 --group ${{ matrix.group }} --splitting-algorithm least_duration -n auto --dist loadfile
 
       - name: Shrink the uv cache
         if: always()

@@ -31,6 +31,7 @@ GATED_WORKFLOWS = ("backend", "code-standards", "frontend", "docker")
 POLL_SECONDS = 20
 TIMEOUT_SECONDS = 45 * 60
 FAILED = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"}
+API_ATTEMPTS = 4  # a GitHub API call can fail for a moment; that says nothing about the checks
 PASSED = {"success", "neutral", "skipped"}
 
 
@@ -104,8 +105,14 @@ def expected_checks(changed_files: list[str], directory: Path = WORKFLOWS_DIR) -
 
 
 def _gh(*args: str) -> Any:
-    result = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True)
-    return json.loads(result.stdout) if result.stdout.strip() else None
+    for attempt in range(1, API_ATTEMPTS + 1):
+        result = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=False)
+        if result.returncode == 0:
+            return json.loads(result.stdout) if result.stdout.strip() else None
+        print(f"gate: GitHub API call failed ({attempt}/{API_ATTEMPTS}): {result.stderr.strip()}", file=sys.stderr)
+        if attempt < API_ATTEMPTS:
+            time.sleep(POLL_SECONDS)
+    raise RuntimeError(f"gate: the GitHub API did not answer after {API_ATTEMPTS} attempts")
 
 
 def changed_files(repo: str, pr: int) -> list[str]:

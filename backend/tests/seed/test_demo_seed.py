@@ -13,18 +13,30 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.dependencies import controller
 from backend.main import app
 from backend.seed import extras, runner, startup
 from backend.seed.context import MODEL_NAME
+
+
+def _forget_orchestrator() -> None:
+    """The orchestrator keeps Redis connections of the event loop it ran on; each app start here has its own loop."""
+    controller._orchestrator = None
+
+
+def _seed() -> runner.SeedReport:
+    _forget_orchestrator()
+    return asyncio.run(runner.seed_demo())
 
 
 @pytest.fixture(scope="module")
 def seeded() -> runner.SeedReport:
     # An earlier test may leave a store cached on its own (now deleted) database, e.g. one whose app has no lifespan.
     # Starting and stopping the app drops every cached store, so the seed and the reads below use the same database.
+    _forget_orchestrator()
     with TestClient(app):
         pass
-    return asyncio.run(runner.seed_demo())
+    return _seed()
 
 
 @pytest.fixture(scope="module")
@@ -32,6 +44,7 @@ def api(seeded: runner.SeedReport) -> Iterator[Any]:
     """GET as the demo project. The seed stopped the app it started, so this client starts the app again (lifespan);
     it is first used after the second-run test, so two lifespans never overlap."""
     headers = {"X-Project-Id": seeded.project_id}
+    _forget_orchestrator()
     with TestClient(app) as client:
 
         def get(path: str) -> Any:
@@ -68,7 +81,7 @@ def test_the_first_run_makes_every_area(seeded: runner.SeedReport) -> None:
 
 
 def test_a_second_run_changes_nothing(seeded: runner.SeedReport) -> None:
-    again = asyncio.run(runner.seed_demo())
+    again = _seed()
     assert again.already_seeded and again.project_id == seeded.project_id and not again.created
 
 
@@ -84,9 +97,9 @@ def test_a_demo_missing_the_extra_rows_is_topped_up(seeded: runner.SeedReport) -
         await registry.delete_model(seeded.project_id, "shapes-small")
 
     asyncio.run(remove())
-    topped = asyncio.run(runner.seed_demo())
+    topped = _seed()
     assert topped.already_seeded and topped.created == {"automations": 1, "registered_models": 1, "model_versions": 1}
-    assert not asyncio.run(runner.seed_demo()).created  # and the next run is a no-op again
+    assert not _seed().created  # and the next run is a no-op again
 
 
 def test_runs_are_real_and_include_a_failed_and_a_stopped_one(api: Any) -> None:
