@@ -31,6 +31,7 @@ from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.modalities.timeseries.windows import is_window_table
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
+from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
 from backend.core.engines.ml.tasks.metrics import (
     classification_metrics,
     forecasting_metrics,
@@ -168,6 +169,8 @@ def evaluate_graph_model(
     gm = graph_runtime.load(model_path)
     if gm.kind in graph_runtime.LM_KINDS:
         return evaluate_graph_language_model(gm, model_path, dataset_path, report)
+    if gm.kind == graph_runtime.RECORDS_KIND:
+        return evaluate_graph_records_model(gm, model_path, dataset_path, report)
     path = Path(dataset_path)
     report(15, f"Reading {path.name}")
     files: list[str] | None = None
@@ -231,6 +234,56 @@ def evaluate_graph_model(
         "task": gm.task,
         "learning_task": "forecasting" if forecasting else gm.task,
         **({"mase_scale": round(scale, 6)} if forecasting else {}),
+        "classes": gm.classes,
+        "model_path": model_path,
+        "dataset_path": dataset_path,
+        "split": split,
+        "model_format": graph_runtime.FORMAT,
+        "optimization": gm.info.get("format"),
+    }
+
+
+def evaluate_graph_records_model(
+    gm: graph_runtime.GraphModel, model_path: str, dataset_path: str, report: Callable[[float, str], None]
+) -> dict[str, Any]:
+    """A model with several named inputs on records: each input read from its field as in training; the held-out
+    records when the dataset is the one it trained on."""
+    import torch
+
+    report(15, f"Reading {Path(dataset_path).name}")
+    try:
+        records = load_records(dataset_path)
+        target = str(gm.spec.get("target_field") or "label")
+        if any(target not in r for r in records):
+            raise GraphTrainingError(f"Every record needs the target field '{target}'")
+        trained = graph_runtime.training_metrics(model_path)
+        split = "all"
+        if trained.get("dataset_path") == str(Path(dataset_path).resolve()) and trained.get("dataset_rows") == len(records):
+            val_idx, _ = split_indices(len(records), float(trained.get("validation_split", 0)), recorded_split_seed(trained))
+            if len(val_idx):
+                records, split = [records[int(i)] for i in val_idx], "validation"
+        labels = [r[target] for r in records]
+        arrays = gm.record_arrays(records, image_opener(dataset_path))
+    except (CorpusError, graph_runtime.GraphInputError) as exc:
+        raise GraphTrainingError(str(exc)) from exc
+    y = torch.from_numpy(_targets(gm, labels))
+    report(30, f"Scoring {len(records)} records ({split})")
+    started = time.perf_counter()
+    out = gm.forward_inputs(arrays)
+    seconds = time.perf_counter() - started
+    if gm.task == "classification":
+        metrics, details = classification_metrics(out, y, gm.classes)
+    else:
+        metrics, details = regression_metrics(out, y), {}
+    metrics.update({"evaluated_samples": len(records), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
+    shown = gm.predictions(out[:SAMPLES])
+    samples = [{"target": labels[i], **shown[i]} for i in range(len(shown))]
+    return {
+        "metrics": metrics,
+        **details,
+        "samples": samples,
+        "task": gm.task,
+        "learning_task": gm.task,
         "classes": gm.classes,
         "model_path": model_path,
         "dataset_path": dataset_path,

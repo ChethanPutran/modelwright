@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import csv
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any, cast
 
@@ -138,3 +138,24 @@ def write_jsonl(records: Iterable[dict[str, Any]], path: Path) -> int:
             f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
             n += 1
     return n
+
+
+def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
+    """Opens an image file a record names, relative to the dataset's folder and never outside it (records models)."""
+    from PIL import Image, UnidentifiedImageError
+
+    path = Path(dataset_path)
+    root = (path if path.is_dir() else path.parent).resolve()
+
+    def open_image(name: Any) -> Any:
+        found = (root / str(name)).resolve()
+        if not found.is_relative_to(root) or not found.is_file():
+            raise CorpusError(f"Image {name!r} is not a file under the dataset folder")
+        try:
+            with Image.open(found) as img:
+                img.load()
+                return img.copy()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise CorpusError(f"Image {name!r} cannot be read: {exc}") from exc
+
+    return open_image
