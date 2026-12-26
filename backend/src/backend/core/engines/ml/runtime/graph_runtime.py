@@ -1,6 +1,7 @@
 """Load and run a model trained from a Model Studio graph (``model_format: mgir-pytorch``).
 
-Standalone on purpose: it imports only numpy, torch, safetensors and Pillow, never ``backend``. The deployment image
+Standalone on purpose: it imports only numpy, torch, safetensors and Pillow (and ``tokenizers`` for a text model trained
+with a tokenizer), never ``backend``. The deployment image
 copies this file next to its server, so evaluation here and predictions in the container turn raw inputs into tensors
 with the same code.
 
@@ -35,7 +36,10 @@ OPTIMIZATION_FILE = "optimization.json"
 METRICS_FILES = ("metrics.json", "source_metrics.json")
 GRAYSCALE_CHANNELS = 1
 TEXT_KIND = "text"  # spec kind of a model whose input is token ids read from text
+LM_KINDS = ("language_model", "masked_language_model")  # spec kinds of graph language models (token ids in and out)
 TOKENIZER_DIR = "tokenizer"  # the tokenizer a text model was trained with (absent for UTF-8 bytes)
+BYTES = "bytes"
+BYTE_VALUES = 256  # byte ids 0-255; training's byte codec puts end of text, mask and padding after them
 
 
 class GraphInputError(ValueError):
@@ -69,16 +73,29 @@ def build_model(model_dir: str | Path) -> Any:
 
 
 def linear_layer_names(model: Any) -> list[str]:
+    """The Linear layers dynamic int8 quantization may replace: not an attention's output projection, which
+    ``nn.MultiheadAttention`` reads as a plain weight (torch marks it ``NonDynamicallyQuantizableLinear``)."""
     from torch import nn
 
-    return [name for name, m in model.named_modules() if isinstance(m, nn.Linear)]
+    keep = nn.modules.linear.NonDynamicallyQuantizableLinear
+    return [name for name, m in model.named_modules() if isinstance(m, nn.Linear) and not isinstance(m, keep)]
 
 
 def quantize_dynamic(model: Any, layers: Sequence[str]) -> Any:
     import torch
 
     quantize: Any = torch.ao.quantization.quantize_dynamic  # untyped in torch
-    return quantize(model, set(layers), dtype=torch.qint8)
+    quantized = quantize(model, set(layers), dtype=torch.qint8)
+    for module in quantized.modules():
+        # The encoder layer's inference fast path reads linear1.weight.device, but a quantized Linear's weight is a
+        # method; torch skips that path for a layer with a forward pre-hook, so a no-op hook keeps it on the int8 path.
+        if isinstance(module, torch.nn.TransformerEncoderLayer):
+            module.register_forward_pre_hook(_keep_off_fast_path)
+    return quantized
+
+
+def _keep_off_fast_path(module: Any, args: Any) -> None:
+    return None
 
 
 def image_array(img: Any, size: Sequence[int]) -> np.ndarray:
@@ -108,6 +125,33 @@ def normalise_images(x: np.ndarray, mean: Sequence[float] | None, std: Sequence[
     return out
 
 
+class TextCodec:
+    """Text to token ids as training encoded it: UTF-8 bytes, or the saved ``tokenizer/tokenizer.json`` read with the
+    ``tokenizers`` library (the engine of the fast tokenizer training used; no ``transformers`` in the image)."""
+
+    def __init__(self, model_dir: Path, saved: str) -> None:
+        self.tokenizer: Any = None
+        if saved and saved != BYTES:
+            from tokenizers import Tokenizer  # only for models trained with a tokenizer
+
+            self.tokenizer = Tokenizer.from_file(str(model_dir / saved / "tokenizer.json"))
+
+    def encode(self, text: str) -> list[int]:
+        if self.tokenizer is None:
+            return list(text.encode("utf-8"))
+        return list(self.tokenizer.encode(text, add_special_tokens=False).ids)
+
+    def decode(self, ids: Sequence[int]) -> str:
+        if self.tokenizer is None:
+            return bytes(i for i in ids if 0 <= i < BYTE_VALUES).decode("utf-8", errors="replace")
+        return str(self.tokenizer.decode(list(ids), skip_special_tokens=True))
+
+
+def first_output(out: Any) -> Any:
+    """The prediction of a model whose further outputs are scalar losses (a mixture of experts' load balancing)."""
+    return out[0] if isinstance(out, tuple) else out
+
+
 @dataclass
 class GraphModel:
     model: Any
@@ -115,6 +159,7 @@ class GraphModel:
     info: dict[str, Any] = field(default_factory=dict)
     directory: Path = Path()
     device: str = "cpu"
+    _codec: TextCodec | None = field(default=None, repr=False)
 
     @property
     def runs_on_cpu_only(self) -> bool:
@@ -154,6 +199,8 @@ class GraphModel:
             return torch.rand(batch, *[int(v) for v in self.spec["image_size"]])
         if self.kind == TEXT_KIND:  # token ids [B, T]
             return torch.zeros(batch, int(self.spec["text"]["length"]), dtype=torch.long)
+        if self.kind in LM_KINDS:
+            return torch.zeros(batch, int(self.spec["block_size"]), dtype=torch.long)
         return torch.randn(batch, len(self.spec.get("features") or []))
 
     def standardise(self, x: np.ndarray) -> np.ndarray:
@@ -186,16 +233,56 @@ class GraphModel:
             raise GraphInputError("Inputs contain missing values")
         return self.standardise(out)
 
+    @property
+    def codec(self) -> TextCodec:
+        """How this text or language model turns text into token ids (cached after the first use)."""
+        if self._codec is None:
+            saved = (self.spec.get("text") or {}).get("tokenizer") or self.spec.get("tokenizer") or BYTES
+            self._codec = TextCodec(self.directory, str(saved))
+        return self._codec
+
     def text_array(self, texts: Sequence[str]) -> np.ndarray:
-        """Texts as ``[N, T]`` token ids, encoded, truncated and padded as in training."""
+        """Texts as ``[N, T]`` token ids, encoded, truncated and padded on the right as in training."""
         if self.kind != TEXT_KIND:
             raise GraphInputError("This model does not take text")
-        from backend.core.engines.ml.modalities.text.classification import encode_texts  # text models only
-        from backend.core.engines.ml.modalities.text.codec import load_codec
+        length, pad = int(self.spec["text"]["length"]), int(self.spec["text"].get("pad_id") or 0)
+        out = np.full((len(texts), length), pad, dtype=np.int64)
+        for i, text in enumerate(texts):
+            ids = self.codec.encode(str(text))[:length]
+            out[i, : len(ids)] = ids
+        return out
 
-        saved = self.spec["text"].get("tokenizer") or "bytes"
-        codec = load_codec(saved if saved == "bytes" else self.directory / saved)
-        return encode_texts(codec, [str(t) for t in texts], int(self.spec["text"]["length"]))
+    def generate(
+        self, prompt: str, max_new_tokens: int = 40, temperature: float = 1.0, top_k: int = 0, seed: int | None = None
+    ) -> dict[str, Any]:
+        """Continue ``prompt`` with a causal graph language model: greedy at temperature 0, else sampling from the
+        softmax at ``temperature`` over the ``top_k`` likeliest tokens (0 = all). The model sees the last
+        ``block_size`` tokens; generation stops at end of text."""
+        import torch
+
+        if self.kind != "language_model":
+            raise GraphInputError("Only a causal language model (language_modeling) generates text")
+        block, eos = int(self.spec["block_size"]), self.spec.get("eos_id")
+        ids = self.codec.encode(prompt) or ([int(eos)] if eos is not None else [0])
+        generator = torch.Generator().manual_seed(seed) if seed is not None else None
+        new: list[int] = []
+        with torch.no_grad():
+            for _ in range(max_new_tokens):
+                context = torch.tensor([(ids + new)[-block:]], dtype=torch.long, device=self.device)
+                logits = first_output(self.model(context))[0, -1].float().cpu()
+                if temperature <= 0:
+                    token = int(logits.argmax())
+                else:
+                    logits = logits / temperature
+                    if 0 < top_k < logits.shape[-1]:
+                        cutoff = logits.topk(top_k).values[-1]
+                        logits = logits.masked_fill(logits < cutoff, float("-inf"))
+                    token = int(torch.multinomial(logits.softmax(-1), 1, generator=generator))
+                if eos is not None and token == int(eos):
+                    break
+                new.append(token)
+        completion = self.codec.decode(new)
+        return {"prompt": prompt, "completion": completion, "text": prompt + completion, "tokens": len(new)}
 
     def predict_texts(self, texts: Sequence[str], top_k: int = 3) -> list[dict[str, Any]]:
         return self.predictions(self.forward(self.text_array(texts)), top_k)
@@ -236,7 +323,7 @@ class GraphModel:
         with torch.no_grad():
             for start in range(0, len(x), batch_size):
                 chunk = torch.from_numpy(x[start : start + batch_size]).to(self.device)
-                outs.append(self.model(chunk).float().cpu())
+                outs.append(first_output(self.model(chunk)).float().cpu())
         return torch.cat(outs) if outs else torch.empty(0)
 
     def predictions(self, outputs: Any, top_k: int = 3) -> list[dict[str, Any]]:

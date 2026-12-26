@@ -31,7 +31,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
+`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
 
 ### Imported by
 
@@ -53,6 +53,7 @@ None.
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_estimators.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`

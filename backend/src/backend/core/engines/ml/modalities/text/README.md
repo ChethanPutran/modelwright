@@ -26,10 +26,11 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 - `tokenization_config.py`: Tokenizer training stage config: the single source of its defaults and limits.
 - `tokenizer.py`: Train a tokenizer on a corpus with Hugging Face `tokenizers` and save it as a fast tokenizer directory that `AutoTokenizer.from_pretrained` loads.
 - `trainer.py`: Train or fine-tune a language model on a text dataset, on CPU or GPU.
+- `windows.py`: Token windows of a corpus and how a graph language model is scored on them (training programs and evaluation).
 
 ### Used by other packages (its public interface)
 
-`classification.TEXT_KIND`, `classification.encode_texts`, `classification.load_text_table`, `codec.CodecError`, `codec.TokenCodec`, `codec.load_codec`, `codec.save_codec`, `corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
+`classification.TEXT_KIND`, `classification.load_text_table`, `codec.CodecError`, `codec.codec_of_model`, `codec.load_codec`, `codec.save_codec`, `corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`, `windows.MASK_RATE`, `windows.inputs_and_labels`, `windows.score_windows`, `windows.split_windows`, `windows.token_scores`, `windows.token_windows`
 
 ### Depends on
 
@@ -37,7 +38,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `engines.ml.inference`, `engines.ml.modalities.image_text`, `engines.ml.runtime`, `engines.model_studio`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.image_text`, `engines.model_studio`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -48,6 +49,7 @@ None.
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`

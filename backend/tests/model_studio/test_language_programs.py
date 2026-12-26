@@ -12,8 +12,9 @@ import torch
 
 from backend.core.engines.ml.modalities.text.codec import ByteCodec, codec_of_model
 from backend.core.engines.ml.modalities.text.tokenizer import train_tokenizer
+from backend.core.engines.ml.modalities.text.windows import mask_tokens
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
-from backend.core.engines.model_studio.language import LanguageModelError, mask_tokens
+from backend.core.engines.model_studio.language import LanguageModelError
 
 VOCAB = ByteCodec().vocab_size
 TEXT = "the cat sat on the mat. the dog sat on the log. " * 3

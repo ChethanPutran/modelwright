@@ -52,7 +52,10 @@ def _tabular(gm: graph_runtime.GraphModel, path: Path) -> tuple[np.ndarray, list
         raise GraphTrainingError(
             f"{path.name} lacks column(s) the model was trained with: {', '.join(map(str, missing[:8]))}"
         )
-    x = gm.tabular_array(frame[features].to_numpy(dtype=np.float32).tolist())
+    if gm.kind == graph_runtime.TEXT_KIND:  # token ids from the text column, encoded as in training
+        x = gm.text_array(frame[features[0]].fillna("").astype(str).tolist())
+    else:
+        x = gm.tabular_array(frame[features].to_numpy(dtype=np.float32).tolist())
     labels = frame[targets].to_numpy().tolist() if len(targets) > 1 else frame[targets[0]].tolist()
     return x, labels, frame
 
@@ -163,6 +166,8 @@ def evaluate_graph_model(
     report = report or (lambda p, m: None)
     report(5, f"Loading graph model {model_path}")
     gm = graph_runtime.load(model_path)
+    if gm.kind in graph_runtime.LM_KINDS:
+        return evaluate_graph_language_model(gm, model_path, dataset_path, report)
     path = Path(dataset_path)
     report(15, f"Reading {path.name}")
     files: list[str] | None = None
@@ -235,9 +240,65 @@ def evaluate_graph_model(
     }
 
 
+def evaluate_graph_language_model(
+    gm: graph_runtime.GraphModel, model_path: str, dataset_path: str, report: Callable[[float, str], None]
+) -> dict[str, Any]:
+    """Perplexity, loss and token accuracy of a graph language model on a text corpus, cut into windows as in
+    training; the windows training held out when the corpus is the one it trained on, else all of them."""
+    from backend.core.engines.ml.modalities.text.codec import codec_of_model  # text models only
+    from backend.core.engines.ml.modalities.text.corpus import load_texts
+    from backend.core.engines.ml.modalities.text.windows import MASK_RATE, score_windows, split_windows, token_windows
+
+    causal = gm.kind == "language_model"
+    report(15, f"Reading {Path(dataset_path).name}")
+    codec = codec_of_model(model_path, gm.spec)
+    texts = load_texts(dataset_path)
+    if not texts:
+        raise GraphTrainingError(f"No texts found in {dataset_path}")
+    windows = token_windows(codec, texts, int(gm.spec["block_size"]) + int(causal))
+    trained = graph_runtime.training_metrics(model_path)
+    seed = recorded_split_seed(trained)
+    split = "all"
+    if trained.get("dataset_path") == str(Path(dataset_path).resolve()) and trained.get("dataset_rows") == len(windows):
+        _, val_idx = split_windows(len(windows), float(trained.get("validation_split", 0)), seed)
+        if len(val_idx):
+            windows, split = windows[val_idx], "validation"
+    report(30, f"Scoring {len(windows)} windows ({split})")
+    started = time.perf_counter()
+    scores = score_windows(
+        gm.model, windows, causal, codec, seed, float(gm.spec.get("mask_rate", MASK_RATE)), gm.device
+    )
+    seconds = time.perf_counter() - started
+    metrics = {k: round(v, 6) if isinstance(v, float) else v for k, v in scores.items()}
+    metrics.update({"evaluated_samples": len(windows), "samples_per_second": round(len(windows) / max(seconds, 1e-6), 1)})
+    samples: list[dict[str, Any]] = []
+    if causal:
+        report(90, "Generating sample continuations")
+        for text in texts[:SAMPLES]:
+            prompt = text[: max(1, len(text) // 4)]
+            samples.append(gm.generate(prompt, max_new_tokens=20, temperature=0))
+    return {
+        "metrics": metrics,
+        "samples": samples,
+        "task": str(gm.spec.get("task") or ("language_modeling" if causal else "masked_language_modeling")),
+        "learning_task": str(gm.spec.get("task") or "language_modeling"),
+        "classes": [],
+        "model_path": model_path,
+        "dataset_path": dataset_path,
+        "split": split,
+        "model_format": graph_runtime.FORMAT,
+        "optimization": gm.info.get("format"),
+    }
+
+
 def headline(result: dict[str, Any]) -> str:
     """One line for the run summary."""
     m = result["metrics"]
+    if "perplexity" in m:
+        return (
+            f"perplexity {m['perplexity']}, token accuracy {m['token_accuracy']} on "
+            f"{m['evaluated_samples']} {result['split']} windows"
+        )
     if result["task"] == "clustering":
         return f"{m['clusters_used']} clusters, silhouette {m.get('silhouette', 'n/a')} on {m['evaluated_samples']} rows"
     if result["task"] == "embedding":
