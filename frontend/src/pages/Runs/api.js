@@ -90,3 +90,10 @@ export const listArtifacts = (kind) => apiService.request('/pipelines/artifacts'
 export const listComparisons = (kind) => apiService.request('/comparisons', { params: { kind: kind || undefined } });
 export const createComparison = (body) => apiService.request('/comparisons', { method: 'POST', data: body });
 export const deleteComparison = (id) => apiService.request(`/comparisons/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+/** A page of the project's experiments, newest first: { items, next_cursor }. */
+export const listExperiments = (limit = 50, cursor) => apiService.request('/experiments', { params: { limit, cursor: cursor || undefined } });
+/** One experiment with its runs, each arm's means and intervals, and the differences to the baseline. */
+export const getExperiment = (id) => apiService.request(`/experiments/${encodeURIComponent(id)}`);
+/** Pause, resume or stop the whole experiment. */
+export const controlExperiment = (id, action) => apiService.request(`/experiments/${encodeURIComponent(id)}/${action}`, { method: 'POST' });

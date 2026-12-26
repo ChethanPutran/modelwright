@@ -12,7 +12,7 @@ Saved run comparisons (d21 "Compare"): a named set of runs of one kind that a pr
 
 ### Files
 
-- `__init__.py`: Saved run comparisons (d21 "Compare"): a named set of runs of one kind that a project keeps to open again.
+- `__init__.py`: Saved run comparisons (d21 "Compare"): a named set of runs of one kind, or an experiment, that a project keeps to open again.
 - `store.py`: Saved comparisons as one JSON file each under ``root``; every read and write takes the caller's project.
 
 ### Used by other packages (its public interface)

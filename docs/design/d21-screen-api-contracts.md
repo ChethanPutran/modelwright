@@ -826,6 +826,11 @@ Choices the request leaves open, settled here:
 - `training_flops` counts matrix products, convolutions and attention of the forward pass, times 3 for training.
 - An experiment holds at most 10 arms and 20 seeds; labels and seeds are distinct.
 
+The Compare screen lists the project's experiments and opens one at `/compare?experiment=<id>`: each model's mean and
+interval, its difference to the baseline ("Not significant" when the interval holds 0, "Needs more seeds" under 5 seeds),
+size, compute and time, and pause, resume and stop. `POST /comparisons` saves an experiment with `experiment_id` in place
+of `run_ids`.
+
 ### Assistant
 
 On the Pipeline Canvas, a chat assistant drafts pipeline steps from a goal and explains and proposes fixes for problems; nothing changes until the user applies a proposal.

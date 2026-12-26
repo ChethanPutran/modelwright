@@ -1,6 +1,6 @@
 // Run kinds in the Compare screen: which kinds the runs have, the metrics a kind lines up (declared by its stages in
 // the stage catalog: `compare`), and the step of a run that does that kind of work. Pure functions, no React.
-import { KIND_LABELS } from '../RunsView/runKinds';
+import { KIND_LABELS } from '../RunsView/runKinds.js';
 
 const ORDER = Object.keys(KIND_LABELS);
 
@@ -21,6 +21,12 @@ export const stepOfKind = (run, kind) => {
   const steps = run?.steps || [];
   return steps.find((s) => run?.step_kinds?.[s.node_id] === kind) || steps[steps.length - 1];
 };
+
+/** The Compare screen on an experiment. */
+export const experimentPath = (id) => `/compare?experiment=${encodeURIComponent(id)}`;
+
+/** What a saved comparison opens: its experiment, or its runs. */
+export const savedPath = (c) => (c.experiment_id ? experimentPath(c.experiment_id) : comparePath(c.kind, c.run_ids));
 
 /** The Compare screen on one kind, and on these runs when given. */
 export const comparePath = (kind, runIds = []) => `/compare?kind=${encodeURIComponent(kind)}${runIds.length ? `&runs=${runIds.map(encodeURIComponent).join(',')}` : ''}`;

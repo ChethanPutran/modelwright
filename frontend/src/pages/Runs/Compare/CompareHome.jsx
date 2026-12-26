@@ -1,21 +1,23 @@
-// The Compare screen's start (/compare): the project's saved comparisons, and "Compare new", which asks what to compare.
+// The Compare screen's start (/compare): the project's saved comparisons and experiments, and "Compare new", which asks what to compare.
 // A comparison holds runs of one kind, so the choice is the kind (training, evaluation, ...) among the kinds that have
 // runs; then only runs of that kind are offered.
 import { useState } from 'react';
 import { Alert, Box, Button, ButtonBase, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, useConfirm } from '../../../components/ui';
+import { Panel, StatusDot, useConfirm } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import { DeleteOutline } from '@mui/icons-material';
 import useApiData from '../../../hooks/useApiData';
-import { deleteComparison, listComparisons, listRuns } from '../api';
+import { deleteComparison, listComparisons, listExperiments, listRuns } from '../api';
 import { KIND_LABELS } from '../RunsView/runKinds';
-import { comparableKinds, comparePath } from './compareKinds';
+import { comparableKinds, comparePath, experimentPath, savedPath } from './compareKinds';
 import { LIST_PANEL_BODY_SX } from '../../../components/ui/tableStyles';
 
 const when = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const ELLIPSIS = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 export default function CompareHome({ runs: known = null }) {
   const navigate = useNavigate();
@@ -24,6 +26,7 @@ export default function CompareHome({ runs: known = null }) {
   const [error, setError] = useState(null);
   const saved = useApiData(() => listComparisons(), 'saved-comparisons');
   const runs = useApiData(() => (known ? Promise.resolve(known) : listRuns(100)), 'runs-for-kinds');
+  const experiments = useApiData(() => listExperiments(), 'experiments');
   const kinds = comparableKinds(runs.data);
   const items = saved.data || [];
 
@@ -73,10 +76,10 @@ export default function CompareHome({ runs: known = null }) {
             <TableBody>
               {items.map((c) => (
                 <TableRow key={c.id} hover tabIndex={0} role="link" aria-label={`Open ${c.name}`} sx={{ cursor: 'pointer' }}
-                          onClick={() => navigate(comparePath(c.kind, c.run_ids))} onKeyDown={(e) => { if (e.key === 'Enter') navigate(comparePath(c.kind, c.run_ids)); }}>
-                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.name}>{c.name}</TableCell>
-                  <TableCell>{KIND_LABELS[c.kind] || c.kind}</TableCell>
-                  <TableCell align="right">{c.run_ids.length}</TableCell>
+                          onClick={() => navigate(savedPath(c))} onKeyDown={(e) => { if (e.key === 'Enter') navigate(savedPath(c)); }}>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, ...ELLIPSIS }} title={c.name}>{c.name}</TableCell>
+                  <TableCell>{c.experiment_id ? 'Experiment' : KIND_LABELS[c.kind] || c.kind}</TableCell>
+                  <TableCell align="right">{c.experiment_id ? '—' : c.run_ids.length}</TableCell>
                   <TableCell>{`${when(c.created_at)}${c.created_by?.name ? ` · ${c.created_by.name}` : ''}`}</TableCell>
                   <TableCell align="right">
                     <Can action="write" what="delete a comparison">
@@ -89,6 +92,27 @@ export default function CompareHome({ runs: known = null }) {
           </Table>
         )}
       </Panel>
+
+      {experiments.error && <Alert severity="error">{experiments.error}</Alert>}
+      {(experiments.data?.items || []).length > 0 && (
+        <Panel title="Experiments" bodySx={LIST_PANEL_BODY_SX}>
+          <Table size="small" aria-label="Experiments">
+            <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Models</TableCell><TableCell align="right">Runs</TableCell><TableCell>Status</TableCell><TableCell>Started</TableCell></TableRow></TableHead>
+            <TableBody>
+              {experiments.data.items.map((e) => (
+                <TableRow key={e.id} hover tabIndex={0} role="link" aria-label={`Open ${e.name}`} sx={{ cursor: 'pointer' }}
+                          onClick={() => navigate(experimentPath(e.id))} onKeyDown={(ev) => { if (ev.key === 'Enter') navigate(experimentPath(e.id)); }}>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, ...ELLIPSIS }} title={e.name}>{e.name}</TableCell>
+                  <TableCell sx={{ maxWidth: 320, ...ELLIPSIS }} title={e.arms.join(', ')}>{e.arms.join(', ')}</TableCell>
+                  <TableCell align="right">{`${e.runs_completed} of ${e.runs_total}`}</TableCell>
+                  <TableCell><StatusDot status={e.status} /></TableCell>
+                  <TableCell>{when(e.created_at)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Panel>
+      )}
     </Box>
   );
 }
