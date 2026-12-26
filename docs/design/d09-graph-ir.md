@@ -150,6 +150,15 @@ What MGIR expresses statically:
 | Train/eval differences (dropout, BatchNorm) | Implicit module mode, as in PyTorch | `self.training` |
 | Weight sharing | `shares: "<node id>"` (same component, same params) | Re-use the same member module |
 | Weight tying across components | `ties: [{"dst": "head.weight", "src": "tok_emb.weight"}]` with a shape check | `self.head.weight = self.tok_emb.weight` |
+
+> As implemented (B2, ISS-0585): `shares: "<node id>"` ties the node's `weight` to that node's `weight`, which is the
+> tying row above written on the node (there is no separate `ties` field). A component offers a weight through
+> `Component.weight_shape` (`Linear` `[out, in]`, `Embedding` `[num, dim]`), the shapes must be equal and ties do not
+> chain (E-STRUCT-011). Other parameters, such as the Linear's bias, stay the node's own. The shared tensor is counted
+> once, on the source. Generated code calls `mgir_tie_weights(self, {"head.weight": "embed.weight"})`, which ties the
+> tensors and adds state-dict hooks: the tied name is left out of `state_dict()` and filled back on load, so weight
+> files (safetensors refuses shared tensors) hold one copy and every save and load site works unchanged. Reusing a
+> whole member module stays unimplemented. `enabled_if` is still refused (E-STRUCT-008).
 | KV cache / incremental decoding state | Explicit `Optional` state ports on attention components; caching policy is a lowering option | Component-specific code |
 
 What MGIR **does not** express, by design: data-dependent branching (`if x.sum() > 0`), loops with data-dependent trip counts, early exit, dynamic routing that changes graph structure (mixture-of-experts token dispatch is offered as a library component whose internals are code, not as graph control flow), Python side effects. These must be **custom-code nodes** (section 8). This is the same boundary `torch.export` draws (it needs `torch.cond` for data-dependent branches), so importers and the IR agree on what is "graph".
@@ -519,6 +528,19 @@ Shape-function options, in order of preference:
 The validator never executes user code in the API process. Declarative and expression rules are data and safe to evaluate there.
 
 ## 9. Component library specification
+
+> As implemented (B2, ISS-0585): `component_packs_language.py` adds the language-model layers:
+> `core.attn.CrossAttention` (`nn.MultiheadAttention` with `kdim`, optional bool `key_padding_mask`, True = padding),
+> `core.attn.TransformerDecoderLayer` (`causal`, `norm_first`, `cross_attention` with an optional `memory` input; without
+> cross-attention it lowers to a causal `nn.TransformerEncoderLayer`), `core.nn.PositionalEmbedding` (learned, checks the
+> sequence symbol's `max` against `max_len`), `core.nn.SinusoidalPositionalEncoding`, `core.nn.GatedMLP` (SwiGLU or
+> GeGLU), `pack.ssm.MambaBlock` (the selective-scan mixer in plain PyTorch, a sequential scan) and
+> `pack.moe.MixtureOfExperts` (top-k routing, capacity factor, second output `aux_loss`, the Switch load-balancing
+> loss). `core.attn.MultiheadSelfAttention` gains `causal`, `num_kv_heads` (grouped-query) and `rope` / `rope_base`;
+> with GQA or RoPE it lowers to the `MgirAttention` helper (`q_proj`, `k_proj`, `v_proj`, `out_proj`, scaled dot-product
+> attention), otherwise to `nn.MultiheadAttention` as before. A port may be `optional` (`PortSpec.optional`, shown in the
+> catalog): it may stay unconnected, the shape rule does not see it and the lowering receives `None`. Symbols keep
+> their declared `max` in `ShapeEnv.maxima` (`upper_bound`).
 
 > As implemented (`feat/component-packs`): besides `mgir-core` (`components.py`), `component_packs.py` registers
 > layers that have no single `torch.nn` class: `pack.ssm.DiagonalSSM` (S4D-style diagonal state space, FFT

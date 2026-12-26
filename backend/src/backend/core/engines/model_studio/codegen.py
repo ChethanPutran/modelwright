@@ -16,7 +16,7 @@ import re
 from importlib import metadata
 from typing import Any
 
-from backend.core.engines.model_studio.component_packs import HELPERS
+from backend.core.engines.model_studio.component_packs import HELPERS, TIE_HELPER
 from backend.core.engines.model_studio.config import GENERATOR_VERSION
 from backend.core.engines.model_studio.mgir import content_hash
 from backend.core.engines.model_studio.validator import GRAPH_IN, SUBGRAPH_CATEGORY, Analysis, Endpoint
@@ -109,7 +109,14 @@ def _torch_version() -> str | None:
 
 def _helpers(a: Analysis) -> dict[str, str]:
     """Helper modules (component packs, custom components' classes) used by the definition and its subgraphs."""
-    used = {h: comp.helper_sources.get(h) or HELPERS[h] for comp in a.components.values() for h in comp.helpers}
+    used = {
+        h: comp.helper_sources.get(h) or HELPERS[h]
+        for node, comp in a.components.items()
+        for h in comp.helpers
+        if node not in a.params or h not in comp.optional_helpers or comp.optional_helpers[h](a.params[node])
+    }
+    if a.ties:
+        used[TIE_HELPER] = HELPERS[TIE_HELPER]
     for inner in a.subgraphs.values():
         used |= _helpers(inner)
     return used
@@ -160,6 +167,9 @@ class _Emitter:
             has_member = True
         if not has_member:
             lines.append("        # No layers with parameters: forward uses tensor operations only.")
+        if a.ties:
+            ties = {f"{node}.weight": f"{source}.weight" for node, source in a.ties.items()}
+            lines.append(f"        mgir_tie_weights(self, {ties!r})")
 
         args = ", ".join(f"{p.name}: torch.Tensor" for p in definition.inputs)
         returns = (
@@ -171,7 +181,7 @@ class _Emitter:
         for node in a.order:
             comp = a.components[node.id]
             sources = a.inputs_of.get(node.id, {})
-            ins = {port.name: _var(a, sources[port.name]) for port in comp.inputs}
+            ins = {port.name: _var(a, sources[port.name]) if port.name in sources else "None" for port in comp.inputs}
             if comp.category == SUBGRAPH_CATEGORY:
                 call = f"self.{node.id}({', '.join(ins[p.name] for p in comp.inputs)})"
             else:
