@@ -243,6 +243,18 @@ def _server(ctx: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(module.app)
 
 
+def test_a_body_that_is_not_json_is_refused_and_not_counted_as_an_error(
+    classifier: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ISS-0464: an image uploaded as a form made the server answer 500, which opened error-rate alerts."""
+    from backend.core.engines.ml.serving.deploy import build_context
+
+    client = _server(build_context(str(classifier[0]), tmp_path / "ctx"), monkeypatch)
+    upload = client.post("/predict", files={"file": ("a.png", b"\x89PNG\xff\xfe")})
+    assert upload.status_code == 422 and upload.json()["detail"][0]["loc"][0] == "body"
+    assert client.get("/metrics").json()["errors"] == 0
+
+
 def test_graph_server_predicts_table_rows(
     classifier: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
