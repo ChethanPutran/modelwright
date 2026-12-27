@@ -376,7 +376,7 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
 Guided projects after "Hidden planets" and "Safe wells", one PR each, with attention and Transformer blocks written by us
 instead of torch's. They include engine work the roadmap needs:
 
-- [ ] Diffusion and flow matching guided project. Training saves the generated pictures and the run page shows them.
+- [x] Diffusion and flow matching: the guided project "Galaxy painter". Training saves the generated pictures and the run page shows them.
 - [ ] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrap
   `nn.MultiheadAttention` and `nn.Transformer*`.
 - [ ] Image captioning and video classification (training exists).

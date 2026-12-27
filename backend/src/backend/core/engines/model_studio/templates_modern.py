@@ -23,6 +23,7 @@ SWIGLU_HIDDEN = 344  # about 8/3 of the width, the usual SwiGLU size
 RMS_NORM = "core.nn.RMSNorm@1"
 KV_RANK = 32
 DIT_IMAGE, DIT_PATCH, DIT_DEPTH = 32, 4, 4
+DIT_FEATURES = 16  # channels per pixel before the last layer
 
 
 def _swiglu(g: _Graph, prefix: str, x: str) -> str:
@@ -99,8 +100,8 @@ def tiny_dit() -> dict[str, Any]:
     g = _Graph(
         "tiny_dit",
         f"Diffusion Transformer (DiT, small): {DIT_PATCH} x {DIT_PATCH} patches of a noisy {DIT_IMAGE} x {DIT_IMAGE} "
-        f"image, learned positions, {DIT_DEPTH} blocks conditioned on the timestep through adaLN-Zero, and a linear "
-        "layer back to pixels. Train it with the diffusion program (it predicts noise) or flow matching (velocity).",
+        f"image, learned positions, {DIT_DEPTH} blocks conditioned on the timestep through adaLN-Zero, a linear "
+        "layer back to pixels and a convolution that blends the patches. Train it with the diffusion program (it predicts noise) or flow matching (velocity).",
         [
             {"name": "x", "type": {"dtype": "float32", "shape": ["B", 3, DIT_IMAGE, DIT_IMAGE]}},
             {"name": "t", "type": {"dtype": "float32", "shape": ["B"]}},
@@ -116,8 +117,12 @@ def tiny_dit() -> dict[str, Any]:
     for i in range(1, DIT_DEPTH + 1):
         x = g.add(f"block{i}", "pack.diffusion.DiTBlock@1", block, {"x": x, "cond": time})
     x = g.add("norm", "core.nn.LayerNorm@1", {"normalized_shape": WIDTH, "eps": 1e-6}, {"x": x})
-    pixels = {"dim": WIDTH, "channels": 3, "patch_size": DIT_PATCH, "image_size": DIT_IMAGE}
-    return g.package({"prediction": g.add("pixels", "pack.vision.Unpatchify@1", pixels, {"x": x})})
+    pixels = {"dim": WIDTH, "channels": DIT_FEATURES, "patch_size": DIT_PATCH, "image_size": DIT_IMAGE}
+    x = g.add("pixels", "pack.vision.Unpatchify@1", pixels, {"x": x})
+    x = g.add("act", "core.act.SiLU@1", {}, {"x": x})
+    # Each patch is turned into pixels on its own; this layer sees across the patch borders, which would show as tiles.
+    blend = {"in_channels": DIT_FEATURES, "out_channels": 3, "kernel_size": 3, "padding": 1}
+    return g.package({"prediction": g.add("blend", "core.nn.Conv2d@1", blend, {"x": x})})
 
 
 def modern_templates() -> list[dict[str, Any]]:
