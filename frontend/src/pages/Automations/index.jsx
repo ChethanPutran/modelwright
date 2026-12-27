@@ -71,11 +71,18 @@ export default function Automations() {
     api.getAutomation(selectedId)
       .then((a) => { if (!cancelled) setDraft(a); })
       .catch((e) => !cancelled && fail(e));
+    return () => { cancelled = true; };
+  }, [selectedId]);
+
+  // Read again after every action, so Run Now shows its run.
+  useEffect(() => {
+    if (!selectedId) return undefined;
+    let cancelled = false;
     api.listRuns(selectedId)
       .then((page) => { if (!cancelled) setRuns({ items: page?.items || [], error: null }); })
       .catch((e) => { if (!cancelled) setRuns({ items: [], error: errorText(e) }); });
     return () => { cancelled = true; };
-  }, [selectedId]);
+  }, [selectedId, version]);
 
   const select = (id) => { setNotice(null); setSelectedId(id); };
 
@@ -146,7 +153,7 @@ export default function Automations() {
         subtitle={draft ? [draft.created_by && `Created by ${draft.created_by.name}`, draft.run_as && `runs as the ${draft.run_as}`].filter(Boolean).join(' · ') : ''}
       >
         <Can action="write" what="run an automation"><Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button></Can>
-        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft}>Duplicate</Button></Can>
+        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft?.id}>Duplicate</Button></Can>
         <Can action="write" what="rename an automation"><ActionButton icon={DriveFileRenameOutline} label="Rename…" onClick={rename} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="delete an automation"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={remove} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>
