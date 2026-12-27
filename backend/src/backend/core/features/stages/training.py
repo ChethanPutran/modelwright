@@ -103,12 +103,14 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             if not dataset:
                 raise ValueError("No training data: connect a preprocessing step or set dataset_path")
             check_task(c.modality, c.learning_task)
-            if c.modality in VLM_MODALITIES or job.train_model_config.model_type == VLM_MODEL_TYPE:
+            family = job.train_model_config.model_type
+            # A Model Studio graph reads pictures and texts as records; every other family needs the pretrained route.
+            if family == VLM_MODEL_TYPE or (c.modality in VLM_MODALITIES and family != GRAPH_MODEL_TYPE):
                 return await self._train_vlm(job, dataset)
-            if c.modality != "text" and job.train_model_config.model_type != GRAPH_MODEL_TYPE:
+            if c.modality != "text" and family != GRAPH_MODEL_TYPE:
                 label = get_modality(c.modality).label
                 raise ValueError(f"{label} data trains through a custom graph: set the model family to Custom graph")
-            if job.train_model_config.model_type == GRAPH_MODEL_TYPE:
+            if family == GRAPH_MODEL_TYPE:
                 return await self._train_graph(job, dataset)
             model_name = _model_name(job)
             init = c.init

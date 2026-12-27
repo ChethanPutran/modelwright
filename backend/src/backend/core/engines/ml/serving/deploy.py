@@ -565,6 +565,11 @@ def library_packages(model_source: str) -> str:
     return extra
 
 
+def _example_record(inputs: list[dict[str, Any]]) -> dict[str, Any]:
+    placeholder = {graph_runtime.TEXT: "some text", graph_runtime.IMAGE: "<base64 image>"}
+    return {i["field"]: placeholder.get(i["encoding"], 0.0) for i in inputs}
+
+
 def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, str]:
     """Example requests for the deployment summary (``$API_KEY`` stands for the key when one is required)."""
     key = ' -H "X-API-Key: $API_KEY"' if with_key else ""
@@ -584,15 +589,17 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
         body = {"prompt": "Once upon a time", "max_new_tokens": 40, "temperature": 0.8, "top_k": 40}
         out["generate"] = post.format(path="generate", body=json.dumps(body))
     elif spec.get("kind") == graph_runtime.SEQ2SEQ_KIND:
-        out["generate"] = post.format(path="generate", body=json.dumps({"prompt": "a source text"}))
+        sources = graph_runtime.source_inputs(spec)
+        only_text = len(sources) == 1 and sources[0]["encoding"] == graph_runtime.TEXT
+        body = {"prompt": "a source text"} if only_text else {"record": _example_record(sources)}
+        out["generate"] = post.format(path="generate", body=json.dumps(body))
     elif spec.get("kind") == graph_runtime.TEXT_KIND:
         out["predict"] = post.format(path="predict", body=json.dumps({"texts": ["a short text to classify"]}))
     elif spec.get("kind") in graph_runtime.LM_KINDS:
         pass  # a masked language model has no serving endpoint yet
     elif spec.get("kind") == graph_runtime.RECORDS_KIND:
-        placeholder = {graph_runtime.TEXT: "some text", graph_runtime.IMAGE: "<base64 image>"}
-        record = {i["field"]: placeholder.get(i["encoding"], 0.0) for i in spec.get("inputs") or []}
-        out["predict"] = post.format(path="predict", body=json.dumps({"records": [record]}))
+        body = {"records": [_example_record(spec.get("inputs") or [])]}
+        out["predict"] = post.format(path="predict", body=json.dumps(body))
     elif spec.get("kind") == "image_folder":
         out["predict"] = (
             f"curl -X POST {endpoint}/predict{key} -H 'Content-Type: application/json' "

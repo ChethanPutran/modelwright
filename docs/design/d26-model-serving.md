@@ -50,7 +50,8 @@ Out (for now): autoscaling, multi-model servers, Triton or TorchServe, request t
 > Encoder-decoder graphs (C3, ISS-0593): a `seq2seq` model serves `POST /generate` with the source as `prompt`,
 > decoded greedily (`"decoding": "greedy"`; temperature and top-k are not used). `GraphModel.translate` encodes the
 > source once: the program records in `spec.encoder_modules` the layers fed by the source alone, and `EncodeOnce`
-> caches their outputs for the whole decode while the decoder runs once per token. Records models (C1) take
+> caches their outputs for the whole decode while the decoder runs once per token. A model with a picture or several
+> sources takes them by field in `record` instead of `prompt` (`GraphModel.answer`; `/info` lists the fields). Records models (C1) take
 > `{"records": [...]}` on `/predict`, image fields base64, and `/info` lists their `fields`. ONNX export is refused
 > for records, seq2seq and language graphs (it takes one float input).
 

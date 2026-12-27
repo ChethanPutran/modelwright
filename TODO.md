@@ -399,7 +399,9 @@ instead of torch's. They include engine work the roadmap needs:
 - [x] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrapped
   `nn.MultiheadAttention` and `nn.Transformer*`.
 - [x] The guided project "Ship's log" uses them: an encoder-decoder turns logbook entries into weather records.
-- [ ] Image captioning and video classification (training exists).
+- [x] Image captioning: the guided project "Street eyes". The seq2seq program reads pictures, or several sources, as well
+  as text.
+- [ ] Video classification (training exists).
 - [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
 - [ ] Video generation: the same work as roadmap item 5; build it once.
 - [ ] Live video question answering: needs a video-text trainer (data can be featurized, nothing trains on it).

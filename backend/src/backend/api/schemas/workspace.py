@@ -180,6 +180,8 @@ StoryDrawing = Literal[
     "noise_to_galaxy",
     "ship_at_sea",
     "logbook",
+    "street",
+    "picture_to_words",
 ]
 
 

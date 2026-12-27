@@ -72,7 +72,10 @@ class PredictRequest(BaseModel):
 
 
 class GenerateRequest(BaseModel):
-    prompt: str = Field(..., max_length=MAX_TEXT_CHARS)
+    prompt: str = Field("", max_length=MAX_TEXT_CHARS)
+    record: dict[str, Any] | None = Field(
+        None, description="an encoder-decoder's sources by field (GET /info lists them); a picture in base64"
+    )
     max_new_tokens: int = Field(40, ge=1, le=MAX_NEW_TOKENS)
     temperature: float = Field(1.0, ge=0.0, le=5.0, description="0 = greedy")
     top_k: int = Field(0, ge=0, description="sample from the k likeliest tokens (0 = all)")
@@ -165,8 +168,14 @@ def clip_predictions(clips, top_k):
 @app.post("/generate")
 def generate(req: GenerateRequest):
     started = time.time()
-    if gm.kind == graph_runtime.SEQ2SEQ_KIND:  # encoder-decoder: the prompt is the source, decoded greedily
-        out = gm.translate([req.prompt], req.max_new_tokens)[0]
+    if gm.kind == graph_runtime.SEQ2SEQ_KIND:  # encoder-decoder, decoded greedily
+        if req.record is None and gm.text_source is None:
+            raise HTTPException(400, "Send this model's sources in 'record'; GET /info lists their fields")
+        record = req.record if req.record is not None else {gm.text_source["field"]: req.prompt}
+        try:
+            [out] = gm.answer([record], lambda b: _decode([b])[0], req.max_new_tokens)
+        except (graph_runtime.GraphInputError, ValueError, TypeError) as exc:
+            raise HTTPException(400, str(exc)) from exc
         return {"prompt": req.prompt, "completion": out["output"], "text": out["output"], "tokens": out["tokens"],
                 "decoding": "greedy", "seconds": round(time.time() - started, 3)}
     if gm.kind != "language_model":

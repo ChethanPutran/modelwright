@@ -50,7 +50,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
 - `programs.py`: The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
 - `records_program.py`: Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1).
-- `seq2seq_program.py`: Training program ``seq2seq``: an encoder-decoder graph on (source, target) text pairs (C2).
+- `seq2seq_program.py`: Training program ``seq2seq``: an encoder-decoder graph that reads its sources and writes a target text (C2).
 - `shapes.py`: Symbolic tensor types and the shape environment (d09 §6).
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).

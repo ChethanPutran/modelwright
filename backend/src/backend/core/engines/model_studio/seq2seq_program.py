@@ -1,13 +1,15 @@
-"""Training program ``seq2seq``: an encoder-decoder graph on (source, target) text pairs (C2).
+"""Training program ``seq2seq``: an encoder-decoder graph that reads its sources and writes a target text (C2).
 
-The graph takes two int64 inputs, the source ids ``[B, S]`` and the decoder ids ``[B, T]`` (in that order), and its
-first output is logits ``[B, T, V]``. Records hold ``source_field`` and ``target_field`` (default ``source`` and
-``target``), encoded with the ``tokenizer_path`` tokenizer or UTF-8 bytes. Teacher forcing: the decoder sees the target
+The graph's last input is the decoder ids, int64 ``[B, T]``; every input before it is a source: text (int64 ``[B, S]``),
+a picture (float ``[B, C, H, W]``) or numbers, read from a record field as the ``records`` program does. Its first output
+is logits ``[B, T, V]``. With one source the field is ``source_field`` (default: the input's name, else ``source``); with
+several, each reads the field with its own name or the one ``input_map`` gives it. The target text is in
+``target_field`` (default ``target``). Texts are encoded with the ``tokenizer_path`` tokenizer or UTF-8 bytes. Teacher forcing: the decoder sees the target
 shifted right behind a start token (the padding id, as T5 does) and is scored against the target followed by end of
-text; padding is not scored. ``S`` and ``T`` are the inputs' lengths (their value, a symbol's ``max``, else its
+text; padding is not scored. ``S`` and ``T`` are the text inputs' lengths (their value, a symbol's ``max``, else its
 example). Validation reports ``loss``, ``perplexity`` and ``token_accuracy`` (teacher-forced) and, decoding greedily,
 ``bleu`` (corpus BLEU-4) and ``exact_match`` on up to 256 pairs (``ml/evaluation/seq2seq.py``). Encoding and decoding are
-``graph_runtime.seq2seq_arrays`` and ``greedy_decode``, so evaluation and the server do exactly the same.
+``graph_runtime.source_arrays``, ``target_arrays`` and ``greedy_decode``, so evaluation and the server do exactly the same.
 """
 
 from __future__ import annotations
@@ -25,15 +27,16 @@ from backend.core.engines.ml.modalities.data import DataError, split_indices, sp
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
 from backend.core.engines.ml.modalities.text.windows import token_scores
 from backend.core.engines.ml.runtime import graph_runtime
-from backend.core.engines.ml.runtime.graph_runtime import SEQ2SEQ_KIND, first_output
-from backend.core.engines.ml.runtime.records import CorpusError, load_records
+from backend.core.engines.ml.runtime.graph_runtime import SEQ2SEQ_KIND, GraphInputError, first_output
+from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
 from backend.core.engines.model_studio.mgir import ModelPackage
+from backend.core.engines.model_studio.records_program import describe_inputs, parse_input_map
 from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL
 from backend.core.engines.model_studio.trainer import build_module
 from backend.core.engines.model_studio.validator import GRAPH_IN, SUBGRAPH_CATEGORY, Analysis, analyze
 
-TOKEN_RANK, LOGITS_RANK, INPUTS = 2, 3, 2
+TOKEN_RANK, LOGITS_RANK, MIN_INPUTS = 2, 3, 2
 
 
 class Seq2SeqError(DataError):
@@ -54,17 +57,17 @@ def _length(a: Analysis, name: str) -> tuple[int, bool]:
 
 
 def check_seq2seq_graph(a: Analysis) -> dict[str, Any]:
-    """Input names, lengths and vocabulary of an encoder-decoder graph, or a clear error."""
+    """The sources, the decoder input's length and the vocabulary of an encoder-decoder graph, or a clear error."""
     d = a.definition
     assert d is not None
-    if len(d.inputs) != INPUTS or not d.outputs:
-        raise Seq2SeqError("A seq2seq graph needs two inputs (source ids [B, S], decoder ids [B, T]) and logits first")
-    for i in d.inputs:
-        t = a.types[(GRAPH_IN, i.name)]
-        if t.dtype not in INTEGRAL or t.rank != TOKEN_RANK:
-            raise Seq2SeqError(
-                f"Input '{i.name}' must be int64 token ids [B, length]; it is {t.dtype} of rank {t.rank}"
-            )
+    if len(d.inputs) < MIN_INPUTS or not d.outputs:
+        raise Seq2SeqError("A seq2seq graph needs one source input or more, then decoder ids [B, T], and logits first")
+    *sources, decoder = [i.name for i in d.inputs]
+    t = a.types[(GRAPH_IN, decoder)]
+    if t.dtype not in INTEGRAL or t.rank != TOKEN_RANK:
+        raise Seq2SeqError(
+            f"The last input '{decoder}' must be the decoder's int64 token ids [B, T]; it is {t.dtype} of rank {t.rank}"
+        )
     logits = a.types[a.output_sources[d.outputs[0].name].key]
     vocab = int(logits.shape[-1]) if logits.rank == LOGITS_RANK and logits.shape[-1].is_number else None
     if logits.dtype not in FLOATING or vocab is None:
@@ -72,23 +75,20 @@ def check_seq2seq_graph(a: Analysis) -> dict[str, Any]:
     for extra in d.outputs[1:]:
         if a.types[a.output_sources[extra.name].key].rank != 0:
             raise Seq2SeqError(f"Output '{extra.name}' must be a scalar loss (it is added to the loss)")
-    source_length, _ = _length(a, d.inputs[0].name)
-    encoder = encoder_modules(a, d.inputs[0].name)
-    target_length, fixed = _length(a, d.inputs[1].name)
+    target_length, fixed = _length(a, decoder)
     return {
-        "source_input": d.inputs[0].name,
-        "target_input": d.inputs[1].name,
+        "sources": sources,
+        "target_input": decoder,
         "output_name": d.outputs[0].name,
-        "source_length": source_length,
         "target_length": target_length,
         "fixed_target_length": fixed,
         "vocab_size": vocab,
-        "encoder_modules": encoder,
+        "encoder_modules": encoder_modules(a, sources),
     }
 
 
-def encoder_modules(a: Analysis, source: str) -> list[str]:
-    """The layers (``self.<node id>``) whose inputs come from the source alone: decoding runs them once."""
+def encoder_modules(a: Analysis, sources: list[str]) -> list[str]:
+    """The layers (``self.<node id>``) whose inputs come from the sources alone: decoding runs them once."""
     depends: dict[str, set[str]] = {}
     for node in a.order:
         found: set[str] = set()
@@ -98,7 +98,7 @@ def encoder_modules(a: Analysis, source: str) -> list[str]:
     return [
         n.id
         for n in a.order
-        if depends[n.id] == {source}
+        if depends[n.id] and depends[n.id] <= set(sources)
         and (a.components[n.id].member is not None or a.components[n.id].category == SUBGRAPH_CATEGORY)
     ]
 
@@ -113,7 +113,7 @@ class Seq2SeqProgram:
             first = a.errors[0].message if a.errors else "it is missing"
             raise Seq2SeqError(f"The graph has {len(a.errors)} error(s), first: {first}; fix them in Model Studio")
         self.spec = check_seq2seq_graph(a)
-        self.source_field = str(o.get("source_field") or "source")
+        sources: list[str] = self.spec.pop("sources")
         self.target_field = str(o.get("target_field") or "target")
         self.aux_weight = float(o.get("aux_weight", self.aux_weight))
         try:
@@ -121,13 +121,14 @@ class Seq2SeqProgram:
             records = load_records(p.dataset_path)
         except (CodecError, CorpusError, OSError) as exc:
             raise Seq2SeqError(str(exc)) from exc
-        pairs = [
-            (str(r[self.source_field]), str(r[self.target_field]))
-            for r in records
-            if r.get(self.source_field) is not None and r.get(self.target_field) is not None
-        ]
-        if not pairs:
-            raise Seq2SeqError(f"No records with '{self.source_field}' and '{self.target_field}' in {p.dataset_path}")
+        fields = parse_input_map(o.get("input_map"))
+        if len(sources) == 1:
+            fields.setdefault(sources[0], str(o.get("source_field") or self._field(sources[0], records)))
+        needed = [*(fields.get(name, name) for name in sources), self.target_field]
+        records = [r for r in records if all(r.get(name) is not None for name in needed)]
+        if not records:
+            wanted = " and ".join(f"'{name}'" for name in needed)
+            raise Seq2SeqError(f"No records with {wanted} in {p.dataset_path}")
         if self.codec.vocab_size > self.spec["vocab_size"]:
             raise Seq2SeqError(
                 f"The tokenizer has {self.codec.vocab_size} tokens but the logits have {self.spec['vocab_size']}; "
@@ -137,21 +138,32 @@ class Seq2SeqProgram:
         if pad is None or self.codec.eos_id is None:
             raise Seq2SeqError("The tokenizer needs an end-of-text and a padding token")
         self.spec.update(start_id=pad, eos_id=self.codec.eos_id, pad_id=pad)
-        sources, targets = [s for s, _ in pairs], [t for _, t in pairs]
-        src, dec, labels = graph_runtime.seq2seq_arrays(self.codec, sources, targets, self.spec)
-        assert dec is not None and labels is not None
-        self.rows = len(pairs)
-        val_idx, train_idx = split_indices(len(pairs), p.validation_split, split_seed(p.data_seed, p.seed), None)
+        try:
+            self.spec["inputs"] = describe_inputs(a, fields, records[0], self.codec, skip=(self.spec["target_input"],))
+            for entry in self.spec["inputs"]:
+                if entry["encoding"] == graph_runtime.TEXT:
+                    entry["pad_id"] = pad
+            inputs = graph_runtime.source_arrays(self.codec, records, self.spec, image_opener(p.dataset_path))
+        except (DataError, GraphInputError, CorpusError) as exc:
+            raise Seq2SeqError(str(exc)) from exc
+        targets = [str(r[self.target_field]) for r in records]
+        self.rows = len(records)
+        val_idx, train_idx = split_indices(self.rows, p.validation_split, split_seed(p.data_seed, p.seed), None)
         self.val_targets = [targets[int(i)] for i in val_idx]
-        tensors = [torch.from_numpy(x) for x in (src, dec, labels)]
+        tensors = [torch.from_numpy(x) for x in (*inputs, *graph_runtime.target_arrays(self.codec, targets, self.spec))]
         module, self.source = build_module(a)
         train = torch.utils.data.TensorDataset(*[t[train_idx] for t in tensors])
         val = torch.utils.data.TensorDataset(*[t[val_idx] for t in tensors]) if len(val_idx) else None
         return ProgramSetup(module.build_model(), train, val)
 
+    @staticmethod
+    def _field(source: str, records: list[dict[str, Any]]) -> str:
+        """The field a single source reads when nothing names one."""
+        return source if records and source in records[0] else "source"
+
     def step(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
-        src, dec, labels = (t.to(ctx.device) for t in batch)
-        out = model(src, dec)
+        *inputs, labels = (t.to(ctx.device) for t in batch)
+        out = model(*inputs)
         total, count, correct = token_scores(first_output(out), labels)
         loss = total / max(count, 1)
         if isinstance(out, tuple):
@@ -159,8 +171,8 @@ class Seq2SeqProgram:
         return loss, {"token_accuracy": correct / max(count, 1)}
 
     def evaluate(self, model: nn.Module, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
-        src, dec, labels = val_set.tensors
-        return score_pairs(model, src, dec, labels, self.val_targets, self.codec, self.spec, ctx.device)
+        *sources, dec, labels = val_set.tensors
+        return score_pairs(model, sources, dec, labels, self.val_targets, self.codec, self.spec, ctx.device)
 
     def state_dict(self) -> dict[str, Any]:
         return {}
@@ -181,7 +193,6 @@ class Seq2SeqProgram:
             "kind": SEQ2SEQ_KIND,
             "task": "seq2seq",
             **self.spec,
-            "source_field": self.source_field,
             "target_field": self.target_field,
             "tokenizer": tokenizer,
         }
@@ -189,7 +200,6 @@ class Seq2SeqProgram:
         return {
             "data_kind": SEQ2SEQ_KIND,
             "tokenizer": tokenizer,
-            "source_length": self.spec["source_length"],
             "target_length": self.spec["target_length"],
             "dataset_path": str(Path(ctx.params.dataset_path).resolve()),
             "dataset_rows": self.rows,
