@@ -175,7 +175,7 @@ def test_flow_matching_learns_the_shape_of_the_data_and_samples(tmp_path: Path, 
     params = _params(tmp_path, "flow_matching", package, num_epochs=40, options={"steps": 20})
     params.dataset_path = str(tmp_path / "c.csv")
     result = run_program(params)
-    assert result["task"] == "flow_matching" and result["steps"] == 20 and result["moment_gap"] < 0.5
+    assert result["task"] == "flow_matching" and result["sampling_steps"] == 20 and result["moment_gap"] < 0.5
     assert result["history"][-1]["train_loss"] < result["history"][0]["train_loss"]
     settings = json.loads((tmp_path / "out" / "flow_matching.json").read_text())
     assert settings == {"steps": 20, "time_scale": 1000.0, "x_first": True, "int_t": t_dtype == "int64"}

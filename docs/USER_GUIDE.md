@@ -346,13 +346,19 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
 | Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
 | Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
-| Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes |
+| Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes; watch the pictures on the run page |
 | Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
 | Moving balls | video | a 3D CNN sees which way things move | under a minute |
 | Captioned clips | video and text | check and split the data (no training yet) | seconds |
 | Rings, trees and communities | graphs | tell networks apart by their structure | under a minute |
 
 The same pipelines are in the **Templates** gallery, for your own data. Try *Friendly answers, by reward* again with *Preference strength* at 0.1 instead of 0.3: the reward still rises, but the model has learned to please the reward model ("Sure. A A A") and no longer writes sentences.
+
+## Pictures from a model in training
+
+A run that trains an image generator (GAN, diffusion, flow matching) or a VAE shows **Generated pictures** on its page: a grid the model made at five points of the training, the last one by the finished model. The grids start from the same noise, so you see the same pictures getting better; go back through them with the step buttons. For a VAE the first row is real pictures and the second what the model rebuilt from them. The files are in the model's `pictures` folder.
+
+A short training shows only the last grid when it ends within one epoch, and a model trained with FSDP makes none.
 
 ## Demo data
 

@@ -18,13 +18,14 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `graph_runtime.py`: Load and run a model trained from a Model Studio graph (``model_format: mgir-pytorch``).
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
+- `pictures.py`: Pictures a generative model makes while it trains: one PNG grid per preview, kept next to the model.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
 - `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
 - `vlm_runtime.py`: Load and run a fine-tuned vision-language model (``task: image_captioning`` in ``training_summary.json``).
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.GraphInputError`, `graph_runtime.IMAGE`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.GraphInputError`, `graph_runtime.IMAGE`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.save_pictures`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 
@@ -32,7 +33,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -68,6 +69,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
+- `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`

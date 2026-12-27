@@ -43,6 +43,9 @@ export const getRun = (id) => apiService.request(run(id));
 /** Chart points: { metrics: { node_id: { metric: [[step, value], ...] } } }. */
 export const getMetrics = (id, nodeId) => apiService.request(`${run(id)}/metrics`, { params: { node_id: nodeId || undefined } });
 
+/** Grids of pictures the run's generative models made while they trained: { pictures: [{ node_id, step, content_url }] }. */
+export const getPictures = (id) => apiService.request(`${run(id)}/pictures`);
+
 /** Every checkpoint of the run's training step, kept and pruned, with the retention summary. */
 export const getCheckpoints = (id, nodeId) => apiService.request(`${run(id)}/checkpoints`, { params: { node_id: nodeId || undefined } });
 export const getRetention = () => apiService.request('/checkpoints/retention');

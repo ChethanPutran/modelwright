@@ -434,3 +434,30 @@ def test_a_step_ending_over_the_quota_prunes_the_oldest_checkpoints(
     assert [p.name for p in (out_dir / "checkpoints").glob("checkpoint-*")] == ["checkpoint-30"]
     client.portal.call(enforce_project_quota, "p_other")  # another project, no quota: a no-op
     client.portal.call(reset_project_settings_store)
+
+
+def test_a_run_lists_and_serves_the_pictures_its_model_made(
+    client: TestClient, out_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import torch
+
+    from backend.core.engines.ml.runtime.pictures import save_pictures
+
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir.parent])
+    url = f"/api/v1/pipelines/executions/{RUN}/pictures"
+    assert client.get(url).json() == {"pictures": []}
+    for step in (600, 1200):
+        save_pictures(torch.zeros(4, 3, 8, 8), out_dir, step)
+    found = client.get(url).json()["pictures"]
+    assert [(p["node_id"], p["step_name"], p["step"]) for p in found] == [("train", "Train", 600), ("train", "Train", 1200)]
+    picture = client.get(found[0]["content_url"])
+    assert picture.status_code == 200 and picture.content.startswith(b"\x89PNG")
+    assert picture.headers["content-type"] == "image/png"
+
+    assert client.get(f"{url}/train/601").status_code == 404
+    assert client.get(f"{url}/other/600").status_code == 404
+    assert client.get(url, headers=OTHER).status_code == 404
+    assert client.get(found[0]["content_url"], headers=OTHER).status_code == 404
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir / "elsewhere"])
+    assert client.get(url).json() == {"pictures": []}
+    assert client.get(found[0]["content_url"]).status_code == 404

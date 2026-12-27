@@ -17,13 +17,14 @@ import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { LIVE_RUN_STATES } from '../../../hooks/usePipelineRuns';
 import { apiService } from '../../../services/api';
-import { deleteRun, getMetrics, getRun, listRuns, rerun } from '../api';
+import { deleteRun, getMetrics, getPictures, getRun, listRuns, rerun } from '../api';
 import { utcDate } from '../time';
 import RunChart from './RunChart';
 import RunSummaryTiles from './RunSummaryTiles';
 import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
+import RunPictures from './RunPictures.jsx';
 import RunRecipe from './RunRecipe';
 import { hasKind, kindOptions } from './runKinds';
 import { RERUN_SAME_RECIPE } from './runRecipe';
@@ -94,6 +95,7 @@ export default function RunsView({ onOpenInBuilder }) {
   const run = (runs.data || []).find((r) => r.execution_id === chosenId) || null;
   const detail = useApiData(() => chosenId && getRun(chosenId), `run|${chosenId}`);
   const metrics = useApiData(() => chosenId && getMetrics(chosenId), `metrics|${chosenId}`);
+  const pictures = useApiData(() => chosenId && getPictures(chosenId), `pictures|${chosenId}`);
   const me = useApiData(() => apiService.getMe(), 'me');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -109,11 +111,12 @@ export default function RunsView({ onOpenInBuilder }) {
   const { reload: reloadRuns } = runs;
   const { reload: reloadDetail } = detail;
   const { reload: reloadMetrics } = metrics;
+  const { reload: reloadPictures } = pictures;
   useEffect(() => {
     if (!keepFresh) return undefined;
-    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); }, RUN_POLL_MS);
+    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); reloadPictures(); }, RUN_POLL_MS);
     return () => clearInterval(timer);
-  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics]);
+  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics, reloadPictures]);
 
   const d = detail.data;
   // Loss, accuracy and the learning rate belong to a run that trains; the other kinds show what their steps did.
@@ -277,6 +280,7 @@ export default function RunsView({ onOpenInBuilder }) {
           <RunChart series={series} epochs={detailStep?.epochs_total} epoch={detailStep?.epoch} />
           </>
           ) : <RunSummaryTiles run={run} now={now} />}
+          <RunPictures key={chosenId} pictures={pictures.data?.pictures} />
           <StepTable now={now} steps={run.steps || []} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
         </>
       )}

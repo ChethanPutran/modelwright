@@ -561,3 +561,13 @@ is the registry the form, the validation and the dispatch read.
 - **Rewards** (`rewards.py`): answer match, a reward model from an earlier step (`reward_model_path`), or an AI judge
   (`judge.py`), which reads the probability of "Yes" and compares two answers in both orders.
 - **Limits (ISS-0618):** one device, no checkpoints or resume, and `generate` in the training process.
+
+## 16. Pictures of generative models (built 2026-12-27)
+
+- **Contract:** a loop program that also has `preview(model, ctx)` (`MakesPictures`, `ml/training/programs.py`) returns
+  samples in [-1, 1]; the loop writes them as `pictures/step-<n>.png` in the model folder (`ml/runtime/pictures.py`).
+  Diffusion and flow matching sample from the noise of the run's seed, the VAE rebuilds real pictures, and the GAN loop
+  uses the same module.
+- **When:** at the first epoch end after each fifth of the steps, and once for the finished model (with EMA, its average).
+  Samplers have their own generators, so previews do not change what the model learns.
+- **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
