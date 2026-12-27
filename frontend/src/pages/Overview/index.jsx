@@ -125,7 +125,7 @@ export default function Overview() {
       <PageHeading title={p?.name || 'Overview'} subtitle={subtitle}>
         <SegmentedControl variant="pill" ariaLabel="View" options={VIEWS} value={view} onChange={setView} />
         <ActionButton icon={ShareOutlined} label="Share…" onClick={() => navigate('/access')}/>
-        <Button variant="contained" component={RouterLink} to="/dashboard?tab=builder" sx={{ px: '14px' }}>Run Pipeline</Button>
+        <Button variant="contained" component={RouterLink} to="/dashboard?tab=builder" sx={{ px: '14px', whiteSpace: 'nowrap' }}>Run Pipeline</Button>
       </PageHeading>
       {(overview.error || project.error) && <Alert severity="error">{overview.error || project.error}</Alert>}
 

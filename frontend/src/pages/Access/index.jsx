@@ -206,7 +206,14 @@ function Projects({ roles, canCreate, onError }) {
                   <TableCell align="right">
                     <Can action="admin" what="remove a project member"><Tooltip title="Remove from project">
                       <IconButton size="small" aria-label={`Remove ${m.name}`}
-                        onClick={act(() => apiService.removeProjectMember(current, m.user_id))}>
+                        onClick={act(async () => {
+                          const ok = await confirm({
+                            title: `Remove ${m.name} from ${currentName}?`,
+                            message: 'They lose access to its runs, models and data. You can add them again later.',
+                            confirmLabel: 'Remove', destructive: true,
+                          });
+                          if (ok) await apiService.removeProjectMember(current, m.user_id);
+                        })}>
                         <DeleteOutline fontSize="small" />
                       </IconButton>
                     </Tooltip></Can>
