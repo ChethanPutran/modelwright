@@ -54,6 +54,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_dataset_explorer.py`
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
