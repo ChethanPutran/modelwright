@@ -1,5 +1,13 @@
 # User guide
 
+## Product tour
+
+The first time you open Modelwright, a tour shows you around: it highlights each section of the sidebar and then every
+page in it, with how to use it. Use **Next** and **Previous** (or the arrow keys), **Skip section** to go on to the next
+section, and **Skip tour** (or Esc) to leave. Once finished or
+skipped it does not start by itself again, in any browser. To repeat it, open **Help** (the question mark at the bottom
+of the sidebar) and choose **Take the tour**. With sign-in off, everyone on the server counts as the same user.
+
 ## Settings
 
 **Settings** (admins) shows the configuration in effect, read from `backend/.env`. Most values are changed by editing

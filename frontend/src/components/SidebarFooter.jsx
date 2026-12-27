@@ -1,10 +1,11 @@
-// The sidebar's footer: who you are (a menu to edit your profile or sign out) and three icon buttons, with their
-// names in tooltips: the machine status (opens Compute), search (the command palette) and settings.
+// The sidebar's footer: who you are (a menu to edit your profile or sign out) and four icon buttons, with their
+// names in tooltips: the machine status (opens Compute), search (the command palette), settings and help.
 import { useState } from 'react';
 import { Box, ButtonBase, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import { EditOutlined, Logout, MemoryOutlined, SearchOutlined, SettingsOutlined } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import InitialsAvatar from './ui/InitialsAvatar';
+import HelpMenu from './HelpMenu.jsx';
 import ProfileDialog from './ProfileDialog.jsx';
 import { openCommandPalette } from './commandPalette/openPalette.js';
 import { apiService } from '../services/api.jsx';
@@ -41,19 +42,20 @@ export default function SidebarFooter({ status, dotColor, onNavigate }) {
           </Box>
         </ButtonBase>
       )}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: '4px' }}>
+      <Box data-tour="tools" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: '4px' }}>
         <Tooltip title={status?.label || 'Machine'} placement="top">
-          <IconButton aria-label={status?.label || 'Machine'} onClick={go(() => navigate('/compute'))} sx={{ ...iconSx, position: 'relative' }}>
+          <IconButton data-tour="compute" aria-label={status?.label || 'Machine'} onClick={go(() => navigate('/compute'))} sx={{ ...iconSx, position: 'relative' }}>
             <MemoryOutlined fontSize="small" />
             <Box component="span" sx={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: '50%', bgcolor: dotColor || 'text.disabled', border: 1, borderColor: 'background.paper' }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Search (⌘K)" placement="top">
-          <IconButton aria-label="Search" onClick={go(openCommandPalette)} sx={iconSx}><SearchOutlined fontSize="small" /></IconButton>
+          <IconButton data-tour="search" aria-label="Search" onClick={go(openCommandPalette)} sx={iconSx}><SearchOutlined fontSize="small" /></IconButton>
         </Tooltip>
         <Tooltip title="Settings" placement="top">
-          <IconButton aria-label="Settings" onClick={go(() => navigate('/settings'))} sx={iconSx}><SettingsOutlined fontSize="small" /></IconButton>
+          <IconButton data-tour="settings" aria-label="Settings" onClick={go(() => navigate('/settings'))} sx={iconSx}><SettingsOutlined fontSize="small" /></IconButton>
         </Tooltip>
+        <HelpMenu onNavigate={onNavigate} buttonSx={iconSx} />
       </Box>
 
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}

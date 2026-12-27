@@ -180,7 +180,7 @@ def action_for(method: str, path: str) -> Action:
     if (
         path.startswith("/notifications")
         or path.startswith("/notification-settings")
-        or path.rstrip("/") == "/onboarding/dismiss"
+        or path.rstrip("/") in ("/onboarding/dismiss", "/onboarding/tour/complete")
     ):
         return "read"  # one's own read marks and first-run choice change nothing anyone else sees
     if path.startswith("/settings") or path.startswith("/plugins"):

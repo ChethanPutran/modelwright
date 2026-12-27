@@ -14,6 +14,7 @@ from backend.core.platform.sql_store import SqlStore, aware, default_url
 logger = logging.getLogger(__name__)
 
 NOTIFICATIONS_KEY = "notifications"
+TOUR_KEY = "tour"
 
 
 class _Base(DeclarativeBase):
@@ -56,6 +57,30 @@ class PreferenceStore(SqlStore):
             dismissed = aware(row.onboarding_dismissed_at)
         logger.info("Onboarding dismissed by %s", subject)
         return dismissed
+
+    async def tour_completed_at(self, subject: str) -> datetime | None:
+        """When the user finished or skipped the product tour, or None."""
+        await self.ready()
+        async with self._session() as session:
+            row = await session.get(UserPreferenceRow, subject)
+        completed = ((row.preferences if row else None) or {}).get(TOUR_KEY, {}).get("completed_at")
+        return datetime.fromisoformat(completed) if completed else None
+
+    async def complete_tour(self, subject: str) -> datetime:
+        """Record that the user finished or skipped the product tour (the first time counts); returns when."""
+        completed = await self.tour_completed_at(subject)
+        if completed is not None:
+            return completed
+        now = datetime.now(UTC)
+        async with self._session() as session, session.begin():
+            row = await session.get(UserPreferenceRow, subject)
+            if row is None:
+                row = UserPreferenceRow(subject=subject, preferences={}, updated_at=now)
+                session.add(row)
+            row.preferences = {**(row.preferences or {}), TOUR_KEY: {"completed_at": now.isoformat()}}
+            row.updated_at = now
+        logger.info("Product tour completed by %s", subject)
+        return now
 
     async def disabled_notification_kinds(self, subject: str) -> list[str]:
         """The notification kinds the user turned off (none by default)."""

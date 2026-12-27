@@ -5,6 +5,7 @@ dismissal."""
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -35,7 +36,7 @@ from backend.core.features.workspace import store as workspace_store
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity import store as identity
-from backend.core.tenancy.preferences import reset_preference_store
+from backend.core.tenancy.preferences import get_preference_store, reset_preference_store
 from backend.dependencies import studio as studio_deps
 
 from .test_workspace import ORCHESTRATOR
@@ -241,6 +242,54 @@ def test_onboarding_dismissal_is_remembered(client: TestClient) -> None:
     again = client.post(f"{API}/onboarding/dismiss").json()
     assert again["dismissed_at"] == dismissed["dismissed_at"]
     assert client.get(f"{API}/onboarding").json()["dismissed"] is True
+
+
+def test_tour_completion_is_remembered_apart_from_the_dismissal(client: TestClient) -> None:
+    first = client.get(f"{API}/onboarding").json()
+    assert first["tour_completed"] is False and first["tour_completed_at"] is None
+    done = client.post(f"{API}/onboarding/tour/complete").json()
+    assert done["tour_completed"] is True and done["tour_completed_at"]
+    assert done["dismissed"] is False
+    again = client.post(f"{API}/onboarding/tour/complete").json()
+    assert again["tour_completed_at"] == done["tour_completed_at"]
+
+
+def test_tour_completion_and_notification_choices_keep_each_other(client: TestClient) -> None:
+    async def both_orders() -> None:
+        store = get_preference_store()
+        await store.complete_tour("ada")
+        await store.set_disabled_notification_kinds("ada", ["run_failed"])
+        assert await store.tour_completed_at("ada") is not None
+        await store.set_disabled_notification_kinds("grace", ["run_failed"])
+        await store.complete_tour("grace")
+        assert await store.disabled_notification_kinds("grace") == ["run_failed"]
+        assert await store.tour_completed_at("someone-else") is None
+
+    asyncio.run(both_orders())
+
+
+def test_tour_highlights_each_element_once_and_ends_at_help(client: TestClient) -> None:
+    tour = client.get(f"{API}/onboarding/tour").json()
+    targets = [t for s in tour["steps"] for t in (s["target"], *(f["target"] for f in s["features"]))]
+    assert len(targets) == len(set(targets)) and targets[0] == "project" and targets[-1] == "help"
+    assert [s["target"] for s in tour["steps"] if s["requires_project"]] == ["notifications"]
+    assert all(tour[k]["title"] and tour[k]["text"] for k in ("welcome", "finish", "finish_without_project"))
+
+
+def test_tour_explains_how_to_use_every_sidebar_row(client: TestClient) -> None:
+    sections_js = Path(__file__).parents[3] / "frontend" / "src" / "navigation" / "sections.js"
+    sidebar = sections_js.read_text(encoding="utf-8").split("export const SECTIONS")[1].split("];")[0]
+    expected = {
+        block.split("'")[0]: re.findall(r"\{ id: '([^']+)', label: '([^']+)'", block)
+        for block in sidebar.split("\n    id: '")[1:]
+    }
+    steps = {s["target"]: s["features"] for s in client.get(f"{API}/onboarding/tour").json()["steps"]}
+    assert expected and {k: [(f["target"], f["title"]) for f in steps[k]] for k in expected} == expected
+    assert all(f["how"] for k in expected for f in steps[k])
+
+
+def test_a_viewer_may_record_their_own_tour() -> None:
+    assert auth.action_for("POST", "/onboarding/tour/complete") == "read"
 
 
 # --- automations ----------------------------------------------------------------------------------------------------

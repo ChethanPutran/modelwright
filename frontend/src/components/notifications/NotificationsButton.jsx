@@ -37,6 +37,7 @@ export default function NotificationsButton() {
       <Tooltip title="Notifications">
         {/* As the Notifications design draws it: a 32 × 28 button, tinted while the panel is open, and a badge. */}
         <ButtonBase
+          data-tour="notifications"
           aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
           onClick={(e) => { setAnchor(e.currentTarget); setPosition(panelPosition(e.currentTarget)); }}
           sx={{ position: 'relative', width: 32, height: 28, borderRadius: '6px', fontFamily: 'inherit', bgcolor: anchor ? 'background.accentTint' : 'transparent' }}

@@ -68,6 +68,7 @@ export default function ProjectSwitcher({ onNavigate }) {
   return (
     <Box>
       <ButtonBase
+        data-tour="project"
         onClick={(e) => setAnchor(e.currentTarget)}
         aria-haspopup="menu"
         aria-label={`Project: ${label}`}
