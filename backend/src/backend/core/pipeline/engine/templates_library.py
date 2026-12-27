@@ -177,7 +177,7 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
             "Check image and caption pairs, fine-tune SmolVLM with LoRA to write captions in their style, and score "
             "it with BLEU and CIDEr."
         ),
-        modality="image_text",
+        modality="image",
         tags=["vlm", "pretrained", "lora", "captions"],
         chips=["Captions", "Fine-tune", "Eval"],
         source="Images with captions",
@@ -252,7 +252,7 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
             "Check that every clip opens and has a caption, drop the rest and hold out a validation split. Training "
             "on video and text is not built yet."
         ),
-        modality="video_text",
+        modality="video",
         tags=["video", "captions", "data"],
         chips=["Clips", "Captions", "Split"],
         source="Clips with captions",

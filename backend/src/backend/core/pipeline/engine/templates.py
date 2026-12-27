@@ -28,9 +28,7 @@ MODALITY_LABELS: dict[str, str] = {
     "text": "Text",
     "audio": "Audio",
     "time_series": "Time series",
-    "image_text": "Images and text",
     "video": "Video",
-    "video_text": "Video and text",
     "graph": "Graphs",
 }
 
@@ -485,6 +483,7 @@ def instantiate(template_id: str) -> InstantiatedTemplate:
         raise ValueError(f"Template '{template_id}' is not available yet: {template.disabled_reason}")
     catalog = _catalog()
     stages: list[BuilderStage] = []
+    kinds = [step.stage for step in template.steps]
     for step in template.steps:
         stage = catalog[step.stage]
         defaults = {key: f["default"] for key, f in _fields(stage).items() if f.get("default") is not None}
@@ -492,7 +491,8 @@ def instantiate(template_id: str) -> InstantiatedTemplate:
             BuilderStage(
                 id=f"{step.stage}-{uuid4().hex[:8]}",
                 type=step.stage,
-                name=stage["name"],
+                # Two steps of the same stage are told apart by what each does in the template.
+                name=step.label if step.label and kinds.count(step.stage) > 1 else stage["name"],
                 config={**defaults, **step.config},
             )
         )

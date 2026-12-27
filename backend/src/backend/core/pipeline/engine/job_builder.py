@@ -31,6 +31,7 @@ from backend.core.engines.ml.training.config import TrainingConfig
 from backend.core.engines.ml.training.finetuning_config import FinetuningConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
 from backend.core.models.config import ModelConfig
+from backend.core.pipeline.engine.artifact_resolver import FORM_NAMES
 
 Settings = dict[str, Any]
 
@@ -48,18 +49,15 @@ def _training(settings: Settings) -> BaseJob:
     )
 
 
-def _renamed(settings: Settings, names: dict[str, str]) -> Settings:
-    """Settings whose form field has another name than the job's config field (form -> config), under the config's
-    name, as the frontend sends them. A value already under the config's name wins (ISS-0619)."""
-    moved = {new: settings[old] for old, new in names.items() if settings.get(old) and not settings.get(new)}
-    return {**settings, **moved}
+def _with_job_names(stage: str, settings: Settings) -> Settings:
+    """The settings with the inputs whose form field has another name (``FORM_NAMES``) under the job's name too."""
+    names = FORM_NAMES.get(stage, {})
+    return {**settings, **{job: settings[form] for form, job in names.items() if settings.get(form)}}
 
 
 def _finetuning(settings: Settings) -> BaseJob:
-    base = {**_only(settings, "model_type", "model_name"), **_only(settings, "base_model")}
-    if "base_model" in base:
-        base["model_path"] = base.pop("base_model")  # an artifact reference or a local path, as the frontend sends
-    data = _only(_renamed(settings, {"dataset": "dataset_path"}), "dataset_path", "task", "task_type")
+    base = _only(settings, "model_type", "model_name", "model_path")
+    data = _only(settings, "dataset_path", "task", "task_type")
     return JobFactory.create_finetuning_job(
         finetune_config=FinetuningConfig.model_validate(settings),
         base_model_config=ModelConfig.model_validate(base),
@@ -67,13 +65,11 @@ def _finetuning(settings: Settings) -> BaseJob:
     )
 
 
-def _single(
-    create: Callable[..., BaseJob], keyword: str, config: type[Any], **renamed: str
-) -> Callable[[Settings], BaseJob]:
-    """A builder for a stage whose job has just one config; ``renamed`` as in ``_renamed``."""
+def _single(create: Callable[..., BaseJob], keyword: str, config: type[Any]) -> Callable[[Settings], BaseJob]:
+    """A builder for a stage whose job has just one config."""
 
     def build(settings: Settings) -> BaseJob:
-        return create(**{keyword: config.model_validate(_renamed(settings, renamed))})
+        return create(**{keyword: config.model_validate(settings)})
 
     return build
 
@@ -82,16 +78,12 @@ def _single(
 BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "data_collection": _single(JobFactory.create_data_collection_job, "data_collection_config", DataCollectionConfig),
     "preprocessing": _single(JobFactory.create_preprocessing_job, "preprocessing_config", PreprocessingConfig),
-    "tokenization": _single(
-        JobFactory.create_tokenization_job, "tokenization_config", TokenizationConfig, corpus_path="dataset_path"
-    ),
+    "tokenization": _single(JobFactory.create_tokenization_job, "tokenization_config", TokenizationConfig),
     "featurize": _single(JobFactory.create_featurize_job, "featurize_config", FeaturizeConfig),
     "training": _training,
     "finetuning": _finetuning,
     "evaluation": _single(JobFactory.create_evaluation_job, "evaluation_config", EvaluationConfig),
-    "optimization": _single(
-        JobFactory.create_optimization_job, "optimization_config", OptimizationConfig, input_model="input_model_path"
-    ),
+    "optimization": _single(JobFactory.create_optimization_job, "optimization_config", OptimizationConfig),
     "deployment": _single(JobFactory.create_deployment_job, "deployment_config", DeploymentConfig),
     "batch_inference": _single(JobFactory.create_batch_inference_job, "batch_inference_config", BatchInferenceConfig),
     "model_graph": _single(JobFactory.create_model_graph_job, "model_graph_config", ModelGraphStageConfig),
@@ -123,7 +115,7 @@ def build_job(stage: str, settings: Settings | None, name: str = "") -> BaseJob 
     if builder is None:
         return None
     try:
-        return builder(dict(settings or {}))
+        return builder(_with_job_names(stage, settings or {}))
     except ValidationError as exc:
         problems = [(".".join(str(p) for p in e["loc"]), e["msg"]) for e in exc.errors()]
         raise StepSettingsError(name or stage, problems) from exc
