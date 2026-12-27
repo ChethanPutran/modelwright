@@ -46,6 +46,7 @@ _TEMPLATE = r'''
 import asyncio, bisect, collections, hashlib, hmac, json, os, random, threading, time, urllib.error, urllib.request, uuid
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
@@ -340,6 +341,11 @@ async def _guarded(request, call_next):
 
 
 def install(app):
+    @app.exception_handler(RequestValidationError)  # FastAPI's own echoes the body: a 500 when it is not UTF-8 text
+    async def invalid(request: Request, exc: RequestValidationError):
+        problems = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+        return JSONResponse({"detail": problems}, status_code=422)
+
     @app.middleware("http")
     async def measure(request: Request, call_next):
         path = request.url.path
