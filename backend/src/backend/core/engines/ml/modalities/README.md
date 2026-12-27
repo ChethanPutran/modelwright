@@ -53,6 +53,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/ml/test_audio.py`

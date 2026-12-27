@@ -9,6 +9,25 @@ from pydantic import Field
 
 from backend.api.schemas.base import Contract
 
+# Every kind the dataset store assigns (store.KIND_LABELS) and every modality of the explorer (explorer.MODALITY)
+DatasetKind = Literal[
+    "table",
+    "time_series",
+    "text",
+    "image_folder",
+    "image_text",
+    "video_text",
+    "audio_text",
+    "multimodal",
+    "image_annotation",
+    "audio_folder",
+    "folder",
+    "file",
+]
+DatasetModality = Literal[
+    "image", "text", "table", "audio", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "other"
+]
+
 
 class ClassCount(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {"name": "Mild", "count": 2443, "share": 0.07}
@@ -174,12 +193,12 @@ class DatasetSummary(Contract):
     id: str
     name: str
     path: str = Field(description="server path a stage reads")
-    kind: Literal["table", "time_series", "text", "image_folder", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "audio_folder", "folder", "file"]
+    kind: DatasetKind
     size_bytes: int
     files: int
     created_at: float = Field(description="epoch seconds (existing field)")
     project_id: str
-    modality: Literal["image", "text", "table", "other"] | None = Field(None)
+    modality: DatasetModality | None = Field(None)
     item_count: int | None = Field(None, description="images or rows")
     class_count: int | None = Field(None)
     class_noun: str = Field("classes", description="what the classes are called ('5 grades')")

@@ -1,19 +1,14 @@
 """Ways to start a new project, shown on the projects home (``GET /projects/templates``).
 
-A template only says where the new project opens and, for the pipeline builder, which stage it starts with; it
-creates nothing else. The UI renders this list as it comes.
+A template with a ``pipeline_template_id`` creates that pipeline (and its starting data and model) in the new project,
+which then opens on it; the others only say where the project opens. The UI renders this list as it comes.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
-
-
-class BuilderPrefill(BaseModel):
-    stage: str = Field(..., description="Stage id from GET /pipelines/stages to select in the builder")
-    config: dict[str, Any] = Field(default_factory=dict, description="Starting settings of that stage")
 
 
 class ProjectTemplate(BaseModel):
@@ -22,8 +17,10 @@ class ProjectTemplate(BaseModel):
     description: str
     subtitle: str = Field(..., description="Short line for the New Project sheet's tiles")
     icon: str = Field(..., description="Icon key the UI maps to a picture: canvas, image, table or text")
-    path: str = Field(..., description="App page the new project opens on")
-    prefill: BuilderPrefill | None = None
+    path: str = Field(..., description="App page the new project opens on when no pipeline is created")
+    pipeline_template_id: str | None = Field(
+        default=None, description="Template of GET /pipelines/templates created in the new project"
+    )
     home: bool = Field(
         default=True, description="Shown as a start card on the projects home (else only in the New Project sheet)"
     )
@@ -47,7 +44,8 @@ PROJECT_TEMPLATES: list[ProjectTemplate] = [
         description="Image folder → graph from Model Studio → evaluate → deploy.",
         subtitle="Images → graph → deploy",
         icon="image",
-        path="/datasets",
+        path="/dashboard?tab=builder",
+        pipeline_template_id="image_classifier",
     ),
     ProjectTemplate(
         id="tabular",
@@ -55,7 +53,8 @@ PROJECT_TEMPLATES: list[ProjectTemplate] = [
         description="CSV or Parquet → classifier or regressor → batch predictions.",
         subtitle="Table → predictions",
         icon="table",
-        path="/datasets",
+        path="/dashboard?tab=builder",
+        pipeline_template_id="tabular_classifier",
     ),
     ProjectTemplate(
         id="time_series",
@@ -63,7 +62,8 @@ PROJECT_TEMPLATES: list[ProjectTemplate] = [
         description="Forecast a signal from a table of timestamped values.",
         subtitle="Forecast a signal",
         icon="table",
-        path="/datasets",
+        path="/dashboard?tab=builder",
+        pipeline_template_id="time_series_forecaster",
         home=False,
     ),
     ProjectTemplate(
@@ -73,7 +73,7 @@ PROJECT_TEMPLATES: list[ProjectTemplate] = [
         subtitle="Train or fine-tune",
         icon="text",
         path="/dashboard?tab=builder",
-        prefill=BuilderPrefill(stage="data_collection"),
+        pipeline_template_id="language_model_from_scratch",
     ),
     ProjectTemplate(
         id="copy",

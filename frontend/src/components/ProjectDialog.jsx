@@ -13,6 +13,12 @@ import Can from '../components/ui/Can.jsx';
 
 const errorText = (err) => err?.detail || err?.message || String(err);
 
+// A template of the Templates gallery as a starting point (its id cannot clash with a GET /projects/templates one).
+const galleryTile = (t) => ({
+  id: `gallery:${t.id}`, label: t.name, subtitle: t.summary, disabled: t.disabled, disabled_reason: t.disabled_reason,
+  gallery: true, pipeline_template_id: t.id,
+});
+
 function StartTile({ template, selected, onSelect, sheet }) {
   // sheet: the New Project design's tile (control-grey border, a pale-blue selected fill, normal line height).
   const tile = (
@@ -46,7 +52,9 @@ function StartTile({ template, selected, onSelect, sheet }) {
 }
 
 /**
- * `project` given: edit it. Otherwise create one, starting from `initialTemplateId` when given.
+ * `project` given: edit it. Otherwise create one, starting from `initialTemplateId` when given, or from
+ * `pipelineTemplateId` (a template of the Templates gallery), which is then chosen, and listed
+ * first unless a starting point already creates it.
  * `onDone(project, template)` gets the saved project and, on create, the chosen starting point.
  * Mount it only while open (or give it a `key`), so the fields start from `project` each time.
  * `variant="sheet"` draws it as the New Project design's sheet: hung from the top of the window, no dimmed backdrop,
@@ -61,7 +69,7 @@ const SHEET_FIELD = {
   },
 };
 
-export default function ProjectDialog({ open, project = null, initialTemplateId = null, onClose, onDone, variant = 'dialog' }) {
+export default function ProjectDialog({ open, project = null, initialTemplateId = null, pipelineTemplateId = null, onClose, onDone, variant = 'dialog' }) {
   const sheet = variant === 'sheet';
   const creating = !project;
   const [name, setName] = useState(project?.name || '');
@@ -79,16 +87,26 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
   useEffect(() => {
     if (!creating) return undefined;
     let cancelled = false;
-    apiService.listProjectTemplates()
-      .then((list) => {
+    const gallery = pipelineTemplateId
+      ? apiService.request(`/pipelines/templates/${encodeURIComponent(pipelineTemplateId)}`).then((t) => [galleryTile(t)])
+      : Promise.resolve([]);
+    Promise.all([gallery, apiService.listProjectTemplates()])
+      .then(([picked, starts]) => {
         if (cancelled) return;
-        setTemplates(list || []);
-        setTemplateId((cur) => cur ?? (list || []).find((t) => !t.disabled)?.id ?? null);
+        // A starting point that creates the same pipeline is chosen instead of listing the template twice.
+        const same = (starts || []).find((t) => pipelineTemplateId && t.pipeline_template_id === pipelineTemplateId);
+        const list = same ? starts : [...picked, ...(starts || [])];
+        setTemplates(list);
+        if (picked.length) {
+          setTemplateId((same || picked[0]).id);
+          return;
+        }
+        setTemplateId((cur) => cur ?? list.find((t) => !t.disabled)?.id ?? null);
       })
       .catch((err) => !cancelled && setError(errorText(err)));
     apiService.listProjects().then((list) => !cancelled && setProjects(list || [])).catch(() => {});
     return () => { cancelled = true; };
-  }, [creating]);
+  }, [creating, pipelineTemplateId]);
 
   useEffect(() => {
     if (!creating || onlyMe) return undefined;
@@ -101,6 +119,8 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
 
   const template = templates.find((t) => t.id === templateId) || null;
   const copying = template?.kind === 'copy';
+  // The starting point asked for is not loaded (yet): creating now would make an empty project instead.
+  const missingTemplate = Boolean(initialTemplateId || pipelineTemplateId) && !template;
 
   const save = async (event) => {
     event.preventDefault();
@@ -110,7 +130,8 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
     try {
       const body = { name: name.trim(), description: description.trim() || null };
       if (creating) {
-        if (template && !copying) body.template_id = template.id;
+        if (template?.gallery) body.pipeline_template_id = template.pipeline_template_id;
+        else if (template && !copying) body.template_id = template.id;
         if (copying && copyFrom) body.copy_from_project_id = copyFrom;
         if (!onlyMe && members.length) body.member_ids = members.map((m) => m.id);
       }
@@ -219,7 +240,7 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
         </DialogContent>
         <DialogActions sx={sheet ? { p: '6px 28px 24px', gap: '10px', '& > :not(style) ~ :not(style)': { ml: 0 } } : { px: 3.5, pb: 2.5 }}>
           <Button variant="outlined" onClick={onClose} disabled={busy} sx={sheet ? { px: '16px', borderColor: 'line.frame' } : undefined}>Cancel</Button>
-          <Can action="write" platform what="create a project"><Button type="submit" variant="contained" disabled={busy || !name.trim() || (copying && !copyFrom) || Boolean(template?.disabled)} sx={sheet ? { px: '16px' } : undefined}>
+          <Can action="write" platform what="create a project"><Button type="submit" variant="contained" disabled={busy || !name.trim() || (copying && !copyFrom) || missingTemplate || Boolean(template?.disabled)} sx={sheet ? { px: '16px' } : undefined}>
             {creating ? 'Create Project' : 'Save'}
           </Button></Can>
         </DialogActions>

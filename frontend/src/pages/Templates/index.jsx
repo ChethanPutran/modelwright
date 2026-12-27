@@ -1,6 +1,6 @@
 // Pipeline template gallery (redesign screen "Templates"): cards filtered by modality and search, and an inspector for
 // the selected template with its pipeline, what to provide and the estimated cost. Everything shown comes from
-// GET /pipelines/templates. Use Template starts a new project; Open Preview loads the stages onto the pipeline canvas.
+// GET /pipelines/templates. Use Template creates a new project from it; Open Preview loads the stages onto the pipeline canvas.
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
@@ -14,6 +14,7 @@ import { runAction } from '../../utils/plannedAction';
 import { rehydrateJobs } from '../../utils/rehydrateJobs';
 import { listTemplates, instantiateTemplate } from './api';
 import Can from '../../components/ui/Can.jsx';
+import { newProjectPath } from '../../services/project.js';
 
 // Card header tints, by position; unavailable templates are grey (presentation only).
 const TINTS = ['#5E9BF0', '#6FBF8E', '#B08AD9', '#9C7BD0', '#F0A85E', '#7FB7C9'];
@@ -157,7 +158,7 @@ export default function Templates() {
           </Typography>
         )}
       </Box>
-      {selected && <TemplateDetail template={selected} onUse={() => navigate('/projects?new=1')} onPreview={preview} busy={busy} />}
+      {selected && <TemplateDetail template={selected} onUse={() => navigate(newProjectPath(selected.id))} onPreview={preview} busy={busy} />}
     </Box>
   );
 }
