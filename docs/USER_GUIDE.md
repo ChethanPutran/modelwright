@@ -334,6 +334,26 @@ The **Fine-tuning** step has a **Method**. *SFT* learns from example texts; the 
 
 Watch the mean reward, and the KL (how far the model has moved from its start): a reward that rises while the KL runs away usually means the model found a trick. Raise *Preference strength* to hold it closer. The sampling methods need a GPU for models of useful size. These methods train on one device and write no checkpoints; stopping keeps the model trained so far.
 
+## Sample projects
+
+The welcome page (help menu → **Getting started**) offers a sample project for every kind of data. Each makes its own data on the server, a model sized for it and a pipeline that is ready to run; the text, table and image ones also have a saved data pipeline that cleans the data (open **Data pipelines** in the new project).
+
+| Sample | Data | What it teaches | A run on a laptop CPU |
+|---|---|---|---|
+| Shapes, House prices, Tiny stories | images, table, text | classify, predict a number, write text | minutes |
+| Power demand, Low and high tones | series, audio | forecast the next hour, tell sounds apart | under a minute |
+| Friendly answers | preferences | DPO: rude answers disappear | about a minute |
+| Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
+| Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
+| Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
+| Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes |
+| Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
+| Moving balls | video | a 3D CNN sees which way things move | under a minute |
+| Captioned clips | video and text | check and split the data (no training yet) | seconds |
+| Rings, trees and communities | graphs | tell networks apart by their structure | under a minute |
+
+The same pipelines are in the **Templates** gallery, for your own data. Try *Friendly answers, by reward* again with *Preference strength* at 0.1 instead of 0.3: the reward still rises, but the model has learned to please the reward model ("Sure. A A A") and no longer writes sentences.
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:

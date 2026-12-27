@@ -49,6 +49,14 @@ NODE_OUTPUTS: dict[str, dict[str, str]] = {
 KIND_ALIASES = {"raw_data": "data", "clean_data": "data", "finetuned_model": "model",
                 "optimized_model": "model"}
 
+# Inputs whose form field (stage_catalog) has another name than the job's: stage -> {form name: job name}. The job
+# builder and the inputs shown on the canvas both read it (ISS-0619).
+FORM_NAMES: dict[str, dict[str, str]] = {
+    "tokenization": {"corpus_path": "dataset_path"},
+    "finetuning": {"base_model": "model_path", "dataset": "dataset_path"},
+    "optimization": {"input_model": "input_model_path"},
+}
+
 # Input fields per job type: (attribute path on the job, kind, required)
 INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "data_processing": [("config.input_path", "data", True)],

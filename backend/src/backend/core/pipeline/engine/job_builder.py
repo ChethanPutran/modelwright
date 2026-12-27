@@ -31,6 +31,7 @@ from backend.core.engines.ml.training.config import TrainingConfig
 from backend.core.engines.ml.training.finetuning_config import FinetuningConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
 from backend.core.models.config import ModelConfig
+from backend.core.pipeline.engine.artifact_resolver import FORM_NAMES
 
 Settings = dict[str, Any]
 
@@ -48,14 +49,19 @@ def _training(settings: Settings) -> BaseJob:
     )
 
 
+def _with_job_names(stage: str, settings: Settings) -> Settings:
+    """The settings with the inputs whose form field has another name (``FORM_NAMES``) under the job's name too."""
+    names = FORM_NAMES.get(stage, {})
+    return {**settings, **{job: settings[form] for form, job in names.items() if settings.get(form)}}
+
+
 def _finetuning(settings: Settings) -> BaseJob:
-    base = {**_only(settings, "model_type", "model_name"), **_only(settings, "base_model")}
-    if "base_model" in base:
-        base["model_path"] = base.pop("base_model")  # an artifact reference or a local path, as the frontend sends
+    base = _only(settings, "model_type", "model_name", "model_path")
+    data = _only(settings, "dataset_path", "task", "task_type")
     return JobFactory.create_finetuning_job(
         finetune_config=FinetuningConfig.model_validate(settings),
         base_model_config=ModelConfig.model_validate(base),
-        dataset_config=DatasetConfig.model_validate(_only(settings, "dataset", "dataset_path", "task", "task_type")),
+        dataset_config=DatasetConfig.model_validate(data),
     )
 
 
@@ -109,7 +115,7 @@ def build_job(stage: str, settings: Settings | None, name: str = "") -> BaseJob 
     if builder is None:
         return None
     try:
-        return builder(dict(settings or {}))
+        return builder(_with_job_names(stage, settings or {}))
     except ValidationError as exc:
         problems = [(".".join(str(p) for p in e["loc"]), e["msg"]) for e in exc.errors()]
         raise StepSettingsError(name or stage, problems) from exc

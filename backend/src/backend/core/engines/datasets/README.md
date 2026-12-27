@@ -73,6 +73,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_pipelines/test_caption.py`

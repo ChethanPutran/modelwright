@@ -3,6 +3,8 @@
 ``pipeline_template_id`` names a template of ``core/pipeline/engine/templates.py``; the sample keeps the template's
 steps except ``skip``, fills ``settings`` per stage (``{dataset}`` and ``{graph}`` are replaced by the created
 dataset's path and graph id) and, with ``graph_template``, saves a Model Studio graph sized for the data first.
+``data_steps`` is a saved data pipeline that cleans the same data (``{dataset_id}`` is its source): the user can open,
+change and build it; the training pipeline does not wait for it. The samples themselves are in ``library``.
 """
 
 from __future__ import annotations
@@ -10,8 +12,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
-
-from backend.core.features.samples import data
 
 
 class SampleNotFoundError(LookupError):
@@ -34,6 +34,8 @@ class Sample:
     graph_template: str | None = None
     task_id: str = "classification"
     num_classes: int | None = None  # for data whose classes the graph template cannot read
+    size_on_features: bool = False  # size the graph for what the pipeline's Featurize step makes of the data
+    data_steps: tuple[tuple[str, str, dict[str, Any]], ...] = ()  # (data step id, title, settings), in a chain
 
 
 @dataclass(frozen=True)
@@ -62,71 +64,10 @@ def instruction(text: str, *controls: str) -> dict[str, Any]:
     return {"text": text, "controls": list(controls)}
 
 
-SAMPLES: list[Sample] = [
-    Sample(
-        id="shapes",
-        title="Shapes",
-        modality="vision",
-        modality_label="Images",
-        description="Tell circles from squares with a small CNN built in Model Studio.",
-        data_summary=f"{2 * data.SHAPE_IMAGES_PER_CLASS} generated images",
-        estimate="a few minutes on CPU",
-        pipeline_template_id="image_classifier",
-        generate=data.shapes_zip,
-        settings={
-            "model_graph": {"model_graph": "{graph}"},
-            "training": {"model_graph": "{graph}", "dataset_path": "{dataset}", "num_epochs": 3},
-            "evaluation": {"dataset_path": "{dataset}"},
-        },
-        skip=("optimization", "deployment"),
-        graph_template="small_resnet_cnn",
-    ),
-    Sample(
-        id="house_prices",
-        title="House prices",
-        modality="tabular",
-        modality_label="Tabular",
-        description="Predict a house's price from eight columns with an MLP regressor.",
-        data_summary=f"{data.HOUSE_ROWS:,} generated rows",
-        estimate="about a minute on CPU",
-        pipeline_template_id="tabular_classifier",
-        generate=data.house_prices_csv,
-        settings={
-            "model_graph": {"model_graph": "{graph}"},
-            "training": {
-                "model_graph": "{graph}",
-                "dataset_path": "{dataset}",
-                "graph_task": "regression",
-                "target_column": "price",
-            },
-            "evaluation": {"dataset_path": "{dataset}"},
-        },
-        skip=("batch_inference",),
-        graph_template="mlp_regressor",
-        task_id="regression",
-    ),
-    Sample(
-        id="tiny_stories",
-        title="Tiny stories",
-        modality="text",
-        modality_label="Text",
-        description="Train a tokenizer and a small language model from scratch on short generated stories.",
-        data_summary=f"{data.STORY_LINES:,} generated stories",
-        estimate="several minutes on CPU",
-        pipeline_template_id="language_model_from_scratch",
-        generate=data.stories_jsonl,
-        settings={
-            "preprocessing": {"input_path": "{dataset}"},
-            "tokenization": {"vocab_size": "2000"},
-            "training": {"max_steps": 200},
-        },
-        skip=("data_collection", "optimization"),
-    ),
-]
-
-
 def sample(sample_id: str) -> Sample:
     """One sample; raises SampleNotFoundError."""
+    from backend.core.features.samples.library import SAMPLES
+
     found = next((s for s in SAMPLES if s.id == sample_id), None)
     if found is None:
         raise SampleNotFoundError(f"No sample project {sample_id!r}; see GET /sample-projects")
@@ -135,6 +76,7 @@ def sample(sample_id: str) -> Sample:
 
 def sample_projects() -> list[dict[str, Any]]:
     """The SampleProject list; a sample whose pipeline template cannot be built here is listed as unavailable."""
+    from backend.core.features.samples.library import SAMPLES
     from backend.core.pipeline.engine import templates
 
     out = []

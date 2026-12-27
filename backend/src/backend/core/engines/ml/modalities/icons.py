@@ -12,6 +12,8 @@ MODALITY_ICONS: dict[str, str] = {
     "timeseries": "monitoring",
     "audio": "waveform",
     "video": "film",
+    "image_text": "caption",
+    "video_text": "film",
     "graph": "graphNet",
 }
 DEFAULT_ICON = "templates"
