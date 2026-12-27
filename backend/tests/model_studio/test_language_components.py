@@ -122,7 +122,7 @@ def test_mixture_of_experts_count_shape_and_balanced_loss() -> None:
     out, aux = model(torch.randn(2, 5, 16))
     assert out.shape == (2, 5, 16)
     assert aux.shape == ()
-    assert aux.item() >= 1.0 - 1e-5  # num_experts * sum(f * P) is at least 1 (equal only for an even load)
+    assert 0.0 < aux.item() <= 4.0  # can be under 1 when the load and the mean probabilities disagree (ISS-0609)
     assert _concrete(a, "y_aux_loss") == []
 
 
@@ -132,6 +132,16 @@ def test_every_expert_with_no_capacity_limit_is_the_weighted_sum() -> None:
     probs = moe.router(x).softmax(-1)
     expected = sum(probs[:, [i]] * expert(x) for i, expert in enumerate(moe.experts))
     assert torch.allclose(moe(x)[0], expected, atol=1e-5)
+
+
+def test_load_balancing_loss_is_one_for_an_even_router_and_grows_when_one_expert_takes_all() -> None:
+    moe = _helper("MgirMixtureOfExperts")(8, 12, 4, top_k=1)
+    x = torch.rand(10, 8) + 0.1
+    with torch.no_grad():
+        moe.router.weight.zero_()
+        assert moe(x)[1].item() == pytest.approx(1.0)
+        moe.router.weight[0] = 100.0  # positive inputs all pick expert 0
+        assert moe(x)[1].item() == pytest.approx(4.0)
 
 
 def test_tokens_past_an_experts_capacity_skip_it() -> None:
