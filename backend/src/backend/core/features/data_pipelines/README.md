@@ -72,6 +72,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_join.py`
 - `backend/tests/data_pipelines/test_modalities.py`
+- `backend/tests/data_pipelines/test_pandas_stop.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
 - `backend/tests/data_pipelines/test_text_steps.py`
