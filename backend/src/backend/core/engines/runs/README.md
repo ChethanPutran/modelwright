@@ -49,6 +49,7 @@ None.
 - `backend/tests/pipeline_engine/test_run_fingerprints.py`
 - `backend/tests/pipeline_engine/test_run_if_gates.py`
 - `backend/tests/pipeline_engine/test_run_insights_step_types.py`
+- `backend/tests/pipeline_engine/test_run_redaction.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`

@@ -8,6 +8,7 @@ import { useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
 import { shortDeploymentId } from '../../utils/metricFormat';
 import { deploymentTitle } from '../Deployments/format';
+import { withToggle } from './draft.js';
 import * as api from './api';
 import AutomationList from './AutomationList.jsx';
 import StepCards from './StepCards.jsx';
@@ -73,11 +74,18 @@ export default function Automations() {
     api.getAutomation(selectedId)
       .then((a) => { if (!cancelled) setDraft(a); })
       .catch((e) => !cancelled && fail(e));
+    return () => { cancelled = true; };
+  }, [selectedId]);
+
+  // Read again after every action, so Run Now shows its run.
+  useEffect(() => {
+    if (!selectedId) return undefined;
+    let cancelled = false;
     api.listRuns(selectedId)
       .then((page) => { if (!cancelled) setRuns({ items: page?.items || [], error: null }); })
       .catch((e) => { if (!cancelled) setRuns({ items: [], error: errorText(e) }); });
     return () => { cancelled = true; };
-  }, [selectedId]);
+  }, [selectedId, version]);
 
   const select = (id) => { setNotice(null); setSelectedId(id); };
 
@@ -94,8 +102,9 @@ export default function Automations() {
     (saved) => { setDraft(saved); setSelectedId(saved.id); },
     'Saved.',
   );
-  const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)` })), (saved) => setSelectedId(saved.id));
-  const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled));
+  // A copy starts paused, so a scheduled one does not run before it is edited.
+  const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)`, enabled: false })), (saved) => setSelectedId(saved.id));
+  const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled), (saved) => setDraft((d) => withToggle(d, saved)));
   const runNow = () => act(() => api.runNow(draft.id), null, 'Run started.');
   const [confirm, confirmDialog] = useConfirm();
   const rename = async () => {
@@ -148,7 +157,7 @@ export default function Automations() {
         subtitle={draft ? [draft.created_by && `Created by ${draft.created_by.name}`, draft.run_as && `runs as the ${draft.run_as}`].filter(Boolean).join(' · ') : ''}
       >
         <Can action="write" what="run an automation"><Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button></Can>
-        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft}>Duplicate</Button></Can>
+        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft?.id}>Duplicate</Button></Can>
         <Can action="write" what="rename an automation"><ActionButton icon={DriveFileRenameOutline} label="Rename…" onClick={rename} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="delete an automation"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={remove} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>

@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.core.features.training.recipes import validate_settings
 from backend.dependencies import controller
 from backend.main import app
 from backend.seed import extras, runner, startup
@@ -139,7 +140,11 @@ def test_people_studio_and_data_areas(api: Any) -> None:
     assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
     assert api(f"/automations/{automation['id']}")["run_as"] == "project automation account"  # not the user's id
     assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
-    assert len(api("/sweeps")) == 1
+    (sweep,) = api("/sweeps")
+    recipe = api(f"/recipes/{sweep['recipe_id']}")
+    # Train Best runs the recipe with the best trial's settings, so they must be valid for it (ISS-0462)
+    assert set(sweep["best"]["params"]) == {"learning_rate", "batch_size"}
+    assert validate_settings({**recipe["settings"], **sweep["best"]["params"]})
     # The sweep's recipe, and one per saved Training step whose own settings moved into a recipe (ISS-0490): the long
     # run, the full run and the two demo runs that change the defaults.
     names = sorted(r["name"] for r in api("/recipes"))

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -11,6 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from backend.common.enums import NodeStatus
 from backend.common.job_models import DataCollectionJob
 from backend.core.pipeline.engine.job_view import job_summary
 from backend.core.pipeline.engine.run_store import RunStore
@@ -80,6 +83,7 @@ async def test_orchestrator_lists_live_jobs_then_stored_ones(tmp_path: Path) -> 
     stale = job_summary(live) | {"status": "pending"}
     await store.save_jobs([job_summary(old), stale])
     orchestrator._jobs = {live.job_id: live}
+    orchestrator.active_executions = {}
 
     jobs = await orchestrator.list_jobs_with_history(project_id="default")
     assert [j["job_id"] for j in jobs] == [str(live.job_id), str(old.job_id)]  # the live copy wins
@@ -132,3 +136,26 @@ async def test_a_paused_background_job_is_interrupted_on_restart(tmp_path: Path)
     assert stored is not None and stored["status"] == "interrupted"
     assert stored["error"] == "Interrupted by a server restart"
     await again.close()
+
+
+@pytest.mark.parametrize(
+    ("steps", "status"),
+    [
+        ([NodeStatus.COMPLETED, NodeStatus.FAILED], "failed"),
+        ([NodeStatus.COMPLETED, NodeStatus.PENDING], "cancelled"),
+        ([NodeStatus.COMPLETED, NodeStatus.SKIPPED], "completed"),
+    ],
+)
+def test_a_run_known_only_from_its_saved_state_is_not_assumed_completed(steps: list[NodeStatus], status: str) -> None:
+    """ISS-0603"""
+    from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+
+    class _State:
+        async def load_state(self, _: Any) -> Any:
+            return SimpleNamespace(name="p", nodes=nodes)
+
+    orchestrator = PipelineOrchestrator()
+    orchestrator.run_store = None
+    nodes = {str(i): SimpleNamespace(status=s) for i, s in enumerate(steps)}
+    orchestrator.state_manager = _State()  # type: ignore[assignment]
+    assert asyncio.run(orchestrator.get_execution_status(uuid4()))["status"] == status

@@ -22,13 +22,20 @@ from backend.core.features.workspace.store import get_workspace_store
 from backend.core.pipeline.engine.templates import TemplateNotFound
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
-from backend.core.tenancy.identity.store import IdentityError, Principal, Role, get_identity_store
+from backend.core.tenancy.identity.store import (
+    IdentityError,
+    IdentityNotFoundError,
+    Principal,
+    Role,
+    get_identity_store,
+)
 from backend.core.tenancy.project_templates import PROJECT_TEMPLATES, ProjectTemplate
 from backend.dependencies.studio import get_sample_projects
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+NEW_MEMBER_ROLE: Role = "developer"  # people picked while creating a project; changed later in Access
 
 
 class CreateProjectRequest(BaseModel):
@@ -37,6 +44,10 @@ class CreateProjectRequest(BaseModel):
     template_id: str | None = Field(None, max_length=64, description="Starting point from GET /projects/templates")
     pipeline_template_id: str | None = Field(
         None, max_length=64, description="Template from GET /pipelines/templates, instead of template_id"
+    )
+
+    member_ids: list[str] = Field(
+        default_factory=list, max_length=100, description="Users added as developers (GET /projects/candidates)"
     )
 
     @model_validator(mode="after")
@@ -123,6 +134,32 @@ def _pipeline_template_of(body: CreateProjectRequest) -> str | None:
     return template.pipeline_template_id
 
 
+async def _new_members(member_ids: list[str], creator: str) -> list[str]:
+    """The users to add to a new project, once each and without its creator; 400 for one that cannot be added."""
+    found = [user_id for user_id in dict.fromkeys(member_ids) if user_id != creator]
+    for user_id in found:
+        user = await get_identity_store().user(user_id)
+        if user is None or user["disabled"]:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"No active user {user_id}")
+    return found
+
+
+async def _notify_added(principal: Principal, project_id: str, project_name: str, user_id: str, role: str) -> None:
+    await get_collaboration_store().add_notifications(
+        project_id,
+        [user_id],
+        {
+            "kind": "added_to_project",
+            "category": "info",
+            "severity": "info",
+            "title": f"You were added to {project_name}",
+            "text": f"{principal.name} made you {role} of {project_name}",
+            "actor": service.author_of(principal),
+            "target": {"kind": "project", "id": project_id, "label": project_name},
+        },
+    )
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_project(
     body: CreateProjectRequest,
@@ -137,6 +174,7 @@ async def create_project(
     pipeline_template = _pipeline_template_of(body)
     try:
         creator = await get_identity_store().user_id_for(principal)
+        members = await _new_members(body.member_ids, creator)
         if pipeline_template:
             project = await contents.from_template(
                 pipeline_template, body.name, body.description, creator, actor_of(principal) or {}
@@ -148,6 +186,9 @@ async def create_project(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except (IdentityError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    for user_id in members:
+        await get_identity_store().set_member(project["id"], user_id, NEW_MEMBER_ROLE)
+        await _notify_added(principal, project["id"], project["name"], user_id, NEW_MEMBER_ROLE)
     logger.info("Project %s (%s) created by %s", project["id"], project["name"], principal.subject)
     annotate(request, resource_id=project["id"], resource_label=project["name"])
     return {**project, "role": "admin"}
@@ -270,20 +311,7 @@ async def set_member(
     logger.info("Project %s: %s is now %s (by %s)", project_id, user_id, body.role, principal.subject)
     if user_id != principal.user_id:
         project = await get_identity_store().project(project_id)
-        project_name = project["name"] if project else project_id
-        await get_collaboration_store().add_notifications(
-            project_id,
-            [user_id],
-            {
-                "kind": "added_to_project",
-                "category": "info",
-                "severity": "info",
-                "title": f"You were added to {project_name}",
-                "text": f"{principal.name} made you {body.role} of {project_name}",
-                "actor": service.author_of(principal),
-                "target": {"kind": "project", "id": project_id, "label": project_name},
-            },
-        )
+        await _notify_added(principal, project_id, project["name"] if project else project_id, user_id, body.role)
     user = await get_identity_store().user(user_id)
     name = user["name"] if user else user_id
     annotate(request, resource_label=name, summary=f"{name} · {body.role}")
@@ -295,6 +323,8 @@ async def remove_member(project_id: str, user_id: str, principal: Principal = De
     await _require_project_role(principal, project_id, "admin")
     try:
         await get_identity_store().remove_member(project_id, user_id)
+    except IdentityNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except IdentityError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     logger.info("Project %s: %s removed (by %s)", project_id, user_id, principal.subject)

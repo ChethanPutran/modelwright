@@ -132,6 +132,7 @@ class AutomationService:
             "id": automation["id"],
             "name": automation["name"],
             "enabled": automation["enabled"],
+            "revision": automation["revision"],
             "status": status,
             "status_text": text,
         }

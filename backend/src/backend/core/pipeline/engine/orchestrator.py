@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeType
+from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeStatus, NodeType
 from backend.common.job_models import BaseJob
 from backend.core.engines.runs.models import Pipeline, PipelineNode
 from backend.core.pipeline.compute.metering import PEAK_KEY, PLACEMENT_KEY
@@ -44,7 +44,9 @@ from backend.core.pipeline.execution.resource_manager import ResourceManager
 from backend.core.platform.config import settings
 from backend.core.platform.database.base import default_url as run_store_url
 from backend.core.platform.environment import capture_environment
+from backend.core.platform.settings_catalog import mask_url_credentials
 from backend.core.tenancy.projects import DEFAULT_PROJECT, request_project
+from backend.core.tenancy.secrets.redaction import Redactor, redactor_for
 
 # The Redis-backed node dispatcher, loaded by name so the engine does not import its backend (plugins.py).
 SHARED_MEMORY_DISPATCHER = "backend.core.pipeline.engine.orchestration.pipeline_bridge:SharedMemoryNodeDispatcher"
@@ -144,6 +146,8 @@ class ExecutionContext:
         self.deterministic: bool = False  # a re-run with the recorded seeds pinned
         # What configured the run (D22 §5): {pipeline_revision, recipe: {id, revision, requested}, sweep: {id, trial}}.
         self.origin: dict[str, Any] = {}
+        # Hides the project's secrets in messages and errors (ISS-0604); read with each update of the run.
+        self.redact: Redactor = mask_url_credentials
 
 
 class PipelineOrchestrator:
@@ -780,6 +784,7 @@ class PipelineOrchestrator:
             (n for n in nodes if str(n["id"]) in reason or (n.get("name") and str(n["name"]) in reason)),
             nodes[0] if nodes else None,
         )
+        reason = (await redactor_for(project_id))(reason)  # it may quote a setting (ISS-0604)
         message = f"The run was refused before it started: {reason}"
         now = datetime.now(UTC).isoformat()
         execution_id = str(uuid4())
@@ -848,9 +853,18 @@ class PipelineOrchestrator:
         if self.run_store is None or not jobs:
             return
         try:
-            await self.run_store.save_jobs([job_summary(job) for job in jobs])
+            await self.run_store.save_jobs([self._job_view(job) for job in jobs])
         except Exception:  # history must never break a run
             logger.exception("Could not persist %d job(s)", len(jobs))
+
+    def redact_job(self, execution_id: UUID | None, data: dict[str, Any]) -> dict[str, Any]:
+        """``data`` of a job with the secrets of its run's project hidden in its message and error (ISS-0604)."""
+        ctx = self.active_executions.get(execution_id) if execution_id else None
+        redact = ctx.redact if ctx is not None else mask_url_credentials
+        return {k: redact(v) if k in ("error", "message") and isinstance(v, str) else v for k, v in data.items()}
+
+    def _job_view(self, job: BaseJob) -> dict[str, Any]:
+        return self.redact_job(job.execution_id, job_summary(job))
 
     def _execution_entry(self, ctx: "ExecutionContext") -> dict[str, Any]:
         return {
@@ -865,7 +879,7 @@ class PipelineOrchestrator:
             "nodes": len(ctx.pipeline.nodes),
             "completed_nodes": list(ctx.completed_nodes),
             "failed_nodes": list(ctx.failed_nodes),
-            "error": ctx.error,
+            "error": ctx.redact(ctx.error) if ctx.error else ctx.error,
             "control": controls.get(execution_key(ctx.execution_id)),
             "environment": ctx.environment,
             "definition": ctx.definition,
@@ -901,7 +915,7 @@ class PipelineOrchestrator:
                 node.type.value, settings_hash, input_hashes,
                 bool(ctx.pipeline.get_dependencies(node.id)) or bool(meta.get("hash_inputs")), code_version,
             ),
-            "message": live.get("message"),
+            "message": ctx.redact(str(live["message"])) if live.get("message") else None,
             "summary": output.get("summary"),
             "outputs": {k: output[k] for k in ("output_path", "model_path", "endpoint", "routes", "report_path",
                                                     "checkpoint", "model_graph")
@@ -923,7 +937,7 @@ class PipelineOrchestrator:
             "ended_at": node.end_time.isoformat() if node.end_time else None,
             "job_id": str(job.job_id) if job is not None else None,
             "progress": progress,
-            "error": node.error,
+            "error": ctx.redact(str(node.error)) if node.error else node.error,
             "control": controls.node_state(ctx.execution_id, node.id),
             "depends_on": ctx.pipeline.get_dependencies(node.id),
             "settings": settings_view,
@@ -1006,7 +1020,7 @@ class PipelineOrchestrator:
     ) -> list[dict[str, Any]]:
         """This process's jobs (list view), then stored ones from earlier processes, newest first."""
         project_id = project_id or request_project.get() or DEFAULT_PROJECT
-        live = [job_summary(j) for j in self.list_jobs(status=status, limit=limit, project_id=project_id)["jobs"]]
+        live = [self._job_view(j) for j in self.list_jobs(status=status, limit=limit, project_id=project_id)["jobs"]]
         if self.run_store is None or len(live) >= limit:
             return live
         stored = await self.run_store.list_jobs(
@@ -1021,7 +1035,7 @@ class PipelineOrchestrator:
         except ValueError:
             return None
         if job is not None:
-            return job_summary(job)
+            return self._job_view(job)
         if self.run_store is None:
             return None
         return await self.run_store.get_job(str(_to_uuid(job_id)))
@@ -1223,14 +1237,7 @@ class PipelineOrchestrator:
 
     async def get_execution_status(self, execution_id: UUID) -> dict[str, Any]:
         if execution_id not in self.active_executions:
-            pipeline = await self.state_manager.load_state(execution_id)
-            if pipeline:
-                return {
-                    "execution_id": execution_id,
-                    "status": "completed",
-                    "pipeline": pipeline.name,
-                }
-            return {"error": "Execution not found"}
+            return await self._ended_execution_status(execution_id)
 
         context = self.active_executions[execution_id]
         return {
@@ -1248,8 +1255,36 @@ class PipelineOrchestrator:
             "start_time": context.start_time.isoformat(),
             "end_time": context.end_time.isoformat() if context.end_time else None,
             "node_results": context.node_results,
-            "errors": context.errors,
+            "errors": {node: context.redact(error) for node, error in context.errors.items()},
         }
+
+    async def _ended_execution_status(self, execution_id: UUID) -> dict[str, Any]:
+        """The status of a run this process no longer holds, from the run history (ISS-0603)."""
+        run = await self.run_store.get(str(execution_id)) if self.run_store is not None else None
+        if run is not None:
+            done, failed, total = len(run.get("completed_nodes") or []), len(run.get("failed_nodes") or []), run["nodes"]
+            return {
+                "execution_id": execution_id,
+                "status": run["status"],
+                "pipeline_name": run.get("pipeline_name"),
+                "completed_nodes": done,
+                "failed_nodes": failed,
+                "total_nodes": total,
+                "progress": done / total * 100 if total else 0,
+                "start_time": run.get("started_at"),
+                "end_time": run.get("ended_at"),
+                "errors": {s["node_id"]: s["error"] for s in run.get("steps") or [] if s.get("error")},
+            }
+        # Without run history only the saved state is left: say how its steps ended, never assume success.
+        pipeline = await self.state_manager.load_state(execution_id)
+        if pipeline is None:
+            return {"error": "Execution not found"}
+        steps = {node.status for node in pipeline.nodes.values()}
+        if NodeStatus.FAILED in steps:
+            status = "failed"
+        else:
+            status = "completed" if steps <= {NodeStatus.COMPLETED, NodeStatus.SKIPPED} else "cancelled"
+        return {"execution_id": execution_id, "status": status, "pipeline_name": pipeline.name}
 
     async def cancel_execution(self, execution_id: UUID) -> bool:
         if execution_id in self.active_executions:
@@ -1434,6 +1469,14 @@ class PipelineOrchestrator:
             logs = [line for line in logs if f"] [{step}] " in str(line)]
         return logs
 
+    async def knows_run(self, execution_id: UUID) -> bool:
+        """Whether the run exists: held here, in the run history or in the saved state (ISS-0483)."""
+        if execution_id in self.active_executions:
+            return True
+        if self.run_store is not None and await self.run_store.get(str(execution_id)) is not None:
+            return True
+        return await self.state_manager.load_state(execution_id) is not None
+
     async def get_execution_metrics(self, execution_id: UUID, node_id: str | None = None) -> dict[str, Any]:
         """Stored chart points of a run, ``{node_id: {metric: [[step, value], ...]}}`` (ISS-0004)."""
         if self.run_store is None:
@@ -1536,6 +1579,10 @@ class PipelineOrchestrator:
         }
         if job_id:
             payload["job_id"] = str(job_id)
+        ctx = self.active_executions.get(_to_uuid(execution_id))
+        if ctx is not None:
+            ctx.redact = await redactor_for(ctx.project_id)
+            payload.update({k: ctx.redact(payload[k]) for k in ("message", "error") if isinstance(payload.get(k), str)})
 
         envelope = {
             "type": "execution_update",

@@ -86,7 +86,7 @@ class IdentityError(ValueError):
 
 
 class IdentityNotFoundError(IdentityError):
-    """No such user."""
+    """No such user or project member."""
 
 
 class InviteConflictError(IdentityError):
@@ -724,7 +724,7 @@ class IdentityStore:
         async with self._session() as session, session.begin():
             member = await session.get(ProjectMember, (project_id, user_id))
             if member is None:
-                raise IdentityError("Not a member")
+                raise IdentityNotFoundError("Not a member")
             if member.role == "admin":
                 await _keep_an_admin(session, project_id, user_id)
             await session.execute(

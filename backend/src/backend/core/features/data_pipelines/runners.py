@@ -21,5 +21,7 @@ ChainRunner = Callable[[list[tuple[StepDef, str, Any]], list[Row], RunContext], 
 def run_pandas(step: StepDef, node_id: str, settings: Any, rows: list[Row], ctx: RunContext) -> StepResult | None:
     if step.run_pandas is None:
         return None
-    frame = step.run_pandas(node_id, settings, pandas_bridge.rows_to_frame(rows), ctx)
-    return StepResult(pandas_bridge.frame_to_rows(frame, rows))
+    frame = pandas_bridge.rows_to_frame(rows)
+    ctx.checkpoint()
+    frame = step.run_pandas(node_id, settings, frame, ctx)
+    return StepResult(pandas_bridge.frame_to_rows(frame, rows, ctx.checkpoint))

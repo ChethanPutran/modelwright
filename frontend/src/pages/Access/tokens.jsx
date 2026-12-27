@@ -8,6 +8,7 @@ import { ContentCopy, DeleteOutline } from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import { errorText as errText } from '../../utils/plannedAction';
 import { formatLastSeen, formatShortDate, formatTime } from '../../utils/format';
+import useConfirm from '../../components/ui/useConfirm';
 import { compactTableSx } from '../../components/ui/compactStyles';
 import { MONO_STACK } from '../../components/Theme';
 
@@ -49,10 +50,24 @@ function CompactTokenTable({ tokens, onRevoke }) {
   );
 }
 
+/** The tokens and a Revoke action that asks first; `onRevoke(token)` runs once the user agreed. */
 export function TokenTable({ tokens, users, onRevoke, compact = false }) {
-  const owner = (id) => users?.find((u) => u.id === id)?.name;
+  const [confirm, confirmDialog] = useConfirm();
+  const revoke = async (token) => {
+    const ok = await confirm({
+      title: `Revoke ${token.name}?`,
+      message: 'Scripts and services that use this token stop working at once. A revoked token cannot be turned on again.',
+      confirmLabel: 'Revoke', destructive: true,
+    });
+    if (ok) onRevoke(token);
+  };
   if (!tokens.length) return <Typography color="text.secondary">No tokens yet.</Typography>;
-  if (compact) return <CompactTokenTable tokens={tokens} onRevoke={onRevoke} />;
+  const Rows = compact ? CompactTokenTable : FullTokenTable;
+  return <>{confirmDialog}<Rows tokens={tokens} users={users} onRevoke={revoke} /></>;
+}
+
+function FullTokenTable({ tokens, users, onRevoke }) {
+  const owner = (id) => users?.find((u) => u.id === id)?.name;
   return (
     <Table size="small">
       <TableHead>

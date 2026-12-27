@@ -196,6 +196,7 @@ def test_project_roles_scope_graphs_and_datasets(admin_token: str) -> None:
             == 400
         )
         assert client.delete(f"/api/v1/projects/{pid}/members/{vic_id}", headers=_h(dana)).status_code == 204
+        assert client.delete(f"/api/v1/projects/{pid}/members/{vic_id}", headers=_h(dana)).status_code == 404
         assert client.get("/api/v1/model-graphs", headers=_h(vic, pid)).status_code == 403
 
 
@@ -362,3 +363,20 @@ def test_literal_paths_skip_references_and_hub_names() -> None:
     }
     found = pipeline_routes._literal_paths({"nodes": [{"id": "t", "config": config}]})
     assert found == ["openai-community/gpt2", "/data/a.jsonl", "./b.csv"]
+
+
+def test_people_picked_while_creating_a_project_join_it_as_developers(admin_token: str) -> None:
+    """ISS-0607: the ids the New Project dialog sent were ignored."""
+    with TestClient(_app()) as client:
+        admin = _h(admin_token)
+        dana_id, dana = _user_token(client, admin, "dana", "developer")
+        vic_id, vic = _user_token(client, admin, "vic", "viewer")
+        body = {"name": "Vision", "member_ids": [vic_id, vic_id, dana_id]}
+        project = client.post("/api/v1/projects", json=body, headers=_h(dana)).json()
+        members = client.get(f"/api/v1/projects/{project['id']}/members", headers=_h(dana)).json()
+        assert {m["user_id"]: m["role"] for m in members} == {dana_id: "admin", vic_id: "developer"}
+        assert project["id"] in {p["id"] for p in client.get("/api/v1/projects", headers=_h(vic)).json()}
+
+        refused = client.post("/api/v1/projects", json={"name": "Other", "member_ids": ["ghost"]}, headers=_h(dana))
+        assert refused.status_code == 400
+        assert "Other" not in {p["name"] for p in client.get("/api/v1/projects", headers=admin).json()}

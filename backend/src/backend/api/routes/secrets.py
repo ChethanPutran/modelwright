@@ -47,9 +47,9 @@ def _check_stages(stages: list[str]) -> None:
     known = {stage["id"] for stage in stage_catalog()}
     unknown = sorted(set(stages) - known)
     if not stages or unknown:
+        problem = f"Unknown stages: {', '.join(unknown)}" if unknown else "Choose at least one stage"
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"Choose at least one stage from GET /pipelines/stages; unknown: {', '.join(unknown) or 'none'}",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{problem} (GET /pipelines/stages lists them)"
         )
 
 

@@ -16,16 +16,17 @@ for running steps (``runtime``).
 - `__init__.py`: Project secrets (d17 §8): envelope encryption (``crypto``), the store and use log (``store``), and resolution for running steps (``runtime``).
 - `crypto.py`: Envelope encryption of project secrets (d17 §8) with AES-256-GCM from ``cryptography``.
 - `formats.py`: The kinds of credential a secret can hold (cloud storage, cloud deployment, Hugging Face) and how to check one.
+- `redaction.py`: Remove a project's secret values from text before it is stored or shown (ISS-0604).
 - `runtime.py`: Secrets for a running step (d17 §8): resolve the ``secret://NAME`` references in its settings when it starts.
 - `store.py`: Project secrets (d17 §8, d21 "Secrets"): write-only values, encrypted at rest, and a log of their use.
 
 ### Used by other packages (its public interface)
 
-`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `formats.SECRET_KINDS`, `formats.SecretFormatError`, `formats.validate_secret_value`, `runtime.REFERENCE_PREFIX`, `runtime.references`, `runtime.step_secret`, `runtime.with_secrets`, `store.DUE_SOON_DAYS`, `store.MAX_VALUE_CHARS`, `store.NAME_PATTERN`, `store.SecretAccessError`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.SecretStore`, `store.get_secret_store`, `store.reset_secret_store`
+`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `formats.SECRET_KINDS`, `formats.SecretFormatError`, `formats.validate_secret_value`, `redaction.Redactor`, `redaction.redactor_for`, `runtime.REFERENCE_PREFIX`, `runtime.references`, `runtime.step_secret`, `runtime.with_secrets`, `store.DUE_SOON_DAYS`, `store.MAX_VALUE_CHARS`, `store.NAME_PATTERN`, `store.SecretAccessError`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.SecretStore`, `store.get_secret_store`, `store.reset_secret_store`
 
 ### Depends on
 
-`common`, `platform.config`, `platform.database`
+`common`, `platform.config`, `platform.database`, `platform.settings_catalog`
 
 ### Imported by
 
@@ -41,5 +42,6 @@ for running steps (``runtime``).
 - `backend/tests/api/test_secret_rotation_policy.py`
 - `backend/tests/api/test_secrets.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
+- `backend/tests/pipeline_engine/test_run_redaction.py`
 
 <!-- module-facts:end -->
