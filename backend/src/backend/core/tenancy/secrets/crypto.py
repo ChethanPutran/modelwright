@@ -4,7 +4,8 @@ Each value is encrypted with its own random data key; the data key is encrypted 
 key. Both ciphertexts are bound to the secret's project and name (associated data), so a stored value cannot be
 moved to another secret. The key-encryption key is ``SECRETS_KEY`` (url-safe base64 of 32 bytes); when that is empty,
 a key file is created under ``RUNTIME_PATH/keys`` with owner-only permissions (laptop mode, d17 §8) and a warning is
-logged, because a key next to the database protects only against leaks of the database alone.
+logged, because a key next to the database protects only against leaks of the database alone. With ``ENVIRONMENT`` staging
+or production no such file is created; one made earlier is still read, so its secrets stay usable.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from backend.core.platform.config import settings
+from backend.core.platform.config import Environment, settings
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,8 @@ def key_file() -> Path:
 def _load_or_create_key_file() -> bytes:
     path = key_file()
     if not path.exists():
+        if settings.ENVIRONMENT != Environment.DEVELOPMENT:
+            raise SecretKeyError(f"Set SECRETS_KEY (url-safe base64 of 32 random bytes): ENVIRONMENT is {settings.ENVIRONMENT}")
         path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, KEY_FILE_MODE)
         with os.fdopen(fd, "w") as handle:

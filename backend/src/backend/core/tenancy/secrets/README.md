@@ -22,11 +22,11 @@ for running steps (``runtime``).
 
 ### Used by other packages (its public interface)
 
-`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `formats.SECRET_KINDS`, `formats.SecretFormatError`, `formats.validate_secret_value`, `redaction.Redactor`, `redaction.redactor_for`, `runtime.REFERENCE_PREFIX`, `runtime.references`, `runtime.step_secret`, `runtime.with_secrets`, `store.DUE_SOON_DAYS`, `store.MAX_VALUE_CHARS`, `store.NAME_PATTERN`, `store.SecretAccessError`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.SecretStore`, `store.get_secret_store`, `store.reset_secret_store`
+`crypto.Sealed`, `crypto.SecretKeyError`, `crypto.key_id`, `crypto.master_key`, `crypto.seal`, `crypto.unseal`, `formats.SECRET_KINDS`, `formats.SecretFormatError`, `formats.validate_secret_value`, `redaction.Redactor`, `redaction.redactor_for`, `runtime.REFERENCE_PREFIX`, `runtime.references`, `runtime.step_secret`, `runtime.with_secrets`, `store.DUE_SOON_DAYS`, `store.MAX_VALUE_CHARS`, `store.NAME_PATTERN`, `store.SecretAccessError`, `store.SecretError`, `store.SecretExistsError`, `store.SecretNotFoundError`, `store.get_secret_store`, `store.reset_secret_store`, `store.resolve_once`
 
 ### Depends on
 
-`common`, `platform.config`, `platform.database`, `platform.settings_catalog`
+`common`, `platform.config`, `platform.database`, `platform.logging_config`, `platform.settings_catalog`
 
 ### Imported by
 
@@ -34,7 +34,7 @@ for running steps (``runtime``).
 
 ### Settings read
 
-`RUNTIME_PATH`, `SECRETS_KEY`, `SECRET_ROTATION_DAYS`
+`ENVIRONMENT`, `RUNTIME_PATH`, `SECRETS_KEY`, `SECRET_ROTATION_DAYS`
 
 ### Tests
 

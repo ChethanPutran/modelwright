@@ -38,18 +38,10 @@ class _Closable(Protocol):
 
 
 async def _read_secret(project_id: str, name: str, reader: str) -> str:
-    """A connection's credentials, read through a secret store of this job: a shared-memory worker runs each step in a
-    new event loop, where the process's cached store (engine bound to another loop) cannot be used (ISS-0215). The
-    worker needs the same database (``RUN_STORE_URL`` or the shared ``var/``) and key (``SECRETS_KEY`` or
-    ``var/keys/secrets.key``) as the API."""
-    from backend.core.platform.database.base import default_url
-    from backend.core.tenancy.secrets.store import SecretStore
+    """A connection's credentials, read in the event loop this job runs in (ISS-0215)."""
+    from backend.core.tenancy.secrets.store import resolve_once
 
-    store = SecretStore(default_url(), migrate=False)
-    try:
-        return await store.resolve(project_id, name, connections.SECRET_STAGE, None, reader)
-    finally:
-        await store.close()
+    return await resolve_once(project_id, name, connections.SECRET_STAGE, None, reader)
 
 
 # The Hub client and secret reader of imports; tests replace them (a fake Hub, a fake secret store).

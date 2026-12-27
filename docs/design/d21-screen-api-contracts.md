@@ -1766,7 +1766,8 @@ or logged. Maintainers and above list and change secrets (`/secrets` writes map 
 `auth.action_for`). One rotation policy for all secrets: `SECRET_ROTATION_DAYS` (0 = none). Use log: a step whose
 settings contain `secret://NAME` resolves it when it starts (`core/tenancy/secrets/runtime.with_secrets`, around every stage
 handler, next to `with_artifacts`); the read, or the denial for another stage or run, is recorded, and a denial fails
-the step. Stage code reads a value with `step_secret(name)`; no built-in stage consumes one yet (ISS-0081).
+the step. Stage code reads a value with `step_secret(name)`. The stages that read or publish Hub repositories, cloud deployments
+and text generators take such a reference.
 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
