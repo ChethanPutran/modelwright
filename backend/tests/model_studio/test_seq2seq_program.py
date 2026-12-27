@@ -292,5 +292,5 @@ def test_a_picture_and_a_question_are_answered_together(tmp_path: Path) -> None:
 def test_a_missing_picture_is_named(tmp_path: Path) -> None:
     data = pictures(tmp_path / "data")
     (data / "3.png").unlink()
-    with pytest.raises(Seq2SeqError, match="3.png"):
+    with pytest.raises(Seq2SeqError, match=r"3\.png"):
         train_seq2seq(tmp_path, captioner_package(), data=data, target_field="caption", epochs=1)
