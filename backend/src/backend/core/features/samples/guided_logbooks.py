@@ -85,7 +85,9 @@ STEPS: list[dict[str, Any]] = [
         "entry before every letter. This looking is called attention.",
         "how": [
             _do("Find the two inputs: source is the entry, target_in is what has been written so far."),
-            _do("Click a Transformer block in the right column, the writer. Its cross-attention looks back at the entry."),
+            _do(
+                "Click a Transformer block in the right column, the writer. Its cross-attention looks back at the entry."
+            ),
             _do("Causal is on, so the writer cannot peek at the letters that come next."),
         ],
         "page": "studio",
