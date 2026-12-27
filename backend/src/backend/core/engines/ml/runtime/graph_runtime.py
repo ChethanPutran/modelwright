@@ -73,8 +73,9 @@ def build_model(model_dir: str | Path) -> Any:
 
 
 def linear_layer_names(model: Any) -> list[str]:
-    """The Linear layers dynamic int8 quantization may replace: not an attention's output projection, which
-    ``nn.MultiheadAttention`` reads as a plain weight (torch marks it ``NonDynamicallyQuantizableLinear``)."""
+    """The Linear layers dynamic int8 quantization may replace: not the output projection of
+    ``nn.MultiheadAttention`` (library nodes, models generated before our own attention), which it reads as a plain
+    weight; torch marks it ``NonDynamicallyQuantizableLinear``."""
     from torch import nn
 
     keep = nn.modules.linear.NonDynamicallyQuantizableLinear

@@ -17,6 +17,8 @@ INT8_COMPONENTS = {
     "core.nn.Linear",
     "core.attn.MultiheadSelfAttention",
     "core.attn.TransformerEncoderLayer",
+    "core.attn.TransformerDecoderLayer",
+    "core.attn.CrossAttention",
     "pack.diffusion.TimestepEmbedding",
     "pack.gnn.GraphConv",
 }

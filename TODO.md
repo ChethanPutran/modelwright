@@ -377,8 +377,9 @@ Guided projects after "Hidden planets" and "Safe wells", one PR each, with atten
 instead of torch's. They include engine work the roadmap needs:
 
 - [x] Diffusion and flow matching: the guided project "Galaxy painter". Training saves the generated pictures and the run page shows them.
-- [ ] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrap
+- [x] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrapped
   `nn.MultiheadAttention` and `nn.Transformer*`.
+- [ ] A language guided project that uses them.
 - [ ] Image captioning and video classification (training exists).
 - [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
 - [ ] Video generation: the same work as roadmap item 5; build it once.

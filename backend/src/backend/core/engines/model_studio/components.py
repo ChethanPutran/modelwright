@@ -770,7 +770,7 @@ def _kv_heads(p: Params) -> int:
 
 
 def _attention_helper(p: Params) -> bool:
-    """Grouped-query heads or rotary positions need ``MgirAttention``; otherwise ``nn.MultiheadAttention`` is used."""
+    """Grouped-query heads or rotary positions need ``MgirAttention``; otherwise ``MgirMultiheadAttention`` is used."""
     return bool(p["rope"]) or _kv_heads(p) != p["num_heads"]
 
 
@@ -789,22 +789,9 @@ def _attention_member(p: Params) -> str:
             f"rope={p['rope']!r}, rope_base={p['rope_base']!r}, dropout={p['dropout']!r}, bias={p['bias']!r})"
         )
     return (
-        f"nn.MultiheadAttention({p['embed_dim']}, {p['num_heads']}, batch_first=True"
-        f"{_kwargs(p, {'dropout': 0.0, 'bias': True})})"
+        f"MgirMultiheadAttention({p['embed_dim']}, {p['num_heads']}"
+        f"{_kwargs(p, {'causal': False, 'dropout': 0.0, 'bias': True})})"
     )
-
-
-def causal_mask(x: str) -> str:
-    """The additive causal mask of a [B, T, E] tensor named ``x``, as an expression of the generated forward."""
-    return f"nn.Transformer.generate_square_subsequent_mask({x}.shape[1], device={x}.device, dtype={x}.dtype)"
-
-
-def _attention_call(p: Params, ins: dict[str, str], ref: str) -> str:
-    x = ins["x"]
-    if _attention_helper(p):
-        return f"{ref}({x})"
-    causal = f", attn_mask={causal_mask(x)}, is_causal=True" if p["causal"] else ""
-    return f"{ref}({x}, {x}, {x}, need_weights=False{causal})[0]"
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -1443,7 +1430,7 @@ def _build() -> list[Component]:
             rule=_self_attention("embed_dim", "Self-attention"),
             count=_attention_count,
             member=_attention_member,
-            call=_attention_call,
+            call=_call_self,
             checks=[
                 (
                     lambda p: p["embed_dim"] % p["num_heads"] == 0,
@@ -1461,8 +1448,11 @@ def _build() -> list[Component]:
                     "rope",
                 ),
             ],
-            helpers=("MgirAttention",),
-            optional_helpers={"MgirAttention": _attention_helper},
+            helpers=("MgirAttention", "MgirMultiheadAttention"),
+            optional_helpers={
+                "MgirAttention": _attention_helper,
+                "MgirMultiheadAttention": lambda p: not _attention_helper(p),
+            },
             docs_url=TORCH_DOCS.format("MultiheadAttention"),
             color="#dc2626",
             inline=["num_heads"],
@@ -1492,11 +1482,12 @@ def _build() -> list[Component]:
                 + 4 * p["d_model"]
             ),
             member=lambda p: (
-                f"nn.TransformerEncoderLayer({p['d_model']}, {p['nhead']}, batch_first=True"
+                f"MgirTransformerLayer({p['d_model']}, {p['nhead']}"
                 f"{_kwargs(p, {'dim_feedforward': 2048, 'dropout': 0.1, 'activation': 'relu', 'norm_first': False})})"
             ),
             call=_call_self,
             checks=[(lambda p: p["d_model"] % p["nhead"] == 0, "d_model must be divisible by nhead", "nhead")],
+            helpers=("MgirMultiheadAttention", "MgirTransformerLayer"),
             docs_url=TORCH_DOCS.format("TransformerEncoderLayer"),
             color="#dc2626",
             inline=["nhead"],
