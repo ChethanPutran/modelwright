@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw
 
 SHAPES = ("circle", "square")
 SHAPE_IMAGES_PER_CLASS = 60
-PAINTER_IMAGES_PER_CLASS = 150  # enough batches in 100 epochs, the most a run may have, for a diffusion model
+PAINTER_IMAGES_PER_CLASS = 500  # enough batches in 100 epochs, the most a run may have, to learn to draw
 IMAGE_SIDE = 32
 HOUSE_ROWS = 600
 STORY_LINES = 1500

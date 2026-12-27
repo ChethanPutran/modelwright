@@ -346,7 +346,7 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
 | Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
 | Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
-| Shape painter | images | a diffusion Transformer draws | about 10 minutes |
+| Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes |
 | Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
 | Moving balls | video | a 3D CNN sees which way things move | under a minute |
 | Captioned clips | video and text | check and split the data (no training yet) | seconds |
