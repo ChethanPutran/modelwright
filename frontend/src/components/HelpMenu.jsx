@@ -1,8 +1,11 @@
-// The sidebar footer's Help button: start the product tour again, or open the getting-started checklist.
+// The sidebar footer's Help button: start the product tour again, start or continue the guided
+// project, or open the getting-started checklist.
 import { useState } from 'react';
 import { Alert, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Snackbar, Tooltip } from '@mui/material';
-import { FlagOutlined, HelpOutline, TourOutlined } from '@mui/icons-material';
+import { ConstructionOutlined, FlagOutlined, HelpOutline, TourOutlined } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import { readProgress } from './guide/guideStore.js';
+import { openGuide } from './guide/startGuide.js';
 import { startTour } from './tour/startTour.js';
 import { errorText } from '../utils/plannedAction';
 
@@ -24,6 +27,10 @@ export default function HelpMenu({ onNavigate, buttonSx }) {
         <MenuItem onClick={pick(() => startTour().catch((err) => setError(errorText(err))))}>
           <ListItemIcon><TourOutlined fontSize="small" /></ListItemIcon>
           <ListItemText primary="Take the tour" />
+        </MenuItem>
+        <MenuItem onClick={pick(() => openGuide().catch((err) => setError(errorText(err))))}>
+          <ListItemIcon><ConstructionOutlined fontSize="small" /></ListItemIcon>
+          <ListItemText primary={anchor && readProgress() ? 'Continue the guided project' : 'Build a project step by step'} />
         </MenuItem>
         <MenuItem onClick={pick(() => navigate('/welcome'))}>
           <ListItemIcon><FlagOutlined fontSize="small" /></ListItemIcon>

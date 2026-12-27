@@ -31,6 +31,7 @@ from backend.api.schemas.workspace import (
 )
 from backend.controllers.workspace_controller import WorkspaceController
 from backend.core.features.collaboration import kinds
+from backend.core.features.samples import guided_project
 from backend.core.features.workspace import notifications as notification_rules
 from backend.core.features.workspace.overview import page
 from backend.core.features.workspace.store import get_workspace_store
@@ -208,8 +209,8 @@ async def dismiss_onboarding(
 
 @router.get("/onboarding/tour", response_model=ProductTour)
 async def get_tour() -> ProductTour:
-    """The product tour's screens and steps, in order."""
-    return ProductTour.model_validate(product_tour())
+    """The product tour's screens and steps, in order, and the guided project."""
+    return ProductTour.model_validate({**product_tour(), "guided_project": guided_project()})
 
 
 @router.post("/onboarding/tour/complete", response_model=OnboardingChecklist)

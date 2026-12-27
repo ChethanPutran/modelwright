@@ -11,6 +11,7 @@ from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.instantiate import instantiate as size_template
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
+from backend.core.features.samples import guided
 from backend.core.features.samples.catalog import Sample, sample
 from backend.core.pipeline.engine import templates
 
@@ -114,4 +115,22 @@ class SampleProjects:
             "project": {**project, "role": "admin", "is_default": False, "stats": None},
             "pipeline_id": saved["id"],
             "job_id": None,
+        }
+
+    async def start_guided(self, creator: str, author: dict[str, Any]) -> dict[str, Any]:
+        """Create the guided project with its data and model graph only; returns GuidedProjectStarted. ``stages`` are
+        the filled-in settings of the stages the user adds."""
+        s = guided.SAMPLE
+        project = await self._project(s, creator)
+        dataset = await asyncio.to_thread(self._dataset, s, project["id"])
+        graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
+        graph_id = await asyncio.to_thread(self._graph, s, dataset, project["id"], graph_author)
+        logger.info("Guided project %s created project %s", s.id, project["id"])
+        return {
+            "project_id": project["id"],
+            "graph_id": graph_id,
+            "stages": {
+                stage: {k: _fill(v, dataset["path"], graph_id) for k, v in config.items()}
+                for stage, config in s.settings.items()
+            },
         }

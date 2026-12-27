@@ -19,11 +19,12 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `__init__.py`: Sample projects (d21 "Onboarding", ISS-0107): a project with a small generated dataset, a Model Studio graph where the sample needs one, and a saved pipeline ready to run. Everything is generated locally; nothing is downloaded.
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
+- `guided.py`: The guided project: the user is told a problem and then builds its solution step by step, with the app's real screens and buttons. The platform prepares only the data and the model graph; the stages, the run and the look at the result are the user's.
 - `service.py`: Create a sample project: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
 
 ### Used by other packages (its public interface)
 
-`SampleNotFoundError`, `SampleProjects`, `catalog.sample`, `sample_projects`
+`SampleNotFoundError`, `SampleProjects`, `catalog.sample`, `guided_project`, `sample_projects`
 
 ### Depends on
 

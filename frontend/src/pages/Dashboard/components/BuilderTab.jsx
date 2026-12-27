@@ -23,7 +23,7 @@ import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { pipelineJsonOf, validationBody, validationProblems } from '../../../utils/pipelineValidation';
 import { planConnection } from './builder/connect';
-import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
+import { onBuilderPrefill, peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
@@ -38,7 +38,7 @@ import {
   describeMissing,
 } from '../../../utils/pipelineDependencies';
 import { findCycle, getPipelineEdges, getStageLevels } from '../../../utils/pipelineEdges';
-import { getAvailableArtifacts } from '../../../utils/artifacts';
+import { getAvailableArtifacts, parseArtifact } from '../../../utils/artifacts';
 import { DATA_INPUT_KEYS } from '../../../utils/dataInput';
 import { useInputColumns, useUploadedDatasets } from './builder/useInputData';
 import {
@@ -49,6 +49,8 @@ import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import { DeleteOutline, FileDownloadOutlined, ScienceOutlined } from '@mui/icons-material';
 import { createRecipeFromPipeline } from '../../Recipes/api';
+
+const NEXT_STAGE_GAP = 60; // between a stage and a new one that reads it
 
 /* ------------------------------------------------------------------ */
 /* Cascade helpers                                                    */
@@ -108,6 +110,13 @@ export const BuilderTab = ({
   useEffect(() => {
     if (prefill) clearBuilderPrefill();
   }, [prefill]);
+  // The guided project leaves one while the builder is open.
+  useEffect(() => onBuilderPrefill(() => {
+    const next = peekBuilderPrefill();
+    if (!next || !defOf(next.type)) return;
+    setAdding({ type: next.type, config: next.config || null });
+    clearBuilderPrefill();
+  }), []);
 
   /* ---------------- Saved pipeline (?pipeline=) ---------------- */
 
@@ -411,7 +420,11 @@ export const BuilderTab = ({
   // A new step goes to the middle of what the canvas shows (stepped aside from a card already there).
   const centerRef = useRef(null);
   const handleAdd = useCallback((incoming) => {
-    const centre = centerRef.current?.();
+    // A stage that reads another one goes to its right, so the arrow between them shows.
+    const source = nodes.find((n) => Object.values(incoming.config || {}).some((v) => parseArtifact(v)?.stageId === n.id));
+    const centre = source
+      ? { x: source.position.x + 1.5 * NODE_W + NEXT_STAGE_GAP, y: source.position.y + NODE_H / 2 }
+      : centerRef.current?.();
     const node = centre && !incoming.position ? { ...incoming, position: centredPosition(centre, nodes, { w: NODE_W, h: NODE_H }) } : incoming;
     if (!saved) {
       setPipeline((prev) => [...prev, node]);

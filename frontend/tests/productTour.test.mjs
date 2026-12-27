@@ -1,18 +1,14 @@
 // The product tour's states: moving through it, skipping sections, and what a phone shows.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { currentStep, pointsIntoSidebar, useTourStore, visibleSteps } from '../src/components/tour/tourStore.js';
+import { currentStep, flattenSteps, pointsIntoSidebar, useTourStore } from '../src/components/tour/tourStore.js';
+import { findControl, plainName } from '../src/components/tour/findControl.js';
+import { placeCard } from '../src/components/tour/placeCard.js';
 
-const TOUR = { steps: [{ target: 'project' }, { target: 'notifications', requires_project: true }, { target: 'help' }] };
+const TOUR = { steps: [{ target: 'project' }, { target: 'notifications' }, { target: 'help' }] };
 const state = () => useTourStore.getState();
 
 beforeEach(() => state().close());
-
-test('steps that need a project are left out until one is open', () => {
-  assert.deepEqual(visibleSteps(TOUR, false).map((s) => s.target), ['project', 'help']);
-  assert.equal(visibleSteps(TOUR, true).length, 3);
-  assert.deepEqual(visibleSteps(null, true), []);
-});
 
 test('welcome, every step forward and back, then the completion screen', () => {
   state().open(TOUR, true);
@@ -69,7 +65,19 @@ const SECTIONED = {
 const shown = () => currentStep(state())?.target;
 
 test('a section is followed by its features', () => {
-  assert.deepEqual(visibleSteps(SECTIONED, true).map((s) => s.target), ['data', 'datasets', 'labeling', 'bell', 'ship', 'models']);
+  assert.deepEqual(flattenSteps(SECTIONED).map((s) => s.target), ['data', 'datasets', 'labeling', 'bell', 'ship', 'models']);
+  assert.deepEqual(flattenSteps(null), []);
+});
+
+test('a phone keeps the sidebar closed over a feature that shows its page', () => {
+  state().open({ steps: [{ target: 'data', title: 'Data', page: 'datasets', features: [{ target: 'datasets', page: 'datasets' }, { target: 'help' }] }] }, true);
+  state().next();
+  const opens = [pointsIntoSidebar(state())];
+  state().next();
+  opens.push(pointsIntoSidebar(state()));
+  state().next();
+  opens.push(pointsIntoSidebar(state()));
+  assert.deepEqual(opens, [true, false, true]);
 });
 
 test('a section can be skipped from its first step or from inside it', () => {
@@ -91,4 +99,36 @@ test('skipping does nothing outside a section, and skipping the last section end
   state().next();
   state().skipSection();
   assert.equal(state().phase, 'finish');
+});
+
+const control = (name, { visible = true, label } = {}) => ({
+  textContent: name,
+  getAttribute: (a) => (a === 'aria-label' ? label ?? null : null),
+  getClientRects: () => (visible ? [{}] : []),
+});
+const page = (...controls) => ({ querySelectorAll: () => controls });
+
+test('controls are found by the name the user reads, the first visible name winning', () => {
+  assert.equal(plainName('+ New  Component'), 'new component');
+  assert.equal(plainName('Upload…'), 'upload');
+  const run = control('Run');
+  const hidden = control('Import…', { visible: false });
+  const upload = control('Upload…');
+  const icon = control('', { label: 'Share' });
+  const pages = [page(control('Run Pipeline'), run), page(hidden, upload, icon)];
+  assert.equal(findControl(['Run'], pages), run);
+  assert.equal(findControl(['Import', 'Upload'], pages), upload);
+  assert.equal(findControl(['Share'], pages), icon);
+  assert.equal(findControl(['Missing'], pages), null);
+  assert.equal(findControl([], pages), null);
+});
+
+test('the tooltip goes bottom right, or to the corner that covers no marked control', () => {
+  const area = { left: 232, top: 0, width: 1208, height: 920 };
+  const size = { width: 360, height: 260 };
+  assert.deepEqual(placeCard(size, area, []), { left: 1064, top: 644 });
+  assert.deepEqual(placeCard(size, area, [{ left: 1136, top: 647, width: 70, height: 28 }]), { left: 248, top: 644 });
+  const phone = placeCard({ width: 366, height: 300 }, { left: 0, top: 0, width: 390, height: 780 }, []);
+  assert.equal(phone.top, 464);
+  assert.ok(phone.left >= 0);
 });

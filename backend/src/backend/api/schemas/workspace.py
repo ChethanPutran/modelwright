@@ -133,32 +133,99 @@ class TourScreen(Contract):
     text: str
 
 
+class TourInstruction(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"text": "Click Upload…", "controls": ["Upload"]}
+    text: str
+    controls: list[str] = Field(
+        [], description="names of the buttons or fields it is about; the first one on screen is marked with its number"
+    )
+
+
 class TourFeature(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "target": "datasets",
+        "page": "datasets",
         "title": "Datasets",
         "text": "Your data.",
-        "how": ["Click Upload…"],
+        "how": [TourInstruction.EXAMPLE],
     }
     target: str = Field(description="key of the element the UI highlights; for a sidebar row, the row's id")
+    page: str | None = Field(None, description="id of the page the UI opens for it; null stays on the current page")
     title: str
     text: str
-    how: list[str] = Field([], description="how to create or use it, one instruction each, in order")
+    how: list[TourInstruction] = Field([], description="how to create or use it, in order")
 
 
 class TourStep(TourFeature):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "target": "data",
+        "page": "datasets",
         "title": "Data",
         "text": "Upload and prepare your datasets.",
         "how": [],
-        "requires_project": False,
         "features": [TourFeature.EXAMPLE],
     }
-    requires_project: bool = Field(False, description="the element exists only while a project is open")
     features: list[TourFeature] = Field(
         [], description="a section's features, each a step after it; the section can be skipped as a whole"
     )
+
+
+class StoryPage(TourScreen):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"title": "The clue", "text": "A star that blinks.", "picture": "transit"}
+    picture: Literal["night_sky", "transit", "many_stars"] | None = Field(None, description="the drawing the UI shows")
+
+
+class GuidedStep(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "title": "Add training",
+        "text": "Teach the model.",
+        "how": [TourInstruction.EXAMPLE],
+        "page": "scratch-canvas",
+        "object": None,
+        "stage": "training",
+        "stage_label": "Open the form",
+        "done_when": "training_added",
+    }
+    title: str
+    text: str
+    how: list[TourInstruction]
+    page: str = Field(description="id of the page the UI opens for the step")
+    object: Literal["graph"] | None = Field(None, description="what to open on that page")
+    stage: str | None = Field(None, description="the stage whose form the step's button opens, filled in")
+    stage_label: str | None = Field(None, description="that button's label")
+    done_when: Literal["training_added", "evaluation_added", "run_started", "run_finished"] | None = Field(
+        None, description="what the user has to do before the next step; null: nothing"
+    )
+
+
+class GuidedProject(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "hidden_planets",
+        "title": "Hidden planets",
+        "description": "Find planets in starlight.",
+        "estimate": "about 5 minutes",
+        "story": [StoryPage.EXAMPLE],
+        "steps": [GuidedStep.EXAMPLE],
+        "finish": {"title": "Done", "text": "You built it."},
+    }
+    id: str
+    title: str
+    description: str
+    estimate: str
+    story: list[StoryPage] = Field(description="the problem, told before anything is created")
+    steps: list[GuidedStep]
+    finish: TourScreen
+
+
+class GuidedProjectStarted(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "project_id": "p_77ab",
+        "graph_id": "mg_12",
+        "stages": {"training": {"model_type": "graph", "model_graph": "mg_12"}},
+    }
+    project_id: str
+    graph_id: str
+    stages: dict[str, dict[str, Any]] = Field(description="settings of the stages the user adds, by stage id")
 
 
 class ProductTour(Contract):
@@ -167,11 +234,13 @@ class ProductTour(Contract):
         "steps": [TourStep.EXAMPLE],
         "finish": {"title": "Done", "text": "Start it again from Help."},
         "finish_without_project": {"title": "Done", "text": "Create a project to begin."},
+        "guided_project": GuidedProject.EXAMPLE,
     }
     welcome: TourScreen
     steps: list[TourStep]
     finish: TourScreen
     finish_without_project: TourScreen = Field(description="the completion screen while no project is open")
+    guided_project: GuidedProject = Field(description="the project the user can build step by step instead")
 
 
 class SearchAction(Contract):
