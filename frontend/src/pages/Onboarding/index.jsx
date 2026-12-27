@@ -10,6 +10,7 @@ import MediaCard from '../../components/ui/MediaCard.jsx';
 import StepNumber from '../../components/ui/StepNumber.jsx';
 import { isProjectChosen, openProject } from '../../services/project.js';
 import { pagePath } from '../../navigation/objectRoutes';
+import { startTour } from '../../components/tour/startTour.js';
 import { errorText, runAction } from '../../utils/plannedAction';
 import { dismissOnboarding, getChecklist, instantiateSample, listSamples } from './api';
 
@@ -66,6 +67,8 @@ export default function Onboarding() {
     navigate(isProjectChosen() ? '/overview' : '/projects');
   };
 
+  const takeTour = () => startTour().catch((e) => setNotice({ severity: 'error', text: errorText(e) }));
+
   const progress = checklist?.total ? (100 * checklist.done) / checklist.total : 0;
 
   return (
@@ -108,10 +111,11 @@ export default function Onboarding() {
       </Panel>
       <Panel title="New here?" {...CARD} sx={{ background: (t) => `linear-gradient(160deg, ${t.palette.home.heroTint}, ${t.palette.background.paper})` }}>
         <TourPicture />
-        <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>See how data, models and runs fit together, in two minutes.</Typography>
-        {checklist?.tour_url && (
-          <Button variant="outlined" href={checklist.tour_url} target="_blank" rel="noopener" sx={{ alignSelf: 'flex-start' }}>Take the 2-minute tour</Button>
-        )}
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>See every section and how to use it. You can skip any part.</Typography>
+        <Button variant="outlined" sx={{ alignSelf: 'flex-start' }}
+          {...(checklist?.tour_url ? { href: checklist.tour_url, target: '_blank', rel: 'noopener' } : { onClick: takeTour })}>
+          Take the tour
+        </Button>
       </Panel>
       </Box>
 

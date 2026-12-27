@@ -271,11 +271,18 @@ class WorkspaceController:
             self._count("count_runs", project_id),
         )
         # Not in the gather: two stores migrating the same database at once would race in Alembic.
-        dismissed_at = await get_preference_store().onboarding_dismissed_at(principal.subject)
+        preferences = get_preference_store()
+        dismissed_at = await preferences.onboarding_dismissed_at(principal.subject)
+        tour_completed_at = await preferences.tour_completed_at(principal.subject)
         own = any(p["id"] != DEFAULT_PROJECT for p in projects)
-        return onboarding.checklist(own, bool(datasets), runs > 0, dismissed_at)
+        return onboarding.checklist(own, bool(datasets), runs > 0, dismissed_at, tour_completed_at)
 
     async def dismiss_onboarding(self, principal: Principal, project_id: str) -> dict[str, Any]:
         """Remember that the caller skipped the first-run page; returns the checklist."""
         await get_preference_store().dismiss_onboarding(principal.subject)
+        return await self.onboarding(principal, project_id)
+
+    async def complete_tour(self, principal: Principal, project_id: str) -> dict[str, Any]:
+        """Remember that the caller finished or skipped the product tour; returns the checklist."""
+        await get_preference_store().complete_tour(principal.subject)
         return await self.onboarding(principal, project_id)

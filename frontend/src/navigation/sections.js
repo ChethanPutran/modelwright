@@ -2,12 +2,13 @@
 // Generators (D25); Runs sits at the top because it lists every kind of run (data, training, evaluation, release,
 // deployment), not only training. A dashboard tab is addressed as /dashboard?tab=<key>. Screens without a sidebar row
 // (OTHER_SCREENS) name the row they belong to,
-// as the designs highlight it. Pure data and functions, so it can be tested without React.
+// as the designs highlight it. The product tour names sections and rows by `id`. Pure data and functions, so it can be tested without React.
 
 export const DASHBOARD_TABS = ['builder', 'runs', 'history', 'jobs', 'logs', 'artifacts'];
 
 export const SECTIONS = [
   {
+    id: 'home',
     label: '',
     items: [
       { id: 'overview', label: 'Overview', icon: 'overview', path: '/overview' },
@@ -15,6 +16,7 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'data',
     label: 'Data',
     items: [
       { id: 'datasets', label: 'Datasets', icon: 'datasets', path: '/datasets' },
@@ -25,6 +27,7 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'build',
     label: 'Build',
     items: [
       { id: 'builder', label: 'Pipeline Canvas', icon: 'canvas', path: '/pipelines' },
@@ -35,6 +38,7 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'train',
     label: 'Train',
     items: [
       { id: 'recipes', label: 'Recipes', icon: 'recipes', path: '/recipes' },
@@ -44,6 +48,7 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'ship',
     label: 'Ship',
     items: [
       { id: 'models', label: 'Models', icon: 'models', path: '/models' },

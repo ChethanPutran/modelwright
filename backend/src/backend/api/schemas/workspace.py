@@ -86,18 +86,26 @@ class OnboardingChecklist(Contract):
         "tour_url": "https://modelwright.dev/docs/tour",
         "dismissed": False,
         "dismissed_at": None,
+        "tour_completed": False,
+        "tour_completed_at": None,
     }
     steps: list[OnboardingStep]
     done: int
     total: int
     tour_url: str | None = Field(
-        None, description="the two-minute product tour ('New here?' card); null hides the button"
+        None, description="an external product tour ('New here?' card); null: the UI starts its own tour"
     )
     dismissed: bool = Field(
         False,
         description="the caller skipped the first-run page (POST /onboarding/dismiss); it no longer opens by itself",
     )
     dismissed_at: datetime | None = Field(None, description="when the caller skipped it")
+    tour_completed: bool = Field(
+        False,
+        description="the caller finished or skipped the product tour (POST /onboarding/tour/complete); "
+        "it no longer starts by itself",
+    )
+    tour_completed_at: datetime | None = Field(None, description="when the caller first finished or skipped the tour")
 
 
 class OnboardingStep(Contract):
@@ -117,6 +125,53 @@ class OnboardingStep(Contract):
     cta_label: str
     target: Literal["new_project", "data_sources", "templates"] = Field(description="page key the UI maps to a route")
     done: bool
+
+
+class TourScreen(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"title": "Welcome", "text": "A short look around."}
+    title: str
+    text: str
+
+
+class TourFeature(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "target": "datasets",
+        "title": "Datasets",
+        "text": "Your data.",
+        "how": ["Click Upload…"],
+    }
+    target: str = Field(description="key of the element the UI highlights; for a sidebar row, the row's id")
+    title: str
+    text: str
+    how: list[str] = Field([], description="how to create or use it, one instruction each, in order")
+
+
+class TourStep(TourFeature):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "target": "data",
+        "title": "Data",
+        "text": "Upload and prepare your datasets.",
+        "how": [],
+        "requires_project": False,
+        "features": [TourFeature.EXAMPLE],
+    }
+    requires_project: bool = Field(False, description="the element exists only while a project is open")
+    features: list[TourFeature] = Field(
+        [], description="a section's features, each a step after it; the section can be skipped as a whole"
+    )
+
+
+class ProductTour(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "welcome": TourScreen.EXAMPLE,
+        "steps": [TourStep.EXAMPLE],
+        "finish": {"title": "Done", "text": "Start it again from Help."},
+        "finish_without_project": {"title": "Done", "text": "Create a project to begin."},
+    }
+    welcome: TourScreen
+    steps: list[TourStep]
+    finish: TourScreen
+    finish_without_project: TourScreen = Field(description="the completion screen while no project is open")
 
 
 class SearchAction(Contract):

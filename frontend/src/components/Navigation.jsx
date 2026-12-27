@@ -20,6 +20,8 @@ import ProjectsHomeSidebar, { HOME_SIDEBAR_WIDTH } from './ProjectsHomeSidebar.j
 import NotificationsButton from './notifications/NotificationsButton.jsx';
 import CommandPalette from './commandPalette/CommandPalette.jsx';
 import SidebarFooter from './SidebarFooter.jsx';
+import ProductTour from './tour/ProductTour.jsx';
+import { currentStep, pointsIntoSidebar, useTourStore } from './tour/tourStore.js';
 import { isProjectChosen } from '../services/project.js';
 import { SECTIONS, activeItemId, itemHref, pageTitle, backLink } from '../navigation/sections.js';
 import { PageChromeContext, SourceListRow, ToolbarSlotContext } from './ui';
@@ -37,7 +39,12 @@ const TONE_DOT = { success: 'home.statusDot', warning: 'warning.main', error: 'e
 const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   // The desktop sidebar can be hidden; the choice is kept in this browser.
-  const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSED_KEY) === '1');
+  const [hidden, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSED_KEY) === '1');
+  // The tour's steps point into the project sidebar, so it is shown while they run, also when it is hidden or no
+  // project is open yet.
+  const touring = useTourStore((s) => Boolean(currentStep(s)));
+  const tourInSidebar = useTourStore(pointsIntoSidebar);
+  const collapsed = hidden && !touring;
   const setSidebarCollapsed = (value) => {
     setCollapsed(value);
     window.localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
@@ -71,7 +78,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   const chosen = isProjectChosen();
   // The projects home has its own sidebar (projects, Platform rows); until a project is opened every route shows the
   // projects page (ISS-0057), so it has that sidebar too.
-  const home = !chosen || location.pathname === '/projects';
+  const home = !touring && (!chosen || location.pathname === '/projects');
   const sidebarWidth = collapsed ? 0 : home ? HOME_SIDEBAR_WIDTH : SIDEBAR_WIDTH;
   // As in the designs, the list pane's width (250 px) excludes its 1 px right border.
   const paneWidth = listWidth ? listWidth + 1 : 0;
@@ -117,6 +124,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
         <ButtonBase
           onClick={goTo('/projects')}
           aria-label="All projects"
+          data-tour="access"
           sx={{ flex: 1, justifyContent: 'flex-start', gap: '6px', height: 28, px: '8px', borderRadius: '6px', fontFamily: 'inherit', fontSize: 12, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <AllProjectsIcon sx={{ fontSize: 16 }} />
@@ -131,7 +139,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       <ProjectSwitcher onNavigate={() => isMobile && setMobileOpen(false)} />
       {SECTIONS.map((section) => (
           <List
-            key={section.label || 'project'}
+            key={section.id}
+            data-tour={section.id}
             dense
             disablePadding
             component="nav"
@@ -148,6 +157,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
             {section.items.map((item) => (
               <SourceListRow
                 key={item.id}
+                tourTarget={item.id}
                 icon={item.icon}
                 label={item.label}
                 count={counts[item.id]}
@@ -229,15 +239,26 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       </AppBar>
 
       <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 } }} aria-label="Sidebar">
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          ModalProps={{ keepMounted: true }}
-          sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': drawerPaper }}
-        >
-          {sidebar}
-        </Drawer>
+        {touring ? (
+          // Not a modal while the tour runs: the tour is one itself and holds the focus.
+          <Drawer
+            variant="persistent"
+            open={tourInSidebar}
+            sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': { ...drawerPaper, zIndex: theme.zIndex.drawer + 2 } }}
+          >
+            {sidebar}
+          </Drawer>
+        ) : (
+          <Drawer
+            variant="temporary"
+            open={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            ModalProps={{ keepMounted: true }}
+            sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': drawerPaper }}
+          >
+            {sidebar}
+          </Drawer>
+        )}
         <Drawer
           variant="permanent"
           open
@@ -306,6 +327,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           <ToolbarSlotContext.Provider value={toolbarSlot}>{children}</ToolbarSlotContext.Provider>
         </PageChromeContext.Provider>
       </Box>
+      <ProductTour />
     </>
   );
 };

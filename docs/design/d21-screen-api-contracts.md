@@ -114,6 +114,10 @@ actors (ISS-0102, ISS-0103).
   sized graph and a saved pipeline; `job_id` is null because nothing is downloaded) and the new
   `POST /onboarding/dismiss` (`dismissed`, `dismissed_at` on `OnboardingChecklist`, table `user_preferences`,
   ISS-0179).
+- Onboarding product tour (ISS-0605): `GET /onboarding/tour` serves its screens and steps (`core/features/workspace/tour.py`;
+  a step's `target` names the element the UI marks with `data-tour`, its `features` are steps of their own, with how-to instructions) and
+  `POST /onboarding/tour/complete` records that the caller finished or skipped it (`tour_completed`, `tour_completed_at`
+  on `OnboardingChecklist`, key `tour` of `user_preferences.preferences`). `tour_url` stays for an external tour.
 - ImportModel `GET /model-studio/import-sources`, `POST /model-studio/imports/analyses`, `POST /model-studio/imports`
   (`core/engines/model_import/`, table `model_import_analyses`; ISS-0175, gaps in ISS-0181).
 - Automations: all ten routes (`core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
@@ -287,7 +291,6 @@ First-run home: detected hardware, a 3-step getting-started checklist, a tour, a
 
 **Open questions**
 
-- Tour ('Take the 2-minute tour'): static UI content or served steps? Not modelled here.
 - Sample data licensing/hosting: bundle in the image or download (needs network and the polite HTTP client)?
 
 ### Notifications

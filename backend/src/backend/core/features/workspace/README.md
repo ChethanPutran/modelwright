@@ -24,10 +24,11 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 - `search.py`: Quick-open search of the command palette over one project's runs, saved pipelines, model graphs, datasets and members, plus the actions it can start. Matching is a case-insensitive substring test on what the row shows.
 - `sidebar.py`: The status lines of the sidebar: the compute the platform runs on, and how busy the step workers are.
 - `store.py`: Saved pipelines and notification read state, in the run-store database (Alembic revisions 0009 and 0015).
+- `tour.py`: The product tour (d21 Onboarding): the welcome and completion screens and the steps between them, in order. A section step is followed by one step per feature: what it is and how to use it. The UI maps each ``target`` to the element it highlights; for a feature of a sidebar section that is the row's id in ``frontend/src/navigation/sections.js``.
 
 ### Used by other packages (its public interface)
 
-`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `pipeline_page.pipelines_using`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.GENERATOR`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
+`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `pipeline_page.pipelines_using`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.GENERATOR`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`, `tour.product_tour`
 
 ### Depends on
 

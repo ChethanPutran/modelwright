@@ -40,7 +40,7 @@ Status legend:
 | Shared-memory/Redis orchestration across worker processes | `core/pipeline/engine/orchestration/`, `docker-compose.yml` | tests |
 | Stage catalog served by the backend (fields, options, defaults) | `core/pipeline/engine/stage_catalog.py`, `GET /pipelines/stages` | headless UI check |
 | UI: pipeline builder, pipeline runs, history, active jobs, execution logs; survives reload | `frontend/src/pages/Dashboard/` | headless UI check |
-| Saved pipelines per project (canvas document, revisions with conflict check, YAML view, latest run drawn on the canvas); project overview (run counts, best headline metric, metric per run, recent runs, storage), activity feed, notifications for finished and failed runs with per-user read state, command-palette search, sidebar counts and executor line, empty states, onboarding checklist (d21 Home and build) | `core/features/workspace/`, `api/routes/workspace.py`, `/pipelines/definitions`, `/projects/{id}/overview` | `tests/api/test_workspace.py` |
+| Saved pipelines per project (canvas document, revisions with conflict check, YAML view, latest run drawn on the canvas); project overview (run counts, best headline metric, metric per run, recent runs, storage), activity feed, notifications for finished and failed runs with per-user read state, command-palette search, sidebar counts and executor line, empty states, onboarding checklist and product tour (d21 Home and build) | `core/features/workspace/`, `api/routes/workspace.py`, `/pipelines/definitions`, `/projects/{id}/overview` | `tests/api/test_workspace.py` |
 
 A full API run of all 8 stages on the topic "volcanoes" completed in about 35 s. The Docker endpoint answered `/generate`.
 
