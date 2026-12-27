@@ -133,7 +133,9 @@ def test_people_studio_and_data_areas(api: Any) -> None:
     assert len(api("/secrets")) == 3
     assert {i["email"] for i in api("/auth/invites")} == {"new.member@example.com"}
     assert len(api("/model-studio/custom-components")) == 1
-    assert len(api("/data-pipelines")) == 1 and len(api("/datasets")) == 2
+    # The Shapes sample brings its own data pipeline; the demo adds one that also augments, and builds it.
+    assert {p["name"] for p in api("/data-pipelines")} == {"Shapes: clean", "Shapes: clean and split"}
+    assert len(api("/datasets")) == 2
     automations = api("/automations")
     assert len(automations) == 3 and not any(a["enabled"] for a in automations)
     automation = next(a for a in automations if a["name"].startswith("Nightly"))

@@ -4,6 +4,7 @@ handlers. Training is cut to a step or two; what a full run learns is not tested
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -47,11 +48,25 @@ class Recorder:
         return {"id": kind}
 
 
+def _graphs() -> ModelGraphStore:
+    return ModelGraphStore(Path(settings.MODEL_STORAGE_PATH) / "graphs")
+
+
+@pytest.fixture(autouse=True)
+def _leave_the_shared_stores_as_they_were() -> Iterator[None]:
+    """Other tests of this process read the same stores, so what a sample adds is deleted again."""
+    datasets, graphs = default_dataset_store(), _graphs()
+    before = {d["id"] for d in datasets.list()} | {g["id"] for g in graphs.list()}
+    yield
+    for store in (datasets, graphs):
+        for item in store.list():
+            if item["id"] not in before:
+                store.delete(item["id"])
+
+
 def _created(sample: Sample) -> dict[str, dict[str, Any]]:
     recorder = Recorder()
-    service = SampleProjects(
-        recorder, default_dataset_store(), ModelGraphStore(Path(settings.MODEL_STORAGE_PATH) / "graphs"), recorder
-    )
+    service = SampleProjects(recorder, default_dataset_store(), _graphs(), recorder)
     asyncio.run(service.instantiate(sample.id, "u1", {}))
     return recorder.saved
 
