@@ -25,7 +25,7 @@ const TABS = [
   { id: 'quality', label: 'Quality' },
   { id: 'versions', label: 'Versions' },
 ];
-const UNIT = { image: 'images', text: 'records', table: 'rows' };
+const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export default function DatasetExplorer() {
@@ -117,7 +117,7 @@ export default function DatasetExplorer() {
                        classNoun={(summary.data?.class_noun || 'classes').replace(/sses$/, 'ss').replace(/s$/, '')} />
       )}
       {tab === 'samples' && (
-        <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isImage={summary.data?.modality === 'image'} modality={summary.data?.modality}
+        <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isMedia={['image', 'video'].includes(summary.data?.modality)} modality={summary.data?.modality}
           hasSynthetic={(producer?.synthetic_rows || 0) > 0} />
       )}
       {tab === 'eda' && <EdaTab datasetId={datasetId} version={version} />}

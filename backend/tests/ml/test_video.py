@@ -258,6 +258,7 @@ def test_a_3d_cnn_learns_motion_and_serves_clips(tmp_path: Path, monkeypatch: py
 
     report = evaluate_graph_model(str(tmp_path / "model"), str(frames))
     assert report["split"] == "validation" and report["metrics"]["evaluated_samples"] == 6
+    assert report["sample_unit"] == "clips"
 
     client = _server(build_context(str(tmp_path / "model"), tmp_path / "ctx"), monkeypatch)
     assert client.get("/info").json()["input"] == "video_clips"

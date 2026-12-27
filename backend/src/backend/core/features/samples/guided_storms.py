@@ -79,7 +79,7 @@ STEPS: list[dict[str, Any]] = [
         "text": "Every clip shows a few hours of radar in fast motion. Red is the heaviest rain.",
         "how": [
             _do("Open Preview and look at some clips of both classes.", "Preview"),
-            _do("Stop a clip in the middle. Can you still tell its class?"),
+            _do("Could you still tell the classes apart if you saw only one picture of each clip?"),
         ],
         "page": "datasets",
     },
@@ -130,7 +130,7 @@ STEPS: list[dict[str, Any]] = [
     },
     {
         "title": "Watch it learn",
-        "text": "This takes a few minutes. At first the model only guesses. Then it finds out that the order matters.",
+        "text": "This takes about a minute. At first the model only guesses. Then it finds out that the order matters.",
         "how": [
             _do("Pick your run in the list and switch the chart to Accuracy.", "Accuracy"),
             _do("Look for the jump. Before it, about half of the answers are right, as if you tossed a coin."),
