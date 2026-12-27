@@ -36,7 +36,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.automations`, `features.bundles`, `features.collaboration`, `features.data_generators`, `features.data_pipelines`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.automations`, `features.bundles`, `features.collaboration`, `features.data_generators`, `features.data_pipelines`, `features.samples`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -51,6 +51,7 @@ None.
 - `backend/tests/api/test_pipeline_validate.py`
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`

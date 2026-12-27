@@ -15,7 +15,10 @@ import { errorText, runAction } from '../../utils/plannedAction';
 import { dismissOnboarding, getChecklist, instantiateSample, listSamples } from './api';
 
 // Sample card tints per modality key (presentation only).
-const TINTS = { vision: '#5E9BF0', tabular: '#6FBF8E', text: '#B08AD9', audio: '#F0A85E', time_series: '#7FB7C9' };
+const TINTS = {
+  vision: '#5E9BF0', tabular: '#6FBF8E', text: '#B08AD9', audio: '#F0A85E', time_series: '#7FB7C9',
+  image_text: '#7C8CF0', video: '#E07A8B', video_text: '#C97FB7', graph: '#5FB3A8',
+};
 
 const CARD = { headerSx: { pt: '14px', pb: '10px', '& .MuiTypography-root': { lineHeight: 'normal' } }, bodySx: { pb: '14px', display: 'flex', flexDirection: 'column', gap: '10px' } };
 

@@ -12,7 +12,7 @@ const PILL = {
   bgcolor: 'background.segTrack', borderRadius: '7px', p: '2px', gap: '2px',
   '& .MuiToggleButton-root': {
     border: 0, borderRadius: '5px !important', m: '0 !important', py: '3px', px: '10px', fontSize: 12, lineHeight: 'normal',
-    color: 'text.primary', textTransform: 'none',
+    color: 'text.primary', textTransform: 'none', whiteSpace: 'nowrap',
     '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'background.segOn', boxShadow: '0 1px 2px rgba(0,0,0,.12)', fontWeight: 600 },
   },
 };

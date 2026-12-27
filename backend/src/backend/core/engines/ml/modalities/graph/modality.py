@@ -152,7 +152,7 @@ def featurize(
     for i, (file, label) in enumerate(items):
         nodes, edges, x = read_graph(file)
         rows.append(
-            {"file": file.relative_to(root).as_posix(), **describe(nodes, edges, x, config.radial_bins), "label": label}
+            {**describe(nodes, edges, x, config.radial_bins), "label": label}
         )
         counts[label] = counts.get(label, 0) + 1
         report(5 + 90 * (i + 1) / len(items), f"Graph {i + 1}/{len(items)}")
@@ -165,7 +165,7 @@ def featurize(
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    features = [k for k in rows[0] if k not in ("file", "label")]
+    features = [k for k in rows[0] if k != "label"]
     return {
         "output_path": str(out_path),
         "stats": {"graphs": len(items), "classes": counts, "features": len(features)},

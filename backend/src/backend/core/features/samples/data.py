@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 
 SHAPES = ("circle", "square")
 SHAPE_IMAGES_PER_CLASS = 60
+PAINTER_IMAGES_PER_CLASS = 500  # enough batches in 100 epochs, the most a run may have, to learn to draw
 IMAGE_SIDE = 32
 HOUSE_ROWS = 600
 STORY_LINES = 1500
@@ -30,13 +31,13 @@ CLIPS_PER_CLASS = 60
 CLIP_RATE = 8000
 
 
-def shapes_zip(seed: int = 7) -> tuple[str, bytes]:
+def shapes_zip(seed: int = 7, per_class: int = SHAPE_IMAGES_PER_CLASS) -> tuple[str, bytes]:
     """An image folder ``shapes/<circle|square>/<n>.png``: one bright shape on a dark background per image."""
     rng = random.Random(seed)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for shape in SHAPES:
-            for i in range(SHAPE_IMAGES_PER_CLASS):
+            for i in range(per_class):
                 image = Image.new("RGB", (IMAGE_SIDE, IMAGE_SIDE), tuple(rng.randint(0, 60) for _ in range(3)))
                 draw = ImageDraw.Draw(image)
                 size = rng.randint(10, 22)
@@ -96,6 +97,11 @@ def starlight_zip(seed: int = 5) -> tuple[str, bytes]:
 
 
 HOUSE_FEATURES = ("area_m2", "rooms", "bathrooms", "age_years", "garage", "distance_km", "floor", "garden_m2")
+
+
+def painter_shapes_zip() -> tuple[str, bytes]:
+    """The same pictures as ``shapes_zip``, more of them."""
+    return shapes_zip(per_class=PAINTER_IMAGES_PER_CLASS)
 
 
 def house_prices_csv(seed: int = 11) -> tuple[str, bytes]:

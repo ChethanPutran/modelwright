@@ -125,7 +125,7 @@ def featurize(
         target = (output_dir / "clouds" / label / file.relative_to(root / label)).with_suffix(".npy")
         target.parent.mkdir(parents=True, exist_ok=True)
         np.save(target, cloud.astype(np.float32))
-        rows.append({"file": file.relative_to(root).as_posix(), **describe(cloud, config.radial_bins), "label": label})
+        rows.append({**describe(cloud, config.radial_bins), "label": label})
         counts[label] = counts.get(label, 0) + 1
         report(5 + 90 * (i + 1) / len(items), f"Cloud {i + 1}/{len(items)}")
     out_path = output_dir / "features.csv"
@@ -133,7 +133,7 @@ def featurize(
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    features = [k for k in rows[0] if k not in ("file", "label")]
+    features = [k for k in rows[0] if k != "label"]
     return {
         "output_path": str(out_path),
         "stats": {"clouds": len(items), "classes": counts, "n_points": config.n_points, "features": len(features)},

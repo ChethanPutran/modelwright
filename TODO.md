@@ -360,8 +360,10 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
      `feat/starter-library`.
    - [x] Preference and reinforcement learning on the fine-tuning stage: DPO and its variants, reward model, PPO, GRPO;
      RLAIF as a data-pipeline step in which a model judges pairs of answers.
-   - [ ] Starter library: datasets of each type (text, text-text, preference, image, image-text, video, video-text,
-     graph, audio, table) with a data pipeline, a model and a training pipeline ready to run.
+   - [x] Starter library: a sample project for each type of data (text, text pairs, preferences, image, image-text,
+     video, video-text, graph, audio, series, table) with generated data, a model and a pipeline; a data pipeline for
+     the types its steps read (text, table, image).
+   - [ ] Data-pipeline sources for clips, captioned media, audio folders and graphs, so those samples get one too.
 2. - [ ] Distillation (logits, features, self-distillation) and the Muon optimizer.
 3. - [ ] Elastic looped DiT (ELT, arXiv 2604.09168) and MeanFlow (with representation autoencoders: arXiv 2511.13019);
      looped language-model training recipes (arXiv 2610.00673, 2610.23036).

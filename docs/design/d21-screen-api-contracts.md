@@ -111,7 +111,9 @@ actors (ISS-0102, ISS-0103).
 - TaskWizard `POST /model-studio/templates/{id}/instantiate` (`core/engines/model_studio/instantiate.py`: head width and
   table inputs read from the dataset, validated; no size options yet, ISS-0184).
 - Onboarding `GET /sample-projects` and `POST /sample-projects/{id}/instantiate` (`core/features/samples/`: generated data, a
-  sized graph and a saved pipeline; `job_id` is null because nothing is downloaded) and the new
+  sized graph and a saved pipeline; `job_id` is null because nothing is downloaded; since 2026-12-27 there is a sample for
+  every kind of data (`library.py`), with a saved data pipeline where the data steps read that kind, and
+  `tests/api/test_samples_run.py` runs each one to its end) and the new
   `POST /onboarding/dismiss` (`dismissed`, `dismissed_at` on `OnboardingChecklist`, table `user_preferences`,
   ISS-0179).
 - Onboarding product tour (ISS-0605): `GET /onboarding/tour` serves its screens and steps (`core/features/workspace/tour.py`;

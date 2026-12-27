@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 
 from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
+from backend.core.pipeline.engine.template_defs import TemplateDef, TemplateInputDef, TemplateStepDef
+from backend.core.pipeline.engine.templates_library import LIBRARY_TEMPLATES
 
 MODALITY_LABELS: dict[str, str] = {
     "image": "Vision",
@@ -26,37 +28,9 @@ MODALITY_LABELS: dict[str, str] = {
     "text": "Text",
     "audio": "Audio",
     "time_series": "Time series",
+    "video": "Video",
+    "graph": "Graphs",
 }
-
-
-class TemplateStepDef(BaseModel):
-    key: str = Field(description="Step id within the template")
-    stage: str = Field(description="Stage id from GET /pipelines/stages")
-    config: dict[str, Any] = Field(default_factory=dict, description="Starting settings; the catalog fills the rest")
-    label: str | None = Field(default=None, description="What the step does in this template; default the stage name")
-    kind: str | None = Field(default=None, description="Short role shown next to the step (train, eval, deploy, ...)")
-
-
-class TemplateInputDef(BaseModel):
-    step: str = Field(description="Key of the step the input belongs to")
-    field: str = Field(description="Field key in that stage's settings")
-    help: str = Field(description="What to give, in a sentence")
-
-
-class TemplateDef(BaseModel):
-    id: str
-    name: str
-    description: str
-    modality: str
-    tags: list[str] = Field(default_factory=list)
-    steps: list[TemplateStepDef]
-    inputs: list[TemplateInputDef] = Field(default_factory=list)
-    disabled_reason: str | None = None
-    summary: str = Field(default="", description="One line for the gallery card; default the description")
-    chips: list[str] = Field(default_factory=list, description="Short words on the card header, in pipeline order")
-    source: str | None = Field(default=None, description="The data the pipeline starts from, shown before the steps")
-    provide: str | None = Field(default=None, description="What the user gives, in a sentence")
-    estimate: str | None = Field(default=None, description="Rough time and memory of a run")
 
 
 TEMPLATES: list[TemplateDef] = [
@@ -315,6 +289,7 @@ TEMPLATES: list[TemplateDef] = [
         provide="A folder with one sub-folder of short WAV clips per keyword (and one for silence or other words).",
         estimate="About 3 min on the CPU for 2,000 one-second clips",
     ),
+    *LIBRARY_TEMPLATES,
 ]
 
 
@@ -508,6 +483,7 @@ def instantiate(template_id: str) -> InstantiatedTemplate:
         raise ValueError(f"Template '{template_id}' is not available yet: {template.disabled_reason}")
     catalog = _catalog()
     stages: list[BuilderStage] = []
+    kinds = [step.stage for step in template.steps]
     for step in template.steps:
         stage = catalog[step.stage]
         defaults = {key: f["default"] for key, f in _fields(stage).items() if f.get("default") is not None}
@@ -515,7 +491,8 @@ def instantiate(template_id: str) -> InstantiatedTemplate:
             BuilderStage(
                 id=f"{step.stage}-{uuid4().hex[:8]}",
                 type=step.stage,
-                name=stage["name"],
+                # Two steps of the same stage are told apart by what each does in the template.
+                name=step.label if step.label and kinds.count(step.stage) > 1 else stage["name"],
                 config={**defaults, **step.config},
             )
         )
