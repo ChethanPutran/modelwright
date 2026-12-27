@@ -207,7 +207,7 @@ PROGRAMS.register(
     ProgramSpec(
         "seq2seq",
         "Sequence to sequence",
-        "Encoder-decoder on (source, target) text pairs: teacher forcing, BLEU and exact match",
+        "Encoder-decoder from a text or a picture (or both) to a text: teacher forcing, BLEU and exact match",
         "backend.core.engines.model_studio.seq2seq_program:Seq2SeqProgram",
     ),
 )

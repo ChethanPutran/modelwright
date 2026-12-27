@@ -297,39 +297,55 @@ def evaluate_graph_records_model(
     }
 
 
+def _asked(record: dict[str, Any], inputs: list[dict[str, Any]]) -> dict[str, str]:
+    """What a sample shows of its sources: the source text alone, or the picture's file and the text beside it."""
+    texts = [str(record[i["field"]]) for i in inputs if i["encoding"] == graph_runtime.TEXT]
+    if len(inputs) == 1 and texts:
+        return {"source": texts[0]}
+    pictures = [str(record[i["field"]]) for i in inputs if i["encoding"] == graph_runtime.IMAGE]
+    return {**({"image": pictures[0]} if pictures else {}), **({"prompt": " ".join(texts)} if texts else {})}
+
+
 def evaluate_graph_seq2seq_model(
     gm: graph_runtime.GraphModel, model_path: str, dataset_path: str, report: Callable[[float, str], None]
 ) -> dict[str, Any]:
-    """An encoder-decoder graph on (source, target) records: teacher-forced loss and perplexity, greedy BLEU and exact
-    match, on the held-out pairs when the dataset is the one it trained on."""
+    """An encoder-decoder graph on records of its sources and a target text: teacher-forced loss and perplexity, greedy
+    BLEU and exact match, on the held-out records when the dataset is the one it trained on."""
     import torch
 
     report(15, f"Reading {Path(dataset_path).name}")
-    source, target = str(gm.spec.get("source_field") or "source"), str(gm.spec.get("target_field") or "target")
+    inputs = graph_runtime.source_inputs(gm.spec)
+    target = str(gm.spec.get("target_field") or "target")
+    needed = [*(str(i["field"]) for i in inputs), target]
     try:
-        records = [r for r in load_records(dataset_path) if r.get(source) is not None and r.get(target) is not None]
+        records = [r for r in load_records(dataset_path) if all(r.get(name) is not None for name in needed)]
     except CorpusError as exc:
         raise GraphTrainingError(str(exc)) from exc
     if not records:
-        raise GraphTrainingError(f"No records with '{source}' and '{target}' in {dataset_path}")
+        raise GraphTrainingError(f"No records with {' and '.join(repr(n) for n in needed)} in {dataset_path}")
     trained = graph_runtime.training_metrics(model_path)
     split = "all"
     if trained.get("dataset_path") == str(Path(dataset_path).resolve()) and trained.get("dataset_rows") == len(records):
         val_idx, _ = split_indices(len(records), float(trained.get("validation_split", 0)), recorded_split_seed(trained))
         if len(val_idx):
             records, split = [records[int(i)] for i in val_idx], "validation"
-    sources, targets = [str(r[source]) for r in records], [str(r[target]) for r in records]
-    src, dec, labels = graph_runtime.seq2seq_arrays(gm.codec, sources, targets, gm.spec)
-    assert dec is not None and labels is not None
+    targets = [str(r[target]) for r in records]
+    opener = image_opener(dataset_path)
+    try:
+        arrays = graph_runtime.source_arrays(gm.codec, records, gm.spec, opener)
+    except (CorpusError, graph_runtime.GraphInputError) as exc:
+        raise GraphTrainingError(str(exc)) from exc
     report(30, f"Scoring {len(records)} pairs ({split})")
     started = time.perf_counter()
-    s, d, y = (torch.from_numpy(x) for x in (src, dec, labels))
-    metrics = score_pairs(gm.model, s, d, y, targets, gm.codec, gm.spec, gm.device)
+    dec, labels = (torch.from_numpy(x) for x in graph_runtime.target_arrays(gm.codec, targets, gm.spec))
+    metrics = score_pairs(
+        gm.model, [torch.from_numpy(x) for x in arrays], dec, labels, targets, gm.codec, gm.spec, gm.device
+    )
     seconds = time.perf_counter() - started
     metrics.update({"evaluated_samples": len(records), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
     samples = [
-        {"target": t, **answer, "exact": answer["output"].strip() == t.strip()}
-        for t, answer in zip(targets, gm.translate(sources[:TRANSLATED]), strict=False)
+        {**_asked(r, inputs), "target": t, **answer, "exact": answer["output"].strip() == t.strip()}
+        for r, t, answer in zip(records, targets, gm.answer(records[:TRANSLATED], opener), strict=False)
     ]
     samples.sort(key=lambda sample: bool(sample["exact"]))  # the wrong ones first, they say the most
     return {

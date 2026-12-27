@@ -22,7 +22,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
 - `metrics.py`: What the evaluation metrics are called, which way is better, and which ones headline each task.
-- `seq2seq.py`: Scoring an encoder-decoder graph on (source, target) pairs: the seq2seq program's validation and the evaluation stage use the same function (C2, C3).
+- `seq2seq.py`: Scoring an encoder-decoder graph on its sources and their target texts: the seq2seq program's validation and the evaluation stage use the same function (C2, C3).
 - `slices.py`: Evaluation slices: classification metrics per subset of the evaluated samples (ISS-0112).
 - `vlm_model.py`: Score a fine-tuned vision-language model on an image-text dataset (D24 §6).
 
