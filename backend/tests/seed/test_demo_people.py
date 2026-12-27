@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from backend.seed import people, project
 from backend.seed.client import running_app, seed_client
 from backend.seed.context import SeedContext
@@ -40,5 +42,9 @@ async def _scenario() -> None:
         assert not [i for i in await identity.list_invites() if i["id"] in first.invite_ids]
 
 
-def test_people_are_reused_and_removed() -> None:
+def test_people_are_reused_and_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    # People of its own: a full seed in the same test process leaves the demo's (they are platform-wide).
+    monkeypatch.setattr(people, "MEMBERS", tuple((f"{n} 2", r, f"2.{e}", p) for n, r, e, p in people.MEMBERS))
+    monkeypatch.setattr(people, "INVITES", tuple((f"2.{e}", r) for e, r in people.INVITES))
+    monkeypatch.setattr(people, "TOKENS", tuple((f"{n} 2", d, r) for n, d, r in people.TOKENS))
     asyncio.run(_scenario())
