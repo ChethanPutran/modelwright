@@ -56,7 +56,7 @@ TRIGGERS = [
         "the model was made: 'Invalid' only when the change is breaking, 'Stale' for any change. It fires once for "
         "each set of changed inputs. Pair it with Run pipeline to retrain on the recipe's current revision.",
         [
-            {"key": "deployment_id", "label": "Deployment", "type": "text", "required": True},
+            {"key": "deployment_id", "label": "Deployment", "type": "select", "required": True},
             {
                 "key": "level",
                 "label": "At least",
@@ -74,7 +74,7 @@ TRIGGERS = [
         "Monitoring screen shows). Pair it with Run pipeline to retrain on the recipe's current revision; add the "
         "condition 'No run is already active' so runs do not pile up.",
         [
-            {"key": "deployment_id", "label": "Deployment", "type": "text", "required": True},
+            {"key": "deployment_id", "label": "Deployment", "type": "select", "required": True},
             {
                 "key": "level",
                 "label": "At least",

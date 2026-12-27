@@ -3,11 +3,11 @@
 // it again. Steps open the page they are about, without adding to the browser's history, and the tour ends on the page it
 // started from. The shell renders it once.
 import { useEffect, useRef } from 'react';
-import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Typography } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Typography } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getChecklist } from '../../pages/Onboarding/api';
 import { PAGES, itemHref } from '../../navigation/sections.js';
-import StoryPicture from '../guide/StoryPicture.jsx';
+import GuideOption from '../guide/GuideOption.jsx';
 import { readProgress, useGuideStore } from '../guide/guideStore.js';
 import { completeTour, startTour } from './startTour.js';
 import TourStep from './TourStep.jsx';
@@ -23,21 +23,17 @@ const pageHref = (id) => {
   return page ? itemHref(page) : null;
 };
 
-function TourScreen({ screen, onDismiss, guide, onGuide, children }) {
+function TourScreen({ screen, onDismiss, guides, onGuide, children }) {
   return (
     <Dialog open maxWidth="xs" fullWidth aria-labelledby="tour-screen-title" aria-describedby="tour-screen-text"
       onClose={(_, reason) => reason === 'escapeKeyDown' && onDismiss()}>
       <DialogTitle id="tour-screen-title">{screen.title}</DialogTitle>
       <DialogContent>
         <DialogContentText id="tour-screen-text">{screen.text}</DialogContentText>
-        <ButtonBase onClick={onGuide}
-          sx={{ display: 'flex', width: '100%', mt: 2, textAlign: 'left', alignItems: 'stretch', borderRadius: '10px', overflow: 'hidden', border: 1, borderColor: 'divider', '&:hover, &:focus-visible': { borderColor: 'primary.main' } }}>
-          <Box sx={{ width: 132, flexShrink: 0, display: 'flex', alignItems: 'center', bgcolor: '#080A1C' }}><StoryPicture name="transit" /></Box>
-          <Box sx={{ p: '10px 14px' }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{`Or build something: ${guide.title}`}</Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>{`${guide.description} Step by step, ${guide.estimate}.`}</Typography>
-          </Box>
-        </ButtonBase>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 2, mb: 1 }}>Or build something</Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {guides.map((g) => <GuideOption key={g.id} guide={g} onPick={() => onGuide(g)} />)}
+        </Box>
       </DialogContent>
       <DialogActions>{children}</DialogActions>
     </Dialog>
@@ -83,11 +79,11 @@ export default function ProductTour({ sidebarWidth }) {
   };
   const skip = () => { saveCompletion(); close(); };
   const openStory = useGuideStore((s) => s.openStory);
-  const buildInstead = () => { openStory(tour.guided_project); skip(); };
+  const buildInstead = (guide) => { openStory(guide); skip(); };
 
   if (phase === 'welcome') {
     return (
-      <TourScreen screen={tour.welcome} onDismiss={skip} guide={tour.guided_project} onGuide={buildInstead}>
+      <TourScreen screen={tour.welcome} onDismiss={skip} guides={tour.guided_projects} onGuide={buildInstead}>
         <Button onClick={skip}>Skip tour</Button>
         <Button variant="contained" onClick={start} autoFocus>Start tour</Button>
       </TourScreen>
@@ -101,7 +97,7 @@ export default function ProductTour({ sidebarWidth }) {
   }
   if (phase === 'finish') {
     return (
-      <TourScreen screen={projectOpen ? tour.finish : tour.finish_without_project} onDismiss={close} guide={tour.guided_project} onGuide={buildInstead}>
+      <TourScreen screen={projectOpen ? tour.finish : tour.finish_without_project} onDismiss={close} guides={tour.guided_projects} onGuide={buildInstead}>
         {!projectOpen && <Button onClick={() => { close(); navigate('/projects?new=1'); }}>Create a project</Button>}
         <Button variant="contained" onClick={close} autoFocus>Done</Button>
       </TourScreen>

@@ -134,20 +134,24 @@ def _resnet(name: str, blocks: list[int], doc: str) -> dict[str, Any]:
 
 
 def _templates() -> list[dict[str, Any]]:
-    mlp = _chain(
-        "mlp_regressor",
-        [{"name": "x", "type": {"dtype": "float32", "shape": ["B", 16]}}],
-        "y",
-        [
-            ("fc1", "core.nn.Linear@1", {"in_features": 16, "out_features": 64}),
-            ("act1", "core.act.ReLU@1", {}),
-            ("drop", "core.nn.Dropout@1", {"p": 0.1}),
-            ("fc2", "core.nn.Linear@1", {"in_features": 64, "out_features": 64}),
-            ("act2", "core.act.ReLU@1", {}),
-            ("head", "core.nn.Linear@1", {"in_features": 64, "out_features": 1}),
-        ],
-        doc="Two hidden layers for tabular regression.",
-    )
+    def mlp(name: str, output: str, outputs: int, doc: str) -> dict[str, Any]:
+        return _chain(
+            name,
+            [{"name": "x", "type": {"dtype": "float32", "shape": ["B", 16]}}],
+            output,
+            [
+                ("fc1", "core.nn.Linear@1", {"in_features": 16, "out_features": 64}),
+                ("act1", "core.act.ReLU@1", {}),
+                ("drop", "core.nn.Dropout@1", {"p": 0.1}),
+                ("fc2", "core.nn.Linear@1", {"in_features": 64, "out_features": 64}),
+                ("act2", "core.act.ReLU@1", {}),
+                ("head", "core.nn.Linear@1", {"in_features": 64, "out_features": outputs}),
+            ],
+            doc=doc,
+        )
+
+    regressor = mlp("mlp_regressor", "y", 1, "Two hidden layers for tabular regression.")
+    classifier = mlp("mlp_classifier", "logits", 2, "Two hidden layers for tabular classification.")
     cnn = _chain(
         "small_resnet_cnn",
         [{"name": "x", "type": {"dtype": "float32", "shape": ["B", 3, "H", "W"]}}],
@@ -268,7 +272,17 @@ def _templates() -> list[dict[str, Any]]:
             "task_id": "regression",
             "description": "Two hidden layers for tabular regression.",
             "rank": 1,
-            "package": mlp,
+            "package": regressor,
+        },
+        {
+            "id": "mlp_classifier",
+            "name": "MLP classifier",
+            "task": "Tabular classification",
+            "modality": "tabular",
+            "task_id": "classification",
+            "description": "Two hidden layers that sort the rows of a table into classes.",
+            "rank": 1,
+            "package": classifier,
         },
         {
             "id": "small_resnet_cnn",

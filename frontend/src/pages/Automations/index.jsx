@@ -6,6 +6,8 @@ import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/
 import PageHeading from '../../components/ui/PageHeading';
 import { useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
+import { shortDeploymentId } from '../../utils/metricFormat';
+import { deploymentTitle } from '../Deployments/format';
 import * as api from './api';
 import AutomationList from './AutomationList.jsx';
 import StepCards from './StepCards.jsx';
@@ -30,7 +32,7 @@ export default function Automations() {
   const [selectedId, setSelectedId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [runs, setRuns] = useState({ items: [], error: null });
-  const [pickers, setPickers] = useState({ datasets: [], pipelines: [] });
+  const [pickers, setPickers] = useState({ datasets: [], pipelines: [], deployments: [] });
   const [templates, setTemplates] = useState([]);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -42,11 +44,12 @@ export default function Automations() {
     let cancelled = false;
     api.getCatalog().then((c) => { if (!cancelled) setCatalog(c); }).catch((e) => !cancelled && fail(e));
     api.getTemplates().then((t) => { if (!cancelled) setTemplates(Array.isArray(t) ? t : []); }).catch(() => {}); // templates are a convenience
-    Promise.allSettled([api.listDatasets(), api.listPipelines()]).then(([ds, pl]) => {
+    Promise.allSettled([api.listDatasets(), api.listPipelines(), api.listDeployments()]).then(([ds, pl, dep]) => {
       if (cancelled) return;
       setPickers({
         datasets: ds.status === 'fulfilled' && Array.isArray(ds.value) ? ds.value.map((d) => ({ value: d.id, label: d.name })) : [],
         pipelines: pl.status === 'fulfilled' && Array.isArray(pl.value) ? pl.value.map((p) => ({ value: p.id, label: p.name })) : [],
+        deployments: dep.status === 'fulfilled' ? (dep.value || []).map((d) => ({ value: d.deployment_id, label: `${deploymentTitle(d)} · ${shortDeploymentId(d.deployment_id)}` })) : [],
       });
     });
     return () => { cancelled = true; };
@@ -130,6 +133,7 @@ export default function Automations() {
     if (field.options) return null;
     if (field.key === 'dataset_id') return pickers.datasets;
     if (field.key === 'pipeline_id') return pickers.pipelines;
+    if (field.key === 'deployment_id') return pickers.deployments;
     return null;
   };
 
