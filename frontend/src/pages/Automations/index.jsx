@@ -6,6 +6,7 @@ import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/
 import PageHeading from '../../components/ui/PageHeading';
 import { useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
+import { withToggle } from './draft.js';
 import * as api from './api';
 import AutomationList from './AutomationList.jsx';
 import StepCards from './StepCards.jsx';
@@ -91,8 +92,9 @@ export default function Automations() {
     (saved) => { setDraft(saved); setSelectedId(saved.id); },
     'Saved.',
   );
-  const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)` })), (saved) => setSelectedId(saved.id));
-  const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled));
+  // A copy starts paused, so a scheduled one does not run before it is edited.
+  const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)`, enabled: false })), (saved) => setSelectedId(saved.id));
+  const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled), (saved) => setDraft((d) => withToggle(d, saved)));
   const runNow = () => act(() => api.runNow(draft.id), null, 'Run started.');
   const [confirm, confirmDialog] = useConfirm();
   const rename = async () => {
