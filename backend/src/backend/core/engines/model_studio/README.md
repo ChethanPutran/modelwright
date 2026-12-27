@@ -20,6 +20,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `component_packs.py`: Component packs beyond torch.nn (d09 §9): state-space, temporal convolution, diffusion, VAE, graph neural network, vision transformer layers and metrics.
 - `component_packs_flow_pointcloud.py`: Normalizing-flow and point-cloud component packs (d09 §9).
 - `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
+- `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
 - `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
@@ -54,6 +55,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
+- `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
 - `trainability.py`: What each node of a graph is, for training: a component, a library module or neither (D3).
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
@@ -120,6 +122,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_model_import.py`
 - `backend/tests/model_studio/test_model_studio.py`
+- `backend/tests/model_studio/test_modern_components.py`
 - `backend/tests/model_studio/test_project_export.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`

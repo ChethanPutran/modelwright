@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FormDialog, Panel, StatusDot, ToolbarActions, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
@@ -20,7 +20,11 @@ const ENDED = ['completed', 'stopped', 'failed'];
 export default function SweepList() {
   const navigate = useNavigate();
   const sweeps = useApiData(listSweeps);
-  const [creating, setCreating] = useState(false);
+  const [opened, setCreating] = useState(false);
+  // The guided project opens the New sweep form filled in: its values come with the navigation.
+  const prefill = useLocation().state?.create;
+  const creating = opened || Boolean(prefill);
+  const closeForm = () => { setCreating(false); if (prefill) navigate('/sweeps', { replace: true }); };
   const [renaming, setRenaming] = useState(null);
   const renameInitial = useMemo(() => (renaming ? { name: renaming.name } : undefined), [renaming]);
   const [notice, setNotice] = useState(null);
@@ -85,8 +89,8 @@ export default function SweepList() {
         )}
       </Panel>
       {creating && (
-        <FormDialog title="New sweep" submitLabel="Start Sweep" loadForm={getSweepCreateForm} onSubmit={createSweep} prepare={sweepBody}
-          onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+        <FormDialog title="New sweep" submitLabel="Start Sweep" loadForm={getSweepCreateForm} onSubmit={createSweep} prepare={sweepBody} initial={prefill}
+          onClose={closeForm} onDone={(created) => { setCreating(false); open(created.id); }} />
       )}
       {renaming && (
         <FormDialog title={`Rename ${renaming.name}`} submitLabel="Rename" loadForm={getSweepRenameForm} initial={renameInitial}

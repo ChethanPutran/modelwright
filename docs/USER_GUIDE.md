@@ -11,12 +11,21 @@ of the sidebar) and choose **Take the tour**. With sign-in off, everyone on the 
 
 ### Build a project step by step
 
-Instead of looking around you can build something: choose **Hidden planets** on the tour's first or last screen, or
-**Help → Build a project step by step**. It first tells the problem (planets around other stars are too faint to
-photograph, but a star dims when one passes in front of it), then creates a project with 600 simulated stars and a small
-model. You add the training and evaluation stages, run them and read the result with the app's own buttons; a card says
-what to do and why, and goes on once a step is done. **Leave** keeps your place: **Help → Continue the guided project**
-in the same browser. The project is a normal one, so delete it like any other.
+Instead of looking around you can build something: choose a project on the tour's first or last screen, or under
+**Help → Build a project step by step**. It first tells the problem, then creates a project for it. You do the work with
+the app's own buttons; a card says what to do and why, and goes on once a step is done.
+
+- **Hidden planets** (about 5 minutes): planets around other stars are too faint to photograph, but a star dims when one
+  passes in front of it. The data (600 simulated stars) and a small model are ready; you add training and evaluation, run
+  them and read the result.
+- **Safe wells** (about 30 minutes): find wells whose water holds arsenic, from a messy survey (1,500 simulated wells,
+  never for judging a real one) to a monitored model. You import the survey, clean it in a data pipeline, write a recipe,
+  build and run a pipeline, tune it with a sweep, compare the runs, register and promote the model, predict a whole table,
+  deploy it, watch the inputs drift after a flood and set up an automation that retrains. Deploying needs Docker; without
+  it, **Skip this part**.
+
+**Leave** keeps your place: **Help → Continue the guided project** in the same browser. Starting another project ends
+the guide of the first one but keeps what you made. The projects are normal ones, so delete them like any other.
 
 ## Settings
 

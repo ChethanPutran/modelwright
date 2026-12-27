@@ -10,6 +10,7 @@ from backend.core.pipeline.engine.control import controls, step_scope
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
+from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,8 @@ class DataCollectionHandler(BaseHandler[DataCollectionJob]):
             )
             if dataset_dir is not None:
                 dataset_dir.mkdir(parents=True, exist_ok=True)
-            collector = MultiSourceCollector(config, on_snapshot=publish, control=control, image_dir=dataset_dir)
+            token = step_secret(config.hub_token.removeprefix(REFERENCE_PREFIX)) if config.hub_token else ""
+            collector = MultiSourceCollector(config, on_snapshot=publish, control=control, image_dir=dataset_dir, hub_token=token)
             result = await collector.run()
 
             if not result.documents:

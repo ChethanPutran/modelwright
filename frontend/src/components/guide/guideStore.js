@@ -1,19 +1,23 @@
-// The guided project's state: the story told first, then the steps the user does in the app. Texts come from
-// GET /onboarding/tour (`guided_project`). Creating the project reloads the app, so the progress is kept in this browser.
-// Phases: 'closed' → 'story' (at `index`) → 'step' (at `index`) → 'finish' → 'closed'.
+// The guided project's state: the choice of a project, its story, then the steps the user does in the app. Texts come from
+// GET /onboarding/tour (`guided_projects`). Creating the project reloads the app, so the progress is kept in this browser.
+// Phases: 'closed' → 'choose' → 'story' (at `index`) → 'step' (at `index`) → 'finish' → 'closed'.
 import { create } from 'zustand';
 
 const KEY = 'modelwright.guidedProject';
-const CLOSED = { phase: 'closed', guide: null, index: 0, progress: null };
+const FIRST_GUIDE = 'hidden_planets'; // the only one when progress was kept without its id
+const CLOSED = { phase: 'closed', guides: [], guide: null, index: 0, progress: null };
 
 const isProgress = (v) => Boolean(v) && typeof v.projectId === 'string' && typeof v.graphId === 'string'
   && Number.isInteger(v.index) && v.stages !== null && typeof v.stages === 'object';
 
-/** The started guided project ({ projectId, graphId, stages, index, paused }), or null. */
+/**
+ * The started guided project, or null: { guideId, projectId, graphId, stages, materials, objects, index, paused }.
+ * `objects` are what the user made so far, by name (see `stepState`).
+ */
 export function readProgress(storage = window.localStorage) {
   try {
     const value = JSON.parse(storage.getItem(KEY) || 'null');
-    return isProgress(value) ? value : null;
+    return isProgress(value) ? { guideId: FIRST_GUIDE, materials: {}, objects: {}, ...value } : null;
   } catch {
     return null; // storage disabled or a damaged value: nothing to continue
   }
@@ -30,6 +34,7 @@ export function writeProgress(progress, storage = window.localStorage) {
 
 export const useGuideStore = create((set, get) => ({
   ...CLOSED,
+  openChoice: (guides) => set({ ...CLOSED, phase: 'choose', guides }),
   openStory: (guide) => set({ ...CLOSED, phase: 'story', guide }),
   /** Continue a started project at its step. */
   resume: (guide, progress) => {
@@ -50,6 +55,14 @@ export const useGuideStore = create((set, get) => ({
       writeProgress(next);
       set({ index, progress: next });
     }
+  },
+  /** Keep what the user made, for the later steps that open it or fill it in. */
+  remember: (found) => {
+    const { phase, progress } = get();
+    if (phase !== 'step' || Object.entries(found).every(([k, v]) => progress.objects[k] === v)) return;
+    const next = { ...progress, objects: { ...progress.objects, ...found } };
+    writeProgress(next);
+    set({ progress: next });
   },
   /** Leave; a started project can be continued from the Help menu. */
   leave: () => {

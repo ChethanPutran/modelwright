@@ -15,6 +15,7 @@ export const toggleAutomation = (id, enabled) => apiService.request(path(id), { 
 export const deleteAutomation = (id) => apiService.request(path(id), { method: 'DELETE' });
 export const runNow = (id) => apiService.request(`${path(id)}/runs`, { method: 'POST' });
 export const listDatasets = () => apiService.listDatasets();
+export const listDeployments = () => apiService.request('/deployment/deployments', { params: { limit: 50 } });
 export const listPipelines = () => apiService.request('/pipelines/definitions');
 
 /** The write body (AutomationWrite) for an automation being edited. */

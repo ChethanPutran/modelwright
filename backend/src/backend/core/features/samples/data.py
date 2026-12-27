@@ -15,6 +15,7 @@ import wave
 import zipfile
 from array import array
 from datetime import datetime, timedelta
+from typing import Any
 
 from PIL import Image, ImageDraw
 
@@ -184,3 +185,62 @@ def tones_zip(seed: int = 13) -> tuple[str, bytes]:
                 # A fixed entry date keeps the archive the same for the same seed
                 archive.writestr(zipfile.ZipInfo(f"tones/{label}/{i:03d}.wav"), wav.getvalue(), zipfile.ZIP_DEFLATED)
     return "tones.zip", buffer.getvalue()
+
+
+WELL_READINGS = ("depth_m", "age_years", "iron_mg_l", "ph", "conductivity_us_cm", "temperature_c")
+WELL_CLASSES = ("safe", "unsafe")
+WELL_ROWS = 1500
+WELL_DEEP_M = 150  # below the layers that hold arsenic
+_WELL_DUPLICATES = 60
+_WELL_GAPS = 90
+_WELL_VILLAGES = ("Alipur", "Char Bhadra", "Dighi", "Kumarkhali", "Madhupur", "Shibganj")
+
+
+def _well(rng: random.Random, flooded: bool = False) -> tuple[list[float], str]:
+    """The readings of one well and whether its water is safe: arsenic collects at middle depths, with much iron and
+    a high pH, and is rare in deep wells. After a flood the readings themselves shift."""
+    depth = min(320.0, max(8.0, rng.lognormvariate(3.75, 0.75)))
+    shallow = max(0.0, 1 - depth / 130)
+    iron = max(0.05, rng.gauss(1.2 + 6 * shallow, 1.6))
+    ph = rng.gauss(7.0 + 0.25 * shallow, 0.25)
+    conductivity = max(120.0, rng.gauss(620 + 1.1 * depth, 170))
+    if flooded:
+        iron, ph, conductivity = iron * 1.9, ph - 0.5, conductivity * 0.45
+    risk = 4.2 * math.sin(min(depth, 110) / 110 * math.pi) + 0.42 * iron + 2.2 * (ph - 7) - 5.4
+    if depth > WELL_DEEP_M:
+        risk -= 2.5
+    unsafe = rng.random() < 1 / (1 + math.exp(-2.2 * risk))
+    readings = [
+        round(depth, 1),
+        round(rng.uniform(1, 40), 1),
+        round(iron, 2),
+        round(ph, 2),
+        float(round(conductivity)),
+        round(rng.gauss(26.2, 0.7), 1),
+    ]
+    return readings, WELL_CLASSES[unsafe]
+
+
+def wells_csv(seed: int = 9) -> tuple[str, bytes]:
+    """A generated survey of village wells as it comes in from the field: readings and the laboratory's answer
+    (``water``), with some rows entered twice, some readings missing and the village as text."""
+    rng = random.Random(seed)
+    rows: list[list[Any]] = []
+    for _ in range(WELL_ROWS):
+        readings, water = _well(rng)
+        rows.append([rng.choice(_WELL_VILLAGES), *readings, water])
+    for row in rng.sample(rows, _WELL_GAPS):
+        row[1 + rng.randrange(len(WELL_READINGS))] = ""
+    for row in rng.sample(rows, _WELL_DUPLICATES):
+        rows.insert(rng.randrange(len(rows)), list(row))
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["village", *WELL_READINGS, "water"])
+    writer.writerows(rows)
+    return "wells.csv", out.getvalue().encode()
+
+
+def well_readings(count: int, flooded: bool, seed: int = 21) -> list[list[float]]:
+    """Readings of ``count`` other wells, without an answer, in the order of ``WELL_READINGS``."""
+    rng = random.Random(seed)
+    return [_well(rng, flooded)[0] for _ in range(count)]
