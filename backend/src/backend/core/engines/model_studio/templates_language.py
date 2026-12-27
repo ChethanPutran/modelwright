@@ -24,7 +24,8 @@ class _Graph:
         self.name, self.doc, self.inputs, self.symbols = name, doc, inputs, symbols
         self.nodes: list[dict[str, Any]] = []
         self.edges: list[dict[str, str]] = []
-        self.layout: dict[str, list[int]] = {f"$in:{p['name']}": [i * SIDE, 0] for i, p in enumerate(inputs)}
+        # A second input goes one column over and one row up: a column is narrower than a node on the canvas.
+        self.layout: dict[str, list[int]] = {f"$in:{p['name']}": [i * SIDE, -i * GAP] for i, p in enumerate(inputs)}
 
     def add(
         self,
