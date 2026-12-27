@@ -413,11 +413,14 @@ async def _read_raw(resp: aiohttp.ClientResponse, max_bytes: int | None) -> RawR
 class CollectionContext:
     """State shared by all scrapers of one job: limits, dedup, documents."""
 
-    def __init__(self, topic: str, limit: int, tracker: CollectionTracker, settings: dict[str, Any]) -> None:
+    def __init__(
+        self, topic: str, limit: int, tracker: CollectionTracker, settings: dict[str, Any], hub_token: str = ""
+    ) -> None:
         self.topic = topic
         self.limit = limit
         self.tracker = tracker
         self.settings = settings
+        self.hub_token = hub_token  # kept out of settings, which are shown and stored
         self.documents: list[Document] = []
         self._seen_ids: set[str] = set()
         self._seen_content: set[str] = set()
@@ -484,6 +487,7 @@ class SourceScraper(ABC):
             requests_per_second=s.get("requests_per_second", 2.0),
             max_concurrency=s.get("max_concurrency", 3),
             gate=self.checkpoint,
+            headers=self.request_headers(),
         )
         self._paused_from: tuple[str, str] | None = None
         self.stopped_by_user = False
@@ -492,6 +496,10 @@ class SourceScraper(ABC):
         self.finished = False
         self.status = ctx.tracker.add_scraper(self.id, self.name, self.kind, quota)
         ctx.scrapers.append(self)
+
+    def request_headers(self) -> dict[str, str]:
+        """Extra headers of the scraper's requests; a scraper that signs in to its one site overrides this."""
+        return {}
 
     # --- reporting helpers -------------------------------------------------
 
@@ -1139,13 +1147,17 @@ class HuggingFaceScraper(SourceScraper):
 
     Settings: ``hf_dataset`` (empty = the most downloaded dataset matching the topic), ``hf_config`` (empty = the
     first), ``hf_split`` (default train) and ``hf_text_field`` (empty = the string column with the longest text).
-    Only datasets the viewer supports (public, Parquet-converted) can be imported.
+    Only datasets the viewer supports (Parquet-converted) can be imported; a gated or private one needs a token
+    (``hub_token``), sent to Hugging Face only.
     """
 
     id, name, kind = "huggingface", "Hugging Face Hub", "dataset"
     min_chars = 50
     HUB = "https://huggingface.co/api/datasets"
     VIEWER = "https://datasets-server.huggingface.co"
+
+    def request_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.ctx.hub_token}"} if self.ctx.hub_token else {}
 
     async def _find_dataset(self) -> str:
         wanted = str(self.ctx.settings.get("hf_dataset") or "").strip()
@@ -1162,7 +1174,13 @@ class HuggingFaceScraper(SourceScraper):
         raise ValueError(f'No public Hugging Face dataset matches "{self.ctx.topic}"; set hf_dataset')
 
     async def _config_and_split(self, dataset: str) -> tuple[str, str]:
-        data, _ = await self.http.request(f"{self.VIEWER}/splits", as_json=True, params={"dataset": dataset})
+        try:
+            data, _ = await self.http.request(f"{self.VIEWER}/splits", as_json=True, params={"dataset": dataset})
+        except HttpError as exc:
+            if exc.status not in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+                raise
+            hint = "check that its token may read it" if self.ctx.hub_token else "it needs a Hub token"
+            raise ValueError(f"Hugging Face refused access to {dataset}: {hint}") from exc
         splits = [(s["config"], s["split"]) for s in data.get("splits", [])]
         if not splits:
             raise ValueError(f"{dataset}: {data.get('error') or 'the dataset viewer has no splits for it'}")

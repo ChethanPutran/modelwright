@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildTryBody, needsImage } from '../src/pages/Deployments/tryBody.js';
+import { bodyPlaceholder, buildTryBody, needsImage } from '../src/pages/Deployments/tryBody.js';
 
 test('graph image models send the picture in images', () => {
   assert.deepEqual(buildTryBody({ inputKind: 'image_folder', route: '/predict', image: 'AAA' }), { images: ['AAA'] });
@@ -29,4 +29,9 @@ test('only picture inputs ask for a file', () => {
   assert.equal(needsImage('image_text'), true);
   assert.equal(needsImage('tabular'), false);
   assert.equal(needsImage('text'), false);
+});
+
+test('the suggested body for a table is one the server takes', () => {
+  assert.match(bodyPlaceholder('tabular'), /^\{"inputs": /);
+  assert.match(bodyPlaceholder('text'), /^\{"prompt": /);
 });

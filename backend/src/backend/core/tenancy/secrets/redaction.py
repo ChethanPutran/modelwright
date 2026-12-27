@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.core.platform.logging_config import MASK, maskable_parts
 from backend.core.platform.settings_catalog import mask_url_credentials
 from backend.core.tenancy.secrets.crypto import SecretKeyError
 from backend.core.tenancy.secrets.store import SecretStore, get_secret_store
@@ -21,16 +22,9 @@ from backend.core.tenancy.secrets.store import SecretStore, get_secret_store
 logger = logging.getLogger(__name__)
 
 Redactor = Callable[[str], str]
-MASK = "***"
 REFRESH_SECONDS = 15.0
-MIN_CHARS = 6  # a shorter value ("on", "1234") would also blank ordinary words and numbers
 
 _values: dict[tuple[int, str], tuple[float, frozenset[str]]] = {}  # (store, project) -> (read at, values seen)
-
-
-def _parts(value: str) -> set[str]:
-    """The value and, for one of several lines (a JSON key file), each line: logs are cut at line ends."""
-    return {p for p in (value, value.strip(), *(line.strip() for line in value.splitlines())) if len(p) >= MIN_CHARS}
 
 
 async def _known_values(store: SecretStore, project_id: str) -> frozenset[str]:
@@ -39,7 +33,7 @@ async def _known_values(store: SecretStore, project_id: str) -> frozenset[str]:
     if time.monotonic() - read_at < REFRESH_SECONDS:
         return known
     try:
-        known |= {part for value in await store.values(project_id) for part in _parts(value)}
+        known |= {part for value in await store.values(project_id) for part in maskable_parts(value)}
     except (SQLAlchemyError, OSError, SecretKeyError):
         logger.exception("Could not read the secrets of project %s to hide them in its logs", project_id)
     _values[key] = (time.monotonic(), known)

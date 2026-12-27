@@ -170,13 +170,17 @@ class TourStep(TourFeature):
     )
 
 
+StoryDrawing = Literal["night_sky", "transit", "many_stars", "wells", "survey"]
+
+
 class StoryPage(TourScreen):
     EXAMPLE: ClassVar[dict[str, Any]] = {"title": "The clue", "text": "A star that blinks.", "picture": "transit"}
-    picture: Literal["night_sky", "transit", "many_stars"] | None = Field(None, description="the drawing the UI shows")
+    picture: StoryDrawing | None = Field(None, description="the drawing the UI shows")
 
 
 class GuidedStep(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
+        "chapter": None,
         "title": "Add training",
         "text": "Teach the model.",
         "how": [TourInstruction.EXAMPLE],
@@ -184,18 +188,58 @@ class GuidedStep(Contract):
         "object": None,
         "stage": "training",
         "stage_label": "Open the form",
+        "action": None,
+        "action_label": None,
+        "snippet": None,
         "done_when": "training_added",
+        "if_failed": None,
+        "optional": False,
     }
+    chapter: str | None = Field(None, description="the part of the project the step belongs to")
     title: str
     text: str
     how: list[TourInstruction]
     page: str = Field(description="id of the page the UI opens for the step")
-    object: Literal["graph"] | None = Field(None, description="what to open on that page")
+    object: Literal["graph", "data_pipeline", "recipe", "pipeline", "sweep", "deployment"] | None = Field(
+        None, description="what to open on that page: the project's graph, or what the user made in an earlier step"
+    )
     stage: str | None = Field(None, description="the stage whose form the step's button opens, filled in")
     stage_label: str | None = Field(None, description="that button's label")
-    done_when: Literal["training_added", "evaluation_added", "run_started", "run_finished"] | None = Field(
-        None, description="what the user has to do before the next step; null: nothing"
+    action: Literal["download_data", "fill_data_pipeline", "open_sweep_form", "send_request"] | None = Field(
+        None, description="what the step's button does, with the project's `materials`"
     )
+    action_label: str | None = Field(None, description="that button's label")
+    snippet: str | None = Field(None, description="text the user copies into the page")
+    done_when: (
+        Literal[
+            "training_added",
+            "evaluation_added",
+            "run_started",
+            "run_finished",
+            "dataset_imported",
+            "data_pipeline_created",
+            "data_pipeline_ready",
+            "dataset_built",
+            "recipe_created",
+            "recipe_set_up",
+            "pipeline_created",
+            "sweep_started",
+            "sweep_finished",
+            "recipe_improved",
+            "rerun_finished",
+            "comparison_saved",
+            "model_registered",
+            "model_promoted",
+            "batch_finished",
+            "deployment_healthy",
+            "request_answered",
+            "drift_measured",
+            "automation_saved",
+        ]
+        | None
+    ) = Field(None, description="what the user has to do before the next step; null: nothing")
+    if_failed: str | None = Field(None, description="what to do when the step's work failed; null: the UI's text")
+    optional: bool = Field(False, description="the user may skip from here to the next chapter")
 
 
 class GuidedProject(Contract):
@@ -204,6 +248,7 @@ class GuidedProject(Contract):
         "title": "Hidden planets",
         "description": "Find planets in starlight.",
         "estimate": "about 5 minutes",
+        "picture": "transit",
         "story": [StoryPage.EXAMPLE],
         "steps": [GuidedStep.EXAMPLE],
         "finish": {"title": "Done", "text": "You built it."},
@@ -212,20 +257,35 @@ class GuidedProject(Contract):
     title: str
     description: str
     estimate: str
+    picture: StoryDrawing = Field(description="the drawing that stands for the project")
     story: list[StoryPage] = Field(description="the problem, told before anything is created")
     steps: list[GuidedStep]
     finish: TourScreen
 
 
+class GuidedMaterials(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"data_pipeline": None, "sweep": {"max_trials": 8}, "request": None}
+    data_pipeline: dict[str, Any] | None = Field(None, description="a finished data pipeline document")
+    sweep: dict[str, Any] | None = Field(None, description="values of the New Sweep form")
+    request: dict[str, Any] | None = Field(None, description="body of a request to the deployed model")
+
+
 class GuidedProjectStarted(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
+        "guide_id": "hidden_planets",
         "project_id": "p_77ab",
         "graph_id": "mg_12",
         "stages": {"training": {"model_type": "graph", "model_graph": "mg_12"}},
+        "materials": GuidedMaterials.EXAMPLE,
     }
+    guide_id: str
     project_id: str
     graph_id: str
     stages: dict[str, dict[str, Any]] = Field(description="settings of the stages the user adds, by stage id")
+    materials: GuidedMaterials = Field(
+        description="what the steps' buttons fill in or send; names in braces such as {recipe}, here and in `stages`, "
+        "stand for what the user has made by then"
+    )
 
 
 class ProductTour(Contract):
@@ -235,12 +295,14 @@ class ProductTour(Contract):
         "finish": {"title": "Done", "text": "Start it again from Help."},
         "finish_without_project": {"title": "Done", "text": "Create a project to begin."},
         "guided_project": GuidedProject.EXAMPLE,
+        "guided_projects": [GuidedProject.EXAMPLE],
     }
     welcome: TourScreen
     steps: list[TourStep]
     finish: TourScreen
     finish_without_project: TourScreen = Field(description="the completion screen while no project is open")
-    guided_project: GuidedProject = Field(description="the project the user can build step by step instead")
+    guided_project: GuidedProject = Field(description="the first of `guided_projects`, kept for older clients")
+    guided_projects: list[GuidedProject] = Field(description="the projects the user can build step by step instead")
 
 
 class SearchAction(Contract):

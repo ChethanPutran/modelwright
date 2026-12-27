@@ -304,10 +304,12 @@ def test_tour_opens_known_pages_and_names_controls_that_exist(client: TestClient
     texts = [f.read_text(encoding="utf-8") for f in FRONTEND.rglob("*.jsx")]
     texts.append(json.dumps(empty_states.__dict__, default=str))
     source = "\n".join(texts)
-    guide = client.get(f"{API}/onboarding/tour").json()["guided_project"]
-    assert {s["page"] for s in guide["steps"]} <= pages
-    steps += guide["steps"]
-    controls = {c for s in steps for h in s["how"] for c in h["controls"]} - {"Search Hugging Face Hub"}
+    for guide in client.get(f"{API}/onboarding/tour").json()["guided_projects"]:
+        assert {s["page"] for s in guide["steps"]} <= pages
+        steps += guide["steps"]
+    # Named by the backend, or put together from a number.
+    elsewhere = {"Search Hugging Face Hub", "Epochs", "Preview 200 rows", "Promote v1"}
+    controls = {c for s in steps for h in s["how"] for c in h["controls"]} - elsewhere
     assert controls and [c for c in sorted(controls) if c not in source] == []
 
 
@@ -338,6 +340,44 @@ def test_a_guided_project_that_cannot_be_filled_is_removed(client: TestClient, m
     monkeypatch.setattr(SampleProjects, "_graph", fail)
     assert client.post(f"{API}/sample-projects/guided/start").status_code == 400
     assert {p["id"] for p in client.get(f"{API}/projects").json()} == before
+
+
+def test_guided_wells_leaves_the_import_to_the_user_and_sizes_the_model_for_it(client: TestClient) -> None:
+    [guide] = [g for g in client.get(f"{API}/onboarding/tour").json()["guided_projects"] if g["id"] == "safe_wells"]
+    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "safe_wells"})
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    assert client.get(f"{API}/datasets", headers=headers).json() == []
+    graph = client.get(f"{API}/model-graphs/{started['graph_id']}", headers=headers).json()
+    [definition] = graph["package"]["definitions"].values()
+    assert definition["inputs"][0]["type"]["shape"] == ["B", len(data.WELL_READINGS)]
+    # What the user makes later is named in braces for the UI to fill in; every step's button has its material.
+    assert started["stages"]["training"] | {"recipe": "{recipe}", "dataset_path": "{clean_dataset}"} == (
+        started["stages"]["training"]
+    )
+    assert all(started["materials"].values())
+    assert len(started["materials"]["request"]["inputs"]) >= 50, "monitoring measures no drift on fewer inputs"
+    assert {s["stage"] for s in guide["steps"] if s["stage"]} == set(started["stages"])
+    file = client.get(f"{API}/sample-projects/guided/safe_wells/data")
+    assert file.content == data.wells_csv()[1] and 'filename="wells.csv"' in file.headers["content-disposition"]
+
+
+def test_an_unknown_guide_and_one_without_a_file_are_not_found(client: TestClient) -> None:
+    assert client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "nope"}).status_code == 404
+    assert client.get(f"{API}/sample-projects/guided/nope/data").status_code == 404
+    assert client.get(f"{API}/sample-projects/guided/hidden_planets/data").status_code == 404
+
+
+def test_well_data_is_deterministic_and_as_messy_as_the_guide_says() -> None:
+    _, content = data.wells_csv()
+    assert content == data.wells_csv()[1]
+    header, *rows = content.decode().splitlines()
+    assert header.split(",") == ["village", *data.WELL_READINGS, "water"]
+    assert len(set(rows)) < len(rows), "some wells are entered twice"
+    assert any("" in row.split(",") for row in rows), "some readings are missing"
+    unsafe = mean(row.endswith(",unsafe") for row in rows)
+    assert 0.4 < unsafe < 0.6, "the guide says about half"
 
 
 def test_starlight_data_is_deterministic_and_only_planets_dip() -> None:
@@ -371,6 +411,13 @@ WRITE = {
         {"type": "notify", "config": {}},
     ],
 }
+
+
+def test_automations_pick_the_deployment_from_a_list(client: TestClient) -> None:
+    catalog = client.get(f"{API}/automations/catalog").json()
+    specs = [spec for kind in ("triggers", "conditions", "actions") for spec in catalog[kind]]
+    fields = [f for spec in specs for f in spec["fields"] if f["key"] == "deployment_id"]
+    assert fields and {f["type"] for f in fields} == {"select"}
 
 
 def test_automation_crud_with_revisions_and_project_isolation(client: TestClient) -> None:

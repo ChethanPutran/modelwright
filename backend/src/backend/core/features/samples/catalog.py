@@ -36,6 +36,32 @@ class Sample:
     num_classes: int | None = None  # for data whose classes the graph template cannot read
 
 
+@dataclass(frozen=True)
+class Guide:
+    """A guided project: the user is told a problem (``story``) and then builds its solution step by step (``steps``)
+    with the app's real screens and buttons; the step fields are described on ``GuidedStep`` in
+    ``api/schemas/workspace.py``.
+
+    ``sample`` holds its data, its model graph and the settings of the stages the user adds. With ``imports_data`` the
+    user downloads the data and imports it; otherwise the project starts with it. ``materials`` is what the steps'
+    buttons fill in or send. Names in braces, such as ``{recipe}``, are what the user has made by then; the UI fills
+    them in.
+    """
+
+    sample: Sample
+    picture: str
+    story: list[dict[str, Any]]
+    steps: list[dict[str, Any]]
+    finish: dict[str, str]
+    imports_data: bool = False
+    materials: Callable[[], dict[str, Any]] = dict
+
+
+def instruction(text: str, *controls: str) -> dict[str, Any]:
+    """One instruction of a guided step; ``controls`` are names of buttons and fields as the page shows them."""
+    return {"text": text, "controls": list(controls)}
+
+
 SAMPLES: list[Sample] = [
     Sample(
         id="shapes",

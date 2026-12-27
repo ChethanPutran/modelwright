@@ -1,6 +1,7 @@
-// The drawings of the guided project's story (presentation only): a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
+import { Survey, Wells } from './WellPictures.jsx';
 
 const W = 480;
 const H = 200;
@@ -54,6 +55,8 @@ const PICTURES = {
   night_sky: { draw: () => <Stars stars={SKY} />, label: 'A sky full of stars' },
   transit: { draw: Transit, label: 'A planet passes in front of its star, and the light we see drops for a moment' },
   many_stars: { draw: ManyStars, label: 'The brightness of many stars over time; one of them dips' },
+  wells: { draw: Wells, label: 'Wells of different depths; some end in a layer of the ground that holds arsenic' },
+  survey: { draw: Survey, label: 'A table of wells with missing readings and a row that is there twice' },
 };
 
 export default function StoryPicture({ name }) {

@@ -93,7 +93,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.settings_catalog`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.logging_config`, `platform.settings_catalog`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
 
 ### Imported by
 
@@ -124,6 +124,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/data_collection/test_hub_token.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_uploads/test_data_stages.py`

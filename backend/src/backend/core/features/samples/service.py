@@ -5,17 +5,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from itertools import pairwise
+from pathlib import Path
 from typing import Any, Protocol
 
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.instantiate import instantiate as size_template
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
-from backend.core.features.samples import guided
 from backend.core.features.samples.catalog import Sample, sample
+from backend.core.features.samples.guides import guide
 from backend.core.features.samples.starters import starter
 from backend.core.pipeline.engine import templates
 
@@ -154,17 +156,35 @@ class SampleProjects:
             "job_id": None,
         }
 
-    async def start_guided(self, creator: str, author: dict[str, Any]) -> dict[str, Any]:
-        """Create the guided project with its data and model graph only; returns GuidedProjectStarted. ``stages`` are
-        the filled-in settings of the stages the user adds."""
-        s = guided.SAMPLE
+    def _graph_for_unimported(self, s: Sample, project_id: str, author: dict[str, str]) -> str | None:
+        """The graph of a guide whose data the user imports later, sized from the file they will get."""
+        if s.generate is None:
+            return None
+        filename, content = s.generate()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / filename
+            path.write_bytes(content)
+            return self._graph(s, {"path": str(path), "kind": "table"}, project_id, author)
+
+    async def start_guided(self, guide_id: str, creator: str, author: dict[str, Any]) -> dict[str, Any]:
+        """Create a guided project with its model graph, and its data unless the user imports it; returns
+        GuidedProjectStarted. ``stages`` are the filled-in settings of the stages the user adds."""
+        g = guide(guide_id)
+        s = g.sample
         project = await self._project(s, creator)
         async with self._removed_on_failure(s, project["id"]):
-            dataset_path, graph_id = await self._data_and_graph(s, project["id"], creator, author)
+            dataset_path = None
+            if g.imports_data:
+                graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
+                graph_id = await asyncio.to_thread(self._graph_for_unimported, s, project["id"], graph_author)
+            else:
+                dataset_path, graph_id = await self._data_and_graph(s, project["id"], creator, author)
         logger.info("Guided project %s created project %s", s.id, project["id"])
         return {
+            "guide_id": s.id,
             "project_id": project["id"],
             "graph_id": graph_id,
+            "materials": g.materials(),
             "stages": {
                 stage: {k: _fill(v, dataset_path, graph_id) for k, v in config.items()}
                 for stage, config in s.settings.items()

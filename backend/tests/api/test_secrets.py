@@ -8,6 +8,7 @@ import logging
 import os
 import sqlite3
 import stat
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.core.platform.config import settings
+from backend.core.platform.config import Environment, settings
+from backend.core.platform.logging_config import RedactingFormatter
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity import store as identity
@@ -265,3 +267,40 @@ def test_a_secret_without_stages_says_what_to_do(client: TestClient) -> None:
     empty = _add(client, stages=[])
     assert empty.status_code == 422 and empty.json()["detail"].startswith("Choose at least one stage")
     assert "Unknown stages: ghost" in _add(client, stages=["ghost"]).json()["detail"]
+
+
+def test_no_key_file_is_made_outside_development(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "RUNTIME_PATH", tmp_path)
+    monkeypatch.setattr(settings, "SECRETS_KEY", "")
+    sealed = crypto.seal("default", "A", "value")  # made while the platform was in development
+    monkeypatch.setattr(settings, "ENVIRONMENT", Environment.PRODUCTION)
+    assert crypto.unseal("default", "A", sealed) == "value"
+    crypto.key_file().unlink()
+    with pytest.raises(crypto.SecretKeyError, match="Set SECRETS_KEY"):
+        crypto.seal("default", "A", "value")
+    assert not crypto.key_file().exists()
+
+
+def test_a_step_reads_its_secret_in_another_event_loop_and_the_log_hides_it(client: TestClient) -> None:
+    """ISS-0081: a worker runs each step in a new loop, and whatever the step logs must not show the value."""
+    assert _add(client).status_code == 201
+
+    async def step(job: Any) -> str:
+        return runtime.step_secret("HF_TOKEN")
+
+    async def api_process() -> None:  # the cached store's engine belongs to this loop
+        await get_secret_store().list_secrets("default")
+
+    async def worker_step() -> str:
+        return str(await runtime.with_secrets(step)(_job("data_ingestion", {"token": "secret://HF_TOKEN"})))
+
+    asyncio.run(api_process())
+    assert [asyncio.run(worker_step()) for _ in range(2)] == [VALUE, VALUE]
+
+    formatter = RedactingFormatter("%(message)s")
+    try:
+        raise ValueError(f"401 for {VALUE}")
+    except ValueError:
+        record = logging.LogRecord("x", logging.ERROR, __file__, 1, "GET ?t=%s", (VALUE,), sys.exc_info())
+    text = formatter.format(record)
+    assert VALUE not in text and "GET ?t=***" in text and "401 for ***" in text

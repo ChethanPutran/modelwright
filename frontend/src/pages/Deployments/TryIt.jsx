@@ -8,7 +8,7 @@ import { Panel } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { tryDeployment } from './api';
 import { codeSx } from './codeSx';
-import { buildTryBody, needsImage } from './tryBody';
+import { bodyPlaceholder, buildTryBody, needsImage } from './tryBody';
 import Can from '../../components/ui/Can.jsx';
 
 const toBase64 = (file) => new Promise((resolve, reject) => {
@@ -75,7 +75,7 @@ export default function TryIt({ deploymentId, routes, inputKind, lastTry, childr
             </Button>
           </Box>
         ) : (
-          <TextField multiline minRows={4} size="small" placeholder='{"rows": [...]}' value={json}
+          <TextField multiline minRows={4} size="small" placeholder={bodyPlaceholder(inputKind)} value={json}
                      onChange={(e) => setJson(e.target.value)} slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: 12 } } }} />
         )}
         {asksQuestion && (
