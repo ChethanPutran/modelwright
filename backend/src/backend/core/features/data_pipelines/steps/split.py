@@ -84,6 +84,7 @@ STEPS = [
         id="split",
         name="Split",
         category="split",
+        icon="split",
         description="Train, validation and test splits, stratified by label; adds a 'split' column.",
         settings=SplitSettings,
         run=run_split,

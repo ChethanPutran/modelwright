@@ -126,6 +126,7 @@ class Component:
     checks: list[tuple[Callable[[Params], bool], str, str]] = field(default_factory=list)
     docs_url: str = ""
     color: str = "#64748b"
+    icon: str = ""  # a drawing of the UI's designIcons; empty: its category's
     inline: list[str] = field(default_factory=list)
     helpers: tuple[str, ...] = ()  # helper modules from component_packs.HELPERS that the lowering uses
     optional_helpers: dict[str, Callable[[Params], bool]] = field(default_factory=dict)  # helpers some params need
@@ -160,7 +161,7 @@ class Component:
                 "x-order": [p.name for p in self.params],
             },
             "rules": [{"message": message} for _, message, _ in self.checks],
-            "ui": {"color": self.color, "inline_params": self.inline},
+            "ui": {"color": self.color, "inline_params": self.inline, "icon": self.icon or icon_of(self.category)},
             "available": self.available,
             "disabled_note": self.disabled_note,
         }
@@ -1784,17 +1785,17 @@ def _build() -> list[Component]:
 
 
 CATEGORIES = [
-    {"id": "mlp", "label": "MLP"},
-    {"id": "cnn", "label": "Convolution"},
-    {"id": "rnn", "label": "Recurrent"},
-    {"id": "attention", "label": "Attention"},
-    {"id": "embedding", "label": "Embedding"},
-    {"id": "norm", "label": "Normalisation"},
-    {"id": "activation", "label": "Activations"},
-    {"id": "regularization", "label": "Regularisation"},
-    {"id": "tensor", "label": "Tensor ops"},
-    {"id": "math", "label": "Math"},
-    {"id": "loss", "label": "Losses (objective graphs)"},
+    {"id": "mlp", "label": "MLP", "icon": "dense"},
+    {"id": "cnn", "label": "Convolution", "icon": "convolution"},
+    {"id": "rnn", "label": "Recurrent", "icon": "recurrent"},
+    {"id": "attention", "label": "Attention", "icon": "attention"},
+    {"id": "embedding", "label": "Embedding", "icon": "embedding"},
+    {"id": "norm", "label": "Normalisation", "icon": "normalise"},
+    {"id": "activation", "label": "Activations", "icon": "activation"},
+    {"id": "regularization", "label": "Regularisation", "icon": "dropout"},
+    {"id": "tensor", "label": "Tensor ops", "icon": "reshape"},
+    {"id": "math", "label": "Math", "icon": "math"},
+    {"id": "loss", "label": "Losses (objective graphs)", "icon": "target"},
 ]
 
 # The palette groups categories by their role in a model, in this order. A category (also a pack's or a plugin's) not
@@ -1810,10 +1811,16 @@ GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("External & custom", ("external",)),
 ]
 OTHER_GROUP = "Other"
+DEFAULT_ICON = "components"
 
 
 def group_of(category: str) -> str:
     return next((name for name, ids in GROUPS if category in ids), OTHER_GROUP)
+
+
+def icon_of(category: str) -> str:
+    """The icon of a category's components; a general one for a category without its own (a project's custom ones)."""
+    return next((c["icon"] for c in CATEGORIES if c["id"] == category and c.get("icon")), DEFAULT_ICON)
 
 
 COMPONENTS: dict[str, Component] = {c.ref: c for c in _build()}

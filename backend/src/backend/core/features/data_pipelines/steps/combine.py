@@ -20,6 +20,7 @@ STEPS = [
         id="combine",
         name="Combine rows",
         category="transform",
+        icon="merge",
         description="Every row of every input, one after another (for example your rows and generated ones).",
         settings=CombineSettings,
         run=run_combine,

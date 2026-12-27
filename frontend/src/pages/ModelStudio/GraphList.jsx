@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, ToolbarActions, useConfirm } from '../../components/ui';
+import { DesignIcon, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import Can from '../../components/ui/Can.jsx';
 import useApiData from '../../hooks/useApiData';
 import { apiService } from '../../services/api';
@@ -85,7 +85,9 @@ export default function ModelGraphs() {
             <TableBody>
               {items.map((g) => (
                 <TableRow key={g.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(g.id)}>
-                  <TableCell sx={{ fontWeight: 600 }}>{g.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><DesignIcon name="models" size={15} color="primary.main" />{g.name}</Box>
+                  </TableCell>
                   <TableCell align="right">{g.revision_count}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatAgo(g.updated_at)}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>

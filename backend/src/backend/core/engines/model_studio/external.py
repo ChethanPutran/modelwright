@@ -32,7 +32,7 @@ from backend.core.engines.model_studio.components import (
 )
 from backend.core.engines.model_studio.shapes import DTYPES, ShapeEnv, ShapeError, TensorType
 
-CATEGORY = {"id": "external", "label": "External (imported or custom code)"}
+CATEGORY = {"id": "external", "label": "External (imported or custom code)", "icon": "plugins"}
 MAX_INPUTS = 4
 BATCH_MARK = -1
 SEQUENCE_MARK = -2

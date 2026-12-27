@@ -1405,6 +1405,25 @@ def _hub_token_field() -> dict[str, Any]:
     )
 
 
+# The icon of each stage in the palette and on the pipeline canvas: names of the UI's designIcons drawings.
+STAGE_ICONS: dict[str, str] = {
+    "data_collection": "globe",
+    "data_pipeline": "datapipe",
+    "preprocessing": "filterLines",
+    "featurize": "tableGrid",
+    "tokenization": "tokens",
+    "model_graph": "studio",
+    "training": "lossCurve",
+    "finetuning": "sliders",
+    "evaluation": "evaluation",
+    "optimization": "bolt",
+    "batch_inference": "batch",
+    "release": "labeling",
+    "dataset_publish": "upload",
+    "deployment": "deployments",
+}
+
+
 def stage_catalog() -> list[dict[str, Any]]:
     stages = [build() for build in BUILDERS]
     training = next((s for s in stages if s["id"] == "training"), None)
@@ -1412,6 +1431,7 @@ def stage_catalog() -> list[dict[str, Any]]:
         dict(f) for f in (training or {}).get("fields", []) if f["key"] in ("recipe", "recipe_revision")
     ]
     for stage in stages:
+        stage["icon"] = STAGE_ICONS[stage["id"]]
         stage["compare"] = compare_for(stage["id"])  # the kind of run it makes and the metrics Compare lines up
     for stage in stages:  # every stage can be gated (D22 §4.7)
         extra = recipe_fields if stage["id"] != "training" else []
@@ -1433,12 +1453,12 @@ PALETTE: list[dict[str, Any]] = [
         "id": "data",
         "label": "Data",
         "items": [
-            {"label": "Dataset", "stage": None, "note": COMING_SOON},
+            {"label": "Dataset", "stage": None, "note": COMING_SOON, "icon": "datasets"},
             {"label": "Data pipeline", "stage": "data_pipeline"},
             {"label": "Collect from web", "stage": "data_collection"},
             {"label": "Preprocess", "stage": "preprocessing"},
             {"label": "Featurize", "stage": "featurize"},
-            {"label": "Augment", "stage": None, "note": COMING_SOON},
+            {"label": "Augment", "stage": None, "note": COMING_SOON, "icon": "automations"},
         ],
     },
     {
@@ -1467,4 +1487,8 @@ PALETTE: list[dict[str, Any]] = [
 
 
 def stage_palette() -> list[dict[str, Any]]:
-    return [{**group, "items": [dict(item) for item in group["items"]]} for group in PALETTE]
+    """The palette's groups; a row of a stage takes the stage's icon, a planned row names its own."""
+    return [
+        {**group, "items": [{"icon": STAGE_ICONS.get(item["stage"] or ""), **item} for item in group["items"]]}
+        for group in PALETTE
+    ]

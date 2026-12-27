@@ -103,6 +103,7 @@ STEPS = [
         id="join",
         name="Join",
         category="transform",
+        icon="joinCircles",
         description="Matches the rows of two inputs on key columns and puts their columns side by side; the first "
         "input you connect is the first side.",
         settings=JoinSettings,

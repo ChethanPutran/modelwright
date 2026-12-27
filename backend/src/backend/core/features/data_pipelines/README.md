@@ -58,6 +58,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Tests
 
+- `backend/tests/api/test_catalog_icons.py`
 - `backend/tests/api/test_data_generators.py`
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_dataset_synthetic_filter.py`
