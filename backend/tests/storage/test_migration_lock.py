@@ -6,13 +6,18 @@ every migration; the loser died with ``table pipeline_runs already exists`` and 
 
 from __future__ import annotations
 
+import asyncio
 import subprocess
 import sys
 import textwrap
 import time
 from pathlib import Path
 
+import pytest
+from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine, inspect
+
+from backend.core.platform.database import base
 
 PROCESSES = 4
 ROUNDS = 3
@@ -75,3 +80,35 @@ def test_a_second_open_of_a_migrated_database_changes_nothing(tmp_path: Path) ->
         [sys.executable, "-c", CHILD, str(db), str(tmp_path / "go0")], capture_output=True, text=True, timeout=120
     )
     assert again.returncode == 0, again.stderr[-600:]
+
+
+def test_an_interrupted_migration_leaves_nothing_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server stopped halfway through its first migration can be started again."""
+    url = f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}"
+
+    async def open_database() -> None:
+        engine = base.create_engine(url)
+        try:
+            await base.migrate_engine(engine)
+        finally:
+            await engine.dispose()
+
+    def tables() -> set[str]:
+        engine = create_engine(f"sqlite:///{tmp_path / 'runs.db'}")
+        try:
+            return set(inspect(engine).get_table_names())
+        finally:
+            engine.dispose()
+
+    run_migrations = MigrationContext.run_migrations
+
+    def stopped_after_the_tables(self: MigrationContext, **kw: object) -> None:
+        run_migrations(self, **kw)
+        raise asyncio.CancelledError
+
+    with monkeypatch.context() as patched, pytest.raises(asyncio.CancelledError):
+        patched.setattr(MigrationContext, "run_migrations", stopped_after_the_tables)
+        asyncio.run(open_database())
+    assert tables() == set()
+    asyncio.run(open_database())
+    assert "pipeline_runs" in tables()

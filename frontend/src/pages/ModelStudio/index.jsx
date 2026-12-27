@@ -12,6 +12,7 @@ import { useTheme } from '@mui/material/styles';
 
 import { apiService } from '../../services/api.jsx';
 import { STORAGE_PREFIX, usePersistentState } from '../../hooks/usePersistentState.js';
+import useClock from '../../hooks/useClock.js';
 import { setBuilderPrefill } from '../../utils/builderPrefill.js';
 import Palette from './components/Palette.jsx';
 import Inspector from './components/Inspector.jsx';
@@ -217,12 +218,7 @@ function Studio({ graphId }) {
     return () => clearTimeout(t);
   }, [mode, reviewingPanel, showGraph]);
   // Reviewing problems, the subtitle says how long ago the server validated the working copy; a 1 s clock drives it.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (panel !== 'problems') return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [panel]);
+  const now = useClock(panel === 'problems');
   const [dialog, setDialog] = useState(null);
   const [saved, setSaved] = useState({ items: [], loading: false, error: null });
   const [saving, setSaving] = useState(false);

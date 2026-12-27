@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from backend.core.platform.database.base import (  # tables register on Base as their stores are imported; upgrade does not need them
     Base,
+    begin_schema_change,
     default_url,
 )
 
@@ -29,6 +30,7 @@ def _run(connection: Connection) -> None:
 async def _run_async(url: str) -> None:
     engine = create_async_engine(url)
     async with engine.begin() as conn:
+        await conn.run_sync(begin_schema_change)
         await conn.run_sync(_run)
     await engine.dispose()
 

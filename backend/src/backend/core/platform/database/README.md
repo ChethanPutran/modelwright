@@ -37,5 +37,6 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 - `backend/tests/pipeline_engine/test_lineage.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`
 - `backend/tests/pipeline_engine/test_run_store_tables.py`
+- `backend/tests/storage/test_migration_lock.py`
 
 <!-- module-facts:end -->

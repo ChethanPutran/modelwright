@@ -16,6 +16,7 @@ import DiscussionButton from '../../../components/collaboration/DiscussionButton
 import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { LIVE_RUN_STATES } from '../../../hooks/usePipelineRuns';
+import useClock from '../../../hooks/useClock';
 import { apiService } from '../../../services/api';
 import { deleteRun, getMetrics, getPictures, getRun, listRuns, rerun } from '../api';
 import { utcDate } from '../time';
@@ -56,8 +57,6 @@ const RUNS_PAGE = 50;
 const withDisplayStatus = (all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }));
 
 export default function RunsView({ onOpenInBuilder }) {
-  // The moment the screen opened: step times and the running timer are measured to it.
-  const [now] = useState(() => Date.now());
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
   // A paused run keeps status 'running' with control 'paused' (ISS-0254): show it as paused.
@@ -106,6 +105,7 @@ export default function RunsView({ onOpenInBuilder }) {
   // refreshed data arrives, so nothing flickers.
   const runsLoaded = runs.data != null;
   const anyLive = (runs.data || []).some((r) => LIVE_RUN_STATES.has(r.status) || r.status === 'queued' || r.status === 'paused');
+  const now = useClock(anyLive); // step times and the running timer are measured to it
   const waitingForRun = runsLoaded && Boolean(params.get('run')) && !run;
   const keepFresh = anyLive || waitingForRun;
   const { reload: reloadRuns } = runs;

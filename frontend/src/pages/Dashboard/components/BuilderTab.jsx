@@ -29,6 +29,7 @@ import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '.
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
 import useApiData from '../../../hooks/useApiData';
+import useClock from '../../../hooks/useClock';
 import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
 import { formatAgo } from '../../../utils/format';
 
@@ -269,14 +270,8 @@ export const BuilderTab = ({
     }
   }, [conversation, pipeline, notify]);
 
-  // A clock for the run's elapsed time.
-  const [now, setNow] = useState(() => Date.now());
   const runActive = saved ? definition.latest_run?.status === 'running' : isRunning || pipeline.some((s) => s.status === 'running');
-  useEffect(() => {
-    if (!runActive) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [runActive]);
+  const now = useClock(runActive); // for the run's elapsed time
 
   /* ---------------- Cascade queue state ---------------- */
 
