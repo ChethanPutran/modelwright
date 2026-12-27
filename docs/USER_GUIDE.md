@@ -313,6 +313,27 @@ Add an **Evaluation** step to score the model (BLEU-4, CIDEr, perplexity, exact 
 
 **The Hugging Face Hub.** To keep a model on the Hub, add a **Release** step after Training and fill *Also publish to the Hugging Face Hub* with `owner/name` (the repository is created private unless you untick *Private Hub repository*). Put a token with write access on the Secrets screen and give its name as *Hub token* (`secret://HF_TOKEN`). To store a dataset, add a **Publish dataset** step after the data step (or any step that produces a dataset) with the repository name and the same *Hub token*; it is private unless you untick *Private repository*. To use a model that lives on the Hub, type `hf://owner/name` (optionally `@revision`) as the model of an Evaluation, Batch inference, Optimization or Deployment step: it is downloaded to `var/models/hub/` at the commit the revision points to, and the run records that commit (in the step's result) so you can tell later exactly which version it used. A private repository needs the same *Hub token* field.
 
+## Teaching a language model from preferences and rewards
+
+The **Fine-tuning** step has a **Method**. *SFT* learns from example texts; the others start from a model that already writes text.
+
+| Method | Learns from | Rows in the dataset |
+|---|---|---|
+| DPO, IPO, SimPO, ORPO | which of two answers is better | `prompt`, `chosen`, `rejected` |
+| KTO | single answers marked good or bad | `prompt`, `completion`, `label` (or the pairs above) |
+| Reward model | pairs; writes a model that scores answers | `prompt`, `chosen`, `rejected` |
+| PPO, GRPO, Dr. GRPO, GSPO, RLOO | a reward for answers the model writes during training | `prompt`, and `answer` when the reward is *matches the answer* |
+
+`prompt`, `chosen` and `rejected` are texts or lists of chat messages. The step's form shows only the settings the chosen method uses.
+
+**Where the reward comes from.** *Matches the answer* gives 1 when the final answer equals the row's `answer` (maths, short facts). *Reward model* scores with a model trained by an earlier step. *AI judge* asks a language model whether the answer meets your criteria.
+
+**RLHF** is three Fine-tuning steps: SFT, then *Reward model* on people's preferences, then *PPO*. Connect both earlier steps to the PPO step: it starts from the first one's model and takes its reward from the second.
+
+**RLAIF** replaces people with a model. In a data pipeline, **Judge answers** compares two answer columns, in both orders so the position does not matter, and writes `chosen`, `rejected` and `margin` (how sure it was). **Filter answer pairs** drops equal, uncertain or lopsided pairs. **Join columns into text** builds SFT texts from columns.
+
+Watch the mean reward, and the KL (how far the model has moved from its start): a reward that rises while the KL runs away usually means the model found a trick. Raise *Preference strength* to hold it closer. The sampling methods need a GPU for models of useful size. These methods train on one device and write no checkpoints; stopping keeps the model trained so far.
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:

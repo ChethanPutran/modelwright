@@ -542,3 +542,22 @@ Training and fine-tuning handlers wrap their work in `ResourceSampler`: every 5 
 the process's RSS and CPU share, the GPUs' used memory and mean utilisation (NVML, null without a GPU) and the
 training step reached, in `step_resource_samples`. `GET .../nodes/{node}/resources` serves them (thinned to 600),
 with epoch and failure markers and this machine's limits in local mode (ISS-0139 for the limits of the figures).
+
+## 15. Preference and reinforcement learning on language models (built 2026-12-27)
+
+`core/engines/ml/alignment` trains with DPO, IPO, SimPO, ORPO, KTO, a reward model, PPO, GRPO, Dr. GRPO, GSPO and RLOO.
+The Fine-tuning stage calls it when `method` is not "sft"; `FinetuningConfig` inherits `AlignmentSettings`, and `METHODS`
+is the registry the form, the validation and the dispatch read.
+
+- **Own loops, not TRL.** The objectives are short functions of log-probabilities (`losses.py`) tested against values
+  worked out by hand. There are two loops: `preference.py` for compared answers and `rollout.py` for sampled ones. They
+  are not `TrainingProgram`s (§3): those train Model Studio graphs, these train Hugging Face language models.
+- **The reference model** is the policy with its LoRA adapters switched off, or a frozen copy in full fine-tuning, so
+  LoRA needs no second model in memory. Methods that do not use it do not load it.
+- **Sampling** uses the model's own distribution at the set temperature, with no top-k or top-p cut and no repetition
+  penalty, so the log-probabilities the losses compare are those the answers were drawn with. Dropout is off.
+- **PPO** puts a linear value head, zero at the start, on the policy's last hidden state; the reward arrives with the
+  last answer token (GAE, clipped value loss). The head is not saved.
+- **Rewards** (`rewards.py`): answer match, a reward model from an earlier step (`reward_model_path`), or an AI judge
+  (`judge.py`), which reads the probability of "Yes" and compares two answers in both orders.
+- **Limits (ISS-0618):** one device, no checkpoints or resume, and `generate` in the training process.

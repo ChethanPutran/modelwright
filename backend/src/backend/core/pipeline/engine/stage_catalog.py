@@ -888,13 +888,23 @@ def _training() -> dict[str, Any]:
 
 
 def _finetuning() -> dict[str, Any]:
+    from backend.core.engines.ml.alignment.config import METHODS, REWARD_SOURCES, methods_of
     from backend.core.engines.ml.training.finetuning_config import FinetuningConfig as C
+
+    sampled = {"method": methods_of("rollout")}
+
+    def setting(key: str, label: str, type_: str = "number", **extra: Any) -> dict[str, Any]:
+        help_text = C.model_fields[key].description
+        return _field(key, label, type_, **{"default": _default(C, key), "helperText": help_text, **extra})
 
     return {
         "id": "finetuning",
         "name": "Fine-tuning",
         "color": "#db2777",
-        "produces": [{"kind": "finetuned_model", "key": "model_path", "label": "Fine-tuned Model"}],
+        "produces": [
+            {"kind": "finetuned_model", "key": "model_path", "label": "Fine-tuned Model"},
+            {"kind": "reward_model", "key": "reward_model_path", "label": "Reward Model"},
+        ],
         "requires": ["model"],
         "fields": [
             _field(
@@ -905,6 +915,7 @@ def _finetuning() -> dict[str, Any]:
                 helperText="Empty = previous model step, or the model name below",
             ),
             _field("model_name", "…or Hugging Face model", "text", placeholder="e.g., distilgpt2"),
+            setting("method", "Method", "select", options=[_opt(k, spec.label) for k, spec in METHODS.items()]),
             _field(
                 "strategy_type",
                 "Strategy",
@@ -918,6 +929,18 @@ def _finetuning() -> dict[str, Any]:
                 ],
             ),
             _field("dataset", "Dataset", "artifact", accept=["clean_data", "raw_data"], helperText=UPSTREAM_DATA),
+            setting(
+                "reward_source", "Reward", "select", showWhen=sampled,
+                options=[_opt(k, label) for k, label in REWARD_SOURCES.items()],
+            ),
+            setting(
+                "reward_model", "Reward model", "artifact", accept=["reward_model"],
+                showWhen={**sampled, "reward_source": ["reward_model"]},
+            ),
+            setting("judge_model", "Judge", "text", showWhen={**sampled, "reward_source": ["ai_judge"]}),
+            setting(
+                "judge_criteria", "The judge looks for", "text", showWhen={**sampled, "reward_source": ["ai_judge"]}
+            ),
         ],
         "advancedFields": [
             _field("max_steps", "Max steps (0 = use epochs)", "number", min=0, default=_default(C, "max_steps")),
@@ -930,13 +953,30 @@ def _finetuning() -> dict[str, Any]:
                 default=str(_default(C, "batch_size")),
                 options=[_opt(str(n), str(n)) for n in (2, 4, 8, 16)],
             ),
+            setting(
+                "method_beta", "Preference strength", min=0, max=10, step=0.01,
+                showWhen={"method": [m for m in METHODS if m not in ("sft", "reward_model")]},
+            ),
+            setting("simpo_margin", "Margin", min=0, max=20, step=0.1, showWhen={"method": ["simpo"]}),
+            setting("num_generations", "Answers per prompt", min=1, max=64, showWhen=sampled),
+            setting("max_new_tokens", "Longest answer (tokens)", min=1, max=2048, showWhen=sampled),
+            setting("temperature", "Sampling temperature", min=0.1, max=5, step=0.1, showWhen=sampled),
+            setting(
+                "update_epochs", "Passes over each batch", min=1, max=16,
+                showWhen={"method": [m for m in sampled["method"] if m != "rloo"]},
+            ),
+            setting(
+                "clip_range", "Clip range", min=0.01, max=1, step=0.01,
+                showWhen={"method": [m for m in sampled["method"] if m != "rloo"]},
+            ),
+            setting("value_coef", "Value loss weight", min=0, max=10, step=0.1, showWhen={"method": ["ppo"]}),
             _field(
                 "checkpoint_steps", "Checkpoint every N steps (0 = on stop only)", "number", min=0,
-                default=_default(C, "checkpoint_steps"), helperText=C.model_fields["checkpoint_steps"].description,
+                default=_default(C, "checkpoint_steps"), helperText=C.model_fields["checkpoint_steps"].description, showWhen={"method": ["sft"]},
             ),
             _field(
                 "save_total_limit", "Checkpoints kept while training", "number", min=1, max=50,
-                default=_default(C, "save_total_limit"), helperText=C.model_fields["save_total_limit"].description,
+                default=_default(C, "save_total_limit"), helperText=C.model_fields["save_total_limit"].description, showWhen={"method": ["sft"]},
             ),
             _field("lora_r", "LoRA rank", "number", min=1, max=128, default=_default(C, "lora_r")),
             _field("lora_alpha", "LoRA alpha", "number", min=1, max=256, default=_default(C, "lora_alpha")),

@@ -20,6 +20,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 - `image_steps.py`: Image transform steps (Pillow): remove bad files, labels from a CSV, resize + normalise, centre crop, augment.
 - `join.py`: The Join step: the rows of two inputs matched on key columns, side by side (a table join).
 - `output.py`: The output step: names the dataset a build writes and its format. Planning it checks the settings against its input; ``core/features/data_pipelines/writer.py`` writes the files during a build.
+- `preference_steps.py`: Steps that make data for supervised and preference fine-tuning: join columns into a training text, let a language model judge which of two answers is better (RLAIF), and drop pairs that teach nothing.
 - `sources.py`: Source steps: an image folder or a table file, from an uploaded dataset or a folder steps may read.
 - `split.py`: The split step: train / validation / test, stratified by a label column, reproducible by its seed.
 - `synthetic.py`: Synthetic data step: new rows made from existing ones, deterministic for a seed.
@@ -34,7 +35,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.alignment`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
 
 ### Imported by
 
@@ -54,6 +55,7 @@ None.
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_pandas_stop.py`
+- `backend/tests/data_pipelines/test_preference_steps.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
 - `backend/tests/data_pipelines/test_text_steps.py`
 - `backend/tests/data_pipelines/test_url_filter.py`
