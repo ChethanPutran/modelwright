@@ -16,17 +16,33 @@ METRIC_LABELS = {
     "r2": "R²",
     "perplexity": "Perplexity",
     "token_accuracy": "Token accuracy",
+    "exact_match": "Exact match",
+    "bleu": "BLEU",
+    "bleu4": "BLEU-4",
+    "cider": "CIDEr",
 }
-HIGHER_IS_BETTER = {"accuracy", "macro_f1", "macro_precision", "macro_recall", "weighted_f1", "r2", "token_accuracy"}
+HIGHER_IS_BETTER = {
+    "accuracy",
+    "macro_f1",
+    "macro_precision",
+    "macro_recall",
+    "weighted_f1",
+    "r2",
+    "token_accuracy",
+    "exact_match",
+    "bleu",
+    "bleu4",
+    "cider",
+}
 HEADLINE_METRICS = {
     "classification": ("accuracy", "macro_f1"),
     "regression": ("rmse", "r2"),
-    "language_model": ("perplexity", "token_accuracy"),
+    "language_model": ("exact_match", "perplexity", "token_accuracy"),
 }
 TILE_METRICS = {
     "classification": ("accuracy", "macro_f1", "loss"),
     "regression": ("rmse", "mae", "r2"),
-    "language_model": ("perplexity", "token_accuracy", "loss"),
+    "language_model": ("exact_match", "bleu", "bleu4", "cider", "perplexity", "token_accuracy", "loss"),
 }
 METRIC_DECIMALS = {"loss": 4, "perplexity": 2}
 DEFAULT_DECIMALS = 3

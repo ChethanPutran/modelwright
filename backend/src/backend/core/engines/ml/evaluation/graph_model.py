@@ -42,6 +42,7 @@ from backend.core.engines.ml.tasks.metrics import (
 )
 
 SAMPLES = 5
+TRANSLATED = 64  # held-out pairs an encoder-decoder's samples are picked from
 
 
 def _tabular(gm: graph_runtime.GraphModel, path: Path) -> tuple[np.ndarray, list[Any], Any]:
@@ -326,10 +327,14 @@ def evaluate_graph_seq2seq_model(
     metrics = score_pairs(gm.model, s, d, y, targets, gm.codec, gm.spec, gm.device)
     seconds = time.perf_counter() - started
     metrics.update({"evaluated_samples": len(records), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
-    shown = gm.translate(sources[:SAMPLES])
+    samples = [
+        {"target": t, **answer, "exact": answer["output"].strip() == t.strip()}
+        for t, answer in zip(targets, gm.translate(sources[:TRANSLATED]), strict=False)
+    ]
+    samples.sort(key=lambda sample: bool(sample["exact"]))  # the wrong ones first, they say the most
     return {
         "metrics": metrics,
-        "samples": [{"target": targets[i], **shown[i]} for i in range(len(shown))],
+        "samples": samples[:SAMPLES],
         "task": "seq2seq",
         "learning_task": "seq2seq",
         "classes": [],

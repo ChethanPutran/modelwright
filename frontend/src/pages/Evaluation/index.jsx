@@ -91,6 +91,32 @@ const PerClass = ({ rows, insights }) => (
   </>
 );
 
+// What a text model answered, beside the right answer where there is one.
+const TextOutputs = ({ outputs }) => (
+  <Table size="small" aria-label="Sample outputs" sx={COMPACT_TABLE_SX}>
+    <TableHead>
+      <TableRow>
+        <TableCell sx={{ width: '34%' }}>Input</TableCell>
+        <TableCell>Expected</TableCell>
+        <TableCell>Output</TableCell>
+        <TableCell align="right">Exact</TableCell>
+      </TableRow>
+    </TableHead>
+    <TableBody>
+      {outputs.map((o, i) => (
+        <TableRow key={`${i}-${o.input}`} sx={{ '& td': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }}>
+          <TableCell>{o.input}</TableCell>
+          <TableCell>{o.expected.join('\n') || '—'}</TableCell>
+          <TableCell>{o.output}</TableCell>
+          <TableCell align="right" sx={{ color: o.correct === false ? 'warning.main' : 'text.secondary' }}>
+            {o.correct === null || o.correct === undefined ? '—' : (o.correct ? 'Yes' : 'No')}
+          </TableCell>
+        </TableRow>
+      ))}
+    </TableBody>
+  </Table>
+);
+
 const LeakageNote = ({ check, unit }) => {
   const one = singular(unit);
   const text = {
@@ -184,26 +210,30 @@ function Report({ reportId }) {
         ))}
       </Box>
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.15fr) minmax(0, 1fr)' } }}>
-        <Panel variant="card" title="Per class" sx={{ pb: '8px' }}>
-          {data.per_class.length
-            ? <PerClass rows={data.per_class} insights={data.insights} />
-            : <Typography variant="body2" color="text.secondary">Per-class metrics apply to classifiers only.</Typography>}
-        </Panel>
-        <Panel variant="card"
-          title="Confusion matrix"
-          actions={cm && (
-            <SegmentedControl variant="pill" ariaLabel="Matrix values" value={matrixMode} onChange={setMatrixMode}
-                              options={[{ id: 'counts', label: 'Counts' }, { id: 'rows', label: 'Row %' }]} />
-          )}
-        >
-          {cm
-            ? <ConfusionMatrix labels={cm.labels} matrix={cm.matrix} shortLabels={cm.short_labels} showToggle={false}
-                               mode={matrixMode} onModeChange={setMatrixMode} scale="steps" cellHeight={34} labelWidth={70}
-                               caption="Rows: true class · columns: predicted" />
-            : <Typography variant="body2" color="text.secondary">No confusion matrix for this task.</Typography>}
-        </Panel>
-      </Box>
+      {data.text_outputs?.length ? (
+        <Panel variant="card" title="Sample outputs" sx={{ pb: '8px' }}><TextOutputs outputs={data.text_outputs} /></Panel>
+      ) : (
+        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.15fr) minmax(0, 1fr)' } }}>
+          <Panel variant="card" title="Per class" sx={{ pb: '8px' }}>
+            {data.per_class.length
+              ? <PerClass rows={data.per_class} insights={data.insights} />
+              : <Typography variant="body2" color="text.secondary">Per-class metrics apply to classifiers only.</Typography>}
+          </Panel>
+          <Panel variant="card"
+            title="Confusion matrix"
+            actions={cm && (
+              <SegmentedControl variant="pill" ariaLabel="Matrix values" value={matrixMode} onChange={setMatrixMode}
+                                options={[{ id: 'counts', label: 'Counts' }, { id: 'rows', label: 'Row %' }]} />
+            )}
+          >
+            {cm
+              ? <ConfusionMatrix labels={cm.labels} matrix={cm.matrix} shortLabels={cm.short_labels} showToggle={false}
+                                 mode={matrixMode} onModeChange={setMatrixMode} scale="steps" cellHeight={34} labelWidth={70}
+                                 caption="Rows: true class · columns: predicted" />
+              : <Typography variant="body2" color="text.secondary">No confusion matrix for this task.</Typography>}
+          </Panel>
+        </Box>
+      )}
 
       <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <Panel variant="card" title="Slices" sx={{ pb: '8px' }}>

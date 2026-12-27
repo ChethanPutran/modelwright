@@ -85,6 +85,14 @@ def render_evaluation_report(report: dict[str, Any]) -> bytes:
         doc.heading("Confusion matrix")
         size = min(5.5, max(2.0, MATRIX_CELL_INCHES * len(matrix["labels"])))
         doc.chart(size, lambda axes: _matrix(axes, matrix["labels"], matrix["matrix"]), width=size + 1.0)
+    outputs = report.get("text_outputs") or []
+    if outputs:
+        doc.heading("Sample outputs")
+        doc.table(
+            ["Input", "Expected", "Output"],
+            [[o["input"], " / ".join(o["expected"]), o["output"]] for o in outputs],
+            [0.34, 0.33, 0.33],
+        )
     mistakes = report.get("mistakes_preview") or []
     if mistakes:
         doc.heading(f"Most confident mistakes ({report.get('mistakes_total', len(mistakes))} in all)")
