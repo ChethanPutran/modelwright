@@ -16,3 +16,6 @@ export function buildTryBody({ inputKind, route, image, prompt, json }) {
 
 // True when the input is a picture the user must choose before sending.
 export const needsImage = (inputKind) => inputKind === 'image_folder' || inputKind === 'image_text';
+
+/** What the empty JSON field shows: the shape of the body the model server takes. */
+export const bodyPlaceholder = (inputKind) => (inputKind === 'tabular' ? '{"inputs": [{"column": value, …}]}' : '{"prompt": "…"}');

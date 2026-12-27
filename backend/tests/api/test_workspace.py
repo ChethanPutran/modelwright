@@ -477,7 +477,7 @@ def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -
         "vision": ["classification", "visual_question_answering"],
         "video": ["classification"],
         "text": ["classification", "language_modeling", "masked_language_modeling", "seq2seq"],
-        "tabular": ["regression"],
+        "tabular": ["regression", "classification"],
         "time_series": ["classification", "forecasting"],
     }
 

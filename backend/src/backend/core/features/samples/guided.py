@@ -1,16 +1,13 @@
-"""The guided project: the user is told a problem and then builds its solution step by step, with the app's real screens
-and buttons. The platform prepares only the data and the model graph; the stages, the run and the look at the result are
-the user's.
-
-A step may open a ``page`` (an id of ``frontend/src/navigation/sections.js``; ``object`` opens one thing on it), offer to
-fill in the form of a ``stage``, and wait until something happened (``done_when``) before the next step."""
+"""The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the
+look at the result are the user's."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from backend.core.features.samples import data
-from backend.core.features.samples.catalog import Sample
+from backend.core.features.samples.catalog import Guide, Sample
+from backend.core.features.samples.catalog import instruction as _do
 
 SAMPLE = Sample(
     id="hidden_planets",
@@ -36,11 +33,6 @@ SAMPLE = Sample(
     },
     graph_template="small_resnet_cnn",
 )
-
-
-def _do(text: str, *controls: str) -> dict[str, Any]:
-    return {"text": text, "controls": list(controls)}
-
 
 STORY: list[dict[str, Any]] = [
     {
@@ -155,14 +147,4 @@ FINISH: dict[str, str] = {
 }
 
 
-def guided_project() -> dict[str, Any]:
-    """The guided project as the UI tells and draws it."""
-    return {
-        "id": SAMPLE.id,
-        "title": SAMPLE.title,
-        "description": SAMPLE.description,
-        "estimate": SAMPLE.estimate,
-        "story": STORY,
-        "steps": STEPS,
-        "finish": FINISH,
-    }
+GUIDE = Guide(sample=SAMPLE, picture="transit", story=STORY, steps=STEPS, finish=FINISH)

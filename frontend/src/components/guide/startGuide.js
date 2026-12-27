@@ -1,24 +1,31 @@
-// Opening the guided project from the Help menu or the tour, and creating it.
+// Opening a guided project from the Help menu or the tour, and creating it.
 import { apiService } from '../../services/api.jsx';
 import { getProjectId, isProjectChosen, openProject } from '../../services/project.js';
 import { getTour } from '../tour/startTour.js';
 import { stepHref } from './guideSteps.js';
 import { readProgress, useGuideStore, writeProgress } from './guideStore.js';
 
-/** Create the project; returns the progress at its first step. */
-export async function startGuidedProject() {
-  const { project_id: projectId, graph_id: graphId, stages } = await apiService.request('/sample-projects/guided/start', { method: 'POST' });
-  return { projectId, graphId, stages, index: 0, paused: false };
+/** Create the project of a guide; returns the progress at its first step. */
+export async function startGuidedProject(guideId) {
+  const started = await apiService.request('/sample-projects/guided/start', { method: 'POST', params: { guide_id: guideId } });
+  const { project_id: projectId, graph_id: graphId, stages, materials } = started;
+  return { guideId, projectId, graphId, stages, materials, objects: {}, index: 0, paused: false };
 }
 
-/** Continue the started guided project, in its own project, or tell the story of a new one. */
-export async function openGuide() {
-  const { guided_project: guide } = await getTour();
+/** Let the user choose a guided project. */
+export async function chooseGuide() {
+  useGuideStore.getState().openChoice((await getTour()).guided_projects);
+}
+
+/** Continue the started guided project, in its own project; choose one when that project is gone. */
+export async function continueGuide() {
+  const { guided_projects: guides } = await getTour();
   const progress = readProgress();
-  const exists = progress && (await apiService.listProjects()).some((p) => p.id === progress.projectId);
+  const guide = progress && guides.find((g) => g.id === progress.guideId);
+  const exists = guide && (await apiService.listProjects()).some((p) => p.id === progress.projectId);
   if (!exists) {
     writeProgress(null);
-    useGuideStore.getState().openStory(guide);
+    useGuideStore.getState().openChoice(guides);
   } else if (isProjectChosen() && progress.projectId === getProjectId()) {
     useGuideStore.getState().resume(guide, progress);
   } else {
