@@ -20,7 +20,8 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
 - `guided.py`: The guided project: the user is told a problem and then builds its solution step by step, with the app's real screens and buttons. The platform prepares only the data and the model graph; the stages, the run and the look at the result are the user's.
-- `service.py`: Create a sample project: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
+- `service.py`: Create a sample project, or a new project from a pipeline template: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
+- `starters.py`: What a new project made from a pipeline template starts with (ISS-0495): the template's own steps, all of them, on a small generated dataset and with a Model Studio graph sized for it, so the project runs before the user brings data.
 
 ### Used by other packages (its public interface)
 
@@ -40,6 +41,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_studio_home.py`
 
 <!-- module-facts:end -->

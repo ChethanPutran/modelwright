@@ -9,18 +9,22 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.schemas.projects import ProjectCandidate, ProjectDetail, ProjectOverview
 from backend.controllers.workspace_controller import WorkspaceController
 from backend.core.features.collaboration import service
 from backend.core.features.collaboration.store import get_collaboration_store
+from backend.core.features.samples import SampleProjects
+from backend.core.features.workspace.people import actor_of
 from backend.core.features.workspace.store import get_workspace_store
+from backend.core.pipeline.engine.templates import TemplateNotFound
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import IdentityError, Principal, Role, get_identity_store
 from backend.core.tenancy.project_templates import PROJECT_TEMPLATES, ProjectTemplate
+from backend.dependencies.studio import get_sample_projects
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +34,16 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 class CreateProjectRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: str | None = Field(None, max_length=2000)
+    template_id: str | None = Field(None, max_length=64, description="Starting point from GET /projects/templates")
+    pipeline_template_id: str | None = Field(
+        None, max_length=64, description="Template from GET /pipelines/templates, instead of template_id"
+    )
+
+    @model_validator(mode="after")
+    def _one_template(self) -> CreateProjectRequest:
+        if self.template_id and self.pipeline_template_id:
+            raise ValueError("Give template_id or pipeline_template_id, not both")
+        return self
 
 
 class UpdateProjectRequest(BaseModel):
@@ -67,7 +81,7 @@ async def list_projects(principal: Principal = Depends(auth.current_principal)) 
 
 @router.get("/templates", response_model=list[ProjectTemplate])
 async def list_project_templates(principal: Principal = Depends(auth.current_principal)) -> list[ProjectTemplate]:
-    """Ways to start a new project: where it opens and which builder stage it starts with."""
+    """Ways to start a new project: the pipeline it is created with, or the page it opens on."""
     return PROJECT_TEMPLATES
 
 
@@ -97,17 +111,42 @@ async def list_new_project_candidates(
     return found[:limit]
 
 
+def _pipeline_template_of(body: CreateProjectRequest) -> str | None:
+    """The pipeline template the new project is created with; None for an empty one."""
+    if body.template_id is None:
+        return body.pipeline_template_id
+    template = next((t for t in PROJECT_TEMPLATES if t.id == body.template_id), None)
+    if template is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No project template '{body.template_id}'")
+    if template.disabled:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=template.disabled_reason)
+    return template.pipeline_template_id
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_project(
-    body: CreateProjectRequest, request: Request, principal: Principal = Depends(auth.current_principal)
+    body: CreateProjectRequest,
+    request: Request,
+    principal: Principal = Depends(auth.current_principal),
+    contents: SampleProjects = Depends(get_sample_projects),
 ) -> dict[str, Any]:
-    """Developers and above may create projects; the creator becomes the project's admin."""
+    """Developers and above may create projects; the creator becomes the project's admin. With a template, the project
+    is created with its saved pipeline (``pipeline_id``) and, where the template needs them, a small generated
+    dataset and a model graph sized for it."""
     auth.require(principal, "write")
+    pipeline_template = _pipeline_template_of(body)
     try:
-        project = await get_identity_store().create_project(
-            body.name, body.description, await get_identity_store().user_id_for(principal)
-        )
-    except IdentityError as exc:
+        creator = await get_identity_store().user_id_for(principal)
+        if pipeline_template:
+            project = await contents.from_template(
+                pipeline_template, body.name, body.description, creator, actor_of(principal) or {}
+            )
+        else:
+            created = await get_identity_store().create_project(body.name, body.description, creator)
+            project = {**created, "pipeline_id": None}
+    except TemplateNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (IdentityError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     logger.info("Project %s (%s) created by %s", project["id"], project["name"], principal.subject)
     annotate(request, resource_id=project["id"], resource_label=project["name"])

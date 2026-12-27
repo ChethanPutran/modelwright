@@ -1,9 +1,12 @@
-"""Create a sample project: the project, its generated dataset, a sized Model Studio graph and a saved pipeline."""
+"""Create a sample project, or a new project from a pipeline template: the project, its generated dataset, a sized
+Model Studio graph and a saved pipeline."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from itertools import pairwise
 from typing import Any, Protocol
 
@@ -13,6 +16,7 @@ from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.features.samples import guided
 from backend.core.features.samples.catalog import Sample, sample
+from backend.core.features.samples.starters import starter
 from backend.core.pipeline.engine import templates
 
 logger = logging.getLogger(__name__)
@@ -24,6 +28,8 @@ COLUMN_GAP = 260
 class Projects(Protocol):
     async def create_project(self, name: str, description: str | None, creator: str) -> dict[str, Any]: ...
 
+    async def delete_project(self, project_id: str) -> None: ...
+
 
 class Definitions(Protocol):
     async def create_definition(
@@ -31,7 +37,7 @@ class Definitions(Protocol):
     ) -> dict[str, Any]: ...
 
 
-def _fill(value: Any, dataset: str, graph: str | None) -> Any:
+def _fill(value: Any, dataset: str | None, graph: str | None) -> Any:
     if value == "{dataset}":
         return dataset
     if value == "{graph}":
@@ -39,7 +45,7 @@ def _fill(value: Any, dataset: str, graph: str | None) -> Any:
     return value
 
 
-def pipeline_document(s: Sample, dataset_path: str, graph_id: str | None) -> dict[str, Any]:
+def pipeline_document(s: Sample, dataset_path: str | None, graph_id: str | None) -> dict[str, Any]:
     """The saved-pipeline document: the template's steps in a chain, with the sample's settings."""
     stages = [st for st in templates.instantiate(s.pipeline_template_id).stages if st.type not in s.skip]
     nodes = []
@@ -85,35 +91,66 @@ class SampleProjects:
                     raise
         raise ValueError(f"There are already {NAME_ATTEMPTS} copies of the {s.title} sample; delete one first")
 
-    def _dataset(self, s: Sample, project_id: str) -> dict[str, Any]:
+    def _dataset(self, s: Sample, project_id: str) -> dict[str, Any] | None:
+        if s.generate is None:
+            return None
         filename, content = s.generate()
         writer = self.datasets.writer(filename, project_id)
         writer.write(content)
         return writer.finish()
 
-    def _graph(self, s: Sample, dataset: dict[str, Any], project_id: str, author: dict[str, str]) -> str | None:
-        if s.graph_template is None:
+    def _graph(self, s: Sample, dataset: dict[str, Any] | None, project_id: str, author: dict[str, str]) -> str | None:
+        if s.graph_template is None or dataset is None:
             return None
         target = (s.settings.get("training") or {}).get("target_column")
-        sized = size_template(s.graph_template, dataset, s.task_id, None, f"{s.id}-model", target=target)
+        sized = size_template(s.graph_template, dataset, s.task_id, s.num_classes, f"{s.id}-model", target=target)
         saved = self.graphs.create(ModelPackage.model_validate(sized["package"]), project_id, author)
         return str(saved["id"])
+
+    @asynccontextmanager
+    async def _removed_on_failure(self, s: Sample, project_id: str) -> AsyncIterator[None]:
+        """If filling the project fails, delete it and what was made in it, so no half-made project is left."""
+        try:
+            yield
+        except Exception:
+            logger.exception("Filling project %s from %s failed; removing it", project_id, s.id)
+            await asyncio.to_thread(self._discard, project_id)
+            await self.projects.delete_project(project_id)
+            raise
+
+    async def _data_and_graph(
+        self, s: Sample, project_id: str, creator: str, author: dict[str, Any]
+    ) -> tuple[str | None, str | None]:
+        """Create the dataset and the graph of ``s``, where it has them; returns the dataset's path and the graph's id."""
+        dataset = await asyncio.to_thread(self._dataset, s, project_id)
+        graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
+        graph_id = await asyncio.to_thread(self._graph, s, dataset, project_id, graph_author)
+        return (dataset["path"] if dataset else None), graph_id
+
+    async def _contents(self, s: Sample, project_id: str, creator: str, author: dict[str, Any]) -> str:
+        """Put the dataset, the graph and the saved pipeline of ``s`` in a new project; returns the pipeline's id.
+        On failure the project is removed."""
+        async with self._removed_on_failure(s, project_id):
+            dataset_path, graph_id = await self._data_and_graph(s, project_id, creator, author)
+            document = pipeline_document(s, dataset_path, graph_id)
+            saved = await self.definitions.create_definition(project_id, s.title, document, author)
+        logger.info("%s filled project %s (pipeline %s)", s.id, project_id, saved["id"])
+        return str(saved["id"])
+
+    def _discard(self, project_id: str) -> None:
+        for dataset in self.datasets.list(project_id):
+            self.datasets.delete(dataset["id"])
+        for graph in self.graphs.list(project_id):
+            self.graphs.delete(graph["id"])
 
     async def instantiate(self, sample_id: str, creator: str, author: dict[str, Any]) -> dict[str, Any]:
         """Create the sample project; returns SampleProjectCreated (``job_id`` null: the data is generated here)."""
         s = sample(sample_id)
         project = await self._project(s, creator)
-        dataset = await asyncio.to_thread(self._dataset, s, project["id"])
-        graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
-        graph_id = await asyncio.to_thread(self._graph, s, dataset, project["id"], graph_author)
-        document = pipeline_document(s, dataset["path"], graph_id)
-        saved = await self.definitions.create_definition(project["id"], s.title, document, author)
-        logger.info(
-            "Sample %s created project %s (dataset %s, pipeline %s)", s.id, project["id"], dataset["id"], saved["id"]
-        )
+        pipeline_id = await self._contents(s, project["id"], creator, author)
         return {
             "project": {**project, "role": "admin", "is_default": False, "stats": None},
-            "pipeline_id": saved["id"],
+            "pipeline_id": pipeline_id,
             "job_id": None,
         }
 
@@ -122,15 +159,22 @@ class SampleProjects:
         the filled-in settings of the stages the user adds."""
         s = guided.SAMPLE
         project = await self._project(s, creator)
-        dataset = await asyncio.to_thread(self._dataset, s, project["id"])
-        graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
-        graph_id = await asyncio.to_thread(self._graph, s, dataset, project["id"], graph_author)
+        async with self._removed_on_failure(s, project["id"]):
+            dataset_path, graph_id = await self._data_and_graph(s, project["id"], creator, author)
         logger.info("Guided project %s created project %s", s.id, project["id"])
         return {
             "project_id": project["id"],
             "graph_id": graph_id,
             "stages": {
-                stage: {k: _fill(v, dataset["path"], graph_id) for k, v in config.items()}
+                stage: {k: _fill(v, dataset_path, graph_id) for k, v in config.items()}
                 for stage, config in s.settings.items()
             },
         }
+
+    async def from_template(
+        self, template_id: str, name: str, description: str | None, creator: str, author: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Create a project from a pipeline template (``starters``); returns the project with its ``pipeline_id``."""
+        s = starter(template_id)
+        project = await self.projects.create_project(name, description, creator)
+        return {**project, "pipeline_id": await self._contents(s, project["id"], creator, author)}

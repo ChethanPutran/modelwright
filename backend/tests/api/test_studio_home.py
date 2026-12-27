@@ -329,6 +329,17 @@ def test_guided_project_prepares_data_and_model_but_no_pipeline(client: TestClie
     assert again["project_id"] != started["project_id"]
 
 
+def test_a_guided_project_that_cannot_be_filled_is_removed(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = {p["id"] for p in client.get(f"{API}/projects").json()}
+
+    def fail(*_: Any) -> None:
+        raise ValueError("no graph")
+
+    monkeypatch.setattr(SampleProjects, "_graph", fail)
+    assert client.post(f"{API}/sample-projects/guided/start").status_code == 400
+    assert {p["id"] for p in client.get(f"{API}/projects").json()} == before
+
+
 def test_starlight_data_is_deterministic_and_only_planets_dip() -> None:
     def pictures() -> dict[str, bytes]:
         archive = zipfile.ZipFile(io.BytesIO(data.starlight_zip()[1]))

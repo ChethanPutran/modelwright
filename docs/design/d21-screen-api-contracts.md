@@ -119,7 +119,7 @@ actors (ISS-0102, ISS-0103).
   are steps of their own, and each how-to instruction names the `controls` the UI marks on the page) and
   `POST /onboarding/tour/complete` records that the caller finished or skipped it (`tour_completed`, `tour_completed_at`
   on `OnboardingChecklist`, key `tour` of `user_preferences.preferences`). `tour_url` stays for an external tour.
-- Onboarding guided project (ISS-0606): `guided_project` of `GET /onboarding/tour` holds the story and the steps
+- Onboarding guided project (ISS-0608): `guided_project` of `GET /onboarding/tour` holds the story and the steps
   (`core/features/samples/guided.py`; `stage` is the form a step fills in, `done_when` what the user has to do before the
   next step). `POST /sample-projects/guided/start` creates the project with its data and model graph and returns the
   settings of the stages the user adds. The progress is kept in the browser.
@@ -145,7 +145,7 @@ Projects home: sidebar of projects, start cards for a new project, and a recent-
 | Endpoint | What the screen uses |
 |---|---|
 | `GET /projects` | Sidebar list and table rows: id, name, description, created_at, role (identity.projects_for). Search box filters this small list client-side. |
-| `GET /projects/templates` | 'Start a project' cards: id, label, description, icon, path, prefill (core/tenancy/project_templates.PROJECT_TEMPLATES). Rendered as served. |
+| `GET /projects/templates` | 'Start a project' cards: id, label, description, icon, path, pipeline_template_id (core/tenancy/project_templates.PROJECT_TEMPLATES). Rendered as served. |
 | `GET /system/info` | Footer 'Local · 2 workers': workers (PIPELINE_WORKERS). Busy/idle count and backend name need the extension below. The built sidebar reads the line from `executor` in the planned `GET /workspace/sidebar` contract. |
 
 **Extends**
@@ -179,6 +179,8 @@ Sheet to create a project with name, description, a starting point (template or 
 |---|---|---|
 | `GET /projects/templates` | add subtitle, kind and pipeline_template_id; add 'time_series' and 'copy' entries from the backend | core/tenancy/project_templates.py: new fields on ProjectTemplate; 'copy' is kind='copy' (UI then shows a project picker). Time series entry only when a time-series pipeline template exists, else disabled with disabled_reason. |
 | `POST /projects` | accept template_id, copy_from_project_id and member_ids; return where to open | routes/projects.create_project. template_id with a pipeline_template_id instantiates the template into a saved pipeline (see Workspace /pipelines/definitions). copy_from_project_id copies saved pipeline definitions only (not runs, datasets or graphs); caller needs read in the source project. member_ids: identity_store.set_member(role='developer') each, caller is admin of the new project. All in one request so a failure leaves no half-made project (delete on failure). |
+
+**As implemented (2026-12-27, ISS-0495):** `POST /projects` takes `template_id` (a start card with a `pipeline_template_id`) or `pipeline_template_id` (any available template of the gallery) and returns `pipeline_id`, null for an empty project. Templates that train a Model Studio graph also get a small generated dataset and a graph sized for it (`core/features/samples/starters.py`); the text templates collect their own data. `copy_from_project_id` and `member_ids` (ISS-0607) are not built.
 
 **New (planned)**
 

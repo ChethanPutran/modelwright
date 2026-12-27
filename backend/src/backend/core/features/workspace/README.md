@@ -49,6 +49,7 @@ None.
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_delete_of_used_objects.py`
 - `backend/tests/api/test_pipeline_validate.py`
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`

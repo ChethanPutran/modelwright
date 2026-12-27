@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -12,6 +12,7 @@ from backend.api.schemas.base import Page
 from backend.api.schemas.data_pipelines import DataInputColumns
 from backend.api.schemas.datasets import (
     DatasetEda,
+    DatasetKind,
     DatasetProfile,
     DatasetQualityCheck,
     DatasetRows,
@@ -49,7 +50,7 @@ class Dataset(BaseModel):
     id: str
     name: str = Field(..., description="Uploaded file name")
     path: str = Field(..., description="Server path to give a pipeline stage as its input")
-    kind: Literal["table", "time_series", "text", "image_folder", "folder", "file"]
+    kind: DatasetKind
     kind_label: str = Field("", description="Display name of kind (filled in from kind)")
     kind_short_label: str = Field("", description="The kind in a word, for lists ('Images'; filled in from kind)")
     title: str = Field("", description="The name without its file extension, for lists (filled in from name)")

@@ -3,7 +3,7 @@ where the sample needs one, and a saved pipeline ready to run. Everything is gen
 downloaded.
 
 Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``guided`` (the project the user builds step by step),
-``service`` (creating one).
+``starters`` (what a project made from a pipeline template starts with), ``service`` (creating one).
 """
 
 from backend.core.features.samples.catalog import SAMPLES, SampleNotFoundError, sample_projects

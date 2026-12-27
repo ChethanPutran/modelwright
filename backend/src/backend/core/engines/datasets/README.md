@@ -70,6 +70,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/api/test_dataset_profile_routes.py`
 - `backend/tests/api/test_dataset_synthetic_filter.py`
 - `backend/tests/api/test_labeling.py`
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
 - `backend/tests/api/test_studio_home.py`
