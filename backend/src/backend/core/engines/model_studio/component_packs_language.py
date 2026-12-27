@@ -1,7 +1,7 @@
 """Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
 
-Layers with a ``torch.nn`` class (cross-attention, the decoder layer) lower to it; the others lower to small helper
-modules whose sources are in ``component_packs.HELPERS``, copied into the generated file so it stays self-contained.
+They lower to small helper modules whose sources are in ``component_packs.HELPERS``, copied into the generated file so
+it stays self-contained. Cross-attention and the decoder layer use the ones of ``component_packs_transformer``.
 ``MgirAttention`` backs ``core.attn.MultiheadSelfAttention`` when grouped-query heads or rotary positions are on.
 Helper sources are platform code; parameters reach them only as type-checked literals. Weight names follow the common
 checkpoints (``q_proj``, ``gate_proj``, ``in_proj``) so imports can bind weights by name.
@@ -13,6 +13,7 @@ import math
 from collections.abc import Callable
 
 from backend.core.engines.model_studio.component_packs import HELPERS
+from backend.core.engines.model_studio.component_packs_transformer import ATTENTION_HELPER, LAYER_HELPER
 from backend.core.engines.model_studio.components import (
     COMPONENTS,
     Component,
@@ -21,7 +22,6 @@ from backend.core.engines.model_studio.components import (
     Params,
     PortSpec,
     Rule,
-    causal_mask,
     expect_dim,
     expect_floating,
     expect_rank,
@@ -205,7 +205,7 @@ def _sequence(x: TensorType, port: str, width: int, name: str, label: str, env: 
 
 
 def _mha(e: int, kdim: int, bias: bool) -> int:
-    """nn.MultiheadAttention parameters: q, k, v and output projections (k and v read kdim features)."""
+    """Multi-head attention parameters: q, k, v and output projections (k and v read kdim features)."""
     return 2 * e * e + 2 * e * kdim + (4 * e if bias else 0)
 
 
@@ -318,20 +318,11 @@ def _moe_count(p: Params) -> int:
 
 
 def _decoder_member(p: Params) -> str:
-    cls = "TransformerDecoderLayer" if p["cross_attention"] else "TransformerEncoderLayer"
     return (
-        f"nn.{cls}({p['d_model']}, {p['nhead']}, dim_feedforward={p['dim_feedforward']}, dropout={p['dropout']!r}, "
-        f"activation={p['activation']!r}, batch_first=True, norm_first={p['norm_first']!r})"
+        f"{LAYER_HELPER}({p['d_model']}, {p['nhead']}, dim_feedforward={p['dim_feedforward']}, "
+        f"dropout={p['dropout']!r}, activation={p['activation']!r}, norm_first={p['norm_first']!r}, "
+        f"causal={p['causal']!r}, cross_attention={p['cross_attention']!r})"
     )
-
-
-def _decoder_call(p: Params, ins: dict[str, str], ref: str) -> str:
-    x = ins["x"]
-    if p["cross_attention"]:
-        mask = f", tgt_mask={causal_mask(x)}, tgt_is_causal=True" if p["causal"] else ""
-        return f"{ref}({x}, {ins['memory']}{mask})"
-    mask = f", src_mask={causal_mask(x)}, is_causal=True" if p["causal"] else ""
-    return f"{ref}({x}{mask})"
 
 
 def language_components() -> list[Component]:
@@ -358,13 +349,10 @@ def language_components() -> list[Component]:
             rule=_cross_attention,
             count=lambda p: _mha(p["embed_dim"], p["kdim"], p["bias"]),
             member=lambda p: (
-                f"nn.MultiheadAttention({p['embed_dim']}, {p['num_heads']}, dropout={p['dropout']!r}, "
-                f"bias={p['bias']!r}, kdim={p['kdim']}, vdim={p['kdim']}, batch_first=True)"
+                f"{ATTENTION_HELPER}({p['embed_dim']}, {p['num_heads']}, kdim={p['kdim']}, "
+                f"dropout={p['dropout']!r}, bias={p['bias']!r})"
             ),
-            call=lambda p, ins, ref: (
-                f"{ref}({ins['x']}, {ins['context']}, {ins['context']}, "
-                f"key_padding_mask={ins['key_padding_mask']}, need_weights=False)[0]"
-            ),
+            call=_call("x", "context", "key_padding_mask"),
             checks=[
                 (
                     lambda p: p["embed_dim"] % p["num_heads"] == 0,
@@ -372,6 +360,7 @@ def language_components() -> list[Component]:
                     "num_heads",
                 )
             ],
+            helpers=(ATTENTION_HELPER,),
             docs_url="https://pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html",
             color=LM_COLOR,
             inline=["num_heads"],
@@ -400,8 +389,9 @@ def language_components() -> list[Component]:
                 + (_mha(p["d_model"], p["d_model"], True) + 2 * p["d_model"] if p["cross_attention"] else 0)
             ),
             member=_decoder_member,
-            call=_decoder_call,
+            call=lambda p, ins, ref: _call(*(["x", "memory"] if p["cross_attention"] else ["x"]))(p, ins, ref),
             checks=[(lambda p: p["d_model"] % p["nhead"] == 0, "d_model must be divisible by nhead", "nhead")],
+            helpers=(ATTENTION_HELPER, LAYER_HELPER),
             docs_url="https://pytorch.org/docs/stable/generated/torch.nn.TransformerDecoderLayer.html",
             color=LM_COLOR,
             inline=["nhead"],

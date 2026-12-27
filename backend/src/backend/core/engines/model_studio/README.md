@@ -21,6 +21,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `component_packs_flow_pointcloud.py`: Normalizing-flow and point-cloud component packs (d09 §9).
 - `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
 - `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
+- `component_packs_transformer.py`: Our own multi-head attention and Transformer layer: the modules behind ``core.attn.*`` in the generated code.
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
 - `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
@@ -135,6 +136,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/plugins/test_plugins.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`

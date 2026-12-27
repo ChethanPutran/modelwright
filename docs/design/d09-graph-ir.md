@@ -530,17 +530,25 @@ The validator never executes user code in the API process. Declarative and expre
 ## 9. Component library specification
 
 > As implemented (B2, ISS-0585): `component_packs_language.py` adds the language-model layers:
-> `core.attn.CrossAttention` (`nn.MultiheadAttention` with `kdim`, optional bool `key_padding_mask`, True = padding),
-> `core.attn.TransformerDecoderLayer` (`causal`, `norm_first`, `cross_attention` with an optional `memory` input; without
-> cross-attention it lowers to a causal `nn.TransformerEncoderLayer`), `core.nn.PositionalEmbedding` (learned, checks the
+> `core.attn.CrossAttention` (`kdim`, optional bool `key_padding_mask`, True = padding),
+> `core.attn.TransformerDecoderLayer` (`causal`, `norm_first`, `cross_attention` with an optional `memory`
+> input), `core.nn.PositionalEmbedding` (learned, checks the
 > sequence symbol's `max` against `max_len`), `core.nn.SinusoidalPositionalEncoding`, `core.nn.GatedMLP` (SwiGLU or
 > GeGLU), `pack.ssm.MambaBlock` (the selective-scan mixer in plain PyTorch, a sequential scan) and
 > `pack.moe.MixtureOfExperts` (top-k routing, capacity factor, second output `aux_loss`, the Switch load-balancing
 > loss). `core.attn.MultiheadSelfAttention` gains `causal`, `num_kv_heads` (grouped-query) and `rope` / `rope_base`;
 > with GQA or RoPE it lowers to the `MgirAttention` helper (`q_proj`, `k_proj`, `v_proj`, `out_proj`, scaled dot-product
-> attention), otherwise to `nn.MultiheadAttention` as before. A port may be `optional` (`PortSpec.optional`, shown in the
+> attention), otherwise to `MgirMultiheadAttention` (next note). A port may be `optional` (`PortSpec.optional`, shown in the
 > catalog): it may stay unconnected, the shape rule does not see it and the lowering receives `None`. Symbols keep
 > their declared `max` in `ShapeEnv.maxima` (`upper_bound`).
+
+> As implemented (`feat/own-transformers`, 2026-12-27): no component lowers to torch's attention or Transformer classes.
+> `component_packs_transformer.py` holds two helpers behind every `core.attn.*` component: `MgirMultiheadAttention`
+> (self- or cross-attention, causal and padding masks) and `MgirTransformerLayer` (encoder or decoder layer, pre- or
+> post-norm). They keep the parameter names, order and starting values of `nn.MultiheadAttention`,
+> `nn.TransformerEncoderLayer` and `nn.TransformerDecoderLayer`, so earlier checkpoints, optimizer states and model
+> imports load unchanged; `test_transformer_helpers.py` compares starting values, results and gradients with torch's.
+> The tensor inspector sets `keep_weights` on the attention module to read its map.
 
 > As implemented (`feat/starter-library`, 2026-12-27): `component_packs_modern.py` adds newer Transformer layers, written
 > on PyTorch as helper classes: `pack.loop.LoopedTransformer` (one set of blocks applied several times),

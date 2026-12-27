@@ -154,9 +154,9 @@ def test_tokens_past_an_experts_capacity_skip_it() -> None:
     assert dropped == 6  # capacity ceil(0.5 * 8 * 1 / 2) = 2 tokens; the other 6 get nothing
 
 
-def test_self_attention_without_extras_still_uses_multihead_attention() -> None:
+def test_self_attention_without_extras_uses_the_packed_projection() -> None:
     model = _build(_package("core.attn.MultiheadSelfAttention@1", {"embed_dim": 16, "num_heads": 4}, {"x": SEQ}))
-    assert isinstance(model.layer, torch.nn.MultiheadAttention)
+    assert type(model.layer).__name__ == "MgirMultiheadAttention" and hasattr(model.layer, "in_proj_weight")
     source = generate(
         analyze(_package("core.attn.MultiheadSelfAttention@1", {"embed_dim": 16, "num_heads": 4}, {"x": SEQ}))
     )
@@ -185,7 +185,7 @@ def test_attention_helper_equals_multihead_attention(causal: bool) -> None:
     assert torch.allclose(mine(x), expected, atol=1e-5)
 
 
-def test_causal_self_attention_on_multihead_attention_hides_the_future() -> None:
+def test_causal_self_attention_hides_the_future() -> None:
     model = _build(
         _package("core.attn.MultiheadSelfAttention@1", {"embed_dim": 16, "num_heads": 4, "causal": True}, {"x": SEQ})
     ).eval()
@@ -270,7 +270,7 @@ def test_padding_mask_hides_padded_context() -> None:
     model = _build(package).eval()
     x, context = torch.randn(1, 5, 16), torch.randn(1, 7, 16)
     mask = torch.tensor([[False] * 4 + [True] * 3])
-    trimmed = model.layer(x, context[:, :4], context[:, :4], need_weights=False)[0]
+    trimmed = model.layer(x, context[:, :4])
     assert torch.allclose(model(x, context, mask), trimmed, atol=1e-5)
 
 
