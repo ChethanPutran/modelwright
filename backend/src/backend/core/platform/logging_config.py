@@ -2,7 +2,36 @@
 
 import logging
 import sys
+from collections.abc import Iterable
 from datetime import datetime
+
+MASK = "***"
+MIN_HIDDEN_CHARS = 6  # a shorter value ("on", "1234") would also blank ordinary words and numbers
+
+_hidden: set[str] = set()  # secret values this process has read or stored
+
+
+def maskable_parts(value: str) -> set[str]:
+    """The value and, for one of several lines (a JSON key file), each line: logs are cut at line ends."""
+    return {
+        p for p in (value, value.strip(), *(line.strip() for line in value.splitlines())) if len(p) >= MIN_HIDDEN_CHARS
+    }
+
+
+def hide_in_logs(values: Iterable[str]) -> None:
+    """Replace these secret values with ``***`` in every later log line of this process (ISS-0081)."""
+    for value in values:
+        _hidden.update(maskable_parts(value))
+
+
+class RedactingFormatter(logging.Formatter):
+    """Formats a record, then hides the known secret values in the whole text, tracebacks included."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        for value in sorted(_hidden, key=len, reverse=True):
+            text = text.replace(value, MASK)
+        return text
 
 
 def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> logging.Logger:
@@ -10,7 +39,7 @@ def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> loggi
     Setup logging configuration
     """
     # Create formatter
-    formatter = logging.Formatter(
+    formatter = RedactingFormatter(
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S'
     )

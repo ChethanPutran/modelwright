@@ -85,7 +85,7 @@ refused while the recorded process runs.
 
 ### Depends on
 
-`common`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine.handlers`, `platform.config`, `platform.storage`, `tenancy.secrets`
+`common`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine.handlers`, `platform.config`, `platform.logging_config`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 
