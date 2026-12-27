@@ -27,7 +27,13 @@ SEQ2SEQ["metrics"]["evaluated_samples"] = 400  # type: ignore[index]
 CAPTIONS = {
     "metrics": {"loss": 1.0, "perplexity": 2.7, "bleu4": 0.4, "cider": 0.9, "exact_match": 0.5, "pairs": 12},
     "samples": [
-        {"image": "a.png", "prompt": "What is it?", "references": ["a cat", "one cat"], "prediction": "a dog", "exact": False}
+        {
+            "image": "a.png",
+            "prompt": "What is it?",
+            "references": ["a cat", "one cat"],
+            "prediction": "a dog",
+            "exact": False,
+        }
     ],
 }
 LANGUAGE = {
@@ -35,7 +41,10 @@ LANGUAGE = {
     "metrics": {"loss": 1.0, "perplexity": 2.7, "token_accuracy": 0.6, "evaluated_samples": 30},
     "samples": [{"prompt": "Once", "completion": " upon a time", "text": "Once upon a time", "tokens": 3}],
 }
-TOKENS = {"metrics": {"loss": 1.0, "perplexity": 2.7, "evaluated_tokens": 5000}, "samples": [{"prompt": "a", "output": "a b"}]}
+TOKENS = {
+    "metrics": {"loss": 1.0, "perplexity": 2.7, "evaluated_tokens": 5000},
+    "samples": [{"prompt": "a", "output": "a b"}],
+}
 
 
 class _Runs:
