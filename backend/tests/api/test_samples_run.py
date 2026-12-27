@@ -65,6 +65,7 @@ async def _run(document: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for node in document["nodes"]:
         stage, own = node["type"], node["settings"]
+        build_job(stage, own, node["name"])  # the sample's own values are within the step's limits
         job = build_job(stage, {**own, **{k: v for k, v in SHORT.get(stage, {}).items() if k in own}}, node["name"])
         assert job is not None
         job.metadata["project_id"] = "default"
