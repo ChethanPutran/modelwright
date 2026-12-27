@@ -86,12 +86,17 @@ def _token_length(a: Analysis, name: str) -> int:
 
 
 def describe_inputs(
-    a: Analysis, input_map: dict[str, str], sample: dict[str, Any], codec: TokenCodec | None
+    a: Analysis,
+    input_map: dict[str, str],
+    sample: dict[str, Any],
+    codec: TokenCodec | None,
+    skip: tuple[str, ...] = (),
 ) -> list[dict[str, Any]]:
-    """The ``spec.inputs`` entries of a graph for records like ``sample``: field, dtype, shape and encoding."""
+    """The ``spec.inputs`` entries of a graph for records like ``sample``: field, dtype, shape and encoding. ``skip``
+    names inputs that no field feeds."""
     d = a.definition
     assert d is not None
-    names = [i.name for i in d.inputs]
+    names = [i.name for i in d.inputs if i.name not in skip]
     unknown = sorted(set(input_map) - set(names))
     if unknown:
         raise RecordsError(f"input_map names {', '.join(unknown)}, which the graph does not have ({', '.join(names)})")

@@ -243,6 +243,7 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > C4 (ISS-0594) adds `transformer_seq2seq`, a small "Attention Is All You Need" encoder-decoder (post-norm, ReLU,
 > sinusoidal positions, source and target embeddings and the head sharing one weight; for the `seq2seq` program), and
 > `image_question_classifier`, a two-input image + question model (for the `records` program, `input_map`).
+> `image_captioner` (2026-12-27) reads a picture's patches and writes a caption, also with the `seq2seq` program.
 >
 > `templates_modern.py` (2026-12-27) adds `looped_transformer`, `latent_moe_decoder` (latent attention with
 > mixture-of-experts blocks), `differential_transformer`, `hybrid_mamba` (Mamba and attention blocks) and `tiny_dit`, a

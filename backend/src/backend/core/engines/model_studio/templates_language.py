@@ -15,6 +15,7 @@ VOCAB, BLOCK, WIDTH, HEADS, FFN = 8000, 128, 128, 4, 512
 VIT_WIDTH, VIT_DEPTH, VIT_HEADS, VIT_FFN = 192, 12, 3, 768  # ViT-Tiny (Touvron et al. 2021)
 VIT_IMAGE, VIT_PATCH, VIT_CLASSES = 32, 4, 10
 SEQ_BLOCK, ANSWERS = 64, 10  # the seq2seq template's longest source and target; the image-question answer classes
+CAPTION_IMAGE, CAPTION_PATCH = 64, 8  # the captioning template's picture side and patch side
 
 
 class _Graph:
@@ -258,6 +259,42 @@ def transformer_seq2seq() -> dict[str, Any]:
     return g.package({"logits": g.add("head", "core.nn.Linear@1", head, {"x": y}, side=1, shares="src_embed")})
 
 
+def image_captioner() -> dict[str, Any]:
+    """A picture's patches read by a Transformer encoder, and a causal decoder that writes what they show."""
+    patches = (CAPTION_IMAGE // CAPTION_PATCH) ** 2
+    g = _Graph(
+        "image_captioner",
+        f"Image to text: a {CAPTION_IMAGE} x {CAPTION_IMAGE} picture cut into {patches} patches with learned positions, two "
+        "pre-norm encoder layers, and two causal decoder layers that look at the patches while they write the caption. The "
+        "decoder's embedding and the output head share one weight. Train with the seq2seq program on records that hold a "
+        "picture's file ('image') and its caption (target_field).",
+        [
+            {"name": "image", "type": {"dtype": "float32", "shape": ["B", 3, CAPTION_IMAGE, CAPTION_IMAGE]}},
+            {"name": "target_in", "type": {"dtype": "int64", "shape": ["B", "T"]}},
+        ],
+        {
+            "B": {"kind": "batch", "min": 1, "example": 8},
+            "T": {"kind": "seq", "min": 1, "example": SEQ_BLOCK, "max": SEQ_BLOCK},
+        },
+    )
+    layer = {"d_model": WIDTH, "nhead": HEADS, "dim_feedforward": FFN, "dropout": 0.0, "activation": "gelu"}
+    cut = {"in_channels": 3, "embed_dim": WIDTH, "patch_size": CAPTION_PATCH}
+    x = g.add("patches", "pack.vision.PatchEmbedding@1", cut, {"x": "$in:image"})
+    x = g.add("patch_pos", "core.nn.PositionalEmbedding@1", {"max_len": patches, "dim": WIDTH}, {"x": x})
+    for i in (1, 2):
+        x = g.add(f"encoder{i}", "core.attn.TransformerEncoderLayer@1", {**layer, "norm_first": True}, {"x": x})
+    memory = g.add("seen", "core.nn.LayerNorm@1", {"normalized_shape": WIDTH}, {"x": x})
+    embed = {"num_embeddings": VOCAB, "embedding_dim": WIDTH}
+    y = g.add("embed", "core.nn.Embedding@1", embed, {"x": "$in:target_in"}, side=1)
+    y = g.add("text_pos", "core.nn.PositionalEmbedding@1", {"max_len": SEQ_BLOCK, "dim": WIDTH}, {"x": y}, side=1)
+    for i in (1, 2):
+        params = {**layer, "norm_first": True, "causal": True, "cross_attention": True}
+        y = g.add(f"decoder{i}", "core.attn.TransformerDecoderLayer@1", params, {"x": y, "memory": memory}, side=1)
+    y = g.add("final_norm", "core.nn.LayerNorm@1", {"normalized_shape": WIDTH}, {"x": y}, side=1)
+    head = {"in_features": WIDTH, "out_features": VOCAB, "bias": False}
+    return g.package({"logits": g.add("head", "core.nn.Linear@1", head, {"x": y}, side=1, shares="embed")})
+
+
 def image_question_classifier() -> dict[str, Any]:
     """Two inputs: a small CNN over the image and a Transformer encoder over the question, joined to pick an answer."""
     g = _Graph(
@@ -349,6 +386,15 @@ def language_templates() -> list[dict[str, Any]]:
             "description": "Attention Is All You Need, small: translation or summarisation from (source, target) pairs.",
             "rank": 1,
             "package": transformer_seq2seq(),
+        },
+        {
+            "id": "image_captioner",
+            "name": "Image captioner",
+            "modality": "image_text",
+            "task": "Image captioning",
+            "task_id": "image_captioning",
+            "description": "Patches read by a Transformer encoder, and a decoder that writes what they show.",
+            "package": image_captioner(),
         },
         {
             "id": "image_question_classifier",

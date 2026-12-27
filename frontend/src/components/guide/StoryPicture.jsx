@@ -1,8 +1,9 @@
-// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
 import { Galaxies, NoiseToGalaxy } from './GalaxyPictures.jsx';
 import { Logbook, ShipAtSea } from './LogbookPictures.jsx';
+import { PictureToWords, Street } from './StreetPictures.jsx';
 import { Survey, Wells } from './WellPictures.jsx';
 
 const W = 480;
@@ -63,6 +64,8 @@ const PICTURES = {
   noise_to_galaxy: { draw: NoiseToGalaxy, label: 'Four pictures in a row: noise turns into a spiral galaxy' },
   ship_at_sea: { draw: ShipAtSea, label: 'A sailing ship on the waves' },
   logbook: { draw: Logbook, label: 'A handwritten logbook entry, and the same weather as a clean record' },
+  street: { draw: Street, label: 'A street crossing with a red light and a car' },
+  picture_to_words: { draw: PictureToWords, label: 'A picture cut into tiles, and the sentence that describes it' },
 };
 
 export default function StoryPicture({ name }) {

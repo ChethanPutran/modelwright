@@ -188,24 +188,33 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
     return out
 
 
-SEQ2SEQ_KIND = "seq2seq"  # spec kind of an encoder-decoder graph: source ids and decoder ids in, logits out
+SEQ2SEQ_KIND = "seq2seq"  # spec kind of an encoder-decoder graph: its sources and the decoder ids in, logits out
 IGNORE_LABEL = -100  # label of positions the loss skips (padding)
 
 
-def seq2seq_arrays(
-    codec: Any, sources: Sequence[str], targets: Sequence[str] | None, spec: dict[str, Any]
-) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
-    """Source ids ``[N, S]``, and for ``targets`` the decoder input ``[N, T]`` (the target shifted right behind the
-    start token) and labels ``[N, T]`` (the target and end of text; padding ``IGNORE_LABEL``), as training encodes
-    them. ``spec`` holds ``source_length``, ``target_length``, ``start_id``, ``eos_id`` and ``pad_id``."""
-    s_len, t_len = int(spec["source_length"]), int(spec["target_length"])
+def source_inputs(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The sources of an encoder-decoder graph as ``field_array`` entries. A model saved before graphs could read
+    pictures or several sources has one text source, described by ``source_input`` and ``source_length``."""
+    if spec.get("inputs"):
+        return list(spec["inputs"])
+    name = str(spec.get("source_input") or "source")
+    entry = {"name": name, "field": str(spec.get("source_field") or "source"), "dtype": "int64", "encoding": TEXT}
+    return [{**entry, "shape": [int(spec["source_length"])], "pad_id": int(spec["pad_id"])}]
+
+
+def source_arrays(
+    codec: Any, records: Sequence[dict[str, Any]], spec: dict[str, Any], open_image: Any = None
+) -> list[np.ndarray]:
+    """One array per source of an encoder-decoder graph, read from the records' fields as in training."""
+    return [field_array([r.get(i["field"]) for r in records], i, codec, open_image) for i in source_inputs(spec)]
+
+
+def target_arrays(codec: Any, targets: Sequence[str], spec: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
+    """The decoder input ``[N, T]`` (the target shifted right behind the start token) and the labels ``[N, T]`` (the
+    target and end of text; padding ``IGNORE_LABEL``), as training encodes them. ``spec`` holds ``target_length``,
+    ``start_id``, ``eos_id`` and ``pad_id``."""
+    t_len = int(spec["target_length"])
     pad, start, eos = int(spec["pad_id"]), int(spec["start_id"]), int(spec["eos_id"])
-    src = np.full((len(sources), s_len), pad, dtype=np.int64)
-    for i, text in enumerate(sources):
-        ids = codec.encode(str(text))[:s_len]
-        src[i, : len(ids)] = ids
-    if targets is None:
-        return src, None, None
     dec = np.full((len(targets), t_len), pad, dtype=np.int64)
     labels = np.full((len(targets), t_len), IGNORE_LABEL, dtype=np.int64)
     for i, text in enumerate(targets):
@@ -213,7 +222,7 @@ def seq2seq_arrays(
         shifted = [start, *seq][:t_len]
         dec[i, : len(shifted)] = shifted
         labels[i, : len(seq)] = seq
-    return src, dec, labels
+    return dec, labels
 
 
 class EncodeOnce:
@@ -243,8 +252,10 @@ class EncodeOnce:
         self.cache.clear()
 
 
-def greedy_decode(model: Any, src: Any, spec: dict[str, Any], max_new_tokens: int | None = None) -> list[list[int]]:
-    """Greedy decoding of an encoder-decoder graph: the decoder input grows one token at a time from the start
+def greedy_decode(
+    model: Any, sources: Sequence[Any], spec: dict[str, Any], max_new_tokens: int | None = None
+) -> list[list[int]]:
+    """Greedy decoding of an encoder-decoder graph for its source tensors: the decoder input grows one token at a time from the start
     token (padded to ``target_length`` when the graph takes a fixed length), until end of text or the length. The
     encoder layers run once (``EncodeOnce``)."""
     import torch
@@ -252,15 +263,15 @@ def greedy_decode(model: Any, src: Any, spec: dict[str, Any], max_new_tokens: in
     t_len = int(spec["target_length"])
     steps = min(t_len, max_new_tokens or t_len)
     pad, start, eos = int(spec["pad_id"]), int(spec["start_id"]), int(spec["eos_id"])
-    batch = src.shape[0]
-    dec = torch.full((batch, t_len), pad, dtype=torch.long, device=src.device)
+    batch = sources[0].shape[0]
+    dec = torch.full((batch, t_len), pad, dtype=torch.long, device=sources[0].device)
     dec[:, 0] = start
     out: list[list[int]] = [[] for _ in range(batch)]
     done = torch.zeros(batch, dtype=torch.bool)
     with torch.no_grad(), EncodeOnce(model, spec.get("encoder_modules") or []):
         for i in range(steps):
             inputs = dec if spec.get("fixed_target_length") else dec[:, : i + 1]
-            nxt = first_output(model(src, inputs))[:, i].argmax(-1).cpu()
+            nxt = first_output(model(*sources, inputs))[:, i].argmax(-1).cpu()
             for b in range(batch):
                 if not done[b]:
                     if int(nxt[b]) == eos:
@@ -272,6 +283,16 @@ def greedy_decode(model: Any, src: Any, spec: dict[str, Any], max_new_tokens: in
             if i + 1 < t_len:
                 dec[:, i + 1] = nxt.to(dec.device)
     return out
+
+
+def _example_fields(inputs: Sequence[dict[str, Any]], batch: int) -> tuple[Any, ...]:
+    """Zeros for each ``field_array`` entry."""
+    import torch
+
+    kinds = {True: torch.long, False: torch.float}
+    return tuple(
+        torch.zeros(batch, *[int(v) for v in i["shape"]], dtype=kinds[i.get("dtype") == "int64"]) for i in inputs
+    )
 
 
 @dataclass
@@ -324,13 +345,10 @@ class GraphModel:
         if self.kind in LM_KINDS:
             return torch.zeros(batch, int(self.spec["block_size"]), dtype=torch.long)
         if self.kind == SEQ2SEQ_KIND:
-            source, target = int(self.spec["source_length"]), int(self.spec["target_length"])
-            return (torch.zeros(batch, source, dtype=torch.long), torch.zeros(batch, target, dtype=torch.long))
+            target = torch.zeros(batch, int(self.spec["target_length"]), dtype=torch.long)
+            return (*_example_fields(source_inputs(self.spec), batch), target)
         if self.kind == RECORDS_KIND:  # one tensor per named input, in the graph's order
-            return tuple(
-                torch.zeros(batch, *[int(v) for v in i["shape"]], dtype=torch.long if i["dtype"] == "int64" else torch.float)
-                for i in self.spec["inputs"]
-            )
+            return _example_fields(self.spec["inputs"], batch)
         return torch.randn(batch, len(self.spec.get("features") or []))
 
     def standardise(self, x: np.ndarray) -> np.ndarray:
@@ -440,18 +458,31 @@ class GraphModel:
     ) -> list[dict[str, Any]]:
         return self.predictions(self.forward_inputs(self.record_arrays(records, open_image)), top_k)
 
+    @property
+    def text_source(self) -> dict[str, Any] | None:
+        """The source of an encoder-decoder graph that reads one text and nothing else."""
+        inputs = source_inputs(self.spec) if self.kind == SEQ2SEQ_KIND else []
+        return inputs[0] if len(inputs) == 1 and inputs[0]["encoding"] == TEXT else None
+
     def translate(self, sources: Sequence[str], max_new_tokens: int | None = None) -> list[dict[str, Any]]:
         """Greedy outputs of an encoder-decoder graph for source texts (the source encoded once per text)."""
+        if (source := self.text_source) is None:
+            raise GraphInputError("Only an encoder-decoder model (seq2seq) with one text source translates texts")
+        found = self.answer([{source["field"]: text} for text in sources], max_new_tokens=max_new_tokens)
+        return [{"source": text, **out} for text, out in zip(sources, found, strict=True)]
+
+    def answer(
+        self, records: Sequence[dict[str, Any]], open_image: Any = None, max_new_tokens: int | None = None
+    ) -> list[dict[str, Any]]:
+        """Greedy outputs of an encoder-decoder graph for records that hold each source under its field."""
         import torch
 
         if self.kind != SEQ2SEQ_KIND:
-            raise GraphInputError("Only an encoder-decoder model (seq2seq) translates source texts")
-        src, _, _ = seq2seq_arrays(self.codec, sources, None, self.spec)
-        decoded = greedy_decode(self.model, torch.from_numpy(src).to(self.device), self.spec, max_new_tokens)
-        return [
-            {"source": text, "output": self.codec.decode(ids), "tokens": len(ids)}
-            for text, ids in zip(sources, decoded, strict=True)
-        ]
+            raise GraphInputError("Only an encoder-decoder model (seq2seq) answers records")
+        arrays = source_arrays(self.codec, records, self.spec, open_image)
+        sources = [torch.from_numpy(a).to(self.device) for a in arrays]
+        decoded = greedy_decode(self.model, sources, self.spec, max_new_tokens)
+        return [{"output": self.codec.decode(ids), "tokens": len(ids)} for ids in decoded]
 
     def predict_texts(self, texts: Sequence[str], top_k: int = 3) -> list[dict[str, Any]]:
         return self.predictions(self.forward(self.text_array(texts)), top_k)

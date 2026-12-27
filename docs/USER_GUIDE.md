@@ -22,6 +22,8 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
   diffusion Transformer on 800 simulated galaxies with flow matching and watch its pictures turn from noise into galaxies.
 - **Ship's log** (about 15 minutes): old logbooks hold weather from long before there were weather stations at sea. You
   train an encoder-decoder Transformer to turn their entries into clean records, and read its answers beside the right ones.
+- **Street eyes** (about 15 minutes): an app that tells a blind person what a camera sees. You train an encoder-decoder that
+  cuts drawn street pictures into tiles and writes a sentence about them. It is never meant for crossing a real road.
 - **Safe wells** (about 30 minutes): find wells whose water holds arsenic, from a messy survey (1,500 simulated wells,
   never for judging a real one) to a monitored model. You import the survey, clean it in a data pipeline, write a recipe,
   build and run a pipeline, tune it with a sweep, compare the runs, register and promote the model, predict a whole table,

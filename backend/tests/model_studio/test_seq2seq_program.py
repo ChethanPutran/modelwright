@@ -3,6 +3,7 @@ match, and the runtime's encoding and greedy decoding it shares with evaluation 
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -107,19 +108,20 @@ def test_seq2seq_learns_the_pairs_and_reports_bleu_and_exact_match(tmp_path: Pat
     assert m["val_perplexity"] < 1.5 and 0 <= m["val_token_accuracy"] <= 1
     spec = json.loads((tmp_path / "model" / "spec.json").read_text())
     assert spec["kind"] == "seq2seq" and spec["tokenizer"] == "bytes"
-    assert (spec["source_length"], spec["target_length"], spec["fixed_target_length"]) == (16, 24, False)
+    assert (spec["target_length"], spec["fixed_target_length"]) == (24, False)
+    [source] = spec["inputs"]
+    assert (source["field"], source["encoding"], source["shape"], source["pad_id"]) == ("source", "text", [16], 258)
 
 
 def test_teacher_forcing_shifts_the_target_and_ignores_padding() -> None:
     codec = ByteCodec()
     spec = {"source_length": 4, "target_length": 5, "start_id": 258, "eos_id": 256, "pad_id": 258}
-    src, dec, labels = graph_runtime.seq2seq_arrays(codec, ["abcdef"], ["xy"], spec)
+    [src] = graph_runtime.source_arrays(codec, [{"source": "abcdef"}], spec)  # a spec saved before `inputs` existed
     assert src.tolist() == [[97, 98, 99, 100]]  # truncated to S
-    assert dec is not None and labels is not None
+    dec, labels = graph_runtime.target_arrays(codec, ["xy"], spec)
     assert dec.tolist() == [[258, 120, 121, 256, 258]]  # start, the target, end of text, padding
     assert labels.tolist() == [[120, 121, 256, -100, -100]]  # the next token at each position; padding not scored
-    _, dec, labels = graph_runtime.seq2seq_arrays(codec, ["a"], ["vwxyz"], spec)
-    assert dec is not None and labels is not None
+    dec, labels = graph_runtime.target_arrays(codec, ["vwxyz"], spec)
     assert dec.tolist() == [[258, 118, 119, 120, 121]] and labels.tolist() == [[118, 119, 120, 121, 122]]
 
 
@@ -135,8 +137,8 @@ def test_greedy_decoding_stops_at_end_of_text() -> None:
             logits[:, i, script[min(i, len(script) - 1)]] = 1.0
         return logits
 
-    assert graph_runtime.greedy_decode(model, torch.zeros(2, 3, dtype=torch.long), spec) == [[5, 6], [5, 6]]
-    assert graph_runtime.greedy_decode(model, torch.zeros(1, 3, dtype=torch.long), spec, max_new_tokens=1) == [[5]]
+    assert graph_runtime.greedy_decode(model, [torch.zeros(2, 3, dtype=torch.long)], spec) == [[5, 6], [5, 6]]
+    assert graph_runtime.greedy_decode(model, [torch.zeros(1, 3, dtype=torch.long)], spec, max_new_tokens=1) == [[5]]
 
 
 def test_fields_options_and_bad_graphs(tmp_path: Path) -> None:
@@ -194,3 +196,101 @@ def test_a_seq2seq_model_is_evaluated_served_and_encodes_once(tmp_path: Path, mo
     assert response.status_code == 200, response.text
     assert response.json()["completion"] == "une grande maison la" and response.json()["decoding"] == "greedy"
     assert client.post("/predict", json={"texts": ["x"]}).status_code == 400
+
+
+# ---- pictures as the source ------------------------------------------------------------------------------------------
+
+COLOURS = {"red": (220, 30, 30), "green": (30, 200, 30), "blue": (30, 30, 220)}
+SIDE = 16
+
+
+def captioner_package(question: bool = False) -> dict[str, Any]:
+    """The tiny encoder-decoder with a picture (four patches) as its source; with ``question``, a text beside it."""
+    package = seq2seq_package(target_length=12)
+    model = package["definitions"]["Model"]
+    model["nodes"][0] = _node("patches", "pack.vision.PatchEmbedding@1", in_channels=3, embed_dim=WIDTH, patch_size=8)
+    model["nodes"][1]["params"]["max_len"] = 4
+    edges = {(e["src"], e["dst"]) for e in model["edges"]}
+    edges -= {("$in:source", "src_embed:x"), ("src_embed:out", "src_pos:x")}
+    edges |= {("$in:image", "patches:x"), ("patches:out", "src_pos:x")}
+    model["inputs"][0] = {"name": "image", "type": {"dtype": "float32", "shape": ["B", 3, SIDE, SIDE]}}
+    del package["symbols"]["S"]
+    if question:
+        model["inputs"].insert(1, {"name": "question", "type": {"dtype": "int64", "shape": ["B", 8]}})
+        model["nodes"] += [
+            _node("ask", "core.nn.Embedding@1", num_embeddings=VOCAB, embedding_dim=WIDTH),
+            _node("both", "core.math.concat@1", dim=1),
+        ]
+        edges -= {("encoder:out", "decoder:memory")}
+        edges |= {("$in:question", "ask:x"), ("encoder:out", "both:a"), ("ask:out", "both:b"), ("both:out", "decoder:memory")}
+    model["edges"] = [{"src": s, "dst": d} for s, d in sorted(edges)]
+    return package
+
+
+def pictures(root: Path, questions: bool = False) -> Path:
+    from PIL import Image
+
+    root.mkdir()
+    rows = []
+    for i, (name, colour) in enumerate(list(COLOURS.items()) * 12):
+        Image.new("RGB", (SIDE, SIDE), colour).save(root / f"{i}.png")
+        if questions:
+            kind = "colour?" if i % 2 else "shape?"
+            rows.append({"image": f"{i}.png", "question": kind, "caption": name if i % 2 else "square"})
+        else:
+            rows.append({"image": f"{i}.png", "caption": f"it is {name}"})
+    (root / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    return root
+
+
+def test_a_picture_becomes_a_caption_in_training_evaluation_and_serving(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+    from backend.core.engines.ml.serving.deploy import build_context, usage
+
+    from .test_graph_model_stages import _server
+
+    data = pictures(tmp_path / "data")
+    result = train_seq2seq(tmp_path, captioner_package(), data=data, target_field="caption", epochs=25)
+    assert result["metrics"]["val_exact_match"] == 1.0
+    model = str(tmp_path / "model")
+    spec = json.loads((tmp_path / "model" / "spec.json").read_text())
+    assert [(i["field"], i["encoding"]) for i in spec["inputs"]] == [("image", "image")]
+    assert spec["encoder_modules"] == ["patches", "src_pos", "encoder"]
+
+    report = evaluate_graph_model(model, str(data))
+    assert report["split"] == "validation" and report["metrics"]["exact_match"] == 1.0
+    sample = report["samples"][0]
+    assert sample["image"].endswith(".png") and sample["output"] == sample["target"] and "source" not in sample
+
+    assert '"record": {"image"' in usage("http://localhost:9000", model)["generate"]
+    client = _server(build_context(model, tmp_path / "ctx"), monkeypatch)
+    [field] = client.get("/info").json()["fields"]
+    assert field["encoding"] == "image" and field["shape"] == [3, SIDE, SIDE]
+    picture = base64.b64encode((data / "2.png").read_bytes()).decode()
+    answer = client.post("/generate", json={"record": {"image": picture}})
+    assert answer.status_code == 200 and answer.json()["completion"] == "it is blue", answer.text
+    assert client.post("/generate", json={"prompt": "a text"}).status_code == 400  # it needs a picture
+    assert client.post("/generate", json={"record": {"image": "not a picture"}}).status_code == 400
+
+
+def test_a_picture_and_a_question_are_answered_together(tmp_path: Path) -> None:
+    data = pictures(tmp_path / "data", questions=True)
+    result = train_seq2seq(tmp_path, captioner_package(question=True), data=data, target_field="caption", epochs=40)
+    assert result["metrics"]["val_exact_match"] == 1.0
+    gm = graph_runtime.load(str(tmp_path / "model"))
+    from backend.core.engines.ml.runtime.records import image_opener
+
+    asked = [{"image": "1.png", "question": q} for q in ("colour?", "shape?")]
+    assert [a["output"] for a in gm.answer(asked, image_opener(data))] == ["green", "square"]
+    assert len(gm.example_input(2)) == 3  # both sources and the decoder ids
+    with pytest.raises(graph_runtime.GraphInputError, match="one text source"):
+        gm.translate(["colour?"])
+
+
+def test_a_missing_picture_is_named(tmp_path: Path) -> None:
+    data = pictures(tmp_path / "data")
+    (data / "3.png").unlink()
+    with pytest.raises(Seq2SeqError, match="3.png"):
+        train_seq2seq(tmp_path, captioner_package(), data=data, target_field="caption", epochs=1)

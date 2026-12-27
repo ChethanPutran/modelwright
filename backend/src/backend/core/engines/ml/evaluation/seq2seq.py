@@ -1,9 +1,10 @@
-"""Scoring an encoder-decoder graph on (source, target) pairs: the seq2seq program's validation and the evaluation
+"""Scoring an encoder-decoder graph on its sources and their target texts: the seq2seq program's validation and the evaluation
 stage use the same function (C2, C3)."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from typing import Any
 
 import torch
@@ -19,7 +20,7 @@ EVAL_BATCH = 64
 
 def score_pairs(
     model: Any,
-    src: torch.Tensor,
+    sources: Sequence[torch.Tensor],
     dec: torch.Tensor,
     labels: torch.Tensor,
     targets: list[str],
@@ -31,9 +32,9 @@ def score_pairs(
     total, count, correct = 0.0, 0, 0
     hypotheses: list[str] = []
     with torch.no_grad():
-        for start in range(0, len(src), EVAL_BATCH):
-            s, d, y = (t[start : start + EVAL_BATCH].to(device) for t in (src, dec, labels))
-            t_sum, t_count, t_correct = token_scores(first_output(model(s, d)), y)
+        for start in range(0, len(dec), EVAL_BATCH):
+            *s, d, y = (t[start : start + EVAL_BATCH].to(device) for t in (*sources, dec, labels))
+            t_sum, t_count, t_correct = token_scores(first_output(model(*s, d)), y)
             total, count, correct = total + float(t_sum), count + t_count, correct + t_correct
             if len(hypotheses) < MAX_DECODED:
                 hypotheses += [codec.decode(ids) for ids in graph_runtime.greedy_decode(model, s, spec)]
