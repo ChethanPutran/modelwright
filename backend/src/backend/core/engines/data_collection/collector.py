@@ -39,10 +39,12 @@ class MultiSourceCollector:
         on_snapshot: SnapshotCallback | None = None,
         control: Callable[[str | None], str | None] | None = None,
         image_dir: Path | None = None,
+        hub_token: str = "",
     ) -> None:
         """
         `control(scraper_id)` returns "paused", "stopped" or None for one
         scraper; `control(None)` gives the state of the whole step.
+        `hub_token` is the token itself; only the Hugging Face scraper sends it.
         """
         if not config.topic.strip():
             raise ValueError("A topic is required for data collection")
@@ -66,7 +68,7 @@ class MultiSourceCollector:
             "image_filter": config.image_filter,
             **config.additional_params,
         }
-        self.ctx = CollectionContext(config.topic, config.limit, self.tracker, settings)
+        self.ctx = CollectionContext(config.topic, config.limit, self.tracker, settings, hub_token)
         quota = max(1, math.ceil(config.limit / len(self.sources)))
         self.scrapers = [SCRAPER_CLASSES[name](self.ctx, quota) for name in self.sources]
         self._control = control or (lambda scraper_id: None)

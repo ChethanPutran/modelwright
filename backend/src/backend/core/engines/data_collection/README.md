@@ -50,7 +50,7 @@ Network collection goes through `PoliteHttpClient` (rate limits, timeouts, no pr
 
 ### Depends on
 
-`platform.config`
+`engines.ml`, `platform.config`
 
 ### Imported by
 
@@ -64,6 +64,7 @@ Network collection goes through `PoliteHttpClient` (rate limits, timeouts, no pr
 
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_runtime_settings.py`
+- `backend/tests/data_collection/test_hub_token.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_collection/test_progress_labels.py`

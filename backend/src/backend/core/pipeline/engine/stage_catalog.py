@@ -151,6 +151,7 @@ def _data_collection() -> dict[str, Any]:
                     ("hf_config", "Dataset configuration", "first one"),
                     ("hf_split", "Split", "train"),
                     ("hf_text_field", "Text column", "longest text column"),
+                    ("hub_token", "Hub token (secret://NAME)", "secret://HF_TOKEN"),
                 )
             ],
         ],
