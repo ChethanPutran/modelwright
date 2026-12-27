@@ -162,6 +162,7 @@ STEPS = [
         id="synthesize",
         name="Synthesize rows",
         category="transform",
+        icon="generators",
         description="Adds seeded synthetic rows: noisy copies of table rows, edited copies of texts, or "
         "augmented copies of images. Only training rows by default, so no test row has a synthetic twin in train.",
         settings=SyntheticSettings,

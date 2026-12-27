@@ -29,6 +29,7 @@ import {
   sourceText,
 } from '../mgirOps.js';
 import { formatBytes, formatCount } from '../../../utils/format';
+import DesignIcon from '../../../components/ui/DesignIcon.jsx';
 import { MONO_STACK } from '../../../components/Theme';
 import { plural } from './views/viewUtils.js';
 
@@ -225,7 +226,10 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
   return (
     <Box sx={PANEL}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{manifest?.label || node.op}</Typography>
+        <Typography sx={{ fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
+          <DesignIcon name={manifest?.ui?.icon || 'components'} size={16} color="primary.main" />
+          {manifest?.label || node.op}
+        </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary', minWidth: 0 }}>
           {manifest?.subgraph ? (
             <span>Reusable block · {plural(countInstances(pkg, node.op), 'instance')}</span>

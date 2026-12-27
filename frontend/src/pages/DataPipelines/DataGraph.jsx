@@ -7,6 +7,7 @@ import { Background, BackgroundVariant, Handle, Position, ReactFlow, ReactFlowPr
 import '@xyflow/react/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import DesignIcon from '../../components/ui/DesignIcon.jsx';
 import LegendItem from '../../components/ui/LegendItem.jsx';
 import AlignGuideLines from '../../components/ui/AlignGuideLines.jsx';
 import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../components/ui/CanvasZoomControls.jsx';
@@ -41,7 +42,7 @@ function StepCard({ data, selected }) {
     >
       {spec?.category !== 'source' && <Handle type="target" position={Position.Left} style={{ width: 8, height: 8 }} aria-label="Input" />}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', p: '7px 10px', borderBottom: 1, borderColor: 'graph.softLine' }}>
-        <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: categoryColor(spec?.category), flexShrink: 0 }} />
+        <DesignIcon name={spec?.icon || 'datapipe'} size={13} color={categoryColor(spec?.category)} />
         <Box component="span" sx={{ fontWeight: 600 }}>{node.title}</Box>
       </Box>
       <Box sx={{ p: '6px 10px', color: 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{node.summary || spec?.name || node.step}</Box>

@@ -64,6 +64,7 @@ class StepDef:
     category: Category
     description: str
     settings: type[StepSettings]
+    icon: str = ""  # a drawing of the UI's designIcons; empty: its category's (a plugin's step)
     run_pandas: StepRunPandas | None = None  # the pandas version of a table step; None: the row engine runs it
     run: StepRun | None = None  # None: listed in the catalog as coming soon, refused in a graph
     disabled_note: str | None = None
@@ -111,12 +112,21 @@ def field_specs(model: type[BaseModel]) -> list[dict[str, Any]]:
     return [_field_spec(key, info) for key, info in model.model_fields.items()]
 
 
+CATEGORY_ICONS: dict[Category, str] = {
+    "source": "sources",
+    "transform": "datapipe",
+    "split": "split",
+    "output": "datasets",
+}
+
+
 def catalog_entry(step: StepDef) -> dict[str, Any]:
     """The ``DataStepSpec`` of a step."""
     entry: dict[str, Any] = {
         "id": step.id,
         "name": step.name,
         "category": step.category,
+        "icon": step.icon or CATEGORY_ICONS[step.category],
         "description": step.description if not step.disabled else f"{step.description} ({step.disabled_note})",
         "fields": field_specs(step.settings),
         "disabled": step.disabled,

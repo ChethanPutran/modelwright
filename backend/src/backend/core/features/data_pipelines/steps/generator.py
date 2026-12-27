@@ -249,6 +249,7 @@ STEPS = [
         id=STEP_ID,
         name="Generator",
         category="source",
+        icon="generators",
         description="Rows from one of the project's data generators: newly generated and verified, or its newest dataset.",
         settings=GeneratorStepSettings,
         run=run_generator,

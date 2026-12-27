@@ -1,5 +1,5 @@
 // The builder's stage palette (Workspace design): a search field and the stage groups the backend lists
-// (GET /pipelines/stages `palette`), each row a colour swatch of its group and the stage's short name. Picking a row
+// (GET /pipelines/stages `palette`), each row its stage's icon in the colour of its group and the stage's short name. Picking a row
 // opens the stage's form in the inspector; planned rows say so.
 import { useState } from 'react';
 import { Box, InputBase, Tooltip } from '@mui/material';
@@ -8,7 +8,7 @@ import { STAGE_PALETTE } from '../../../../constants/pipelineStages';
 
 export const PALETTE_WIDTH = 190;
 
-// Swatch colour of each palette group (presentation only).
+// Icon colour of each palette group (presentation only).
 const GROUP_COLOR = { data: 'switchOn', model: 'home.iconPurple', ship: 'home.iconOrange' };
 
 const ROW_SX = {
@@ -47,7 +47,7 @@ export default function StagePalette({ onPick, onPlanned }) {
                 onClick={() => (item.stage ? onPick(item.stage) : onPlanned(item))}
                 onKeyDown={(e) => { if (e.key === 'Enter') (item.stage ? onPick(item.stage) : onPlanned(item)); }}
               >
-                <Box component="span" sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: GROUP_COLOR[g.id] || 'text.tertiary', flexShrink: 0 }} />
+                <DesignIcon name={item.icon} size={14} color={GROUP_COLOR[g.id] || 'text.tertiary'} />
                 {item.label}
               </Box>
             );

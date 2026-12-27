@@ -73,7 +73,7 @@ logger = logging.getLogger(__name__)
 
 CATEGORY = "estimator"
 PREFIX = "estimator."
-ESTIMATOR_CATEGORIES = [{"id": CATEGORY, "label": "Classical ML (scikit-learn)"}]
+ESTIMATOR_CATEGORIES = [{"id": CATEGORY, "label": "Classical ML (scikit-learn)", "icon": "decisionTree"}]
 COLOR = "#0d9488"
 Role = Literal["classifier", "regressor", "clusterer", "transformer"]
 SUPERVISED_TASK = {"classifier": "classification", "regressor": "regression"}

@@ -317,7 +317,7 @@ export const definitionManifest = (pkg, name) => {
       ),
       'x-order': params.map((p) => p.name),
     },
-    ui: { color: SUBGRAPH_COLOR, inline_params: params.map((p) => p.name) },
+    ui: { color: SUBGRAPH_COLOR, icon: 'bundles', inline_params: params.map((p) => p.name) },
     subgraph: true,
   };
 };

@@ -294,11 +294,11 @@ def _mae(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
 # ---- components ---------------------------------------------------------------------------------------------------
 
 PACK_CATEGORIES = [
-    {"id": "ssm", "label": "State space"},
-    {"id": "generative", "label": "Generative (diffusion, VAE)"},
-    {"id": "graph", "label": "Graph neural networks"},
-    {"id": "metric", "label": "Metrics (objective outputs)"},
-    {"id": "vision", "label": "Vision transformer"},
+    {"id": "ssm", "label": "State space", "icon": "wave"},
+    {"id": "generative", "label": "Generative (diffusion, VAE)", "icon": "generators"},
+    {"id": "graph", "label": "Graph neural networks", "icon": "graphNet"},
+    {"id": "metric", "label": "Metrics (objective outputs)", "icon": "gauge"},
+    {"id": "vision", "label": "Vision transformer", "icon": "imageFrame"},
 ]
 
 

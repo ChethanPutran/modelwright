@@ -1039,7 +1039,7 @@ function Studio({ graphId }) {
       </Menu>
 
       {mode === 'graph' && !reviewing && (
-        <Box sx={{ flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minHeight: 0 }}>
+        <Box sx={{ flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minWidth: 0, minHeight: 0 }}>
           <Palette
             catalog={studioCatalog}
             onAdd={(id) => addAt(id, centerPosition())}
