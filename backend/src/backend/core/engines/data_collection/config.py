@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from backend.core.engines.ml.hub import HubTokenMixin
+
 
 class BaseConfig(BaseModel):
     """Base configuration for scrapers"""
@@ -28,7 +30,7 @@ SOURCE_ALIASES = {
 }
 
 
-class DataCollectionConfig(BaseModel):
+class DataCollectionConfig(HubTokenMixin):
     """Data collection configuration model with built-in validation"""
     limit: int = Field(default=100, ge=1, le=10000)
     source: str = Field(default="web", description="Legacy single source; used when `sources` is empty")
@@ -45,6 +47,11 @@ class DataCollectionConfig(BaseModel):
     hf_config: str = Field(default="", description="Dataset configuration (subset); empty = the first one")
     hf_split: str = Field(default="train", description="Split to import")
     hf_text_field: str = Field(default="", description="Column holding the text; empty = the longest text column")
+    hub_token: str = Field(
+        default="",
+        description="secret://NAME holding a Hugging Face token, for a gated or private dataset you may read. The "
+        "secret must be allowed for the Data collection stage",
+    )
     image_pages: list[str] = Field(
         default_factory=list,
         description="Images source: pages to read images and captions from (empty = search Wikimedia Commons)",
