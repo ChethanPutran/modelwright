@@ -19,9 +19,11 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `__init__.py`: Sample projects (d21 "Onboarding", ISS-0107): a project with a small generated dataset, a Model Studio graph where the sample needs one, and a saved pipeline ready to run. Everything is generated locally; nothing is downloaded.
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
+- `data_galaxies.py`: Simulated galaxies for the guided project "Galaxy painter": soft pictures a small generator can learn in minutes.
 - `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
 - `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.
+- `guided_galaxies.py`: The guided project "Galaxy painter": a flow-matching Transformer learns to turn noise into pictures of galaxies. The platform prepares the pictures and the model graph; training it and watching its pictures get better are the user's.
 - `guided_wells.py`: The guided project "Safe wells": one problem taken through the whole platform. The user imports a messy survey, cleans it in a data pipeline, trains, tunes and compares models, and evaluates, registers, deploys and monitors the best one.
 - `guides.py`: The guided projects a user can build step by step, in the order the UI offers them.
 - `library.py`: The sample projects, in the order the UI offers them: every kind of data, each with a pipeline that runs on it.
