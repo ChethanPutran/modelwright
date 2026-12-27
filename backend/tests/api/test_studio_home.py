@@ -37,7 +37,7 @@ from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.features.automations import AutomationService, get_automation_store, reset_automation_store, tick
-from backend.core.features.samples import SampleProjects, data, data_galaxies
+from backend.core.features.samples import SampleProjects, data, data_galaxies, data_logbooks
 from backend.core.features.workspace import empty_states
 from backend.core.features.workspace import store as workspace_store
 from backend.core.pipeline.engine.job_builder import build_job
@@ -425,6 +425,32 @@ def test_galaxy_pictures_are_deterministic_and_spirals_are_bluer() -> None:
         return mean(float(p[..., 2].mean() - p[..., 0].mean()) for p in (data_galaxies._galaxy(kind, rng) for _ in range(20)))
 
     assert blueness("spiral") > 0 > blueness("elliptical")
+
+
+def test_guided_logbooks_start_with_forms_within_the_stages_limits(client: TestClient) -> None:
+    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "ships_log"})
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    [dataset] = client.get(f"{API}/datasets", headers=headers).json()
+    assert dataset["name"] == "ships_log.jsonl"
+    training = started["stages"]["training"]
+    assert training["graph_task"] == "seq2seq" and training["model_graph"] == started["graph_id"]
+    build_job("training", training, "Training")
+    assert started["stages"]["evaluation"]["dataset_path"] == training["dataset_path"]
+
+
+def test_logbook_entries_fit_the_model_and_agree_with_their_records() -> None:
+    name, content = data_logbooks.logbook_jsonl()
+    assert (name, content) == data_logbooks.logbook_jsonl()
+    rows = [json.loads(line) for line in content.decode().splitlines()]
+    assert len(rows) == data_logbooks.LOG_ENTRIES
+    for row in rows:
+        assert max(len(row["source"].encode()), len(row["target"].encode())) < 64  # the template's length, end mark included
+        day, wind, force, bar, sky = (part.split("=")[-1] for part in row["target"].split(" "))
+        entry = row["source"].lower()
+        assert day[:4] in entry and bar in entry and sky in entry
+        assert data_logbooks.WINDS[int(force)] in entry and (wind == "-") == (force == "0")
 
 
 def test_a_viewer_may_record_their_own_tour() -> None:

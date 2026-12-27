@@ -365,13 +365,31 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
      the types its steps read (text, table, image).
    - [ ] Data-pipeline sources for clips, captioned media, audio folders and graphs, so those samples get one too.
 2. - [ ] Distillation (logits, features, self-distillation) and the Muon optimizer.
+   - [ ] Lighter fine-tuning: QLoRA (needs a GPU to test), prefix and prompt tuning, step-by-step unfreezing, gradient
+     checkpointing.
 3. - [ ] Elastic looped DiT (ELT, arXiv 2604.09168) and MeanFlow (with representation autoencoders: arXiv 2511.13019);
      looped language-model training recipes (arXiv 2610.00673, 2610.23036).
+   - [ ] Text-conditioned pictures: a VQ or VAE tokenizer, then latent diffusion on its codes with a caption as input.
 4. - [ ] Graph networks: a reader for graph datasets, GAT, GIN and a graph Transformer, node and graph prediction. FID,
      precision/recall and CLIP score for generated images.
 5. - [ ] A tiny video DiT with flow matching (FVD), then a neural audio codec with an autoregressive Transformer (FAD).
-6. - [ ] Later: Titans and test-time training, video world models, a unified multimodal generator. Tensor, pipeline and
-     expert parallelism wait for hardware to test them on.
+6. - [ ] Later: Titans and test-time training, RWKV and xLSTM, a diffusion language model, speculative decoding. Tensor,
+     pipeline and expert parallelism wait for hardware to test them on.
+
+The 20 generation templates of the proposal (requested 2026-12-27), after the guided projects, distillation and Muon. Each is
+a small model with generated data that runs on a CPU, or says that it needs a GPU. Grouped by the code they share:
+
+- [ ] Clips as model output, with flow matching: V02 video diffusion Transformer (the guided video project), V01 video latent
+  diffusion (a video VAE first), V08 looped video generator, V06 video enhancement (a low-quality clip as input), V07
+  conditional video editing (a clip and an instruction as input).
+- [ ] Clips as tokens (a video VQ tokenizer first): V03 autoregressive video, V04 masked video generation, V05 video world
+  model (next frame from the past frames and an action).
+- [ ] Sound as model output: A03 audio diffusion / flow matching, A08 sound effects from a label or text, A05 text to music.
+- [ ] Sound as tokens (a neural codec first): A01 codec with an autoregressive Transformer, A02 text to speech, A07 speech to
+  speech.
+- [ ] Sequences: A04 symbolic music (event tokens, the language-model trainer), A06 speech recognition (encoder-decoder and CTC).
+- [ ] Several modalities, on the tokenizers above: M01 unified autoregressive, M02 unified diffusion / flow, M03 joint audio
+  and video, M04 multimodal masked generator.
 
 Guided projects after "Hidden planets" and "Safe wells", one PR each, with attention and Transformer blocks written by us
 instead of torch's. They include engine work the roadmap needs:
@@ -379,7 +397,7 @@ instead of torch's. They include engine work the roadmap needs:
 - [x] Diffusion and flow matching: the guided project "Galaxy painter". Training saves the generated pictures and the run page shows them.
 - [x] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrapped
   `nn.MultiheadAttention` and `nn.Transformer*`.
-- [ ] A language guided project that uses them.
+- [x] The guided project "Ship's log" uses them: an encoder-decoder turns logbook entries into weather records.
 - [ ] Image captioning and video classification (training exists).
 - [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
 - [ ] Video generation: the same work as roadmap item 5; build it once.
