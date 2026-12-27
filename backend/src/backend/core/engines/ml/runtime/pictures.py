@@ -1,0 +1,83 @@
+"""Pictures a generative model makes while it trains: one PNG grid per preview, kept next to the model.
+
+A training loop asks ``PreviewClock`` when a preview is due and gives ``save_pictures`` the samples; the run page lists
+them with ``list_pictures``. Every preview starts from the same noise, so the grids show one set of pictures getting
+better rather than different ones.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+PICTURE_FOLDER = "pictures"
+PICTURE_COUNT = 16  # pictures in one grid
+PREVIEWS = 5  # previews spread over a training run, the last one of the finished model
+CELL_PIXELS = 64  # small pictures are enlarged to at least this, without smoothing
+GAP = 2
+GAP_SHADE = 255
+IMAGE_RANK = 4  # [N, C, H, W]
+CHANNELS = (1, 3)
+
+_NAME = re.compile(r"^step-(\d+)\.png$")
+
+
+class PreviewClock:
+    """Says when a preview is due: ``PREVIEWS`` times over ``total_steps``, the last one left to the end of training."""
+
+    def __init__(self, total_steps: int, start: int = 0) -> None:
+        self.every = max(1, math.ceil(total_steps / PREVIEWS))
+        self.total = total_steps
+        self.next = (start // self.every + 1) * self.every
+
+    def due(self, step: int) -> bool:
+        if step < self.next or step >= self.total:
+            return False
+        self.next = (step // self.every + 1) * self.every
+        return True
+
+
+def is_picture_shape(shape: list[int]) -> bool:
+    """Whether one sample of this shape ([C, H, W]) can be shown as a picture."""
+    return len(shape) == IMAGE_RANK - 1 and shape[0] in CHANNELS
+
+
+def _grid(samples: torch.Tensor, columns: int) -> Image.Image:
+    pixels = torch.nan_to_num((samples.detach().float().cpu() + 1) / 2).clamp(0, 1)
+    cells = (pixels.permute(0, 2, 3, 1).numpy() * 255).round().astype(np.uint8)
+    n, height, width, channels = cells.shape
+    scale = max(1, math.ceil(CELL_PIXELS / max(height, width)))
+    cells = cells.repeat(scale, axis=1).repeat(scale, axis=2)
+    height, width = height * scale, width * scale
+    rows = math.ceil(n / columns)
+    sheet = np.full((rows * (height + GAP) - GAP, columns * (width + GAP) - GAP, channels), GAP_SHADE, dtype=np.uint8)
+    for i, cell in enumerate(cells):
+        top, left = (i // columns) * (height + GAP), (i % columns) * (width + GAP)
+        sheet[top : top + height, left : left + width] = cell
+    return Image.fromarray(sheet[:, :, 0] if channels == 1 else sheet)
+
+
+def save_pictures(samples: torch.Tensor, model_dir: Path, step: int, columns: int = 8) -> Path | None:
+    """Write ``samples`` ([N, C, H, W], pixels in [-1, 1]) as the grid of ``step``; None when they are not pictures."""
+    if samples.dim() != IMAGE_RANK or not len(samples) or not is_picture_shape(list(samples.shape[1:])):
+        return None
+    folder = model_dir / PICTURE_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"step-{step}.png"
+    partial = path.with_suffix(".part")  # the run page may read the folder while this writes
+    _grid(samples, min(columns, len(samples))).save(partial, format="PNG")
+    partial.replace(path)
+    return path
+
+
+def list_pictures(model_dir: Path) -> list[tuple[int, Path]]:
+    """``(step, file)`` of the previews kept with a model, first step first."""
+    folder = model_dir / PICTURE_FOLDER
+    if not folder.is_dir():
+        return []
+    return sorted((int(m.group(1)), p) for p in folder.iterdir() if (m := _NAME.match(p.name)))

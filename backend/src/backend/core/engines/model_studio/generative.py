@@ -30,6 +30,7 @@ from torch import nn
 
 from backend.core.engines.ml.modalities.data import DataError, split_seed
 from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
 from backend.core.engines.model_studio.gan import GanSpec, _load_real
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
@@ -140,6 +141,13 @@ class VaeProgram(_Generative):
             n += m
         return {k: v / max(n, 1) for k, v in totals.items()}
 
+    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
+        """Real pictures in the first row and the model's reconstruction of each below it."""
+        if not is_picture_shape(self.spec.sample_shape):
+            return None
+        real = torch.from_numpy(self.real[: PICTURE_COUNT // 2]).to(ctx.device)
+        return torch.cat([real, model(real)[0]])
+
     def save(
         self, out_dir: Path, model: nn.Module, weights: dict[str, torch.Tensor], ctx: ProgramContext
     ) -> dict[str, Any]:
@@ -244,6 +252,15 @@ class _TimeConditioned(_Generative):
         if "noise" in state:
             self.noise.set_state(state["noise"].cpu())
 
+    def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
+        """``n`` samples of the model, from the noise of the run's seed."""
+        raise NotImplementedError
+
+    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
+        if not is_picture_shape(self.spec.sample_shape) or not self._can_sample(ctx):
+            return None
+        return self._sample(model, PICTURE_COUNT, ctx)
+
     def _record(self, ctx: ProgramContext) -> dict[str, Any]:
         return {
             "model_format": graph_runtime.FORMAT,
@@ -306,12 +323,14 @@ class DiffusionProgram(_TimeConditioned):
         )
         extra = {**self._record(ctx), "timesteps": self.timesteps}
         if self._can_sample(ctx):
-            samples = ddpm_sample(
-                model, self.betas.to(ctx.device), list(self.spec.sample_shape), min(len(self.real), SAMPLE_COUNT),
-                self.x_first, self.int_t, ctx.params.seed, ctx.device,
-            )
-            extra["moment_gap"] = self._moment_gap(samples)
+            extra["moment_gap"] = self._moment_gap(self._sample(model, min(len(self.real), SAMPLE_COUNT), ctx))
         return extra
+
+    def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
+        return ddpm_sample(
+            model, self.betas.to(ctx.device), list(self.spec.sample_shape), n,
+            self.x_first, self.int_t, ctx.params.seed, ctx.device,
+        )
 
 
 def flow_time(t: torch.Tensor, time_scale: float, int_t: bool) -> torch.Tensor:
@@ -375,11 +394,13 @@ class FlowMatchingProgram(_TimeConditioned):
         self._files(out_dir, weights, ctx)
         settings = {"steps": self.steps, "time_scale": self.time_scale, "x_first": self.x_first, "int_t": self.int_t}
         (out_dir / "flow_matching.json").write_text(json.dumps(settings, indent=2))
-        extra = {**self._record(ctx), "steps": self.steps}
+        extra = {**self._record(ctx), "sampling_steps": self.steps}  # ``steps`` is the training steps of the run
         if self._can_sample(ctx):
-            samples = flow_sample(
-                model, list(self.spec.sample_shape), min(len(self.real), SAMPLE_COUNT), self.steps, self.time_scale,
-                self.x_first, self.int_t, ctx.params.seed, ctx.device,
-            )
-            extra["moment_gap"] = self._moment_gap(samples)
+            extra["moment_gap"] = self._moment_gap(self._sample(model, min(len(self.real), SAMPLE_COUNT), ctx))
         return extra
+
+    def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
+        return flow_sample(
+            model, list(self.spec.sample_shape), n, self.steps, self.time_scale,
+            self.x_first, self.int_t, ctx.params.seed, ctx.device,
+        )

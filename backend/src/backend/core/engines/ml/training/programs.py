@@ -26,7 +26,7 @@ import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 
 import torch
 from torch import nn
@@ -34,6 +34,7 @@ from torch import nn
 from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.pictures import PreviewClock, save_pictures
 from backend.core.engines.ml.training import distributed
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
@@ -106,6 +107,13 @@ class TrainingProgram(Protocol):
     def save(
         self, out_dir: Path, model: nn.Module, weights: dict[str, torch.Tensor], ctx: ProgramContext
     ) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class MakesPictures(Protocol):
+    """A program whose model generates samples the loop saves as pictures while it trains (runtime/pictures.py)."""
+
+    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None: ...
 
 
 @dataclass(frozen=True)
@@ -384,6 +392,20 @@ def _loop(
         finally:
             model.train()
 
+    def save_preview() -> None:
+        """Pictures of the model as it is now (its average, with EMA), when the program makes any."""
+        if not is_main or not isinstance(program, MakesPictures):
+            return
+        model.eval()
+        try:
+            with torch.no_grad(), ema.applied(model) if ema else contextlib.nullcontext():
+                samples = program.preview(model, ctx)
+        finally:
+            model.train()
+        if samples is not None:
+            save_pictures(samples, out_dir, step)
+
+    previews = PreviewClock(total_steps, start=step)
     model.train()
     hooks.report(
         5, f"Training {n_params:,} parameters ({device.type}{f', {dctx.world_size} processes' if dctx else ''})", {}
@@ -445,6 +467,8 @@ def _loop(
             {k: round(v, 5) if isinstance(v, float) else v for k, v in record.items()},
         )
         save_checkpoint(epoch)
+        if previews.due(step):
+            save_preview()
         if step >= total_steps:
             break
 
@@ -454,6 +478,7 @@ def _loop(
         distributed.load_full_state_dict(model, averaged, dctx)
     final = evaluate_after_ema(program, model, setup, ctx, amp)
     full = distributed.full_state_dict(model, dctx)
+    save_preview()
     if not is_main:
         return {"rank": dctx.rank if dctx else 0}
     out_dir.mkdir(parents=True, exist_ok=True)

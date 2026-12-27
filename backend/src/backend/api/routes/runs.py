@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi import Request as HttpRequest
@@ -21,10 +22,11 @@ from backend.api.routes.pipeline import _execution_in_project
 from backend.api.schemas.checkpoints import CheckpointList, CheckpointPromoteRequest
 from backend.api.schemas.common import ModelVersionSummary
 from backend.api.schemas.run_failures import FailureAnalysis
-from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunRecord
+from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunPictures, RunRecord
 from backend.api.schemas.step_resources import StepResourceUsage
 from backend.controllers.pipeline_controller import PipelineController
 from backend.controllers.recipe_controller import get_recipe_controller
+from backend.core.engines.ml.runtime.pictures import list_pictures
 from backend.core.features.checkpoints.promote import (
     CheckpointNotFoundError,
     CheckpointPromoteError,
@@ -204,6 +206,47 @@ async def get_step_failure(
     """Failure analysis of one failed step: its error, last log lines, where it stopped and the run's step strip."""
     snapshot = await _run(execution_id, current_project(http_request), controller)
     return await _failure(snapshot, node_id, controller)
+
+
+@router.get("/executions/{execution_id}/pictures", response_model=RunPictures)
+async def get_pictures(
+    execution_id: str, http_request: HttpRequest, controller: PipelineController = Depends(get_pipeline_controller)
+) -> dict[str, Any]:
+    """Pictures the run's generative models made while they trained; also there while the run is going."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+
+    def find() -> list[dict[str, Any]]:
+        return [
+            {
+                "node_id": step["node_id"],
+                "step_name": step.get("name") or step["node_id"],
+                "step": at,
+                "content_url": f"/api/v1/pipelines/executions/{quote(execution_id)}/pictures/"
+                f"{quote(step['node_id'], safe='')}/{at}",
+            }
+            for step, folder in run_insights.picture_steps(snapshot)
+            if _in_allowed_roots(str(folder))
+            for at, _ in list_pictures(folder)
+        ]
+
+    return {"pictures": await asyncio.to_thread(find)}
+
+
+@router.get("/executions/{execution_id}/pictures/{node_id}/{step}", response_class=FileResponse)
+async def get_picture(
+    execution_id: str,
+    node_id: str,
+    step: int,
+    http_request: HttpRequest,
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> FileResponse:
+    """One grid of generated pictures, as a PNG."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    for _, folder in run_insights.picture_steps(snapshot, node_id):
+        for at, path in await asyncio.to_thread(list_pictures, folder):
+            if at == step and _in_allowed_roots(str(path)):
+                return FileResponse(path, media_type="image/png")
+    raise HTTPException(status_code=404, detail="The run has no such picture")
 
 
 @router.get("/executions/{execution_id}/checkpoints", response_model=CheckpointList)

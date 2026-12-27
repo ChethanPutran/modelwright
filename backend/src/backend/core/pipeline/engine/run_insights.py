@@ -594,6 +594,13 @@ def _output_dir(step: dict[str, Any]) -> Path | None:
     return None
 
 
+def picture_steps(snapshot: dict[str, Any], node_id: str | None = None) -> list[tuple[dict[str, Any], Path]]:
+    """The run's training steps (or just ``node_id``) with the folder each writes its model to."""
+    steps = [s for s in snapshot.get("steps") or [] if isinstance(s, dict) and s.get("type") in TRAINING_STEP_TYPES]
+    chosen = [s for s in steps if node_id is None or s.get("node_id") == node_id]
+    return [(s, folder) for s in chosen if (folder := _output_dir(s)) is not None]
+
+
 def _folder_size(path: Path) -> int:
     if path.is_file():
         return path.stat().st_size

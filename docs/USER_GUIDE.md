@@ -334,6 +334,12 @@ The **Fine-tuning** step has a **Method**. *SFT* learns from example texts; the 
 
 Watch the mean reward, and the KL (how far the model has moved from its start): a reward that rises while the KL runs away usually means the model found a trick. Raise *Preference strength* to hold it closer. The sampling methods need a GPU for models of useful size. These methods train on one device and write no checkpoints; stopping keeps the model trained so far.
 
+## Pictures from a model in training
+
+A run that trains an image generator (GAN, diffusion, flow matching) or a VAE shows **Generated pictures** on its page: a grid the model made at five points of the training, the last one by the finished model. The grids start from the same noise, so you see the same pictures getting better; go back through them with the step buttons. For a VAE the first row is real pictures and the second what the model rebuilt from them. The files are in the model's `pictures` folder.
+
+A short training shows only the last grid when it ends within one epoch, and a model trained with FSDP makes none.
+
 ## Demo data
 
 To see every screen with data before you have your own, fill the database with the demo project:

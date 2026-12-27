@@ -28,6 +28,7 @@ from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, PreviewClock, is_picture_shape, save_pictures
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import OptimExtras
 from backend.core.engines.model_studio.codegen import generate
@@ -235,6 +236,18 @@ def _train_gan(params: GanTrainingParams, hooks: RunHooks, determinism_state: di
             paused += time.time() - t0
         return signal == "stopped"
 
+    out_dir = Path(params.output_dir)
+    preview_noise = torch.randn(PICTURE_COUNT, noise_dim, generator=torch.Generator().manual_seed(params.seed))
+
+    def save_preview() -> None:
+        if not is_picture_shape(spec.sample_shape):
+            return
+        generator.eval()
+        with torch.no_grad(), ema.applied(generator) if ema else contextlib.nullcontext():
+            save_pictures(generator(preview_noise.to(device)), out_dir, step)
+        generator.train()
+
+    previews = PreviewClock(total_steps)
     history: list[dict[str, Any]] = []
     step, stopped = 0, False
     for epoch in range(1, params.num_epochs + 1):
@@ -299,7 +312,10 @@ def _train_gan(params: GanTrainingParams, hooks: RunHooks, determinism_state: di
             )
         if stopped or step >= total_steps:
             break
+        if previews.due(step):
+            save_preview()
 
+    save_preview()
     generator.eval()
     with torch.no_grad(), ema.applied(generator) if ema else contextlib.nullcontext():
         samples = generator(noise(min(len(x), 1024))).cpu().numpy().reshape(-1, int(np.prod(spec.sample_shape)))
@@ -308,7 +324,6 @@ def _train_gan(params: GanTrainingParams, hooks: RunHooks, determinism_state: di
         np.abs(samples.mean(0) - real_flat.mean(0)).mean() + np.abs(samples.std(0) - real_flat.std(0)).mean()
     )
 
-    out_dir = Path(params.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     generator_weights = ema.shadow if ema else generator.state_dict()
     save_file({k: v.contiguous() for k, v in generator_weights.items()}, str(out_dir / "weights.safetensors"))
