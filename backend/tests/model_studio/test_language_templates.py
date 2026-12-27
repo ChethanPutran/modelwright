@@ -12,7 +12,7 @@ from PIL import Image
 
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.mgir import ModelPackage
-from backend.core.engines.model_studio.templates import get_template
+from backend.core.engines.model_studio.templates import get_template, listed
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 from backend.core.engines.model_studio.validator import analyze
 
@@ -156,3 +156,12 @@ def test_the_image_question_template_trains_and_serves(tmp_path: Path, monkeypat
     response = client.post("/predict", json={"records": [record]})
     assert response.status_code == 200, response.text
     assert response.json()["predictions"][0]["label"] in ("red", "blue")
+
+
+def test_templates_do_not_draw_two_things_in_one_place() -> None:
+    """ISS-0623: with both inputs at one point, the diffusion Transformer seemed to have a single input."""
+    for template in listed():
+        package = _package(template.id)
+        for name, layout in package.get("layout", {}).items():
+            places = [tuple(place) for place in layout.values()]
+            assert len(set(places)) == len(places), (template.id, name)

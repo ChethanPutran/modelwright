@@ -170,7 +170,7 @@ class TourStep(TourFeature):
     )
 
 
-StoryDrawing = Literal["night_sky", "transit", "many_stars", "wells", "survey"]
+StoryDrawing = Literal["night_sky", "transit", "many_stars", "wells", "survey", "galaxies", "noise_to_galaxy"]
 
 
 class StoryPage(TourScreen):

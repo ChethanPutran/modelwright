@@ -12,6 +12,7 @@ from PIL import Image
 
 from backend.core.engines.ml.runtime.pictures import PREVIEWS, PreviewClock, list_pictures, save_pictures
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
+from backend.core.engines.model_studio.gan import GanTrainingParams, train_gan
 
 SIDE = 8
 
@@ -119,3 +120,73 @@ def test_a_grey_grid_maps_minus_one_to_black_and_one_to_white(tmp_path: Path) ->
     with Image.open(path) as grid:
         assert grid.mode == "L" and grid.size == (130, 64)
         assert (grid.getpixel((0, 0)), grid.getpixel((129, 0))) == (0, 255)
+
+
+def _node(node_id: str, op: str, **params: Any) -> dict[str, Any]:
+    return {"id": node_id, "op": op, "params": params}
+
+
+def test_a_vae_shows_real_pictures_above_their_reconstructions(tmp_path: Path) -> None:
+    pixels = 3 * SIDE * SIDE
+    package = _package(
+        [_picture("x")],
+        [
+            _node("flat", "core.tensor.Flatten@1"),
+            _node("to_mu", "core.nn.Linear@1", in_features=pixels, out_features=4),
+            _node("to_logvar", "core.nn.Linear@1", in_features=pixels, out_features=4),
+            _node("z", "pack.vae.Reparameterize@1"),
+            _node("dec", "core.nn.Linear@1", in_features=4, out_features=pixels),
+            _node("image", "core.tensor.reshape@1", shape=[3, SIDE, SIDE]),
+        ],
+        [
+            ("$in:x", "flat:x"), ("flat:out", "to_mu:x"), ("flat:out", "to_logvar:x"), ("to_mu:out", "z:mu"),
+            ("to_logvar:out", "z:logvar"), ("z:out", "dec:x"), ("dec:out", "image:x"), ("image:out", "$out:recon"),
+            ("to_mu:out", "$out:mu"), ("to_logvar:out", "$out:logvar"),
+        ],
+    )  # fmt: skip
+    package["definitions"]["Main"]["outputs"] = [{"name": n} for n in ("recon", "mu", "logvar")]
+    images = _image_folder(tmp_path / "images")
+    run_program(
+        ProgramParams(
+            program="vae", package=package, dataset_path=str(images), output_dir=str(tmp_path / "out"), device="cpu",
+            num_epochs=1,
+        )
+    )  # fmt: skip
+    ((_, grid_file),) = list_pictures(tmp_path / "out")
+    with Image.open(grid_file) as grid, Image.open(images / "0.png") as first:
+        shown = np.asarray(grid.crop((0, 0, 64, 64)).resize((SIDE, SIDE), Image.Resampling.NEAREST), dtype=int)
+        assert np.abs(shown - np.asarray(first, dtype=int)).max() <= 1  # the first real picture, rounding aside
+
+
+def test_a_gan_keeps_pictures_from_its_training(tmp_path: Path) -> None:
+    pixels = 3 * SIDE * SIDE
+    noise = {"name": "z", "type": {"dtype": "float32", "shape": ["B", 4]}}
+    package = _package(
+        [noise],
+        [
+            _node("fc", "core.nn.Linear@1", in_features=4, out_features=pixels),
+            _node("image", "core.tensor.reshape@1", shape=[3, SIDE, SIDE]),
+        ],
+        [("$in:z", "fc:x"), ("fc:out", "image:x"), ("image:out", "$out:out")],
+    )
+    critic = _package(
+        [_picture("x")],
+        [
+            _node("flat", "core.tensor.Flatten@1"),
+            _node("fc", "core.nn.Linear@1", in_features=pixels, out_features=1),
+        ],
+        [("$in:x", "flat:x"), ("flat:out", "fc:x"), ("fc:out", "$out:out")],
+    )
+    package["definitions"]["Critic"] = critic["definitions"]["Main"]
+    package["submodels"]["discriminator"] = {"definition": "Critic"}
+    result = train_gan(
+        GanTrainingParams(
+            package=package,
+            dataset_path=str(_image_folder(tmp_path / "images")),
+            output_dir=str(tmp_path / "out"),
+            batch_size=10,
+            num_epochs=5,
+        )
+    )
+    assert result["steps"] == 10
+    assert [step for step, _ in list_pictures(tmp_path / "out")] == [2, 4, 6, 8, 10]

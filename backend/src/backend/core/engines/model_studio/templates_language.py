@@ -24,7 +24,7 @@ class _Graph:
         self.name, self.doc, self.inputs, self.symbols = name, doc, inputs, symbols
         self.nodes: list[dict[str, Any]] = []
         self.edges: list[dict[str, str]] = []
-        self.layout: dict[str, list[int]] = {f"$in:{p['name']}": [0, 0] for p in inputs}
+        self.layout: dict[str, list[int]] = {f"$in:{p['name']}": [i * SIDE, 0] for i, p in enumerate(inputs)}
 
     def add(
         self,
@@ -45,9 +45,9 @@ class _Graph:
         return f"{node_id}:{out}"
 
     def package(self, outputs: dict[str, str]) -> dict[str, Any]:
-        for name, src in outputs.items():
+        for i, (name, src) in enumerate(outputs.items()):
             self.edges.append({"src": src, "dst": f"$out:{name}"})
-            self.layout[f"$out:{name}"] = [0, (len(self.nodes) + 1) * GAP]
+            self.layout[f"$out:{name}"] = [i * SIDE, (len(self.nodes) + 1) * GAP]
         return {
             "mgir_version": "0.1.0",
             "kind": "model_package",

@@ -1,6 +1,7 @@
-// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
+import { Galaxies, NoiseToGalaxy } from './GalaxyPictures.jsx';
 import { Survey, Wells } from './WellPictures.jsx';
 
 const W = 480;
@@ -57,6 +58,8 @@ const PICTURES = {
   many_stars: { draw: ManyStars, label: 'The brightness of many stars over time; one of them dips' },
   wells: { draw: Wells, label: 'Wells of different depths; some end in a layer of the ground that holds arsenic' },
   survey: { draw: Survey, label: 'A table of wells with missing readings and a row that is there twice' },
+  galaxies: { draw: Galaxies, label: 'Many galaxies, some with spiral arms and some smooth' },
+  noise_to_galaxy: { draw: NoiseToGalaxy, label: 'Four pictures in a row: noise turns into a spiral galaxy' },
 };
 
 export default function StoryPicture({ name }) {
