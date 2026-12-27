@@ -37,7 +37,14 @@ from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.features.automations import AutomationService, get_automation_store, reset_automation_store, tick
-from backend.core.features.samples import SampleProjects, data, data_galaxies, data_logbooks, data_street
+from backend.core.features.samples import (
+    SampleProjects,
+    data,
+    data_galaxies,
+    data_logbooks,
+    data_storms,
+    data_street,
+)
 from backend.core.features.workspace import empty_states
 from backend.core.features.workspace import store as workspace_store
 from backend.core.pipeline.engine.job_builder import build_job
@@ -109,7 +116,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(settings, "API_TOKENS", "")
     monkeypatch.setattr(settings, "OIDC_ISSUER", "")
     graphs = ModelGraphStore(tmp_path / "graphs")
-    datasets = DatasetStore(tmp_path / "uploads", 2**22)
+    datasets = DatasetStore(tmp_path / "uploads", 2**23)
     monkeypatch.setattr(studio_routes._controller, "store", graphs)
     monkeypatch.setattr(studio_routes._controller, "dataset_store", datasets)
     monkeypatch.setattr(dataset_routes, "_controller", DatasetController(datasets))
@@ -474,6 +481,42 @@ def test_captions_train_a_graph_or_a_pretrained_model(
     monkeypatch.setattr(TrainingHandler, "_train_vlm", lambda self, job, dataset: route("vlm"))
     asyncio.run(TrainingHandler()._execute(job))
     assert taken == [family]
+
+
+def test_storm_watch_wires_frames_into_training_and_sizes_the_model_for_two_classes(client: TestClient) -> None:
+    from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
+
+    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "storm_watch"})
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    graph = client.get(f"{API}/model-graphs/{started['graph_id']}", headers=headers).json()
+    [definition] = graph["package"]["definitions"].values()
+    frames = FeaturizeConfig.model_validate(started["stages"]["featurize"])
+    side = frames.frame_size
+    assert definition["inputs"][0]["type"]["shape"] == ["B", 3, frames.frames_per_clip, side, side]
+    assert next(n for n in definition["nodes"] if n["id"] == "head")["params"]["out_features"] == 2
+    for stage, settings_ in started["stages"].items():
+        build_job(stage, settings_, stage)
+
+
+def test_no_single_radar_picture_tells_a_growing_storm_from_a_fading_one() -> None:
+    from backend.core.engines.ml.modalities.video.frames import VIDEO_SUFFIXES
+
+    def rain(image: Any) -> int:
+        return int((np.asarray(image)[..., 0] > 100).sum())
+
+    rng = random.Random(1)
+    storms = [data_storms.storm_frames(rng) for _ in range(40)]
+    assert all(rain(frames[0]) < rain(frames[-1]) for frames in storms)
+    # A fading clip is a growing one played backwards; first and last pictures overlap in size between storms.
+    assert max(rain(frames[0]) for frames in storms) > min(rain(frames[-1]) for frames in storms)
+    made = data_storms.storms_zip()[1]
+    assert made == data_storms.storms_zip()[1]
+    names = [Path(name) for name in zipfile.ZipFile(io.BytesIO(made)).namelist()]
+    assert {name.suffix for name in names} <= VIDEO_SUFFIXES
+    assert sorted({name.parent.name for name in names}) == list(data_storms.STORM_CLASSES)
+    assert len(names) == 2 * data_storms.STORMS_PER_CLASS
 
 
 def test_street_pictures_are_named_by_captions_the_model_can_write() -> None:

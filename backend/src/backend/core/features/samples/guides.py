@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import guided, guided_galaxies, guided_logbooks, guided_street, guided_wells
+from backend.core.features.samples import guided, guided_galaxies, guided_logbooks, guided_storms, guided_street, guided_wells
 from backend.core.features.samples.catalog import Guide, SampleNotFoundError
 
 GUIDES: list[Guide] = [
     guided.GUIDE,
     guided_galaxies.GUIDE,
     guided_logbooks.GUIDE,
+    guided_storms.GUIDE,
     guided_street.GUIDE,
     guided_wells.GUIDE,
 ]
