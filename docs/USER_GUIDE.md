@@ -20,6 +20,8 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
   them and read the result.
 - **Galaxy painter** (about 10 minutes): astronomers test their software on galaxies that do not exist. You train a small
   diffusion Transformer on 800 simulated galaxies with flow matching and watch its pictures turn from noise into galaxies.
+- **Ship's log** (about 15 minutes): old logbooks hold weather from long before there were weather stations at sea. You
+  train an encoder-decoder Transformer to turn their entries into clean records, and read its answers beside the right ones.
 - **Safe wells** (about 30 minutes): find wells whose water holds arsenic, from a messy survey (1,500 simulated wells,
   never for judging a real one) to a monitored model. You import the survey, clean it in a data pipeline, write a recipe,
   build and run a pipeline, tune it with a sweep, compare the runs, register and promote the model, predict a whole table,
