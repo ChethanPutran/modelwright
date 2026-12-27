@@ -169,7 +169,7 @@ class BaseController:
             return {
                 # JSON mode: UUIDs, datetimes and enums as strings, which is
                 # what JobStatusResponse declares.
-                **job.model_dump(mode="json"),
+                **self.orchestrator.redact_job(job.execution_id, job.model_dump(mode="json")),
                 "execution_details": execution_status
             }
             

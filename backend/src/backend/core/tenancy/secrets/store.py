@@ -24,7 +24,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.platform.config import settings
 from backend.core.platform.database.base import create_engine
-from backend.core.tenancy.secrets.crypto import Sealed, seal, unseal
+from backend.core.tenancy.secrets.crypto import Sealed, SecretKeyError, seal, unseal
 
 logger = logging.getLogger(__name__)
 
@@ -338,6 +338,23 @@ class SecretStore:
         value = unseal(project_id, name, Sealed(value=row.value, data_key=row.data_key, key_id=row.key_id))
         await self._record_use(project_id, name, "read", execution_id, stage, f"Read by {reader}")
         return value
+
+    async def values(self, project_id: str) -> list[str]:
+        """Every readable value of the project, for hiding them in logs (``redaction``); not a use of the secrets, so
+        nothing is recorded. A value sealed with another platform key is left out: no step can read it either."""
+        await self.ready()
+        async with self._session() as session:
+            rows = (await session.execute(select(SecretRow).where(SecretRow.project_id == project_id))).scalars().all()
+        found = []
+        for row in rows:
+            try:
+                found.append(
+                    unseal(project_id, row.name, Sealed(value=row.value, data_key=row.data_key, key_id=row.key_id))
+                )
+            except SecretKeyError:
+                logger.warning("Secret %s of project %s cannot be decrypted, so logs are not checked for it",
+                               row.name, project_id)
+        return found
 
     async def _record_use(
         self, project_id: str, name: str, outcome: Outcome, execution_id: str | None, stage: str, description: str
