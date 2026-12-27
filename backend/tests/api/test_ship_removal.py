@@ -190,6 +190,9 @@ def test_job_status_falls_back_to_the_run_step_for_a_job_that_failed_before_its_
         def get_job(self, _: Any) -> Any:
             return self.job
 
+        def redact_job(self, _: Any, data: dict[str, Any]) -> dict[str, Any]:
+            return data
+
     class Job:
         status = "pending"
         execution_id = None

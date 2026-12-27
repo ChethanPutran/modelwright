@@ -83,6 +83,7 @@ async def test_orchestrator_lists_live_jobs_then_stored_ones(tmp_path: Path) -> 
     stale = job_summary(live) | {"status": "pending"}
     await store.save_jobs([job_summary(old), stale])
     orchestrator._jobs = {live.job_id: live}
+    orchestrator.active_executions = {}
 
     jobs = await orchestrator.list_jobs_with_history(project_id="default")
     assert [j["job_id"] for j in jobs] == [str(live.job_id), str(old.job_id)]  # the live copy wins
