@@ -196,6 +196,7 @@ def test_project_roles_scope_graphs_and_datasets(admin_token: str) -> None:
             == 400
         )
         assert client.delete(f"/api/v1/projects/{pid}/members/{vic_id}", headers=_h(dana)).status_code == 204
+        assert client.delete(f"/api/v1/projects/{pid}/members/{vic_id}", headers=_h(dana)).status_code == 404
         assert client.get("/api/v1/model-graphs", headers=_h(vic, pid)).status_code == 403
 
 

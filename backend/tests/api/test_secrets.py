@@ -258,3 +258,10 @@ def test_add_secret_without_a_kind_is_unchecked(client: TestClient) -> None:
 
 def test_add_secret_with_unknown_kind_is_refused(client: TestClient) -> None:
     assert _add(client, kind="nope").status_code == 422
+
+
+def test_a_secret_without_stages_says_what_to_do(client: TestClient) -> None:
+    """ISS-0276: the message ended in "unknown: none"."""
+    empty = _add(client, stages=[])
+    assert empty.status_code == 422 and empty.json()["detail"].startswith("Choose at least one stage")
+    assert "Unknown stages: ghost" in _add(client, stages=["ghost"]).json()["detail"]

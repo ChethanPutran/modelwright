@@ -290,6 +290,8 @@ class PipelineController(BaseController):
         """
         try:
             logs = await self.orchestrator.get_execution_logs(execution_id, node_id=node_id or "*")
+            if not logs and not await self.orchestrator.knows_run(execution_id):
+                return {"error": "Execution not found"}
             
             # Apply tail if logs is a list
             if isinstance(logs, list) and len(logs) > tail:
