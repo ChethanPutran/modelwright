@@ -107,7 +107,7 @@ def objective_for(model_type: str | None, task_type: str | None = None) -> str:
     return "causal"
 
 
-def _lora_targets(model: nn.Module) -> list[str]:
+def lora_targets(model: nn.Module) -> list[str]:
     """Attention/MLP projection names present in this model (works for GPT-2, LLaMA, BERT...)."""
     import torch.nn as nn
 
@@ -128,7 +128,7 @@ def _lora_targets(model: nn.Module) -> list[str]:
     return sorted(n for n in names if n not in {"lm_head", "classifier", "cls", "pooler"})[:8]
 
 
-def _param_count(model: nn.Module) -> dict[str, int]:
+def param_count(model: nn.Module) -> dict[str, int]:
     total = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     return {"total": total, "trainable": trainable}
@@ -349,7 +349,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     if params.strategy == "lora":
         from peft import LoraConfig, TaskType, get_peft_model
 
-        targets = params.lora_target_modules or _lora_targets(model)
+        targets = params.lora_target_modules or lora_targets(model)
         task = TaskType.CAUSAL_LM if params.objective == "causal" else TaskType.FEATURE_EXTRACTION
         lcfg = LoraConfig(
             r=params.lora_r,
@@ -361,7 +361,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         )
         model = get_peft_model(model, lcfg)
         lora_info = {"target_modules": targets, "r": params.lora_r, "alpha": params.lora_alpha}
-    counts = _param_count(model)
+    counts = param_count(model)
 
     run_hooks.report(8, f"Tokenizing {len(train_texts)} train / {len(val_texts)} validation texts", {})
     train_ds, train_tokens = _tokenized_dataset(train_texts, tok, params.max_length, params.objective)

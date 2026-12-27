@@ -14,6 +14,7 @@ from backend.core.features.data_pipelines.steps import (
     image_steps,
     join,
     output,
+    preference_steps,
     sources,
     split,
     synthetic,
@@ -25,7 +26,7 @@ from backend.core.features.data_pipelines.steps import (
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, catalog_entry
 
 STEPS: dict[str, StepDef] = {
-    step.id: step for module in (sources, generator, image_steps, caption, text_steps, url_filter, table_steps, table_clean, synthetic, combine, join, split, output) for step in module.STEPS
+    step.id: step for module in (sources, generator, image_steps, caption, text_steps, preference_steps, url_filter, table_steps, table_clean, synthetic, combine, join, split, output) for step in module.STEPS
 }
 
 

@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from backend.core.engines.ml.alignment.config import AlignmentSettings
 
 
 @dataclass
@@ -30,8 +32,8 @@ class FinetuningParameters:
         if self.lora_target_modules is None:
             self.lora_target_modules = ['q_proj', 'v_proj']
 
-class FinetuningConfig(BaseModel):
-    """Fine-tuning configuration model"""
+class FinetuningConfig(AlignmentSettings):
+    """Fine-tuning configuration model; ``method`` and what the preference methods need come from ``AlignmentSettings``"""
     strategy_type: str = Field(default="lora", description="Fine-tuning strategy (lora, prefix_tuning, adapter)")
     task_type: str = Field(default="classification", description="Task type (classification, regression, generation)")
     max_length: int = Field(default=128, ge=16, le=4096, description="Tokens per training block")
