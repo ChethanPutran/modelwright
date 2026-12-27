@@ -19,7 +19,8 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `__init__.py`: Sample projects (d21 "Onboarding", ISS-0107): a project with a small generated dataset, a Model Studio graph where the sample needs one, and a saved pipeline ready to run. Everything is generated locally; nothing is downloaded.
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
-- `service.py`: Create a sample project: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
+- `service.py`: Create a sample project, or a new project from a pipeline template: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
+- `starters.py`: What a new project made from a pipeline template starts with (ISS-0495): the template's own steps, all of them, on a small generated dataset and with a Model Studio graph sized for it, so the project runs before the user brings data.
 
 ### Used by other packages (its public interface)
 
@@ -39,6 +40,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_studio_home.py`
 
 <!-- module-facts:end -->

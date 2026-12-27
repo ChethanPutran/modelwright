@@ -1,5 +1,7 @@
 // The project the UI works in (ISS-0045, ISS-0057). Sent as X-Project-Id on every API call; kept in this browser.
 // Everything the UI keeps in the browser (builder pipeline, saved pipelines, Model Studio draft) is kept per project.
+import { objectPath } from '../navigation/objectRoutes.js';
+
 const KEY = 'modelwright.project';
 const CHOSEN_KEY = 'modelwright.projectChosen';
 export const DEFAULT_PROJECT = 'default';
@@ -45,6 +47,13 @@ export const openProject = (projectId, path = '/overview') => {
   setProjectId(projectId);
   window.location.assign(path);
 };
+
+// The New Project sheet with a pipeline template of the Templates gallery chosen.
+export const newProjectPath = (pipelineTemplateId) => `/projects?new=1&pipeline_template=${encodeURIComponent(pipelineTemplateId)}`;
+
+// Where a project just created opens: on the pipeline its template made, else where the starting point says.
+export const newProjectStart = (project, template) =>
+  (project.pipeline_id ? objectPath({ kind: 'pipeline', id: project.pipeline_id }) : template?.path);
 
 // A browser-storage key within the current project. The default project keeps the unprefixed keys, so what was
 // stored before projects existed stays in Default.

@@ -28,11 +28,12 @@ class Sample:
     data_summary: str
     estimate: str
     pipeline_template_id: str
-    generate: Callable[[], tuple[str, bytes]]
+    generate: Callable[[], tuple[str, bytes]] | None  # None: the pipeline collects its own data
     settings: dict[str, dict[str, Any]] = field(default_factory=dict)
     skip: tuple[str, ...] = ()
     graph_template: str | None = None
     task_id: str = "classification"
+    num_classes: int | None = None  # for data whose classes the graph template cannot read
 
 
 SAMPLES: list[Sample] = [
