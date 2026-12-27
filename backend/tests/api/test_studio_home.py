@@ -222,7 +222,7 @@ def test_import_sources_route_lists_python_files_as_disabled(client: TestClient)
 
 def test_sample_project_creates_project_dataset_graph_and_pipeline(client: TestClient) -> None:
     samples = {s["id"]: s for s in client.get(f"{API}/sample-projects").json()}
-    assert set(samples) == {"shapes", "house_prices", "tiny_stories"} and all(s["available"] for s in samples.values())
+    assert {"shapes", "house_prices", "tiny_stories"} <= set(samples) and all(s["available"] for s in samples.values())
     response = client.post(f"{API}/sample-projects/house_prices/instantiate")
     assert response.status_code == 202, response.text
     created = response.json()

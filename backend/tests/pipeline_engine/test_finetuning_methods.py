@@ -90,3 +90,8 @@ def test_ppo_takes_the_sft_model_and_the_reward_model_of_earlier_steps() -> None
     resolve_job_inputs(job, pipeline, "ppo")  # type: ignore[arg-type]
     assert job.config.reward_model == reward
     assert job.base_model_config.model_path == sft
+
+
+def test_a_saved_step_trains_on_the_dataset_it_names() -> None:
+    job = build_job("finetuning", {"dataset": "/data/pairs.jsonl"})
+    assert isinstance(job, FinetuningJob) and job.dataset_config.dataset_path == "/data/pairs.jsonl"

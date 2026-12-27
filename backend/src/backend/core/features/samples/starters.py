@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from backend.core.features.samples import data
 from backend.core.features.samples.catalog import Sample, sample
 from backend.core.pipeline.engine import templates
 
@@ -19,43 +18,17 @@ _STARTERS: dict[str, Sample] = {
     "tabular_classifier": replace(
         _HOUSE_PRICES, settings={**_HOUSE_PRICES.settings, "batch_inference": {"dataset_path": "{dataset}"}}
     ),
-    # The next two train on what Featurize writes, so only that step names the dataset.
-    "time_series_forecaster": Sample(
-        id="time_series_forecaster",
-        title="",
-        modality="time_series",
-        modality_label="Time series",
-        description="",
-        data_summary=f"{data.SERIES_ROWS:,} generated hours",
-        estimate="",
-        pipeline_template_id="time_series_forecaster",
-        generate=data.hourly_load_csv,
-        settings={
-            "featurize": {"dataset_path": "{dataset}", "time_column": "timestamp", "target_column": "load"},
-            "model_graph": {"model_graph": "{graph}"},
-            "training": {"model_graph": "{graph}"},
-        },
-        graph_template="tcn_forecaster",
-        task_id="forecasting",
-    ),
-    "keyword_spotting": Sample(
-        id="keyword_spotting",
-        title="",
-        modality="audio",
-        modality_label="Audio",
-        description="",
-        data_summary=f"{len(data.TONES) * data.CLIPS_PER_CLASS} generated clips",
-        estimate="",
-        pipeline_template_id="keyword_spotting",
-        generate=data.tones_zip,
-        settings={
-            "featurize": {"dataset_path": "{dataset}"},
-            "model_graph": {"model_graph": "{graph}"},
-            "training": {"model_graph": "{graph}"},
-        },
-        graph_template="small_resnet_cnn",
-        num_classes=len(data.TONES),
-    ),
+    "time_series_forecaster": sample("hourly_load"),
+    "keyword_spotting": sample("tones"),
+    "preference_tuning": sample("friendly_answers"),
+    "rlhf": sample("friendly_answers_rlhf"),
+    "reasoning_grpo": sample("sums"),
+    "text_to_text": sample("date_formats"),
+    "image_generation": sample("shape_painter"),
+    "image_captioning": sample("captioned_shapes"),
+    "video_classifier": sample("moving_balls"),
+    "graph_classifier": sample("networks"),
+    "video_text_data": sample("captioned_clips"),
 }
 
 

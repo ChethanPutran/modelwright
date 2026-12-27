@@ -13,18 +13,30 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from backend.core.engines.datasets.store import DatasetStore
+from backend.core.engines.ml.modalities import get_modality
+from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.model_studio.instantiate import instantiate as size_template
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.features.samples.catalog import Sample, sample
 from backend.core.features.samples.guides import guide
 from backend.core.features.samples.starters import starter
+from backend.core.features.workspace.store import DATA, TRAINING
 from backend.core.pipeline.engine import templates
 
 logger = logging.getLogger(__name__)
 
 NAME_ATTEMPTS = 20
 COLUMN_GAP = 260
+
+
+def _featurized(s: Sample, dataset: dict[str, Any], folder: Path) -> dict[str, Any]:
+    """The table the pipeline's Featurize step will write, made now (the samples are small) to size the graph for it."""
+    step = next(st for st in templates.instantiate(s.pipeline_template_id).stages if st.type == "featurize")
+    known = {k: v for k, v in step.config.items() if k in FeaturizeConfig.model_fields and v is not None}
+    config = FeaturizeConfig.model_validate(known)
+    made = get_modality(config.modality).require("featurize")(dataset["path"], folder, config, None)
+    return {"path": made["output_path"], "kind": "table"}
 
 
 class Projects(Protocol):
@@ -35,7 +47,7 @@ class Projects(Protocol):
 
 class Definitions(Protocol):
     async def create_definition(
-        self, project_id: str, name: str, document: dict[str, Any], actor: dict[str, Any] | None
+        self, project_id: str, name: str, document: dict[str, Any], actor: dict[str, Any] | None, kind: str = TRAINING
     ) -> dict[str, Any]: ...
 
 
@@ -67,6 +79,21 @@ def pipeline_document(s: Sample, dataset_path: str | None, graph_id: str | None)
         )
     edges = [{"source": a["id"], "target": b["id"]} for a, b in pairwise(nodes)]
     return {"nodes": nodes, "edges": edges}
+
+
+def data_pipeline_document(s: Sample, dataset_id: str) -> dict[str, Any]:
+    """The saved data pipeline: the sample's ``data_steps`` in a chain."""
+    nodes = [
+        {
+            "id": f"step{i}",
+            "step": step,
+            "title": title,
+            "settings": {k: dataset_id if v == "{dataset_id}" else v for k, v in settings.items()},
+            "position": {"x": float(i * COLUMN_GAP), "y": 0.0},
+        }
+        for i, (step, title, settings) in enumerate(s.data_steps, 1)
+    ]
+    return {"nodes": nodes, "edges": [{"source": a["id"], "target": b["id"]} for a, b in pairwise(nodes)]}
 
 
 class SampleProjects:
@@ -105,6 +132,15 @@ class SampleProjects:
         if s.graph_template is None or dataset is None:
             return None
         target = (s.settings.get("training") or {}).get("target_column")
+        if s.size_on_features:
+            with tempfile.TemporaryDirectory() as folder:
+                return self._save_graph(s, _featurized(s, dataset, Path(folder)), project_id, author, target)
+        return self._save_graph(s, dataset, project_id, author, target)
+
+    def _save_graph(
+        self, s: Sample, dataset: dict[str, Any], project_id: str, author: dict[str, str], target: str | None
+    ) -> str:
+        assert s.graph_template is not None
         sized = size_template(s.graph_template, dataset, s.task_id, s.num_classes, f"{s.id}-model", target=target)
         saved = self.graphs.create(ModelPackage.model_validate(sized["package"]), project_id, author)
         return str(saved["id"])
@@ -123,10 +159,14 @@ class SampleProjects:
     async def _data_and_graph(
         self, s: Sample, project_id: str, creator: str, author: dict[str, Any]
     ) -> tuple[str | None, str | None]:
-        """Create the dataset and the graph of ``s``, where it has them; returns the dataset's path and the graph's id."""
+        """Create the dataset, the graph and the data pipeline of ``s``, where it has them; returns the dataset's path
+        and the graph's id."""
         dataset = await asyncio.to_thread(self._dataset, s, project_id)
         graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
         graph_id = await asyncio.to_thread(self._graph, s, dataset, project_id, graph_author)
+        if dataset and s.data_steps:
+            document = data_pipeline_document(s, dataset["id"])
+            await self.definitions.create_definition(project_id, f"{s.title}: clean", document, author, DATA)
         return (dataset["path"] if dataset else None), graph_id
 
     async def _contents(self, s: Sample, project_id: str, creator: str, author: dict[str, Any]) -> str:

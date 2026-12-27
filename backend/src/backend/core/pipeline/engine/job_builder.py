@@ -48,22 +48,32 @@ def _training(settings: Settings) -> BaseJob:
     )
 
 
+def _renamed(settings: Settings, names: dict[str, str]) -> Settings:
+    """Settings whose form field has another name than the job's config field (form -> config), under the config's
+    name, as the frontend sends them. A value already under the config's name wins (ISS-0619)."""
+    moved = {new: settings[old] for old, new in names.items() if settings.get(old) and not settings.get(new)}
+    return {**settings, **moved}
+
+
 def _finetuning(settings: Settings) -> BaseJob:
     base = {**_only(settings, "model_type", "model_name"), **_only(settings, "base_model")}
     if "base_model" in base:
         base["model_path"] = base.pop("base_model")  # an artifact reference or a local path, as the frontend sends
+    data = _only(_renamed(settings, {"dataset": "dataset_path"}), "dataset_path", "task", "task_type")
     return JobFactory.create_finetuning_job(
         finetune_config=FinetuningConfig.model_validate(settings),
         base_model_config=ModelConfig.model_validate(base),
-        dataset_config=DatasetConfig.model_validate(_only(settings, "dataset", "dataset_path", "task", "task_type")),
+        dataset_config=DatasetConfig.model_validate(data),
     )
 
 
-def _single(create: Callable[..., BaseJob], keyword: str, config: type[Any]) -> Callable[[Settings], BaseJob]:
-    """A builder for a stage whose job has just one config."""
+def _single(
+    create: Callable[..., BaseJob], keyword: str, config: type[Any], **renamed: str
+) -> Callable[[Settings], BaseJob]:
+    """A builder for a stage whose job has just one config; ``renamed`` as in ``_renamed``."""
 
     def build(settings: Settings) -> BaseJob:
-        return create(**{keyword: config.model_validate(settings)})
+        return create(**{keyword: config.model_validate(_renamed(settings, renamed))})
 
     return build
 
@@ -72,12 +82,16 @@ def _single(create: Callable[..., BaseJob], keyword: str, config: type[Any]) -> 
 BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "data_collection": _single(JobFactory.create_data_collection_job, "data_collection_config", DataCollectionConfig),
     "preprocessing": _single(JobFactory.create_preprocessing_job, "preprocessing_config", PreprocessingConfig),
-    "tokenization": _single(JobFactory.create_tokenization_job, "tokenization_config", TokenizationConfig),
+    "tokenization": _single(
+        JobFactory.create_tokenization_job, "tokenization_config", TokenizationConfig, corpus_path="dataset_path"
+    ),
     "featurize": _single(JobFactory.create_featurize_job, "featurize_config", FeaturizeConfig),
     "training": _training,
     "finetuning": _finetuning,
     "evaluation": _single(JobFactory.create_evaluation_job, "evaluation_config", EvaluationConfig),
-    "optimization": _single(JobFactory.create_optimization_job, "optimization_config", OptimizationConfig),
+    "optimization": _single(
+        JobFactory.create_optimization_job, "optimization_config", OptimizationConfig, input_model="input_model_path"
+    ),
     "deployment": _single(JobFactory.create_deployment_job, "deployment_config", DeploymentConfig),
     "batch_inference": _single(JobFactory.create_batch_inference_job, "batch_inference_config", BatchInferenceConfig),
     "model_graph": _single(JobFactory.create_model_graph_job, "model_graph_config", ModelGraphStageConfig),
