@@ -336,7 +336,7 @@ Watch the mean reward, and the KL (how far the model has moved from its start): 
 
 ## Sample projects
 
-**Projects → Get started** offers a sample project for every kind of data. Each makes its own data on the server, a model sized for it and a pipeline that is ready to run; the text, table and image ones also have a saved data pipeline that cleans the data (open **Data pipelines** in the new project).
+The welcome page (help menu → **Getting started**) offers a sample project for every kind of data. Each makes its own data on the server, a model sized for it and a pipeline that is ready to run; the text, table and image ones also have a saved data pipeline that cleans the data (open **Data pipelines** in the new project).
 
 | Sample | Data | What it teaches | A run on a laptop CPU |
 |---|---|---|---|
@@ -345,8 +345,8 @@ Watch the mean reward, and the KL (how far the model has moved from its start): 
 | Friendly answers | preferences | DPO: rude answers disappear | about a minute |
 | Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
 | Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
-| Date formats | text pairs | an encoder-decoder rewrites text | @DATES@ |
-| Shape painter | images | a diffusion Transformer draws | @PAINTER@ |
+| Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
+| Shape painter | images | a diffusion Transformer draws | about 10 minutes |
 | Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
 | Moving balls | video | a 3D CNN sees which way things move | under a minute |
 | Captioned clips | video and text | check and split the data (no training yet) | seconds |

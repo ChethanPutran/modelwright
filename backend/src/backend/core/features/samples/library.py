@@ -20,7 +20,7 @@ _SMALL_TEXTS: dict[str, dict[str, Any]] = {
     },
 }
 _ANSWERS = f"{data_language.ANSWER_PAIRS:,} generated questions, two answers each"
-_ANSWER_STEPS = (
+_ANSWER_STEPS: tuple[tuple[str, str, dict[str, Any]], ...] = (
     ("table_file", "Answer pairs", {"dataset_id": "{dataset_id}"}),
     ("filter_preferences", "Keep pairs that teach something", {}),
     ("dedupe_rows", "Drop repeated rows", {}),
@@ -237,12 +237,20 @@ SAMPLES: list[Sample] = [
         modality_label="Text pairs",
         description="Turn dates as people write them into one standard form with an encoder-decoder Transformer.",
         data_summary=f"{data_language.DATE_PAIRS:,} generated pairs",
-        estimate="several minutes on CPU",
+        estimate="about 7 minutes on CPU",
         pipeline_template_id="text_to_text",
         generate=data_language.date_pairs_jsonl,
         settings={
             "model_graph": {"model_graph": "{graph}"},
-            "training": {"model_graph": "{graph}", "dataset_path": "{dataset}", "max_steps": 600, "batch_size": "32"},
+            "training": {
+                "model_graph": "{graph}",
+                "dataset_path": "{dataset}",
+                "num_epochs": 10,
+                "max_steps": 0,
+                "batch_size": "32",
+                "learning_rate": 1e-3,
+                "early_stopping_patience": 0,
+            },
             "evaluation": {"dataset_path": "{dataset}"},
         },
         graph_template="transformer_seq2seq",
@@ -262,7 +270,7 @@ SAMPLES: list[Sample] = [
         modality_label="Images",
         description="A small diffusion Transformer learns to draw circles and squares from noise.",
         data_summary=f"{2 * data.SHAPE_IMAGES_PER_CLASS} generated images",
-        estimate="an hour or more on CPU; a GPU is advised",
+        estimate="about 10 minutes on CPU",
         pipeline_template_id="image_generation",
         generate=data.shapes_zip,
         settings={

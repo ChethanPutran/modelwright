@@ -83,7 +83,9 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `scheduler.py`: Scheduling of ready pipeline nodes: ordering strategies and memory-aware admission.
 - `stage_catalog.py`: The pipeline stages the UI can build, with their settings forms.
 - `state_manager.py`: Pipeline state persistence: Redis-backed state storage, checkpoints and run logs.
+- `template_defs.py`: What a pipeline template is: its steps, and the inputs the user gives (the gallery's texts included).
 - `templates.py`: Pipeline templates: ready-made stage sequences for the Templates gallery (d21 "Templates", ISS-0059).
+- `templates_library.py`: Pipeline templates for language models taught by preference and reward, generated images, text pairs, captions, video and graph data. The samples (``core/features/samples``) fill them with generated data.
 - `handlers/`: Stage handler base class and the by-name handler registry.
 - `orchestration/`: Shared-memory orchestration package.
 
@@ -118,6 +120,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/test_pipeline_validate.py`
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_run_screens.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_saved_comparisons.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
