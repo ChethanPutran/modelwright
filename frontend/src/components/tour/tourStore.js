@@ -7,21 +7,19 @@ import { create } from 'zustand';
 const TOOLBAR_TARGETS = ['notifications'];
 
 /**
- * The steps that can be shown, in one list: each section, then its features (`section` names it on both). Some
- * elements exist only while a project is open.
+ * The steps in one list: each section, then its features. `section` names the section on both; `showsPage` marks a
+ * feature whose own page is open, so that the page stays visible and its controls are marked.
  */
-export const visibleSteps = (tour, projectOpen) => (tour?.steps || [])
-  .filter((s) => projectOpen || !s.requires_project)
-  .flatMap((s) => (s.features?.length
-    ? [{ ...s, section: s.title }, ...s.features.map((f) => ({ ...f, section: s.title }))]
-    : [s]));
+export const flattenSteps = (tour) => (tour?.steps || []).flatMap((s) => (s.features?.length
+  ? [{ ...s, section: s.title }, ...s.features.map((f) => ({ ...f, section: s.title, showsPage: Boolean(f.page) }))]
+  : [s]));
 
 export const currentStep = (state) => (state.phase === 'step' ? state.steps[state.index] : null);
 
-/** Whether the step on screen points into the sidebar, so that a phone must open it. */
+/** Whether a phone must open the sidebar: the step points into it and does not show a page the sidebar would cover. */
 export const pointsIntoSidebar = (state) => {
   const step = currentStep(state);
-  return Boolean(step) && !TOOLBAR_TARGETS.includes(step.target);
+  return Boolean(step) && !step.showsPage && !TOOLBAR_TARGETS.includes(step.target);
 };
 
 const CLOSED = { phase: 'closed', tour: null, steps: [], index: 0, projectOpen: false };
@@ -30,7 +28,7 @@ export const useTourStore = create((set) => ({
   ...CLOSED,
   /** Show the welcome screen, unless the tour is already on screen. */
   open: (tour, projectOpen) => set((s) => {
-    const steps = visibleSteps(tour, projectOpen);
+    const steps = flattenSteps(tour);
     return s.phase === 'closed' && steps.length ? { phase: 'welcome', tour, steps, index: 0, projectOpen } : s;
   }),
   /** Welcome → first step → … → last step → completion screen. */

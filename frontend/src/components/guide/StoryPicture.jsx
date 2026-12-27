@@ -1,0 +1,85 @@
+// The drawings of the guided project's story (presentation only): a night sky, a planet passing in front of its star
+// while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
+import { Box } from '@mui/material';
+
+const W = 480;
+const H = 200;
+const NIGHT = '#080A1C';
+const STAR = '#FFD678';
+const TRANSIT_SECONDS = 6;
+// The planet and the point on the curve cross the picture together; the dip lies where the planet covers the star.
+const CURVE = 'M20 158 H186 C200 158 200 182 214 182 H266 C280 182 280 158 294 158 H460';
+
+// Fixed pseudo-random points, so that every render draws the same sky.
+const spread = (n, seed) => Array.from({ length: n }, (_, i) => {
+  const at = (k) => { const v = Math.sin((i + 1) * k + seed) * 43758.5453; return v - Math.floor(v); };
+  return { x: 10 + at(12.9898) * (W - 20), y: 10 + at(78.233) * (H - 20), r: 0.6 + at(37.719) * 1.6, delay: at(4.581) * 4 };
+});
+const SKY = spread(90, 1);
+const FEW = spread(26, 5);
+
+function Stars({ stars }) {
+  return stars.map((s) => <circle key={`${s.x}`} className="twinkle" style={{ animationDelay: `-${s.delay}s` }} cx={s.x} cy={s.y} r={s.r} fill="#fff" />);
+}
+
+function Transit() {
+  return (
+    <>
+      <Stars stars={FEW} />
+      <circle cx={W / 2} cy={72} r={52} fill={STAR} opacity={0.18} />
+      <circle cx={W / 2} cy={72} r={40} fill={STAR} />
+      <circle className="planet" cx={0} cy={80} r={9} fill="#1B2140" stroke="#5E78C8" strokeWidth={1} />
+      <text x={20} y={146} fill="#A9B2D6" fontSize={11}>Light we see</text>
+      <path d={CURVE} fill="none" stroke={STAR} strokeOpacity={0.35} strokeWidth={2} />
+      <path className="trace" d={CURVE} pathLength={1} fill="none" stroke={STAR} strokeWidth={3} strokeLinecap="round" />
+    </>
+  );
+}
+
+function ManyStars() {
+  // One small brightness curve per star; a single one has a dip.
+  return Array.from({ length: 24 }, (_, i) => {
+    const x = 16 + (i % 6) * 76;
+    const y = 30 + Math.floor(i / 6) * 46;
+    const planet = i === 15;
+    const wobble = 3 + (i * 7) % 5;
+    const d = planet
+      ? `M${x} ${y} h22 l5 16 h12 l5 -16 h20`
+      : `M${x} ${y} q8 ${-wobble} 16 0 t16 0 t16 0 t16 0`;
+    return <path key={i} className={planet ? 'twinkle' : undefined} d={d} fill="none" stroke={planet ? STAR : '#6F7BB0'} strokeWidth={planet ? 2.5 : 1.5} strokeLinecap="round" strokeLinejoin="round" />;
+  });
+}
+
+const PICTURES = {
+  night_sky: { draw: () => <Stars stars={SKY} />, label: 'A sky full of stars' },
+  transit: { draw: Transit, label: 'A planet passes in front of its star, and the light we see drops for a moment' },
+  many_stars: { draw: ManyStars, label: 'The brightness of many stars over time; one of them dips' },
+};
+
+export default function StoryPicture({ name }) {
+  const picture = PICTURES[name];
+  if (!picture) return null;
+  const Drawing = picture.draw;
+  return (
+    <Box
+      component="svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={picture.label}
+      sx={{
+        display: 'block', width: '100%', bgcolor: NIGHT,
+        '@keyframes twinkle': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } },
+        '@keyframes cross': { from: { transform: 'translateX(20px)' }, to: { transform: 'translateX(460px)' } },
+        '@keyframes trace': { from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } },
+        '& .planet': { transform: 'translateX(240px)' },
+        '@media (prefers-reduced-motion: no-preference)': {
+          '& .twinkle': { animation: 'twinkle 4s ease-in-out infinite' },
+          '& .planet': { animation: `cross ${TRANSIT_SECONDS}s linear infinite` },
+          '& .trace': { strokeDasharray: 1, animation: `trace ${TRANSIT_SECONDS}s linear infinite` },
+        },
+      }}
+    >
+      <Drawing />
+    </Box>
+  );
+}

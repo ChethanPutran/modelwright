@@ -52,6 +52,48 @@ def shapes_zip(seed: int = 7) -> tuple[str, bytes]:
     return "shapes.zip", buffer.getvalue()
 
 
+STAR_CLASSES = ("planet", "no_planet")
+STARS_PER_CLASS = 300
+STAR_SIDE = 64
+_STAR_READINGS = 64
+_STAR_DRAW_SIDE = 128  # drawn larger and scaled down, so the dots are smooth
+
+
+def _brightness(rng: random.Random, planet: bool) -> list[float]:
+    """Readings of one star around 0: noise and a slow wobble, and with a planet one short dip while it passes."""
+    wobble, periods, phase = rng.uniform(0, 0.10), rng.uniform(0.8, 2.5), rng.uniform(0, 2 * math.pi)
+    noise = rng.uniform(0.02, 0.06)
+    readings = [
+        wobble * math.sin(periods * 2 * math.pi * i / _STAR_READINGS + phase) + rng.gauss(0, noise)
+        for i in range(_STAR_READINGS)
+    ]
+    if planet:
+        depth, width, centre = rng.uniform(0.08, 0.4), rng.randint(5, 12), rng.randint(12, _STAR_READINGS - 13)
+        for i in range(_STAR_READINGS):
+            inside = (width / 2 + 1.5 - abs(i - centre)) / 2  # 1 in the dip, sloping to 0 at its edges
+            readings[i] -= depth * min(1.0, max(0.0, inside))
+    return readings
+
+
+def starlight_zip(seed: int = 5) -> tuple[str, bytes]:
+    """An image folder ``starlight/<planet|no_planet>/<n>.png``: the simulated brightness of one star over time per
+    image, as yellow dots on a night sky."""
+    rng = random.Random(seed)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in STAR_CLASSES:
+            for n in range(STARS_PER_CLASS):
+                image = Image.new("RGB", (_STAR_DRAW_SIDE, _STAR_DRAW_SIDE), (8, 10, 28))
+                draw = ImageDraw.Draw(image)
+                for i, reading in enumerate(_brightness(rng, name == "planet")):
+                    x, y = (i + 0.5) * _STAR_DRAW_SIDE / _STAR_READINGS, _STAR_DRAW_SIDE * (0.35 - reading)
+                    draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(255, 214, 120))
+                png = io.BytesIO()
+                image.resize((STAR_SIDE, STAR_SIDE), Image.Resampling.LANCZOS).save(png, format="PNG")
+                archive.writestr(f"starlight/{name}/{n:03d}.png", png.getvalue())
+    return "starlight.zip", buffer.getvalue()
+
+
 HOUSE_FEATURES = ("area_m2", "rooms", "bathrooms", "age_years", "garage", "distance_km", "floor", "garden_m2")
 
 

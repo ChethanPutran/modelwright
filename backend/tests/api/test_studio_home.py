@@ -5,10 +5,15 @@ dismissal."""
 from __future__ import annotations
 
 import asyncio
+import io
+import json
+import random
 import re
+import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from statistics import mean
 from typing import Any
 
 import pytest
@@ -31,7 +36,8 @@ from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.features.automations import AutomationService, get_automation_store, reset_automation_store, tick
-from backend.core.features.samples import SampleProjects
+from backend.core.features.samples import SampleProjects, data
+from backend.core.features.workspace import empty_states
 from backend.core.features.workspace import store as workspace_store
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity import auth
@@ -268,24 +274,84 @@ def test_tour_completion_and_notification_choices_keep_each_other(client: TestCl
     asyncio.run(both_orders())
 
 
-def test_tour_highlights_each_element_once_and_ends_at_help(client: TestClient) -> None:
+FRONTEND = Path(__file__).parents[3] / "frontend" / "src"
+
+
+def _tour_steps(client: TestClient) -> list[dict[str, Any]]:
     tour = client.get(f"{API}/onboarding/tour").json()
-    targets = [t for s in tour["steps"] for t in (s["target"], *(f["target"] for f in s["features"]))]
-    assert len(targets) == len(set(targets)) and targets[0] == "project" and targets[-1] == "help"
-    assert [s["target"] for s in tour["steps"] if s["requires_project"]] == ["notifications"]
     assert all(tour[k]["title"] and tour[k]["text"] for k in ("welcome", "finish", "finish_without_project"))
+    return [step for section in tour["steps"] for step in (section, *section["features"])]
 
 
 def test_tour_explains_how_to_use_every_sidebar_row(client: TestClient) -> None:
-    sections_js = Path(__file__).parents[3] / "frontend" / "src" / "navigation" / "sections.js"
-    sidebar = sections_js.read_text(encoding="utf-8").split("export const SECTIONS")[1].split("];")[0]
+    sidebar = (FRONTEND / "navigation" / "sections.js").read_text(encoding="utf-8")
+    sidebar = sidebar.split("export const SECTIONS")[1].split("];")[0]
     expected = {
         block.split("'")[0]: re.findall(r"\{ id: '([^']+)', label: '([^']+)'", block)
         for block in sidebar.split("\n    id: '")[1:]
     }
     steps = {s["target"]: s["features"] for s in client.get(f"{API}/onboarding/tour").json()["steps"]}
-    assert expected and {k: [(f["target"], f["title"]) for f in steps[k]] for k in expected} == expected
+    rows = {k: [(f["target"], f["title"]) for f in steps[k] if f["page"] == f["target"]] for k in expected}
+    assert expected and rows == expected
     assert all(f["how"] for k in expected for f in steps[k])
+
+
+def test_tour_opens_known_pages_and_names_controls_that_exist(client: TestClient) -> None:
+    pages = set(re.findall(r"\{ id: '([^']+)'", (FRONTEND / "navigation" / "sections.js").read_text(encoding="utf-8")))
+    steps = _tour_steps(client)
+    assert {s["page"] for s in steps if s["page"]} <= pages
+    # Buttons of empty screens are named by the backend.
+    texts = [f.read_text(encoding="utf-8") for f in FRONTEND.rglob("*.jsx")]
+    texts.append(json.dumps(empty_states.__dict__, default=str))
+    source = "\n".join(texts)
+    guide = client.get(f"{API}/onboarding/tour").json()["guided_project"]
+    assert {s["page"] for s in guide["steps"]} <= pages
+    steps += guide["steps"]
+    controls = {c for s in steps for h in s["how"] for c in h["controls"]} - {"Search Hugging Face Hub"}
+    assert controls and [c for c in sorted(controls) if c not in source] == []
+
+
+def test_guided_project_prepares_data_and_model_but_no_pipeline(client: TestClient) -> None:
+    guide = client.get(f"{API}/onboarding/tour").json()["guided_project"]
+    response = client.post(f"{API}/sample-projects/guided/start")
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    [dataset] = client.get(f"{API}/datasets", headers=headers).json()
+    [graph] = client.get(f"{API}/model-graphs", headers=headers).json()
+    assert graph["id"] == started["graph_id"]
+    training = started["stages"]["training"]
+    assert (training["model_graph"], training["dataset_path"]) == (graph["id"], dataset["path"])
+    # Every stage a step offers has its settings, and the user has to add it before going on.
+    offered = {s["stage"]: s["done_when"] for s in guide["steps"] if s["stage"]}
+    assert offered == {stage: f"{stage}_added" for stage in started["stages"]}
+    again = client.post(f"{API}/sample-projects/guided/start").json()
+    assert again["project_id"] != started["project_id"]
+
+
+def test_a_guided_project_that_cannot_be_filled_is_removed(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = {p["id"] for p in client.get(f"{API}/projects").json()}
+
+    def fail(*_: Any) -> None:
+        raise ValueError("no graph")
+
+    monkeypatch.setattr(SampleProjects, "_graph", fail)
+    assert client.post(f"{API}/sample-projects/guided/start").status_code == 400
+    assert {p["id"] for p in client.get(f"{API}/projects").json()} == before
+
+
+def test_starlight_data_is_deterministic_and_only_planets_dip() -> None:
+    def pictures() -> dict[str, bytes]:
+        archive = zipfile.ZipFile(io.BytesIO(data.starlight_zip()[1]))
+        return {name: archive.read(name) for name in archive.namelist()}
+
+    assert pictures() == pictures() and len(pictures()) == len(data.STAR_CLASSES) * data.STARS_PER_CLASS
+
+    def deepest_dip(planet: bool, seed: int) -> float:
+        return -min(data._brightness(random.Random(seed), planet))
+
+    dips = [mean(deepest_dip(planet, seed) for seed in range(50)) for planet in (True, False)]
+    assert dips[0] > 2 * dips[1]
 
 
 def test_a_viewer_may_record_their_own_tour() -> None:

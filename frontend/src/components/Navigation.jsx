@@ -20,6 +20,7 @@ import ProjectsHomeSidebar, { HOME_SIDEBAR_WIDTH } from './ProjectsHomeSidebar.j
 import NotificationsButton from './notifications/NotificationsButton.jsx';
 import CommandPalette from './commandPalette/CommandPalette.jsx';
 import SidebarFooter from './SidebarFooter.jsx';
+import GuidedProject from './guide/GuidedProject.jsx';
 import ProductTour from './tour/ProductTour.jsx';
 import { currentStep, pointsIntoSidebar, useTourStore } from './tour/tourStore.js';
 import { isProjectChosen } from '../services/project.js';
@@ -40,8 +41,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   // The desktop sidebar can be hidden; the choice is kept in this browser.
   const [hidden, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSED_KEY) === '1');
-  // The tour's steps point into the project sidebar, so it is shown while they run, also when it is hidden or no
-  // project is open yet.
+  // The tour's steps point into the project sidebar, so it is shown while they run, also when it is hidden.
   const touring = useTourStore((s) => Boolean(currentStep(s)));
   const tourInSidebar = useTourStore(pointsIntoSidebar);
   const collapsed = hidden && !touring;
@@ -75,7 +75,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
     [listSlot, besideSlot, inspectorSlot],
   );
   const location = useLocation();
-  const chosen = isProjectChosen();
+  // The tour shows every page, also before a project is opened.
+  const chosen = touring || isProjectChosen();
   // The projects home has its own sidebar (projects, Platform rows); until a project is opened every route shows the
   // projects page (ISS-0057), so it has that sidebar too.
   const home = !touring && (!chosen || location.pathname === '/projects');
@@ -178,6 +179,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
     <>
       <AppBar
         ref={setAppBar}
+        data-tour-page
         position="fixed"
         sx={{
           width: { sm: contentWidth },
@@ -272,6 +274,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       <Box
         ref={setListSlot}
         aria-label="List"
+        data-tour-page
         sx={{
           display: listWidth ? 'block' : 'none',
           position: { xs: 'static', sm: 'fixed' },
@@ -292,6 +295,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       <Box
         ref={setInspectorSlot}
         aria-label="Inspector"
+        data-tour-page
         sx={{
           display: inspectorWidth ? 'block' : 'none',
           position: { xs: 'static', sm: 'fixed' },
@@ -309,6 +313,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
 
       <Box
         component="main"
+        data-tour-page
         sx={{
           flexGrow: 1,
           px: '20px',
@@ -327,7 +332,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           <ToolbarSlotContext.Provider value={toolbarSlot}>{children}</ToolbarSlotContext.Provider>
         </PageChromeContext.Provider>
       </Box>
-      <ProductTour />
+      <ProductTour sidebarWidth={isMobile ? 0 : sidebarWidth} />
+      <GuidedProject sidebarWidth={isMobile ? 0 : sidebarWidth} />
     </>
   );
 };

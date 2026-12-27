@@ -2,11 +2,21 @@
 
 ## Product tour
 
-The first time you open Modelwright, a tour shows you around: it highlights each section of the sidebar and then every
-page in it, with how to use it. Use **Next** and **Previous** (or the arrow keys), **Skip section** to go on to the next
+The first time you open Modelwright, a tour shows you around: it opens every page, says what it is for and how to use it,
+and marks the buttons it talks about with the same numbers as in the text. It changes nothing and brings you back to
+where you started. Use **Next** and **Previous** (or the arrow keys), **Skip section** to go on to the next
 section, and **Skip tour** (or Esc) to leave. Once finished or
 skipped it does not start by itself again, in any browser. To repeat it, open **Help** (the question mark at the bottom
 of the sidebar) and choose **Take the tour**. With sign-in off, everyone on the server counts as the same user.
+
+### Build a project step by step
+
+Instead of looking around you can build something: choose **Hidden planets** on the tour's first or last screen, or
+**Help → Build a project step by step**. It first tells the problem (planets around other stars are too faint to
+photograph, but a star dims when one passes in front of it), then creates a project with 600 simulated stars and a small
+model. You add the training and evaluation stages, run them and read the result with the app's own buttons; a card says
+what to do and why, and goes on once a step is done. **Leave** keeps your place: **Help → Continue the guided project**
+in the same browser. The project is a normal one, so delete it like any other.
 
 ## Settings
 

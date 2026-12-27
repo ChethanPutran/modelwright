@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from itertools import pairwise
 from typing import Any, Protocol
 
@@ -12,6 +14,7 @@ from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.instantiate import instantiate as size_template
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
+from backend.core.features.samples import guided
 from backend.core.features.samples.catalog import Sample, sample
 from backend.core.features.samples.starters import starter
 from backend.core.pipeline.engine import templates
@@ -104,20 +107,33 @@ class SampleProjects:
         saved = self.graphs.create(ModelPackage.model_validate(sized["package"]), project_id, author)
         return str(saved["id"])
 
-    async def _contents(self, s: Sample, project_id: str, creator: str, author: dict[str, Any]) -> str:
-        """Put the dataset, the graph and the saved pipeline of ``s`` in a new project; returns the pipeline's id.
-        On failure the project and what was made in it are deleted, so no half-made project is left."""
+    @asynccontextmanager
+    async def _removed_on_failure(self, s: Sample, project_id: str) -> AsyncIterator[None]:
+        """If filling the project fails, delete it and what was made in it, so no half-made project is left."""
         try:
-            dataset = await asyncio.to_thread(self._dataset, s, project_id)
-            graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
-            graph_id = await asyncio.to_thread(self._graph, s, dataset, project_id, graph_author)
-            document = pipeline_document(s, dataset["path"] if dataset else None, graph_id)
-            saved = await self.definitions.create_definition(project_id, s.title, document, author)
+            yield
         except Exception:
             logger.exception("Filling project %s from %s failed; removing it", project_id, s.id)
             await asyncio.to_thread(self._discard, project_id)
             await self.projects.delete_project(project_id)
             raise
+
+    async def _data_and_graph(
+        self, s: Sample, project_id: str, creator: str, author: dict[str, Any]
+    ) -> tuple[str | None, str | None]:
+        """Create the dataset and the graph of ``s``, where it has them; returns the dataset's path and the graph's id."""
+        dataset = await asyncio.to_thread(self._dataset, s, project_id)
+        graph_author = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
+        graph_id = await asyncio.to_thread(self._graph, s, dataset, project_id, graph_author)
+        return (dataset["path"] if dataset else None), graph_id
+
+    async def _contents(self, s: Sample, project_id: str, creator: str, author: dict[str, Any]) -> str:
+        """Put the dataset, the graph and the saved pipeline of ``s`` in a new project; returns the pipeline's id.
+        On failure the project is removed."""
+        async with self._removed_on_failure(s, project_id):
+            dataset_path, graph_id = await self._data_and_graph(s, project_id, creator, author)
+            document = pipeline_document(s, dataset_path, graph_id)
+            saved = await self.definitions.create_definition(project_id, s.title, document, author)
         logger.info("%s filled project %s (pipeline %s)", s.id, project_id, saved["id"])
         return str(saved["id"])
 
@@ -136,6 +152,23 @@ class SampleProjects:
             "project": {**project, "role": "admin", "is_default": False, "stats": None},
             "pipeline_id": pipeline_id,
             "job_id": None,
+        }
+
+    async def start_guided(self, creator: str, author: dict[str, Any]) -> dict[str, Any]:
+        """Create the guided project with its data and model graph only; returns GuidedProjectStarted. ``stages`` are
+        the filled-in settings of the stages the user adds."""
+        s = guided.SAMPLE
+        project = await self._project(s, creator)
+        async with self._removed_on_failure(s, project["id"]):
+            dataset_path, graph_id = await self._data_and_graph(s, project["id"], creator, author)
+        logger.info("Guided project %s created project %s", s.id, project["id"])
+        return {
+            "project_id": project["id"],
+            "graph_id": graph_id,
+            "stages": {
+                stage: {k: _fill(v, dataset_path, graph_id) for k, v in config.items()}
+                for stage, config in s.settings.items()
+            },
         }
 
     async def from_template(
