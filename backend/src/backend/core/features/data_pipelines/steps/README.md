@@ -47,6 +47,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_catalog_icons.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_fused_build.py`

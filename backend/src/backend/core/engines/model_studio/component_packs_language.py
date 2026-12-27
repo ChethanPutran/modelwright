@@ -531,4 +531,4 @@ def language_components() -> list[Component]:
 
 
 if "core.attn.CrossAttention@1" not in COMPONENTS:
-    register(language_components(), [{"id": "ssm", "label": "State space"}])
+    register(language_components(), [{"id": "ssm", "label": "State space", "icon": "wave"}])

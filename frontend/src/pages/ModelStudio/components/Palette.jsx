@@ -84,7 +84,8 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
                         onDoubleClick={() => onAdd(c.id)}
                         sx={{ ...ROW, color: c.subgraph ? 'info.main' : 'text.primary', opacity: c.available === false ? 0.5 : 1 }}
                       >
-                        {c.label}
+                        <DesignIcon name={c.ui?.icon} size={14} color={c.subgraph ? 'info.main' : 'text.secondary'} />
+                        <Box component="span" title={c.label} sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</Box>
                       </Box>
                     </Tooltip>
                   ))}
@@ -96,8 +97,8 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
         {ports && (
           <>
             <Typography sx={HEADER}>Graph</Typography>
-            <Box sx={{ ...ROW, cursor: 'pointer' }} onDoubleClick={() => onAddPort('$in')} title="Double-click to add a graph input">Input</Box>
-            <Box sx={{ ...ROW, cursor: 'pointer' }} onDoubleClick={() => onAddPort('$out')} title="Double-click to add a graph output">Output</Box>
+            <Box sx={{ ...ROW, cursor: 'pointer' }} onDoubleClick={() => onAddPort('$in')} title="Double-click to add a graph input"><DesignIcon name="sources" size={14} color="text.secondary" />Input</Box>
+            <Box sx={{ ...ROW, cursor: 'pointer' }} onDoubleClick={() => onAddPort('$out')} title="Double-click to add a graph output"><DesignIcon name="upload" size={14} color="text.secondary" />Output</Box>
           </>
         )}
         {grouped.length === 0 && !ports && (

@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates_language import language_templates
 from backend.core.engines.model_studio.templates_modern import modern_templates
@@ -398,6 +399,7 @@ class TemplateChoice(BaseModel):
     )
     task_id: str | None = Field(None, description="task it is ranked for, e.g. 'classification'; null: any")
     description: str = Field(description="one line under the name")
+    icon: str = Field(description="name of the icon the UI draws for it: its modality's")
     rank_label: str | None = Field(
         None, description="badge when the list is ranked: 'Best match', 'Good' or 'Custom' (a graph for any task)"
     )
@@ -423,7 +425,8 @@ def _size(template_id: str) -> dict[str, Any]:
 
 def _choice(template: dict[str, Any], **extra: Any) -> TemplateChoice:
     fields = {k: v for k, v in template.items() if k in TemplateChoice.model_fields}
-    return TemplateChoice(**{**fields, **_size(template["id"]), **extra})
+    icon = modality_icon(template["modality"])
+    return TemplateChoice(**{"icon": icon, **fields, **_size(template["id"]), **extra})
 
 
 def listed() -> list[TemplateChoice]:

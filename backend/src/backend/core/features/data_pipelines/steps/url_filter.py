@@ -118,6 +118,7 @@ STEPS = [
         id="filter_by_domain",
         name="Filter by domain",
         category="transform",
+        icon="globe",
         description="Drops the rows whose URL is on a list of domains (a blacklist), or keeps only those. A domain "
         "covers its subdomains; the list is typed in or read from a file with one domain per line.",
         settings=UrlFilterSettings,

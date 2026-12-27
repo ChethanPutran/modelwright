@@ -2,6 +2,7 @@
 // components and their editor. Data: GET /model-studio/components and /model-studio/custom-components.
 import { useState } from 'react';
 import { Alert, Box, Button, CircularProgress, InputBase } from '@mui/material';
+import DesignIcon from '../../../../components/ui/DesignIcon';
 import InspectorPane from '../../../../components/ui/InspectorPane';
 import ViewFrame from '../../../../components/ui/ViewFrame';
 import CountedList from '../../../../components/ui/CountedList';
@@ -42,6 +43,7 @@ function ComponentCard({ c, badge, draft, selected, onClick, note }) {
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <DesignIcon name={c.ui?.icon || 'components'} size={15} color="primary.main" />
         <Box component="span" sx={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label || c.name}</Box>
         <Box sx={{ flex: 1 }} />
         {badge && <Box component="span" sx={{ fontSize: 10, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
