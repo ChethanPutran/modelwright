@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeType
+from backend.common.enums import ExecutionEvent, JobPriority, JobStatus, NodeStatus, NodeType
 from backend.common.job_models import BaseJob
 from backend.core.engines.runs.models import Pipeline, PipelineNode
 from backend.core.pipeline.compute.metering import PEAK_KEY, PLACEMENT_KEY
@@ -1223,14 +1223,7 @@ class PipelineOrchestrator:
 
     async def get_execution_status(self, execution_id: UUID) -> dict[str, Any]:
         if execution_id not in self.active_executions:
-            pipeline = await self.state_manager.load_state(execution_id)
-            if pipeline:
-                return {
-                    "execution_id": execution_id,
-                    "status": "completed",
-                    "pipeline": pipeline.name,
-                }
-            return {"error": "Execution not found"}
+            return await self._ended_execution_status(execution_id)
 
         context = self.active_executions[execution_id]
         return {
@@ -1250,6 +1243,34 @@ class PipelineOrchestrator:
             "node_results": context.node_results,
             "errors": context.errors,
         }
+
+    async def _ended_execution_status(self, execution_id: UUID) -> dict[str, Any]:
+        """The status of a run this process no longer holds, from the run history (ISS-0603)."""
+        run = await self.run_store.get(str(execution_id)) if self.run_store is not None else None
+        if run is not None:
+            done, failed, total = len(run.get("completed_nodes") or []), len(run.get("failed_nodes") or []), run["nodes"]
+            return {
+                "execution_id": execution_id,
+                "status": run["status"],
+                "pipeline_name": run.get("pipeline_name"),
+                "completed_nodes": done,
+                "failed_nodes": failed,
+                "total_nodes": total,
+                "progress": done / total * 100 if total else 0,
+                "start_time": run.get("started_at"),
+                "end_time": run.get("ended_at"),
+                "errors": {s["node_id"]: s["error"] for s in run.get("steps") or [] if s.get("error")},
+            }
+        # Without run history only the saved state is left: say how its steps ended, never assume success.
+        pipeline = await self.state_manager.load_state(execution_id)
+        if pipeline is None:
+            return {"error": "Execution not found"}
+        steps = {node.status for node in pipeline.nodes.values()}
+        if NodeStatus.FAILED in steps:
+            status = "failed"
+        else:
+            status = "completed" if steps <= {NodeStatus.COMPLETED, NodeStatus.SKIPPED} else "cancelled"
+        return {"execution_id": execution_id, "status": status, "pipeline_name": pipeline.name}
 
     async def cancel_execution(self, execution_id: UUID) -> bool:
         if execution_id in self.active_executions:

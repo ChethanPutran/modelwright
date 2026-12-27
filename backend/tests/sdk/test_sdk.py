@@ -133,6 +133,8 @@ def test_runs_detail_failure_metrics_and_logs_of_a_stored_run(client: Client, ht
     assert http.portal is not None
     refuse = controller.get_orchestrator().record_refused_run  # a failed run without starting anything
     run_id = str(http.portal.call(refuse, definition, "Prepare has no dataset_path", "default"))
+    status = client.runs.wait(run_id, timeout=5)  # not in the server's memory: read from the run history (ISS-0603)
+    assert status["status"] == "failed" and status["progress"] == 0
     detail = client.runs.detail(run_id)
     assert detail["status"] == "failed" and [s["status"] for s in detail["steps"]] == ["failed", "pending"]
     assert "no dataset_path" in client.runs.failure(run_id)["message"]
