@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates_language import language_templates
+from backend.core.engines.model_studio.templates_modern import modern_templates
 from backend.core.engines.model_studio.validator import analyze, report
 
 GAP = 110  # vertical spacing used for the default layout
@@ -373,10 +374,10 @@ def _templates() -> list[dict[str, Any]]:
 
 
 def _gallery() -> list[dict[str, Any]]:
-    """The templates above and the language / vision-transformer ones, with the blank graph last."""
+    """The templates above, the language / vision-transformer ones and the recent ones, with the blank graph last."""
     base = _templates()
     blank = [t for t in base if t["id"] == "blank"]
-    return [t for t in base if t["id"] != "blank"] + language_templates() + blank
+    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + blank
 
 
 TEMPLATES = _gallery()

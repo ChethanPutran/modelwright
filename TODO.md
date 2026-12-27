@@ -335,3 +335,51 @@ multi-node, PySpark).
 - [x] CTGAN for the fitted-table generator, written on PyTorch and scikit-learn (the `ctgan` package is BUSL-1.1).
 - [x] TTS: kind `audio.speech` with SpeechT5 and audio datasets (D25 §8.17).
 - [ ] Phase 4b leftovers: diffusion on a GPU compute unit (D23) and from a local model folder; an ASR round-trip check for speech.
+
+## Starter library and generative model templates (gap check 2026-12-27)
+
+What the platform has on `main` against a proposed library of 39 generative templates and separate training strategies.
+
+| Area | On `main` (2026-12-27) | Missing |
+|---|---|---|
+| Text | GPT, Llama-style, MoE, Mamba, encoder-decoder | Titans/test-time training, RWKV/xLSTM, diffusion LM, speculative decoding |
+| Image | GAN, VAE, diffusion and flow-matching training | Latent diffusion, MeanFlow/consistency, VQ tokenizer models, text conditioning |
+| Video | Classification only | All 8 generation templates |
+| Audio | Keyword classification; synthetic speech data | All 8 templates, including speech recognition |
+| Multimodal | Image captioning, image + question | All 4 generation templates |
+| Fine-tuning | Full, LoRA | QLoRA, prefix/prompt tuning, unfreezing |
+| RL and preferences | None | All 10 (DPO, PPO, GRPO, RLHF, RLAIF first) |
+| Distillation | None | All 10 |
+| Efficiency | Mixed precision, accumulation, EMA, DDP, FSDP | Muon, gradient checkpointing, tensor/pipeline parallelism |
+| Generation metrics | Perplexity, BLEU, CIDEr | FID, CLIP score, FVD, FAD |
+
+Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, large GPU).
+
+1. Current plan:
+   - [x] Looped Transformer, latent attention + MoE, differential Transformer, Mamba hybrid and DiT templates. Branch
+     `feat/starter-library`.
+   - [ ] Preference and reinforcement learning on the fine-tuning stage: DPO and its variants, reward model, PPO, GRPO;
+     RLAIF as a data-pipeline step in which a model judges pairs of answers.
+   - [ ] Starter library: datasets of each type (text, text-text, preference, image, image-text, video, video-text,
+     graph, audio, table) with a data pipeline, a model and a training pipeline ready to run.
+2. - [ ] Distillation (logits, features, self-distillation) and the Muon optimizer.
+3. - [ ] Elastic looped DiT (ELT, arXiv 2604.09168) and MeanFlow (with representation autoencoders: arXiv 2511.13019);
+     looped language-model training recipes (arXiv 2610.00673, 2610.23036).
+4. - [ ] Graph networks: a reader for graph datasets, GAT, GIN and a graph Transformer, node and graph prediction. FID,
+     precision/recall and CLIP score for generated images.
+5. - [ ] A tiny video DiT with flow matching (FVD), then a neural audio codec with an autoregressive Transformer (FAD).
+6. - [ ] Later: Titans and test-time training, video world models, a unified multimodal generator. Tensor, pipeline and
+     expert parallelism wait for hardware to test them on.
+
+Guided projects after "Hidden planets" and "Safe wells", one PR each, with attention and Transformer blocks written by us
+instead of torch's. They include engine work the roadmap needs:
+
+- [ ] Diffusion and flow matching: save and show the generated pictures, which training throws away now.
+- [ ] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrap
+  `nn.MultiheadAttention` and `nn.Transformer*`.
+- [ ] Image captioning and video classification (training exists).
+- [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
+- [ ] Video generation: the same work as roadmap item 5; build it once.
+- [ ] Live video question answering: needs a video-text trainer (data can be featurized, nothing trains on it).
+- [ ] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
+  backend catalogs.
