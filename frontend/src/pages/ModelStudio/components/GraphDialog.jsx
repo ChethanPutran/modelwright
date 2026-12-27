@@ -20,6 +20,7 @@ import {
   Typography,
 } from '@mui/material';
 import { DeleteOutline } from '@mui/icons-material';
+import { DesignIcon } from '../../../components/ui';
 
 const GraphDialog = ({ open, initialTab, templates, saved, savedError, savedLoading, onClose, onTemplate, onOpen, onDelete }) => {
   const [tab, setTab] = useState(initialTab || 'templates');
@@ -37,7 +38,8 @@ const GraphDialog = ({ open, initialTab, templates, saved, savedError, savedLoad
               <Card key={t.id} variant="outlined">
                 <CardActionArea onClick={() => onTemplate(t)} sx={{ height: '100%' }}>
                   <CardContent>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <DesignIcon name={t.icon} size={16} color="primary.main" />
                       {t.name}
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'primary.main', display: 'block' }}>

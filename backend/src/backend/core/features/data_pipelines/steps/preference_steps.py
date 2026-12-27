@@ -183,6 +183,7 @@ STEPS = [
     StepDef(
         id="text_template",
         name="Join columns into text",
+        icon="textLines",
         category="transform",
         description="Fills a template with the row's columns, for example a question and its answer as one training text.",
         settings=TextTemplateSettings,
@@ -192,6 +193,7 @@ STEPS = [
     StepDef(
         id="judge_preferences",
         name="Judge answers",
+        icon="compare",
         category="transform",
         description="A language model picks the better of two answers (RLAIF): writes chosen, rejected and how sure it was.",
         settings=JudgeSettings,
@@ -202,6 +204,7 @@ STEPS = [
     StepDef(
         id="filter_preferences",
         name="Filter answer pairs",
+        icon="filterLines",
         category="transform",
         description="Drops chosen/rejected pairs that are empty, equal, too close to call or lopsided in length.",
         settings=FilterPreferencesSettings,

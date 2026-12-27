@@ -9,6 +9,8 @@ import 'reactflow/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { categoryColor } from '../../DataPipelines/categories';
+import DesignIcon from '../../../components/ui/DesignIcon';
+import { getStageDefinition } from '../../../constants/pipelineStages';
 import AlignGuideLines from '../../../components/ui/AlignGuideLines';
 import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../../components/ui/CanvasZoomControls';
 import { snapChanges } from '../../../utils/alignGuides';
@@ -69,7 +71,10 @@ function StageNode({ data }) {
         boxShadow: running ? (t) => `0 0 0 4px ${alpha(t.palette.primary.main, 0.18)}` : '0 1px 3px rgba(0,0,0,0.08)',
       }}
     >
-      <Box component="span" sx={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>{node.name}</Box>
+      <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
+        <DesignIcon name={getStageDefinition(node.type)?.icon} size={13} color="primary.main" />
+        <Box component="span" title={node.name} sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{node.name}</Box>
+      </Box>
       {running ? (
         <>
           <Box component="span" sx={{ fontSize: 11, color: 'info.main', flexShrink: 0 }}>{runningDetail(node.run)}</Box>

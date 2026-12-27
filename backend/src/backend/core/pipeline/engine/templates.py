@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 
 MODALITY_LABELS: dict[str, str] = {
@@ -344,6 +345,7 @@ class PipelineTemplate(BaseModel):
     description: str
     modality: str
     modality_label: str
+    icon: str = Field(description="Name of the icon the UI draws for it: its modality's")
     tags: list[str]
     steps: list[TemplateStep]
     inputs: list[TemplateInput]
@@ -445,6 +447,7 @@ def _describe(template: TemplateDef, catalog: dict[str, dict[str, Any]]) -> Pipe
         description=template.description,
         modality=template.modality,
         modality_label=MODALITY_LABELS.get(template.modality, template.modality),
+        icon=modality_icon(template.modality),
         tags=template.tags,
         steps=[
             TemplateStep(

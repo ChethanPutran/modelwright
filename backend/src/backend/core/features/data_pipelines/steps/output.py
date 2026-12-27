@@ -94,6 +94,7 @@ STEPS = [
         id="write_dataset",
         name="Write dataset",
         category="output",
+        icon="datasets",
         description="Writes the result as a new dataset version.",
         settings=OutputSettings,
         run=run_output,

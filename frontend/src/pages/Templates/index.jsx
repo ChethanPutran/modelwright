@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { InspectorPane, SegmentedControl, useConfirm } from '../../components/ui';
+import { DesignIcon, InspectorPane, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import MediaCard from '../../components/ui/MediaCard.jsx';
 import StepNumber from '../../components/ui/StepNumber.jsx';
@@ -46,6 +46,7 @@ function TemplateCard({ template, index, selected, onSelect }) {
       selected={selected}
       onClick={onSelect}
     >
+      <DesignIcon name={template.icon} size={26} color="common.white" sx={{ mr: '4px' }} />
       {template.chips.map((chip) => (
         <Box key={chip} component="span" sx={{ px: '7px', py: '3px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.92)', fontSize: 10, fontWeight: 600, lineHeight: 'normal', color: 'text.primary' }}>
           {chip}

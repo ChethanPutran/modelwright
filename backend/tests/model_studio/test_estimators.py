@@ -95,7 +95,8 @@ AVAILABLE = [d for d in estimators.DEFINITIONS if d.available]
 
 def test_family_is_in_the_catalog_with_schemas_from_the_config_models() -> None:
     cat = catalog()
-    assert {"id": "estimator", "label": "Classical ML (scikit-learn)", "group": "Classical ML"} in cat["categories"]
+    category = {"id": "estimator", "label": "Classical ML (scikit-learn)", "icon": "decisionTree", "group": "Classical ML"}
+    assert category in cat["categories"]
     manifests = {c["name"]: c for c in cat["components"] if c["category"] == "estimator"}
     assert set(manifests) == {d.id for d in estimators.DEFINITIONS}
     forest = manifests["estimator.ensemble.RandomForestClassifier"]["params_schema"]["properties"]

@@ -381,5 +381,5 @@ instead of torch's. They include engine work the roadmap needs:
 - [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
 - [ ] Video generation: the same work as roadmap item 5; build it once.
 - [ ] Live video question answering: needs a video-text trainer (data can be featurized, nothing trains on it).
-- [ ] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
+- [x] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
   backend catalogs.

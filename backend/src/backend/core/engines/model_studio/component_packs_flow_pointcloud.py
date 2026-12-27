@@ -200,8 +200,8 @@ def _knn(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
 # ---- components ---------------------------------------------------------------------------------------------------
 
 CATEGORIES = [
-    {"id": "flow", "label": "Normalizing flows"},
-    {"id": "pointcloud", "label": "Point clouds"},
+    {"id": "flow", "label": "Normalizing flows", "icon": "exchange"},
+    {"id": "pointcloud", "label": "Point clouds", "icon": "points"},
 ]
 
 _FLOW_OUTPUTS = ["out", "logdet"]

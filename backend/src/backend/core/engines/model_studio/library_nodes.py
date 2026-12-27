@@ -32,7 +32,7 @@ from backend.core.engines.model_studio.external import MAX_INPUTS, SYMBOL_MARKS,
 from backend.core.engines.model_studio.shapes import DTYPES, ShapeEnv, ShapeError, TensorType
 
 ALLOWED_PREFIXES = ("torch.", "torchvision.", "timm.", "transformers.")
-CATEGORY = {"id": "library", "label": "Library modules (imported)"}
+CATEGORY = {"id": "library", "label": "Library modules (imported)", "icon": "artifacts"}
 HELPER = "mgir_library"
 FIRST = "mgir_first"
 TAGS = ("$config", "$class", "$partial", "$dtype", "$tuple", "$input")

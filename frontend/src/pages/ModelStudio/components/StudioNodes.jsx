@@ -7,6 +7,7 @@ import { BaseEdge, EdgeLabelRenderer, Handle, Position, getSmoothStepPath, getSt
 import { Box, Chip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { MONO_STACK } from '../../../components/Theme';
+import DesignIcon from '../../../components/ui/DesignIcon.jsx';
 import { ThreadPin } from './views/CommentsPanel.jsx';
 import { CARD_BOTTOM, CARD_TOP } from '../constants.js';
 
@@ -58,10 +59,10 @@ const cardHandles = (ports, type) => ports.flatMap((p, i) => {
 });
 
 /**
- * A node drawn as a card: a coloured square and the title over a caption. `presence` ({name, color}) marks the node a
+ * A node drawn as a card: its icon in the colour of its kind and the title over a caption. `presence` ({name, color}) marks the node a
  * co-editor is on (a coloured border and name tag), `pin` the open comment thread on it.
  */
-function Card({ title, caption, kind, selected, severity, presence, pin, inputs = [], outputs = [] }) {
+function Card({ title, caption, kind, icon, selected, severity, presence, pin, inputs = [], outputs = [] }) {
   const tone = severity ? SEVERITY[severity] : presence ? presence.color : selected ? 'primary.main' : null;
   return (
     <Box
@@ -75,7 +76,7 @@ function Card({ title, caption, kind, selected, severity, presence, pin, inputs 
     >
       {cardHandles(inputs, 'target')}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', p: '7px 10px', borderBottom: 1, borderColor: 'graph.softLine' }}>
-        <Box component="span" sx={{ width: 8, height: 8, flexShrink: 0, borderRadius: '2px', bgcolor: KIND[kind] }} />
+        <DesignIcon name={icon} size={13} color={KIND[kind]} />
         <Box component="span" sx={{ fontWeight: 600, flexGrow: 1, minWidth: 0 }}>{title}</Box>
       </Box>
       <Box sx={{ p: '6px 10px 8px', color: 'text.secondary', lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{caption}</Box>
@@ -155,6 +156,7 @@ export const ComponentNode = memo(({ data, selected }) => {
         title={node.label || manifest?.label || node.op}
         caption={detail || node.id}
         kind={manifest?.category === 'loss' ? 'loss' : 'module'}
+        icon={manifest?.ui?.icon || 'components'}
         selected={selected}
         severity={severity}
         presence={presence}
@@ -170,8 +172,8 @@ export const ComponentNode = memo(({ data, selected }) => {
       {inputs.map((p, i) => (
         <Handle key={p.name} id={p.name} type="target" position={Position.Top} style={handleStyle(i, inputs.length)} />
       ))}
-      {/* The small coloured square of the card design, then the name, the headline settings and the output size. */}
-      <Box component="span" aria-hidden="true" sx={{ width: 8, height: 8, flexShrink: 0, borderRadius: '2px', bgcolor: KIND[manifest?.category === 'loss' ? 'loss' : 'module'] }} />
+      {/* The component's icon in the colour of its kind, then the name, the headline settings and the output size. */}
+      <DesignIcon name={manifest?.ui?.icon || 'components'} size={14} color={KIND[manifest?.category === 'loss' ? 'loss' : 'module']} />
       <Box component={bold ? 'b' : 'span'} sx={{ flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{node.label || manifest?.label || node.op}</Box>
       {detail && <Box component="span" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flexGrow: 1 }}>{detail}</Box>}
       {size && <Box component="span" title={`Output ${size}`} sx={{ ml: 'auto', flexShrink: 0, fontFamily: MONO_STACK, fontSize: 10, color: 'text.secondary' }}>{size}</Box>}
@@ -187,10 +189,11 @@ export const ComponentNode = memo(({ data, selected }) => {
 });
 ComponentNode.displayName = 'ComponentNode';
 
-const IOBox = ({ name, kind, selected, severity, children }) => (
+const IOBox = ({ name, icon, kind, selected, severity, children }) => (
   <Box sx={nodeBox(selected, severity, true)}>
     {children}
     <Badge severity={severity} />
+    <DesignIcon name={icon} size={14} color={KIND.input} />
     <b>{name}</b>
     <Box component="span" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kind}</Box>
   </Box>
@@ -199,10 +202,10 @@ const IOBox = ({ name, kind, selected, severity, children }) => (
 export const GraphInputNode = memo(({ data, selected }) => {
   const { port, severity, card } = data;
   if (card) {
-    return <Card title={port.label || port.name} caption={port.note || typeCaption(port.type) || 'input'} kind="input" selected={selected} severity={severity} outputs={[port]} />;
+    return <Card title={port.label || port.name} caption={port.note || typeCaption(port.type) || 'input'} kind="input" icon="sources" selected={selected} severity={severity} outputs={[port]} />;
   }
   return (
-    <IOBox name={port.label || port.name} kind="input" selected={selected} severity={severity}>
+    <IOBox name={port.label || port.name} icon="sources" kind="input" selected={selected} severity={severity}>
       <Handle id={port.name} type="source" position={Position.Bottom} style={handleStyle(0, 1)} />
     </IOBox>
   );
@@ -212,10 +215,10 @@ GraphInputNode.displayName = 'GraphInputNode';
 export const GraphOutputNode = memo(({ data, selected }) => {
   const { port, severity, role, card } = data;
   if (card) {
-    return <Card title={port.label || port.name} caption={port.note || (role ? `output → ${role}` : 'output')} kind="input" selected={selected} severity={severity} inputs={[port]} />;
+    return <Card title={port.label || port.name} caption={port.note || (role ? `output → ${role}` : 'output')} kind="input" icon="upload" selected={selected} severity={severity} inputs={[port]} />;
   }
   return (
-    <IOBox name={port.label || port.name} kind={role ? `output → ${role}` : 'output'} selected={selected} severity={severity}>
+    <IOBox name={port.label || port.name} icon="upload" kind={role ? `output → ${role}` : 'output'} selected={selected} severity={severity}>
       <Handle id={port.name} type="target" position={Position.Top} style={handleStyle(0, 1)} />
     </IOBox>
   );

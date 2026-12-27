@@ -121,6 +121,7 @@ STEPS = [
         id="caption_images",
         name="Caption images",
         category="transform",
+        icon="caption",
         description="A vision-language model writes a caption for each image (SmolVLM-256M by default).",
         settings=CaptionSettings,
         run=run_caption,
