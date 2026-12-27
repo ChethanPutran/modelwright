@@ -343,7 +343,7 @@ Difficulty: single-process checkpointing is Straightforward. Sharded and async c
 
 | | Language models (`core/engines/ml/modalities/text/trainer.py`) | Graph models (`core/engines/model_studio/trainer.py`) |
 |---|---|---|
-| Optimizer | `adamw`, `sgd`, `adafactor` → `TrainingArguments.optim` | `adamw`, `sgd` (adafactor is refused) |
+| Optimizer | `adamw`, `sgd`, `adafactor` → `TrainingArguments.optim` | `adamw`, `sgd` (adafactor is refused). Both also take the other torch optimizers and `muon` (`ml/training/muon.py`: Muon on weight matrices, AdamW on embeddings, convolutions, norms and biases; not with FSDP or DeepSpeed, which split the matrices) |
 | Schedule | `cosine`, `linear`, `constant` after `warmup_ratio` | `cosine`, `linear`, `constant` |
 | Gradient clip | `max_grad_norm` | `clip_grad_norm_` |
 | Mixed precision | `no`, `fp16` (GPU only; on CPU it trains in fp32 and the summary says so), `bf16` | fp32 |
