@@ -105,6 +105,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
