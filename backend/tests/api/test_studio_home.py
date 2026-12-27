@@ -393,7 +393,7 @@ def test_automation_crud_with_revisions_and_project_isolation(client: TestClient
     assert saved.status_code == 200 and saved.json()["revision"] == 2
     assert client.put(path, json={**WRITE, "base_revision": 1}).status_code == 409
     paused = client.patch(path, json={"enabled": False}).json()
-    assert paused["status"] == "paused"
+    assert paused["status"] == "paused" and paused["revision"] == 3  # an open editor follows it (ISS-0463)
     elsewhere = {"X-Project-Id": _other_project(client)}
     assert client.get(path, headers=elsewhere).status_code == 404
     assert client.get(f"{API}/automations", headers=elsewhere).json() == []
