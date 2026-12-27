@@ -1434,6 +1434,14 @@ class PipelineOrchestrator:
             logs = [line for line in logs if f"] [{step}] " in str(line)]
         return logs
 
+    async def knows_run(self, execution_id: UUID) -> bool:
+        """Whether the run exists: held here, in the run history or in the saved state (ISS-0483)."""
+        if execution_id in self.active_executions:
+            return True
+        if self.run_store is not None and await self.run_store.get(str(execution_id)) is not None:
+            return True
+        return await self.state_manager.load_state(execution_id) is not None
+
     async def get_execution_metrics(self, execution_id: UUID, node_id: str | None = None) -> dict[str, Any]:
         """Stored chart points of a run, ``{node_id: {metric: [[step, value], ...]}}`` (ISS-0004)."""
         if self.run_store is None:

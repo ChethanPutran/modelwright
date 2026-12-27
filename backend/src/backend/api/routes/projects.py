@@ -22,7 +22,13 @@ from backend.core.features.workspace.store import get_workspace_store
 from backend.core.pipeline.engine.templates import TemplateNotFound
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
-from backend.core.tenancy.identity.store import IdentityError, Principal, Role, get_identity_store
+from backend.core.tenancy.identity.store import (
+    IdentityError,
+    IdentityNotFoundError,
+    Principal,
+    Role,
+    get_identity_store,
+)
 from backend.core.tenancy.project_templates import PROJECT_TEMPLATES, ProjectTemplate
 from backend.dependencies.studio import get_sample_projects
 
@@ -295,6 +301,8 @@ async def remove_member(project_id: str, user_id: str, principal: Principal = De
     await _require_project_role(principal, project_id, "admin")
     try:
         await get_identity_store().remove_member(project_id, user_id)
+    except IdentityNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except IdentityError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     logger.info("Project %s: %s removed (by %s)", project_id, user_id, principal.subject)

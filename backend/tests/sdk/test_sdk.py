@@ -116,6 +116,9 @@ def test_runs_projects_and_lists_go_through_the_api(client: Client, http: TestCl
     assert client.datasets.list() == [] and client.models.list() == [] and client.deployments.list() == []
     with pytest.raises(ModelwrightError):
         client.runs.get("00000000-0000-4000-8000-000000000000")
+    with pytest.raises(ModelwrightError) as missing:  # ISS-0483
+        client.runs.logs("00000000-0000-4000-8000-000000000000")
+    assert missing.value.status_code == 404
     project = http.post("/api/v1/projects", json={"name": "Other"}).json()
     other = Client(base_url="http://testserver/api/v1", project_id=project["id"], http=http)
     client.pipelines.save(_pipeline())

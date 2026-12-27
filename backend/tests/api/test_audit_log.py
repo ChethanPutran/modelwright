@@ -68,6 +68,8 @@ def test_filters_paging_and_csv_export(client: TestClient) -> None:
     rest = client.get("/api/v1/audit/events", params={"limit": 10, "cursor": first["next_cursor"]}).json()
     assert len(rest["items"]) == 3 and rest["next_cursor"] is None
     assert client.get("/api/v1/audit/events", params={"cursor": "!!"}).status_code == 422
+    for wrong in ({"action": "bogus"}, {"resource_type": "bogus"}):  # ISS-0276: not an empty page
+        assert client.get("/api/v1/audit/events", params=wrong).status_code == 422
 
     in_project = client.get("/api/v1/audit/events", params={"project_id": project["id"]}).json()
     assert [e["action"] for e in in_project["items"]] == ["member_added"]
