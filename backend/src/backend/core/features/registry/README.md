@@ -43,6 +43,7 @@ None.
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/registry/test_source_step.py`
+- `backend/tests/registry/test_text_reports.py`
 - `backend/tests/registry/test_versions_by_uri.py`
 - `backend/tests/seed/test_demo_seed.py`
 
