@@ -542,6 +542,12 @@ The validator never executes user code in the API process. Declarative and expre
 > catalog): it may stay unconnected, the shape rule does not see it and the lowering receives `None`. Symbols keep
 > their declared `max` in `ShapeEnv.maxima` (`upper_bound`).
 
+> As implemented (`feat/starter-library`, 2026-12-27): `component_packs_modern.py` adds newer Transformer layers, written
+> on PyTorch as helper classes: `pack.loop.LoopedTransformer` (one set of blocks applied several times),
+> `pack.attn.LatentAttention` (multi-head latent attention: keys and values from a small shared latent),
+> `pack.attn.DifferentialAttention` (the difference of two attention maps), `pack.diffusion.DiTBlock` (adaLN-Zero
+> conditioning) and `pack.vision.Unpatchify` (patch tokens back to an image).
+
 > As implemented (`feat/component-packs`): besides `mgir-core` (`components.py`), `component_packs.py` registers
 > layers that have no single `torch.nn` class: `pack.ssm.DiagonalSSM` (S4D-style diagonal state space, FFT
 > convolution), `pack.diffusion.TimestepEmbedding` (sinusoidal plus MLP), `pack.vae.Reparameterize`,
