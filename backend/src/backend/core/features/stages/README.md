@@ -38,7 +38,7 @@ module may import the engine and any engine-layer package, which is why they liv
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.plugins`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.plugins`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -71,6 +71,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
+- `backend/tests/pipeline_engine/test_finetuning_methods.py`
 - `backend/tests/pipeline_engine/test_hub.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`

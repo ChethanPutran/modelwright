@@ -348,7 +348,7 @@ What the platform has on `main` against a proposed library of 39 generative temp
 | Audio | Keyword classification; synthetic speech data | All 8 templates, including speech recognition |
 | Multimodal | Image captioning, image + question | All 4 generation templates |
 | Fine-tuning | Full, LoRA | QLoRA, prefix/prompt tuning, unfreezing |
-| RL and preferences | None | All 10 (DPO, PPO, GRPO, RLHF, RLAIF first) |
+| RL and preferences | DPO, IPO, SimPO, ORPO, KTO, reward model, PPO, GRPO, Dr. GRPO, GSPO, RLOO; RLAIF data steps | Preference tuning of image and video models |
 | Distillation | None | All 10 |
 | Efficiency | Mixed precision, accumulation, EMA, DDP, FSDP | Muon, gradient checkpointing, tensor/pipeline parallelism |
 | Generation metrics | Perplexity, BLEU, CIDEr | FID, CLIP score, FVD, FAD |
@@ -358,7 +358,7 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
 1. Current plan:
    - [x] Looped Transformer, latent attention + MoE, differential Transformer, Mamba hybrid and DiT templates. Branch
      `feat/starter-library`.
-   - [ ] Preference and reinforcement learning on the fine-tuning stage: DPO and its variants, reward model, PPO, GRPO;
+   - [x] Preference and reinforcement learning on the fine-tuning stage: DPO and its variants, reward model, PPO, GRPO;
      RLAIF as a data-pipeline step in which a model judges pairs of answers.
    - [ ] Starter library: datasets of each type (text, text-text, preference, image, image-text, video, video-text,
      graph, audio, table) with a data pipeline, a model and a training pipeline ready to run.

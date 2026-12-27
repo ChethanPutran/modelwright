@@ -28,7 +28,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.runtime`
+`engines.ml.alignment`, `engines.ml.modalities`, `engines.ml.runtime`
 
 ### Imported by
 

@@ -26,6 +26,7 @@ from backend.core.engines.ml.alignment.models import (
     with_lora,
 )
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.records import CorpusError
 
 if TYPE_CHECKING:
     import torch
@@ -140,7 +141,7 @@ def _validation(records: list[dict[str, Any]], params: AlignmentParams, tok: Any
         return None
     try:
         return _Examples(records, params, tok)
-    except data.CorpusError:  # e.g. KTO rows that are all good: train without a validation score
+    except CorpusError:  # e.g. KTO rows that are all good: train without a validation score
         return None
 
 
