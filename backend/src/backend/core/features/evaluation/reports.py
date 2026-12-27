@@ -24,6 +24,7 @@ from backend.core.engines.ml.evaluation.metrics import (
     METRIC_LABELS,
     TILE_METRICS,
 )
+from backend.core.features.evaluation.text_outputs import text_outputs, text_sample_count
 from backend.core.features.registry.store import RegistryStore
 from backend.core.pipeline.engine.run_store import RunStore, artifact_label
 
@@ -88,9 +89,9 @@ def headline(report: dict[str, Any]) -> dict[str, float]:
 
 
 def _samples(report: dict[str, Any]) -> tuple[int, str]:
-    metrics = report.get("metrics") or {}
     if task_of(report) == "language_model":
-        return int(metrics.get("evaluated_tokens") or 0), "tokens"
+        return text_sample_count(report)
+    metrics = report.get("metrics") or {}
     unit = "images" if Path(str(report.get("dataset_path") or "")).is_dir() else "rows"
     return int(metrics.get("evaluated_samples") or 0), unit
 
@@ -244,6 +245,7 @@ class EvaluationReports:
             "per_class": per_class,
             "insights": _insights(report),
             "confusion_matrix": {"labels": matrix["labels"], "matrix": matrix["matrix"]} if matrix else None,
+            "text_outputs": text_outputs(report) if summary["task"] == "language_model" else [],
             "slices": report.get("slices") or [],
             "mistakes_preview": [self._mistake(report_id, m) for m in mistakes[:MISTAKES_PREVIEW]],
             "mistakes_total": int(report.get("mistakes_total", len(mistakes))),

@@ -70,6 +70,19 @@ class EvaluationMistake(Contract):
     )
 
 
+class TextOutput(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "input": "3 March 2024",
+        "expected": ["2024-03-03"],
+        "output": "2024-03-03",
+        "correct": True,
+    }
+    input: str = Field(description="what the model was given: a text, or an image's name with its question")
+    expected: list[str] = Field(description="the right answers; empty when there is none, as for a free continuation")
+    output: str = Field(description="what the model wrote")
+    correct: bool | None = Field(None, description="whether the output is one of the expected answers")
+
+
 class EvaluationReport(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "summary": {
@@ -225,6 +238,9 @@ class EvaluationReport(Contract):
         description="backend-written notes, e.g. 'Lowest recall: Proliferative, mostly predicted as Severe.'"
     )
     confusion_matrix: ConfusionMatrix | None = Field(None)
+    text_outputs: list[TextOutput] = Field(
+        default_factory=list, description="text models only: a few answers beside the expected ones"
+    )
     slices: list[EvaluationSlice]
     mistakes_preview: list[EvaluationMistake] = Field(description="first 4")
     mistakes_total: int
