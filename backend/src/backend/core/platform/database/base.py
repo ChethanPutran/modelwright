@@ -57,7 +57,10 @@ def begin_schema_change(connection: Connection) -> None:
     stopped during its first migration left tables without a revision, and each later start failed with "table ...
     already exists" (ISS-0627).
     """
-    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
+    if connection.dialect.name != "sqlite":
+        return
+    driver: Any = connection.connection.driver_connection
+    if not driver.in_transaction:
         connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
