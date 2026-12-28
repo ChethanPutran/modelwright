@@ -2,6 +2,12 @@
 # later runs fast) and runs pytest against a real Redis for the shared-memory tests: the suite is split over four
 # runners, and each runs one process per core. The tests against a real Kubernetes cluster are disabled for now (see
 # TODO.md): without KUBERNETES_TEST_CONTEXT they skip themselves.
+#
+# pytest-testmon (ISS-0638): a run on main records which code every test runs, in a .testmondata file per group kept
+# in the Actions cache. A pull request whose backend and plugin changes are all Python then needs only the tests that
+# run the changed code; one that changes anything else (the lock file, YAML or JSON the code reads, test data, this
+# workflow) runs everything. While the repository variable TESTMON_SELECT is not "on", pull requests still run every
+# test and list in the job summary what testmon would have picked, so the two can be compared first.
 name: backend
 
 on:
@@ -45,6 +51,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2  # a pull request's merge commit and the main it is merged into
 
       - uses: actions/setup-python@v7
         with:
@@ -65,15 +72,62 @@ jobs:
         # web-text steps, the PySpark engines; the runner image has Java); a default install has none of them.
         run: uv sync --frozen --extra cpu --extra kubernetes --extra diffusion --extra qlora --extra plugin-polars --extra plugin-spark --extra plugin-web-text
 
+      - name: Restore the test dependency data
+        uses: actions/cache/restore@v6
+        with:
+          path: backend/.testmondata
+          key: testmon-${{ matrix.group }}-${{ hashFiles('backend/uv.lock') }}-${{ github.sha }}
+          restore-keys: testmon-${{ matrix.group }}-${{ hashFiles('backend/uv.lock') }}-
+
+      - name: Choose the tests
+        id: choose
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          SELECT: ${{ vars.TESTMON_SELECT }}
+        run: |
+          mode=record
+          if [ "$EVENT" = pull_request ]; then
+            other=$(git diff --name-only HEAD^1 HEAD -- backend plugins .github/workflows/backend.yml \
+              | grep -v -e '\.py$' -e '\.md$' || true)
+            if [ -n "$other" ]; then mode=all; echo "Every test: these changes are not Python: $other"
+            elif [ ! -f backend/.testmondata ]; then mode=all; echo "Every test: no data from main yet"
+            elif [ "$SELECT" = on ]; then mode=select
+            else mode=compare; fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
       - name: Run tests
         # Each group is a quarter of the suite by recorded duration (backend/.test_durations); a test missing there
-        # counts as an average one. Within a group, whole files go to one worker process per core.
+        # counts as an average one. Within a group, whole files go to one worker process per core. Exit code 5 is a
+        # selection without a test of this group.
         env:
           REDIS_TEST_URL: redis://localhost:6379/15
           RUNTIME_PATH: ${{ runner.temp }}/var
-        run: >  # --no-sync keeps the CPU torch installed above
-          uv run --frozen --no-sync pytest tests -q -p no:cacheprovider
-          --splits 4 --group ${{ matrix.group }} --splitting-algorithm least_duration -n auto --dist loadfile
+          MODE: ${{ steps.choose.outputs.mode }}
+          GROUP: ${{ matrix.group }}
+        run: |  # --no-sync keeps the CPU torch installed above
+          run() {
+            uv run --frozen --no-sync pytest tests -q -p no:cacheprovider \
+              --splits 4 --group "$GROUP" --splitting-algorithm least_duration -n auto --dist loadfile "$@"
+          }
+          case "$MODE" in
+            record) run --testmon-noselect ;;
+            select) run --testmon || [ $? -eq 5 ] ;;
+            compare)
+              { echo "### Group $GROUP: the tests testmon would run, per file"; echo '```'
+                run --testmon --collect-only -q -n 0 2>&1 | grep -E '^tests/.*: [0-9]+$' || echo "(none)"; echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              run ;;
+            *) run ;;
+          esac
+
+      - name: Keep the test dependency data
+        if: github.event_name == 'push' && !cancelled()
+        uses: actions/cache/save@v6
+        with:
+          path: backend/.testmondata
+          key: testmon-${{ matrix.group }}-${{ hashFiles('backend/uv.lock') }}-${{ github.sha }}
 
       - name: Shrink the uv cache
         if: always()
