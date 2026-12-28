@@ -239,6 +239,8 @@ def _pairs(meta: dict[str, Any]) -> list[dict[str, Any]]:
             if text_key == "annotations" and isinstance(text, list):
                 text = _boxes_text(text)
             if isinstance(text, str):
+                if isinstance(row.get("question"), str):
+                    text = f"{row['question']} {text}"
                 rows.append({"image": row[file_key], "caption": text, "split": row.get("split")})
     return rows
 

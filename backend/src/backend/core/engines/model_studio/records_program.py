@@ -8,6 +8,7 @@ dict), else the field with the input's own name. A field becomes the input's ten
 - text, for an int64 input ``[B, T]``: encoded with the ``tokenizer_path`` tokenizer (else UTF-8 bytes), truncated and
   padded to ``T`` (its value, its symbol's ``max``, else its example);
 - a file name, for a float input ``[B, C, H, W]``: an image under the dataset's folder, resized and scaled to [0, 1];
+- a file name, for a float input ``[B, C, T, H, W]``: a video under the dataset's folder, ``T`` evenly spaced frames;
 - a list of ``[u, v]`` links, for a float input ``[B, N, N]``: the symmetric matrix of a graph's links. The other inputs
   of such a graph (network) may have fewer rows than ``N``, one per node: ``[B, N, F]`` is padded with zeros, and
   ``[B, N]`` is 1 for the nodes the record has (feed it from the same field, ``input_map`` ``mask:x``).
@@ -37,6 +38,7 @@ from backend.core.engines.ml.modalities.graph.modality import labelled_records
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.graph_runtime import (
+    CLIP,
     EDGES,
     IGNORE_LABEL,
     IMAGE,
@@ -59,7 +61,7 @@ from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, anal
 DEFAULT_TARGET = "label"
 DEFAULT_AUX_WEIGHT = 0.01
 MAX_AUTO_CLASSES = 20  # integer targets with at most this many values are classes when task is auto
-TOKEN_RANK, IMAGE_RANK = 2, 4
+TOKEN_RANK, IMAGE_RANK, CLIP_RANK = 2, 4, 5
 MASK_RANK, NODES_RANK = 2, 3  # inputs of a graph (network): [B, N] and [B, N, F] or [B, N, N]
 LINK = 2  # the two nodes a link joins
 EVAL_BATCH = 256
@@ -147,10 +149,12 @@ def describe_inputs(
             entry.update(encoding=TEXT, shape=[_token_length(a, name)], pad_id=codec.pad_id if codec else 0)
         elif isinstance(value, str) and t.dtype in FLOATING and t.rank == IMAGE_RANK:
             entry["encoding"] = IMAGE
+        elif isinstance(value, str) and t.dtype in FLOATING and t.rank == CLIP_RANK:
+            entry["encoding"] = CLIP
         elif isinstance(value, str):
             raise RecordsError(
                 f"Field '{field_name}' holds text, but input '{name}' is {t.dtype} of rank {t.rank}: text needs int64 "
-                "[B, T] and an image file float32 [B, C, H, W]"
+                "[B, T], an image file float32 [B, C, H, W] and a video file float32 [B, C, T, H, W]"
             )
         elif _links(t, value):
             entry["encoding"] = EDGES

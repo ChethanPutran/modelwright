@@ -1,8 +1,9 @@
-// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the forest of ForestPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
 import { Galaxies, NoiseToGalaxy } from './GalaxyPictures.jsx';
 import { Logbook, ShipAtSea } from './LogbookPictures.jsx';
+import { ClipAndQuestion, ForestCamera } from './ForestPictures.jsx';
 import { Messages, PowerGrid } from './GridPictures.jsx';
 import { ClipToCubes, StormRadar } from './StormPictures.jsx';
 import { PictureToWords, Street } from './StreetPictures.jsx';
@@ -69,6 +70,8 @@ const PICTURES = {
   street: { draw: Street, label: 'A street crossing with a red light and a car' },
   storm_radar: { draw: StormRadar, label: 'A storm on a round radar screen' },
   power_grid: { draw: PowerGrid, label: 'A power plant and houses joined by lines; behind a broken house the lights are out' },
+  forest_camera: { draw: ForestCamera, label: 'A fox walks past a camera in a forest at night' },
+  clip_and_question: { draw: ClipAndQuestion, label: 'Pictures of a clip and the letters of a question lead to an answer' },
   messages: { draw: Messages, label: 'News of the power plant reaches one more house with every round' },
   clip_to_cubes: { draw: ClipToCubes, label: 'The frames of a clip, and the clip cut into cubes' },
   picture_to_words: { draw: PictureToWords, label: 'A picture cut into tiles, and the sentence that describes it' },

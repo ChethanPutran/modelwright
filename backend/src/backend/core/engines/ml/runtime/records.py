@@ -141,16 +141,25 @@ def write_jsonl(records: Iterable[dict[str, Any]], path: Path) -> int:
 
 
 def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
-    """Opens an image file a record names, relative to the dataset's folder and never outside it (records models)."""
+    """Opens an image file a record names, or that many frames of a video file, relative to the dataset's folder and
+    never outside it (records models)."""
     from PIL import Image, UnidentifiedImageError
 
     path = Path(dataset_path)
     root = (path if path.is_dir() else path.parent).resolve()
 
-    def open_image(name: Any) -> Any:
+    def open_image(name: Any, frames: int = 0) -> Any:
         found = (root / str(name)).resolve()
         if not found.is_relative_to(root) or not found.is_file():
-            raise CorpusError(f"Image {name!r} is not a file under the dataset folder")
+            raise CorpusError(f"{'Video' if frames else 'Image'} {name!r} is not a file under the dataset folder")
+        if frames:
+            from backend.core.engines.ml.modalities.data import DataError
+            from backend.core.engines.ml.modalities.video.frames import read_frames
+
+            try:
+                return read_frames(found, frames)
+            except DataError as exc:
+                raise CorpusError(str(exc)) from exc
         try:
             with Image.open(found) as img:
                 img.load()

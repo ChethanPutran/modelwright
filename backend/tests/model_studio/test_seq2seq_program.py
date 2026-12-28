@@ -294,3 +294,65 @@ def test_a_missing_picture_is_named(tmp_path: Path) -> None:
     (data / "3.png").unlink()
     with pytest.raises(Seq2SeqError, match=r"3\.png"):
         train_seq2seq(tmp_path, captioner_package(), data=data, target_field="caption", epochs=1)
+
+
+# ---- clips as the source ---------------------------------------------------------------------------------------------
+
+
+def test_questions_about_a_clip_need_its_order_and_serve_frames(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import zipfile
+
+    from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
+    from backend.core.engines.ml.modalities.video.frames import read_frames
+    from backend.core.engines.ml.serving.deploy import build_context, usage
+    from backend.core.features.samples.data_media import captioned_clips_zip
+
+    from .test_graph_model_stages import _server
+
+    package = captioner_package(question=True)
+    model = package["definitions"]["Model"]
+    model["inputs"][0] = {"name": "video", "type": {"dtype": "float32", "shape": ["B", 3, 4, SIDE, SIDE]}}
+    cut = {"kernel_size": 8, "stride": 8, "kernel_size_time": 2, "stride_time": 2}
+    model["nodes"][0] = _node("cubes", "core.nn.Conv3d@1", in_channels=3, out_channels=WIDTH, **cut)
+    model["nodes"][1]["params"]["max_len"] = 8
+    model["nodes"] += [
+        _node("line_up", "core.tensor.Flatten@1", start_dim=2),
+        _node("tokens", "core.tensor.permute@1", dims=[0, 2, 1]),
+    ]
+    model["edges"] = [e for e in model["edges"] if "patches" not in e["src"] + e["dst"]]
+    chain = ["$in:video", "cubes:x", "cubes:out", "line_up:x", "line_up:out", "tokens:x", "tokens:out", "src_pos:x"]
+    model["edges"] += [{"src": a, "dst": b} for a, b in zip(chain[::2], chain[1::2], strict=True)]
+
+    data = tmp_path / "clips"
+    zipfile.ZipFile(io.BytesIO(captioned_clips_zip()[1])).extractall(data)
+    rows = [json.loads(line) for line in (data / "manifest.jsonl").read_text().splitlines()]
+    for row in rows:  # "A red ball moves left." -> which way? left
+        row["question"], row["caption"] = "way?", row["caption"].split()[-1].strip(".")
+    (data / "manifest.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    result = train_seq2seq(tmp_path, package, data=data, target_field="caption", epochs=60)
+    assert result["metrics"]["train_loss"] < 0.1
+    out = tmp_path / "model"
+    spec = json.loads((out / "spec.json").read_text())
+    assert [i["encoding"] for i in spec["inputs"]] == ["clip", "text"]
+
+    report = evaluate_graph_model(str(out), str(data))
+    assert report["samples"][0]["image"].endswith(".mp4") and report["samples"][0]["prompt"] == "way?"
+
+    assert '"video": ["<base64 frame>"' in usage("http://localhost:9000", str(out))["generate"]
+    client = _server(build_context(str(out), tmp_path / "ctx"), monkeypatch)
+    gm = graph_runtime.load(str(out))
+    frames = []
+    for image in read_frames(data / rows[0]["video"], 4):
+        png = io.BytesIO()
+        image.save(png, format="PNG")
+        frames.append(base64.b64encode(png.getvalue()).decode())
+    answer = client.post("/generate", json={"record": {"video": frames, "question": "way?"}})
+    assert answer.status_code == 200, answer.text
+    from backend.core.engines.ml.runtime.records import image_opener
+
+    assert answer.json()["completion"] == gm.answer([rows[0]], image_opener(data))[0]["output"]
+    for wrong in (frames[0], [], ["not a picture"]):
+        assert client.post("/generate", json={"record": {"video": wrong, "question": "way?"}}).status_code == 400

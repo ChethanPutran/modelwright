@@ -12,11 +12,13 @@ from backend.core.features.samples import (
     guided_storms,
     guided_street,
     guided_wells,
+    guided_wildlife,
 )
 from backend.core.features.samples.catalog import Guide, SampleNotFoundError
 
 GUIDES: list[Guide] = [
     guided.GUIDE,
+    guided_wildlife.GUIDE,
     guided_galaxies.GUIDE,
     guided_grids.GUIDE,
     guided_logbooks.GUIDE,

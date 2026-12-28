@@ -45,6 +45,7 @@ from backend.core.features.samples import (
     data_logbooks,
     data_storms,
     data_street,
+    data_wildlife,
 )
 from backend.core.features.workspace import empty_states
 from backend.core.features.workspace import store as workspace_store
@@ -520,6 +521,18 @@ def test_lights_out_trains_on_every_place_and_its_grids_need_the_links(client: T
         for g in grids
     ]
     assert mean(d > 3 for d in distance) > 0.5  # beyond what the template's three rounds hear
+
+
+def test_forest_camera_asks_questions_whose_answers_fit_the_model(client: TestClient) -> None:
+    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "forest_camera"})
+    assert response.status_code == 201, response.text
+    started = response.json()
+    build_job("training", started["stages"]["training"], "Training")
+    [dataset] = client.get(f"{API}/datasets", headers={"X-Project-Id": started["project_id"]}).json()
+    assert dataset["kind"] == "video_text"
+    rows = [json.loads(line) for line in (Path(dataset["path"]) / "manifest.jsonl").read_text().splitlines()]
+    assert len(rows) == data_wildlife.CLIPS and {r["question"] for r in rows} == set(data_wildlife.QUESTIONS)
+    assert max(len(r["question"]) for r in rows) < 32 and max(len(r["caption"]) for r in rows) < 24  # the template's
 
 
 def test_no_single_radar_picture_tells_a_growing_storm_from_a_fading_one() -> None:

@@ -407,6 +407,7 @@ instead of torch's. They include engine work the roadmap needs:
 - [x] Video classification: the guided project "Storm watch", with a small video Transformer template.
 - [x] Graph neural network: the guided project "Lights out" (roadmap item 4).
 - [ ] Video generation: the same work as roadmap item 5; build it once.
-- [ ] Live video question answering: needs a video-text trainer (data can be featurized, nothing trains on it).
+- [x] Live video question answering: the guided project "Forest camera". The seq2seq program reads clips and answers; the
+  deployed model takes the last frames of a camera with a question.
 - [x] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
   backend catalogs.

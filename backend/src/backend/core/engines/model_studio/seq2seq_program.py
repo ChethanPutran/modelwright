@@ -1,7 +1,7 @@
 """Training program ``seq2seq``: an encoder-decoder graph that reads its sources and writes a target text (C2).
 
 The graph's last input is the decoder ids, int64 ``[B, T]``; every input before it is a source: text (int64 ``[B, S]``),
-a picture (float ``[B, C, H, W]``) or numbers, read from a record field as the ``records`` program does. Its first output
+a picture (float ``[B, C, H, W]``), a video (float ``[B, C, T, H, W]``) or numbers, read from a record field as the ``records`` program does. Its first output
 is logits ``[B, T, V]``. With one source the field is ``source_field`` (default: the input's name, else ``source``); with
 several, each reads the field with its own name or the one ``input_map`` gives it. The target text is in
 ``target_field`` (default ``target``). Texts are encoded with the ``tokenizer_path`` tokenizer or UTF-8 bytes. Teacher forcing: the decoder sees the target

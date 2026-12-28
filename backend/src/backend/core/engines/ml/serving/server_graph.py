@@ -74,7 +74,7 @@ class PredictRequest(BaseModel):
 class GenerateRequest(BaseModel):
     prompt: str = Field("", max_length=MAX_TEXT_CHARS)
     record: dict[str, Any] | None = Field(
-        None, description="an encoder-decoder's sources by field (GET /info lists them); a picture in base64"
+        None, description="an encoder-decoder's sources by field (GET /info lists them); a picture in base64, a clip as a list of base64 frames"
     )
     max_new_tokens: int = Field(40, ge=1, le=MAX_NEW_TOKENS)
     temperature: float = Field(1.0, ge=0.0, le=5.0, description="0 = greedy")
@@ -134,6 +134,14 @@ def clip_images(clips):
 
 
 # Pictures from base64; a blob PIL cannot read is named by its place, not by PIL's repr of the buffer.
+def _open(value, frames=0):  # a record's picture, or the frames of its clip
+    if not frames:
+        return _decode([value])[0]
+    if not isinstance(value, list) or len(value) > MAX_FRAMES:
+        raise graph_runtime.GraphInputError(f"send a clip as a list of at most {MAX_FRAMES} base64 frames")
+    return _decode(value)
+
+
 def _decode(blobs):
     out = []
     for i, b in enumerate(blobs):
@@ -173,7 +181,7 @@ def generate(req: GenerateRequest):
             raise HTTPException(400, "Send this model's sources in 'record'; GET /info lists their fields")
         record = req.record if req.record is not None else {gm.text_source["field"]: req.prompt}
         try:
-            [out] = gm.answer([record], lambda b: _decode([b])[0], req.max_new_tokens)
+            [out] = gm.answer([record], _open, req.max_new_tokens)
         except (graph_runtime.GraphInputError, ValueError, TypeError) as exc:
             raise HTTPException(400, str(exc)) from exc
         return {"prompt": req.prompt, "completion": out["output"], "text": out["output"], "tokens": out["tokens"],
@@ -194,7 +202,7 @@ def predict(req: PredictRequest):
                 raise HTTPException(400, f"Send 1 to {MAX_ROWS} records in 'records'; GET /info lists their fields")
             if len(req.records) > MAX_IMAGES and any(i["encoding"] == graph_runtime.IMAGE for i in gm.spec["inputs"]):
                 raise HTTPException(400, f"Send at most {MAX_IMAGES} records to a model that takes images")
-            preds = gm.predict_records(req.records, req.top_k, open_image=lambda b: _decode([b])[0])
+            preds = gm.predict_records(req.records, req.top_k, open_image=_open)
         elif gm.kind == graph_runtime.TEXT_KIND:
             if not req.texts or len(req.texts) > MAX_TEXTS or any(len(t) > MAX_TEXT_CHARS for t in req.texts):
                 raise HTTPException(400, f"Send 1 to {MAX_TEXTS} texts of at most {MAX_TEXT_CHARS} characters in 'texts'")

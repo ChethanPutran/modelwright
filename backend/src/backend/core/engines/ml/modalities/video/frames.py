@@ -60,8 +60,8 @@ def _count_frames(path: Path) -> int:
         return sum(1 for packet in container.demux(stream) if packet.size)
 
 
-def read_frames(path: Path, count: int, size: int) -> list[Any]:
-    """``count`` evenly spaced frames of a clip as RGB PIL images of ``size`` x ``size``."""
+def read_frames(path: Path, count: int, size: int | None = None) -> list[Any]:
+    """``count`` evenly spaced frames of a clip as RGB PIL images, of ``size`` x ``size`` when it is given."""
     import av
 
     try:
@@ -72,7 +72,8 @@ def read_frames(path: Path, count: int, size: int) -> list[Any]:
             with av.open(str(path)) as container:
                 for index, frame in enumerate(container.decode(video=0)):
                     if index in wanted:
-                        frames.append(frame.to_image().convert("RGB").resize((size, size)))
+                        image = frame.to_image().convert("RGB")
+                        frames.append(image.resize((size, size)) if size else image)
                     if index >= last:
                         break
     except (av.FFmpegError, IndexError, OSError) as err:  # IndexError: the file has no video stream
