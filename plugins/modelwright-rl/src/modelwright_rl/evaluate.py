@@ -106,6 +106,7 @@ def evaluate(config: EvaluatePolicySettings, context: StageContext) -> dict[str,
         "first_seed": FIRST_SEED,
         "results": rows,
     }
+    context.output_dir.mkdir(parents=True, exist_ok=True)
     path = context.output_dir / "evaluation.json"
     path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     worst = min(rows, key=lambda r: r["mean_return"])
