@@ -1,4 +1,4 @@
-"""Flow and point-cloud packs: parameter count and output shapes agree with PyTorch; flows are invertible."""
+"""Flow pack: parameter count and output shapes agree with PyTorch; flows are invertible."""
 
 from __future__ import annotations
 
@@ -48,23 +48,6 @@ CASES = [
     ("pack.flow.ActNorm@1", {"features": 6}, {"x": ["B", 5, 6]}, ["out", "logdet"], [[3, 5, 6], [3]]),
     ("pack.flow.AffineCoupling@1", {"features": 7, "hidden": 10}, {"x": ["B", 7]}, ["out", "logdet"], [[3, 7], [3]]),
     ("pack.flow.Invertible1x1@1", {"features": 5}, {"x": ["B", 5]}, ["out", "logdet"], [[3, 5], [3]]),
-    ("pack.pointcloud.SharedMLP@1", {"in_features": 3, "out_features": 8}, {"x": ["B", 20, 3]}, ["out"], [[3, 20, 8]]),
-    (
-        "pack.pointcloud.SharedMLP@1",
-        {"in_features": 3, "out_features": 8, "batch_norm": False},
-        {"x": ["B", 20, 3]},
-        ["out"],
-        [[3, 20, 8]],
-    ),
-    ("pack.pointcloud.MaxPoolPoints@1", {}, {"x": ["B", 20, 8]}, ["out"], [[3, 8]]),
-    ("pack.pointcloud.FarthestPointSample@1", {"num_points": 6}, {"xyz": ["B", 20, 3]}, ["out"], [[3, 6, 3]]),
-    (
-        "pack.pointcloud.KNNGroup@1",
-        {"k": 4},
-        {"xyz": ["B", 20, 3], "features": ["B", 20, 5]},
-        ["out"],
-        [[3, 20, 4, 8]],
-    ),
 ]
 
 
@@ -117,34 +100,10 @@ def test_flow_layers_are_invertible_and_logdet_matches_the_jacobian() -> None:
     torch.testing.assert_close(recovered, x)
 
 
-def test_max_pool_is_permutation_invariant_and_fps_spreads_points() -> None:
-    pool = _build(_package("pack.pointcloud.MaxPoolPoints@1", {}, {"x": ["B", 9, 4]}, ["out"]))
-    x = torch.randn(2, 9, 4)
-    torch.testing.assert_close(pool(x), pool(x[:, torch.randperm(9)]))
-    torch.testing.assert_close(pool(x), x.max(dim=1).values)
-    fps = _build(_package("pack.pointcloud.FarthestPointSample@1", {"num_points": 2}, {"xyz": ["B", 4, 3]}, ["out"]))
-    corners = torch.tensor([[[0.0, 0, 0], [0.1, 0, 0], [10.0, 0, 0], [0.0, 0.1, 0]]])
-    assert fps(corners)[0, 1].tolist() == [10.0, 0.0, 0.0]
-
-
-def test_knn_group_returns_nearest_neighbours_with_relative_offsets() -> None:
-    knn = _build(
-        _package("pack.pointcloud.KNNGroup@1", {"k": 2}, {"xyz": ["B", 3, 3], "features": ["B", 3, 1]}, ["out"])
-    )
-    xyz = torch.tensor([[[0.0, 0, 0], [1.0, 0, 0], [5.0, 0, 0]]])
-    out = knn(xyz, torch.tensor([[[10.0], [11.0], [12.0]]]))
-    assert out[0, 0].tolist() == [[10.0, 0.0, 0.0, 0.0], [11.0, 1.0, 0.0, 0.0]]
-    assert out[0, 2, 0].tolist() == [12.0, 0.0, 0.0, 0.0]
-
-
 def test_shape_errors_name_the_node() -> None:
     cases = [
         _package("pack.flow.AffineCoupling@1", {"features": 4}, {"x": ["B", 5]}, ["out"]),
         _package("pack.flow.ActNorm@1", {"features": 4}, {"x": ["B", 5]}, ["out"]),
-        _package("pack.pointcloud.FarthestPointSample@1", {"num_points": 30}, {"xyz": ["B", 20, 3]}, ["out"]),
-        _package("pack.pointcloud.FarthestPointSample@1", {"num_points": 5}, {"xyz": ["B", 20, 2]}, ["out"]),
-        _package("pack.pointcloud.KNNGroup@1", {"k": 4}, {"xyz": ["B", 20, 3], "features": ["B", 19, 2]}, ["out"]),
-        _package("pack.pointcloud.MaxPoolPoints@1", {}, {"x": ["B", 8]}, ["out"]),
     ]
     for package in cases:
         errors = [d for d in report(analyze(package))["diagnostics"] if d["code"].startswith("E-SHAPE")]
@@ -152,4 +111,4 @@ def test_shape_errors_name_the_node() -> None:
 
 
 def test_categories_are_served_with_the_catalog() -> None:
-    assert {"flow", "pointcloud"} <= {c["id"] for c in catalog()["categories"]}
+    assert "flow" in {c["id"] for c in catalog()["categories"]}

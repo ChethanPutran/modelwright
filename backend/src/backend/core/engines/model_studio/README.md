@@ -18,7 +18,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `codegen.py`: MGIR → readable PyTorch (d12 §3-4), one-way for the MVP.
 - `comments.py`: What the graph comment threads need from a graph: the current label of each node (ISS-0292).
 - `component_packs.py`: Component packs beyond torch.nn (d09 §9): state-space, temporal convolution, diffusion, VAE, graph neural network, vision transformer layers and metrics.
-- `component_packs_flow_pointcloud.py`: Normalizing-flow and point-cloud component packs (d09 §9).
+- `component_packs_flow.py`: Normalizing-flow component pack (d09 §9).
 - `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
 - `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
 - `component_packs_tokens.py`: Components that turn pictures, clips and sound into tokens: the finite scalar quantizer.
@@ -121,7 +121,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_code_sync.py`
 - `backend/tests/model_studio/test_component_packs.py`
-- `backend/tests/model_studio/test_component_packs_flow_pointcloud.py`
+- `backend/tests/model_studio/test_component_packs_flow.py`
 - `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
 - `backend/tests/model_studio/test_data_seed.py`
@@ -162,6 +162,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_plugins.py`
+- `backend/tests/point_cloud/test_point_cloud_plugin.py`
 - `backend/tests/rl/test_rl_policies.py`
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/security/test_projects.py`

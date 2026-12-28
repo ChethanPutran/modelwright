@@ -1,4 +1,4 @@
-"""The point-cloud modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+"""The point-cloud data type.
 
 Input is a folder ``root/<class>/<cloud>`` of clouds as ``.npy`` (N x >=3), or text (``.xyz``, ``.txt``, ``.csv``,
 ``.pts``: one point per line, whitespace or comma separated, the first three numbers are x, y, z). The featurize
@@ -12,7 +12,8 @@ tabular graph (MLP, trees) train on it with plain PyTorch, with no point-cloud l
 - ``r_mean``, ``r_std``, ``r_skew``: moments of the distance to the centroid; ``r_hist_*``: its histogram (the D1
   shape distribution), ``radial_bins`` bins over [0, 1].
 
-A native point-cloud network (PointNet) reading the ``.npy`` clouds directly is TODO.md work.
+A network that reads the points themselves is drawn from the components in ``components.py``; no reader feeds it the
+``.npy`` clouds yet (ISS-0413).
 """
 
 from __future__ import annotations
