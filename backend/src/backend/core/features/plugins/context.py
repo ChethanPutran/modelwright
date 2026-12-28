@@ -1,7 +1,7 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
 frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
-(plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content and pipeline
-stages.
+(plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content, pipeline
+stages and environments.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
+from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
 from backend.core.engines.ml.modalities import MODALITIES, Modality
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, OptimizationMethod
@@ -181,6 +182,12 @@ class PluginContext:
         if problems:
             raise PluginError(f"pipeline stage {stage.id!r}: {'; '.join(problems)}")
         self._add(PLUGIN_STAGES, stage.id, stage)
+
+    def register_environment(self, spec: EnvironmentSpec) -> None:
+        """Add an environment for policies (kind ``environment``): stages and programs find it by id, and
+        ``environment_options()`` lists it for a stage's select field."""
+        self._require_kind("environment")
+        self._add(ENVIRONMENTS, spec.id, spec)
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""
