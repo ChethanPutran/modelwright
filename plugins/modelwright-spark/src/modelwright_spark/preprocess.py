@@ -153,8 +153,14 @@ class _Monitor(threading.Thread):
                 self.report(low + (high - low) * share, f"{message} ({done}/{total} Spark tasks)" if total else message)
             except RuntimeError as exc:  # a stop request (the engine's StepStopped is one): cancel the Spark jobs
                 self.error = exc
-                self.sc.cancelAllJobs()
+                self._cancel()
                 return
+
+    def _cancel(self) -> None:
+        """Cancels the running jobs until the step has ended: one that was about to start must not run to its end."""
+        self.sc.cancelAllJobs()
+        while not self.stopping.wait(MONITOR_SECONDS):
+            self.sc.cancelAllJobs()
 
     def raise_stop(self, exc: BaseException) -> None:
         """A Spark action failed: re-raise the stop request that cancelled it, if that is what happened."""

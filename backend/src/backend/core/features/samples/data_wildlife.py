@@ -70,8 +70,8 @@ def scene_frames(rng: random.Random, scene: Scene) -> list[Image.Image]:
         image = Image.new("RGB", (SIDE, SIDE), _NIGHT)
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, GROUND - 2, SIDE, SIDE), fill=_GRASS)
-        for x in trees:
-            draw.rectangle((x - 1, 0, x + 1, GROUND - 2), fill=_TREE)
+        for tree in trees:
+            draw.rectangle((tree - 1, 0, tree + 1, GROUND - 2), fill=_TREE)
         walked = min(n, halt)
         x = start + way * travel * walked / (FRAMES - 1)
         for i in range(scene.count):
