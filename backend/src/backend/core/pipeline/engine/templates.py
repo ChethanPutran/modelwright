@@ -21,6 +21,7 @@ from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 from backend.core.pipeline.engine.template_defs import TemplateDef, TemplateInputDef, TemplateStepDef
 from backend.core.pipeline.engine.templates_library import LIBRARY_TEMPLATES
+from backend.utils.artifact_refs import retarget_artifact_ref
 
 MODALITY_LABELS: dict[str, str] = {
     "image": "Vision",
@@ -485,16 +486,18 @@ def instantiate(template_id: str) -> InstantiatedTemplate:
     catalog = _catalog()
     stages: list[BuilderStage] = []
     kinds = [step.stage for step in template.steps]
+    # New node ids, and the template's references to its step keys pointed at them (ISS-0637).
+    ids = {step.key: f"{step.stage}-{uuid4().hex[:8]}" for step in template.steps}
     for step in template.steps:
         stage = catalog[step.stage]
         defaults = {key: f["default"] for key, f in _fields(stage).items() if f.get("default") is not None}
         stages.append(
             BuilderStage(
-                id=f"{step.stage}-{uuid4().hex[:8]}",
+                id=ids[step.key],
                 type=step.stage,
                 # Two steps of the same stage are told apart by what each does in the template.
                 name=step.label if step.label and kinds.count(step.stage) > 1 else stage["name"],
-                config={**defaults, **step.config},
+                config={**defaults, **{k: retarget_artifact_ref(v, ids) for k, v in step.config.items()}},
             )
         )
     return InstantiatedTemplate(template_id=template.id, stages=stages)

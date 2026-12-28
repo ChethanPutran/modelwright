@@ -54,7 +54,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 
 ### Depends on
 
-`engines.datasets`, `engines.ml.modalities`, `engines.model_studio`, `features.workspace`, `pipeline.engine`, `tenancy.identity`
+`engines.datasets`, `engines.ml.modalities`, `engines.model_studio`, `features.workspace`, `pipeline.engine`, `tenancy.identity`, `utils`
 
 ### Imported by
 
