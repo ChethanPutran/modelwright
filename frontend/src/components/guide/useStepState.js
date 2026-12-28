@@ -22,7 +22,7 @@ export function useStepState(step) {
         const { progress, remember } = useGuideStore.getState();
         const facts = await loadFacts(waitsFor, progress?.objects);
         if (cancelled) return;
-        const { done, failed, found } = stepState(waitsFor, facts, progress);
+        const { done, failed, found } = stepState(waitsFor, facts, progress, step.stage);
         if (found) remember(found);
         setSeen((prev) => (prev.step === step && prev.done === done && prev.failed === failed ? prev : { step, done, failed }));
       } catch (error) {

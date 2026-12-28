@@ -124,8 +124,9 @@ actors (ISS-0102, ISS-0103).
 - Onboarding guided projects (ISS-0608, ISS-0610): `guided_projects` of `GET /onboarding/tour` holds the story and the
   steps of each (`core/features/samples/guides.py`; `guided_project` is the first, for older clients). In a step, `stage`
   is the form it fills in, `action` what its button does, `object` what it opens and `done_when` what the user has to do
-  before the next one. `POST /sample-projects/guided/start?guide_id=` creates the project with its model graph, and its
-  data unless the user imports it (`GET /sample-projects/guided/{guide_id}/data` is that file), and returns the settings
+  before the next one (`stage_added` waits for the step's own `stage`, such as a plugin's; ISS-0640). Plugins add guided
+  projects through kind `content`. `POST /sample-projects/guided/start?guide_id=` creates the project with its model
+  graph (`graph_id` null when it has none), and its data unless the user imports it (`GET /sample-projects/guided/{guide_id}/data` is that file), and returns the settings
   of the stages (`stages`) and the content of the buttons (`materials`). Names in braces there (`{recipe}`) stand for what
   the user makes; the UI looks it up in the project's lists and keeps it with the progress in the browser.
 - ImportModel `GET /model-studio/import-sources`, `POST /model-studio/imports/analyses`, `POST /model-studio/imports`

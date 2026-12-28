@@ -67,6 +67,13 @@ test('steps wait for the stage, the run and its success', () => {
   assert.equal(at('run_finished', [], [{ status: 'completed' }]).done, true);
 });
 
+test('a step can wait for any stage, such as one a plugin adds', () => {
+  const pipeline = [{ type: 'record_episodes' }, { type: 'train_policy' }];
+  assert.equal(stepState('stage_added', { pipeline }, {}, 'train_policy').done, true);
+  assert.equal(stepState('stage_added', { pipeline }, {}, 'evaluate_policy').done, false);
+  assert.equal(stepState('stage_added', { pipeline }, {}, null).done, false);
+});
+
 test('progress kept before there were several guides belongs to the first one', () => {
   kept.set('modelwright.guidedProject', JSON.stringify({ projectId: 'p1', graphId: 'mg_1', stages: {}, index: 3, paused: true }));
   assert.deepEqual([readProgress().guideId, readProgress().objects, readProgress().index], ['hidden_planets', {}, 3]);
