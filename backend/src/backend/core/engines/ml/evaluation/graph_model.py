@@ -7,7 +7,7 @@ For classifiers the result also lists every wrong prediction (``mistakes``: samp
 predicted class, confidence), most confident first, which the evaluation step stores beside its report.
 
 A regression model trained on time-series windows (every feature a ``<column>__t-<k>`` lag, see
-`timeseries.windows.is_window_table`) is a forecaster: its result adds sMAPE and MASE (``learning_task: forecasting``).
+`tabular.data.is_window_table`) is a forecaster: its result adds sMAPE and MASE (``learning_task: forecasting``).
 MASE's scale is the naive one-step error of the first target column over every row of the evaluated file in file order
 (`naive_scale`), not only the scored rows: the validation rows are a random subset, so they are not a series.
 """
@@ -35,9 +35,8 @@ from backend.core.engines.ml.modalities.data import (
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.image.data import load_clips
-from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
+from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES, is_window_table
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
-from backend.core.engines.ml.modalities.timeseries.windows import is_window_table
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
 from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
 from backend.core.engines.ml.tasks.metrics import (

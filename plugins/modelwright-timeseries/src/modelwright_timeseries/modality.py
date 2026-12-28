@@ -1,4 +1,4 @@
-"""The time-series modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`."""
+"""The time-series data type: a series becomes a table of windows."""
 
 from __future__ import annotations
 
@@ -8,8 +8,7 @@ from typing import Any
 
 from backend.core.engines.ml.modalities import Modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-
-from .windows import make_windows
+from modelwright_timeseries.windows import make_windows
 
 
 def featurize(

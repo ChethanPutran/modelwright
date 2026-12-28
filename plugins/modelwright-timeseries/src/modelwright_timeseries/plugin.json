@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-timeseries",
+  "version": "0.1.0",
+  "description": "Time series: windows of a series to train on, a forecaster (TCN) for Model Studio, the forecasting pipeline template and the sample Power demand.",
+  "kinds": [
+    "modality",
+    "content"
+  ],
+  "plugin_api": "2.0"
+}

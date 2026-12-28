@@ -8,24 +8,16 @@ takes them together as a multi-column regression target (see `tabular.data.STEP_
 
 from __future__ import annotations
 
-import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from backend.core.engines.ml.modalities.data import MIN_ROWS, DataError
-from backend.core.engines.ml.modalities.tabular.data import read_table
+from backend.core.engines.ml.modalities.tabular.data import TARGET, read_table
 
 OUTPUT_FILE = "windows.csv"
-TARGET = "target"
-LAG_FEATURE = re.compile(r"^.+__t-\d+$")  # a window feature: <column>__t-<k>, k steps before the window's end
-
-
-def is_window_table(features: Sequence[str]) -> bool:
-    """Whether a table's feature columns are all window lags, i.e. it came from `make_windows` (a forecast)."""
-    return bool(features) and all(LAG_FEATURE.match(str(name)) for name in features)
 
 
 def make_windows(

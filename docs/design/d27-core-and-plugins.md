@@ -69,7 +69,7 @@ Names drop the `modelwright-` prefix here.
 | `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition (`modalities/audio`, `audio_text`, `templates_audio.py`, `templates_speech.py`, `templates_sequences.py`) |
 | `graph` | Graph networks (done: `plugins/modelwright-graph`) |
 | `3d` | Point clouds (done: `plugins/modelwright-3d`; the normalizing-flow layers that shared its file stay in the core until `generative`) |
-| `timeseries` | Forecasting and backtests (`modalities/timeseries`) |
+| `timeseries` | Forecasting (done: `plugins/modelwright-timeseries`); backtests are still to build |
 | `llm` | DPO, PPO, GRPO and the other alignment methods, QLoRA, AI judges, distillation of language models (`ml/alignment`, the QLoRA parts of fine-tuning) |
 | `rl`, `robotics`, `sciml` | New, as planned in `TODO.md` |
 

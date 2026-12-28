@@ -478,7 +478,7 @@ def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -
         "video": ["classification", "flow_matching", "vae", "tokenizer", "token_autoregressive", "token_masked"],
         "text": ["classification", "language_modeling", "masked_language_modeling", "seq2seq"],
         "tabular": ["regression", "classification"],
-        "time_series": ["classification", "forecasting"],
+        "time_series": ["classification"],
     }
 
 

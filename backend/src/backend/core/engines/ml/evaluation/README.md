@@ -33,7 +33,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
+`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.tasks`
 
 ### Imported by
 
@@ -49,7 +49,6 @@ None.
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
-- `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_video.py`
@@ -66,5 +65,6 @@ None.
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/sciml/test_sciml_networks.py`
+- `backend/tests/timeseries/test_forecasting.py`
 
 <!-- module-facts:end -->

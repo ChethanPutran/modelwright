@@ -30,7 +30,6 @@ AVAILABLE = [t.id for t in templates.TEMPLATES if not t.disabled_reason]
 WITH_DATA = {
     "image_classifier": "image_folder",
     "tabular_classifier": "table",
-    "time_series_forecaster": "time_series",
     "keyword_spotting": "audio_folder",
     "preference_tuning": "text",
     "rlhf": "text",
@@ -127,9 +126,9 @@ def test_every_gallery_template_creates_its_pipeline_data_and_graph(
 
 
 def test_a_starting_point_creates_the_pipeline_it_names(client: TestClient, stores: Stores) -> None:
-    project = client.post(f"{API}/projects", json={"name": "Series", "template_id": "time_series"}).json()
+    project = client.post(f"{API}/projects", json={"name": "Table", "template_id": "tabular"}).json()
     [saved] = stores.definitions(project["id"])
-    assert saved["name"] == "Time-series forecaster" and saved["id"] == project["pipeline_id"]
+    assert saved["name"] == templates.get_template("tabular_classifier").name and saved["id"] == project["pipeline_id"]
 
     for body in ({"name": "Empty", "template_id": "empty"}, {"name": "Plain"}):
         empty = client.post(f"{API}/projects", json=body).json()
@@ -165,7 +164,7 @@ def test_a_failure_leaves_no_half_made_project(
     assert list(stores.datasets.root.iterdir()) == [] and list(stores.graphs.root.iterdir()) == []
 
 
-@pytest.mark.parametrize("template_id", ["time_series_forecaster", "keyword_spotting"])
+@pytest.mark.parametrize("template_id", ["keyword_spotting"])
 def test_featurized_starting_data_trains_the_starting_graph(
     client: TestClient, stores: Stores, template_id: str, tmp_path: Path
 ) -> None:

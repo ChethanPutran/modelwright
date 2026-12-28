@@ -21,6 +21,7 @@ from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 from backend.core.pipeline.engine.template_defs import TemplateDef, TemplateInputDef, TemplateStepDef
 from backend.core.pipeline.engine.templates_library import LIBRARY_TEMPLATES
+from backend.core.platform.first_party import install_hint, provider
 from backend.utils.artifact_refs import retarget_artifact_ref
 
 MODALITY_LABELS: dict[str, str] = {
@@ -28,7 +29,6 @@ MODALITY_LABELS: dict[str, str] = {
     "tabular": "Tabular",
     "text": "Text",
     "audio": "Audio",
-    "time_series": "Time series",
     "video": "Video",
     "multimodal": "Multimodal",
 }
@@ -182,41 +182,6 @@ TEMPLATES: list[TemplateDef] = [
         inputs=[TemplateInputDef(step="collect", field="topic", help="The subject to collect documents about.")],
         provide="A topic to collect documents about.",
         estimate="About 12 min on one GPU for 1 MB of text",
-    ),
-    TemplateDef(
-        id="time_series_forecaster",
-        name="Time-series forecaster",
-        summary="Windows of a series into a TCN that forecasts the next values.",
-        description=(
-            "Cut a series into windows, train a TCN graph from Model Studio to forecast the next values and "
-            "evaluate it with MASE and sMAPE."
-        ),
-        modality="time_series",
-        tags=["model studio", "forecasting", "time series"],
-        chips=["Series", "Window", "Train", "Eval"],
-        source="CSV or Parquet series",
-        steps=[
-            TemplateStepDef(key="window", stage="featurize", config={"modality": "timeseries"}, label="Windows"),
-            TemplateStepDef(key="graph", stage="model_graph", label="TCN forecaster graph", kind="model"),
-            TemplateStepDef(
-                key="train",
-                stage="training",
-                config={"model_type": "graph", "graph_task": "regression"},
-                label="Train",
-                kind="train",
-            ),
-            TemplateStepDef(key="evaluate", stage="evaluation", label="Evaluate (MASE, sMAPE)", kind="eval"),
-        ],
-        inputs=[
-            TemplateInputDef(
-                step="window", field="dataset_path", help="An uploaded series: one row per time step, numeric columns."
-            ),
-            TemplateInputDef(
-                step="graph", field="model_graph", help="A graph saved in Model Studio (the TCN forecaster template)."
-            ),
-        ],
-        provide="A table with one row per time step; the last numeric column is forecast unless you pick another.",
-        estimate="About 2 min on the CPU for 10,000 steps",
     ),
     TemplateDef(
         id="anomaly_detector",
@@ -461,7 +426,17 @@ def _find(template_id: str) -> TemplateDef:
     for template in TEMPLATES:
         if template.id == template_id:
             return template
-    raise TemplateNotFound(f"No pipeline template '{template_id}'")
+    plugin = provider("pipeline_template", template_id)
+    hint = f": {install_hint(plugin)}" if plugin is not None else ""
+    raise TemplateNotFound(f"No pipeline template '{template_id}'{hint}")
+
+
+def missing_reason(template_id: str) -> str | None:
+    """What to install for a template that a first-party plugin brings and that is not here; None when it is."""
+    plugin = provider("pipeline_template", template_id)
+    if plugin is None or any(t.id == template_id for t in TEMPLATES):
+        return None
+    return f"To start from this, {install_hint(plugin)}"
 
 
 def gallery() -> TemplateGallery:

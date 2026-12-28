@@ -8,6 +8,7 @@ time-series featurizer writes). Several columns give ``y`` of shape ``[N, column
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,14 @@ from backend.core.engines.ml.modalities.data import MIN_ROWS, DataError, DataSpe
 
 TABULAR_SUFFIXES = {".csv", ".parquet", ".jsonl", ".json"}
 MAX_AUTO_CLASSES = 20  # an integer target with at most this many values is treated as classes
+TARGET = "target"  # the target column of a window table (the modelwright-timeseries plugin writes them)
 STEP_TARGET = re.compile(r"^target__h\d+$")  # one step of a multi-step target, e.g. target__h3
+LAG_FEATURE = re.compile(r"^.+__t-\d+$")  # a window feature: <column>__t-<k>, k steps before the window's end
+
+
+def is_window_table(features: Sequence[str]) -> bool:
+    """Whether a table's feature columns are all window lags, i.e. it was made to train a forecaster."""
+    return bool(features) and all(LAG_FEATURE.match(str(name)) for name in features)
 
 
 def target_columns(columns: list[str], target: str) -> list[str]:

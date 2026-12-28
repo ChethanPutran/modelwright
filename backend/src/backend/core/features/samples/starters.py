@@ -20,7 +20,6 @@ _STARTERS: dict[str, Sample] = {
     "tabular_classifier": replace(
         _HOUSE_PRICES, settings={**_HOUSE_PRICES.settings, "batch_inference": {"dataset_path": "{dataset}"}}
     ),
-    "time_series_forecaster": sample("hourly_load"),
     "keyword_spotting": sample("tones"),
     "preference_tuning": sample("friendly_answers"),
     "rlhf": sample("friendly_answers_rlhf"),

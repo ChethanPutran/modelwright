@@ -237,7 +237,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
     missing plugin (`core/platform/first_party.py`, `provides`). Branch `feat/plugin-onnx`.
   - [x] Step 3, `graph`: `plugins/modelwright-graph`. Branch `feat/plugin-graph`.
   - [x] Step 3, `3d`: `plugins/modelwright-3d`. Branch `feat/plugin-3d`.
-  - [ ] Step 3: the other domains (timeseries, audio, video, vision, generative, llm), then data, compute and team
+  - [x] Step 3, `timeseries`: `plugins/modelwright-timeseries`. Branch `feat/plugin-timeseries`.
+  - [ ] Step 3: the other domains (audio, video, vision, generative, llm), then data, compute and team
     features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.

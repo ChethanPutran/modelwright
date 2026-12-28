@@ -54,7 +54,6 @@ None.
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
-- `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
@@ -65,5 +64,6 @@ None.
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
+- `backend/tests/timeseries/test_windows.py`
 
 <!-- module-facts:end -->

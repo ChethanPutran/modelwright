@@ -80,7 +80,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `platform.first_party`, `tenancy.projects`
+`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `platform.first_party`, `tenancy.projects`
 
 ### Imported by
 
@@ -114,10 +114,8 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_audio.py`
-- `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
-- `backend/tests/ml/test_timeseries.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_code_sync.py`
 - `backend/tests/model_studio/test_component_packs.py`
@@ -167,5 +165,8 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/timeseries/test_timeseries_plugin.py`
+- `backend/tests/timeseries/test_windows.py`
 
 <!-- module-facts:end -->

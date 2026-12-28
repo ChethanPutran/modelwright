@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
-from backend.core.pipeline.engine.templates import get_template
+from backend.core.pipeline.engine.templates import get_template, missing_reason
 from backend.core.tenancy.project_templates import PROJECT_TEMPLATES
 
 
@@ -15,7 +15,9 @@ def test_templates_have_unique_ids_and_open_an_app_page() -> None:
 def test_starting_points_create_available_pipeline_templates() -> None:
     created = {t.id: t.pipeline_template_id for t in PROJECT_TEMPLATES if t.pipeline_template_id}
     assert set(created) == {"image", "tabular", "time_series", "language"}
-    assert not any(get_template(template_id).disabled for template_id in created.values())
+    here = [template_id for template_id in created.values() if missing_reason(template_id) is None]
+    assert set(created.values()) - set(here) <= {"time_series_forecaster"}  # a first-party plugin's
+    assert not any(get_template(template_id).disabled for template_id in here)
 
 
 def test_stage_requirements_name_kinds_that_some_stage_produces() -> None:
