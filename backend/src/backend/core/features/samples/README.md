@@ -50,7 +50,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 
 ### Used by other packages (its public interface)
 
-`DEFAULT_GUIDE_ID`, `SampleNotFoundError`, `SampleProjects`, `catalog.sample`, `guide`, `guided_projects`, `sample_projects`
+`DEFAULT_GUIDE_ID`, `SampleNotFoundError`, `SampleProjects`, `catalog.Guide`, `catalog.Sample`, `catalog.sample`, `guide`, `guided_projects`, `guides.GUIDES`, `library.SAMPLES`, `sample_projects`
 
 ### Depends on
 
@@ -58,7 +58,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 
 ### Imported by
 
-`api.routes`, `dependencies`, `seed`
+`api.routes`, `features.plugins`, `dependencies`, `seed`
 
 ### Settings read
 
@@ -80,5 +80,6 @@ None.
 - `backend/tests/model_studio/test_speech_generation.py`
 - `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_pictures.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 
 <!-- module-facts:end -->

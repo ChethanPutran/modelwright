@@ -6,7 +6,8 @@ hardcoded in the engine, the pipeline model or the frontend: the stage catalog l
 
 Inputs and outputs follow the artifact resolver's rules: ``inputs`` name the settings fields that take an upstream
 artifact of a kind (empty fields are filled from the nearest step that made one), and a run returns
-``{"artifacts": {kind: path}}`` for the steps after it.
+``{"artifacts": {kind: path}}`` for the steps after it (the handler keeps each under its kind in the step's result,
+with the kinds under ``produced``, since ``artifacts`` is where the artifact store records its uploaded copies).
 """
 
 from __future__ import annotations

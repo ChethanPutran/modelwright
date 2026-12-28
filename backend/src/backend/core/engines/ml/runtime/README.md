@@ -18,6 +18,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `graph_runtime.py`: Load and run a model trained from a Model Studio graph (``model_format: mgir-pytorch``).
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
+- `made_by.py`: Which plugin made a model (D27 §7): a model a plugin's training program writes names that plugin in a small file beside its weights, so a step that meets it on a process without plugins loads them first, and a platform without the plugin says which one is missing instead of failing on an unknown format.
 - `pictures.py`: Pictures a generative model makes while it trains: one grid per preview, kept next to the model: a PNG, or for clips a looping WebP animation.
 - `prompt_runtime.py`: A language model with a learned prompt or prefix: how it runs, trains, is saved and is loaded.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
@@ -26,7 +27,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.SOUND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.clip_array`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.list_sounds`, `pictures.save_pictures`, `pictures.save_preview`, `prompt_runtime`, `prompt_runtime.BASE_DIR`, `prompt_runtime.KINDS`, `prompt_runtime.PromptedLM`, `prompt_runtime.is_prompt_model`, `prompt_runtime.load_prompt_model`, `prompt_runtime.refuse_prompt_model`, `prompt_runtime.save_prompt_model`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.SOUND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.clip_array`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `made_by.made_by_plugin`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.list_sounds`, `pictures.save_pictures`, `pictures.save_preview`, `prompt_runtime`, `prompt_runtime.BASE_DIR`, `prompt_runtime.KINDS`, `prompt_runtime.PromptedLM`, `prompt_runtime.is_prompt_model`, `prompt_runtime.load_prompt_model`, `prompt_runtime.refuse_prompt_model`, `prompt_runtime.save_prompt_model`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 
@@ -34,7 +35,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`api.routes`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -84,6 +85,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_finetuning_methods.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/shared_memory/test_gang.py`
 
 <!-- module-facts:end -->
