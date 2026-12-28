@@ -48,7 +48,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Depends on
 
-`common`, `pipeline.engine`, `pipeline.engine.handlers`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.config`, `platform.database`, `platform.settings_catalog`, `platform.storage`, `tenancy.secrets`
+`common`, `pipeline.engine`, `pipeline.engine.handlers`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.backends`, `platform.config`, `platform.database`, `platform.settings_catalog`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 
@@ -73,6 +73,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/shared_memory/test_compute_nodes.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
 - `backend/tests/shared_memory/test_kubernetes_launcher.py`

@@ -235,7 +235,11 @@ class PluginContext:
         if key in built_in or key in table:
             raise PluginError(f"{what} {key!r} is already registered")
         table[key] = entry
-        self._undo.append(lambda: table.pop(key, None))
+
+        def undo() -> None:
+            table.pop(key, None)
+
+        self._undo.append(undo)
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""

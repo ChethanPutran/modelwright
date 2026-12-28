@@ -29,7 +29,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Used by other packages (its public interface)
 
-`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.TILE_METRICS`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
+`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
