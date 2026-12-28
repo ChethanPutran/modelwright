@@ -23,6 +23,7 @@ import numpy as np
 
 from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
+from backend.core.engines.ml.evaluation.metrics import plugin_metrics
 from backend.core.engines.ml.evaluation.seq2seq import score_pairs
 from backend.core.engines.ml.modalities.data import DataError, frame_groups, recorded_split_seed, split_indices
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
@@ -225,6 +226,7 @@ def evaluate_graph_model(
         metrics = forecasting_metrics(out, y, scale)
     else:
         metrics = regression_metrics(out, y)
+    metrics.update(plugin_metrics("forecasting" if forecasting else gm.task, out, y))
     metrics.update({"evaluated_samples": len(x), "samples_per_second": round(len(x) / max(seconds, 1e-6), 1)})
 
     report(90, "Collecting sample predictions")
@@ -289,6 +291,7 @@ def evaluate_graph_records_model(
         metrics, details = classification_metrics(out, y, gm.classes)
     else:
         metrics, details = regression_metrics(out, y), {}
+    metrics.update(plugin_metrics(gm.task, out, y))
     metrics.update({"evaluated_samples": len(labels), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
     shown = gm.predictions(out[:SAMPLES])
     samples = [{"target": labels[i], **shown[i]} for i in range(len(shown))]
