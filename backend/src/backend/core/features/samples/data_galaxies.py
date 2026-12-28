@@ -49,5 +49,5 @@ def galaxies_zip(seed: int = 11) -> tuple[str, bytes]:
             for i in range(GALAXIES_PER_KIND):
                 png = io.BytesIO()
                 Image.fromarray((_galaxy(kind, rng) * 255).round().astype(np.uint8)).save(png, format="PNG")
-                archive.writestr(f"galaxies/{kind}/{i:03d}.png", png.getvalue())
+                archive.writestr(zipfile.ZipInfo(f"galaxies/{kind}/{i:03d}.png"), png.getvalue(), zipfile.ZIP_DEFLATED)
     return "galaxies.zip", buffer.getvalue()

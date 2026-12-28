@@ -653,6 +653,17 @@ def test_scheduler_fires_due_schedules_and_finished_runs(client: TestClient) -> 
     assert second_runs[0]["trigger_summary"] == "Run #9 failed"
 
 
+def test_sample_zips_do_not_carry_the_time_they_were_made() -> None:
+    import io
+    import zipfile
+
+    from backend.core.features.samples import data, data_galaxies
+
+    for make_zip in (data.shapes_zip, data.starlight_zip, data_galaxies.galaxies_zip):
+        with zipfile.ZipFile(io.BytesIO(make_zip()[1])) as archive:
+            assert {entry.date_time for entry in archive.infolist()} == {(1980, 1, 1, 0, 0, 0)}
+
+
 @pytest.mark.parametrize("sample_id", ["shapes", "house_prices", "tiny_stories"])
 def test_every_sample_generates_data_and_a_valid_pipeline(sample_id: str, tmp_path: Path) -> None:
     from backend.core.features.samples.catalog import sample
