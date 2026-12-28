@@ -92,6 +92,8 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/rl/test_rl_policies.py`
 - `backend/tests/robotics/test_robotics_imitation.py`
 - `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/sciml/test_sciml_equations.py`
+- `backend/tests/sciml/test_sciml_networks.py`
 - `backend/tests/shared_memory/test_gang.py`
 
 <!-- module-facts:end -->

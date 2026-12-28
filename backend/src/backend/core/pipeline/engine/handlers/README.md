@@ -62,6 +62,7 @@ None.
 - `backend/tests/rl/test_rl_offline_content.py`
 - `backend/tests/rl/test_rl_plugin.py`
 - `backend/tests/robotics/test_robotics_content.py`
+- `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 
