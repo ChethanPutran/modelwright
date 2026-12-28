@@ -22,6 +22,9 @@ Rules:
   trigger. Leave `npm-audit` and `pip-audit` advisory. The first pull request with `gate` merged must be checked for
   the name `gate` before the rule is saved.
 - [ ] Each clone: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.
+- [ ] Once the job summaries of a few backend pull requests show that pytest-testmon's choice holds every test that
+  failed, set the repository variable `TESTMON_SELECT` to `on` (Settings → Secrets and variables → Actions →
+  Variables), so pull requests run only those tests (ISS-0638).
 
 ## Verify recent changes
 - [x] Browser-tested 2026-12-21 on a throwaway stack (own backend and Redis, demo project, real Docker): Sweeps (create,
