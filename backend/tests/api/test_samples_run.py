@@ -20,6 +20,7 @@ from backend.core.features.workspace.store import DATA, TRAINING
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 from backend.core.pipeline.engine.handlers.registry import JOB_TYPE_TO_NODE_TYPE, build_node_handlers
 from backend.core.pipeline.engine.job_builder import build_job
+from backend.core.pipeline.engine.templates import MODALITY_LABELS
 from backend.core.platform.config import settings
 
 DOWNLOADS = {"captioned_shapes"}  # needs a pretrained model from the Hub
@@ -116,6 +117,8 @@ def test_a_samples_data_pipeline_builds_a_dataset(sample: Sample) -> None:
 
 def test_samples_have_their_own_ids_and_cover_the_kinds_of_data() -> None:
     assert len({s.id for s in SAMPLES}) == len(SAMPLES)
-    assert {"vision", "tabular", "text", "time_series", "audio", "image_text", "video", "video_text", "graph", "multimodal"} == {
-        s.modality for s in SAMPLES
-    }
+    built_in = {"vision", "tabular", "text", "time_series", "audio", "image_text", "video", "video_text", "graph",
+                "multimodal"}  # fmt: skip
+    modalities = {s.modality for s in SAMPLES}
+    # plugins installed where the tests run (CI installs every first-party one) add samples of their own modalities
+    assert built_in <= modalities and modalities - built_in <= set(MODALITY_LABELS), modalities - built_in
