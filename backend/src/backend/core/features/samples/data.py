@@ -50,7 +50,7 @@ def shapes_zip(seed: int = 7, per_class: int = SHAPE_IMAGES_PER_CLASS) -> tuple[
                     draw.rectangle(box, fill=colour)
                 png = io.BytesIO()
                 image.save(png, format="PNG")
-                archive.writestr(f"shapes/{shape}/{i:03d}.png", png.getvalue())
+                archive.writestr(zipfile.ZipInfo(f"shapes/{shape}/{i:03d}.png"), png.getvalue(), zipfile.ZIP_DEFLATED)
     return "shapes.zip", buffer.getvalue()
 
 
@@ -92,7 +92,7 @@ def starlight_zip(seed: int = 5) -> tuple[str, bytes]:
                     draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(255, 214, 120))
                 png = io.BytesIO()
                 image.resize((STAR_SIDE, STAR_SIDE), Image.Resampling.LANCZOS).save(png, format="PNG")
-                archive.writestr(f"starlight/{name}/{n:03d}.png", png.getvalue())
+                archive.writestr(zipfile.ZipInfo(f"starlight/{name}/{n:03d}.png"), png.getvalue(), zipfile.ZIP_DEFLATED)
     return "starlight.zip", buffer.getvalue()
 
 
