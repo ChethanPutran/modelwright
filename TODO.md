@@ -212,7 +212,13 @@ Rules:
 The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`) are under the starter library below.
 
 - [x] Remove packages nothing imports: celery, faiss-cpu, plotly and sentence-transformers (ISS-0634).
-- [ ] Core: plugins can add training programs, stages and optimization types (also needed by the three planned plugins).
+- Core and plugins ([D27](docs/design/d27-core-and-plugins.md)), after M01-M04, in this order:
+  - [ ] Step 1: the plugin kinds of D27 §5 (modality, training program, stage, optimization, execution and storage
+    backends, environment, evaluator, content; registries for connector and metric) and the viewers of §6, each with a
+    test plugin; plugin API 2.0.
+  - [ ] Step 2: a pilot move, `onnx` or `scrapers`, with the "install this plugin" state for a missing plugin.
+  - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
+    features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [ ] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [ ] MLflow tracking: the run store already keeps runs.
