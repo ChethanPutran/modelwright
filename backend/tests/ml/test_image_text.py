@@ -229,7 +229,7 @@ def test_video_text_is_registered_featurizable_and_left_alone_by_the_other_reade
     from backend.core.engines.ml.modalities.video_text.data import accepts as video_accepts
 
     modality = get_modality("video_text")
-    assert modality.available and not modality.trainable and modality.featurize is not None
+    assert modality.available and modality.trainable and modality.featurize is not None
     root = _video_rows(tmp_path / "raw")
     assert video_accepts(root) and not accepts(root)  # not an image-text dataset
     assert not image_accepts(root)  # the image folder reader leaves any manifest.jsonl folder alone

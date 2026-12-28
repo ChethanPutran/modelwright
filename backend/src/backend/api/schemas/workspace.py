@@ -186,6 +186,8 @@ StoryDrawing = Literal[
     "clip_to_cubes",
     "power_grid",
     "messages",
+    "forest_camera",
+    "clip_and_question",
 ]
 
 

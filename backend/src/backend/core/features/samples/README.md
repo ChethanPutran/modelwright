@@ -26,6 +26,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
 - `data_storms.py`: Simulated rain-radar clips of storms that grow or fade, for the guided project "Storm watch".
 - `data_street.py`: Simulated pictures of a street crossing with a sentence that says what is there, for the guided project "Street eyes".
+- `data_wildlife.py`: Simulated night clips of a wildlife camera with a question about each, for the guided project "Forest camera".
 - `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.
 - `guided_galaxies.py`: The guided project "Galaxy painter": a flow-matching Transformer learns to turn noise into pictures of galaxies. The platform prepares the pictures and the model graph; training it and watching its pictures get better are the user's.
 - `guided_grids.py`: The guided project "Lights out": a small graph attention network finds the places without power after a storm. The platform prepares the grids and the model graph; training it and finding what it cannot see are the user's.
@@ -33,6 +34,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `guided_storms.py`: The guided project "Storm watch": a small video Transformer tells from radar clips whether a storm grows or fades. The platform prepares the clips and the model graph; sampling frames, training and judging the model are the user's.
 - `guided_street.py`: The guided project "Street eyes": an encoder-decoder Transformer looks at pictures of a street crossing and writes what they show. The platform prepares the pictures and the model graph; training and judging it are the user's.
 - `guided_wells.py`: The guided project "Safe wells": one problem taken through the whole platform. The user imports a messy survey, cleans it in a data pipeline, trains, tunes and compares models, and evaluates, registers, deploys and monitors the best one.
+- `guided_wildlife.py`: The guided project "Forest camera": an encoder-decoder Transformer watches a clip of a wildlife camera, reads a question and writes the answer. The platform prepares the clips and the model graph; training and judging it are the user's.
 - `guides.py`: The guided projects a user can build step by step, in the order the UI offers them.
 - `library.py`: The sample projects, in the order the UI offers them: every kind of data, each with a pipeline that runs on it.
 - `service.py`: Create a sample project, or a new project from a pipeline template: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
@@ -60,5 +62,6 @@ None.
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
 
 <!-- module-facts:end -->

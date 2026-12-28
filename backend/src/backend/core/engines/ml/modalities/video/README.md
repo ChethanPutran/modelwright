@@ -18,7 +18,7 @@ Video modality: a folder of clips per class, featurized into an image folder of 
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`frames.read_frames`
 
 ### Depends on
 
@@ -26,7 +26,7 @@ No other backend package.
 
 ### Imported by
 
-No other backend package.
+`engines.ml.runtime`
 
 ### Settings read
 
@@ -36,5 +36,6 @@ None.
 
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
 
 <!-- module-facts:end -->

@@ -569,6 +569,7 @@ def _example_record(inputs: list[dict[str, Any]]) -> dict[str, Any]:
     placeholder: dict[str, Any] = {
         graph_runtime.TEXT: "some text",
         graph_runtime.IMAGE: "<base64 image>",
+        graph_runtime.CLIP: ["<base64 frame>", "<base64 frame>"],
         graph_runtime.EDGES: [[0, 1]],
     }
     nodes = {i["field"]: [[0.0] * int(i["shape"][1])] * 2 for i in inputs if i["encoding"] == graph_runtime.NODES}

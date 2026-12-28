@@ -112,6 +112,13 @@ def clip_frame_indices(count: int, frames: int) -> list[int]:
     return [int(i) for i in np.linspace(0, count - 1, frames).round()] if count else []
 
 
+def clip_array(clip: Sequence[Any], size: Sequence[int]) -> np.ndarray:
+    """A list of PIL frames as ``[C, T, H, W]`` (``size``): ``T`` evenly spaced ones, in ``[0, 1]``."""
+    channels, frames, height, width = (int(v) for v in size)
+    picked = [clip[j] for j in clip_frame_indices(len(clip), frames)]
+    return np.stack([image_array(f, (channels, height, width)) for f in picked], axis=1)
+
+
 def normalise_images(x: np.ndarray, mean: Sequence[float] | None, std: Sequence[float] | None) -> np.ndarray:
     """``[N, C, H, W]`` pixels in ``[0, 1]`` normalised per channel (the dataset manifest's normalisation, ISS-0157).
 
@@ -155,6 +162,7 @@ def first_output(out: Any) -> Any:
 
 RECORDS_KIND = "records"  # spec kind of a model with named inputs fed from the fields of records (``records`` program)
 VALUES, TEXT, IMAGE = "values", "text", "image"  # how a record field becomes an input (spec ``inputs[].encoding``)
+CLIP = "clip"  # the same for a video: a file in training, a list of base64 frames in the server
 NODES, EDGES, NODE_MASK = "nodes", "edges", "node_mask"  # the same for the parts of a graph (network) record
 NODE_LEVEL = "node"  # spec ``level`` of a model that answers for every node of a graph
 
@@ -204,7 +212,7 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
     ``values``: numbers or nested lists reshaped to ``inp["shape"]``. ``text``: strings encoded with ``codec``
     (``encode(text) -> ids``), truncated and padded on the right to ``inp["shape"][0]``. ``image``: what
     ``open_image`` turns into a PIL image (a file name in training, a base64 string in the server), resized to
-    ``[C, H, W]`` and scaled to ``[0, 1]``. Of a graph: ``nodes`` (a row of numbers per node) and ``edges``
+    ``[C, H, W]`` and scaled to ``[0, 1]``. ``clip``: the frames ``open_image(value, T)`` gives. Of a graph: ``nodes`` (a row of numbers per node) and ``edges``
     (``[u, v]`` links, as a symmetric matrix), padded to the input's size, and ``node_mask`` (1 for every node the
     record's rows have)."""
     name, field_name, shape = inp["name"], inp.get("field", inp["name"]), [int(v) for v in inp["shape"]]
@@ -222,6 +230,12 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
             if open_image is None:
                 raise GraphInputError(f"{where} is an image, which this caller cannot open")
             out[i] = image_array(open_image(value), shape)
+        elif inp.get("encoding") == CLIP:
+            if open_image is None:
+                raise GraphInputError(f"{where} is a video, which this caller cannot open")
+            if not (clip := open_image(value, shape[1])):
+                raise GraphInputError(f"{where} has no frames")
+            out[i] = clip_array(clip, shape)
         elif inp.get("encoding") == EDGES:
             out[i] = _edge_matrix(value, shape[0], where)
         elif inp.get("encoding") == NODES:
@@ -568,8 +582,7 @@ class GraphModel:
         for i, clip in enumerate(clips):
             if not clip:
                 raise GraphInputError(f"Clip {i + 1} has no frames")
-            picked = [clip[j] for j in clip_frame_indices(len(clip), frames)]
-            out[i] = np.stack([image_array(f, (channels, height, width)) for f in picked], axis=1)
+            out[i] = clip_array(clip, (channels, frames, height, width))
         return out
 
     def normalise_images(self, x: np.ndarray) -> np.ndarray:

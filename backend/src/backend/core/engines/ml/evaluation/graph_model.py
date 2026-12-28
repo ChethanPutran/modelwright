@@ -308,11 +308,11 @@ def evaluate_graph_records_model(
 
 
 def _asked(record: dict[str, Any], inputs: list[dict[str, Any]]) -> dict[str, str]:
-    """What a sample shows of its sources: the source text alone, or the picture's file and the text beside it."""
+    """What a sample shows of its sources: the source text alone, or the picture's or video's file and the text beside it."""
     texts = [str(record[i["field"]]) for i in inputs if i["encoding"] == graph_runtime.TEXT]
     if len(inputs) == 1 and texts:
         return {"source": texts[0]}
-    pictures = [str(record[i["field"]]) for i in inputs if i["encoding"] == graph_runtime.IMAGE]
+    pictures = [str(record[i["field"]]) for i in inputs if i["encoding"] in (graph_runtime.IMAGE, graph_runtime.CLIP)]
     return {**({"image": pictures[0]} if pictures else {}), **({"prompt": " ".join(texts)} if texts else {})}
 
 

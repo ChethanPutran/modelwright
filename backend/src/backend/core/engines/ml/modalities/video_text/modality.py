@@ -1,6 +1,7 @@
 """The video-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 
-Like image-text it has a featurizer and a reader (`data.read_pairs`) but no array reader and no trainer yet."""
+Like image-text it has a featurizer and a reader (`data.read_pairs`) and no array reader. A Model Studio graph with a
+video input trains on it with the `seq2seq` program (the `video_question_answerer` template)."""
 
 from __future__ import annotations
 
@@ -34,5 +35,5 @@ def featurize(
 
 
 VIDEO_TEXT = Modality(
-    name="video_text", label="Video and caption", trainable=False, accepts=accepts, featurize=featurize
+    name="video_text", label="Video and caption", accepts=accepts, featurize=featurize
 )
