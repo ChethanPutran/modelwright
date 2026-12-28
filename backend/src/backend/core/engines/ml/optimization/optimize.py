@@ -66,6 +66,7 @@ def optimize_model(
     import torch.nn as nn
 
     from backend.core.engines.ml.modalities import get_modality
+    from backend.core.engines.ml.runtime.prompt_runtime import refuse_prompt_model
 
     mod = get_modality(modality)
     load_model = mod.require("load_model")
@@ -80,6 +81,7 @@ def optimize_model(
         )
 
     report(5, f"Loading {input_model_path}")
+    refuse_prompt_model(input_model_path, "optimized")
     model, tok, info = load_model(input_model_path)
     if info.get("format"):
         raise ValueError(f"{input_model_path} is already optimized ({info['format']})")

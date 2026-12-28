@@ -26,7 +26,10 @@ if tok.pad_token is None:
     tok.pad_token = tok.eos_token or tok.unk_token
 info_path = MODEL_DIR / "optimization.json"
 info = json.loads(info_path.read_text()) if info_path.exists() else {}
-if info.get("format") == "quantized_state_dict":
+if (MODEL_DIR / "prompt.json").is_file():  # a learned prompt or prefix in front of an unchanged model
+    from prompt_runtime import load_prompt_model
+    model = load_prompt_model(MODEL_DIR)
+elif info.get("format") == "quantized_state_dict":
     # Rebuild the architecture, quantize the same layers, then load the int8 state dict without unpickling code.
     cfg = AutoConfig.from_pretrained(MODEL_DIR)
     masked = any(a.endswith("ForMaskedLM") for a in (cfg.architectures or []))
@@ -154,7 +157,7 @@ ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN pip install torch=={torch}{torch_index} \\
  && pip install transformers=={transformers} safetensors fastapi==0.* "uvicorn[standard]"==0.*
 WORKDIR /app
-COPY server.py server_metrics.py /app/
+COPY server.py server_metrics.py{extra_files} /app/
 COPY model /app/model
 RUN useradd --create-home --uid 10001 model
 USER model

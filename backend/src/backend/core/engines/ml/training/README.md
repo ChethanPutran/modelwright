@@ -22,10 +22,11 @@ Training: the stage config models (backends and registries follow, docs/architec
 - `programs.py`: Training programs: the plugin API of the training stage, and the generic loop that runs them.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
 - `targets.py`: A training target: stop once an evaluation metric reaches a threshold (D22 §4.6).
+- `unfreeze.py`: Step-by-step unfreezing (Howard and Ruder, 2018): training starts with the last block and what follows it, and works its way down, so the general layers near the input move last and least.
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
+`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
@@ -42,6 +43,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_studio_capabilities.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_muon.py`
 - `backend/tests/ml/test_vlm_distributed.py`

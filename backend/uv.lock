@@ -610,6 +610,9 @@ plugin-spark = [
 plugin-web-text = [
     { name = "modelwright-web-text" },
 ]
+qlora = [
+    { name = "bitsandbytes" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -631,6 +634,7 @@ requires-dist = [
     { name = "av", specifier = ">=19.1.0" },
     { name = "azure-storage-blob", marker = "extra == 'cloud-storage'", specifier = ">=12.20" },
     { name = "beautifulsoup4", specifier = "==4.14.3" },
+    { name = "bitsandbytes", marker = "extra == 'qlora'", specifier = ">=0.49" },
     { name = "boto3", specifier = ">=1.45.3" },
     { name = "cryptography", specifier = ">=50.0.1" },
     { name = "datasets", specifier = "==5.2.0" },
@@ -684,7 +688,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "cloud-storage", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "cloud-storage", "qlora", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -707,6 +711,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c3/b0/1c6a16426d389813b48d95e26898aff79abbde42ad353958ad95cc8c9b21/beautifulsoup4-4.14.3.tar.gz", hash = "sha256:6292b1c5186d356bba669ef9f7f051757099565ad9ada5dd630bd9de5fa7fb86", size = 627737, upload-time = "2025-11-30T15:08:26.084Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1a/39/47f9197bdd44df24d67ac8893641e16f386c984a0619ef2ee4c51fbbc019/beautifulsoup4-4.14.3-py3-none-any.whl", hash = "sha256:0918bfe44902e6ad8d57732ba310582e98da931428d231a5ecb9e7c703a735bb", size = 107721, upload-time = "2025-11-30T15:08:24.087Z" },
+]
+
+[[package]]
+name = "bitsandbytes"
+version = "0.51.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "torch", version = "2.14.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
+    { name = "torch", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu'" },
+    { name = "torch", version = "2.14.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/72/3d/43877354a9146e713fc331db7267c77df4f3573a37ceef7ac7fa7147c79b/bitsandbytes-0.51.0-py3-none-macosx_14_0_arm64.whl", hash = "sha256:e512a66bf8d0f9854a8e579c43be8e427a8097bd5c3cb04abb8bbf1dee907064", size = 124581, upload-time = "2026-12-11T18:34:59.542Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/c6/8e03656135aa0cc1a03af09f41ca80ce079dcaf6e53d6ba6db12e728d1bf/bitsandbytes-0.51.0-py3-none-manylinux_2_24_aarch64.whl", hash = "sha256:93134af58ea791c372a9f6cfc63b63ca375d88956e21b87ed15ea61c37540a5f", size = 23344768, upload-time = "2026-12-11T18:35:02.395Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/15/89ced4ff66a257326286e1bc0e95066d880fb468c3d376dbbec6300745bf/bitsandbytes-0.51.0-py3-none-manylinux_2_24_x86_64.whl", hash = "sha256:9ba3e1fdb5744408447501cdd47f65a348fe32701f4e93dc15e4896bff678fe4", size = 50225216, upload-time = "2026-12-11T18:35:06.774Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/8a/860351ae531add1f770492d6adb8d61a08457e23222acae434bb6a301e65/bitsandbytes-0.51.0-py3-none-win_amd64.whl", hash = "sha256:e4b144f135cdab7d3bb0ca9deca9522d1a5736f636091352d5f1e0f30202c037", size = 44313230, upload-time = "2026-12-11T18:35:12.211Z" },
+    { url = "https://files.pythonhosted.org/packages/21/2f/d346fd525678e7ca2d9bd7a99262f5dd697defb411eedeaa404bb05b2149/bitsandbytes-0.51.0-py3-none-win_arm64.whl", hash = "sha256:3b9afa68cbcc62336bb4395af91f5ca4f8fd08ffdf8aee09891063411c761eda", size = 4214409, upload-time = "2026-12-11T18:35:15.541Z" },
 ]
 
 [[package]]

@@ -346,6 +346,21 @@ The **Fine-tuning** step has a **Method**. *SFT* learns from example texts; the 
 
 Watch the mean reward, and the KL (how far the model has moved from its start): a reward that rises while the KL runs away usually means the model found a trick. Raise *Preference strength* to hold it closer. The sampling methods need a GPU for models of useful size. These methods train on one device and write no checkpoints; stopping keeps the model trained so far.
 
+## Fine-tuning with little memory
+
+The Fine-tuning step's *Strategy* says what is trained. With the SFT method you can pick:
+
+| Strategy | What trains | Good for |
+|---|---|---|
+| LoRA | small layers beside the attention, merged into the model at the end | the usual choice |
+| QLoRA | the same, with the model held in 4 bits meanwhile | a model that hardly fits in memory; the server needs `uv sync --extra qlora` |
+| Prompt tuning, prefix tuning | a few learned words, or context in every layer; the model stays as it is | small steering of a good model |
+| Full | everything | a small model or a lot of data |
+
+Under the advanced settings, *Save memory (gradient checkpointing)* needs much less memory for slower steps, and *Open a
+block every N steps* makes a full fine-tune start with the last layers. A model with a learned prompt can be evaluated and
+deployed, but not optimized or trained further.
+
 ## Sample projects
 
 The welcome page (help menu → **Getting started**) offers a sample project for every kind of data. Each makes its own data on the server, a model sized for it and a pipeline that is ready to run; the text, table and image ones also have a saved data pipeline that cleans the data (open **Data pipelines** in the new project).

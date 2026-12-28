@@ -765,6 +765,10 @@ def _training() -> dict[str, Any]:
                 default=_default(C, "gradient_accumulation_steps"),
             ),
             _field(
+                "gradient_checkpointing", "Save memory (gradient checkpointing)", "boolean", showWhen=lm,
+                default=_default(C, "gradient_checkpointing"), helperText=C.model_fields["gradient_checkpointing"].description,
+            ),
+            _field(
                 "ema_decay", "EMA decay (0 = off)", "number", min=0, max=0.99999, step=0.001,
                 default=_default(C, "ema_decay"), helperText=C.model_fields["ema_decay"].description,
             ),
@@ -925,9 +929,17 @@ def _training() -> dict[str, Any]:
 
 def _finetuning() -> dict[str, Any]:
     from backend.core.engines.ml.alignment.config import METHODS, REWARD_SOURCES, methods_of
+    from backend.core.engines.ml.modalities.text.adapters import (
+        LOW_RANK,
+        PROMPTS,
+        QLORA_HINT,
+        STRATEGIES,
+        qlora_available,
+    )
     from backend.core.engines.ml.training.finetuning_config import FinetuningConfig as C
 
     sampled = {"method": methods_of("rollout")}
+    low_rank = {"strategy_type": list(LOW_RANK)}
 
     def setting(key: str, label: str, type_: str = "number", **extra: Any) -> dict[str, Any]:
         help_text = C.model_fields[key].description
@@ -958,11 +970,10 @@ def _finetuning() -> dict[str, Any]:
                 "select",
                 default="lora",
                 options=[
-                    _opt("lora", "LoRA (small adapters, merged on save)"),
-                    _opt("full", "Full fine-tune"),
-                    _opt("qlora", "QLoRA (4-bit, needs GPU)", disabled=True),
-                    _opt("prefix_tuning", "Prefix tuning", disabled=True),
+                    _opt(k, label, disabled=k == "qlora" and not qlora_available()) for k, label in STRATEGIES.items()
                 ],
+                helperText="Preference and reinforcement learning train with LoRA or the full model"
+                + ("" if qlora_available() else f". {QLORA_HINT}"),
             ),
             _field("dataset", "Dataset", "artifact", accept=["clean_data", "raw_data"], helperText=UPSTREAM_DATA),
             setting(
@@ -1014,8 +1025,22 @@ def _finetuning() -> dict[str, Any]:
                 "save_total_limit", "Checkpoints kept while training", "number", min=1, max=50,
                 default=_default(C, "save_total_limit"), helperText=C.model_fields["save_total_limit"].description, showWhen={"method": ["sft"]},
             ),
-            _field("lora_r", "LoRA rank", "number", min=1, max=128, default=_default(C, "lora_r")),
-            _field("lora_alpha", "LoRA alpha", "number", min=1, max=256, default=_default(C, "lora_alpha")),
+            _field("lora_r", "LoRA rank", "number", min=1, max=128, default=_default(C, "lora_r"), showWhen=low_rank),
+            _field(
+                "lora_alpha", "LoRA alpha", "number", min=1, max=256, default=_default(C, "lora_alpha"), showWhen=low_rank
+            ),
+            setting(
+                "virtual_tokens", "Learned tokens", min=1, max=512,
+                showWhen={"method": ["sft"], "strategy_type": list(PROMPTS)},
+            ),
+            setting(
+                "unfreeze_every", "Open a block every N steps", min=0,
+                showWhen={"method": ["sft"], "strategy_type": ["full"]},
+            ),
+            setting(
+                "gradient_checkpointing", "Save memory (gradient checkpointing)", "boolean",
+                showWhen={"method": ["sft"], "strategy_type": [k for k in STRATEGIES if k != "prefix_tuning"]},
+            ),
         ],
     }
 

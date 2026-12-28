@@ -15,6 +15,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 ### Files
 
 - `__init__.py`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
+- `adapters.py`: Ways to fine-tune a language model while changing few of its weights, or none.
 - `classification.py`: Labelled text for graph models: a text column of a CSV / JSONL / Parquet table as int64 token ids ``[N, T]``.
 - `codec.py`: Text to token ids and back for graph language models: a tokenizer directory, or UTF-8 bytes when none is given.
 - `corpus.py`: Text view of the record readers: which field of a record is its text. The readers live in `core.ml.runtime.records`.
@@ -30,7 +31,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 
 ### Used by other packages (its public interface)
 
-`classification.TEXT_KIND`, `classification.load_text_table`, `codec.CodecError`, `codec.TokenCodec`, `codec.codec_of_model`, `codec.load_codec`, `codec.save_codec`, `corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.lora_targets`, `trainer.objective_for`, `trainer.param_count`, `trainer.train_language_model`, `windows.MASK_RATE`, `windows.MAX_LOG_LOSS`, `windows.inputs_and_labels`, `windows.score_windows`, `windows.split_windows`, `windows.token_scores`, `windows.token_windows`
+`adapters.LOW_RANK`, `adapters.PROMPTS`, `adapters.QLORA_HINT`, `adapters.STRATEGIES`, `adapters.qlora_available`, `classification.TEXT_KIND`, `classification.load_text_table`, `codec.CodecError`, `codec.TokenCodec`, `codec.codec_of_model`, `codec.load_codec`, `codec.save_codec`, `corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.lora_targets`, `trainer.objective_for`, `trainer.param_count`, `trainer.train_language_model`, `windows.MASK_RATE`, `windows.MAX_LOG_LOSS`, `windows.inputs_and_labels`, `windows.score_windows`, `windows.split_windows`, `windows.token_scores`, `windows.token_windows`
 
 ### Depends on
 
@@ -47,6 +48,7 @@ None.
 ### Tests
 
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`

@@ -10,6 +10,7 @@ Train or fine-tune a language model on a text dataset, on CPU or GPU.
 
     strategy "full"     update all weights
     strategy "lora"     train low-rank adapters (peft), merged before saving
+    strategy "qlora", "prompt_tuning", "prefix_tuning": see ``adapters``
 
 Progress, pause and stop go through a `RunHooks` object so the caller (the
 pipeline handler) can report live metrics and honour user controls.
@@ -27,11 +28,20 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.prompt_runtime import PromptedLM, refuse_prompt_model, save_prompt_model
 from backend.core.engines.ml.runtime.records import resolve_split
 from backend.core.engines.ml.training.optim import EMA, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
+from backend.core.engines.ml.training.unfreeze import Unfreezing
 
+from .adapters import (
+    LOW_RANK,
+    PROMPTS,
+    STRATEGIES,
+    four_bit_options,
+    with_prompt,
+)
 from .corpus import load_texts
 
 if TYPE_CHECKING:
@@ -58,7 +68,7 @@ class LMTrainingParams:
     init: str = "pretrained"  # pretrained | scratch
     model_name: str = ""  # HF id or local dir (pretrained), or tokenizer source (scratch)
     tokenizer_path: str | None = None  # tokenizer stage output (scratch, or override)
-    strategy: str = "full"  # full | lora
+    strategy: str = "full"  # any of adapters.STRATEGIES
     # scratch model size (GPT-2 / BERT config)
     n_layer: int = 2
     n_head: int = 4
@@ -91,6 +101,9 @@ class LMTrainingParams:
     lora_alpha: int = 16
     lora_dropout: float = 0.05
     lora_target_modules: list[str] | None = None
+    virtual_tokens: int = 20  # prompt and prefix tuning: learned positions before every text
+    unfreeze_every: int = 0  # full: open one more block every N steps, from the last down (0 = all from the start)
+    gradient_checkpointing: bool = False  # recompute activations in the backward pass: less memory, slower steps
     # data
     text_field: str | None = None
     validation_split: float = 0.1  # used when the dataset has no validation file
@@ -150,7 +163,36 @@ def _load_tokenizer(params: LMTrainingParams) -> tuple[PreTrainedTokenizerBase, 
     return tok, source
 
 
-def _build_model(params: LMTrainingParams, tok: PreTrainedTokenizerBase) -> tuple[PreTrainedModel, str]:
+def check_strategy(params: LMTrainingParams) -> None:
+    """Refuse settings that do not work together, before anything is loaded."""
+    strategy = params.strategy
+    if strategy not in STRATEGIES:
+        raise ValueError(f"Unknown strategy {strategy!r}; use one of {', '.join(STRATEGIES)}")
+    if strategy != "full" and params.unfreeze_every:
+        raise ValueError(f"Step-by-step unfreezing is for full fine-tuning; {strategy} keeps the model frozen")
+    if strategy in PROMPTS and params.objective != "causal":
+        raise ValueError(f"{strategy} needs a model that writes text (GPT-style), not a masked one")
+    if strategy == "prefix_tuning" and params.gradient_checkpointing:
+        raise ValueError("Prefix tuning feeds learned keys and values to every layer, which gradient checkpointing drops")
+    if params.init == "scratch" and strategy != "full":
+        raise ValueError(f"{strategy} adapts a trained model; a model built from scratch needs the full strategy")
+    if params.distributed.is_distributed and (params.unfreeze_every or strategy == "qlora"):
+        raise ValueError("Step-by-step unfreezing and QLoRA train in one process; turn distributed training off")
+
+
+def _merged_into_full_precision(
+    adapter: Path, params: LMTrainingParams, tok: PreTrainedTokenizerBase
+) -> PreTrainedModel:
+    """The base model in its own precision with the adapters added: merging into 4-bit weights would round them."""
+    from peft import PeftModel
+
+    base, _ = _build_model(params, tok)
+    return cast("PreTrainedModel", PeftModel.from_pretrained(base, str(adapter)).merge_and_unload())
+
+
+def _build_model(
+    params: LMTrainingParams, tok: PreTrainedTokenizerBase, options: dict[str, Any] | None = None
+) -> tuple[PreTrainedModel, str]:
     import torch
     from transformers import AutoModelForCausalLM, AutoModelForMaskedLM, BertConfig, GPT2Config
 
@@ -183,8 +225,9 @@ def _build_model(params: LMTrainingParams, tok: PreTrainedTokenizerBase) -> tupl
         from_config: Callable[..., PreTrainedModel] = auto.from_config  # untyped in transformers
         return from_config(cfg), "scratch"
     source = params.model_name or (DEFAULT_MASKED_MODEL if params.objective == "masked" else DEFAULT_CAUSAL_MODEL)
+    refuse_prompt_model(source, "trained further")
     try:
-        model = auto.from_pretrained(source)
+        model = auto.from_pretrained(source, **(options or {}))
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not load model {source!r} for {params.objective} LM: {exc}") from exc
     if len(tok) > cast(int, model.get_input_embeddings().num_embeddings):
@@ -292,7 +335,7 @@ def check_distribution(params: LMTrainingParams) -> None:
         return
     if cfg.distributed_strategy == "deepspeed":
         raise ValueError("DeepSpeed runs vision-language models only; train a language model with ddp or fsdp")
-    if cfg.distributed_strategy == "fsdp" and params.strategy == "lora":
+    if cfg.distributed_strategy == "fsdp" and params.strategy != "full":
         raise ValueError("LoRA trains few weights, so sharding them gains nothing: use ddp for a LoRA run")
     if cfg.distributed_strategy == "fsdp" and params.extras.ema_decay:
         raise ValueError("EMA keeps a whole copy of the weights, which FSDP shards: use ddp, or turn EMA off")
@@ -302,7 +345,8 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
     from backend.core.engines.ml.training import distributed
 
     if distributed.current() is None:
-        check_distribution(params)
+        check_distribution(params)  # first: what cannot be spread over processes says how to run it instead
+        check_strategy(params)
     if params.distributed.is_distributed and distributed.current() is None:
         return distributed.launch(train_language_model, params, params.distributed, hooks or RunHooks())
     with determinism(params.extras.deterministic) as determinism_state:
@@ -343,10 +387,21 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     run_hooks.report(5, "Loading tokenizer and model", {})
     tok, tok_source = _load_tokenizer(params)
     model: nn.Module
-    model, model_source = _build_model(params, tok)
+    options = four_bit_options(torch.device("cpu" if use_cpu else "cuda")) if params.strategy == "qlora" else None
+    model, model_source = _build_model(params, tok, options)
+    if options is not None:
+        from peft import prepare_model_for_kbit_training
+
+        prepare: Any = prepare_model_for_kbit_training  # peft leaves it untyped
+        model = prepare(model, use_gradient_checkpointing=False)
 
     lora_info = None
-    if params.strategy == "lora":
+    prompt_info = None
+    if params.strategy in PROMPTS:
+        model, prompt_info = with_prompt(
+            cast("PreTrainedModel", model), params.strategy, params.virtual_tokens, params.max_length
+        )
+    elif params.strategy in LOW_RANK:
         from peft import LoraConfig, TaskType, get_peft_model
 
         targets = params.lora_target_modules or lora_targets(model)
@@ -359,9 +414,10 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
             task_type=task,
             fan_in_fan_out=any(t == "c_attn" for t in targets),
         )
-        model = get_peft_model(model, lcfg)
+        model = get_peft_model(cast("PreTrainedModel", model), lcfg)
         lora_info = {"target_modules": targets, "r": params.lora_r, "alpha": params.lora_alpha}
     counts = param_count(model)
+    unfreezing = Unfreezing(model, params.unfreeze_every) if params.unfreeze_every else None
 
     run_hooks.report(8, f"Tokenizing {len(train_texts)} train / {len(val_texts)} validation texts", {})
     train_ds, train_tokens = _tokenized_dataset(train_texts, tok, params.max_length, params.objective)
@@ -403,6 +459,11 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
                     control.should_save = True
                 else:
                     run_hooks.report(None, "Training resumed", {})
+
+        def on_step_begin(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+            # Here rather than before training: the optimizer only takes the weights that are open when it is built.
+            if unfreezing is not None and unfreezing.at(state.global_step):
+                run_hooks.report(None, f"Training {unfreezing.open} of {len(unfreezing.groups)} groups of layers", {})
 
         def on_step_end(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
             if ema is not None:
@@ -482,6 +543,8 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         save_strategy="steps",
         save_steps=params.checkpoint_steps or max_steps + 1,  # otherwise only on stop (should_save)
         save_total_limit=params.save_total_limit,
+        gradient_checkpointing=params.gradient_checkpointing,
+        gradient_checkpointing_kwargs={"use_reentrant": False},  # also works when the embeddings are frozen
         **precision,
         report_to=[],
         use_cpu=use_cpu,
@@ -533,11 +596,17 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         peft_model = cast("PeftModel", trainer.model)
         adapter_dir = out_dir / "lora_adapter"
         peft_model.save_pretrained(str(adapter_dir))
-        model = cast("PreTrainedModel", peft_model.merge_and_unload())
+        if params.strategy == "qlora":
+            model = _merged_into_full_precision(adapter_dir, params, tok)
+        else:
+            model = cast("PreTrainedModel", peft_model.merge_and_unload())
         lora_info["adapter_path"] = str(adapter_dir)
     else:
         model = cast("PreTrainedModel", trainer.model)
-    model.save_pretrained(str(out_dir), safe_serialization=True)
+    if prompt_info is not None:
+        save_prompt_model(cast(PromptedLM, trainer.model), out_dir)
+    else:
+        model.save_pretrained(str(out_dir), safe_serialization=True)
     tok.save_pretrained(str(out_dir))
 
     samples: list[dict[str, str]] = []
@@ -558,6 +627,9 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         "tokenizer": tok_source,
         "strategy": params.strategy,
         "lora": lora_info,
+        "prompt": prompt_info,
+        "unfrozen_groups": unfreezing.open if unfreezing else None,
+        "gradient_checkpointing": params.gradient_checkpointing,
         "parameters": counts,
         "metrics": metrics,
         "stopped_early": run_state["stopped"],

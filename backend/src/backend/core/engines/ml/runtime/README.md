@@ -19,13 +19,14 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
 - `pictures.py`: Pictures a generative model makes while it trains: one PNG grid per preview, kept next to the model.
+- `prompt_runtime.py`: A language model with a learned prompt or prefix: how it runs, trains, is saved and is loaded.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
 - `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
 - `vlm_runtime.py`: Load and run a fine-tuned vision-language model (``task: image_captioning`` in ``training_summary.json``).
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.save_pictures`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.save_pictures`, `prompt_runtime`, `prompt_runtime.BASE_DIR`, `prompt_runtime.KINDS`, `prompt_runtime.PromptedLM`, `prompt_runtime.is_prompt_model`, `prompt_runtime.load_prompt_model`, `prompt_runtime.refuse_prompt_model`, `prompt_runtime.save_prompt_model`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 
@@ -50,6 +51,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/ml/test_alignment.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/ml/test_vlm_distributed.py`
