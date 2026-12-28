@@ -7,20 +7,17 @@ from typing import Any
 
 from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
 from backend.core.engines.model_studio.templates_modern import DIT_FEATURES, DIT_IMAGE, DIT_PATCH
-from backend.core.engines.model_studio.templates_video import (
-    CLIP,
+from backend.core.engines.model_studio.templates_shared import (
     CLIP_FRAMES,
+    CLIP_TOKENS,
     CUBE_FRAMES,
+    QUANT_CHANNELS,
+    QUANT_LEVELS,
+    TOKENS,
     VAE_WIDTH,
-    _blended,
-    _clip_from_tokens,
-    _conv_residual,
-    _same_size,
 )
+from modelwright_video.templates_video import CLIP, _blended, _clip_from_tokens, _conv_residual, _same_size
 
-QUANT_CHANNELS, QUANT_LEVELS = 4, 5
-TOKENS = QUANT_LEVELS**QUANT_CHANNELS  # the vocabulary of the tokenizer
-CLIP_TOKENS = (CLIP_FRAMES // CUBE_FRAMES) * (DIT_IMAGE // DIT_PATCH) ** 2
 LAYERS = 4
 ACTIONS, ACTION_STEPS = (
     5,

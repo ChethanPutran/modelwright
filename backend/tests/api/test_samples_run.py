@@ -24,6 +24,7 @@ from backend.core.pipeline.engine.handlers.registry import JOB_TYPE_TO_NODE_TYPE
 from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.pipeline.engine.templates import MODALITY_LABELS
 from backend.core.platform.config import settings
+from backend.core.platform.first_party import provided
 
 DOWNLOADS = {"captioned_shapes"}  # needs a pretrained model from the Hub
 SHORT: dict[str, dict[str, Any]] = {
@@ -34,7 +35,8 @@ SHORT: dict[str, dict[str, Any]] = {
 
 
 # The modules with the samples of the plugins whose content came from the core (D27 step 3).
-PLUGIN_SAMPLES = {"modelwright-graph": "content", "modelwright-timeseries": "content", "modelwright-audio": "samples"}
+PLUGIN_SAMPLES = {"modelwright-graph": "content", "modelwright-timeseries": "content", "modelwright-audio": "samples",
+                  "modelwright-video": "samples"}  # fmt: skip
 
 
 def _plugin_samples() -> list[Any]:
@@ -116,7 +118,8 @@ def test_a_sample_pipeline_runs_to_its_end(sample: Sample) -> None:
 
 @pytest.mark.parametrize(("package", "sample"), _plugin_samples())
 def test_a_plugins_sample_pipeline_runs_to_its_end(package: str, sample: Sample) -> None:
-    with registered(package):
+    # The sample of a clip with its sound trains the video plugin's tokenizer.
+    with registered(package), registered("modelwright-video"):
         document = _created(sample)[TRAINING]
         assert asyncio.run(_run(document)), document["nodes"][-1]["type"]
 
@@ -139,7 +142,8 @@ def test_a_samples_data_pipeline_builds_a_dataset(sample: Sample) -> None:
 
 def test_samples_have_their_own_ids_and_cover_the_kinds_of_data() -> None:
     assert len({s.id for s in SAMPLES}) == len(SAMPLES)
-    built_in = {"vision", "tabular", "text", "image_text", "video", "video_text", "multimodal"}
+    built_in = {"vision", "tabular", "text", "image_text", "multimodal"}
     modalities = {s.modality for s in SAMPLES}
     # plugins installed where the tests run (CI installs every first-party one) add samples of their own modalities
-    assert built_in <= modalities and modalities - built_in <= set(MODALITY_LABELS), modalities - built_in
+    from_plugins = set(MODALITY_LABELS) | {entry for entry, _, _ in provided("modality")}
+    assert built_in <= modalities and modalities - built_in <= from_plugins, modalities - built_in

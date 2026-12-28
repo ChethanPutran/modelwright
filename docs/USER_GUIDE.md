@@ -24,13 +24,13 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
   train an encoder-decoder Transformer to turn their entries into clean records, and read its answers beside the right ones.
 - **Street eyes** (about 15 minutes): an app that tells a blind person what a camera sees. You train an encoder-decoder that
   cuts drawn street pictures into tiles and writes a sentence about them. It is never meant for crossing a real road.
-- **Storm watch** (about 10 minutes): a rain radar that warns of storms before they get worse. You sample frames from radar
+- **Storm watch** (about 10 minutes, with the Video plugin): a rain radar that warns of storms before they get worse. You sample frames from radar
   clips and train a video Transformer that tells growing storms from fading ones, which no single frame shows.
 - **Lights out** (about 10 minutes): which places lost their power after a storm? You train a graph network in which places
   listen to their neighbours, and find out why it cannot see far enough.
-- **Forest camera** (about 15 minutes): ask a wildlife camera which animal came by and where it went. You train a model that
+- **Forest camera** (about 15 minutes, with the Video plugin): ask a wildlife camera which animal came by and where it went. You train a model that
   watches a clip, reads your question and writes the answer.
-- **Deep-sea film** (about 30 minutes): make short films of jellyfish that do not exist. You train a small video diffusion
+- **Deep-sea film** (about 30 minutes, with the Video plugin): make short films of jellyfish that do not exist. You train a small video diffusion
   Transformer and watch its clips come out of the noise.
 - **Safe wells** (about 30 minutes): find wells whose water holds arsenic, from a messy survey (1,500 simulated wells,
   never for judging a real one) to a monitored model. You import the survey, clean it in a data pipeline, write a recipe,
@@ -325,6 +325,10 @@ Forecasters you have already trained keep working.
 for keyword spotting, speech recognition, speech, sound effects, music, and clips written with their sound. Without it, the
 forms and the templates that need it say so. Models you have already trained keep working.
 
+**Video** brings clips: the Video and Video and caption data types, starter models, pipeline templates and samples that
+recognise, make, restore, edit and continue clips, and the guided projects Forest camera, Storm watch and Deep-sea film.
+The template Joint audio and video needs both plugins, Audio and Video.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -553,8 +557,8 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
 | Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes; watch the pictures on the run page |
 | Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
-| Moving balls | video | a 3D CNN sees which way things move | under a minute |
-| Captioned clips | video and text | check and split the data (no training yet) | seconds |
+| Moving balls (Video plugin) | video | a 3D CNN sees which way things move | under a minute |
+| Captioned clips (Video plugin) | video and text | check and split the data (no training yet) | seconds |
 | Rings, trees and communities (Graph networks plugin) | graphs | tell networks apart by their structure | under a minute |
 
 The same pipelines are in the **Templates** gallery, for your own data. Try *Friendly answers, by reward* again with *Preference strength* at 0.1 instead of 0.3: the reward still rises, but the model has learned to please the reward model ("Sure. A A A") and no longer writes sentences.

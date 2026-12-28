@@ -30,7 +30,6 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
 - `video/`: Video modality: a folder of clips per class, featurized into an image folder of sampled frames that a graph trains on.
-- `video_text/`: Video-text modality: (video clip, caption) pairs for video-language models (D24).
 
 ### Used by other packages (its public interface)
 
@@ -51,7 +50,6 @@ None.
 ### Tests
 
 - `backend/tests/api/test_project_from_template.py`
-- `backend/tests/api/test_studio_home.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/audio/test_audio_plugin.py`
 - `backend/tests/audio/test_sequence_templates.py`
@@ -69,7 +67,6 @@ None.
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_conditional_generation.py`
@@ -80,12 +77,10 @@ None.
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_programs.py`
-- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_text_classification.py`
-- `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
@@ -97,5 +92,11 @@ None.
 - `backend/tests/timeseries/test_forecasting.py`
 - `backend/tests/timeseries/test_timeseries_plugin.py`
 - `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_conditions.py`
+- `backend/tests/video/test_guided_projects.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
 
 <!-- module-facts:end -->

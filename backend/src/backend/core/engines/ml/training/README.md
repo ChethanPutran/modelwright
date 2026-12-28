@@ -59,12 +59,10 @@ None.
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_language_templates.py`
-- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
@@ -74,5 +72,7 @@ None.
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/sciml/test_sciml_networks.py`
 - `backend/tests/shared_memory/test_gang.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
 
 <!-- module-facts:end -->

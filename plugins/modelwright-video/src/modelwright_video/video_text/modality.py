@@ -1,4 +1,4 @@
-"""The video-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+"""The video-text data type.
 
 Like image-text it has a featurizer and a reader (`data.read_pairs`) and no array reader. A Model Studio graph with a
 video input trains on it with the `seq2seq` program (the `video_question_answerer` template)."""
@@ -11,9 +11,8 @@ from typing import Any
 
 from backend.core.engines.ml.modalities import Modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-
-from .data import accepts
-from .featurize import clean_pairs
+from modelwright_video.video_text.data import accepts
+from modelwright_video.video_text.featurize import clean_pairs
 
 
 def featurize(
@@ -34,6 +33,4 @@ def featurize(
     )
 
 
-VIDEO_TEXT = Modality(
-    name="video_text", label="Video and caption", accepts=accepts, featurize=featurize
-)
+VIDEO_TEXT = Modality(name="video_text", label="Video and caption", accepts=accepts, featurize=featurize)

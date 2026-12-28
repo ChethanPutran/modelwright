@@ -7,14 +7,25 @@ import copy
 import io
 import json
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import numpy as np
 import pytest
+from first_party_plugins import registered, use
 
 from backend.core.engines.ml.modalities.data import DataError, frame_groups, split_indices
-from backend.core.engines.ml.modalities.video.frames import frame_indices, load_clip_pixels, sample_frames
+from backend.core.engines.ml.modalities.video.frames import frame_indices, load_clip_pixels
+
+use("modelwright-video")
+from modelwright_video.frames import sample_frames
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-video"):
+        yield
 
 FRAMES = 8
 SIDE = 16
@@ -276,7 +287,7 @@ def test_a_3d_cnn_learns_motion_and_serves_clips(tmp_path: Path, monkeypatch: py
 
 
 def test_a_generator_reads_videos_and_their_sampled_frames_alike(tmp_path: Path) -> None:
-    from backend.core.features.samples.data_media import moving_balls_zip
+    from modelwright_video.data_balls import moving_balls_zip
 
     with zipfile.ZipFile(io.BytesIO(moving_balls_zip()[1])) as archive:
         archive.extractall(tmp_path)

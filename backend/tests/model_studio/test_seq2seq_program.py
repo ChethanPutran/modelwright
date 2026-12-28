@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from first_party_plugins import use
 
 from backend.core.engines.ml.modalities.text.codec import ByteCodec
 from backend.core.engines.ml.runtime import graph_runtime
@@ -308,7 +309,8 @@ def test_questions_about_a_clip_need_its_order_and_serve_frames(
     from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
     from backend.core.engines.ml.modalities.video.frames import read_frames
     from backend.core.engines.ml.serving.deploy import build_context, usage
-    from backend.core.features.samples.data_media import captioned_clips_zip
+    use("modelwright-video")
+    from modelwright_video.data_balls import captioned_clips_zip
 
     from .test_graph_model_stages import _server
 

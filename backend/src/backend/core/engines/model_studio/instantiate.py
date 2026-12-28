@@ -21,7 +21,7 @@ from typing import Any
 
 from backend.core.engines.ml.modalities.tabular.data import LAG_FEATURE, STEP_TARGET, TARGET
 from backend.core.engines.model_studio.mgir import ModelPackage
-from backend.core.engines.model_studio.templates import get_template
+from backend.core.engines.model_studio.templates import get_template, missing_reason
 from backend.core.engines.model_studio.validator import analyze, report
 
 LINEAR = "core.nn.Linear@1"
@@ -166,7 +166,7 @@ def instantiate(
     ``target`` is the column to predict (left out of the input features)."""
     template = get_template(template_id)
     if template is None:
-        raise TemplateNotFoundError(f"No template {template_id!r}; see GET /model-studio/templates")
+        raise TemplateNotFoundError(missing_reason(template_id))
     if template["task_id"] not in (None, task_id):
         raise TemplateFitError(f"Template {template_id!r} is for {template['task_id']}, not {task_id}")
     if size is not None:

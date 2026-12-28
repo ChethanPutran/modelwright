@@ -56,7 +56,6 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_studio_capabilities.py`
-- `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/audio/test_audio_plugin.py`
@@ -91,7 +90,6 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/ml/test_muon.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_conditional_generation.py`
@@ -106,7 +104,6 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_language_templates.py`
-- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
@@ -115,7 +112,6 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_text_classification.py`
-- `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/model_studio/test_training_programs.py`
@@ -153,5 +149,11 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/timeseries/test_forecasting.py`
 - `backend/tests/timeseries/test_timeseries_plugin.py`
 - `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_conditions.py`
+- `backend/tests/video/test_guided_projects.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
 
 <!-- module-facts:end -->

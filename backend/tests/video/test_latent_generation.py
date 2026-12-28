@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 import torch
+from first_party_plugins import registered, use
 from PIL import Image
 from safetensors.torch import load_file
 
@@ -22,6 +24,15 @@ from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.trainer import build_module
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.features.samples.mp4 import encode_mp4
+
+use("modelwright-video")
+
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-video"):
+        yield
 
 CPU = torch.device("cpu")
 

@@ -26,7 +26,7 @@ from modelwright_audio.templates_joint import SOUNDING_CLIP
 
 @pytest.fixture(scope="module", autouse=True)
 def plugin() -> Iterator[None]:
-    with registered("modelwright-audio"):
+    with registered("modelwright-audio"), registered("modelwright-video"):  # it trains the video tokenizer
         yield
 
 

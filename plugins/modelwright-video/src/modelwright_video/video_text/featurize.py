@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.modalities.captioned import Layout, clean_media_pairs
-
-from .data import VIDEO_SUFFIXES, VIDEOS_DIR
+from backend.core.engines.ml.modalities.video.frames import VIDEO_SUFFIXES
+from modelwright_video.video_text.data import VIDEOS_DIR
 
 
 def probe(path: Path) -> tuple[float, dict[str, Any]] | None:

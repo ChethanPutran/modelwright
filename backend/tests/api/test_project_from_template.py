@@ -36,14 +36,6 @@ WITH_DATA = {
     "text_to_text": "text",
     "image_generation": "image_folder",
     "image_captioning": "image_text",
-    "video_classifier": "video_folder",
-    "video_generation": "video_folder",
-    "video_enhancement": "video_folder",
-    "video_editing": "video_text",
-    "autoregressive_video": "video_folder",
-    "masked_video_generation": "video_folder",
-    "video_world_model": "video_text",
-    "video_text_data": "video_text",
     "unified_autoregressive": "image_text",
     "unified_diffusion": "image_text",
     "multimodal_masked": "image_text",
@@ -175,10 +167,6 @@ def check_featurized_start(
         )
     )
     assert result["metrics"]["val_loss"] >= 0
-
-
-def test_featurized_starting_data_trains_the_starting_graph(client: TestClient, stores: Stores, tmp_path: Path) -> None:
-    check_featurized_start(client, stores, "video_classifier", tmp_path)
 
 
 def test_dataset_responses_accept_every_kind_and_modality_the_store_assigns() -> None:

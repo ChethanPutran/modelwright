@@ -28,7 +28,6 @@ MODALITY_LABELS: dict[str, str] = {
     "image": "Vision",
     "tabular": "Tabular",
     "text": "Text",
-    "video": "Video",
     "multimodal": "Multimodal",
 }
 

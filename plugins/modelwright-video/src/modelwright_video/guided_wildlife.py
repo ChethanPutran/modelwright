@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data_wildlife
 from backend.core.features.samples.catalog import Guide, Sample
 from backend.core.features.samples.catalog import instruction as _do
+from modelwright_video import data_wildlife
 
 SAMPLE = Sample(
     id="forest_camera",

@@ -42,7 +42,8 @@ None.
 
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_loader_transform.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
 
 <!-- module-facts:end -->

@@ -13,8 +13,7 @@ Video modality: a folder of clips per class, featurized into an image folder of 
 ### Files
 
 - `__init__.py`: Video modality: a folder of clips per class, featurized into an image folder of sampled frames that a graph trains on.
-- `frames.py`: Sample frames from a video folder (``root/<class>/<clip>.<mp4|avi|mov|webm>``) into an image folder.
-- `modality.py`: The video modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+- `frames.py`: Read clips: evenly spaced frames of a video file, and a folder of clips (or of the frames the ``modelwright-video`` plugin sampled from them) as one array. Trained models and the training programs use these; the featurize stage for video is the plugin's.
 
 ### Used by other packages (its public interface)
 
@@ -34,9 +33,9 @@ None.
 
 ### Tests
 
-- `backend/tests/api/test_studio_home.py`
-- `backend/tests/ml/test_video.py`
-- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/video/test_guided_projects.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_video.py`
 
 <!-- module-facts:end -->

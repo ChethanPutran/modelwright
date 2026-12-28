@@ -54,7 +54,6 @@ None.
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/ml/test_image_featurize.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
@@ -65,5 +64,6 @@ None.
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_video.py`
 
 <!-- module-facts:end -->

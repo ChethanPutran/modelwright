@@ -140,6 +140,40 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "video",
+        "Video",
+        "modality",
+        "Clips and clips with texts: models that recognise, make, restore, edit and continue video, and guided projects.",
+        provides={
+            "modality": {"video": "Video", "video_text": "Video and caption"},
+            "pipeline_template": {
+                "video_classifier": "Video classifier",
+                "video_generation": "Video generation (latent diffusion)",
+                "video_enhancement": "Video enhancement",
+                "video_editing": "Video editing by instruction",
+                "autoregressive_video": "Autoregressive video",
+                "masked_video_generation": "Masked video generation",
+                "video_world_model": "Video world model",
+                "video_text_data": "Video and caption data",
+            },
+            "graph_template": {
+                "small_3d_cnn": "Small 3D CNN",
+                "video_transformer": "Video Transformer",
+                "video_question_answerer": "Video question answerer",
+                "video_dit": "Video diffusion Transformer",
+                "looped_video_dit": "Looped video generator",
+                "video_vae": "Video autoencoder (VAE)",
+                "latent_video_dit": "Video latent diffusion",
+                "video_enhancer": "Video enhancement",
+                "video_editor": "Video editing by instruction",
+                "video_tokenizer": "Video tokenizer",
+                "video_token_writer": "Autoregressive video",
+                "masked_video_generator": "Masked video generation",
+                "video_world_model": "Video world model",
+            },
+        },
+    ),
 )
 
 

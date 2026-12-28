@@ -18,7 +18,7 @@ from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.model_studio.instantiate import instantiate as size_template
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
-from backend.core.engines.model_studio.templates import get_template
+from backend.core.engines.model_studio.templates import get_template, missing_reason
 from backend.core.features.samples.catalog import Sample, sample
 from backend.core.features.samples.guides import guide
 from backend.core.features.samples.starters import starter
@@ -154,7 +154,7 @@ class SampleProjects:
         for name, template_id in s.more_graphs.items():
             template = get_template(template_id)
             if template is None:
-                raise ValueError(f"No graph template {template_id!r}")
+                raise ValueError(missing_reason(template_id))
             package = ModelPackage.model_validate(template["package"])
             made[name] = str(self.graphs.create(package, project_id, by)["id"])
         return made
@@ -163,6 +163,8 @@ class SampleProjects:
         self, s: Sample, dataset: dict[str, Any], project_id: str, author: dict[str, str], target: str | None
     ) -> str:
         assert s.graph_template is not None
+        if get_template(s.graph_template) is None:  # of a plugin that is not here
+            raise ValueError(missing_reason(s.graph_template))
         sized = size_template(s.graph_template, dataset, s.task_id, s.num_classes, f"{s.id}-model", target=target)
         saved = self.graphs.create(ModelPackage.model_validate(sized["package"]), project_id, author)
         return str(saved["id"])

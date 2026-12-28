@@ -18,6 +18,7 @@ from backend.core.features.samples.library import SAMPLES
 from backend.core.pipeline.engine.template_defs import TemplateDef
 from backend.core.pipeline.engine.templates import MODALITY_LABELS, check_templates
 from backend.core.pipeline.engine.templates import TEMPLATES as PIPELINE_TEMPLATES
+from backend.core.platform.first_party import provider
 
 
 class ContentError(ValueError):
@@ -48,7 +49,8 @@ def add_content(
         if sample.pipeline_template_id not in pipelines:
             problems.append(f"sample {sample.id}: no pipeline template {sample.pipeline_template_id!r}")
         for graph in [sample.graph_template, *sample.more_graphs.values()]:
-            if graph and graph not in graphs:
+            # One that another first-party plugin brings may come later or not at all; using it then names the plugin.
+            if graph and graph not in graphs and provider("graph_template", graph) is None:
                 problems.append(f"sample {sample.id}: no graph template {graph!r}")
     if problems:
         for key in labels:
