@@ -1,7 +1,8 @@
-"""DQN and PPO, small enough for a CPU, on the plugin's environments; the networks are Model Studio graphs.
+"""DQN, PPO and SAC, small enough for a CPU, on the plugin's environments, and behaviour cloning from recorded
+episodes; the networks are Model Studio graphs.
 
-Both run for a budget of environment steps and call ``on_episode(total_return, length, finished)`` after each episode
-and ``checkpoint(step)`` often (progress, pause and stop). Neither imports the pipeline engine.
+The online ones (DQN, PPO, SAC) run for a budget of environment steps and call ``on_episode(total_return, length, finished)`` after each episode
+and ``checkpoint(step)`` often (progress, pause and stop). None imports the pipeline engine.
 """
 
 from __future__ import annotations
@@ -180,3 +181,105 @@ def ppo(make: Callable[[], Any], net: Any, critic: Any, actions: Actions, hyper:
                 torch.nn.utils.clip_grad_norm_(params, 0.5)
                 optimizer.step()
     return Trained(net, log_std.detach().tolist() if log_std is not None else None)
+
+
+def sac(make: Callable[[], Any], net: Any, critics: tuple[Any, Any], actions: Actions, hyper: Hyper,
+        on_episode: OnEpisode, checkpoint: Checkpoint, batch: int = 64, buffer: int = 20_000, warmup: int = 500,
+        tau: float = 0.01) -> Trained:  # fmt: skip
+    """Soft actor-critic for continuous actions: twin Q networks (observation and action in), an actor that gives a
+    mean and a log spread per action, and an entropy weight tuned toward -(number of actions)."""
+    import torch
+
+    if actions.kind != "continuous":
+        raise ValueError("SAC needs continuous actions; use DQN or PPO for discrete ones")
+    torch.manual_seed(hyper.seed)
+    rng = np.random.default_rng(hyper.seed)
+    n = actions.size
+    low = torch.tensor(-1.0 if actions.low is None else actions.low)
+    high = torch.tensor(1.0 if actions.high is None else actions.high)
+    q1, q2 = critics
+    t1, t2 = copy.deepcopy(q1), copy.deepcopy(q2)
+    log_alpha = torch.zeros(1, requires_grad=True)
+    actor_opt = torch.optim.Adam(net.parameters(), lr=hyper.learning_rate)
+    critic_opt = torch.optim.Adam([*q1.parameters(), *q2.parameters()], lr=hyper.learning_rate)
+    alpha_opt = torch.optim.Adam([log_alpha], lr=hyper.learning_rate)
+
+    def sample(o: Any) -> tuple[Any, Any]:
+        out = net(o)
+        mean, log_std = out[:, :n], out[:, n:].clamp(-5, 2)
+        normal = torch.distributions.Normal(mean, log_std.exp())
+        raw = normal.rsample()
+        unit = torch.tanh(raw)
+        logp = (normal.log_prob(raw) - torch.log(1 - unit.pow(2) + 1e-6)).sum(-1)
+        return low + (unit + 1) * (high - low) / 2, logp
+
+    def q(critic: Any, o: Any, a: Any) -> Any:
+        return critic(torch.cat([o, a], dim=1))[:, 0]
+
+    runner = _Runner(make, hyper, on_episode)
+    size = runner.observation.size
+    obs, nxt = np.zeros((buffer, size), np.float32), np.zeros((buffer, size), np.float32)
+    act, rew, done = np.zeros((buffer, n), np.float32), np.zeros(buffer, np.float32), np.zeros(buffer, np.float32)
+    for step in range(hyper.steps):
+        if step < warmup:
+            action = rng.uniform(float(low), float(high), n).astype(np.float32)
+        else:
+            with torch.no_grad():
+                action = sample(torch.from_numpy(runner.observation).unsqueeze(0))[0][0].numpy()
+        before, reward, terminated, _, after = runner.step(action.tolist())
+        i = step % buffer
+        obs[i], act[i], rew[i], nxt[i], done[i] = before, action, reward, after, float(terminated)
+        if step >= warmup:
+            pick = rng.integers(0, min(step + 1, buffer), batch)
+            o, a, r, nx, d = (torch.from_numpy(x[pick]) for x in (obs, act, rew, nxt, done))
+            alpha = log_alpha.exp().detach()
+            with torch.no_grad():
+                na, nlogp = sample(nx)
+                goal = r + hyper.gamma * (1 - d) * (torch.min(q(t1, nx, na), q(t2, nx, na)) - alpha * nlogp)
+            critic_loss = (q(q1, o, a) - goal).pow(2).mean() + (q(q2, o, a) - goal).pow(2).mean()
+            critic_opt.zero_grad()
+            critic_loss.backward()
+            critic_opt.step()
+            pa, logp = sample(o)
+            actor_loss = (alpha * logp - torch.min(q(q1, o, pa), q(q2, o, pa))).mean()
+            actor_opt.zero_grad()
+            actor_loss.backward()
+            actor_opt.step()
+            alpha_loss = -(log_alpha * (logp.detach() - n)).mean()
+            alpha_opt.zero_grad()
+            alpha_loss.backward()
+            alpha_opt.step()
+            with torch.no_grad():
+                for target, source in ((t1, q1), (t2, q2)):
+                    for tp, sp in zip(target.parameters(), source.parameters(), strict=True):
+                        tp.mul_(1 - tau).add_(tau * sp)
+        checkpoint(step + 1)
+    return Trained(net)
+
+
+def behaviour_cloning(net: Any, observations: np.ndarray, taken: np.ndarray, actions: Actions, epochs: int,
+                      learning_rate: float, seed: int, on_epoch: Callable[[int, float], None],
+                      batch: int = 128) -> Trained:  # fmt: skip
+    """Learn to act as the recorded episodes did: classification of the action taken (discrete) or regression onto
+    it (continuous), from each step's observation. Needs no environment."""
+    import torch
+
+    torch.manual_seed(seed)
+    optimizer = torch.optim.Adam(net.parameters(), lr=learning_rate)
+    o_all = torch.from_numpy(observations.astype(np.float32))
+    discrete = actions.kind == "discrete"
+    a_all = torch.from_numpy(taken.astype(np.int64 if discrete else np.float32))
+    for epoch in range(epochs):
+        total = 0.0
+        for idx in torch.randperm(len(o_all)).split(batch):
+            out = net(o_all[idx])
+            if discrete:
+                loss = torch.nn.functional.cross_entropy(out, a_all[idx])
+            else:
+                loss = (out - a_all[idx]).pow(2).mean()
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            total += float(loss) * len(idx)
+        on_epoch(epoch + 1, total / len(o_all))
+    return Trained(net)

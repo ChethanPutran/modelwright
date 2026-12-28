@@ -1,5 +1,6 @@
 """Content a plugin adds (D27 §5, kind ``content``): pipeline templates, Model Studio graph templates, samples and
-guided projects, appended to the built-in lists the galleries read.
+guided projects, appended to the built-in lists the galleries read, and the template gallery's groups (modalities)
+its templates need, such as "Agents" for reinforcement learning.
 
 Everything is checked before anything is added: ids must be new, pipeline templates must pass the same checks as the
 built-in ones, and a sample or guided project may only name templates that exist once the plugin's own are added.
@@ -7,7 +8,7 @@ built-in ones, and a sample or guided project may only name templates that exist
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from backend.core.engines.model_studio.templates import TEMPLATES as GRAPH_TEMPLATES
@@ -15,8 +16,8 @@ from backend.core.features.samples.catalog import Guide, Sample
 from backend.core.features.samples.guides import GUIDES
 from backend.core.features.samples.library import SAMPLES
 from backend.core.pipeline.engine.template_defs import TemplateDef
+from backend.core.pipeline.engine.templates import MODALITY_LABELS, check_templates
 from backend.core.pipeline.engine.templates import TEMPLATES as PIPELINE_TEMPLATES
-from backend.core.pipeline.engine.templates import check_templates
 
 
 class ContentError(ValueError):
@@ -28,8 +29,14 @@ def add_content(
     graph_templates: Sequence[dict[str, Any]],
     samples: Sequence[Sample],
     guides: Sequence[Guide],
+    modality_labels: Mapping[str, str] | None = None,
 ) -> Callable[[], None]:
     """Add the content; returns the function that removes it again."""
+    labels = dict(modality_labels or {})
+    problems = _clashes("modality", list(labels), list(MODALITY_LABELS))
+    if problems:
+        raise ContentError("; ".join(problems))
+    MODALITY_LABELS.update(labels)  # the template checks below accept the plugin's own modalities
     problems = _clashes("pipeline template", [t.id for t in pipeline_templates], [t.id for t in PIPELINE_TEMPLATES])
     problems += _clashes("graph template", [t["id"] for t in graph_templates], [t["id"] for t in GRAPH_TEMPLATES])
     known_samples = [s.id for s in SAMPLES] + [g.sample.id for g in GUIDES]
@@ -44,6 +51,8 @@ def add_content(
             if graph and graph not in graphs:
                 problems.append(f"sample {sample.id}: no graph template {graph!r}")
     if problems:
+        for key in labels:
+            MODALITY_LABELS.pop(key, None)
         raise ContentError("; ".join(problems))
     added: list[tuple[list[Any], list[Any]]] = [
         (PIPELINE_TEMPLATES, list(pipeline_templates)),
@@ -57,6 +66,8 @@ def add_content(
     def undo() -> None:
         for target, items in added:
             target[:] = [t for t in target if not any(t is item for item in items)]
+        for key in labels:
+            MODALITY_LABELS.pop(key, None)
 
     return undo
 

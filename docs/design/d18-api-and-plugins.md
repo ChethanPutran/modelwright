@@ -246,6 +246,8 @@ its result must carry the model path and the size and speed metrics the step rec
 Kind `content` adds pipeline templates, Model Studio graph templates, samples and guided projects
 (`register_content`, `features/plugins/content.py`) to the lists the galleries read; all of it is checked first (new
 ids, the built-in templates' checks, templates a sample names must exist) and none is added if anything fails.
+`modality_labels` adds template gallery groups its templates use (the rl plugin's "Agents"); disabling the plugin
+removes them.
 Kind `stage` adds a pipeline stage (`register_stage`, `pipeline/engine/plugin_stages.py`): a config model, a
 `run(settings, context)`, the catalog fields it shows, the settings fields that take upstream artifacts (`inputs`) and
 the kinds it makes (`produces`). Every plugin stage runs as the node type `plugin_stage`, whose job

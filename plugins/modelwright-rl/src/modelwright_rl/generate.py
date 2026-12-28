@@ -1,7 +1,8 @@
 """The "Record episodes" stage: run a policy in an environment and save its episodes as a dataset.
 
-No model is trained: the policy is random, or the environment's scripted one (which knows the world), so a pipeline
-gets episodes to learn from offline, or a baseline to compare a trained policy with. The Runs screen shows the
+No model is trained: the policy is random, the environment's scripted one (which knows the world), or a trained one
+from a "Train policy" or "Learn from episodes" step before it (its environment then comes from the policy). So a
+pipeline gets episodes to learn from offline, or a baseline to compare a trained policy with. The Runs screen shows the
 return of each episode, a table of them, and a replay of the first one.
 """
 
@@ -18,7 +19,8 @@ from pydantic import BaseModel, Field
 
 from backend.core.engines.ml.environments import ENVIRONMENTS, environment_options, make_environment
 from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
-from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext
+from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
+from modelwright_rl import policy as policies
 from modelwright_rl.episodes import FRAMES_DIR, KIND, EpisodesMeta, EpisodeSummary, EpisodeWriter
 
 logger = logging.getLogger(__name__)
@@ -31,7 +33,8 @@ class RecordEpisodesSettings(BaseModel):
     environment: str = Field("gridworld", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     gym_env_id: str = Field("CartPole-v1", pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}-v\d+$")
     variation: float = Field(0.0, ge=0.0, le=1.0)
-    policy: Literal["scripted", "random"] = "scripted"
+    policy: Literal["scripted", "random", "trained"] = "scripted"
+    policy_path: str = ""  # the trained policy, from the step before it
     episodes: int = Field(20, ge=1, le=1000)
     max_steps: int = Field(200, ge=1, le=5000)
     seed: int = Field(0, ge=0, le=2**31 - 1)
@@ -64,8 +67,16 @@ def _plain(value: Any) -> Any:
 
 
 def record(config: RecordEpisodesSettings, context: StageContext) -> dict[str, Any]:
+    trained = _trained(config)
+    if trained is not None:
+        config = config.model_copy(update={"environment": trained.spec["environment"]})
     spec = ENVIRONMENTS.get(config.environment)
     options = environment_settings(config)
+    if trained is not None:  # the options it trained with, at this stage's variation
+        options = {
+            **(trained.spec.get("options") or {}),
+            **({"variation": config.variation} if "variation" in options else {}),
+        }
     folder = context.output_dir / "episodes"
     actions = {"kind": spec.actions.kind, "size": spec.actions.size, "low": spec.actions.low, "high": spec.actions.high}
     meta = EpisodesMeta(config.environment, options, config.policy, list(spec.observation_shape), actions)
@@ -82,7 +93,12 @@ def record(config: RecordEpisodesSettings, context: StageContext) -> dict[str, A
             replay = config.replay and episode == 0 and hasattr(env, "render")
             total, steps, finished = 0.0, 0, False
             for t in range(limit):
-                act = env.scripted_action(observation) if config.policy == "scripted" else env.sample_action(rng)
+                if trained is not None:
+                    act = trained.act(observation)
+                elif config.policy == "scripted":
+                    act = env.scripted_action(observation)
+                else:
+                    act = env.sample_action(rng)
                 frame = _save_frame(env, folder, t) if replay and t < REPLAY_FRAMES else None
                 nxt, reward, terminated, truncated, _ = env.step(act)
                 act, reward = _plain(act), float(reward)
@@ -115,6 +131,14 @@ def record(config: RecordEpisodesSettings, context: StageContext) -> dict[str, A
         },
         "views": _views(summaries, replayed),
     }
+
+
+def _trained(config: RecordEpisodesSettings) -> policies.Policy | None:
+    if config.policy != "trained":
+        return None
+    if not config.policy_path:
+        raise ValueError("the trained policy comes from a Train policy step before this one; connect one")
+    return policies.Policy(Path(config.policy_path))
 
 
 def _shown(action: Any) -> str | float | list[float]:
@@ -160,7 +184,8 @@ def stage() -> PluginStage:
          "options": environment_options()},
         {"key": "policy", "label": "Policy", "type": "select", "default": "scripted",
          "options": [{"value": "scripted", "label": "Scripted (knows the world)"},
-                     {"value": "random", "label": "Random actions"}]},
+                     {"value": "random", "label": "Random actions"},
+                     {"value": "trained", "label": "Trained (from the policy step before it)"}]},
         {"key": "episodes", "label": "Episodes", "type": "number", "min": 1, "max": 1000, "default": 20},
         {"key": "variation", "label": "Variation", "type": "number", "min": 0, "max": 1, "step": 0.1, "default": 0.0,
          "helperText": "How much the world changes between episodes (0 = the same every time)"},
@@ -180,6 +205,7 @@ def stage() -> PluginStage:
         run=record,
         fields=fields,
         advanced_fields=advanced,
+        inputs=[StageInput("policy_path", policies.KIND, False)],
         produces=[KIND],
         color="#0f766e",
         icon="plugins",

@@ -1,4 +1,4 @@
-"""The "Train policy" stage: DQN or PPO in one of the plugin's environments, for a budget of environment steps.
+"""The "Train policy" stage: DQN, PPO or SAC in one of the plugin's environments, for a budget of environment steps.
 
 The policy network is a Model Studio graph (an MLP sized to the environment), saved with its weights as a ``policy``
 for the "Evaluate policy" stage. The Runs screen shows the return of each training episode.
@@ -26,7 +26,7 @@ class TrainPolicySettings(BaseModel):
     environment: str = Field("gridworld", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     gym_env_id: str = Field("CartPole-v1", pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}-v\d+$")
     variation: float = Field(0.0, ge=0.0, le=1.0)
-    algorithm: Literal["ppo", "dqn"] = "ppo"
+    algorithm: Literal["ppo", "dqn", "sac"] = "ppo"
     steps: int = Field(5000, ge=100, le=500_000)
     learning_rate: float = Field(1e-3, gt=0, le=0.1)
     gamma: float = Field(0.99, ge=0.5, le=1.0)
@@ -45,7 +45,10 @@ def train(config: TrainPolicySettings, context: StageContext) -> dict[str, Any]:
     size, actions = policy.describe(make(), config.environment)
     if config.algorithm == "dqn" and actions.kind != "discrete":
         raise ValueError(f"DQN needs discrete actions and the {spec.label} environment's are continuous; use PPO")
-    package = policy.mlp_package(f"{config.environment}_policy", size, actions.size, config.hidden, config.layers)
+    if config.algorithm == "sac" and actions.kind != "continuous":
+        raise ValueError(f"SAC needs continuous actions and the {spec.label} environment's are discrete; use PPO")
+    outputs = 2 * actions.size if config.algorithm == "sac" else actions.size  # SAC: a mean and a spread each
+    package = policy.mlp_package(f"{config.environment}_policy", size, outputs, config.hidden, config.layers)
     import torch
 
     torch.manual_seed(config.seed)  # the starting weights too, so a run repeats
@@ -75,6 +78,10 @@ def train(config: TrainPolicySettings, context: StageContext) -> dict[str, Any]:
     hyper = algorithms.Hyper(config.steps, config.learning_rate, config.gamma, config.seed, spec.max_episode_steps)
     if config.algorithm == "dqn":
         trained = algorithms.dqn(make, net, actions, hyper, on_episode, checkpoint)
+    elif config.algorithm == "sac":
+        critic = policy.mlp_package("critic", size + actions.size, 1, config.hidden, config.layers)
+        critics = (policy.build(critic)[0], policy.build(critic)[0])
+        trained = algorithms.sac(make, net, critics, actions, hyper, on_episode, checkpoint)
     else:
         critic, _ = policy.build(policy.mlp_package("critic", size, 1, config.hidden, config.layers))
         trained = algorithms.ppo(make, net, critic, actions, hyper, on_episode, checkpoint)
@@ -92,6 +99,7 @@ def train(config: TrainPolicySettings, context: StageContext) -> dict[str, Any]:
         "observation_size": size,
         "actions": {"kind": actions.kind, "size": actions.size, "low": actions.low, "high": actions.high},
         "log_std": trained.log_std,
+        "squash": config.algorithm == "sac",
         "steps": config.steps,
     }
     policy.save(folder, package, source, trained.net, saved_spec, metrics)
@@ -128,7 +136,8 @@ def stage() -> PluginStage:
          "options": environment_options()},
         {"key": "algorithm", "label": "Algorithm", "type": "select", "default": "ppo",
          "options": [{"value": "ppo", "label": "PPO (discrete or continuous actions)"},
-                     {"value": "dqn", "label": "DQN (discrete actions)"}]},
+                     {"value": "dqn", "label": "DQN (discrete actions)"},
+                     {"value": "sac", "label": "SAC (continuous actions)"}]},
         {"key": "steps", "label": "Environment steps", "type": "number", "min": 100, "max": 500000, "default": 5000},
         {"key": "variation", "label": "Variation", "type": "number", "min": 0, "max": 1, "step": 0.1, "default": 0.0,
          "helperText": "How much the world changes between training episodes"},
