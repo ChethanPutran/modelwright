@@ -26,7 +26,7 @@ a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{
 
 The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps, reinforcement learning) are not in
 the default backend image. Name the ones you want in the `PLUGINS` build argument (space-separated: `polars`, `spark`,
-`web-text`, `rl`, `robotics`, `sciml`) and pass the plugins folder as a second build context; `spark` also installs Java:
+`web-text`, `rl`, `robotics`, `sciml`, `onnx`) and pass the plugins folder as a second build context; `spark` also installs Java:
 
 ```bash
 PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build      # Compose: the API and workers
@@ -34,8 +34,9 @@ docker build --build-arg PLUGINS="polars spark web-text" --build-context plugins
 ```
 
 The image installs them through the backend's `plugin-<name>` extras, so they are pinned by `uv.lock`. A plugin named
-without the build context stops the build with the reason. The registry also has `ghcr.io/<owner>/modelwright-backend`
-with the suffix `-plugins` (for example `:main-plugins`), which has all three.
+without the build context stops the build with the reason. Compose installs `onnx` unless you set `PLUGINS`; when you set
+it, name `onnx` too if you want it. The plain `docker build` image has none, so ONNX export is not in it. The registry also has `ghcr.io/<owner>/modelwright-backend`
+with the suffix `-plugins` (for example `:main-plugins`), which has all of them.
 
 An admin can also install a first-party plugin on the Plugins screen of a running server, in Docker too. It goes to
 `RUNTIME_PATH/plugin_packages/<name>` (the `var` volume in Docker, so it outlives the container), and the workers that

@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from first_party_plugins import registered, without_plugin_entries
 from PIL import Image
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
@@ -328,7 +329,14 @@ def test_export_formats_list_implemented_exporters_and_refuse_others(
     client: TestClient, trained: dict[str, Path]
 ) -> None:
     _register(client, trained["model"])
-    catalog = client.get("/api/v1/models/colours/versions/1/export-formats").json()
+    with without_plugin_entries("optimization"):
+        missing = client.get("/api/v1/models/colours/versions/1/export-formats").json()["formats"][0]
+        assert missing["id"] == "onnx" and missing["status"] == "unsupported" and missing["plugin"] == "onnx"
+        assert "install or enable the ONNX plugin" in missing["reason"]
+        no_plugin = client.post("/api/v1/models/colours/versions/1/exports", json={"format": "onnx", "options": {}})
+        assert no_plugin.status_code == 400 and "ONNX plugin" in no_plugin.json()["detail"]
+    with registered("modelwright-onnx"):
+        catalog = client.get("/api/v1/models/colours/versions/1/export-formats").json()
     status = {f["id"]: f["status"] for f in catalog["formats"]}
     assert status["onnx"] == "supported" and status["tensorrt"] == "coming_soon"
     assert status["huggingface"] == "not_applicable" and catalog["model_kind"] == "graph"

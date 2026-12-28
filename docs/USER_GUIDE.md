@@ -306,6 +306,10 @@ switch beside an installed plugin turns it off and on.
 Steps that run on another machine need the plugin there too: a worker that shares the server's runtime folder finds it
 by itself, any other needs it installed by hand.
 
+**ONNX export** is a plugin too. Install **ONNX** to export Model Studio models to ONNX (the Optimization step, or Export
+on the Models screen) and to evaluate or deploy models that were exported. Without it, the option is greyed out and says
+which plugin to install, and a saved pipeline that uses it stops with the same message.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

@@ -3,7 +3,7 @@
 // export saved as an artifact.
 import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Dialog } from '@mui/material';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SegmentedControl } from '../../components/ui';
 import { catalogDefaults } from '../../components/ui/catalogFields';
 import { useApiData } from '../../hooks/useApiData';
@@ -99,7 +99,12 @@ function FormatOptions({ format, values, setValues }) {
   const set = (key, value) => setValues({ ...values, [key]: value });
   const check = format.check;
   if (format.status !== 'supported') {
-    return <Box sx={{ fontSize: 12, color: 'text.secondary' }}>{statusText(format)}</Box>;
+    return (
+      <Box sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px' }}>
+        {statusText(format)}
+        {format.plugin && <Button size="small" variant="outlined" component={Link} to="/plugins">Open Plugins</Button>}
+      </Box>
+    );
   }
   return (
     <>

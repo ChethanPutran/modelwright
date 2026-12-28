@@ -1,13 +1,15 @@
-"""The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list.
+"""The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list and
+for naming the plugin when something it provides is used without it (D27 §7).
 
-These are the only plugins the screen can install (``installer.py``), since plugin code runs in the API process. An
+These are the only plugins the screen can install (``features/plugins/installer.py``), since plugin code runs in the API process. An
 operator can also add one with a ``plugin-<name>`` extra of the backend, or the ``PLUGINS`` build argument of the Docker
 image.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -17,6 +19,8 @@ class FirstPartyPlugin:
     kind: str
     description: str
     needs: str = ""  # what the machine must have besides Python packages
+    # What moved here from the core, by plugin kind: id -> label. Used to say which plugin is missing.
+    provides: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
     @property
     def extra(self) -> str:
@@ -40,7 +44,7 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "Apache Spark",
         "processing_engine",
         "Spark for data pipelines, text preprocessing and image-caption cleaning.",
-        needs="Java 17 or later on the server. In Docker, build the image with PLUGINS=\"spark\" instead, which adds it.",
+        needs='Java 17 or later on the server. In Docker, build the image with PLUGINS="spark" instead, which adds it.',
     ),
     FirstPartyPlugin(
         "web-text",
@@ -66,7 +70,28 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "stage",
         "Physics simulations, physics-informed networks, neural operators and learned laws of motion.",
     ),
+    FirstPartyPlugin(
+        "onnx",
+        "ONNX",
+        "optimization",
+        "Export Model Studio models to ONNX, checked against PyTorch, and run exported models.",
+        provides={"optimization": {"onnx": "ONNX export (Model Studio graph models)"}},
+    ),
 )
+
+
+def provider(kind: str, entry_id: str) -> FirstPartyPlugin | None:
+    """The first-party plugin that provides this entry of a kind, e.g. ``provider("optimization", "onnx")``."""
+    return next((p for p in FIRST_PARTY if entry_id in p.provides.get(kind, {})), None)
+
+
+def provided(kind: str) -> list[tuple[str, str, FirstPartyPlugin]]:
+    """(id, label, plugin) of every entry of a kind that a first-party plugin provides."""
+    return [(entry, label, p) for p in FIRST_PARTY for entry, label in p.provides.get(kind, {}).items()]
+
+
+def install_hint(plugin: FirstPartyPlugin) -> str:
+    return f"install or enable the {plugin.label} plugin on the Plugins screen"
 
 
 def is_installed(plugin: FirstPartyPlugin, installed_ids: set[str]) -> bool:

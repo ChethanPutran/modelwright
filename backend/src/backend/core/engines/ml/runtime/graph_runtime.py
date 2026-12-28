@@ -662,7 +662,7 @@ class OnnxModule:
         try:
             import onnxruntime as ort
         except ImportError as exc:
-            raise GraphInputError("This model was exported to ONNX; install onnxruntime to run it") from exc
+            raise GraphInputError("This model was exported to ONNX; running it needs onnxruntime (the ONNX plugin, on the Plugins screen)") from exc
         self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
 

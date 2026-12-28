@@ -27,7 +27,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `federated/`: Federated learning engine: a server and simulated sites in one process (plain torch), plus an optional Flower backend.
 - `inference/`: Batch inference: a stored model over a dataset, written to predictions.jsonl.
 - `modalities/`: Per-modality adapters and the modality registry.
-- `optimization/`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs (also ONNX).
+- `optimization/`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs. ONNX export is a plugin (``plugins/modelwright-onnx``).
 - `runtime/`: Runtime pieces every trainer and evaluator shares: run hooks, record readers, the graph-model loader.
 - `serving/`: Docker serving of stored models: image build and deploy, rollout candidates, server metrics, server templates.
 - `tasks/`: The task registry: what is predicted, independent of the data type.
@@ -39,7 +39,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Depends on
 
-`platform.config`
+`platform.config`, `platform.first_party`
 
 ### Imported by
 
@@ -70,6 +70,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/deployment/test_stop_start.py`
 - `backend/tests/deployment/test_stored_inputs.py`
 - `backend/tests/federated/test_federated.py`
+- `backend/tests/first_party_plugins.py`
 - `backend/tests/ml/test_alignment.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_captioning_metrics.py`
@@ -136,6 +137,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/plugins/test_missing_plugin.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/rl/test_rl_cql.py`
 - `backend/tests/rl/test_rl_offline_content.py`

@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-onnx",
+  "version": "0.1.0",
+  "description": "Exports Model Studio models to ONNX, checked against PyTorch, and runs exported models with ONNX Runtime.",
+  "kinds": [
+    "optimization"
+  ],
+  "plugin_api": "2.0"
+}

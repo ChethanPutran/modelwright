@@ -99,6 +99,7 @@ class ExportFormat(Contract):
     label: str
     status: Literal["supported", "not_applicable", "coming_soon", "unsupported"]
     reason: str | None = Field(None, description="e.g. 'Not applicable to graph models'")
+    plugin: str | None = Field(None, description="the first-party plugin to install first, e.g. 'onnx'")
     fields_: Any = Field(
         description=(
             "option schema in the same shape as the stage catalog fields, plus 'group' (a heading shared by several"

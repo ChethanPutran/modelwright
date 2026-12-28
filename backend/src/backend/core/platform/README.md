@@ -20,6 +20,7 @@ Single-file modules:
 - `db.py`: Shared plumbing of the stores that keep their rows in the run-store database (``RUN_STORE_URL``).
 - `environment.py`: The software and hardware a run executes on, captured once per run for its reproducibility record (ISS-0093).
 - `exceptions.py`: Platform exceptions with an error code, turned into JSON responses by main.py.
+- `first_party.py`: The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list and for naming the plugin when something it provides is used without it (D27 §7).
 - `job_progress.py`: Progress, pause and stop for the work of a data job (a Hub import, labeling suggestions, saving labels).
 - `logging_config.py`: Root logging set-up: console and optional file handler.
 - `runtime_settings.py`: Settings an admin may change from the Settings screen while the platform runs (TODO.md "Editable runtime settings").
