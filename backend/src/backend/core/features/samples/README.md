@@ -26,6 +26,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
 - `data_rover.py`: Simulated clips of a rover on tiles, seen from above, with the actions that moved it, for the video world model.
+- `data_scores.py`: Written melodies for the symbolic music sample: a key, a metre and four bars, in the spirit of ABC notation.
 - `data_sounds.py`: Synthesised sound effects with descriptions, for the samples of audio generation: bells, beeps, sirens, lasers, drums and gusts of wind, high or low, near or far. Made with arithmetic, not recorded. Deterministic, same contract as ``data``.
 - `data_speech.py`: Synthesised robot speech and small tunes, for the samples that make speech and music.
 - `data_storms.py`: Simulated rain-radar clips of storms that grow or fade, for the guided project "Storm watch".
@@ -72,6 +73,7 @@ None.
 - `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/model_studio/test_sound_generation.py`
 - `backend/tests/model_studio/test_speech_generation.py`
 - `backend/tests/model_studio/test_token_generation.py`

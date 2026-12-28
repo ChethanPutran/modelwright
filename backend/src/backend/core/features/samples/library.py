@@ -10,6 +10,7 @@ from backend.core.features.samples import (
     data_language,
     data_media,
     data_rover,
+    data_scores,
     data_sounds,
     data_speech,
 )
@@ -25,6 +26,23 @@ def _token_steps(epochs: int) -> dict[str, dict[str, Any]]:
         "training": {"dataset_path": "{dataset}", "max_steps": 0, "batch_size": "16"},
         "tokenizer": {"model_graph": "{graph}", "num_epochs": 40, "learning_rate": 2e-3},
         "generator": {"model_graph": "{generator_graph}", "num_epochs": epochs, "learning_rate": 1e-3},
+    }
+
+
+def _sequence_steps(epochs: int) -> dict[str, dict[str, Any]]:
+    """Settings of a training step on recordings with texts, or on written tunes, and of its evaluation."""
+    return {
+        "model_graph": {"model_graph": "{graph}"},
+        "training": {
+            "model_graph": "{graph}",
+            "dataset_path": "{dataset}",
+            "num_epochs": epochs,
+            "max_steps": 0,
+            "batch_size": "16",
+            "learning_rate": 1e-3,
+            "early_stopping_patience": 0,
+        },
+        "evaluation": {"dataset_path": "{dataset}"},
     }
 
 
@@ -472,6 +490,48 @@ SAMPLES: list[Sample] = [
         graph_template="sound_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "speech_translator"},
+    ),
+    Sample(
+        id="robot_dictation",
+        title="Robot dictation",
+        modality="audio",
+        modality_label="Speech",
+        description="Writes down the two digits that a robot voice says.",
+        data_summary=f"{data_speech.SPOKEN:,} generated recordings with texts",
+        estimate="about 15 minutes on CPU",
+        pipeline_template_id="speech_recognition",
+        generate=data_speech.speech_zip,
+        settings=_sequence_steps(40),
+        graph_template="speech_recognizer",
+        task_id="seq2seq",
+    ),
+    Sample(
+        id="robot_dictation_ctc",
+        title="Robot dictation, all at once",
+        modality="audio",
+        modality_label="Speech",
+        description="Hears a letter or nothing at every moment, and needs no decoder.",
+        data_summary=f"{data_speech.SPOKEN:,} generated recordings with texts",
+        estimate="about 15 minutes on CPU",
+        pipeline_template_id="speech_recognition_ctc",
+        generate=data_speech.speech_zip,
+        settings=_sequence_steps(40),
+        graph_template="speech_ctc",
+        task_id="ctc",
+    ),
+    Sample(
+        id="written_tunes",
+        title="Written tunes",
+        modality="audio",
+        modality_label="Notes",
+        description="Tunes in four keys, written as text. A small Transformer learns their rules and writes new ones.",
+        data_summary=f"{data_scores.SCORES:,} generated tunes",
+        estimate="about 15 minutes on CPU",
+        pipeline_template_id="symbolic_music",
+        generate=data_scores.scores_jsonl,
+        settings=_sequence_steps(20),
+        graph_template="score_writer",
+        task_id="language_modeling",
     ),
     Sample(
         id="shape_painter",

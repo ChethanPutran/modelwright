@@ -597,6 +597,10 @@ is the registry the form, the validation and the dispatch read.
   WAV file next to the spectrograms, and the run page plays it (`sound_url` of the run's pictures). The `tokenizer` program
   adds a loss on the spectra of waveforms at three resolutions: compared sample by sample, a sound that is shifted a
   little looks wrong although it sounds the same. A sound's tokens lie moment after moment, so a writer makes it in time.
+- **CTC:** (2026-12-28) the `ctc` program trains a graph without a decoder: its output is logits `[B, moments, V]`, whose
+  last id is the blank. The saved model is a `seq2seq` one with `decoding: ctc`, so evaluation and serving are the same
+  code. Models that read a recording report the word and character error rate (`wer`, `cer`), and their server takes the
+  WAV file in base64 in `record`.
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
 
 ## 17. Lighter fine-tuning of language models (built 2026-12-28)

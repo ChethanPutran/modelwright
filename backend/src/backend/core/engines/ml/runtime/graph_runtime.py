@@ -260,6 +260,7 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
 
 SEQ2SEQ_KIND = "seq2seq"  # spec kind of an encoder-decoder graph: its sources and the decoder ids in, logits out
 IGNORE_LABEL = -100  # label of positions the loss skips (padding)
+CTC = "ctc"  # spec ``decoding`` of a graph without a decoder: a guess for every moment, or a blank (``blank_id``)
 
 
 def source_inputs(spec: dict[str, Any]) -> list[dict[str, Any]]:
@@ -282,8 +283,14 @@ def source_arrays(
 def target_arrays(codec: Any, targets: Sequence[str], spec: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
     """The decoder input ``[N, T]`` (the target shifted right behind the start token) and the labels ``[N, T]`` (the
     target and end of text; padding ``IGNORE_LABEL``), as training encodes them. ``spec`` holds ``target_length``,
-    ``start_id``, ``eos_id`` and ``pad_id``."""
+    ``start_id``, ``eos_id`` and ``pad_id``. With ``decoding`` ``ctc`` there is no decoder input and no end of text."""
     t_len = int(spec["target_length"])
+    if spec.get("decoding") == CTC:
+        labels = np.full((len(targets), t_len), IGNORE_LABEL, dtype=np.int64)
+        for i, text in enumerate(targets):
+            ids = codec.encode(str(text))[:t_len]
+            labels[i, : len(ids)] = ids
+        return np.zeros((len(targets), 0), dtype=np.int64), labels
     pad, start, eos = int(spec["pad_id"]), int(spec["start_id"]), int(spec["eos_id"])
     dec = np.full((len(targets), t_len), pad, dtype=np.int64)
     labels = np.full((len(targets), t_len), IGNORE_LABEL, dtype=np.int64)
@@ -330,6 +337,8 @@ def greedy_decode(
     encoder layers run once (``EncodeOnce``)."""
     import torch
 
+    if spec.get("decoding") == CTC:
+        return _ctc_decode(model, sources, spec, max_new_tokens)
     t_len = int(spec["target_length"])
     steps = min(t_len, max_new_tokens or t_len)
     pad, start, eos = int(spec["pad_id"]), int(spec["start_id"]), int(spec["eos_id"])
@@ -353,6 +362,18 @@ def greedy_decode(
             if i + 1 < t_len:
                 dec[:, i + 1] = nxt.to(dec.device)
     return out
+
+
+def _ctc_decode(
+    model: Any, sources: Sequence[Any], spec: dict[str, Any], max_new_tokens: int | None = None
+) -> list[list[int]]:
+    """The likeliest token of every moment, with repeats joined and blanks left out."""
+    import torch
+
+    with torch.no_grad():
+        best = first_output(model(*sources)).argmax(-1).cpu()
+    rows = [torch.unique_consecutive(row).tolist() for row in best]
+    return [[i for i in row if i != int(spec["blank_id"])][:max_new_tokens] for row in rows]
 
 
 def _example_fields(inputs: Sequence[dict[str, Any]], batch: int) -> tuple[Any, ...]:
@@ -414,6 +435,8 @@ class GraphModel:
             return torch.zeros(batch, int(self.spec["text"]["length"]), dtype=torch.long)
         if self.kind in LM_KINDS:
             return torch.zeros(batch, int(self.spec["block_size"]), dtype=torch.long)
+        if self.kind == SEQ2SEQ_KIND and self.spec.get("decoding") == CTC:
+            return _example_fields(source_inputs(self.spec), batch)
         if self.kind == SEQ2SEQ_KIND:
             target = torch.zeros(batch, int(self.spec["target_length"]), dtype=torch.long)
             return (*_example_fields(source_inputs(self.spec), batch), target)

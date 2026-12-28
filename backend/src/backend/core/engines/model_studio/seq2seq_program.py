@@ -10,11 +10,16 @@ text; padding is not scored. ``S`` and ``T`` are the text inputs' lengths (their
 example). Validation reports ``loss``, ``perplexity`` and ``token_accuracy`` (teacher-forced) and, decoding greedily,
 ``bleu`` (corpus BLEU-4) and ``exact_match`` on up to 256 pairs (``ml/evaluation/seq2seq.py``). Encoding and decoding are
 ``graph_runtime.source_arrays``, ``target_arrays`` and ``greedy_decode``, so evaluation and the server do exactly the same.
+
+Program ``ctc`` (``CtcProgram``) trains a graph without a decoder on the same records, such as speech recognition: its
+one output is logits ``[B, moments, V]``, whose last id is the blank. A source that is a WAV file adds the word and
+character error rate (``wer``, ``cer``) to the scores.
 """
 
 from __future__ import annotations
 
 import json
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +27,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
-from backend.core.engines.ml.evaluation.seq2seq import score_pairs
+from backend.core.engines.ml.evaluation.seq2seq import ctc_loss, score_pairs
 from backend.core.engines.ml.modalities.data import DataError, split_indices, split_seed
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
 from backend.core.engines.ml.modalities.text.windows import token_scores
@@ -103,8 +108,33 @@ def encoder_modules(a: Analysis, sources: list[str]) -> list[str]:
     ]
 
 
+def check_ctc_graph(a: Analysis) -> dict[str, Any]:
+    """The sources, the moments and the vocabulary of a graph that guesses a token for every moment, or a clear error."""
+    d = a.definition
+    assert d is not None
+    if not d.inputs or len(d.outputs) != 1:
+        raise Seq2SeqError("A CTC graph needs one source input or more and one output, logits [B, moments, V]")
+    logits = a.types[a.output_sources[d.outputs[0].name].key]
+    moments, vocab = (a.env.concrete(v) for v in logits.shape[1:]) if logits.rank == LOGITS_RANK else (None, None)
+    if logits.dtype not in FLOATING or moments is None or vocab is None:
+        raise Seq2SeqError(f"The output '{d.outputs[0].name}' must be logits [B, moments, V] with a fixed V")
+    return {
+        "sources": [i.name for i in d.inputs],
+        "target_input": "",
+        "output_name": d.outputs[0].name,
+        "target_length": int(moments),
+        "fixed_target_length": True,
+        "vocab_size": int(vocab),
+        "encoder_modules": [],
+        "decoding": graph_runtime.CTC,
+        "blank_id": int(vocab) - 1,
+    }
+
+
 class Seq2SeqProgram:
     aux_weight = 0.01
+    extra_ids = 0  # of the output, besides the tokenizer's
+    check = staticmethod(check_seq2seq_graph)
 
     def setup(self, ctx: ProgramContext) -> ProgramSetup:
         o, p = ctx.params.options, ctx.params
@@ -112,7 +142,7 @@ class Seq2SeqProgram:
         if a.errors or a.definition is None:
             first = a.errors[0].message if a.errors else "it is missing"
             raise Seq2SeqError(f"The graph has {len(a.errors)} error(s), first: {first}; fix them in Model Studio")
-        self.spec = check_seq2seq_graph(a)
+        self.spec = self.check(a)
         sources: list[str] = self.spec.pop("sources")
         self.target_field = str(o.get("target_field") or "target")
         self.aux_weight = float(o.get("aux_weight", self.aux_weight))
@@ -129,10 +159,11 @@ class Seq2SeqProgram:
         if not records:
             wanted = " and ".join(f"'{name}'" for name in needed)
             raise Seq2SeqError(f"No records with {wanted} in {p.dataset_path}")
-        if self.codec.vocab_size > self.spec["vocab_size"]:
+        if (needs := self.codec.vocab_size + self.extra_ids) > self.spec["vocab_size"]:
+            blank = " and the blank" if self.extra_ids else ""
             raise Seq2SeqError(
                 f"The tokenizer has {self.codec.vocab_size} tokens but the logits have {self.spec['vocab_size']}; "
-                f"set the output size (and the embeddings) to at least {self.codec.vocab_size}"
+                f"set the output size (and the embeddings) to at least {needs}, for the tokens{blank}"
             )
         pad = self.codec.pad_id if self.codec.pad_id is not None else self.codec.eos_id
         if pad is None or self.codec.eos_id is None:
@@ -147,6 +178,7 @@ class Seq2SeqProgram:
         except (DataError, GraphInputError, CorpusError) as exc:
             raise Seq2SeqError(str(exc)) from exc
         targets = [str(r[self.target_field]) for r in records]
+        self._check_targets(targets)
         self.rows = len(records)
         val_idx, train_idx = split_indices(self.rows, p.validation_split, split_seed(p.data_seed, p.seed), None)
         self.val_targets = [targets[int(i)] for i in val_idx]
@@ -155,6 +187,9 @@ class Seq2SeqProgram:
         train = torch.utils.data.TensorDataset(*[t[train_idx] for t in tensors])
         val = torch.utils.data.TensorDataset(*[t[val_idx] for t in tensors]) if len(val_idx) else None
         return ProgramSetup(module.build_model(), train, val)
+
+    def _check_targets(self, targets: list[str]) -> None:
+        """Longer targets are cut to the decoder's length."""
 
     @staticmethod
     def _field(source: str, records: list[dict[str, Any]]) -> str:
@@ -205,3 +240,26 @@ class Seq2SeqProgram:
             "dataset_rows": self.rows,
             "validation_split": ctx.params.validation_split,
         }
+
+
+class CtcProgram(Seq2SeqProgram):
+    """A graph without a decoder: for every moment of its source it guesses a token or a blank, and the loss counts
+    every way to spread the target over the moments (Graves et al., 2006). Repeats are joined and blanks left out."""
+
+    extra_ids = 1
+    check = staticmethod(check_ctc_graph)
+
+    def _check_targets(self, targets: list[str]) -> None:
+        for text in targets:
+            ids = self.codec.encode(text)
+            need = len(ids) + sum(a == b for a, b in pairwise(ids))  # a blank must part two equal tokens
+            if need > self.spec["target_length"]:
+                raise Seq2SeqError(
+                    f"'{text[:40]}' needs {need} moments but the graph has {self.spec['target_length']}; use a smaller "
+                    "stride, longer recordings or a tokenizer with longer tokens"
+                )
+
+    def step(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
+        *sources, _, labels = (t.to(ctx.device) for t in batch)
+        total = ctc_loss(first_output(model(*sources)), labels, self.spec["blank_id"])
+        return total / max(1, int((labels != graph_runtime.IGNORE_LABEL).sum())), {}

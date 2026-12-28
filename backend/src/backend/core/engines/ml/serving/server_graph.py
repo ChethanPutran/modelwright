@@ -42,7 +42,7 @@ torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
 gm = graph_runtime.load(MODEL_DIR).to(os.environ.get("DEVICE", "cpu"))
 AUDIO = gm.spec.get("audio") or {}  # spectrogram settings of a model trained on audio clips
 INPUT_ERRORS = (graph_runtime.GraphInputError, binascii.Error, UnidentifiedImageError)
-if AUDIO:
+if AUDIO or any(i.get("encoding") == graph_runtime.SOUND for i in gm.spec.get("inputs") or []):
     import audio_mel
 
     INPUT_ERRORS += (audio_mel.AudioError,)
@@ -74,7 +74,7 @@ class PredictRequest(BaseModel):
 class GenerateRequest(BaseModel):
     prompt: str = Field("", max_length=MAX_TEXT_CHARS)
     record: dict[str, Any] | None = Field(
-        None, description="an encoder-decoder's sources by field (GET /info lists them); a picture in base64, a clip as a list of base64 frames"
+        None, description="an encoder-decoder's sources by field (GET /info lists them); a picture or a WAV file in base64, a clip as a list of base64 frames"
     )
     max_new_tokens: int = Field(40, ge=1, le=MAX_NEW_TOKENS)
     temperature: float = Field(1.0, ge=0.0, le=5.0, description="0 = greedy")
@@ -134,7 +134,9 @@ def clip_images(clips):
 
 
 # Pictures from base64; a blob PIL cannot read is named by its place, not by PIL's repr of the buffer.
-def _open(value, frames=0):  # a record's picture, or the frames of its clip
+def _open(value, frames=0, sound=None):  # a record's picture, the frames of its clip, or its WAV recording
+    if sound:
+        return audio_mel.sound_array(*audio_mel.read_wav(io.BytesIO(base64.b64decode(value, validate=True))), sound)
     if not frames:
         return _decode([value])[0]
     if not isinstance(value, list) or len(value) > MAX_FRAMES:

@@ -22,8 +22,9 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.engines.ml.modalities.audio.mel import SOUND_RATE
 from backend.core.engines.ml.modalities.audio.modality import WAV_SUFFIX
-from backend.core.engines.ml.modalities.audio.sound import SOUND_RATE, is_sound_shape, load_sounds
+from backend.core.engines.ml.modalities.audio.sound import is_sound_shape, load_sounds
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES

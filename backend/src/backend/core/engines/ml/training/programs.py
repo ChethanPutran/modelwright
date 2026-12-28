@@ -239,6 +239,15 @@ PROGRAMS.register(
         "backend.core.engines.model_studio.seq2seq_program:Seq2SeqProgram",
     ),
 )
+PROGRAMS.register(
+    "ctc",
+    ProgramSpec(
+        "ctc",
+        "Speech to text without a decoder (CTC)",
+        "Guesses a token or a blank for every moment of a recording; word and character error rate",
+        "backend.core.engines.model_studio.seq2seq_program:CtcProgram",
+    ),
+)
 
 
 TOKEN_PROGRAMS = ("token_autoregressive", "token_masked")  # those that need a tokenizer

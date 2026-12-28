@@ -155,8 +155,7 @@ def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
             kind = "Recording" if sound else "Video" if frames else "Image"
             raise CorpusError(f"{kind} {name!r} is not a file under the dataset folder")
         if sound:
-            from backend.core.engines.ml.modalities.audio.mel import AudioError, read_wav
-            from backend.core.engines.ml.modalities.audio.sound import sound_array
+            from backend.core.engines.ml.modalities.audio.mel import AudioError, read_wav, sound_array
 
             try:
                 return sound_array(*read_wav(found), sound)

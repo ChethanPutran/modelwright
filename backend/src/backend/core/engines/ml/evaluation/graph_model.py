@@ -426,6 +426,11 @@ def evaluate_graph_language_model(
 def headline(result: dict[str, Any]) -> str:
     """One line for the run summary."""
     m = result["metrics"]
+    if result["task"] == "seq2seq" and "wer" in m:
+        return (
+            f"word error rate {round(m['wer'], 4)}, exact match {round(m['exact_match'], 4)} on "
+            f"{m['evaluated_samples']} {result['split']} recordings"
+        )
     if result["task"] == "seq2seq":
         return (
             f"BLEU {round(m['bleu'], 4)}, exact match {round(m['exact_match'], 4)}, perplexity {round(m['perplexity'], 3)} "
