@@ -48,6 +48,9 @@ def test_starting_rover_rescue_fills_the_forms_within_the_stages_limits(plugin: 
 
 
 def test_the_guide_is_gone_without_the_plugin() -> None:
+    # where the plugin is installed (CI installs every first-party one) it was loaded before the test: leaving the
+    # test's registration must bring back exactly the state before it
+    before = any(g["id"] == "rover_rescue" for g in guided_projects())
     with registered("modelwright-rl"):
         assert any(g["id"] == "rover_rescue" for g in guided_projects())
-    assert not any(g["id"] == "rover_rescue" for g in guided_projects())
+    assert any(g["id"] == "rover_rescue" for g in guided_projects()) == before
