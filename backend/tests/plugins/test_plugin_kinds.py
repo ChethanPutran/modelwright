@@ -362,3 +362,54 @@ def test_a_plugin_stage_cannot_take_a_built_in_id(tmp_path: Path, packages: Path
     registry = _registry(tmp_path, packages, {"fake_bad_stage": BAD_STAGE})
     registry.startup()
     assert "pipeline stage 'training' is built in" in (registry.get("bad-stage").error or "")
+
+
+ENVIRONMENT = """
+from backend.core.engines.ml.environments import ActionSpace, EnvironmentSpec
+
+MANIFEST = {"name": "corridors", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["environment"]}
+
+
+class Corridor:
+    # Walk right to the end of a corridor of ``length`` cells: -0.1 a step, +1 at the end.
+
+    def __init__(self, length):
+        self.length, self.position = length, 0
+
+    def reset(self, seed=None):
+        self.position = 0
+        return [self.position], {}
+
+    def step(self, action):
+        self.position = max(0, self.position + (1 if action == 1 else -1))
+        done = self.position == self.length
+        return [self.position], (1.0 if done else -0.1), done, False, {}
+
+
+def register(context):
+    from pydantic import BaseModel
+
+    class Options(BaseModel):
+        length: int = 3
+
+    context.register_environment(EnvironmentSpec(
+        "corridor", "Corridor", (1,), ActionSpace("discrete", 2), lambda o: Corridor(o.length), options_model=Options,
+    ))
+"""
+
+
+def test_a_plugin_environment_is_listed_made_with_options_and_rolled_out(tmp_path: Path, packages: Path) -> None:
+    from backend.core.engines.ml.environments import ENVIRONMENTS, environment_options, make_environment, rollout
+
+    registry = _registry(tmp_path, packages, {"fake_corridors": ENVIRONMENT})
+    registry.startup()
+    assert registry.get("corridors").status == "loaded", registry.get("corridors").error
+    assert {"value": "corridor", "label": "Corridor", "disabled": False} in environment_options()
+    episode = rollout(make_environment("corridor", {"length": 4}), lambda observation: 1, max_steps=10)
+    assert episode.steps == 4 and episode.finished and round(episode.total_reward, 2) == 0.7
+    wandering = rollout(make_environment("corridor"), lambda observation: 0, max_steps=5)
+    assert wandering.steps == 5 and not wandering.finished
+    with pytest.raises(ValueError, match="length"):
+        make_environment("corridor", {"length": "far"})
+    registry.update("corridors", False, None)
+    assert "corridor" not in ENVIRONMENTS

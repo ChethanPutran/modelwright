@@ -254,6 +254,11 @@ without the plugin's classes; one handler (`features/stages/plugin_stage.py`) lo
 settings again and runs it in a fresh output folder with the step's progress, pause and stop. The resolver fills its
 inputs like any stage's and reads its outputs from the `artifacts` (kind to path) it returns. The builder lists plugin
 stages in a "From plugins" palette group; a built-in stage id is refused.
+Kind `environment` adds an environment for policies (`register_environment`, `ml/environments.py`): an
+`EnvironmentSpec` with the observation shape, the action space, an options model and `make(options)`; environments
+follow the reset/step protocol of Gymnasium without the core depending on it. `make_environment(id, options)`,
+`environment_options()` (a stage field's select options) and `rollout(env, policy, max_steps)` are what the rl and
+robotics plugins build on.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
 worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins
