@@ -480,9 +480,9 @@ nothing for robots or scientific machine learning.
   Branch `feat/rl-environments` (`plugins/modelwright-rl`).
 - [x] Data generation: run a random, scripted or trained policy and save its episodes as a dataset (the "Record
   episodes" stage). Branches `feat/rl-environments` and `feat/rl-sac-offline`.
-- [ ] Algorithms: DQN, PPO and SAC, then offline ones on saved episodes (behaviour cloning, CQL or IQL). Policies are
-  Model Studio graphs. DQN, PPO and SAC ("Train policy") and behaviour cloning ("Learn from episodes") done, branches
-  `feat/rl-policies` and `feat/rl-sac-offline`; CQL or IQL remains.
+- [x] Algorithms: DQN, PPO and SAC, then offline ones on saved episodes (behaviour cloning, CQL or IQL). Policies are
+  Model Studio graphs. DQN, PPO and SAC ("Train policy"), behaviour cloning and CQL for discrete actions ("Learn from
+  episodes"). Branches `feat/rl-policies`, `feat/rl-sac-offline` and `feat/rl-cql`.
 - [x] Evaluation of one policy across environments and seeds, with variations it never trained on, and replay videos:
   the "Evaluate policy" stage (unseen seeds, a list of variations, a replay of an episode). Branch `feat/rl-policies`.
 - [x] Pipelines, ready samples and a guided project. Three pipelines with samples in the gallery's "Agents" group

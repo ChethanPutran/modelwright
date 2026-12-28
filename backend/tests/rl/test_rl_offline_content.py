@@ -109,7 +109,10 @@ def test_a_trained_policy_s_episodes_can_be_recorded(tmp_path: Path) -> None:
 SHORT = {"steps": 200, "episodes": 3, "epochs": 2}  # each sample's pipeline, cut short
 
 
-@pytest.mark.parametrize("sample_id", ["rl_rover_driver_sample", "rl_grid_escape_sample", "rl_copy_the_expert_sample"])
+@pytest.mark.parametrize(
+    "sample_id",
+    ["rl_rover_driver_sample", "rl_grid_escape_sample", "rl_copy_the_expert_sample", "rl_learn_from_a_wanderer_sample"],
+)
 def test_a_sample_project_s_pipeline_runs_through_the_platform(sample_id: str) -> None:
     import asyncio
     from types import SimpleNamespace
