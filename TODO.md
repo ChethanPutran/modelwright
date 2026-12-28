@@ -402,7 +402,7 @@ instead of torch's. They include engine work the roadmap needs:
 - [x] The guided project "Ship's log" uses them: an encoder-decoder turns logbook entries into weather records.
 - [x] Image captioning: the guided project "Street eyes". The seq2seq program reads pictures, or several sources, as well
   as text.
-- [ ] Video classification (training exists).
+- [x] Video classification: the guided project "Storm watch", with a small video Transformer template.
 - [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
 - [ ] Video generation: the same work as roadmap item 5; build it once.
 - [ ] Live video question answering: needs a video-text trainer (data can be featurized, nothing trains on it).

@@ -91,6 +91,7 @@ export function stepState(doneWhen, facts, progress = {}) {
   const objects = progress.objects || {};
   const { runs = [] } = facts;
   switch (doneWhen) {
+    case 'featurize_added':
     case 'training_added':
     case 'evaluation_added':
       return state(facts.pipeline.some((s) => `${s.type}_added` === doneWhen));

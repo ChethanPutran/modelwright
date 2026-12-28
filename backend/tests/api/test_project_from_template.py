@@ -38,7 +38,7 @@ WITH_DATA = {
     "text_to_text": "text",
     "image_generation": "image_folder",
     "image_captioning": "image_text",
-    "video_classifier": "folder",
+    "video_classifier": "video_folder",
     "graph_classifier": "text",
     "video_text_data": "video_text",
 }

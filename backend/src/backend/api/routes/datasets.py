@@ -327,7 +327,7 @@ async def get_sample_content(
     thumb: int | None = Query(None, ge=1, description="longest side in px; omit for the original"),
     controller: DatasetController = Depends(get_dataset_controller),
 ) -> Response:
-    """The bytes of one sample, or a PNG thumbnail of an image."""
+    """The bytes of one sample, or a thumbnail: a PNG of an image, a short loop of a video."""
     try:
         file = await controller.sample_file(dataset_id, current_project(request), sample_id, version)
         if thumb is None:

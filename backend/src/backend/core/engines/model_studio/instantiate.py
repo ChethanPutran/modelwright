@@ -135,7 +135,7 @@ def dataset_facts(meta: dict[str, Any], target: str | None = None) -> dict[str, 
     path = Path(str(meta.get("path") or ""))
     if not path.exists():
         return {"classes": None, "features": None}
-    if meta.get("kind") == "image_folder" and path.is_dir():
+    if meta.get("kind") in ("image_folder", "video_folder") and path.is_dir():
         return {
             "classes": sum(1 for d in path.iterdir() if d.is_dir() and not d.name.startswith(".")),
             "features": None,

@@ -44,6 +44,7 @@ const LOOKUPS = {
 };
 
 const NEEDS = {
+  featurize_added: ['pipeline'],
   training_added: ['pipeline'],
   evaluation_added: ['pipeline'],
   run_started: ['runs'],

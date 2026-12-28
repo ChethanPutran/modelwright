@@ -182,6 +182,8 @@ StoryDrawing = Literal[
     "logbook",
     "street",
     "picture_to_words",
+    "storm_radar",
+    "clip_to_cubes",
 ]
 
 
@@ -224,6 +226,7 @@ class GuidedStep(Contract):
     snippet: str | None = Field(None, description="text the user copies into the page")
     done_when: (
         Literal[
+            "featurize_added",
             "training_added",
             "evaluation_added",
             "run_started",

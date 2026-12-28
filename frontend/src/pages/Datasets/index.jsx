@@ -31,7 +31,7 @@ const VIEWS = [
   { id: 'statistics', label: 'Statistics' },
   { id: 'versions', label: 'Versions' },
 ];
-const UNIT = { image: 'images', text: 'records', table: 'rows' };
+const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows' };
 const viewSx = { '& .MuiToggleButton-root': { px: '12px', '&.Mui-selected, &.Mui-selected:hover': { fontWeight: 400 } } };
 const errText = (err) => (typeof err?.detail === 'string' ? err.detail : err?.message || 'Request failed');
 const monthDay = (seconds) => new Date(seconds * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -224,7 +224,7 @@ export default function Datasets() {
         </Box>
       )}
       {dataset && view === 'preview' && s && (
-        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isImage={s.modality === 'image'} modality={s.modality}
+        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isMedia={['image', 'video'].includes(s.modality)} modality={s.modality}
           hasSynthetic={(s?.produced_by?.synthetic_rows || 0) > 0} />
       )}
       {dataset && view === 'versions' && (
