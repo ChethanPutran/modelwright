@@ -68,7 +68,8 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
                  ("config.normalization_path", "normalization", False),
                  ("config.graph_artifact", "model_graph", False),
                  ("config.teacher_model", "model", False),
-                 ("config.autoencoder", "model", False)],
+                 ("config.autoencoder", "model", False),
+                 ("config.second_autoencoder", "model", False)],
     "finetuning": [("base_model_config.model_path", "model", False),
                    ("config.reward_model", "reward_model", False),
                    ("dataset_config.dataset_path", "data", True)],
@@ -86,6 +87,8 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
 ACTIVE_FIELDS: dict[str, Callable[[Any], bool]] = {
     "config.teacher_model": lambda job: job.config.distillation in ("logits", "features"),
     "config.autoencoder": lambda job: job.config.latent_space,
+    # the multimodal token programs (training.programs.MULTIMODAL_PROGRAMS, not imported here: it loads torch)
+    "config.second_autoencoder": lambda job: job.config.latent_space and job.config.graph_task.startswith("multimodal_"),
 }
 
 # Kept for callers that still import it (pipelineStages.js produces keys).

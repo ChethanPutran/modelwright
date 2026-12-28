@@ -116,6 +116,6 @@ def test_a_samples_data_pipeline_builds_a_dataset(sample: Sample) -> None:
 
 def test_samples_have_their_own_ids_and_cover_the_kinds_of_data() -> None:
     assert len({s.id for s in SAMPLES}) == len(SAMPLES)
-    assert {"vision", "tabular", "text", "time_series", "audio", "image_text", "video", "video_text", "graph"} == {
+    assert {"vision", "tabular", "text", "time_series", "audio", "image_text", "video", "video_text", "graph", "multimodal"} == {
         s.modality for s in SAMPLES
     }

@@ -106,3 +106,11 @@ def test_keyword_spotting_turns_clips_into_spectrograms_before_the_graph_is_trai
     assert stages[0]["config"]["modality"] == "audio"
     assert stages[2]["config"]["graph_task"] == "classification"
     assert templates.check_templates([t for t in templates.TEMPLATES if t.id == "keyword_spotting"]) == []
+
+
+def test_references_between_steps_point_at_the_new_node_ids() -> None:
+    """ISS-0637: a template names its steps by key; the pipeline it makes gets new ids, and its references follow."""
+    stages = {s.name: s for s in templates.instantiate("joint_audio_video").stages}
+    writer = stages["Clip and sound writer"].config
+    assert writer["autoencoder"] == f"@stage:{stages['Video tokenizer'].id}:model"
+    assert writer["second_autoencoder"] == f"@stage:{stages['Sound tokenizer'].id}:model"

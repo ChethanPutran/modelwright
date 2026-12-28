@@ -752,6 +752,17 @@ def _select(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
     return {"out": x.with_shape([d for k, d in enumerate(x.shape) if k != axis])}
 
 
+def _narrow(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    axis = _norm_axis(p["dim"], x.rank, "dim")
+    size = env.concrete(x.shape[axis])
+    if size is not None and p["start"] + p["length"] > size:
+        raise ShapeError(
+            "E-SHAPE-002", f"narrow takes {p['start']} to {p['start'] + p['length']}, but the size is {size}", port="x"
+        )
+    return {"out": x.with_shape([sp.Integer(p["length"]) if k == axis else d for k, d in enumerate(x.shape)])}
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # Parameter counts
 # --------------------------------------------------------------------------------------------------------------------
@@ -1667,6 +1678,24 @@ def _build() -> list[Component]:
             call=unary_fn("{x}.select({dim}, {index})"),
             color="#475569",
             inline=["dim", "index"],
+        ),
+        Component(
+            id="core.tensor.narrow",
+            version=1,
+            category="tensor",
+            label="Narrow",
+            summary="Keeps a stretch of one dim (e.g. the picture's tokens of a row that also holds a text: dim 1, start, length)",
+            inputs=[PortSpec("x", dtype="any")],
+            outputs=["out"],
+            params=[
+                Param("dim", "int", default=1, description="Dimension"),
+                Param("start", "int", default=0, minimum=0, description="First index kept"),
+                Param("length", "int", default=1, minimum=1, description="How many are kept"),
+            ],
+            rule=_narrow,
+            call=unary_fn("{x}.narrow({dim}, {start}, {length})"),
+            color="#475569",
+            inline=["start", "length"],
         ),
         # ---- Math ----------------------------------------------------------------------------------------------
         Component(

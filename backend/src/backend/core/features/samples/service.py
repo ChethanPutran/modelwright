@@ -24,6 +24,7 @@ from backend.core.features.samples.guides import guide
 from backend.core.features.samples.starters import starter
 from backend.core.features.workspace.store import DATA, TRAINING
 from backend.core.pipeline.engine import templates
+from backend.utils.artifact_refs import retarget_artifact_ref
 
 logger = logging.getLogger(__name__)
 
@@ -67,12 +68,13 @@ def pipeline_document(
     steps = templates.get_template(s.pipeline_template_id).steps
     made = zip(templates.instantiate(s.pipeline_template_id).stages, steps, strict=True)
     stages = [(stage, step.key) for stage, step in made if stage.type not in s.skip]
+    ids = {key: stage.id for stage, key in stages}
     nodes = []
     for i, (stage, key) in enumerate(stages):
         settings = {
             **stage.config,
             **{
-                k: _fill(v, dataset_path, graph_id, more)
+                k: retarget_artifact_ref(_fill(v, dataset_path, graph_id, more), ids)
                 for k, v in {**s.settings.get(stage.type, {}), **s.settings.get(key, {})}.items()
             },
         }

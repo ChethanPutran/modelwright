@@ -52,6 +52,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `live.py`: Live co-editing room per model graph (d21 CoEditing, ISS-0121).
 - `live_ops.py`: Graph operations of the live co-editing room (d21 CoEditing, ISS-0121): what they are, how they apply, what changed.
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
+- `multimodal_programs.py`: Programs that write several kinds of tokens in one sequence: a caption and a picture, or a description, a clip and its sound.
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
 - `programs.py`: The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
 - `records_program.py`: Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1), or on a folder of graph files (one sub-folder per class).
@@ -64,6 +65,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `templates_graph.py`: Model Studio templates for graphs (networks): one answer per node, and one per graph.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
+- `templates_multimodal.py`: Starter graphs for several kinds of data at once: a picture tokenizer, writers and a filler over one sequence of caption, picture, clip and sound tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that attends over a text and a picture together.
 - `templates_sequences.py`: Starter graphs that turn sound into a sequence or are one: speech recognition with a decoder (program ``seq2seq``) and without one (program ``ctc``), and music written as text (program ``language_modeling``).
 - `templates_speech.py`: Starter graphs that make sound as tokens: a neural codec for waveforms, a tokenizer for spectrograms, and decoders that write the tokens on their own, from a text (speech, music) or from another recording (programs of ``token_programs``).
 - `templates_tokens.py`: Starter graphs that make video as tokens: a clip tokenizer, a decoder that writes tokens in order, an encoder that fills in hidden ones, and a world model that continues a clip as actions say (programs of ``token_programs``).
@@ -141,6 +143,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_model_import.py`
 - `backend/tests/model_studio/test_model_studio.py`
 - `backend/tests/model_studio/test_modern_components.py`
+- `backend/tests/model_studio/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_project_export.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`

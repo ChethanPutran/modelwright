@@ -515,7 +515,7 @@ def _training() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
     from backend.core.engines.ml.tasks import TASKS
     from backend.core.engines.ml.training.config import TrainingConfig as C
-    from backend.core.engines.ml.training.programs import LATENT_PROGRAMS, PROGRAMS
+    from backend.core.engines.ml.training.programs import LATENT_PROGRAMS, MULTIMODAL_PROGRAMS, PROGRAMS
     from backend.core.pipeline.engine.run_insights import METRIC_LABELS as RETENTION_METRICS
 
     lm = {"model_type": LM_FAMILIES}
@@ -620,6 +620,11 @@ def _training() -> dict[str, Any]:
                 "autoencoder", "Autoencoder", "artifact", accept=["model"],
                 showWhen={**graph, "graph_task": list(LATENT_PROGRAMS), "latent_space": [True]},
                 helperText=C.model_fields["autoencoder"].description,
+            ),
+            _field(
+                "second_autoencoder", "Second tokenizer", "artifact", accept=["model"],
+                showWhen={**graph, "graph_task": list(MULTIMODAL_PROGRAMS), "latent_space": [True]},
+                helperText=C.model_fields["second_autoencoder"].description,
             ),
             _field(
                 "program_options", "Program settings", "text", default=_default(C, "program_options"), showWhen=graph,

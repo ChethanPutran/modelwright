@@ -18,7 +18,7 @@ Video modality: a folder of clips per class, featurized into an image folder of 
 
 ### Used by other packages (its public interface)
 
-`frames.load_clip_pixels`, `frames.read_frames`
+`frames.VIDEO_SUFFIXES`, `frames.load_clip_pixels`, `frames.read_frames`
 
 ### Depends on
 

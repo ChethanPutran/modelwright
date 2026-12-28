@@ -44,6 +44,10 @@ _STARTERS: dict[str, Sample] = {
     "symbolic_music": sample("written_tunes"),
     "graph_classifier": sample("networks"),
     "video_text_data": sample("captioned_clips"),
+    "unified_autoregressive": sample("shapes_both_ways"),
+    "unified_diffusion": sample("shapes_from_words"),
+    "joint_audio_video": sample("bouncing_with_sound"),
+    "multimodal_masked": sample("fill_in_shapes"),
 }
 
 
