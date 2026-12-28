@@ -2,15 +2,15 @@
 
 Modelwright is a web platform for building machine-learning models end to end: collect and clean data, design a model
 on a canvas, train and tune it, evaluate and compress it, then deploy it as an API. It started as an LLM fine-tuning
-platform and now covers text, images, tables, time series, audio, video and graphs, plus reinforcement learning and
-robotics through plugins.
+platform and now covers text, images, tables, time series, audio, video and graphs, plus reinforcement learning,
+robotics and scientific machine learning through plugins.
 
 <p align="center">
-  <img src="docs/media/modelwright-tour.gif" alt="A tour of Modelwright: templates, data, the pipeline canvas, Model Studio, runs, sweeps, the model registry, deployments and the workspace" width="100%">
+  <img src="docs/media/modelwright-tour.gif" alt="A short film about Modelwright: one project goes from a question to a deployed model, through data, Model Studio, the pipeline canvas, runs, sweeps, the registry and deployment, then plugins for physics, robots and agents" width="100%">
 </p>
 
 <p align="center">
-  <a href="docs/media/modelwright-tour.mp4"><b>▶ Watch the narrated tour (MP4 with voice-over, 3½ minutes)</b></a>
+  <a href="docs/media/modelwright-tour.mp4"><b>▶ Watch the four-minute film, with voice-over and music (MP4)</b></a>
 </p>
 
 ---
@@ -33,7 +33,7 @@ API and an MCP server for outside assistants.
 
 ## Features
 
-The tour above follows these sections in order.
+The film above follows one project, teaching a computer to tell circles from squares, through these sections.
 
 ### Getting started
 - **Welcome and sample projects**: a guided first run, a product tour and sample projects that each work end to end.
@@ -76,7 +76,8 @@ The tour above follows these sections in order.
 - **Federated training**: learn across sites without moving their data, with secure aggregation and differential
   privacy.
 - **Training methods**: training from scratch or fine-tuning (full, block by block, LoRA, QLoRA, prompt and prefix
-  tuning), distillation, Muon, PPO, DPO and GRPO; RL agents (PPO, SAC, behaviour cloning, CQL) and robot learning in
+  tuning), distillation, Muon, PPO, DPO and GRPO; RL agents (PPO, SAC, behaviour cloning, CQL), robot learning
+  (imitation learning, ACT, Diffusion Policy, a small VLA) and physics-informed networks and neural operators in
   plugins.
 
 ### Ship
@@ -90,7 +91,8 @@ The tour above follows these sections in order.
 
 ### Workspace
 - **Plugins**: data frameworks (Polars, Spark), data steps (web text), processing engines, deployment targets,
-  artifact stores, and whole domains such as reinforcement learning and robotics.
+  artifact stores, and whole domains: reinforcement learning, robotics and scientific machine learning. The first-party
+  plugins can be installed from the Plugins screen.
 - **Project bundles**: export a project's graphs, datasets and runs, and import them elsewhere.
 - **Team and access**: roles, invitations, API tokens and single sign-on (OIDC); projects keep their resources apart.
 - **Secrets**: encrypted credentials scoped to projects and stages.
@@ -138,7 +140,7 @@ frontend/src/
   pages/                    one folder per screen (Dashboard, ModelStudio, Datasets, Models, Sweeps, ...)
   services/api.jsx          every backend call
   navigation/               sidebar sections and routes
-plugins/                    first-party plugins: polars, spark, web-text, rl, robotics
+plugins/                    first-party plugins: polars, spark, web-text, rl, robotics, sciml
 sdk/                        modelwright-sdk: Python client and the `mw` command
 mcp-server/                 modelwright-mcp: MCP tools over the SDK
 docs/                       user guide, deployment guide, architecture and design documents
