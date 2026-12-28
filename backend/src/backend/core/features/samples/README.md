@@ -20,6 +20,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
 - `data_galaxies.py`: Simulated galaxies for the guided project "Galaxy painter": soft pictures a small generator can learn in minutes.
+- `data_grids.py`: Simulated power grids after a storm, for the guided project "Lights out": which places still have power?
 - `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
@@ -27,6 +28,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data_street.py`: Simulated pictures of a street crossing with a sentence that says what is there, for the guided project "Street eyes".
 - `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.
 - `guided_galaxies.py`: The guided project "Galaxy painter": a flow-matching Transformer learns to turn noise into pictures of galaxies. The platform prepares the pictures and the model graph; training it and watching its pictures get better are the user's.
+- `guided_grids.py`: The guided project "Lights out": a small graph attention network finds the places without power after a storm. The platform prepares the grids and the model graph; training it and finding what it cannot see are the user's.
 - `guided_logbooks.py`: The guided project "Ship's log": an encoder-decoder Transformer reads old logbook entries and writes the weather in them as clean records. The platform prepares the entries and the model graph; training and judging it are the user's.
 - `guided_storms.py`: The guided project "Storm watch": a small video Transformer tells from radar clips whether a storm grows or fades. The platform prepares the clips and the model graph; sampling frames, training and judging the model are the user's.
 - `guided_street.py`: The guided project "Street eyes": an encoder-decoder Transformer looks at pictures of a street crossing and writes what they show. The platform prepares the pictures and the model graph; training and judging it are the user's.

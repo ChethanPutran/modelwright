@@ -5,6 +5,7 @@ from backend.core.engines.ml.backends import BACKENDS, Backend
 from backend.core.engines.model_studio import (
     component_packs,
     component_packs_flow_pointcloud,
+    component_packs_graph,
     component_packs_language,
     component_packs_modern,
     estimators,
@@ -19,7 +20,7 @@ if "torch-graph" not in BACKENDS:
         Backend(
             "torch-graph",
             "Model Studio graph (PyTorch)",
-            modalities=("tabular", "image", "timeseries", "audio", "video", "image_text"),
+            modalities=("tabular", "image", "timeseries", "audio", "video", "image_text", "graph"),
             tasks=(
                 "classification",
                 "regression",
@@ -38,6 +39,7 @@ if "torch-graph" not in BACKENDS:
 __all__ = [
     "component_packs",
     "component_packs_flow_pointcloud",
+    "component_packs_graph",
     "component_packs_language",
     "component_packs_modern",
     "estimators",

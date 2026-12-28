@@ -26,6 +26,7 @@ from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimato
 from backend.core.engines.ml.evaluation.seq2seq import score_pairs
 from backend.core.engines.ml.modalities.data import DataError, frame_groups, recorded_split_seed, split_indices
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
+from backend.core.engines.ml.modalities.graph.modality import labelled_records
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.image.data import load_clips
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
@@ -257,8 +258,8 @@ def evaluate_graph_records_model(
 
     report(15, f"Reading {Path(dataset_path).name}")
     try:
-        records = load_records(dataset_path)
         target = str(gm.spec.get("target_field") or "label")
+        records = labelled_records(dataset_path, target)
         if any(target not in r for r in records):
             raise GraphTrainingError(f"Every record needs the target field '{target}'")
         trained = graph_runtime.training_metrics(model_path)
@@ -271,16 +272,24 @@ def evaluate_graph_records_model(
         arrays = gm.record_arrays(records, image_opener(dataset_path))
     except (CorpusError, graph_runtime.GraphInputError) as exc:
         raise GraphTrainingError(str(exc)) from exc
+    per_node = gm.spec.get("level") == graph_runtime.NODE_LEVEL
+    counts = gm.node_counts(records) if per_node else []
+    if per_node:  # from here on every node is one answer
+        if any(not isinstance(v, list) or len(v) != n for v, n in zip(labels, counts, strict=True)):
+            raise GraphTrainingError(f"'{target}' must hold one label for each node of its graph")
+        labels = [v for value in labels for v in value]
     y = torch.from_numpy(_targets(gm, labels))
     report(30, f"Scoring {len(records)} records ({split})")
     started = time.perf_counter()
     out = gm.forward_inputs(arrays)
     seconds = time.perf_counter() - started
+    if per_node:
+        out = torch.cat([o[:n] for o, n in zip(out, counts, strict=True)])
     if gm.task == "classification":
         metrics, details = classification_metrics(out, y, gm.classes)
     else:
         metrics, details = regression_metrics(out, y), {}
-    metrics.update({"evaluated_samples": len(records), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
+    metrics.update({"evaluated_samples": len(labels), "samples_per_second": round(len(records) / max(seconds, 1e-6), 1)})
     shown = gm.predictions(out[:SAMPLES])
     samples = [{"target": labels[i], **shown[i]} for i in range(len(shown))]
     return {

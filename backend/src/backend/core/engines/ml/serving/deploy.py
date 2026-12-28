@@ -566,8 +566,13 @@ def library_packages(model_source: str) -> str:
 
 
 def _example_record(inputs: list[dict[str, Any]]) -> dict[str, Any]:
-    placeholder = {graph_runtime.TEXT: "some text", graph_runtime.IMAGE: "<base64 image>"}
-    return {i["field"]: placeholder.get(i["encoding"], 0.0) for i in inputs}
+    placeholder: dict[str, Any] = {
+        graph_runtime.TEXT: "some text",
+        graph_runtime.IMAGE: "<base64 image>",
+        graph_runtime.EDGES: [[0, 1]],
+    }
+    nodes = {i["field"]: [[0.0] * int(i["shape"][1])] * 2 for i in inputs if i["encoding"] == graph_runtime.NODES}
+    return {i["field"]: placeholder.get(i["encoding"], 0.0) for i in inputs} | nodes
 
 
 def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, str]:

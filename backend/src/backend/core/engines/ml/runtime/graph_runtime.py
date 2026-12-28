@@ -155,6 +155,47 @@ def first_output(out: Any) -> Any:
 
 RECORDS_KIND = "records"  # spec kind of a model with named inputs fed from the fields of records (``records`` program)
 VALUES, TEXT, IMAGE = "values", "text", "image"  # how a record field becomes an input (spec ``inputs[].encoding``)
+NODES, EDGES, NODE_MASK = "nodes", "edges", "node_mask"  # the same for the parts of a graph (network) record
+NODE_LEVEL = "node"  # spec ``level`` of a model that answers for every node of a graph
+
+
+def _edge_matrix(value: Any, nodes: int, where: str) -> np.ndarray:
+    """A list of ``[u, v]`` links as a symmetric ``[N, N]`` matrix of 0 and 1, without links from a node to itself."""
+    try:
+        links = np.asarray(value, dtype=np.int64).reshape(-1, 2)
+    except (TypeError, ValueError) as exc:
+        raise GraphInputError(f"{where} must be a list of [node, node] links: {exc}") from exc
+    if len(links) and not (0 <= links.min() and links.max() < nodes):
+        raise GraphInputError(f"{where} links node {int(links.max())}; this input takes nodes 0 to {nodes - 1}")
+    out = np.zeros((nodes, nodes), dtype=np.float32)
+    out[links[:, 0], links[:, 1]] = out[links[:, 1], links[:, 0]] = 1
+    np.fill_diagonal(out, 0)
+    return out
+
+
+def _padded_rows(value: Any, shape: list[int], where: str) -> np.ndarray:
+    """One row per node, padded with zeros to ``shape`` (``[N, F]``)."""
+    out = np.zeros(shape, dtype=np.float32)
+    try:
+        rows = np.asarray(value, dtype=np.float32).reshape(len(value), shape[1])
+    except (TypeError, ValueError) as exc:
+        raise GraphInputError(f"{where} must hold {shape[1]} numbers for every node: {exc}") from exc
+    if len(rows) > shape[0]:
+        raise GraphInputError(f"{where} has {len(rows)} nodes; this input takes at most {shape[0]}")
+    out[: len(rows)] = rows
+    return out
+
+
+def check_links(records: Sequence[dict[str, Any]], inputs: Sequence[dict[str, Any]]) -> None:
+    """Refuse a link to a node that its record does not have (it would point at padding)."""
+    links = next((i["field"] for i in inputs if i.get("encoding") == EDGES), None)
+    rows = next((i["field"] for i in inputs if i.get("encoding") in (NODES, NODE_MASK)), None)
+    if links is None or rows is None:
+        return
+    for n, record in enumerate(records, 1):
+        last = max((int(node) for link in record.get(links) or [] for node in link), default=-1)
+        if last >= len(record.get(rows) or []):
+            raise GraphInputError(f"Record {n}, field '{links}' links node {last}, which '{rows}' does not have")
 
 
 def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, open_image: Any = None) -> np.ndarray:
@@ -163,7 +204,9 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
     ``values``: numbers or nested lists reshaped to ``inp["shape"]``. ``text``: strings encoded with ``codec``
     (``encode(text) -> ids``), truncated and padded on the right to ``inp["shape"][0]``. ``image``: what
     ``open_image`` turns into a PIL image (a file name in training, a base64 string in the server), resized to
-    ``[C, H, W]`` and scaled to ``[0, 1]``."""
+    ``[C, H, W]`` and scaled to ``[0, 1]``. Of a graph: ``nodes`` (a row of numbers per node) and ``edges``
+    (``[u, v]`` links, as a symmetric matrix), padded to the input's size, and ``node_mask`` (1 for every node the
+    record's rows have)."""
     name, field_name, shape = inp["name"], inp.get("field", inp["name"]), [int(v) for v in inp["shape"]]
     dtype = np.int64 if inp.get("dtype") == "int64" else np.float32
     out = np.zeros((len(values), *shape), dtype=dtype)
@@ -179,6 +222,14 @@ def field_array(values: Sequence[Any], inp: dict[str, Any], codec: Any = None, o
             if open_image is None:
                 raise GraphInputError(f"{where} is an image, which this caller cannot open")
             out[i] = image_array(open_image(value), shape)
+        elif inp.get("encoding") == EDGES:
+            out[i] = _edge_matrix(value, shape[0], where)
+        elif inp.get("encoding") == NODES:
+            out[i] = _padded_rows(value, shape, where)
+        elif inp.get("encoding") == NODE_MASK:
+            if not isinstance(value, list) or len(value) > shape[0]:
+                raise GraphInputError(f"{where} must be a list with a row for each node, at most {shape[0]}")
+            out[i, : len(value)] = 1
         else:
             try:
                 arr = np.asarray(value, dtype=dtype)
@@ -440,6 +491,7 @@ class GraphModel:
         for inp in self.spec["inputs"]:
             field_name = inp.get("field", inp["name"])
             arrays.append(field_array([r.get(field_name) for r in records], inp, self.codec, open_image))
+        check_links(records, self.spec["inputs"])
         return arrays
 
     def forward_inputs(self, arrays: Sequence[np.ndarray], batch_size: int = 256) -> Any:
@@ -456,7 +508,15 @@ class GraphModel:
     def predict_records(
         self, records: Sequence[dict[str, Any]], top_k: int = 3, open_image: Any = None
     ) -> list[dict[str, Any]]:
-        return self.predictions(self.forward_inputs(self.record_arrays(records, open_image)), top_k)
+        out = self.forward_inputs(self.record_arrays(records, open_image))
+        if self.spec.get("level") != NODE_LEVEL:
+            return self.predictions(out, top_k)
+        return [{"nodes": self.predictions(o[:n], top_k)} for o, n in zip(out, self.node_counts(records), strict=True)]
+
+    def node_counts(self, records: Sequence[dict[str, Any]]) -> list[int]:
+        """How many nodes each record's graph has (a model that answers per node)."""
+        rows = next(i["field"] for i in self.spec["inputs"] if i["encoding"] in (NODES, NODE_MASK))
+        return [len(r[rows]) for r in records]
 
     @property
     def text_source(self) -> dict[str, Any] | None:

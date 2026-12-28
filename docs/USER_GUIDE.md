@@ -26,6 +26,8 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
   cuts drawn street pictures into tiles and writes a sentence about them. It is never meant for crossing a real road.
 - **Storm watch** (about 10 minutes): a rain radar that warns of storms before they get worse. You sample frames from radar
   clips and train a video Transformer that tells growing storms from fading ones, which no single frame shows.
+- **Lights out** (about 10 minutes): which places lost their power after a storm? You train a graph network in which places
+  listen to their neighbours, and find out why it cannot see far enough.
 - **Safe wells** (about 30 minutes): find wells whose water holds arsenic, from a messy survey (1,500 simulated wells,
   never for judging a real one) to a monitored model. You import the survey, clean it in a data pipeline, write a recipe,
   build and run a pipeline, tune it with a sweep, compare the runs, register and promote the model, predict a whole table,

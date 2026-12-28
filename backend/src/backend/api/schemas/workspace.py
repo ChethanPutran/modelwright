@@ -184,6 +184,8 @@ StoryDrawing = Literal[
     "picture_to_words",
     "storm_radar",
     "clip_to_cubes",
+    "power_grid",
+    "messages",
 ]
 
 

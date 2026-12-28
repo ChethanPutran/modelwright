@@ -1,4 +1,5 @@
-"""Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1).
+"""Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1), or
+on a folder of graph files (one sub-folder per class).
 
 Each graph input reads one field of every record: the field named in ``input_map`` (``image:photo|question:text``, or a
 dict), else the field with the input's own name. A field becomes the input's tensor by its value and the input's type:
@@ -6,10 +7,14 @@ dict), else the field with the input's own name. A field becomes the input's ten
 - numbers or nested lists, reshaped to the input's shape (every dimension but the batch must be known);
 - text, for an int64 input ``[B, T]``: encoded with the ``tokenizer_path`` tokenizer (else UTF-8 bytes), truncated and
   padded to ``T`` (its value, its symbol's ``max``, else its example);
-- a file name, for a float input ``[B, C, H, W]``: an image under the dataset's folder, resized and scaled to [0, 1].
+- a file name, for a float input ``[B, C, H, W]``: an image under the dataset's folder, resized and scaled to [0, 1];
+- a list of ``[u, v]`` links, for a float input ``[B, N, N]``: the symmetric matrix of a graph's links. The other inputs
+  of such a graph (network) may have fewer rows than ``N``, one per node: ``[B, N, F]`` is padded with zeros, and
+  ``[B, N]`` is 1 for the nodes the record has (feed it from the same field, ``input_map`` ``mask:x``).
 
 The target is ``target_field`` (default ``label``): classification when it holds text or a few integers (``task``
-overrides), else regression. The loss: an objective graph with one input per model output and then the target, else
+overrides), else regression. A list of labels, one per node, trains a model that answers for every node; its first output
+is ``[B, N, classes]``. The loss: an objective graph with one input per model output and then the target, else
 cross-entropy or mean squared error on the first output plus ``aux_weight`` times any further (scalar) outputs. A graph
 with one input and one output trains the same way. The saved model records each input's field and encoding, so
 evaluation and the server encode records exactly as here (``graph_runtime.field_array``).
@@ -28,14 +33,26 @@ from safetensors.torch import save_file
 from torch import nn
 
 from backend.core.engines.ml.modalities.data import DataError, split_indices, split_seed
+from backend.core.engines.ml.modalities.graph.modality import labelled_records
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
 from backend.core.engines.ml.runtime import graph_runtime
-from backend.core.engines.ml.runtime.graph_runtime import IMAGE, RECORDS_KIND, TEXT, VALUES, GraphInputError
-from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
+from backend.core.engines.ml.runtime.graph_runtime import (
+    EDGES,
+    IGNORE_LABEL,
+    IMAGE,
+    NODE_LEVEL,
+    NODE_MASK,
+    NODES,
+    RECORDS_KIND,
+    TEXT,
+    VALUES,
+    GraphInputError,
+)
+from backend.core.engines.ml.runtime.records import CorpusError, image_opener
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage
-from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL
+from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL, TensorType
 from backend.core.engines.model_studio.trainer import OBJECTIVE_SUBMODEL, build_module
 from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
 
@@ -43,6 +60,8 @@ DEFAULT_TARGET = "label"
 DEFAULT_AUX_WEIGHT = 0.01
 MAX_AUTO_CLASSES = 20  # integer targets with at most this many values are classes when task is auto
 TOKEN_RANK, IMAGE_RANK = 2, 4
+MASK_RANK, NODES_RANK = 2, 3  # inputs of a graph (network): [B, N] and [B, N, F] or [B, N, N]
+LINK = 2  # the two nodes a link joins
 EVAL_BATCH = 256
 
 
@@ -85,6 +104,12 @@ def _token_length(a: Analysis, name: str) -> int:
     return int(length)
 
 
+def _links(t: TensorType, value: Any) -> bool:
+    """Whether a field holds the links of a graph for a square input: ``[[0, 1], [1, 2]]``."""
+    square = t.dtype in FLOATING and t.rank == NODES_RANK and t.shape[1] == t.shape[2]
+    return square and isinstance(value, list) and all(isinstance(v, list) and len(v) == LINK for v in value)
+
+
 def describe_inputs(
     a: Analysis,
     input_map: dict[str, str],
@@ -101,6 +126,7 @@ def describe_inputs(
     if unknown:
         raise RecordsError(f"input_map names {', '.join(unknown)}, which the graph does not have ({', '.join(names)})")
     out = []
+    network = any(_links(a.types[(GRAPH_IN, name)], sample.get(input_map.get(name, name))) for name in names)
     for name in names:
         t = a.types[(GRAPH_IN, name)]
         field_name = input_map.get(name, name)
@@ -126,6 +152,10 @@ def describe_inputs(
                 f"Field '{field_name}' holds text, but input '{name}' is {t.dtype} of rank {t.rank}: text needs int64 "
                 "[B, T] and an image file float32 [B, C, H, W]"
             )
+        elif _links(t, value):
+            entry["encoding"] = EDGES
+        elif network and t.dtype in FLOATING and t.rank in (MASK_RANK, NODES_RANK):
+            entry["encoding"] = NODES if t.rank == NODES_RANK else NODE_MASK
         else:
             entry["encoding"] = VALUES
         if "shape" not in entry:
@@ -156,6 +186,25 @@ def _targets(values: list[Any], task: str) -> tuple[np.ndarray, str, list[str]]:
     except (TypeError, ValueError) as exc:
         raise RecordsError(f"Regression targets must be numbers or lists of numbers: {exc}") from exc
     return (y if y.ndim > 1 else y[:, None]), task, []
+
+
+def _node_targets(values: list[Any], records: list[dict[str, Any]], inputs: list[dict[str, Any]], task: str) -> Any:
+    """Labels per node as ``[B, N]`` class numbers (padding is ``IGNORE_LABEL``), the task and the classes."""
+    rows = next((i for i in inputs if i["encoding"] in (NODES, NODE_MASK)), None)
+    if rows is None:
+        raise RecordsError("Targets per node need an input with a row for each node")
+    for n, (value, record) in enumerate(zip(values, records, strict=True), 1):
+        if not isinstance(value, list) or len(value) != len(record[rows["field"]]):
+            raise RecordsError(f"Record {n} needs one target for each of its {len(record[rows['field']])} nodes")
+    flat, task, classes = _targets([v for value in values for v in value], task)
+    if task != "classification":
+        raise RecordsError("Targets per node must be classes: texts or a few integers")
+    y = np.full((len(values), rows["shape"][0]), IGNORE_LABEL, dtype=np.int64)
+    start = 0
+    for row, value in zip(y, values, strict=True):
+        row[: len(value)] = flat[start : start + len(value)]
+        start += len(value)
+    return y, task, classes
 
 
 class Objective:
@@ -193,13 +242,13 @@ class RecordsProgram:
         a = _analysis(p.package)
         d = a.definition
         assert d is not None
+        self.target_field = str(o.get("target_field") or DEFAULT_TARGET)
         try:
-            records = load_records(p.dataset_path)
-        except (CorpusError, OSError) as exc:
+            records = labelled_records(p.dataset_path, self.target_field)
+        except (CorpusError, DataError, OSError) as exc:
             raise RecordsError(str(exc)) from exc
         if not records:
             raise RecordsError(f"No records found in {p.dataset_path}")
-        self.target_field = str(o.get("target_field") or DEFAULT_TARGET)
         if self.target_field not in records[0]:
             raise RecordsError(f"The records have no target field '{self.target_field}'; set target_field")
         self.codec: TokenCodec | None = None
@@ -215,9 +264,16 @@ class RecordsProgram:
                 graph_runtime.field_array([r.get(i["field"]) for r in records], i, self.codec, opener)
                 for i in self.inputs
             ]
+            graph_runtime.check_links(records, self.inputs)
         except (GraphInputError, CorpusError) as exc:
             raise RecordsError(str(exc)) from exc
-        y, self.task, self.classes = _targets([r.get(self.target_field) for r in records], str(o.get("task", "auto")))
+        targets, task = [r.get(self.target_field) for r in records], str(o.get("task", "auto"))
+        network = any(i["encoding"] == EDGES for i in self.inputs)
+        self.per_node = network and isinstance(targets[0], list)
+        if self.per_node:
+            y, self.task, self.classes = _node_targets(targets, records, self.inputs, task)
+        else:
+            y, self.task, self.classes = _targets(targets, task)
         self.outputs = [out.name for out in d.outputs]
         has_objective = OBJECTIVE_SUBMODEL in package.submodels
         self._check_outputs(a, y, has_objective)
@@ -234,6 +290,9 @@ class RecordsProgram:
     def _check_outputs(self, a: Analysis, y: np.ndarray, has_objective: bool) -> None:
         first = a.types[a.output_sources[self.outputs[0]].key]
         last = a.env.concrete(first.shape[-1]) if first.rank else 1
+        if self.per_node != (first.rank == NODES_RANK) and self.task == "classification":
+            want = "[B, N, classes], for a target per node" if self.per_node else "[B, classes], for a target per record"
+            raise RecordsError(f"Output '{self.outputs[0]}' has rank {first.rank}; it must be {want}")
         if self.task == "classification" and last is not None and last != len(self.classes):
             raise RecordsError(
                 f"Output '{self.outputs[0]}' gives {last} scores but the target has {len(self.classes)} classes; "
@@ -260,7 +319,7 @@ class RecordsProgram:
             return res[0], dict(zip(self.objective.metrics, res[1:], strict=True))
         pred = outs[0]
         if self.task == "classification":
-            loss = nn.functional.cross_entropy(pred, target)
+            loss = nn.functional.cross_entropy(pred.flatten(0, target.dim() - 1), target.flatten(), ignore_index=IGNORE_LABEL)
         else:
             loss = nn.functional.mse_loss(pred.reshape(target.shape), target)
         for extra in outs[1:]:
@@ -281,7 +340,7 @@ class RecordsProgram:
 
     def evaluate(self, model: nn.Module, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
         totals: dict[str, float] = {}
-        correct, squared, count = 0.0, 0.0, 0
+        correct, answers, squared, count = 0.0, 0, 0.0, 0
         tensors = val_set.tensors
         with torch.no_grad():
             for start in range(0, len(tensors[0]), EVAL_BATCH):
@@ -293,12 +352,13 @@ class RecordsProgram:
                     totals[name] = totals.get(name, 0.0) + float(value) * n
                 if self.task == "classification":
                     correct += float((outs[0].argmax(-1) == target).sum())
+                    answers += int((target != IGNORE_LABEL).sum())
                 else:
                     squared += float(((outs[0].reshape(target.shape) - target) ** 2).mean(-1).sum())
                 count += n
         result = {k: v / max(count, 1) for k, v in totals.items()}
         if self.task == "classification":
-            result["accuracy"] = correct / max(count, 1)
+            result["accuracy"] = correct / max(answers, 1)
         else:
             result["rmse"] = (squared / max(count, 1)) ** 0.5
         return result
@@ -328,6 +388,7 @@ class RecordsProgram:
             "outputs": self.outputs,
             "target_field": self.target_field,
             "tokenizer": tokenizer,
+            **({"level": NODE_LEVEL} if self.per_node else {}),
         }
         (out_dir / graph_runtime.SPEC_FILE).write_text(json.dumps(spec, indent=2))
         return {

@@ -198,7 +198,7 @@ PROGRAMS.register(
     ProgramSpec(
         "records",
         "Records with several inputs",
-        "Classification or regression on JSONL/CSV records; each graph input reads a field (numbers, text or images)",
+        "Classification or regression on JSONL/CSV records; each graph input reads a field (numbers, text, images or the links of a network)",
         "backend.core.engines.model_studio.records_program:RecordsProgram",
     ),
 )

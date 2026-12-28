@@ -372,8 +372,10 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
 3. - [ ] Elastic looped DiT (ELT, arXiv 2604.09168) and MeanFlow (with representation autoencoders: arXiv 2511.13019);
      looped language-model training recipes (arXiv 2610.00673, 2610.23036).
    - [ ] Text-conditioned pictures: a VQ or VAE tokenizer, then latent diffusion on its codes with a caption as input.
-4. - [ ] Graph networks: a reader for graph datasets, GAT, GIN and a graph Transformer, node and graph prediction. FID,
-     precision/recall and CLIP score for generated images.
+4. - [x] Graph networks: the `records` program reads graphs (JSONL records or a folder of graph files), with GAT, GIN and a
+     graph Transformer, and answers per node or per graph.
+   - [ ] FID, precision/recall and CLIP score for generated images. Link prediction; numbers on links; large graphs (the
+     layers use a full N x N matrix).
 5. - [ ] A tiny video DiT with flow matching (FVD), then a neural audio codec with an autoregressive Transformer (FAD).
 6. - [ ] Later: Titans and test-time training, RWKV and xLSTM, a diffusion language model, speculative decoding. Tensor,
      pipeline and expert parallelism wait for hardware to test them on.
@@ -403,7 +405,7 @@ instead of torch's. They include engine work the roadmap needs:
 - [x] Image captioning: the guided project "Street eyes". The seq2seq program reads pictures, or several sources, as well
   as text.
 - [x] Video classification: the guided project "Storm watch", with a small video Transformer template.
-- [ ] Graph neural network: the same trainer as roadmap item 4; build it once.
+- [x] Graph neural network: the guided project "Lights out" (roadmap item 4).
 - [ ] Video generation: the same work as roadmap item 5; build it once.
 - [ ] Live video question answering: needs a video-text trainer (data can be featurized, nothing trains on it).
 - [x] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
