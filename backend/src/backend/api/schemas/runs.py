@@ -160,6 +160,51 @@ class RunPicture(Contract):
     sound_url: str | None = Field(default=None, description="WAV file of the generated sounds, one after another")
 
 
+class RunStepViews(Contract):
+    node_id: str
+    step_name: str
+    views: list[dict[str, Any]] = Field(
+        description="views of the core's viewers (D27 §6; `viewer`: image_grid, clips, sounds, chart, table, points, "
+        "episode), as the step returned them; a view's files come with `file_urls`, an episode step's frame with "
+        "`frame_url`"
+    )
+
+
+class RunViews(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "viewers": {"chart": "Chart", "episode": "Episode replay"},
+        "steps": [
+            {
+                "node_id": "rollout",
+                "step_name": "Roll out the policy",
+                "views": [
+                    {
+                        "viewer": "chart",
+                        "title": "Return per episode",
+                        "x_label": "Episode",
+                        "y_label": "Return",
+                        "series": [{"name": "return", "points": [[1, -3.2], [2, -1.1], [3, 0.7]]}],
+                    },
+                    {
+                        "viewer": "episode",
+                        "title": "Last episode",
+                        "steps": [
+                            {
+                                "frame": "frames/0.png",
+                                "action": "right",
+                                "reward": -0.1,
+                                "frame_url": "/api/v1/pipelines/executions/0e7c3d0a/views/rollout/files/frames/0.png",
+                            }
+                        ],
+                    },
+                ],
+            }
+        ],
+    }
+    viewers: dict[str, str] = Field(description="every viewer the platform has, id to label")
+    steps: list[RunStepViews] = Field(description="the run's steps that returned views, in run order")
+
+
 class RunPictures(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "pictures": [

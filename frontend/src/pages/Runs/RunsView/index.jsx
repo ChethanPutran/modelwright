@@ -18,7 +18,7 @@ import useApiData from '../../../hooks/useApiData';
 import { LIVE_RUN_STATES } from '../../../hooks/usePipelineRuns';
 import useClock from '../../../hooks/useClock';
 import { apiService } from '../../../services/api';
-import { deleteRun, getMetrics, getPictures, getRun, listRuns, rerun } from '../api';
+import { deleteRun, getMetrics, getPictures, getRun, getViews, listRuns, rerun } from '../api';
 import { utcDate } from '../time';
 import RunChart from './RunChart';
 import RunSummaryTiles from './RunSummaryTiles';
@@ -26,6 +26,7 @@ import StepTable from './StepTable';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
 import RunPictures from './RunPictures.jsx';
+import RunViews from './RunViews.jsx';
 import RunRecipe from './RunRecipe';
 import { hasKind, kindOptions } from './runKinds';
 import { RERUN_SAME_RECIPE } from './runRecipe';
@@ -95,6 +96,7 @@ export default function RunsView({ onOpenInBuilder }) {
   const detail = useApiData(() => chosenId && getRun(chosenId), `run|${chosenId}`);
   const metrics = useApiData(() => chosenId && getMetrics(chosenId), `metrics|${chosenId}`);
   const pictures = useApiData(() => chosenId && getPictures(chosenId), `pictures|${chosenId}`);
+  const views = useApiData(() => chosenId && getViews(chosenId), `views|${chosenId}`);
   const me = useApiData(() => apiService.getMe(), 'me');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -112,11 +114,12 @@ export default function RunsView({ onOpenInBuilder }) {
   const { reload: reloadDetail } = detail;
   const { reload: reloadMetrics } = metrics;
   const { reload: reloadPictures } = pictures;
+  const { reload: reloadViews } = views;
   useEffect(() => {
     if (!keepFresh) return undefined;
-    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); reloadPictures(); }, RUN_POLL_MS);
+    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); reloadPictures(); reloadViews(); }, RUN_POLL_MS);
     return () => clearInterval(timer);
-  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics, reloadPictures]);
+  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics, reloadPictures, reloadViews]);
 
   const d = detail.data;
   // Loss, accuracy and the learning rate belong to a run that trains; the other kinds show what their steps did.
@@ -281,6 +284,7 @@ export default function RunsView({ onOpenInBuilder }) {
           </>
           ) : <RunSummaryTiles run={run} now={now} />}
           <RunPictures key={chosenId} pictures={pictures.data?.pictures} />
+          <RunViews key={`views-${chosenId}`} data={views.data} />
           <StepTable now={now} steps={run.steps || []} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
         </>
       )}

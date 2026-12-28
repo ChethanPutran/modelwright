@@ -924,6 +924,9 @@ class PipelineOrchestrator:
                                                     *(output.get(PRODUCED_KEY) or ()))
                         if isinstance(output.get(k), str)},
             "artifacts": output["artifacts"] if isinstance(output.get("artifacts"), dict) else {},
+            # A plugin stage's views (D27 §6) and the folder their files are in.
+            **({"views": output["views"], "views_dir": output.get("output_dir")} if isinstance(output.get("views"), list)
+               else {}),
             "resolved_inputs": meta.get("resolved_inputs"),
             "input_hashes": output.get("input_hashes") or meta.get("input_hashes"),
             "metric_series": meta.get(METRIC_SERIES_KEY) or [],

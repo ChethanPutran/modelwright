@@ -10,6 +10,7 @@ from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.features.plugins import ensure_plugins_loaded
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES, StageContext
+from backend.core.pipeline.engine.viewers import ViewerError, check_views
 from backend.core.platform.config import settings
 from backend.core.platform.storage.step_artifacts import PRODUCED_KEY
 from backend.core.tenancy.projects import job_project, project_output_path
@@ -55,6 +56,11 @@ class PluginStageHandler(BaseHandler[PluginStageJob]):
             for kind, path in artifacts.items():
                 result[kind] = path
             result[PRODUCED_KEY] = sorted(artifacts)
+            if "views" in result:  # what the Runs screen shows, with the core's viewers (D27 §6)
+                try:
+                    result["views"] = check_views(result["views"], out_dir)
+                except ViewerError as exc:
+                    raise PluginStageError(f"The {stage.name} stage returned views that cannot be shown: {exc}") from exc
             result.setdefault("summary", f"{stage.name}: {', '.join(sorted(artifacts)) or 'done'}")
             result.update({"success": True, "stage": c.stage, "output_dir": str(out_dir)})
             job.result = result
