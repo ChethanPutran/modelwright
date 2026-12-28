@@ -252,7 +252,9 @@ the kinds it makes (`produces`). Every plugin stage runs as the node type `plugi
 (`PluginStageConfig`) carries the stage id, the checked settings and the inputs, so the job reaches a pipeline worker
 without the plugin's classes; one handler (`features/stages/plugin_stage.py`) loads the plugins if needed, checks the
 settings again and runs it in a fresh output folder with the step's progress, pause and stop. The resolver fills its
-inputs like any stage's and reads its outputs from the `artifacts` (kind to path) it returns. The builder lists plugin
+inputs like any stage's. The `artifacts` (kind to path) the stage returns become result keys named by kind, listed
+under `produced`: the resolver reads them, the artifact store uploads them, and the run snapshot keeps them, while
+`artifacts` stays the store's record of its uploaded copies (ISS-0639). The builder lists plugin
 stages in a "From plugins" palette group; a built-in stage id is refused.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline

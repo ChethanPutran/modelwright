@@ -342,6 +342,7 @@ def test_a_plugin_stage_is_listed_built_wired_and_run_like_a_built_in_one(tmp_pa
     first.metadata["project_id"] = "default"
     result = asyncio.run(build_node_handlers()[JOB_TYPE_TO_NODE_TYPE["plugin_stage"]].execute(first))
     assert result["summary"] == "6 lines" and Path(result["data"]).read_text().count("\n") == 5
+    assert result["produced"] == ["data"] and "artifacts" not in result  # "artifacts" is the store's (uploads)
 
     # A second step of it reads the first one's output through the resolver.
     pipeline.nodes["a"].metadata["output"] = result
@@ -349,6 +350,20 @@ def test_a_plugin_stage_is_listed_built_wired_and_run_like_a_built_in_one(tmp_pa
     second = build_job("count_lines", {})
     resolve_job_inputs(second, pipeline, "b")  # type: ignore[arg-type]
     assert second.config.settings["dataset_path"] == result["data"]
+
+    # With an object store the upload hook records its copies under "artifacts"; the wiring still finds the output.
+    from backend.core.platform.storage.step_artifacts import upload_outputs
+
+    class Store:
+        def put(self, local: Path, prefix: str) -> str:
+            return f"s3://bucket/{prefix}"
+
+    uploaded = upload_outputs(first, result, Store())  # type: ignore[arg-type]
+    assert uploaded == {"data": f"s3://bucket/runs/adhoc/{first.job_id}/data"}
+    result["artifacts"] = uploaded
+    third = build_job("count_lines", {})
+    resolve_job_inputs(third, pipeline, "b")  # type: ignore[arg-type]
+    assert third.config.settings["dataset_path"] == result["data"]
     assert stage_of("plugin_stage", first.config.model_dump()) == "count_lines"
 
     with pytest.raises(ValueError, match="repeat"):
