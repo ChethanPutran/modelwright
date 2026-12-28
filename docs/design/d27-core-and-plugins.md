@@ -133,6 +133,13 @@ Displays come from a fixed set of **viewers** in the core, which a plugin choose
 pictures, looping clips, sound players, charts, a table, a 3D point view and an episode replay (frames with actions and
 rewards). A new kind of display is added to the core when a plugin needs it.
 
+Built (`core/pipeline/engine/viewers.py`, `pages/Runs/RunsView/RunViews.jsx`): a plugin stage's result may hold
+`views`, each a `viewer` (`image_grid`, `clips`, `sounds`, `chart`, `table`, `points`, `episode`) with its data. The
+stage handler checks them (pydantic models with size limits; every file a path relative to the step's output folder,
+inside it, written, of a type the viewer shows) and the run snapshot keeps them. `GET /pipelines/executions/{id}/views`
+lists them with file URLs, and `.../views/{node}/files/{path}` serves only the files a view names. The Runs screen
+draws them below the run's pictures; a viewer this platform does not have shows a note instead.
+
 ## 7. Compatibility
 
 - **Ids stay.** Stage ids, component ids (`core.*`, `pack.*`), program names and template ids do not change when their
