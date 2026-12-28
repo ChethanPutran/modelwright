@@ -8,10 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.modalities.audio.files import AUDIO_DIR, AUDIO_SUFFIXES
 from backend.core.engines.ml.modalities.image_text.data import DEFAULT_SPLIT, MANIFEST, PairError, image_file, read_rows
-
-AUDIO_DIR = "audio"
-AUDIO_SUFFIXES = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
 
 
 @dataclass(frozen=True)

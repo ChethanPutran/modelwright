@@ -6,12 +6,15 @@ from __future__ import annotations
 import base64
 import copy
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 import torch
+from first_party_plugins import registered, use
+from model_studio.test_graph_model_stages import _server
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
 from backend.core.engines.ml.evaluation.seq2seq import ctc_loss, error_rate
@@ -23,12 +26,19 @@ from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.templates_sequences import MOMENTS, VOCAB, sequence_templates
 from backend.core.engines.model_studio.validator import analyze
-from backend.core.features.samples import data_scores, data_speech
-from backend.core.features.samples.data_sounds import wav_bytes
 
-from .test_graph_model_stages import _server
+use("modelwright-audio")
+from modelwright_audio import data_scores, data_speech
+from modelwright_audio.data_sounds import wav_bytes
+from modelwright_audio.templates_sequences import MOMENTS, VOCAB, sequence_templates
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-audio"):
+        yield
+
 
 BLANK = VOCAB
 

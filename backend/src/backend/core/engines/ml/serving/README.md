@@ -46,6 +46,8 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_sequence_templates.py`
 - `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/deployment/test_gpu.py`
@@ -53,7 +55,6 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/deployment/test_stop_start.py`
 - `backend/tests/deployment/test_stored_inputs.py`
 - `backend/tests/graph/test_graph_networks.py`
-- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/ml/test_vlm_trainer.py`
@@ -64,7 +65,6 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_deploy_network.py`

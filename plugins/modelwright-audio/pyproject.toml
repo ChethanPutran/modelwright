@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-audio"
+version = "0.1.0"
+description = "Modelwright plugin: sounds, speech and music"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`) and needs nothing more.
+dependencies = []
+
+[project.entry-points."modelwright.plugins"]
+audio = "modelwright_audio.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_audio"

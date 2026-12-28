@@ -18,7 +18,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from backend.core.engines.ml.modalities.audio.modality import WAV_SUFFIX
+from backend.core.engines.ml.modalities.audio.files import WAV_SUFFIX
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec
 from backend.core.engines.ml.runtime import graph_runtime

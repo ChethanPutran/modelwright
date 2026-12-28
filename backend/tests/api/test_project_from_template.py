@@ -30,7 +30,6 @@ AVAILABLE = [t.id for t in templates.TEMPLATES if not t.disabled_reason]
 WITH_DATA = {
     "image_classifier": "image_folder",
     "tabular_classifier": "table",
-    "keyword_spotting": "audio_folder",
     "preference_tuning": "text",
     "rlhf": "text",
     "reasoning_grpo": "text",
@@ -44,19 +43,9 @@ WITH_DATA = {
     "autoregressive_video": "video_folder",
     "masked_video_generation": "video_folder",
     "video_world_model": "video_text",
-    "audio_generation": "audio_text",
-    "sound_effects": "audio_text",
-    "autoregressive_sound": "audio_text",
-    "text_to_speech": "audio_text",
-    "text_to_music": "audio_text",
-    "speech_to_speech": "audio_text",
-    "speech_recognition": "audio_text",
-    "speech_recognition_ctc": "audio_text",
-    "symbolic_music": "text",
     "video_text_data": "video_text",
     "unified_autoregressive": "image_text",
     "unified_diffusion": "image_text",
-    "joint_audio_video": "video_text",
     "multimodal_masked": "image_text",
 }
 
@@ -164,11 +153,11 @@ def test_a_failure_leaves_no_half_made_project(
     assert list(stores.datasets.root.iterdir()) == [] and list(stores.graphs.root.iterdir()) == []
 
 
-@pytest.mark.parametrize("template_id", ["keyword_spotting"])
-def test_featurized_starting_data_trains_the_starting_graph(
+def check_featurized_start(
     client: TestClient, stores: Stores, template_id: str, tmp_path: Path
 ) -> None:
-    """The graph is made before Featurize runs, so its sizes must fit what the step's settings will write."""
+    """The graph is made before Featurize runs, so its sizes must fit what the step's settings will write. The plugins' tests
+    call this for their templates."""
     from backend.core.engines.ml.modalities import get_modality
     from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 
@@ -186,6 +175,10 @@ def test_featurized_starting_data_trains_the_starting_graph(
         )
     )
     assert result["metrics"]["val_loss"] >= 0
+
+
+def test_featurized_starting_data_trains_the_starting_graph(client: TestClient, stores: Stores, tmp_path: Path) -> None:
+    check_featurized_start(client, stores, "video_classifier", tmp_path)
 
 
 def test_dataset_responses_accept_every_kind_and_modality_the_store_assigns() -> None:

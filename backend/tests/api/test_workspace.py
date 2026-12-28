@@ -468,7 +468,13 @@ def test_onboarding_checklist_ticks_what_the_project_has(client: TestClient) -> 
     assert [s["done"] for s in client.get("/api/v1/onboarding").json()["steps"]] == [True, True, True]
 
 
-def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -> None:
+def test_task_wizard_lists_the_tasks_a_template_exists_for(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.engines.model_studio import templates, wizard
+
+    # Only the built-in templates: an earlier test of this process may have started the app with plugins.
+    monkeypatch.setattr(wizard, "TEMPLATES", templates._gallery())
     app = FastAPI()
     app.include_router(studio_routes.studio_router, prefix="/api/v1")
     modalities = TestClient(app).get("/api/v1/model-studio/tasks").json()

@@ -23,7 +23,6 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `featurize_config.py`: Settings of the featurize stage: turn raw data of a modality into what a trainer reads.
 - `icons.py`: The icon each kind of data is drawn with: names of the drawings in ``frontend/src/components/ui/designIcons``.
 - `audio/`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
-- `audio_text/`: Audio-text modality: (audio clip, transcript) pairs for speech and audio-language models (D24).
 - `image/`: Image modality: an image folder with one sub-folder per class.
 - `image_annotation/`: Image-annotation modality: images with labelled boxes, for detection and segmentation models (D24 sibling).
 - `image_text/`: Image-text modality: (image, caption) pairs for vision-language models (D24).
@@ -35,7 +34,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `Modality`, `audio.mel`, `audio.mel.AudioError`, `audio.mel.SOUND_RATE`, `audio.mel.WAVE_AXES`, `audio.mel.read_wav`, `audio.mel.sound_array`, `audio.modality.WAV_SUFFIX`, `audio.sound.is_sound_shape`, `audio.sound.load_sounds`, `audio.sound.save_sounds`, `audio.sound.spectrograms`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.labelled_records`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `icons.modality_icon`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.LAG_FEATURE`, `tabular.data.STEP_TARGET`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.TARGET`, `tabular.data.is_window_table`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.adapters.LOW_RANK`, `text.adapters.PROMPTS`, `text.adapters.QLORA_HINT`, `text.adapters.STRATEGIES`, `text.adapters.qlora_available`, `text.classification.TEXT_KIND`, `text.classification.load_text_table`, `text.codec.ByteCodec`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.codec_of_model`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.lora_targets`, `text.trainer.objective_for`, `text.trainer.param_count`, `text.trainer.train_language_model`, `text.windows.MASK_RATE`, `text.windows.MAX_LOG_LOSS`, `text.windows.inputs_and_labels`, `text.windows.score_windows`, `text.windows.split_windows`, `text.windows.token_scores`, `text.windows.token_windows`, `video.frames.VIDEO_SUFFIXES`, `video.frames.load_clip_pixels`, `video.frames.read_frames`
+`MODALITIES`, `Modality`, `audio.files.WAV_SUFFIX`, `audio.mel`, `audio.mel.AudioError`, `audio.mel.SOUND_RATE`, `audio.mel.WAVE_AXES`, `audio.mel.read_wav`, `audio.mel.sound_array`, `audio.sound.is_sound_shape`, `audio.sound.load_sounds`, `audio.sound.save_sounds`, `audio.sound.spectrograms`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.labelled_records`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `icons.modality_icon`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.LAG_FEATURE`, `tabular.data.STEP_TARGET`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.TARGET`, `tabular.data.is_window_table`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.adapters.LOW_RANK`, `text.adapters.PROMPTS`, `text.adapters.QLORA_HINT`, `text.adapters.STRATEGIES`, `text.adapters.qlora_available`, `text.classification.TEXT_KIND`, `text.classification.load_text_table`, `text.codec.ByteCodec`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.codec_of_model`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.lora_targets`, `text.trainer.objective_for`, `text.trainer.param_count`, `text.trainer.train_language_model`, `text.windows.MASK_RATE`, `text.windows.MAX_LOG_LOSS`, `text.windows.inputs_and_labels`, `text.windows.score_windows`, `text.windows.split_windows`, `text.windows.token_scores`, `text.windows.token_windows`, `video.frames.VIDEO_SUFFIXES`, `video.frames.load_clip_pixels`, `video.frames.read_frames`
 
 ### Depends on
 
@@ -53,11 +52,14 @@ None.
 
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/graph/test_graph_plugin.py`
-- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
@@ -82,8 +84,6 @@ None.
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
-- `backend/tests/model_studio/test_sound_generation.py`
 - `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_controls.py`

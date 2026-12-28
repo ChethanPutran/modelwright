@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from first_party_plugins import registered, use
 
 from backend.core.engines.datasets.store import default_dataset_store
 from backend.core.engines.model_studio.store import ModelGraphStore
@@ -29,6 +31,19 @@ SHORT: dict[str, dict[str, Any]] = {
     "finetuning": {"max_steps": 1, "batch_size": 2, "num_generations": 2, "max_new_tokens": 4},
     "evaluation": {"max_batches": 1},
 }
+
+
+# The modules with the samples of the plugins whose content came from the core (D27 step 3).
+PLUGIN_SAMPLES = {"modelwright-graph": "content", "modelwright-timeseries": "content", "modelwright-audio": "samples"}
+
+
+def _plugin_samples() -> list[Any]:
+    found = []
+    for package, module in PLUGIN_SAMPLES.items():
+        use(package)
+        samples = import_module(f"{package.replace('-', '_')}.{module}").SAMPLES
+        found += [pytest.param(package, s, id=s.id) for s in samples]
+    return found
 
 
 class Recorder:
@@ -99,6 +114,13 @@ def test_a_sample_pipeline_runs_to_its_end(sample: Sample) -> None:
     assert result, document["nodes"][-1]["type"]
 
 
+@pytest.mark.parametrize(("package", "sample"), _plugin_samples())
+def test_a_plugins_sample_pipeline_runs_to_its_end(package: str, sample: Sample) -> None:
+    with registered(package):
+        document = _created(sample)[TRAINING]
+        assert asyncio.run(_run(document)), document["nodes"][-1]["type"]
+
+
 @pytest.mark.parametrize("sample", [s for s in SAMPLES if s.data_steps], ids=lambda s: s.id)
 def test_a_samples_data_pipeline_builds_a_dataset(sample: Sample) -> None:
     document = _created(sample)[DATA]
@@ -117,8 +139,7 @@ def test_a_samples_data_pipeline_builds_a_dataset(sample: Sample) -> None:
 
 def test_samples_have_their_own_ids_and_cover_the_kinds_of_data() -> None:
     assert len({s.id for s in SAMPLES}) == len(SAMPLES)
-    built_in = {"vision", "tabular", "text", "time_series", "audio", "image_text", "video", "video_text", "graph",
-                "multimodal"}  # fmt: skip
+    built_in = {"vision", "tabular", "text", "image_text", "video", "video_text", "multimodal"}
     modalities = {s.modality for s in SAMPLES}
     # plugins installed where the tests run (CI installs every first-party one) add samples of their own modalities
     assert built_in <= modalities and modalities - built_in <= set(MODALITY_LABELS), modalities - built_in

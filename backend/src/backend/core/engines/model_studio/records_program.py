@@ -35,7 +35,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
-from backend.core.engines.ml.modalities.audio.modality import WAV_SUFFIX
+from backend.core.engines.ml.modalities.audio.files import WAV_SUFFIX
 from backend.core.engines.ml.modalities.data import DataError, labelled_records, split_indices, split_seed
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
 from backend.core.engines.ml.runtime import graph_runtime

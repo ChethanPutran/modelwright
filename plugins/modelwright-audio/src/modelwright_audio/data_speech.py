@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from backend.core.features.samples.data_sounds import RATE, SECONDS, wav_bytes
+from modelwright_audio.data_sounds import RATE, SECONDS, wav_bytes
 
 
 class Phone(NamedTuple):

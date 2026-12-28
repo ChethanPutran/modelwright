@@ -60,12 +60,9 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
-- `templates_audio.py`: Starter graphs that make sound: diffusion Transformers over the patches of a log-mel spectrogram, on their own or from a description. The diffusion and flow-matching programs train them; ``modalities/audio/sound.py`` turns the result into sound.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
-- `templates_multimodal.py`: Starter graphs for several kinds of data at once: a picture tokenizer, writers and a filler over one sequence of caption, picture, clip and sound tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that attends over a text and a picture together.
-- `templates_sequences.py`: Starter graphs that turn sound into a sequence or are one: speech recognition with a decoder (program ``seq2seq``) and without one (program ``ctc``), and music written as text (program ``language_modeling``).
-- `templates_speech.py`: Starter graphs that make sound as tokens: a neural codec for waveforms, a tokenizer for spectrograms, and decoders that write the tokens on their own, from a text (speech, music) or from another recording (programs of ``token_programs``).
+- `templates_multimodal.py`: Starter graphs for several kinds of data at once: a picture tokenizer, a writer and a filler over one sequence of caption and picture tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that attends over a text and a picture together.
 - `templates_tokens.py`: Starter graphs that make video as tokens: a clip tokenizer, a decoder that writes tokens in order, an encoder that fills in hidden ones, and a world model that continues a clip as actions say (programs of ``token_programs``).
 - `templates_video.py`: Starter graphs that make video: diffusion Transformers over the cubes of a clip (plain, looped, in a latent space, from a source clip and an instruction) and the video autoencoder. The diffusion and flow-matching programs train them all but the autoencoder, which the VAE program trains.
 - `token_programs.py`: Programs that work on tokens of pictures, clips or sound.
@@ -108,12 +105,15 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/experiments/test_experiments.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/graph/test_graph_plugin.py`
-- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_video.py`
@@ -146,9 +146,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
-- `backend/tests/model_studio/test_sound_generation.py`
-- `backend/tests/model_studio/test_speech_generation.py`
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`

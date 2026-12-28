@@ -46,6 +46,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/audio/test_sequence_templates.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
@@ -60,7 +61,6 @@ None.
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/sciml/test_sciml_content.py`

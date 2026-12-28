@@ -24,7 +24,7 @@ The multimodal modality: examples of typed parts (image, audio, text) and a targ
 
 ### Depends on
 
-`engines.ml.modalities.audio_text`, `engines.ml.modalities.image_text`
+`engines.ml.modalities.audio`, `engines.ml.modalities.image_text`
 
 ### Imported by
 

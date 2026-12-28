@@ -129,6 +129,9 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/audio/test_joint_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_hub_token.py`
 - `backend/tests/data_collection/test_image_scraper.py`
@@ -139,7 +142,6 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/graph/test_graph_plugin.py`
-- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_light_finetuning.py`

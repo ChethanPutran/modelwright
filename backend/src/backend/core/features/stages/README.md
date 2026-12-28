@@ -58,10 +58,10 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_notification_settings_and_events.py`
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/audio/test_audio.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/graph/test_graph_plugin.py`
-- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_video.py`

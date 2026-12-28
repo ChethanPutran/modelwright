@@ -1,4 +1,4 @@
-"""The audio modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+"""The audio data type.
 
 The featurize stage writes one single-channel PNG log-mel spectrogram per clip, keeping the class folders
 (``out/<class>/<clip>.png``). An image folder rather than a table of pooled mel features, because:
@@ -21,12 +21,11 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.modalities import Modality
+from backend.core.engines.ml.modalities.audio.files import WAV_SUFFIX
+from backend.core.engines.ml.modalities.audio.mel import AudioError, clip_image
 from backend.core.engines.ml.modalities.data import AUDIO_SETTINGS_FILE, DataError
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 
-from .mel import AudioError, clip_image
-
-WAV_SUFFIX = ".wav"
 MIN_CLASSES = 2
 LISTED_FILES = 3  # offending files named in the error; the rest are counted
 

@@ -321,6 +321,10 @@ Studio components that read points.
 "Time series" start of a new project and the sample "Power demand". Without it that start is greyed out with the reason.
 Forecasters you have already trained keep working.
 
+**Audio** brings sound: the Audio and Audio and transcript data types, and starter models, pipeline templates and samples
+for keyword spotting, speech recognition, speech, sound effects, music, and clips written with their sound. Without it, the
+forms and the templates that need it say so. Models you have already trained keep working.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -542,7 +546,7 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Sample | Data | What it teaches | A run on a laptop CPU |
 |---|---|---|---|
 | Shapes, House prices, Tiny stories | images, table, text | classify, predict a number, write text | minutes |
-| Power demand (Time series plugin), Low and high tones | series, audio | forecast the next hour, tell sounds apart | under a minute |
+| Power demand (Time series plugin), Low and high tones (Audio plugin) | series, audio | forecast the next hour, tell sounds apart | under a minute |
 | Friendly answers | preferences | DPO: rude answers disappear | about a minute |
 | Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
 | Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |

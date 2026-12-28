@@ -258,12 +258,12 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > and `latent_video_dit` generates such grids (d13, latent space). `video_enhancer` and `video_editor` have further inputs,
 > a source clip and an instruction (d13, conditions). The video templates live in `templates_video.py`. `templates_tokens.py` has
 > the ones that work on tokens: `video_tokenizer` with `pack.quant.FiniteScalar@1`, `video_token_writer`,
-> `masked_video_generator` and `video_world_model` (d13, tokens). `templates_audio.py` has the ones that make sound:
-> `audio_dit` and `sound_effects` (d13, sound). `templates_speech.py` makes sound as tokens: `neural_codec` (waveforms, with
+> `masked_video_generator` and `video_world_model` (d13, tokens). The `modelwright-audio` plugin has the ones that make sound:
+> `audio_dit` and `sound_effects` (d13, sound). It also makes sound as tokens: `neural_codec` (waveforms, with
 > `core.nn.ConvTranspose1d@1`), `sound_tokenizer` (spectrograms) and the writers `sound_token_writer`, `speech_writer`,
-> `music_writer` and `speech_translator`. `templates_sequences.py` has `speech_recognizer`, `speech_ctc` and `score_writer`
-> (d13, CTC). `templates_multimodal.py` has those for several kinds of data at once: `picture_tokenizer`, the writers
-> `unified_writer` and `joint_av_writer`, the filler `multimodal_filler`, and `unified_flow`, which keeps the patches of
+> `music_writer` and `speech_translator`. It has `speech_recognizer`, `speech_ctc` and `score_writer` (d13, CTC), and `joint_av_writer`,
+> which writes a clip with its sound. `templates_multimodal.py` has those for several kinds of data at once: `picture_tokenizer`, the writer
+> `unified_writer`, the filler `multimodal_filler`, and `unified_flow`, which keeps the patches of
 > its joint sequence with `core.tensor.narrow@1` (d13, several modalities).
 
 ### 12.2 Import

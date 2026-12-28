@@ -63,6 +63,7 @@ None.
 
 ### Tests
 
+- `backend/tests/audio/test_sequence_templates.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/model_studio/test_estimators.py`
@@ -70,7 +71,6 @@ None.
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/plugins/test_missing_plugin.py`
 - `backend/tests/plugins/test_plugin_kinds.py`

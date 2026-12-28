@@ -5,11 +5,13 @@ from __future__ import annotations
 import base64
 import copy
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import numpy as np
 import pytest
+from first_party_plugins import registered, use
 from PIL import Image
 from scipy.io import wavfile
 
@@ -22,9 +24,18 @@ from backend.core.engines.ml.modalities.audio.mel import (
     read_wav,
     resample,
 )
-from backend.core.engines.ml.modalities.audio.modality import featurize
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
+
+use("modelwright-audio")
+from modelwright_audio.modality import featurize
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-audio"):
+        yield
+
 
 RATE = 8000
 TONES = {"low": 300.0, "high": 2500.0}

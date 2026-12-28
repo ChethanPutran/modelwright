@@ -66,7 +66,7 @@ Names drop the `modelwright-` prefix here.
 | `generative` | Diffusion, flow matching, VAE, GAN, tokenizers and token generators, latent space (`model_studio/generative.py`, `gan.py`, `latent.py`, `token_programs.py`, `conditions.py`, the diffusion, VAE and token component packs) |
 | `vision` | Labelled boxes, captioning, vision-language models (`modalities/image_text`, `image_annotation`, `serving/server_vlm.py`) |
 | `video` | Video, video with text, the templates V01 to V08 (`modalities/video`, `video_text`, `templates_video.py`, `templates_tokens.py`) |
-| `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition (`modalities/audio`, `audio_text`, `templates_audio.py`, `templates_speech.py`, `templates_sequences.py`) |
+| `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition, and clips written with their sound (done: `plugins/modelwright-audio`). Reading and writing sound (`modalities/audio/{mel,sound,files}.py`) and the CTC loss stay in the core, which serves trained models |
 | `graph` | Graph networks (done: `plugins/modelwright-graph`) |
 | `3d` | Point clouds (done: `plugins/modelwright-3d`; the normalizing-flow layers that shared its file stay in the core until `generative`) |
 | `timeseries` | Forecasting (done: `plugins/modelwright-timeseries`); backtests are still to build |

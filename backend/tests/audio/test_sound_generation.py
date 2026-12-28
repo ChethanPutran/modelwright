@@ -5,12 +5,14 @@ from __future__ import annotations
 import copy
 import io
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 import torch
+from first_party_plugins import registered, use
 from scipy.io import wavfile
 
 from backend.core.engines.ml.modalities.audio.sound import (
@@ -26,9 +28,18 @@ from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.templates_audio import audio_templates
 from backend.core.engines.model_studio.validator import analyze
-from backend.core.features.samples import data_sounds
+
+use("modelwright-audio")
+from modelwright_audio import data_sounds
+from modelwright_audio.templates_sound import audio_templates
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-audio"):
+        yield
+
 
 SHAPE = [1, 64, 128]
 

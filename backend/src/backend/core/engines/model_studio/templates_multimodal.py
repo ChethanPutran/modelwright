@@ -1,5 +1,5 @@
-"""Starter graphs for several kinds of data at once: a picture tokenizer, writers and a filler over one sequence of
-caption, picture, clip and sound tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that
+"""Starter graphs for several kinds of data at once: a picture tokenizer, a writer and a filler over one sequence of
+caption and picture tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that
 attends over a text and a picture together."""
 
 from __future__ import annotations
@@ -9,9 +9,7 @@ from typing import Any
 from backend.core.engines.ml.modalities.text.codec import ByteCodec
 from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
 from backend.core.engines.model_studio.templates_modern import DIT_DEPTH, DIT_FEATURES, DIT_IMAGE, DIT_PATCH
-from backend.core.engines.model_studio.templates_speech import SOUND_TOKENS
-from backend.core.engines.model_studio.templates_speech import TOKENS as SOUND_VOCAB
-from backend.core.engines.model_studio.templates_tokens import CLIP_TOKENS, QUANT_CHANNELS, QUANT_LEVELS
+from backend.core.engines.model_studio.templates_tokens import QUANT_CHANNELS, QUANT_LEVELS
 from backend.core.engines.model_studio.templates_tokens import TOKENS as PICTURE_VOCAB
 from backend.core.engines.model_studio.templates_video import VAE_WIDTH, VOCAB
 
@@ -19,7 +17,6 @@ TEXT = 40  # bytes of a caption or a description, with the end of text (TEXT_LEN
 BYTES = ByteCodec().vocab_size
 PICTURE_TOKENS = (DIT_IMAGE // DIT_PATCH) ** 2
 CAPTION_AND_PICTURE = BYTES + PICTURE_VOCAB + 2 + 1, (TEXT + 1) + (PICTURE_TOKENS + 1)  # vocabulary, length
-SOUNDING_CLIP = BYTES + PICTURE_VOCAB + SOUND_VOCAB + 3 + 1, (TEXT + 1) + (CLIP_TOKENS + 1) + (SOUND_TOKENS + 1)
 LAYER = {"d_model": WIDTH, "nhead": HEADS, "dim_feedforward": 4 * WIDTH, "dropout": 0.1, "activation": "gelu",
          "norm_first": True}  # fmt: skip
 BATCH = {"B": {"kind": "batch", "min": 1, "example": 8}}
@@ -111,21 +108,6 @@ def multimodal_filler() -> dict[str, Any]:
     )
 
 
-def joint_av_writer() -> dict[str, Any]:
-    vocab, length = SOUNDING_CLIP
-    return _sequence_model(
-        "joint_av_writer",
-        f"Joint audio and video (small): one causal Transformer writes a description, the {CLIP_TOKENS} tokens of a clip "
-        f"and the {SOUND_TOKENS} tokens of its sound in one sequence, so what is heard fits what is seen. Train a video "
-        "tokenizer and a sound tokenizer first, then this with *Multimodal tokens, one by one* and "
-        "parts=description+clip+sound.",
-        vocab,
-        length,
-        causal=True,
-        layers=4,
-    )
-
-
 def unified_flow() -> dict[str, Any]:
     patches = PICTURE_TOKENS
     g = _Graph(
@@ -174,9 +156,6 @@ def multimodal_templates() -> list[dict[str, Any]]:
         {"id": "unified_flow", "name": "Unified diffusion", **both, "task": "Text to picture",
          "task_id": "flow_matching", "description": "Draws from a text, attending to words and patches together.",
          "package": unified_flow()},
-        {"id": "joint_av_writer", "name": "Joint audio and video", **both, "task": "Video with sound",
-         "task_id": "multimodal_autoregressive", "description": "Writes a clip and its sound together.",
-         "package": joint_av_writer()},
         {"id": "multimodal_filler", "name": "Multimodal masked generator", **both, "task": "Any to any",
          "task_id": "multimodal_masked", "description": "Fills in any hidden part: picture, caption or both.",
          "package": multimodal_filler()},

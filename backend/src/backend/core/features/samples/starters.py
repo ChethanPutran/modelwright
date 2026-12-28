@@ -20,7 +20,6 @@ _STARTERS: dict[str, Sample] = {
     "tabular_classifier": replace(
         _HOUSE_PRICES, settings={**_HOUSE_PRICES.settings, "batch_inference": {"dataset_path": "{dataset}"}}
     ),
-    "keyword_spotting": sample("tones"),
     "preference_tuning": sample("friendly_answers"),
     "rlhf": sample("friendly_answers_rlhf"),
     "reasoning_grpo": sample("sums"),
@@ -34,19 +33,9 @@ _STARTERS: dict[str, Sample] = {
     "autoregressive_video": sample("written_jellyfish"),
     "masked_video_generation": sample("filled_in_jellyfish"),
     "video_world_model": sample("rover_world"),
-    "audio_generation": sample("small_noises"),
-    "sound_effects": sample("described_sounds"),
-    "autoregressive_sound": sample("codec_noises"),
-    "text_to_speech": sample("talking_robot"),
-    "text_to_music": sample("small_tunes"),
-    "speech_to_speech": sample("robot_interpreter"),
-    "speech_recognition": sample("robot_dictation"),
-    "speech_recognition_ctc": sample("robot_dictation_ctc"),
-    "symbolic_music": sample("written_tunes"),
     "video_text_data": sample("captioned_clips"),
     "unified_autoregressive": sample("shapes_both_ways"),
     "unified_diffusion": sample("shapes_from_words"),
-    "joint_audio_video": sample("bouncing_with_sound"),
     "multimodal_masked": sample("fill_in_shapes"),
 }
 

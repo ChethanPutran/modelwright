@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from api.test_project_from_template import API, Stores, client, stores  # noqa: F401 (fixtures)
-from api.test_project_from_template import test_featurized_starting_data_trains_the_starting_graph as check_starter
+from api.test_project_from_template import check_featurized_start as check_starter
 from fastapi.testclient import TestClient
 from first_party_plugins import registered, without_plugin_entries
 

@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-audio",
+  "version": "0.1.0",
+  "description": "Sound: recordings and recordings with texts as data types, and templates and samples for keyword spotting, speech recognition, speech, sound effects, music, and clips with their sound.",
+  "kinds": [
+    "modality",
+    "content"
+  ],
+  "plugin_api": "2.0"
+}
