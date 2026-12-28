@@ -131,6 +131,7 @@ def test_registry_lists_the_programs_and_refuses_an_unbuilt_one(monkeypatch: pyt
         "tokenizer": True,
         "token_autoregressive": True,
         "token_masked": True,
+        "ctc": True,
     }
     unbuilt = programs.ProgramSpec("later", "Later", "Not yet", "", available=False)
     monkeypatch.setattr(programs.PROGRAMS, "get", lambda name: unbuilt)

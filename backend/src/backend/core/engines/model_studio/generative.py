@@ -36,7 +36,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
-from backend.core.engines.ml.modalities.audio.sound import SOUND_RATE
+from backend.core.engines.ml.modalities.audio.mel import SOUND_RATE
 from backend.core.engines.ml.modalities.data import DataError, split_seed
 from backend.core.engines.ml.modalities.text.codec import save_codec
 from backend.core.engines.ml.runtime import graph_runtime

@@ -170,7 +170,8 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
     if graph:
         shutil.copy(graph_runtime.__file__, context_dir / "graph_runtime.py")
         shutil.copy(input_stats.__file__, context_dir / "input_stats.py")
-        if graph_runtime.read_json(src / graph_runtime.SPEC_FILE).get("audio"):  # raw WAV clips on /predict
+        spec = graph_runtime.read_json(src / graph_runtime.SPEC_FILE)
+        if spec.get("audio") or hears(spec):  # raw WAV clips on /predict, or in a record
             shutil.copy(mel.__file__, context_dir / AUDIO_MEL_FILE)
         server, dockerfile = GRAPH_SERVER_PY, GRAPH_DOCKERFILE
         if estimator_runtime.is_estimator_model(src):  # scikit-learn model: no torch in the image
@@ -572,10 +573,16 @@ def library_packages(model_source: str) -> str:
     return extra
 
 
+def hears(spec: dict[str, Any]) -> bool:
+    """Whether a model reads recordings from the fields of a record."""
+    return any(i.get("encoding") == graph_runtime.SOUND for i in spec.get("inputs") or [])
+
+
 def _example_record(inputs: list[dict[str, Any]]) -> dict[str, Any]:
     placeholder: dict[str, Any] = {
         graph_runtime.TEXT: "some text",
         graph_runtime.IMAGE: "<base64 image>",
+        graph_runtime.SOUND: "<base64 WAV>",
         graph_runtime.CLIP: ["<base64 frame>", "<base64 frame>"],
         graph_runtime.EDGES: [[0, 1]],
     }

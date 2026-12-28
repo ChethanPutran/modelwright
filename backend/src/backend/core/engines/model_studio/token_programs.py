@@ -20,7 +20,7 @@ from typing import Any
 import torch
 from torch import nn
 
-from backend.core.engines.ml.modalities.audio.sound import WAVE_AXES
+from backend.core.engines.ml.modalities.audio.mel import WAVE_AXES
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup

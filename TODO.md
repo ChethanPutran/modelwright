@@ -436,9 +436,51 @@ a small model with generated data that runs on a CPU, or says that it needs a GP
 - [x] A07 speech to speech: the template `speech_translator` and the pipeline `speech_to_speech`.
 - [ ] Early stopping and the best weights for the training programs (generators, language models): the setting is only read
   for supervised graphs today, so a small dataset is learnt by heart when the epochs are too many.
-- [ ] Sequences: A04 symbolic music (event tokens, the language-model trainer), A06 speech recognition (encoder-decoder and CTC).
+- [x] A04 symbolic music: the template `score_writer` and the pipeline `symbolic_music`.
+  - [ ] Play the tunes it writes (notes to sound), and read MIDI files.
+- [x] A06 speech recognition: the templates `speech_recognizer` (encoder-decoder) and `speech_ctc`, each with a pipeline.
 - [ ] Several modalities, on the tokenizers above: M01 unified autoregressive, M02 unified diffusion / flow, M03 joint audio
   and video, M04 multimodal masked generator.
+
+### Three plugins after M01-M04, in this order: `modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`
+
+Today reinforcement learning exists for language models only (PPO, GRPO and others in the Fine-tuning stage). There is
+nothing for robots or scientific machine learning.
+
+**0. Core, which all three need**
+
+- [ ] Plugins can register training programs and environments (new plugin kinds).
+- [ ] A dataset type for episodes (observation, action, reward, done).
+- [ ] An evaluation report for policies (average return, success rate and episode length per environment).
+
+**1. `modelwright-rl`**
+
+- [ ] Environments: Gymnasium, and small built-in ones (a gridworld, the rover world) with settings that vary them.
+- [ ] Data generation: run a random, scripted or trained policy and save its episodes as a dataset.
+- [ ] Algorithms: DQN, PPO and SAC, then offline ones on saved episodes (behaviour cloning, CQL or IQL). Policies are
+  Model Studio graphs.
+- [ ] Evaluation of one policy across environments and seeds, with variations it never trained on, and replay videos.
+- [ ] Pipelines, ready samples and a guided project.
+
+**2. `modelwright-robotics`** (robot learning in general, on the environments, episodes and evaluation of `modelwright-rl`)
+
+- [ ] Demonstrations as data: several cameras, joint states, actions and an instruction; import of the LeRobot format.
+- [ ] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
+- [ ] Vision-language-action (VLA): a small model of our own, and fine-tuning of open ones such as SmolVLA (needs a larger GPU).
+- [ ] World models: predict and plan, on the video world model (V05).
+- [ ] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
+- [ ] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project.
+- Not planned: control of real robots, which needs safety work of its own.
+
+**3. `modelwright-sciml`**
+
+- [ ] A training program whose loss uses derivatives of the model's output, and a safe way to type in an equation.
+- [ ] Physics-informed networks: solve an equation, or find its unknown coefficients from data.
+- [ ] Neural operators: FNO and DeepONet.
+- [ ] Learned dynamics: neural ODEs, Hamiltonian networks and SINDy.
+- [ ] Data from small built-in solvers: heat, waves, Burgers and pendulums.
+- [ ] Evaluation: error against the solver, how well the equation holds, long-run stability and speed-up.
+- [ ] Pipelines, ready samples (first: heat flow in a plate) and a guided project.
 
 Guided projects after "Hidden planets" and "Safe wells", one PR each, with attention and Transformer blocks written by us
 instead of torch's. They include engine work the roadmap needs:

@@ -14,18 +14,17 @@ import torch
 from scipy.io import wavfile
 
 from backend.core.engines.ml.modalities.audio.mel import (
-    HOP_SECONDS,
+    MEL_AXES,
+    SOUND_RATE,
     TOP_DB,
+    WAVE_AXES,
     fft_size,
-    fit_length,
-    log_mel_spectrogram,
     mel_filterbank,
     read_wav,
-    resample,
+    sound_array,
+    sound_hop,
 )
 
-SOUND_RATE = 8000  # samples per second of generated sound
-MEL_AXES, WAVE_AXES = 3, 2  # [1, mels, frames], [1, length]
 PHASE_PASSES = 32
 MOMENTUM = 0.99  # of the fast Griffin-Lim algorithm
 LOUDEST = 0.9
@@ -38,22 +37,6 @@ def is_sound_shape(shape: Sequence[int]) -> bool:
     return len(shape) in (MEL_AXES, WAVE_AXES) and int(shape[0]) == 1
 
 
-def _hop() -> int:
-    return round(SOUND_RATE * HOP_SECONDS)
-
-
-def sound_array(rate: int, audio: np.ndarray, shape: Sequence[int]) -> np.ndarray:
-    """A recording as the sample of ``shape`` a model reads: resampled, and trimmed or padded with silence."""
-    audio = resample(audio, rate, SOUND_RATE)
-    if len(shape) == WAVE_AXES:
-        wave: np.ndarray = np.clip(fit_length(audio, int(shape[1])), -1, 1).astype(np.float32)[None]
-        return wave
-    mels, frames = int(shape[1]), int(shape[2])
-    db = log_mel_spectrogram(fit_length(audio, (frames - 1) * _hop()), SOUND_RATE, mels)
-    out: np.ndarray = (db[:, :frames] / TOP_DB * 2 + 1).astype(np.float32)[None]
-    return out
-
-
 def load_sounds(files: Sequence[Path], shape: Sequence[int]) -> np.ndarray:
     return np.stack([sound_array(*read_wav(f), shape) for f in files])
 
@@ -62,7 +45,7 @@ def spectrograms(samples: torch.Tensor) -> torch.Tensor:
     """``[N, 1, mels, frames]`` in [-1, 1] of samples in either form."""
     if samples.dim() == MEL_AXES + 1:
         return samples
-    frames = samples.shape[-1] // _hop() + 1
+    frames = samples.shape[-1] // sound_hop() + 1
     waves = torch.nan_to_num(samples.detach().float().cpu())[:, 0].numpy()
     return torch.from_numpy(np.stack([sound_array(SOUND_RATE, wave, [1, SHOWN_MELS, frames]) for wave in waves]))
 
@@ -81,7 +64,7 @@ def _to_waves(samples: torch.Tensor, passes: int) -> np.ndarray:
     x = torch.nan_to_num(samples.detach().float().cpu()).clamp(-1, 1)
     if x.dim() == WAVE_AXES + 1:
         return x[:, 0].numpy()
-    n_fft, hop = fft_size(SOUND_RATE), _hop()
+    n_fft, hop = fft_size(SOUND_RATE), sound_hop()
     power = 10 ** ((x[:, 0] - 1) / 2 * TOP_DB / 10)  # [N, mels, frames]
     power = torch.where(x[:, 0] <= -1 + 1e-3, 0.0, power)
     bank = torch.from_numpy(mel_filterbank(SOUND_RATE, n_fft, x.shape[2]))

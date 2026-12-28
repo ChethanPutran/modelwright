@@ -39,6 +39,9 @@ _STARTERS: dict[str, Sample] = {
     "text_to_speech": sample("talking_robot"),
     "text_to_music": sample("small_tunes"),
     "speech_to_speech": sample("robot_interpreter"),
+    "speech_recognition": sample("robot_dictation"),
+    "speech_recognition_ctc": sample("robot_dictation_ctc"),
+    "symbolic_music": sample("written_tunes"),
     "graph_classifier": sample("networks"),
     "video_text_data": sample("captioned_clips"),
 }

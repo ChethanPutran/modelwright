@@ -20,6 +20,8 @@ METRIC_LABELS = {
     "bleu": "BLEU",
     "bleu4": "BLEU-4",
     "cider": "CIDEr",
+    "wer": "Word error rate",
+    "cer": "Character error rate",
 }
 HIGHER_IS_BETTER = {
     "accuracy",
@@ -37,12 +39,12 @@ HIGHER_IS_BETTER = {
 HEADLINE_METRICS = {
     "classification": ("accuracy", "macro_f1"),
     "regression": ("rmse", "r2"),
-    "language_model": ("exact_match", "perplexity", "token_accuracy"),
+    "language_model": ("exact_match", "wer", "perplexity", "token_accuracy"),
 }
 TILE_METRICS = {
     "classification": ("accuracy", "macro_f1", "loss"),
     "regression": ("rmse", "mae", "r2"),
-    "language_model": ("exact_match", "bleu", "bleu4", "cider", "perplexity", "token_accuracy", "loss"),
+    "language_model": ("exact_match", "wer", "cer", "bleu", "bleu4", "cider", "perplexity", "token_accuracy", "loss"),
 }
 METRIC_DECIMALS = {"loss": 4, "perplexity": 2}
 DEFAULT_DECIMALS = 3

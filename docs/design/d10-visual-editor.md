@@ -261,7 +261,8 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > `masked_video_generator` and `video_world_model` (d13, tokens). `templates_audio.py` has the ones that make sound:
 > `audio_dit` and `sound_effects` (d13, sound). `templates_speech.py` makes sound as tokens: `neural_codec` (waveforms, with
 > `core.nn.ConvTranspose1d@1`), `sound_tokenizer` (spectrograms) and the writers `sound_token_writer`, `speech_writer`,
-> `music_writer` and `speech_translator`.
+> `music_writer` and `speech_translator`. `templates_sequences.py` has `speech_recognizer`, `speech_ctc` and `score_writer`
+> (d13, CTC).
 
 ### 12.2 Import
 
