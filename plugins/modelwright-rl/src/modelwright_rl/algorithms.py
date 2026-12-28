@@ -1,5 +1,5 @@
-"""DQN, PPO and SAC, small enough for a CPU, on the plugin's environments, and behaviour cloning from recorded
-episodes; the networks are Model Studio graphs.
+"""DQN, PPO and SAC, small enough for a CPU, on the plugin's environments, and behaviour cloning and conservative
+Q-learning from recorded episodes; the networks are Model Studio graphs.
 
 The online ones (DQN, PPO, SAC) run for a budget of environment steps and call ``on_episode(total_return, length, finished)`` after each episode
 and ``checkpoint(step)`` often (progress, pause and stop). None imports the pipeline engine.
@@ -280,6 +280,42 @@ def behaviour_cloning(net: Any, observations: np.ndarray, taken: np.ndarray, act
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
+            total += loss.item() * len(idx)
+        on_epoch(epoch + 1, total / len(o_all))
+    return Trained(net)
+
+
+def conservative_q(net: Any, data: dict[str, np.ndarray], actions: Actions, epochs: int, learning_rate: float,
+                   gamma: float, alpha: float, seed: int, on_epoch: Callable[[int, float], None], batch: int = 128,
+                   tau: float = 0.01) -> Trained:  # fmt: skip
+    """Conservative Q-learning (CQL) for discrete actions, from recorded transitions only: Q-learning toward
+    ``reward + gamma * max Q_target(next)``, plus ``alpha * (logsumexp Q(s, .) - Q(s, a))``, which pushes down the
+    values of actions the data never took. Unlike behaviour cloning it can do better than the episodes it learns from.
+    ``data`` holds ``observation``, ``action``, ``reward``, ``next_observation`` and ``done`` arrays."""
+    import torch
+
+    if actions.kind != "discrete":
+        raise ValueError("CQL here is for discrete actions; use behaviour cloning for continuous ones")
+    torch.manual_seed(seed)
+    target = copy.deepcopy(net)
+    optimizer = torch.optim.Adam(net.parameters(), lr=learning_rate)
+    o_all, n_all = (torch.from_numpy(data[k].astype(np.float32)) for k in ("observation", "next_observation"))
+    a_all = torch.from_numpy(data["action"].astype(np.int64))
+    r_all, d_all = (torch.from_numpy(data[k].astype(np.float32)) for k in ("reward", "done"))
+    for epoch in range(epochs):
+        total = 0.0
+        for idx in torch.randperm(len(o_all)).split(batch):
+            q = net(o_all[idx])
+            taken = q.gather(1, a_all[idx].unsqueeze(1))[:, 0]
+            with torch.no_grad():
+                goal = r_all[idx] + gamma * (1 - d_all[idx]) * target(n_all[idx]).max(1).values
+            loss = (taken - goal).pow(2).mean() + alpha * (torch.logsumexp(q, 1) - taken).mean()
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            with torch.no_grad():
+                for tp, sp in zip(target.parameters(), net.parameters(), strict=True):
+                    tp.mul_(1 - tau).add_(tau * sp)
             total += loss.item() * len(idx)
         on_epoch(epoch + 1, total / len(o_all))
     return Trained(net)

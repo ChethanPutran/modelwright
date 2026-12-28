@@ -320,14 +320,17 @@ variations (for example `0, 0.5, 1`). It reports the mean return, the success ra
 variation, with a chart, a table and a replay of an episode at the largest variation. A policy trained at variation
 0 usually does worse at 1: that gap is what the stage is for.
 
-**Learn from episodes** learns a policy offline from the episodes of a Record episodes step, by behaviour cloning: it
-copies the action taken in each observation and runs no environment while learning. By default it keeps only the
+**Learn from episodes** learns a policy offline from the episodes of a Record episodes step, running no environment
+while learning. Behaviour cloning copies the action taken in each observation. Conservative Q-learning (CQL, discrete
+actions) learns from the rewards instead, so it can do better than the episodes: from a random walker's episodes it
+finds the shortest way. Turn off "Only episodes that reached the end" for CQL, since the failed episodes teach it too. By default it keeps only the
 episodes that reached the end; "Share of episodes to keep" keeps the best ones by return. Record episodes can also
 play a trained policy (Policy: Trained) from a Train policy or Learn from episodes step before it.
 
 The template gallery's **Agents** group has three ready pipelines, each with a sample project: Rover driver (PPO on
 the rover, tested in wind), Grid escape (DQN on the gridworld, tested with walls) and Copy the expert (record a
-scripted expert, clone it, evaluate the copy). Each runs in under a minute on a CPU.
+scripted expert, clone it, evaluate the copy) and Learn from a wanderer (record a random walker, learn from it with
+CQL). Each runs in under a minute on a CPU.
 
 The guided project **Rover rescue** (on the start page, with the plugin installed) tells the story of a rover that has
 to reach its charging pad by itself. You add Train policy and Evaluate policy, run them, watch the returns climb, and

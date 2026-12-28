@@ -13,11 +13,11 @@ Reinforcement learning for Modelwright, as a plugin (D27). It adds:
 - **The "Train policy" stage:** PPO (discrete or continuous actions), DQN (discrete) or SAC (continuous), for a budget of environment steps (`algorithms.py`). The policy network is a Model Studio graph sized to the environment (`policy.py`), saved as a `policy` folder: `graph.json`, `model.py`, `weights.safetensors` and `spec.json`.
 - **The "Evaluate policy" stage:** the policy on unseen seeds (from 100000) at a list of variations, with the mean return, success rate and length per variation, a chart, a table and a replay.
 
-- **The "Learn from episodes" stage:** behaviour cloning from an `episodes` dataset (`offline.py`), keeping the episodes that reached the end or the best share by return. "Record episodes" can play a trained policy too.
-- **Ready pipelines and samples** (`content.py`) in the template gallery's "Agents" group, which the plugin adds: Rover driver, Grid escape and Copy the expert.
+- **The "Learn from episodes" stage:** behaviour cloning, or conservative Q-learning for discrete actions, from an `episodes` dataset (`offline.py`), keeping the episodes that reached the end or the best share by return. "Record episodes" can play a trained policy too.
+- **Ready pipelines and samples** (`content.py`) in the template gallery's "Agents" group, which the plugin adds: Rover driver, Grid escape, Copy the expert and Learn from a wanderer.
 - **The guided project Rover rescue** (`content.py`): train a rover by trial and error, then test it in wind it never felt.
 
-CQL or IQL come next (TODO.md, "modelwright-rl").
+The robotics plugin builds on these environments, episodes and evaluation next (TODO.md, "modelwright-robotics").
 
 ## Install
 
