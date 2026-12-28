@@ -87,6 +87,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/rl/test_rl_policies.py`
 - `backend/tests/shared_memory/test_gang.py`
 
 <!-- module-facts:end -->

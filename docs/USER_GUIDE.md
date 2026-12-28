@@ -308,7 +308,17 @@ world it moves the start and the target and adds wind.
 The **Record episodes** stage (palette group "From plugins") runs a policy and saves its episodes as a dataset. The
 policy is the environment's scripted one, which knows the world, or random actions. On the Runs screen the step shows
 the return of each episode, a table of the episodes and a replay of the first one that you can step through.
-Training a policy and evaluating it across seeds and variations come next.
+
+**Train policy** learns a policy with PPO (discrete or continuous actions) or DQN (discrete actions) for a number of
+environment steps. The policy network is a Model Studio graph sized to the environment (an MLP; hidden units and
+layers are advanced settings), saved with its weights. Its `graph.json` opens in Model Studio. The Runs screen
+shows the return of each training episode. These are small runs for a CPU: the gridworld is learned in a few thousand
+steps.
+
+**Evaluate policy**, placed after Train policy, plays the policy on seeds it never trained on, at each of a list of
+variations (for example `0, 0.5, 1`). It reports the mean return, the success rate and the episode length per
+variation, with a chart, a table and a replay of an episode at the largest variation. A policy trained at variation
+0 usually does worse at 1: that gap is what the stage is for.
 
 ## Importing files from connected storage
 

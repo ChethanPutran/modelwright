@@ -46,8 +46,9 @@ def wait_or_stop(hooks: RunHooks) -> None:
         raise TrainingStopped("stopped while recording episodes")
 
 
-def environment_settings(config: RecordEpisodesSettings) -> dict[str, Any]:
-    """The options of the chosen environment that this stage's settings fill."""
+def environment_settings(config: Any) -> dict[str, Any]:
+    """The options of the chosen environment that a stage's settings fill (``environment``, ``variation``,
+    ``gym_env_id``: the record and train stages share them)."""
     spec = ENVIRONMENTS.get(config.environment)
     known = set(spec.options_model.model_fields) if spec.options_model else set()
     given = {"variation": config.variation, "env_id": config.gym_env_id}
