@@ -292,6 +292,34 @@ PySpark code for each table step, in run order. It follows your edits before you
 the script is a starting point to copy and complete, not a file Modelwright runs. The code follows the steps' rules for
 usual data; each step's description gives the exact rules.
 
+## Reinforcement learning (plugin)
+
+Install the `modelwright-rl` plugin (`cd backend && uv sync --extra cpu --extra plugin-rl`, with your other extras),
+restart, and enable it on the Plugins screen. It adds three environments:
+
+- **Gridworld:** walk to the goal corner.
+- **Rover world:** steer a rover to a target.
+- **Gymnasium:** any Gymnasium environment by id. It is offered once Gymnasium is installed, for example with the
+  plugin's `gymnasium` extra.
+
+**Variation** (0 to 1) changes the world between episodes. In the gridworld it adds walls and slipping. In the rover
+world it moves the start and the target and adds wind.
+
+The **Record episodes** stage (palette group "From plugins") runs a policy and saves its episodes as a dataset. The
+policy is the environment's scripted one, which knows the world, or random actions. On the Runs screen the step shows
+the return of each episode, a table of the episodes and a replay of the first one that you can step through.
+
+**Train policy** learns a policy with PPO (discrete or continuous actions) or DQN (discrete actions) for a number of
+environment steps. The policy network is a Model Studio graph sized to the environment (an MLP; hidden units and
+layers are advanced settings), saved with its weights. Its `graph.json` opens in Model Studio. The Runs screen
+shows the return of each training episode. These are small runs for a CPU: the gridworld is learned in a few thousand
+steps.
+
+**Evaluate policy**, placed after Train policy, plays the policy on seeds it never trained on, at each of a list of
+variations (for example `0, 0.5, 1`). It reports the mean return, the success rate and the episode length per
+variation, with a chart, a table and a replay of an episode at the largest variation. A policy trained at variation
+0 usually does worse at 1: that gap is what the stage is for.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

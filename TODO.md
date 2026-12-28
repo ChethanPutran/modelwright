@@ -469,17 +469,22 @@ nothing for robots or scientific machine learning.
 
 **0. Core, which all three need**
 
-- [ ] Plugins can register training programs and environments (new plugin kinds).
-- [ ] A dataset type for episodes (observation, action, reward, done).
+- [x] Plugins can register training programs and environments (new plugin kinds; plugin API 2.0).
+- [ ] A dataset type for episodes (observation, action, reward, done). For now the rl plugin's own format
+  (`modelwright_rl/episodes.py`: `episodes.json` and `steps.jsonl`), passed between its stages as the kind `episodes`.
 - [ ] An evaluation report for policies (average return, success rate and episode length per environment).
 
 **1. `modelwright-rl`**
 
-- [ ] Environments: Gymnasium, and small built-in ones (a gridworld, the rover world) with settings that vary them.
-- [ ] Data generation: run a random, scripted or trained policy and save its episodes as a dataset.
+- [x] Environments: Gymnasium, and small built-in ones (a gridworld, the rover world) with settings that vary them.
+  Branch `feat/rl-environments` (`plugins/modelwright-rl`).
+- [ ] Data generation: run a random, scripted or trained policy and save its episodes as a dataset. Random and scripted
+  done (the "Record episodes" stage, branch `feat/rl-environments`); recording a trained policy's episodes remains.
 - [ ] Algorithms: DQN, PPO and SAC, then offline ones on saved episodes (behaviour cloning, CQL or IQL). Policies are
-  Model Studio graphs.
-- [ ] Evaluation of one policy across environments and seeds, with variations it never trained on, and replay videos.
+  Model Studio graphs. DQN and PPO done (the "Train policy" stage, branch `feat/rl-policies`); SAC and the offline
+  ones remain.
+- [x] Evaluation of one policy across environments and seeds, with variations it never trained on, and replay videos:
+  the "Evaluate policy" stage (unseen seeds, a list of variations, a replay of an episode). Branch `feat/rl-policies`.
 - [ ] Pipelines, ready samples and a guided project.
 
 **2. `modelwright-robotics`** (robot learning in general, on the environments, episodes and evaluation of `modelwright-rl`)
