@@ -92,7 +92,8 @@ def _samples(report: dict[str, Any]) -> tuple[int, str]:
     if task_of(report) == "language_model":
         return text_sample_count(report)
     metrics = report.get("metrics") or {}
-    unit = "images" if Path(str(report.get("dataset_path") or "")).is_dir() else "rows"
+    # Evaluations from before the evaluator saved the unit: a folder held images.
+    unit = report.get("sample_unit") or ("images" if Path(str(report.get("dataset_path") or "")).is_dir() else "rows")
     return int(metrics.get("evaluated_samples") or 0), unit
 
 

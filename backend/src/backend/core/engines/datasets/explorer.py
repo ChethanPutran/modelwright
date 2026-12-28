@@ -20,12 +20,13 @@ import logging
 import statistics
 from collections import Counter
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets import profile as profiler
 from backend.core.engines.datasets import variants
-from backend.core.engines.datasets.store import IMAGE_SUFFIXES, DatasetError, DatasetStore
+from backend.core.engines.datasets.store import IMAGE_SUFFIXES, VIDEO_SUFFIXES, DatasetError, DatasetStore
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,10 @@ LONG_RECORD_TOKENS = 2048  # a text record longer than this (estimated) is flagg
 MAX_THUMB_PX = 1024
 TEXT_RECORD_SUFFIXES = {".jsonl", ".txt"}
 TABLE_RECORD_SUFFIXES = {".csv"}
-MODALITY = {"image_folder": "image", "audio_folder": "audio", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "multimodal": "multimodal", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"}
+PREVIEW_FRAMES, PREVIEW_FRAME_MS = 8, 200  # a video's thumbnail is a short loop of these
+PREVIEW_DECODE_LIMIT = 240  # frames read of a video for its thumbnail: a long one shows its start
+FOLDER_SUFFIXES = {"image_folder": IMAGE_SUFFIXES, "video_folder": VIDEO_SUFFIXES}  # <class>/<file> uploads
+MODALITY = {"image_folder": "image", "video_folder": "video", "audio_folder": "audio", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "multimodal": "multimodal", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"}
 DUPLICATES_CHECK = "exact_duplicates"
 UNREADABLE_CHECK = "unreadable_files"
 SAMPLE_ID_CHARS = 12
@@ -149,13 +153,19 @@ def _columns(path: Path) -> dict[str, str]:
 
 
 def _images(meta: dict[str, Any]) -> list[tuple[Path, str | None]]:
-    """(file, class) of each image of an image-folder upload; the class is its top-level sub-folder."""
+    """(file, class) of each image of an image-folder upload."""
+    return _labelled_files(meta) if meta.get("kind") == "image_folder" else []
+
+
+def _labelled_files(meta: dict[str, Any]) -> list[tuple[Path, str | None]]:
+    """(file, class) of each image or video of a folder upload; the class is its top-level sub-folder."""
     root = Path(meta["path"])
-    if meta.get("kind") != "image_folder" or not root.is_dir():
+    suffixes = FOLDER_SUFFIXES.get(str(meta.get("kind")))
+    if suffixes is None or not root.is_dir():
         return []
     out = []
     for file in _files(root):
-        if file.suffix.lower() in IMAGE_SUFFIXES:
+        if file.suffix.lower() in suffixes:
             parts = file.relative_to(root).parts
             out.append((file, parts[0] if len(parts) > 1 else None))
     return out
@@ -237,8 +247,8 @@ def item_count(meta: dict[str, Any]) -> int | None:
     path = Path(meta["path"])
     if meta.get("kind") in PAIRED_KINDS:
         return len(_pairs(meta))
-    if meta.get("kind") == "image_folder":
-        return len(_images(meta))
+    if meta.get("kind") in FOLDER_SUFFIXES:
+        return len(_labelled_files(meta))
     if meta.get("kind") in ("text", "table", "time_series"):
         records = _records(path)
         if records:
@@ -262,7 +272,7 @@ def _created(meta: dict[str, Any]) -> str:
 
 def summary(versions: list[dict[str, Any]], meta: dict[str, Any]) -> dict[str, Any]:
     """``DatasetSummary`` of one upload, with its family's current (newest) version."""
-    classes = {c for _, c in _images(meta) if c}
+    classes = {c for _, c in _labelled_files(meta) if c}
     target = meta.get("target")
     target_classes = _profile_statistics(meta)[0] if target else []
     return {
@@ -276,7 +286,7 @@ def summary(versions: list[dict[str, Any]], meta: dict[str, Any]) -> dict[str, A
         "project_id": meta["project_id"],
         "modality": MODALITY.get(str(meta.get("kind")), "other"),
         "item_count": item_count(meta),
-        "class_count": len(classes) if meta.get("kind") == "image_folder" else (len(target_classes) or None),
+        "class_count": len(classes) if meta.get("kind") in FOLDER_SUFFIXES else (len(target_classes) or None),
         "target": target,
         "class_noun": "classes",
         "current_version": versions[0].get("version") if versions else meta.get("version"),
@@ -395,11 +405,12 @@ def _profile_statistics(
 
 
 def dataset_statistics(meta: dict[str, Any]) -> dict[str, Any]:
-    """``DatasetStatistics`` of one version: class balance and image statistics of an image folder; for a table with a
+    """``DatasetStatistics`` of one version: class balance of an image or video folder and image statistics; for a table with a
     target column the target's class balance or distribution, for text the record lengths (the full profile is
     ``profiler.profile``)."""
     images = _images(meta)
-    counts = Counter(c for _, c in images if c)
+    files = _labelled_files(meta)
+    counts = Counter(c for _, c in files if c)
     total = sum(counts.values())
     classes = [{"name": n, "count": c, "share": round(c / total, 4)} for n, c in sorted(counts.items())]
     ratio = round(max(counts.values()) / min(counts.values()), 2) if counts else None
@@ -408,7 +419,7 @@ def dataset_statistics(meta: dict[str, Any]) -> dict[str, Any]:
         top, top_count = counts.most_common(1)[0]
         warnings.append(f'Imbalanced: "{top}" is {top_count / total:.0%}. Consider class weights or resampling.')
     image, histograms = _image_stats([f for f, _ in images]) if images else (None, [])
-    if not images:
+    if not files:
         classes, ratio, warnings, histograms = _profile_statistics(meta)
     return {
         "version": meta.get("version") or "v1",
@@ -605,7 +616,7 @@ def _ref(meta: dict[str, Any], relative: str, label: str | None, note: str | Non
 
 
 def samples(meta: dict[str, Any], label: str | None, variant: variants.Variant | None = None) -> list[dict[str, Any]]:
-    """Every sample of the version (images of an image folder, else its files), optionally of one label and of one
+    """Every sample of the version (images or videos of a class folder, else its files), optionally of one label and of one
     variant: the synthetic or the original images of a build (``variants``; without marks every image is original)."""
     if variant is not None:
         marks = variants.read(meta) or variants.SyntheticMarks(frozenset(), frozenset())
@@ -626,8 +637,8 @@ def samples(meta: dict[str, Any], label: str | None, variant: variants.Variant |
             )
             for image, rows in by_image.items()
         ]
-    if meta.get("kind") == "image_folder":
-        return [_ref(meta, _relative(f, root), c) for f, c in _images(meta) if label is None or c == label]
+    if meta.get("kind") in FOLDER_SUFFIXES:
+        return [_ref(meta, _relative(f, root), c) for f, c in _labelled_files(meta) if label is None or c == label]
     if label is not None:
         return []
     return [_ref(meta, _relative(f, root), None) for f in _files(root)]
@@ -646,11 +657,35 @@ def sample_file(meta: dict[str, Any], wanted: str) -> Path:
     raise SampleNotFoundError(wanted)
 
 
+def _video_loop(file: Path, side: int) -> bytes:
+    """Evenly spaced frames of a video's first ``PREVIEW_DECODE_LIMIT`` as a looping animation, which every browser
+    shows; many cannot play the video itself."""
+    import av
+
+    frames = []
+    try:
+        with av.open(str(file)) as container:
+            for frame in islice(container.decode(video=0), PREVIEW_DECODE_LIMIT):
+                image = frame.to_image()
+                image.thumbnail((side, side))
+                frames.append(image)
+    except (av.FFmpegError, IndexError, OSError) as exc:  # IndexError: the file has no video stream
+        raise DatasetError(f"{file.name} is not a video that can be shown") from exc
+    if not frames:
+        raise DatasetError(f"{file.name} has no frames")
+    first, *others = _spread(frames, PREVIEW_FRAMES)
+    out = io.BytesIO()
+    first.save(out, format="WEBP", save_all=True, append_images=others, duration=PREVIEW_FRAME_MS, loop=0)
+    return out.getvalue()
+
+
 def thumbnail(file: Path, longest_side: int) -> tuple[bytes, str]:
-    """A PNG of the image no longer than ``longest_side`` px on its longest side."""
+    """A PNG of the image no longer than ``longest_side`` px on its longest side; of a video, a short loop (WebP)."""
     from PIL import Image, UnidentifiedImageError
 
     side = max(1, min(longest_side, MAX_THUMB_PX))
+    if file.suffix.lower() in VIDEO_SUFFIXES:
+        return _video_loop(file, side), "image/webp"
     try:
         with Image.open(file) as image:
             image.thumbnail((side, side))
