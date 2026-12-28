@@ -76,6 +76,7 @@ deepspeed = [
 plugin-polars = ["modelwright-polars"]
 plugin-spark = ["modelwright-spark"]
 plugin-web-text = ["modelwright-web-text"]
+plugin-rl = ["modelwright-rl"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -131,6 +132,7 @@ conflicts = [
 modelwright-polars = { path = "../plugins/modelwright-polars", editable = true }
 modelwright-spark = { path = "../plugins/modelwright-spark", editable = true }
 modelwright-web-text = { path = "../plugins/modelwright-web-text", editable = true }
+modelwright-rl = { path = "../plugins/modelwright-rl", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },
