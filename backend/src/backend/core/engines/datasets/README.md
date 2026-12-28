@@ -94,6 +94,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/data_uploads/test_parquet_item_count.py`
 - `backend/tests/experiments/test_experiments.py`
+- `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`

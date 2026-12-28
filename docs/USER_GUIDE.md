@@ -310,6 +310,10 @@ by itself, any other needs it installed by hand.
 on the Models screen) and to evaluate or deploy models that were exported. Without it, the option is greyed out and says
 which plugin to install, and a saved pipeline that uses it stops with the same message.
 
+**Graph networks** brings data of nodes and links: the Graph data type, its Model Studio components and templates, the
+sample "Rings, trees and communities" and the guided project "Lights out". Without it, a saved model graph that uses one of
+its components says which plugin to install. Models you have already trained keep working.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -540,7 +544,7 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
 | Moving balls | video | a 3D CNN sees which way things move | under a minute |
 | Captioned clips | video and text | check and split the data (no training yet) | seconds |
-| Rings, trees and communities | graphs | tell networks apart by their structure | under a minute |
+| Rings, trees and communities (Graph networks plugin) | graphs | tell networks apart by their structure | under a minute |
 
 The same pipelines are in the **Templates** gallery, for your own data. Try *Friendly answers, by reward* again with *Preference strength* at 0.1 instead of 0.3: the reward still rises, but the model has learned to please the reward model ("Sure. A A A") and no longer writes sentences.
 

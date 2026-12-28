@@ -26,7 +26,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
+`config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
@@ -43,6 +43,8 @@ None.
 ### Tests
 
 - `backend/tests/api/test_studio_capabilities.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_muon.py`
@@ -52,7 +54,6 @@ None.
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
-- `backend/tests/model_studio/test_graph_networks.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_language_templates.py`
 - `backend/tests/model_studio/test_latent_generation.py`

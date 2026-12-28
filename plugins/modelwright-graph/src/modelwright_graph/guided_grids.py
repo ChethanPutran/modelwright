@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data_grids
 from backend.core.features.samples.catalog import Guide, Sample
 from backend.core.features.samples.catalog import instruction as _do
+from modelwright_graph import data_grids
 
 SAMPLE = Sample(
     id="lights_out",

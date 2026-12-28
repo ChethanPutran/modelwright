@@ -317,6 +317,18 @@ LM_FAMILIES = ["gpt", "bert"]
 GRAPH_FAMILY = "graph"
 
 
+def _missing_modalities() -> list[dict[str, Any]]:
+    """The data types of first-party plugins that are not installed: listed, disabled, with the plugin to install."""
+    from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided("modality")
+        if name not in MODALITIES
+    ]
+
+
 def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
@@ -357,7 +369,7 @@ def _featurize() -> dict[str, Any]:
                 "Data type",
                 "select",
                 default=_default(C, "modality"),
-                options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities],
+                options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities] + _missing_modalities(),
                 helperText="Text fits a tokenizer on the train split, like the Tokenization step",
             ),
             _field("dataset_path", "Input Data", "artifact", accept=["raw_data", "clean_data"], helperText=UPSTREAM_DATA),
@@ -543,7 +555,8 @@ def _training() -> dict[str, Any]:
                 "Data type",
                 "select",
                 default=_default(C, "modality"),
-                options=[_opt(m.name, m.label, disabled=not (m.available and m.trainable)) for m in modalities],
+                options=[_opt(m.name, m.label, disabled=not (m.available and m.trainable)) for m in modalities]
+                + _missing_modalities(),
                 helperText="What the data is; the other options appear as each data type is built",
             ),
             _field(

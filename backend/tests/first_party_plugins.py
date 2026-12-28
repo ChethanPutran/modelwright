@@ -14,7 +14,9 @@ from importlib import import_module
 from pathlib import Path
 from types import ModuleType
 
+from backend.core.engines.ml.modalities import MODALITIES
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+from backend.core.engines.model_studio.components import COMPONENTS
 from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.features.plugins.manifest import MANIFEST_FILE
 from backend.core.platform.first_party import provided
@@ -55,15 +57,17 @@ def registered(package: str) -> Iterator[ModuleType]:
 @contextmanager
 def without_plugin_entries(kind: str) -> Iterator[None]:
     """As on a server without the first-party plugins that provide entries of ``kind``, whatever was loaded before."""
-    registry = {"optimization": OPTIMIZATIONS}[kind]
-    taken = {entry: registry.get(entry) for entry, _, _ in provided(kind) if entry in registry}
-    for entry in taken:
-        registry.unregister(entry)
+    entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS}[kind]
+    moved = {entry for entry, _, _ in provided(kind)}
+    before = dict(entries)
+    for key in before:
+        if key.split("@", 1)[0] in moved:
+            del entries[key]
     try:
         yield
     finally:
-        for entry, value in taken.items():
-            registry.register(entry, value)
+        entries.clear()
+        entries.update(before)
 
 
 def web_text_ready() -> bool:

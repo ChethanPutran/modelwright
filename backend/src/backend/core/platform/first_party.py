@@ -77,6 +77,21 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "Export Model Studio models to ONNX, checked against PyTorch, and run exported models.",
         provides={"optimization": {"onnx": "ONNX export (Model Studio graph models)"}},
     ),
+    FirstPartyPlugin(
+        "graph",
+        "Graph networks",
+        "modality",
+        "Data of nodes and edges: graph network components and templates, a sample and the guided project Lights out.",
+        provides={
+            "modality": {"graph": "Graph"},
+            "component": {
+                "pack.gnn.GraphAttention": "Graph attention",
+                "pack.gnn.GraphIsomorphism": "Graph isomorphism (GIN)",
+                "pack.gnn.GraphTransformerLayer": "Graph Transformer layer",
+                "pack.gnn.GraphReadout": "Graph readout",
+            },
+        },
+    ),
 )
 
 

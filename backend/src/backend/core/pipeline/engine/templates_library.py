@@ -633,30 +633,6 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="About 15 minutes on the CPU",
     ),
     TemplateDef(
-        id="graph_classifier",
-        name="Graph classifier",
-        summary="Tell networks apart by their structure.",
-        description=(
-            "Describe each graph by its size, degrees and triangles, and train a small network on those numbers."
-        ),
-        modality="graph",
-        tags=["model studio", "classification", "graphs"],
-        chips=["Graphs", "Describe", "Train", "Eval"],
-        source="Folder of graphs",
-        steps=[
-            _step("describe", "featurize", "Describe each graph", "prep", modality="graph"),
-            _step("graph", "model_graph", "MLP graph", "model"),
-            _step("train", "training", "Train", "train", model_type="graph", graph_task="classification"),
-            _step("evaluate", "evaluation", "Evaluate", "eval"),
-        ],
-        inputs=[
-            TemplateInputDef(step="describe", field="dataset_path", help="One sub-folder of graph files per class."),
-            TemplateInputDef(step="graph", field="model_graph", help="A graph saved in Model Studio (MLP classifier)."),
-        ],
-        provide="A folder with one sub-folder of graph files (nodes and edges) per class.",
-        estimate="About a minute on the CPU",
-    ),
-    TemplateDef(
         id="video_text_data",
         name="Video and caption data",
         summary="Check and split clips with captions.",

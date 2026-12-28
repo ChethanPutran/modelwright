@@ -138,6 +138,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/deployment/test_deployment_policy.py`
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/execution/test_ray_backend.py`
+- `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`

@@ -30,7 +30,6 @@ MODALITY_LABELS: dict[str, str] = {
     "audio": "Audio",
     "time_series": "Time series",
     "video": "Video",
-    "graph": "Graphs",
     "multimodal": "Multimodal",
 }
 

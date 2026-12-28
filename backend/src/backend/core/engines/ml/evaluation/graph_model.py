@@ -25,9 +25,14 @@ from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
 from backend.core.engines.ml.evaluation.metrics import plugin_metrics
 from backend.core.engines.ml.evaluation.seq2seq import score_pairs
-from backend.core.engines.ml.modalities.data import DataError, frame_groups, recorded_split_seed, split_indices
+from backend.core.engines.ml.modalities.data import (
+    DataError,
+    frame_groups,
+    labelled_records,
+    recorded_split_seed,
+    split_indices,
+)
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
-from backend.core.engines.ml.modalities.graph.modality import labelled_records
 from backend.core.engines.ml.modalities.image.data import image_files as _image_files
 from backend.core.engines.ml.modalities.image.data import load_clips
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES

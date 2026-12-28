@@ -8,9 +8,8 @@ three from a record's node rows and edge list.
 
 from __future__ import annotations
 
-from backend.core.engines.model_studio.component_packs import HELPERS, _call, _graph_conv
+from backend.core.engines.model_studio.component_packs import _call, _graph_conv
 from backend.core.engines.model_studio.components import (
-    COMPONENTS,
     Component,
     Inputs,
     Param,
@@ -18,13 +17,11 @@ from backend.core.engines.model_studio.components import (
     PortSpec,
     expect_floating,
     expect_rank,
-    register,
 )
 from backend.core.engines.model_studio.shapes import ShapeEnv, ShapeError, TensorType, fmt_shape
 
-HELPERS.update(
-    {
-        "MgirGraphAttention": '''class MgirGraphAttention(nn.Module):
+HELPERS: dict[str, str] = {
+    "MgirGraphAttention": '''class MgirGraphAttention(nn.Module):
     """Graph attention (GATv2): every node takes a weighted sum over its neighbours and itself, and learns the weights.
     x [B, N, F], adj [B, N, N] -> [B, N, heads * head_features]."""
 
@@ -43,7 +40,7 @@ HELPERS.update(
         linked = (adj > 0) | torch.eye(adj.shape[-1], dtype=torch.bool, device=adj.device)
         scores = (pairs * self.score).sum(-1).masked_fill(~linked.unsqueeze(-1), float("-inf"))
         return torch.einsum("bijh,bjhf->bihf", scores.softmax(dim=2), sent).flatten(2)''',
-        "MgirGraphIsomorphism": '''class MgirGraphIsomorphism(nn.Module):
+    "MgirGraphIsomorphism": '''class MgirGraphIsomorphism(nn.Module):
     """Graph isomorphism layer (GIN): an MLP on each node plus the sum of its neighbours, so counts are not lost.
     x [B, N, F], adj [B, N, N] -> [B, N, out]."""
 
@@ -54,7 +51,7 @@ HELPERS.update(
 
     def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
         return self.mlp((1 + self.eps) * x + adj.to(x.dtype) @ x)''',
-        "MgirGraphTransformerLayer": '''class MgirGraphTransformerLayer(nn.Module):
+    "MgirGraphTransformerLayer": '''class MgirGraphTransformerLayer(nn.Module):
     """Pre-norm Transformer layer over the nodes of a graph (Graphormer style): every node attends to every other, and
     each head learns what a distance of 0, 1, 2, ... links is worth. x [B, N, D], adj [B, N, N], mask [B, N]."""
 
@@ -85,7 +82,7 @@ HELPERS.update(
         y = nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=bias)
         x = x + self.out(y.transpose(1, 2).flatten(2))
         return x + self.mlp(self.norm2(x))''',
-        "MgirGraphReadout": '''class MgirGraphReadout(nn.Module):
+    "MgirGraphReadout": '''class MgirGraphReadout(nn.Module):
     """One vector per graph from its nodes: x [B, N, D] and mask [B, N] -> [B, D]."""
 
     def __init__(self, mode: str = "mean") -> None:
@@ -98,8 +95,7 @@ HELPERS.update(
             return x.masked_fill(real.unsqueeze(-1) == 0, torch.finfo(x.dtype).min).amax(1)
         total = (x * real.unsqueeze(-1)).sum(1)
         return total if self.mode == "sum" else total / real.sum(1, keepdim=True).clamp(min=1)''',
-    }
-)
+}
 
 
 def _attention(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
@@ -164,6 +160,7 @@ def graph_components() -> list[Component]:
             member=lambda p: f"MgirGraphAttention({p['in_features']}, {p['head_features']}, heads={p['heads']})",
             call=_call("x", "adj"),
             helpers=("MgirGraphAttention",),
+            helper_sources={"MgirGraphAttention": HELPERS["MgirGraphAttention"]},
             color=COLOR,
             inline=["head_features", "heads"],
         ),
@@ -186,6 +183,7 @@ def graph_components() -> list[Component]:
             member=lambda p: f"MgirGraphIsomorphism({p['in_features']}, {p['out_features']})",
             call=_call("x", "adj"),
             helpers=("MgirGraphIsomorphism",),
+            helper_sources={"MgirGraphIsomorphism": HELPERS["MgirGraphIsomorphism"]},
             color=COLOR,
             inline=["out_features"],
         ),
@@ -211,6 +209,7 @@ def graph_components() -> list[Component]:
             call=_call("x", "adj", "mask"),
             checks=[(lambda p: p["dim"] % p["heads"] == 0, "dim must be a multiple of heads", "heads")],
             helpers=("MgirGraphTransformerLayer",),
+            helper_sources={"MgirGraphTransformerLayer": HELPERS["MgirGraphTransformerLayer"]},
             color=COLOR,
             inline=["heads", "max_hops"],
         ),
@@ -231,11 +230,8 @@ def graph_components() -> list[Component]:
             member=lambda p: f"MgirGraphReadout({p['mode']!r})",
             call=_call("x", "mask"),
             helpers=("MgirGraphReadout",),
+            helper_sources={"MgirGraphReadout": HELPERS["MgirGraphReadout"]},
             color=COLOR,
             inline=["mode"],
         ),
     ]
-
-
-if "pack.gnn.GraphAttention@1" not in COMPONENTS:
-    register(graph_components(), [])

@@ -35,7 +35,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`api.routes`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -49,6 +49,8 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/federated/test_federated.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_alignment.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
@@ -66,7 +68,6 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
-- `backend/tests/model_studio/test_graph_networks.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`

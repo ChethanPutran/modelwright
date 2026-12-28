@@ -28,6 +28,7 @@ from backend.core.engines.model_studio.expressions import ExpressionError, evalu
 from backend.core.engines.model_studio.mgir import Definition, ModelPackage, Node, content_hash
 from backend.core.engines.model_studio.shapes import DTYPES, FLOATING, ShapeEnv, ShapeError, TensorType, describe
 from backend.core.engines.model_studio.trainability import node_backing
+from backend.core.platform.first_party import install_hint, provider
 
 GRAPH_IN = "$in"
 GRAPH_OUT = "$out"
@@ -324,7 +325,9 @@ def _check_structure(a: Analysis, definition: Definition) -> None:
             if component is None:
                 continue
         if component is None:
-            a.add("E-STRUCT-007", f"Unknown component '{node.op}'", node=node.id)
+            plugin = provider("component", node.op.split("@", 1)[0])
+            hint = f": {install_hint(plugin)}" if plugin else ""
+            a.add("E-STRUCT-007", f"Unknown component '{node.op}'{hint}", node=node.id)
             continue
         a.components[node.id] = component
         if node.enabled_if:

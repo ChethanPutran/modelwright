@@ -4,6 +4,7 @@ from backend.core.engines.ml.backends import BACKENDS, backend_for
 from backend.core.engines.ml.modalities import MODALITIES, get_modality
 from backend.core.engines.ml.registry import Registry, UnknownEntryError
 from backend.core.engines.ml.tasks import TASKS, get_task, task_for_objective
+from backend.core.platform.first_party import provided
 
 
 def test_registry_resolves_string_entries_lazily_and_rejects_duplicates():
@@ -60,9 +61,10 @@ def test_training_catalog_offers_modalities_from_the_registry():
     assert field["default"] == "text"
     options = {o["value"]: o for o in field["options"]}
     assert not options["text"].get("disabled") and not options["image"].get("disabled")
-    assert set(options) == set(MODALITIES)
+    missing = {name for name, _, _ in provided("modality") if name not in MODALITIES}  # first-party plugins not here
+    assert set(options) == set(MODALITIES) | missing
     # recordings with texts and pictures with boxes can be featurized but have no trainer of their own yet (D24 phase 3)
-    assert {name for name, o in options.items() if o.get("disabled")} == {"audio_text", "image_annotation"}
+    assert {name for name, o in options.items() if o.get("disabled")} == {"audio_text", "image_annotation"} | missing
 
 
 def test_load_dataset_picks_the_modality_that_accepts_the_path(tmp_path):
@@ -91,31 +93,11 @@ def test_graph_backend_registers_from_model_studio_and_tasks_are_checked():
         check_task("text", "nope")
 
 
-def test_graph_and_point_cloud_modalities_featurize_tiny_data(tmp_path):
-    import json
-
+def test_point_cloud_modality_featurizes_tiny_data(tmp_path):
     import numpy as np
     import pandas as pd
 
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-    from backend.core.engines.ml.modalities.graph.modality import read_graph
-
-    graphs = tmp_path / "graphs"
-    for label, edges in (("ring", [[i, (i + 1) % 6] for i in range(6)]), ("star", [[0, i] for i in range(1, 6)])):
-        for n in range(2):
-            (graphs / label).mkdir(parents=True, exist_ok=True)
-            payload = {"edges": edges + ([[1, 1]] if n else []), "x": [[float(i), 1.0] for i in range(6)]}
-            (graphs / label / f"{n}.json").write_text(json.dumps(payload))
-    (tmp_path / "list.edges").write_text("# a path\n0 1\n1 2\n")
-    assert read_graph(tmp_path / "list.edges")[:2][0] == 3
-    assert read_graph(graphs / "ring" / "1.json")[0] == 6  # a self loop is dropped
-    graph = get_modality("graph").require("featurize")
-    cfg = FeaturizeConfig(modality="graph", radial_bins=4)
-    stats = graph(str(graphs), tmp_path / "g_out", cfg)
-    table = pd.read_csv(stats["output_path"])
-    assert len(table) == 4 and set(table["label"]) == {"ring", "star"} and "x_mean_1" in table
-    ring = table[table["label"] == "ring"].iloc[0]
-    assert ring["n_edges"] == 6 and ring["deg_max"] == 2 and ring["components"] == 1
 
     rng = np.random.default_rng(0)
     clouds = tmp_path / "clouds"
