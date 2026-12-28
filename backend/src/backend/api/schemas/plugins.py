@@ -10,7 +10,25 @@ from pydantic import Field
 from backend.api.schemas.base import Contract
 from backend.api.schemas.common import UserRef
 
-PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"]
+PluginKindId = Literal[
+    "component",
+    "stage",
+    "training_program",
+    "modality",
+    "optimization",
+    "evaluator",
+    "metric",
+    "environment",
+    "content",
+    "connector",
+    "deployment_target",
+    "execution_backend",
+    "storage_backend",
+    "data_framework",
+    "data_step",
+    "processing_engine",
+    "data_verifier",
+]
 
 
 class PluginKind(Contract):
@@ -124,6 +142,11 @@ class AvailablePlugin(Contract):
         "kind": "data_step",
         "description": "What the plugin adds.",
         "installed": False,
+        "needs": "",
+        "can_install": True,
+        "cannot_install_reason": "",
+        "install_state": "idle",
+        "install_message": "",
         "install_command": "cd backend && uv sync --extra cpu --extra plugin-example",
         "docker_command": 'docker build --build-arg PLUGINS="example" --build-context plugins=plugins -t <image> backend',
     }
@@ -132,5 +155,12 @@ class AvailablePlugin(Contract):
     kind: str = Field(description="a kind of GET /plugins")
     description: str
     installed: bool = Field(description="a registered plugin matches it")
+    needs: str = Field("", description="what the server must have besides Python packages")
+    can_install: bool = Field(description="POST /plugins/available/{name}/install works on this server")
+    cannot_install_reason: str = Field("", description="why not, when it does not")
+    install_state: Literal["idle", "installing", "installed", "failed"] = Field(
+        description="the last installation started from here since the server started"
+    )
+    install_message: str = Field("", description="why it failed")
     install_command: str = Field(description="installs it into a local backend environment")
     docker_command: str = Field(description="builds an image that includes it")

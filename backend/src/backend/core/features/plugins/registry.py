@@ -5,7 +5,8 @@ and its manifest in a ``plugin.json`` beside it, read without importing the modu
 runs; an older package with ``MANIFEST`` in the module is imported to read it), and folders under ``RUNTIME_PATH/plugins/<name>/`` with a ``plugin.json`` manifest and a Python
 file (only when ``PLUGINS_ALLOW_DIRECTORY`` is on). A plugin that fails to import, has a bad manifest or raises in
 ``register`` is recorded as failed with its error and rolled back; it never stops the platform or other plugins.
-Plugin code runs in the API process, so installing is the operator's job (``uv add``) and the API cannot upload code.
+Plugin code runs in the API process, so the API cannot upload code: an operator installs packages (``uv add``), and
+``installer.py`` those that ship with the platform.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from backend.core.features.plugins.context import PluginContext, PluginError
+from backend.core.features.plugins.installer import PluginInstaller
 from backend.core.features.plugins.manifest import (
     ENTRY_POINT_GROUP,
     MANIFEST_FILE,
@@ -81,11 +83,13 @@ class PluginRegistry:
         allow_directory: bool = False,
         enabled: bool = True,
         entry_point_source: Callable[[], Iterable[EntryPoint]] | None = None,
+        installer: PluginInstaller | None = None,
     ) -> None:
         self.plugins_dir = plugins_dir
         self.allow_directory = allow_directory
         self.enabled = enabled
         self._entry_points = entry_point_source or (lambda: entry_points(group=ENTRY_POINT_GROUP))
+        self.installer = installer
         self._records: dict[str, PluginRecord] = {}
         self._failures: list[dict[str, str]] = []  # plugins that could not even be described (no usable manifest)
         self._lock = threading.RLock()
@@ -135,6 +139,8 @@ class PluginRegistry:
             found: list[PluginRecord] = []
             self._failures = []
             if self.enabled:
+                if self.installer is not None:
+                    self.installer.use_installed()
                 found.extend(self._discover_entry_points())
                 if self.allow_directory:
                     found.extend(self._discover_folders())

@@ -9,6 +9,8 @@ PySpark, and without this plugin nothing offers Spark. The plugin adds:
 
 ## Install
 
+On the Plugins screen, under "Available to install", or by hand:
+
 Install the plugin into the backend's environment. It needs Java 17 or later on the machine.
 
 ```bash

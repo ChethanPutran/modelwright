@@ -1,0 +1,224 @@
+"""Installing the plugins that ship with the platform from the Plugins screen (``features/plugins/installer.py``)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Awaitable, Callable, Iterator
+from pathlib import Path
+from typing import get_args
+
+import pytest
+from fastapi import FastAPI, Request, Response
+from fastapi.testclient import TestClient
+
+from backend.api.routes import plugins as routes
+from backend.api.schemas.plugins import PluginKindId as ShownKindId
+from backend.core.features.plugins import installer as installing
+from backend.core.features.plugins.first_party import FIRST_PARTY, is_installed
+from backend.core.features.plugins.installer import PluginInstaller, PluginInstallError, first_party
+from backend.core.features.plugins.manifest import PluginKindId, PluginManifest
+from backend.core.features.plugins.registry import PluginRegistry
+from backend.core.tenancy.identity.store import Principal
+
+PLUGIN_SOURCES = Path(__file__).resolve().parents[3] / "plugins"
+PLUGIN = "def register(context):\n    pass\n"
+
+
+@pytest.fixture(autouse=True)
+def clean_paths(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Installing changes the import path of the process and of its children; both are put back."""
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setenv("PYTHONPATH", os.environ.get("PYTHONPATH", ""))
+    yield
+    sys.modules.pop("fake_rl_plugin", None)
+
+
+class FakeUv:
+    """Stands in for uv: writes what installing the rl plugin would, and remembers the commands."""
+
+    def __init__(self, error: str = "") -> None:
+        self.commands: list[list[str]] = []
+        self.error = error
+        self.pins = ""
+
+    def __call__(self, command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        self.commands.append(command)
+        if command[1] == "export":
+            return subprocess.CompletedProcess(
+                command, 0, "-e ../plugins/x\nnumpy==2.3.1\npolars==1.9.0 ; python_version >= '3'\n", ""
+            )
+        if self.error:
+            return subprocess.CompletedProcess(command, 1, "", self.error)
+        self.pins = Path(command[command.index("--constraint") + 1]).read_text(encoding="utf-8")
+        target = Path(command[command.index("--target") + 1])
+        package = target / "fake_rl_plugin"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text(PLUGIN, encoding="utf-8")
+        manifest = {
+            "name": "modelwright-rl",
+            "version": "9.9.9",
+            "kinds": ["stage", "content", "environment"],
+            "plugin_api": "2.0",
+        }
+        (package / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+        info = target / "modelwright_rl-9.9.9.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text(
+            "Metadata-Version: 2.1\nName: modelwright-rl\nVersion: 9.9.9\n", encoding="utf-8"
+        )
+        (info / "entry_points.txt").write_text("[modelwright.plugins]\nrl = fake_rl_plugin\n", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+
+@pytest.fixture
+def uv(monkeypatch: pytest.MonkeyPatch) -> FakeUv:
+    fake = FakeUv()
+    monkeypatch.setattr(installing.subprocess, "run", fake)
+    monkeypatch.setattr(installing.shutil, "which", lambda name: f"/usr/bin/{name}")
+    return fake
+
+
+def _registry(tmp_path: Path, **options: bool) -> PluginRegistry:
+    from importlib.metadata import distributions
+
+    packages = tmp_path / "plugin_packages"
+
+    def points() -> list[object]:  # only what this test installed, whatever the environment holds
+        folders = [str(f) for f in packages.glob("[a-z]*") if str(f) in sys.path]
+        return [e for d in distributions(path=folders) for e in d.entry_points]
+
+    return PluginRegistry(
+        tmp_path / "plugins", installer=PluginInstaller(packages, **options), entry_point_source=points
+    )  # type: ignore[arg-type]
+
+
+def _client(registry: PluginRegistry, monkeypatch: pytest.MonkeyPatch, role: str = "admin") -> TestClient:
+    monkeypatch.setattr(routes, "get_plugin_registry", lambda: registry)
+    app = FastAPI()
+
+    @app.middleware("http")
+    async def caller(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        request.state.principal = Principal(subject="u1", name="Asha", role=role, via="test", user_id="u1")
+        return await call_next(request)
+
+    app.include_router(routes.router)
+    return TestClient(app)
+
+
+def _listed(client: TestClient, name: str) -> dict[str, object]:
+    return next(p for p in client.get("/plugins/available").json() if p["name"] == name)
+
+
+def test_an_admin_installs_a_plugin_and_it_loads_without_a_restart(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _registry(tmp_path)
+    registry.startup()
+    client = _client(registry, monkeypatch)
+    before = _listed(client, "rl")
+    assert (before["installed"], before["can_install"], before["install_state"]) == (False, True, "idle")
+    started = client.post("/plugins/available/rl/install")
+    assert started.status_code == 202 and started.json()["install_state"] == "installing"
+    after = _listed(client, "rl")  # the test client runs the background task before it returns
+    assert (after["installed"], after["install_state"]) == (True, "installed"), after
+    [plugin] = client.get("/plugins").json()["items"]
+    assert (
+        plugin["id"] == "modelwright-rl" and plugin["status"] == "loaded" and plugin["installed_by"]["name"] == "Asha"
+    )
+    assert client.post("/plugins/available/rl/install").status_code == 409  # it is there already
+
+    assert uv.pins == "numpy==2.3.1\npolars==1.9.0 ; python_version >= '3'"
+    [_, install] = uv.commands
+    assert install[-1].endswith("plugins/modelwright-rl") and install[:3] == ["uv", "pip", "install"]
+    folder = str(tmp_path / "plugin_packages" / "rl")
+    assert sys.path[-1] == folder and os.environ["PYTHONPATH"].endswith(folder)  # last: platform packages win
+    assert [p.name for p in (tmp_path / "plugin_packages").iterdir()] == ["rl"]  # nothing half-made is left
+
+
+def test_an_installed_plugin_is_found_after_a_restart_and_by_a_running_worker(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import backend.core.features.plugins as plugins
+
+    worker = _registry(tmp_path)
+    monkeypatch.setattr(plugins, "_registry", worker)
+    plugins.ensure_plugins_loaded()
+    assert worker.records() == []
+    PluginInstaller(tmp_path / "plugin_packages").install(FIRST_PARTY[3])  # by the API, another process
+    sys.path.pop()
+    plugins.ensure_plugins_loaded()
+    assert [r.status for r, _ in worker.records()] == ["loaded"]
+
+    sys.path.pop()
+    restarted = _registry(tmp_path)
+    restarted.startup()
+    assert [r.plugin_id for r, _ in restarted.records()] == ["modelwright-rl"]
+
+
+def test_a_failed_installation_is_told_and_leaves_the_earlier_copy(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    earlier = tmp_path / "plugin_packages" / "sciml"
+    earlier.mkdir(parents=True)
+    (earlier / "kept.txt").write_text("kept", encoding="utf-8")
+    uv.error = "no route to the package index"
+    client = _client(_registry(tmp_path), monkeypatch)
+    assert client.post("/plugins/available/sciml/install").status_code == 202
+    failed = _listed(client, "sciml")
+    assert failed["install_state"] == "failed" and failed["install_message"] == "no route to the package index"
+    assert (earlier / "kept.txt").is_file() and [p.name for p in earlier.parent.iterdir()] == ["sciml"]
+    assert client.post("/plugins/available/sciml/install").status_code == 202  # it can be tried again
+
+
+@pytest.mark.parametrize("name", ["requests", "modelwright-rl", "..%2Frl", "rl==1.0", "git+https:%2F%2Fexample.org"])
+def test_only_the_platform_s_own_plugins_can_be_named(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    assert _client(_registry(tmp_path), monkeypatch).post(f"/plugins/available/{name}/install").status_code == 404
+    assert uv.commands == []
+
+
+def test_only_admins_install(tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _client(_registry(tmp_path), monkeypatch, "editor").post("/plugins/available/rl/install").status_code == 403
+    assert uv.commands == []
+
+
+def test_a_server_that_cannot_install_says_why(tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _client(_registry(tmp_path, enabled=False), monkeypatch)
+    listed = _listed(client, "rl")
+    assert listed["can_install"] is False and "PLUGINS_INSTALL" in str(listed["cannot_install_reason"])
+    assert client.post("/plugins/available/rl/install").status_code == 409
+    rl = first_party("rl")
+    assert rl is not None
+    bare = PluginInstaller(tmp_path / "p", sources=tmp_path / "none")
+    assert "without the plugins' source" in bare.why_not(rl)
+    monkeypatch.setattr(installing.shutil, "which", lambda name: None)
+    assert "no uv" in PluginInstaller(tmp_path / "p").why_not(rl)
+    with pytest.raises(PluginInstallError):
+        PluginInstaller(tmp_path / "p").begin(rl)
+
+
+def test_folders_with_other_names_are_never_imported(tmp_path: Path) -> None:
+    (tmp_path / "planted").mkdir()
+    (tmp_path / "polars").mkdir()
+    installer = PluginInstaller(tmp_path)
+    assert installer.use_installed() is True and installer.use_installed() is False
+    assert str(tmp_path / "polars") in sys.path and str(tmp_path / "planted") not in sys.path
+
+
+def test_the_plugins_screen_can_show_every_kind_a_manifest_may_name() -> None:
+    kinds = set(get_args(PluginKindId))
+    assert kinds == set(get_args(ShownKindId)) == set(routes.KIND_LABELS)
+    for plugin in FIRST_PARTY:
+        for manifest in (PLUGIN_SOURCES / f"modelwright-{plugin.name}").rglob("plugin.json"):
+            assert set(PluginManifest.model_validate_json(manifest.read_text(encoding="utf-8")).kinds) <= kinds
+
+
+def test_another_plugin_with_a_similar_name_does_not_count_as_installed() -> None:
+    rl = first_party("rl")
+    assert rl is not None
+    assert not is_installed(rl, {"acme-url", "acme_rl"})
+    assert is_installed(rl, {"modelwright-rl"}) and is_installed(rl, {"modelwright_rl"})

@@ -213,8 +213,14 @@ module and no `plugin.json` is still imported to read it. Folder plugins (`RUNTI
 load only with `PLUGINS_ALLOW_DIRECTORY=true` and after an admin enables them. State (enabled, approved permissions) is
 `plugins/state.json`. Registered components and cloud targets are tracked and removed on disable or on a failed
 `register`; a plugin that fails to import, validate or register is recorded as `failed` and never stops startup. The
-registry runs plugin code in the API process, so there is no sandbox and no remote install: the build service and OCI
-paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`. Kind `data_framework`
+registry runs plugin code in the API process, so there is no sandbox, and packages from elsewhere are not installed
+remotely: the build service and OCI paths below remain future work (ISS-0086). The first-party plugins are the
+exception (2026-12-29, `installer.py`, ISS-0643): `POST /plugins/available/{name}/install` (admin, audited like other
+writes) accepts only a name in `first_party.FIRST_PARTY`, takes the code from the platform's own `plugins/` folder and
+its dependencies at the lock file's versions, and puts them in `RUNTIME_PATH/plugin_packages/<name>`. Those folders are
+last on `sys.path`, so they cannot replace a package of the platform. `GET /plugins/available` reports the state while
+it runs; the plugin is then discovered and, when it asks for no permission, enabled without a restart. Other processes
+find it in `ensure_plugins_loaded`. `PLUGINS_INSTALL=false` turns it off. Plugin component ids must start with `plugin.`. Kind `data_framework`
 (2026-12-23, ISS-0554) registers a `DataFramework` for data pipelines (`PluginContext.register_data_framework`); the
 first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them: the backend's opt-in `plugin-<name>` extras locally, the image's `PLUGINS` build argument in Docker (ISS-0560).
 A framework's optional `code` (`codegen.writer.CodeWriter`: a prelude and one code function per step) gives the data-pipeline

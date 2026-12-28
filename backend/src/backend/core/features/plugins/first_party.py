@@ -1,7 +1,8 @@
 """The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list.
 
-The platform never downloads plugin code (it runs in the API process), so this only tells the operator what exists and
-how to install it: a ``plugin-<name>`` extra of the backend, or the ``PLUGINS`` build argument of the Docker image.
+These are the only plugins the screen can install (``installer.py``), since plugin code runs in the API process. An
+operator can also add one with a ``plugin-<name>`` extra of the backend, or the ``PLUGINS`` build argument of the Docker
+image.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ class FirstPartyPlugin:
     label: str
     kind: str
     description: str
+    needs: str = ""  # what the machine must have besides Python packages
 
     @property
     def extra(self) -> str:
@@ -37,7 +39,8 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "spark",
         "Apache Spark",
         "processing_engine",
-        "Spark for data pipelines, text preprocessing and image-caption cleaning (brings a Java runtime in Docker).",
+        "Spark for data pipelines, text preprocessing and image-caption cleaning.",
+        needs="Java 17 or later on the server. In Docker, build the image with PLUGINS=\"spark\" instead, which adds it.",
     ),
     FirstPartyPlugin(
         "web-text",
@@ -67,6 +70,6 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
 
 
 def is_installed(plugin: FirstPartyPlugin, installed_ids: set[str]) -> bool:
-    """Whether a registered plugin is this one (its id or source is ``modelwright-<name>`` or ends with the name)."""
+    """Whether a registered plugin is this one (its id or source is the name or ``modelwright-<name>``)."""
     wanted = {plugin.name, f"modelwright-{plugin.name}", f"modelwright_{plugin.name.replace('-', '_')}"}
-    return any(i in wanted or i.endswith(plugin.name) for i in installed_ids)
+    return bool(wanted & installed_ids)

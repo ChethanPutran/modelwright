@@ -21,6 +21,8 @@ The robotics plugin builds on these environments, episodes and evaluation next (
 
 ## Install
 
+On the Plugins screen, under "Available to install", or by hand:
+
 ```bash
 cd backend && uv sync --extra cpu --extra plugin-rl   # with the other extras you use
 ```

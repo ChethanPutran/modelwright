@@ -32,5 +32,5 @@ Not planned: control of real robots, which needs safety work of its own.
 
 Next (TODO.md, "modelwright-robotics"): world models, and fine-tuning SmolVLA on a GPU.
 
-Install: `cd backend && uv sync --extra cpu --extra plugin-robotics` (with your other extras), then enable it on the
+Install it on the Plugins screen, or by hand: `cd backend && uv sync --extra cpu --extra plugin-robotics` (with your other extras), then enable it on the
 Plugins screen.

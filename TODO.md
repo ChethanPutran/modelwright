@@ -232,6 +232,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
     - [x] Registries for `connector` and `metric` (ISS-0460). Branch `feat/plugin-connectors-metrics`.
     - [x] The viewers of §6: picture grid, looping clips, sound players, charts, table, 3D points, episode replay.
       Branch `feat/plugin-viewers`.
+  - [x] Install first-party plugins from the Plugins screen (ISS-0643). Branch `feat/plugin-install`.
   - [ ] Step 2: a pilot move, `onnx` or `scrapers`, with the "install this plugin" state for a missing plugin.
   - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
     features; one pull request each. The meta-package `modelwright`.

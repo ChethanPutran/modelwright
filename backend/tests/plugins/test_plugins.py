@@ -364,7 +364,7 @@ def test_list_register_and_update_routes(client: TestClient) -> None:
     assert client.post("/api/v1/plugins", json={"source": "fake_acme"}).json()["id"] == "acme-layers"
     assert client.post("/api/v1/plugins", json={"source": "missing"}).status_code == 404
     remote = client.post("/api/v1/plugins", json={"source": "git+https://example.com/x.git"})
-    assert remote.status_code == 422 and "does not download" in remote.json()["detail"]
+    assert remote.status_code == 422 and "only installs the plugins that ship" in remote.json()["detail"]
 
 
 def test_only_admins_change_plugins(client: TestClient) -> None:
