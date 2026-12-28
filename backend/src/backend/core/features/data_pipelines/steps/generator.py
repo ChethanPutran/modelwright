@@ -123,9 +123,11 @@ def _references(
             loaded[dataset_id] = _latest_dataset(node_id, entry, source)
         return loaded[dataset_id]
 
-    wants = [(parsed.kind.reference, parsed.settings)] + [(v.reference, s) for v, s in parsed.verifiers]
-    for reference, settings in wants:
-        dataset_id = getattr(settings, "dataset_id", "")
+    wants = [(parsed.kind.reference, parsed.settings, parsed.kind.reference_field)] + [
+        (v.reference, s, "dataset_id") for v, s in parsed.verifiers
+    ]
+    for reference, settings, field_name in wants:
+        dataset_id = getattr(settings, field_name, "")
         if not dataset_id or reference is None:
             continue
         if reference == "rows":

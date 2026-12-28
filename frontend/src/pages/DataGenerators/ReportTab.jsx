@@ -6,6 +6,7 @@ import { HorizontalBars, StatTile } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { getReport } from './api';
 import FidelityPanel from './FidelityPanel.jsx';
+import TextFidelityPanel from './TextFidelityPanel.jsx';
 import { generationText } from './generatorDocument';
 import SpotCheckGrid from './SpotCheckGrid.jsx';
 import UtilityPanel from './UtilityPanel.jsx';
@@ -59,6 +60,7 @@ export default function ReportTab({ generatorId, executionId, revision, labelCol
         <Typography sx={{ fontSize: 12 }}>{`Splits: ${splits.map(([k, n]) => `${k} ${n.toLocaleString()}`).join(' · ')}`}</Typography>
       )}
       <FidelityPanel metrics={r.verifier_metrics?.fidelity} />
+      <TextFidelityPanel metrics={r.verifier_metrics?.text_fidelity} />
       {r.dataset_id && r.schema?.length > 0 && !r.schema.some((c) => c.role === 'image') && (
         <>
           <UtilityPanel generatorId={generatorId} executionId={executionId} ownDatasetId={r.dataset_id} saved={r.utility} labelColumn={labelColumn}

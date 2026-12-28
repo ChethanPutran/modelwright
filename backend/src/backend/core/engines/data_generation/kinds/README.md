@@ -45,6 +45,7 @@ The generator kinds, by id, in the catalog's order. Kinds without a ``generate``
 - `backend/tests/data_generation/test_diffusion.py`
 - `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_llm.py`
+- `backend/tests/data_generation/test_llm_dataset.py`
 - `backend/tests/data_generation/test_speech.py`
 
 <!-- module-facts:end -->

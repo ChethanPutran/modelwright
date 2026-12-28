@@ -174,6 +174,19 @@ export function exclusionText(count) {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'row' : 'rows'} excluded`;
 }
 
+/** Sentences under the text fidelity tiles: the real texts' own closeness as the yardstick, and the lengths. */
+export function textFidelityNotes(metrics, held) {
+  const out = [];
+  const generated = metrics?.generated;
+  if (generated && held) {
+    out.push(`Real texts held out of the comparison are ${held.median.toFixed(2)} similar to their nearest real text (${Math.round(held.near_copies * 100)}% near copies); generated texts are ${generated.median.toFixed(2)} (${Math.round(generated.near_copies * 100)}%).`);
+    if (generated.median > held.median + 0.1) out.push('Generated texts sit closer to the real ones than real texts do to each other: they may be paraphrases of them.');
+  }
+  const lengths = metrics?.lengths;
+  if (lengths) out.push(`Length: ${lengths.generated.mean_words} words on average (real ${lengths.real.mean_words}).`);
+  return out;
+}
+
 /** A row's fields as a short 'name: value' list for a spot-check card (long values cut). */
 export function rowSummary(fields, limit = 160) {
   const text = Object.entries(fields || {}).map(([k, v]) => `${k}: ${v === null ? '—' : String(v)}`).join(' · ');
