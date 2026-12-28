@@ -45,6 +45,7 @@ from backend.core.platform.config import settings
 from backend.core.platform.database.base import default_url as run_store_url
 from backend.core.platform.environment import capture_environment
 from backend.core.platform.settings_catalog import mask_url_credentials
+from backend.core.platform.storage.step_artifacts import PRODUCED_KEY
 from backend.core.tenancy.projects import DEFAULT_PROJECT, request_project
 from backend.core.tenancy.secrets.redaction import Redactor, redactor_for
 
@@ -918,7 +919,9 @@ class PipelineOrchestrator:
             "message": ctx.redact(str(live["message"])) if live.get("message") else None,
             "summary": output.get("summary"),
             "outputs": {k: output[k] for k in ("output_path", "model_path", "endpoint", "routes", "report_path",
-                                                    "checkpoint", "model_graph")
+                                                    "checkpoint", "model_graph",
+                                                    # a plugin stage's outputs, by kind (D27 §5): kept for a re-run
+                                                    *(output.get(PRODUCED_KEY) or ()))
                         if isinstance(output.get(k), str)},
             "artifacts": output["artifacts"] if isinstance(output.get("artifacts"), dict) else {},
             "resolved_inputs": meta.get("resolved_inputs"),

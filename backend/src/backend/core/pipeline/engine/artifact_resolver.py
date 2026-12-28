@@ -258,9 +258,8 @@ def _output_of(node: PipelineNode, kind: str) -> str | None:
     result = (node.metadata or {}).get("output") or {}
     if not isinstance(result, dict):
         return None
-    if _node_type(node) == PLUGIN_STAGE:  # a plugin's stage names what it made by kind (D27 §5)
-        artifacts = result.get("artifacts") or {}
-        found = artifacts.get(kind) or artifacts.get(KIND_ALIASES.get(kind, kind)) if isinstance(artifacts, dict) else None
+    if _node_type(node) == PLUGIN_STAGE:  # a plugin's stage keeps what it made under each kind (D27 §5)
+        found = result.get(kind) or result.get(KIND_ALIASES.get(kind, kind))
         return found if isinstance(found, str) and found else None
     outputs = NODE_OUTPUTS.get(_node_type(node), {})
     key = outputs.get(kind) or outputs.get(KIND_ALIASES.get(kind, kind))
