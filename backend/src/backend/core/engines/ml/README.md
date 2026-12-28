@@ -88,6 +88,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_data_seed.py`
+- `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_gan.py`
