@@ -242,7 +242,7 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > 8000-token vocabulary (enough for a tokenizer of that size or the byte codec) and tie their head to the embedding.
 > C4 (ISS-0594) adds `transformer_seq2seq`, a small "Attention Is All You Need" encoder-decoder (post-norm, ReLU,
 > sinusoidal positions, source and target embeddings and the head sharing one weight; for the `seq2seq` program), and
-> `image_question_classifier`, a two-input image + question model (for the `records` program, `input_map`).
+> `image_question_classifier`, a two-input image + question model (for the `records` program, `input_map`; both this and the next are in the `modelwright-vision` plugin).
 > `image_captioner` (2026-12-27) reads a picture's patches and writes a caption, also with the `seq2seq` program.
 > `graph_node_classifier` (GATv2) and `graph_transformer` (2026-12-27) answer per node and per graph, with the `records`
 > program; their layers are in the `modelwright-graph` plugin and work on dense, padded graphs.

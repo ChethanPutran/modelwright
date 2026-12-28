@@ -122,42 +122,6 @@ def test_the_encoder_decoder_template_trains_and_serves(tmp_path: Path, monkeypa
     assert isinstance(response.json()["completion"], str) and response.json()["tokens"] <= 8
 
 
-def test_the_image_question_template_trains_and_serves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import base64
-    import io
-
-    from backend.core.engines.ml.serving.deploy import build_context
-
-    from .test_graph_model_stages import _server
-    from .test_records_program import _dataset, _image
-
-    package = _package("image_question_classifier")
-    next(n for n in package["definitions"]["Model"]["nodes"] if n["id"] == "head")["params"]["out_features"] = 2
-    result = run_program(
-        ProgramParams(
-            program="records",
-            package=package,
-            dataset_path=str(_dataset(tmp_path / "data")),
-            output_dir=str(tmp_path / "model"),
-            learning_rate=3e-3,
-            batch_size=8,
-            num_epochs=4,
-            device="cpu",
-            validation_split=0.25,
-            options={"input_map": "image:photo"},
-        )
-    )
-    history = result["history"]
-    assert history[-1]["train_loss"] < history[0]["train_loss"], history
-    client = _server(build_context(str(tmp_path / "model"), tmp_path / "ctx"), monkeypatch)
-    buffer = io.BytesIO()
-    _image("red", np.random.RandomState(3)).save(buffer, format="PNG")
-    record = {"photo": base64.b64encode(buffer.getvalue()).decode(), "question": "what colour is it"}
-    response = client.post("/predict", json={"records": [record]})
-    assert response.status_code == 200, response.text
-    assert response.json()["predictions"][0]["label"] in ("red", "blue")
-
-
 def test_templates_do_not_draw_two_things_in_one_place() -> None:
     """ISS-0623: with both inputs at one point, the diffusion Transformer seemed to have a single input."""
     for template in listed():

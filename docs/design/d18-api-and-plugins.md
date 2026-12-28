@@ -244,7 +244,8 @@ Plugin API 2.0 ([d27](d27-core-and-plugins.md) §5) adds kinds one registry at a
 is valid in a manifest and marks the plugin incompatible. Kind `modality` registers a `Modality`
 (`PluginContext.register_modality`) and kind `training_program` a `ProgramSpec` (`register_training_program`), in the
 shared registries the training, featurize and optimization stages read; a name in use, a built-in one included, is
-refused. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+refused. Kind `training_backend` (plugin API 2.1) registers a `Backend` (`register_training_backend`, `ml/backends.py`),
+whose `trainer` the training step imports when it trains one of its tasks on one of its data types. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

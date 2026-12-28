@@ -52,7 +52,6 @@ None.
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`
-- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
@@ -66,5 +65,6 @@ None.
 - `backend/tests/sciml/test_sciml_networks.py`
 - `backend/tests/timeseries/test_forecasting.py`
 - `backend/tests/video/test_video.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

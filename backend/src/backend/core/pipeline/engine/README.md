@@ -147,8 +147,6 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
-- `backend/tests/ml/test_vlm_distributed.py`
-- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
@@ -239,5 +237,8 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/video/test_guided_projects.py`
 - `backend/tests/video/test_video.py`
 - `backend/tests/video/test_video_plugin.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

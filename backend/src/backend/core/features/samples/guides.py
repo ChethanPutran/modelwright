@@ -8,7 +8,6 @@ from backend.core.features.samples import (
     guided,
     guided_galaxies,
     guided_logbooks,
-    guided_street,
     guided_wells,
 )
 from backend.core.features.samples.catalog import Guide, SampleNotFoundError
@@ -17,7 +16,6 @@ GUIDES: list[Guide] = [
     guided.GUIDE,
     guided_galaxies.GUIDE,
     guided_logbooks.GUIDE,
-    guided_street.GUIDE,
     guided_wells.GUIDE,
 ]
 DEFAULT_GUIDE_ID = guided.SAMPLE.id

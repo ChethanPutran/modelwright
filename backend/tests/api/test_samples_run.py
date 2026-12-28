@@ -26,7 +26,6 @@ from backend.core.pipeline.engine.templates import MODALITY_LABELS
 from backend.core.platform.config import settings
 from backend.core.platform.first_party import provided
 
-DOWNLOADS = {"captioned_shapes"}  # needs a pretrained model from the Hub
 SHORT: dict[str, dict[str, Any]] = {
     "training": {"max_steps": 2, "num_epochs": 1, "batch_size": "8"},
     "finetuning": {"max_steps": 1, "batch_size": 2, "num_generations": 2, "max_new_tokens": 4},
@@ -34,7 +33,8 @@ SHORT: dict[str, dict[str, Any]] = {
 }
 
 
-# The modules with the samples of the plugins whose content came from the core (D27 step 3).
+# The modules with the samples of the plugins whose content came from the core (D27 step 3). The vision plugin's is not
+# here: it needs a pretrained model from the Hub.
 PLUGIN_SAMPLES = {"modelwright-graph": "content", "modelwright-timeseries": "content", "modelwright-audio": "samples",
                   "modelwright-video": "samples"}  # fmt: skip
 
@@ -109,7 +109,7 @@ async def _run(document: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-@pytest.mark.parametrize("sample", [s for s in SAMPLES if s.id not in DOWNLOADS], ids=lambda s: s.id)
+@pytest.mark.parametrize("sample", SAMPLES, ids=lambda s: s.id)
 def test_a_sample_pipeline_runs_to_its_end(sample: Sample) -> None:
     document = _created(sample)[TRAINING]
     result = asyncio.run(_run(document))

@@ -14,6 +14,7 @@ from importlib import import_module
 from pathlib import Path
 from types import ModuleType
 
+from backend.core.engines.ml.backends import BACKENDS
 from backend.core.engines.ml.modalities import MODALITIES
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
 from backend.core.engines.model_studio.components import COMPONENTS
@@ -57,7 +58,8 @@ def registered(package: str) -> Iterator[ModuleType]:
 @contextmanager
 def without_plugin_entries(kind: str) -> Iterator[None]:
     """As on a server without the first-party plugins that provide entries of ``kind``, whatever was loaded before."""
-    entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS}[kind]
+    entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
+               "training_backend": BACKENDS._entries}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
     before = dict(entries)
     for key in before:

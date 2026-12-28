@@ -56,7 +56,6 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/deployment/test_stored_inputs.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_light_finetuning.py`
-- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
@@ -72,5 +71,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
 - `backend/tests/video/test_video.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

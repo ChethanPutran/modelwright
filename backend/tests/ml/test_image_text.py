@@ -305,64 +305,6 @@ def _annotated(root: Path) -> Path:
     return root
 
 
-def test_image_annotation_clips_boxes_scales_them_with_the_image_and_counts_drops(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.image_annotation.data import accepts as ann_accepts
-    from backend.core.engines.ml.modalities.image_annotation.data import read_images
-
-    modality = get_modality("image_annotation")
-    assert modality.available and not modality.trainable
-    root = _annotated(tmp_path / "raw")
-    assert ann_accepts(root) and not accepts(root)
-    result = modality.require("featurize")(
-        str(root),
-        tmp_path / "clean",
-        FeaturizeConfig(modality="image_annotation", max_image_side=100, validation_split=0.0),
-    )
-    stats = result["stats"]
-    assert stats["images"] == 3 and stats["boxes"] == 3 and stats["negatives"] == 1
-    assert stats["classes"] == {"cat": 1, "dog": 2}
-    assert stats["dropped"] == {
-        "invalid_box": 3,
-        "box_outside_image": 1,
-        "duplicate_image": 1,
-        "undecodable_image": 1,
-        "missing_image": 1,
-    }
-    images = read_images(tmp_path / "clean")
-    first = images[0]
-    assert Image.open(first.image).size == (100, 50)  # 200x100 scaled by 0.5, the boxes with it
-    assert [(b.label, b.x, b.y, b.width, b.height) for b in first.boxes] == [
-        ("cat", 5.0, 5.0, 25.0, 20.0),
-        ("dog", 75.0, 30.0, 25.0, 20.0),
-    ]
-    assert [(i.split, len(i.boxes)) for i in images] == [("train", 2), ("test", 1), ("train", 0)]
-    assert [len(i.boxes) for i in read_images(tmp_path / "clean", "test")] == [1]
-
-
-def test_read_images_refuses_malformed_rows(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.image_annotation.data import read_images
-
-    root = tmp_path / "d"
-    _image(root / "images" / "a.png", (1, 2, 3))
-    for row, message in (
-        ({"image": "images/x.png", "annotations": []}, "missing or outside"),
-        ({"image": "images/a.png", "annotations": "cat"}, "must be a list"),
-        ({"image": "images/a.png", "annotations": [{"label": "c", "bbox": [0, 0, -1, 2]}]}, "needs a label and a bbox"),
-        (
-            {
-                "image": "images/a.png",
-                "width": 10,
-                "height": 10,
-                "annotations": [{"label": "c", "bbox": [5, 5, 10, 10]}],
-            },
-            "outside the 10x10 image",
-        ),
-    ):
-        (root / "annotations.jsonl").write_text(json.dumps(row) + "\n")
-        with pytest.raises(PairError, match=message):
-            read_images(root)
-
-
 def test_the_explorer_lists_audio_and_annotation_datasets(tmp_path: Path) -> None:
     import shutil
 

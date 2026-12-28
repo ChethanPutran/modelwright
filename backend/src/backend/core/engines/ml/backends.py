@@ -6,9 +6,13 @@ docs/architecture/modality-generalization.md; `core.ml` cannot import it, so it 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from importlib import import_module
+from typing import Any
 
 from backend.core.engines.ml.registry import Registry
+from backend.core.platform.first_party import install_hint, provider
 
 DEFAULT_BACKEND = "hf-transformers"
 
@@ -35,21 +39,20 @@ BACKENDS.register(
 )
 
 
-BACKENDS.register(
-    "hf-vlm",
-    Backend(
-        "hf-vlm",
-        "Hugging Face vision-language models (LoRA)",
-        modalities=("image_text", "multimodal"),
-        tasks=("image_captioning",),
-        trainer="backend.core.engines.ml.modalities.image_text.trainer:train_vlm",
-    ),
-)
-
-
 def backend_for(modality: str, task: str) -> Backend:
     for name in BACKENDS:
         b = BACKENDS.get(name)
         if modality in b.modalities and task in b.tasks:
             return b
     raise ValueError(f"No backend trains task {task!r} on {modality!r} data yet")
+
+
+def load_trainer(name: str) -> Callable[..., dict[str, Any]]:
+    """The training function of a backend; ValueError naming the first-party plugin that brings it when it is not here."""
+    plugin = provider("training_backend", name) if name not in BACKENDS else None
+    if plugin is not None:
+        label = plugin.provides["training_backend"][name]
+        raise ValueError(f"To train {label}, {install_hint(plugin)}")
+    module, _, function = BACKENDS.get(name).trainer.partition(":")
+    trainer: Callable[..., dict[str, Any]] = getattr(import_module(module), function)
+    return trainer

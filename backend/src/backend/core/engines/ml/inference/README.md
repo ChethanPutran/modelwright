@@ -36,6 +36,6 @@ None.
 
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

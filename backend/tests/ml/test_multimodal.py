@@ -7,10 +7,12 @@ import json
 import re
 import shutil
 import wave
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from first_party_plugins import registered, use
 from PIL import Image
 
 from backend.core.engines.datasets import explorer
@@ -21,13 +23,22 @@ from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.ml.modalities.image_text.data import PairError
 from backend.core.engines.ml.modalities.image_text.data import accepts as image_text_accepts
-from backend.core.engines.ml.modalities.image_text.trainer import PairBatcher, VLMTrainingParams, train_vlm
+from backend.core.engines.ml.modalities.image_text.vlm import PairBatcher, VLMTrainingParams
 from backend.core.engines.ml.modalities.multimodal.data import MULTIMODAL, accepts, read_examples
 from backend.core.engines.ml.modalities.multimodal.pairs import NotTrainableError, vlm_pairs
 from backend.core.engines.ml.tasks import check_task
 from backend.core.pipeline.engine import stage_catalog
 
 from .vlm_fixtures import CAPTIONS, COLOURS, build_tiny_vlm
+
+use("modelwright-vision")
+from modelwright_vision.trainer import train_vlm
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-vision"):
+        yield
 
 
 def _image(path: Path, rgb: tuple[int, int, int], size: tuple[int, int] = (40, 30)) -> None:

@@ -3,19 +3,29 @@ resume (D24 phase 3). A tiny LLaVA model built from config, no downloads, CPU, a
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 import torch
+from first_party_plugins import registered, use
+from ml.vlm_fixtures import build_pairs, build_tiny_vlm
 
 from backend.core.engines.ml.backends import backend_for
 from backend.core.engines.ml.modalities.image_text.data import read_pairs
-from backend.core.engines.ml.modalities.image_text.trainer import PairBatcher, VLMTrainingParams, train_vlm
+from backend.core.engines.ml.modalities.image_text.vlm import PairBatcher, VLMTrainingParams
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
 
-from .vlm_fixtures import build_pairs, build_tiny_vlm
+use("modelwright-vision")
+from modelwright_vision.trainer import train_vlm
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-vision"):
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -253,7 +263,10 @@ def test_evaluation_scores_captions_and_lists_the_wrong_ones_first(trained: Path
 
     seen: list[float] = []
     result = evaluate_vlm(
-        str(trained), str(build_pairs(tmp_path / "data")), batch_size=3, max_new_tokens=6,
+        str(trained),
+        str(build_pairs(tmp_path / "data")),
+        batch_size=3,
+        max_new_tokens=6,
         report=lambda p, m: seen.append(p),
     )
     m = result["metrics"]
@@ -266,7 +279,9 @@ def test_evaluation_scores_captions_and_lists_the_wrong_ones_first(trained: Path
     assert flags == sorted(flags)  # False before True
 
 
-def test_evaluation_uses_the_test_split_when_there_is_one_and_says_when_it_samples_train(trained: Path, tmp_path: Path) -> None:
+def test_evaluation_uses_the_test_split_when_there_is_one_and_says_when_it_samples_train(
+    trained: Path, tmp_path: Path
+) -> None:
     import json
 
     from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
@@ -282,7 +297,11 @@ def test_evaluation_uses_the_test_split_when_there_is_one_and_says_when_it_sampl
         row["split"] = "train"
     (data / "manifest.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     sampled = evaluate_vlm(str(trained), str(data), max_images=2, max_new_tokens=4)
-    assert sampled["split"] == "train" and sampled["metrics"]["images"] == 2 and "sample of the training split" in sampled["note"]
+    assert (
+        sampled["split"] == "train"
+        and sampled["metrics"]["images"] == 2
+        and "sample of the training split" in sampled["note"]
+    )
 
 
 @pytest.mark.asyncio
@@ -292,8 +311,14 @@ async def test_the_evaluation_stage_reports_caption_metrics_and_checks_criteria(
 
     job = build_job(
         "evaluation",
-        {"model_path": str(trained), "dataset_path": str(build_pairs(tmp_path / "data")), "batch_size": 2,
-         "max_batches": 2, "criteria": "bleu4 >= 0, perplexity >= 1", "fail_on_criteria": True},
+        {
+            "model_path": str(trained),
+            "dataset_path": str(build_pairs(tmp_path / "data")),
+            "batch_size": 2,
+            "max_batches": 2,
+            "criteria": "bleu4 >= 0, perplexity >= 1",
+            "fail_on_criteria": True,
+        },
     )
     job.metadata["project_id"] = "default"
     result = await EvaluationHandler().execute(job)
@@ -323,7 +348,9 @@ def _vlm_server(trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, 
 
     from backend.core.engines.ml.serving import deploy
 
-    monkeypatch.setattr(deploy, "_versions", lambda: {"torch": "2.14.0", "transformers": "5.0.0", "torchvision": "0.29.2"})
+    monkeypatch.setattr(
+        deploy, "_versions", lambda: {"torch": "2.14.0", "transformers": "5.0.0", "torchvision": "0.29.2"}
+    )
     ctx = deploy.build_context(str(trained), tmp_path / "ctx")
     monkeypatch.setenv("MODEL_DIR", str(ctx / "model"))
     for key, value in env.items():
@@ -347,7 +374,9 @@ def test_the_build_context_for_a_vlm_ships_the_runtime_and_a_matching_dockerfile
     assert not (ctx / "model" / "checkpoints").exists() and not (ctx / "model" / "lora_adapter").exists()
 
 
-def test_the_build_context_refuses_a_vlm_without_torchvision(trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_build_context_refuses_a_vlm_without_torchvision(
+    trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from backend.core.engines.ml.serving import deploy
 
     monkeypatch.setattr(deploy, "_versions", lambda: {"torch": "2.14.0", "transformers": "5.0.0", "torchvision": ""})
@@ -355,7 +384,9 @@ def test_the_build_context_refuses_a_vlm_without_torchvision(trained: Path, tmp_
         deploy.build_context(str(trained), tmp_path / "ctx")
 
 
-def test_the_server_captions_an_image_on_both_routes(trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_server_captions_an_image_on_both_routes(
+    trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _, client = _vlm_server(trained, tmp_path, monkeypatch)
     assert client.get("/health").json()["status"] == "ok"
     info = client.get("/info").json()
@@ -369,7 +400,9 @@ def test_the_server_captions_an_image_on_both_routes(trained: Path, tmp_path: Pa
     again = client.post("/caption", json={"image": f"data:image/png;base64,{_png_b64()}", "max_new_tokens": 5}).json()
     assert again["caption"] == body["caption"]  # greedy: the same image gives the same caption
 
-    shared = client.post("/predict", json={"inputs": [_png_b64(), _png_b64((0, 0, 200))], "parameters": {"max_new_tokens": 5}})
+    shared = client.post(
+        "/predict", json={"inputs": [_png_b64(), _png_b64((0, 0, 200))], "parameters": {"max_new_tokens": 5}}
+    )
     assert shared.status_code == 200, shared.text
     predictions = shared.json()["predictions"]
     assert len(predictions) == 2 and predictions[0]["caption"] == body["caption"]
@@ -442,7 +475,9 @@ def test_batch_inference_stops_and_keeps_the_captions_written(trained: Path, tmp
 
     seen = {"rows": 0}
     summary = run_batch_inference(
-        str(trained), str(build_pairs(tmp_path / "data")), tmp_path / "out",
+        str(trained),
+        str(build_pairs(tmp_path / "data")),
+        tmp_path / "out",
         BatchInferenceConfig(batch_size=4, max_new_tokens=3).model_dump(),
         RunHooks(
             report=lambda p, m, x: seen.update(rows=x.get("rows", seen["rows"])),

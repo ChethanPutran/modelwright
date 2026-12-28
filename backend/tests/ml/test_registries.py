@@ -64,8 +64,9 @@ def test_training_catalog_offers_modalities_from_the_registry():
     missing = {name for name, _, _ in provided("modality") if name not in MODALITIES}  # first-party plugins not here
     assert set(options) == set(MODALITIES) | missing
     # recordings with texts and pictures with boxes can be featurized but have no trainer of their own yet (D24 phase 3)
-    # (audio_text is the audio plugin's: disabled here either way)
-    assert {name for name, o in options.items() if o.get("disabled")} == {"audio_text", "image_annotation"} | missing
+    # (they are the audio and vision plugins': disabled here either way)
+    assert {name for name, o in options.items() if o.get("disabled")} - {"audio_text", "image_annotation"} == missing - {
+        "audio_text", "image_annotation"}
 
 
 def test_load_dataset_picks_the_modality_that_accepts_the_path(tmp_path):

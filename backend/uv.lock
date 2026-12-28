@@ -631,6 +631,9 @@ plugin-timeseries = [
 plugin-video = [
     { name = "modelwright-video" },
 ]
+plugin-vision = [
+    { name = "modelwright-vision" },
+]
 plugin-web-text = [
     { name = "modelwright-web-text" },
 ]
@@ -683,6 +686,7 @@ requires-dist = [
     { name = "modelwright-spark", marker = "extra == 'plugin-spark'", editable = "../plugins/modelwright-spark" },
     { name = "modelwright-timeseries", marker = "extra == 'plugin-timeseries'", editable = "../plugins/modelwright-timeseries" },
     { name = "modelwright-video", marker = "extra == 'plugin-video'", editable = "../plugins/modelwright-video" },
+    { name = "modelwright-vision", marker = "extra == 'plugin-vision'", editable = "../plugins/modelwright-vision" },
     { name = "modelwright-web-text", marker = "extra == 'plugin-web-text'", editable = "../plugins/modelwright-web-text" },
     { name = "numpy", specifier = "==2.4.1" },
     { name = "nvidia-ml-py", specifier = ">=13.580" },
@@ -719,7 +723,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "cloud-storage", "qlora", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "cloud-storage", "qlora", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3435,6 +3439,11 @@ source = { editable = "../plugins/modelwright-timeseries" }
 name = "modelwright-video"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-video" }
+
+[[package]]
+name = "modelwright-vision"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-vision" }
 
 [[package]]
 name = "modelwright-web-text"
