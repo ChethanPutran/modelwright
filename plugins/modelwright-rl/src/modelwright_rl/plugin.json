@@ -1,10 +1,11 @@
 {
   "name": "modelwright-rl",
   "version": "0.1.0",
-  "description": "Reinforcement learning: environments (a gridworld, a rover world, Gymnasium when installed), recorded episodes, DQN and PPO policies as Model Studio graphs, and their evaluation over seeds and variations.",
+  "description": "Reinforcement learning: environments (a gridworld, a rover world, Gymnasium when installed), recorded episodes, DQN, PPO and SAC policies as Model Studio graphs, behaviour cloning from episodes, their evaluation over seeds and variations, and ready pipelines.",
   "kinds": [
     "environment",
-    "stage"
+    "stage",
+    "content"
   ],
   "plugin_api": "2.0"
 }

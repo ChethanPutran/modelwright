@@ -9,7 +9,7 @@ platform exactly as it was.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
@@ -167,15 +167,16 @@ class PluginContext:
         graph_templates: Sequence[dict[str, Any]] = (),
         samples: Sequence[Sample] = (),
         guides: Sequence[Guide] = (),
+        modality_labels: Mapping[str, str] | None = None,
     ) -> None:
         """Add pipeline templates, Model Studio graph templates, samples and guided projects (kind ``content``). Ids
         must be new; a pipeline template must pass the built-in templates' checks; a sample may name the plugin's own
-        templates."""
+        templates. ``modality_labels`` adds template gallery groups (id to label) the plugin's templates use."""
         self._require_kind("content")
         from backend.core.features.plugins.content import ContentError, add_content
 
         try:
-            self._undo.append(add_content(pipeline_templates, graph_templates, samples, guides))
+            self._undo.append(add_content(pipeline_templates, graph_templates, samples, guides, modality_labels))
         except ContentError as exc:
             raise PluginError(str(exc)) from exc
 

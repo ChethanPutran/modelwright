@@ -6,7 +6,8 @@ A trained policy is a folder (the artifact kind ``policy``):
 
 - ``graph.json``: the model package; ``model.py``: the code generated from it; ``weights.safetensors``: its weights;
 - ``spec.json``: ``kind`` "policy", the algorithm, the environment and its options, the observation size, the action
-  space and, for continuous actions, the log standard deviation the policy samples with.
+  space and, for continuous actions, the log standard deviation the policy samples with (PPO) or ``squash`` (SAC:
+  the network gives a mean and a log spread per action; the action is the mean through tanh, scaled to the bounds).
 """
 
 from __future__ import annotations
@@ -149,7 +150,16 @@ class Policy:
             out = self.net(self._torch.from_numpy(flat(observation)).unsqueeze(0))[0].numpy()
         if self.actions.kind == "discrete":
             return int(out.argmax())
+        if self.spec.get("squash"):  # SAC: the first half is the mean, squashed into the bounds
+            return squash(out[: self.actions.size], self.actions).tolist()
         return clip_action(out, self.actions).tolist()
+
+
+def squash(values: np.ndarray, actions: Actions) -> np.ndarray:
+    """``tanh`` of ``values``, scaled from (-1, 1) to the action bounds."""
+    low = -1.0 if actions.low is None else actions.low
+    high = 1.0 if actions.high is None else actions.high
+    return low + (np.tanh(values) + 1) * (high - low) / 2
 
 
 def clip_action(values: np.ndarray, actions: Actions) -> np.ndarray:
