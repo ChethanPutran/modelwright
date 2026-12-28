@@ -7,6 +7,9 @@ from typing import Any
 from backend.core.features.samples import data, data_jellyfish, data_language, data_media
 from backend.core.features.samples.catalog import Sample
 
+# Training settings of the small video generators on their generated clips.
+_SMALL_CLIPS: dict[str, Any] = {"max_steps": 0, "batch_size": "16", "learning_rate": 1e-3, "ema_decay": 0.995}
+
 # Small enough to train on a CPU: a GPT for texts of one or two sentences. The settings of the language samples were
 # chosen by running them: enough steps for clean sentences, and a leash (method_beta) that keeps them clean.
 _SMALL_TEXTS: dict[str, dict[str, Any]] = {
@@ -290,6 +293,34 @@ SAMPLES: list[Sample] = [
         graph_template="video_vae",
         task_id="vae",
         more_graphs={"{generator_graph}": "latent_video_dit"},
+    ),
+    Sample(
+        id="sharp_jellyfish",
+        title="Sharp jellyfish",
+        modality="video",
+        modality_label="Video",
+        description="Poor copies of jellyfish clips, a sixteenth of the pixels and noisy, become sharp clips again.",
+        data_summary=f"{data_jellyfish.JELLYFISH} generated clips",
+        estimate="about 45 minutes on CPU",
+        pipeline_template_id="video_enhancement",
+        generate=data_jellyfish.jellyfish_zip,
+        settings={"training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 120, **_SMALL_CLIPS}},
+        graph_template="video_enhancer",
+        task_id="flow_matching",
+    ),
+    Sample(
+        id="jellyfish_edits",
+        title="Jellyfish edits",
+        modality="video",
+        modality_label="Video",
+        description="A clip and a sentence such as 'make it blue' or 'mirror it' become the changed clip.",
+        data_summary=f"{data_jellyfish.EDITS} generated pairs of clips with an instruction",
+        estimate="about 50 minutes on CPU",
+        pipeline_template_id="video_editing",
+        generate=data_jellyfish.edits_zip,
+        settings={"training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 150, **_SMALL_CLIPS}},
+        graph_template="video_editor",
+        task_id="flow_matching",
     ),
     Sample(
         id="shape_painter",

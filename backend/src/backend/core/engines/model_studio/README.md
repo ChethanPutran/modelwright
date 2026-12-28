@@ -25,6 +25,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `component_packs_transformer.py`: Our own multi-head attention and Transformer layer: the modules behind ``core.attn.*`` in the generated code.
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
 - `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
+- `conditions.py`: What a generator is told besides the noise and the time: a source picture or clip, an instruction, a label, numbers.
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
 - `custom_components.py`: Custom components of a project (the ComponentLibrary screen, d21): drafts, tests and registration.
 - `custom_lowering.py`: Registered custom components as graph components (ISS-0123, d21).
@@ -61,6 +62,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `templates_graph.py`: Model Studio templates for graphs (networks): one answer per node, and one per graph.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
+- `templates_video.py`: Starter graphs that make video: diffusion Transformers over the cubes of a clip (plain, looped, in a latent space, from a source clip and an instruction) and the video autoencoder. The diffusion and flow-matching programs train them all but the autoencoder, which the VAE program trains.
 - `trainability.py`: What each node of a graph is, for training: a component, a library module or neither (D3).
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
@@ -111,6 +113,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_code_sync.py`
 - `backend/tests/model_studio/test_component_packs.py`
 - `backend/tests/model_studio/test_component_packs_flow_pointcloud.py`
+- `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distillation.py`

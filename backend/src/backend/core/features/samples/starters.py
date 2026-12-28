@@ -28,6 +28,8 @@ _STARTERS: dict[str, Sample] = {
     "image_captioning": sample("captioned_shapes"),
     "video_classifier": sample("moving_balls"),
     "video_generation": sample("deep_sea_codes"),
+    "video_enhancement": sample("sharp_jellyfish"),
+    "video_editing": sample("jellyfish_edits"),
     "graph_classifier": sample("networks"),
     "video_text_data": sample("captioned_clips"),
 }

@@ -420,8 +420,8 @@ a small model with generated data that runs on a CPU, or says that it needs a GP
 - [x] V02 video diffusion Transformer: the template `video_dit` and the guided project "Deep-sea film".
 - [x] V01 video latent diffusion: the templates `video_vae` and `latent_video_dit`, and the pipeline `video_generation`.
 - [x] V08 looped video generator: the template `looped_video_dit` (`pack.diffusion.LoopedDiT@1`).
-- [ ] Clips as model output, with flow matching: V06 video enhancement (a low-quality clip as input), V07 conditional video
-  editing (a clip and an instruction as input).
+- [x] V06 video enhancement: the template `video_enhancer`, the pipeline `video_enhancement` and the sample "Sharp jellyfish".
+- [x] V07 conditional video editing: the template `video_editor`, the pipeline `video_editing` and the sample "Jellyfish edits".
 - [ ] Clips as tokens (a video VQ tokenizer first): V03 autoregressive video, V04 masked video generation, V05 video world
   model (next frame from the past frames and an action).
 - [ ] Sound as model output: A03 audio diffusion / flow matching, A08 sound effects from a label or text, A05 text to music.

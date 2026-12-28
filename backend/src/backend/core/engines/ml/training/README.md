@@ -47,6 +47,7 @@ None.
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_muon.py`
 - `backend/tests/ml/test_vlm_distributed.py`
+- `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
