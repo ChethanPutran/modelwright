@@ -218,7 +218,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [ ] Step 1: the plugin kinds of D27 §5 and the viewers of §6, each with a test plugin; plugin API 2.0. One pull
     request each:
     - [x] Plugin API 2.0 (1.x plugins still load), `modality` and `training_program`. Branch `feat/plugin-api-2`.
-    - [ ] `optimization` and `evaluator`.
+    - [x] `optimization` and `evaluator`, and `made_by_plugin.json` naming the plugin that made a model. Branch
+      `feat/plugin-optimizations-evaluators`.
     - [ ] `content` (samples, templates, pipelines, guided projects).
     - [ ] `stage` (config model, handler, resolver inputs and outputs, catalog entry).
     - [ ] `environment` (for `modelwright-rl` and `modelwright-robotics`).

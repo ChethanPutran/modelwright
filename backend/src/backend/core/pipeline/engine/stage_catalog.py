@@ -1288,7 +1288,10 @@ def _optimization() -> dict[str, Any]:
         "half_precision": "Half precision (bfloat16, half the size)",
         "onnx": "ONNX export (Model Studio graph models)",
     }
+    from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+
     options = [_opt(t, labels.get(t, t)) for t in SUPPORTED]
+    options += [_opt(m.id, m.label) for m in map(OPTIMIZATIONS.get, OPTIMIZATIONS)]  # from plugins (D27 §5)
     options += [
         _opt("distillation", "Knowledge distillation", disabled=True),
     ]

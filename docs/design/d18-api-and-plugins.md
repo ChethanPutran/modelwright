@@ -238,8 +238,15 @@ Plugin API 2.0 ([d27](d27-core-and-plugins.md) §5) adds kinds one registry at a
 is valid in a manifest and marks the plugin incompatible. Kind `modality` registers a `Modality`
 (`PluginContext.register_modality`) and kind `training_program` a `ProgramSpec` (`register_training_program`), in the
 shared registries the training, featurize and optimization stages read; a name in use, a built-in one included, is
-refused. A pipeline worker that meets a modality or program it does not know loads the plugins first
-(`ensure_known`).
+refused. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+`ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
+its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
+`Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose
+`accepts(model_path)` takes the model, in place of the built-in evaluations, and keeps its metrics, summary and report.
+A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
+reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
+worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins
+first (`ensure_known`).
 
 Discovery flow:
 
