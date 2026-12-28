@@ -27,6 +27,10 @@ class Registry[T]:
             raise ValueError(f"{self.kind} {name!r} is already registered")
         self._entries[name] = entry
 
+    def unregister(self, name: str) -> None:
+        """Remove an entry, as a plugin that registered it is switched off; an unknown name is ignored."""
+        self._entries.pop(name, None)
+
     def get(self, name: str) -> T:
         try:
             entry = self._entries[name]

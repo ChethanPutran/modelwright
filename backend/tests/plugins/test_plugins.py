@@ -155,8 +155,11 @@ def test_manifest_is_validated_and_checked_for_compatibility() -> None:
     ):
         with pytest.raises(ValueError):
             PluginManifest.model_validate(bad)
-    assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": "2.0"})) or "")
-    assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": "1.9"})) or "")
+    # API 2.0 only added kinds: a plugin written for any 1.x still loads (D27 §7).
+    for loads in ("1.0", "1.9", "2.0"):
+        assert compatibility(ok.model_copy(update={"plugin_api": loads})) is None
+    for refused in ("0.9", "2.1", "3.0"):
+        assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": refused})) or "")
     assert "no registry" in (compatibility(ok.model_copy(update={"kinds": ["connector"]})) or "")
 
 
@@ -339,7 +342,7 @@ def client(tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch) -> I
 
 def test_list_register_and_update_routes(client: TestClient) -> None:
     catalog = client.get("/api/v1/plugins").json()
-    assert catalog["plugin_api_version"] == "1.0"
+    assert catalog["plugin_api_version"] == "2.0"
     assert [p["id"] for p in catalog["items"]] == ["acme-layers", "net-plugin"]
     acme = catalog["items"][0]
     assert acme["status"] == "loaded" and acme["source"] == {"type": "pip", "ref": "fake_acme"}

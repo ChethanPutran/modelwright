@@ -78,7 +78,7 @@ class PluginFailure(Contract):
 
 class PluginCatalog(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
-        "plugin_api_version": "1.0",
+        "plugin_api_version": "2.0",
         "kinds": [
             {"id": "component", "label": "Components"},
             {"id": "stage", "label": "Stages"},

@@ -234,6 +234,12 @@ of a disabled plugin is refused with a message that says so. `modelwright-web-te
 way. Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
 data-pipeline stage) load the enabled plugins with `ensure_plugins_loaded()`, which reads the state file but never
 writes it; only the API process writes plugin state.
+Plugin API 2.0 ([d27](d27-core-and-plugins.md) §5) adds kinds one registry at a time; a kind without its registry yet
+is valid in a manifest and marks the plugin incompatible. Kind `modality` registers a `Modality`
+(`PluginContext.register_modality`) and kind `training_program` a `ProgramSpec` (`register_training_program`), in the
+shared registries the training, featurize and optimization stages read; a name in use, a built-in one included, is
+refused. A pipeline worker that meets a modality or program it does not know loads the plugins first
+(`ensure_known`).
 
 Discovery flow:
 
@@ -430,6 +436,8 @@ The `platform_plugin` SDK (`Connector`, `ConnectorContext`, `SourceInfo`...) is 
 ### 6.6 Versioning and compatibility
 
 - Plugin items are semantically versioned; graphs and recipes pin `id@version` for every node, so an upgrade never silently changes a saved graph. The editor offers "upgrade node" with a diff of params and ports; manifests may declare `migrations` (param renames, defaults) for minor upgrades.
+- The plugin API is 2.0. A plugin written for any 1.x still loads, since 2.0 only added kinds; one written for a newer
+  minor or major version is refused with the reason.
 - `requires.platform` is checked against the plugin API version (`platform_plugin` semver), not the app version. The plugin API follows a deprecation policy (one minor release of warnings before removal).
 - Runs record exact plugin package versions and wheel digests in the reproducibility record ([d16](d16-storage-and-experiments.md)); runtime images are derived per set of plugin versions and cached.
 - Multiple versions of one plugin can coexist in the catalog; a single run uses one version of each package (Python cannot import two versions in one process).
