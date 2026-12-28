@@ -17,6 +17,7 @@ from backend.core.engines.ml.training.options import DistributedConfig, OptimExt
 from backend.core.engines.ml.training.programs import (
     LATENT_PROGRAMS,
     PROGRAMS,
+    TOKEN_PROGRAMS,
     ProgramParams,
     parse_options,
     run_program,
@@ -59,11 +60,13 @@ def _program_options(c: Any) -> dict[str, Any]:
         check_input_path(str(options["tokenizer_path"]), "program_options tokenizer_path")
     elif getattr(c, "tokenizer_path", ""):
         options["tokenizer_path"] = c.tokenizer_path
+    if c.graph_task in TOKEN_PROGRAMS and not c.latent_space:
+        raise ValueError("Token generation works on the codes of a tokenizer; turn on 'Generate in a latent space'")
     if c.latent_space:
         if c.graph_task not in LATENT_PROGRAMS:
             raise ValueError(f"A latent space works with {' or '.join(LATENT_PROGRAMS)}, not with {c.graph_task}")
         if not c.autoencoder:
-            raise ValueError("Generating in a latent space needs an autoencoder: train one with the VAE program first")
+            raise ValueError("Generating in a latent space needs an autoencoder: train one with the VAE or tokenizer program first")
         options["autoencoder"] = c.autoencoder
     if getattr(c, "target_column", "") and "target_field" not in options:  # the records program's target
         options["target_field"] = c.target_column

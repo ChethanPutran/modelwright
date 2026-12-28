@@ -475,7 +475,7 @@ def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -
     by_id = {m["modality"]: [t["id"] for t in m["tasks"]] for m in modalities}
     assert by_id == {
         "vision": ["classification", "visual_question_answering", "diffusion"],
-        "video": ["classification", "flow_matching", "vae"],
+        "video": ["classification", "flow_matching", "vae", "tokenizer", "token_autoregressive", "token_masked"],
         "text": ["classification", "language_modeling", "masked_language_modeling", "seq2seq"],
         "tabular": ["regression", "classification"],
         "time_series": ["classification", "forecasting"],

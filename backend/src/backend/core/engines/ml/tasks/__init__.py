@@ -77,6 +77,18 @@ TASKS.register(
     "flow_matching",
     Task("flow_matching", "Flow matching", ("loss", "moment_gap"), (), ("image", "video", "tabular")),
 )
+TASKS.register(
+    "tokenizer",
+    Task("tokenizer", "Tokenizer for pictures and clips", ("loss", "recon", "tokens_used"), (), ("image", "video")),
+)
+TASKS.register(
+    "token_autoregressive",
+    Task("token_autoregressive", "Token generation, one by one", ("loss", "moment_gap"), (), ("image", "video")),
+)
+TASKS.register(
+    "token_masked",
+    Task("token_masked", "Token generation by filling in", ("loss", "moment_gap"), (), ("image", "video")),
+)
 
 
 def get_task(name: str | None = None) -> Task:

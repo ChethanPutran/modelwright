@@ -16,6 +16,7 @@ from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates_graph import graph_templates
 from backend.core.engines.model_studio.templates_language import language_templates
 from backend.core.engines.model_studio.templates_modern import modern_templates
+from backend.core.engines.model_studio.templates_tokens import token_templates
 from backend.core.engines.model_studio.templates_video import video_templates
 from backend.core.engines.model_studio.validator import analyze, report
 
@@ -411,7 +412,7 @@ def _gallery() -> list[dict[str, Any]]:
     """The templates above, the language / vision-transformer ones and the recent ones, with the blank graph last."""
     base = _templates()
     blank = [t for t in base if t["id"] == "blank"]
-    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + video_templates() + graph_templates() + blank
+    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + video_templates() + token_templates() + graph_templates() + blank
 
 
 TEMPLATES = _gallery()

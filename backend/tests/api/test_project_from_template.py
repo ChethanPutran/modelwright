@@ -42,6 +42,9 @@ WITH_DATA = {
     "video_generation": "video_folder",
     "video_enhancement": "video_folder",
     "video_editing": "video_text",
+    "autoregressive_video": "video_folder",
+    "masked_video_generation": "video_folder",
+    "video_world_model": "video_text",
     "graph_classifier": "text",
     "video_text_data": "video_text",
 }

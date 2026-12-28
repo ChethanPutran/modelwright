@@ -303,6 +303,99 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="About 50 minutes on the CPU for tiny clips; a GPU for larger ones",
     ),
     TemplateDef(
+        id="autoregressive_video",
+        name="Autoregressive video",
+        summary="Turn clips into tokens, then write new ones token by token.",
+        description=(
+            "A tokenizer turns every clip into a row of tokens. A causal Transformer then learns to write such rows, as a "
+            "language model writes words, and the tokenizer turns them into clips."
+        ),
+        modality="video",
+        tags=["model studio", "autoregressive", "tokenizer", "generative", "video"],
+        chips=["Clips", "Tokens", "Writer"],
+        source="Folder of clips",
+        steps=[
+            _step(
+                "tokenizer", "training", "Video tokenizer", "train", modality="video", model_type="graph",
+                graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "Token writer", "train", modality="video", model_type="graph",
+                graph_task="token_autoregressive", latent_space=True,
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Video tokenizer template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="A folder of short clips."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Autoregressive video template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same clips."),
+        ],
+        provide="A folder of short clips, in one or more sub-folders.",
+        estimate="About 30 minutes on the CPU for tiny clips; a GPU for larger ones",
+    ),
+    TemplateDef(
+        id="masked_video_generation",
+        name="Masked video generation",
+        summary="Turn clips into tokens, then learn to fill in hidden ones.",
+        description=(
+            "A tokenizer turns every clip into a row of tokens. A Transformer then learns to fill in tokens that are hidden, "
+            "so it makes a clip in about twelve passes instead of one pass for every token."
+        ),
+        modality="video",
+        tags=["model studio", "masked", "tokenizer", "generative", "video"],
+        chips=["Clips", "Tokens", "Fill in"],
+        source="Folder of clips",
+        steps=[
+            _step(
+                "tokenizer", "training", "Video tokenizer", "train", modality="video", model_type="graph",
+                graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "Token filler", "train", modality="video", model_type="graph",
+                graph_task="token_masked", latent_space=True,
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Video tokenizer template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="A folder of short clips."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Masked video generation template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same clips."),
+        ],
+        provide="A folder of short clips, in one or more sub-folders.",
+        estimate="About 30 minutes on the CPU for tiny clips; a GPU for larger ones",
+    ),
+    TemplateDef(
+        id="video_world_model",
+        name="Video world model",
+        summary="Predict the next frames of a clip from actions.",
+        description=(
+            "A tokenizer turns every clip into tokens. A Transformer then sees the first two frames and a list of actions, and "
+            "writes the frames that follow. The page of the run shows what really happened above what the model expects."
+        ),
+        modality="video",
+        tags=["model studio", "world model", "tokenizer", "video"],
+        chips=["Clips", "Actions", "Next frames"],
+        source="Clips with actions",
+        steps=[
+            _step(
+                "tokenizer", "training", "Video tokenizer", "train", modality="video", model_type="graph",
+                graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "World model", "train", modality="video_text", model_type="graph",
+                graph_task="token_autoregressive", latent_space=True, program_options="keep=64,temperature=0.1,target_field=video",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Video tokenizer template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="videos/ and manifest.jsonl."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Video world model template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same clips."),
+        ],
+        provide="videos/ and a manifest.jsonl of video and action (a number for every step after the first).",
+        estimate="About 30 minutes on the CPU for tiny clips; a GPU for larger ones",
+    ),
+    TemplateDef(
         id="graph_classifier",
         name="Graph classifier",
         summary="Tell networks apart by their structure.",

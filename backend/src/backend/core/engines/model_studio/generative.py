@@ -42,6 +42,8 @@ from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
 from backend.core.engines.model_studio.conditions import (
+    CLIP_AXES,
+    IMAGE_AXES,
     Conditioned,
     Conditions,
     dataset_folder,
@@ -50,7 +52,7 @@ from backend.core.engines.model_studio.conditions import (
     read_conditions,
 )
 from backend.core.engines.model_studio.gan import GanSpec, _load_real
-from backend.core.engines.model_studio.latent import LatentSpace
+from backend.core.engines.model_studio.latent import Codec, LatentSpace
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.trainer import build_module
 from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
@@ -58,7 +60,6 @@ from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, anal
 VAE_OUTPUTS = ("recon", "mu", "logvar")
 DIFFUSION_INPUTS = 2
 SAMPLE_COUNT = 256
-IMAGE_AXES, CLIP_AXES = 3, 4  # [C, H, W], [C, T, H, W]
 CLIP_SAMPLE_COUNT = 32  # a clip takes many times as long to make as a picture
 BETA_START, BETA_END, REFERENCE_STEPS = 1e-4, 0.02, 1000  # the DDPM paper's schedule, rescaled to ``timesteps``
 DEFAULT_TIMESTEPS = 100
@@ -116,15 +117,16 @@ class _Generative:
 
 class VaeProgram(_Generative):
     kind = "vae"
+    output_names: tuple[str, ...] = VAE_OUTPUTS
 
     def setup(self, ctx: ProgramContext) -> ProgramSetup:
         a = _analysis(ctx)
         d = a.definition
         assert d is not None
         names = tuple(o.name for o in d.outputs)
-        if len(d.inputs) != 1 or names != VAE_OUTPUTS:
+        if len(d.inputs) != 1 or names != self.output_names:
             raise DataError(
-                f"A VAE graph needs one input and outputs named {', '.join(VAE_OUTPUTS)} in that order; it has {names}"
+                f"A {self.kind} graph needs one input and outputs named {', '.join(self.output_names)} in that order; it has {names}"
             )
         in_name = d.inputs[0].name
         sample = _concrete(a, a.types[(GRAPH_IN, in_name)].shape)
@@ -132,7 +134,7 @@ class VaeProgram(_Generative):
         if recon != sample:
             raise DataError(f"The reconstruction is {recon} but the input is {sample}; they must match")
         x, spec = _load_real(Path(ctx.params.dataset_path), sample)
-        spec.kind = spec.kind.replace("gan_", "vae_")
+        spec.kind = spec.kind.replace("gan_", f"{self.kind}_")
         spec.input_name, spec.output_name = in_name, "recon"
         self.spec, self.analysis, self.real = spec, a, x
         module, self.source = build_module(a)
@@ -214,19 +216,107 @@ def ddpm_sample(
     return x
 
 
-class _TimeConditioned(_Generative):
-    """What diffusion and flow matching share: a graph taking the sample and a time ``t`` [B] and returning a tensor
-    shaped like the sample, validation on fixed noise, the noise stream in checkpoints, and the sample check."""
+class Sampling(_Generative):
+    """What the programs share whose model makes samples step by step: validation on fixed noise, the noise stream in
+    checkpoints, pictures, the sample check and the files of a codec and of the conditions."""
 
-    int_t: bool
-    order: list[str]  # the graph's inputs
     x_name: str
-    t_name: str
     conditions: Conditions | None = None
     shown: Any = None  # rows with conditions the model did not learn from, for pictures and scores
     noise: torch.Generator
+    latent: Codec | None = None
+    eval_batch = 256
+
+    def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
+        """At most ``n`` samples of the model, as data."""
+        raise NotImplementedError
+
+    def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
+        raise NotImplementedError
+
+    def step(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
+        return self._loss(model, batch, ctx), {}
+
+    def evaluate(self, model: nn.Module, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
+        saved, size = self.noise.get_state(), self.eval_batch
+        self.noise.manual_seed(0)  # the same noise and timesteps every time, so validation losses compare
+        losses = [float(self._loss(model, val_set[s : s + size], ctx)) for s in range(0, len(val_set), size)]
+        self.noise.set_state(saved)
+        return {"loss": sum(losses) / max(len(losses), 1)}
+
+    def state_dict(self) -> dict[str, Any]:
+        return {"noise": self.noise.get_state()}
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        if "noise" in state:
+            self.noise.set_state(state["noise"].cpu())
+
+    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
+        if not is_picture_shape(self.spec.sample_shape) or not self._can_sample(ctx):
+            return None
+        if self.conditions and self.conditions.picture is not None:  # sources first, what became of them below
+            sources = self.shown[: PICTURE_COUNT // 2][1 + self.conditions.picture]
+            return torch.cat([sources.to(ctx.device), self._sample(model, len(sources), ctx)])
+        return self._sample(model, PICTURE_COUNT, ctx)
+
+    def _closeness(self, model: nn.Module, ctx: ProgramContext) -> dict[str, float]:
+        """For a source and a result that are pictures: how close the result is to the wanted one (``psnr``), and how
+        close the source already was (``source_psnr``), on held-out rows."""
+        if self.conditions is None or self.conditions.picture is None:
+            return {}
+        rows = self.shown[:CLIP_SAMPLE_COUNT]
+        wanted, source = rows[0], rows[1 + self.conditions.picture]
+        if source.shape != wanted.shape:
+            return {}
+        made = self._sample(model, len(wanted), ctx).cpu()
+        return {"psnr": psnr(made, wanted), "source_psnr": psnr(source, wanted)}
+
+    def _files(self, out_dir: Path, weights: dict[str, torch.Tensor], ctx: ProgramContext) -> None:
+        super()._files(out_dir, weights, ctx)
+        if self.latent:
+            self.latent.save(out_dir)
+        if self.conditions:
+            c = self.conditions
+            saved = {"inputs": c.inputs, "names": c.names, "degrade": c.degrade, "sample": self.x_name}
+            if c.codec is not None:
+                saved["tokenizer"] = save_codec(c.codec, out_dir)
+            (out_dir / "conditions.json").write_text(json.dumps(saved, indent=2), encoding="utf-8")
+
+    def _record(self, ctx: ProgramContext) -> dict[str, Any]:
+        return {
+            "model_format": graph_runtime.FORMAT,
+            "graph_revision": content_hash(ModelPackage.model_validate(ctx.params.package)),
+            "data_kind": self.spec.kind,
+            "dataset_rows": len(self.real),
+            "conditions": self.conditions.names if self.conditions else [],
+        }
+
+    def _moment_gap(self, model: nn.Module, ctx: ProgramContext) -> float:
+        """Mean absolute gap of the per-feature mean and spread between generated and real data (0 = same moments)."""
+        most = CLIP_SAMPLE_COUNT if len(self.spec.sample_shape) == CLIP_AXES else SAMPLE_COUNT
+        samples = self._sample(model, min(len(self.real), most), ctx)
+        made = samples.cpu().numpy().reshape(len(samples), -1)
+        real = self.real.reshape(len(self.real), -1)
+        gap = float(np.abs(made.mean(0) - real.mean(0)).mean() + np.abs(made.std(0) - real.std(0)).mean())
+        return round(gap if math.isfinite(gap) else float("nan"), 6)
+
+    @staticmethod
+    def _can_sample(ctx: ProgramContext) -> bool:
+        return ctx.dist is None or ctx.dist.strategy != "fsdp"  # a sharded forward is collective, rank 0 cannot run it alone
+
+
+class _TimeConditioned(Sampling):
+    """What diffusion and flow matching share: a graph taking the sample and a time ``t`` [B] and returning a tensor
+    shaped like the sample."""
+
+    int_t: bool
+    order: list[str]  # the graph's inputs
+    t_name: str
     latent: LatentSpace | None = None
     shape: list[int]  # what the graph makes: a sample, or its code in a latent space
+
+    def _record(self, ctx: ProgramContext) -> dict[str, Any]:
+        return {**super()._record(ctx), "latent_shape": self.shape if self.latent else None}
 
     def _setup_graph(self, ctx: ProgramContext, label: str, target: str) -> ProgramSetup:
         a = _analysis(ctx)
@@ -298,26 +388,6 @@ class _TimeConditioned(_Generative):
         given = {name: c.to(ctx.device) for name, c in zip(names, conditions, strict=True)}
         return Conditioned(model, self.order, self.x_name, self.t_name, given)
 
-    def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
-        raise NotImplementedError
-
-    def step(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
-        return self._loss(model, batch, ctx), {}
-
-    def evaluate(self, model: nn.Module, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
-        saved = self.noise.get_state()
-        self.noise.manual_seed(0)  # the same noise and timesteps every time, so validation losses compare
-        losses = [float(self._loss(model, val_set[s : s + 256], ctx)) for s in range(0, len(val_set), 256)]
-        self.noise.set_state(saved)
-        return {"loss": sum(losses) / max(len(losses), 1)}
-
-    def state_dict(self) -> dict[str, Any]:
-        return {"noise": self.noise.get_state()}
-
-    def load_state_dict(self, state: dict[str, Any]) -> None:
-        if "noise" in state:
-            self.noise.set_state(state["noise"].cpu())
-
     def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
         """At most ``n`` samples of the model, from the noise of the run's seed, for the conditions of ``shown``."""
         rows = self.shown[:n][1:] if self.conditions else []
@@ -327,60 +397,6 @@ class _TimeConditioned(_Generative):
     def _generate(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
         """``n`` tensors shaped like the graph's output."""
         raise NotImplementedError
-
-    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
-        if not is_picture_shape(self.spec.sample_shape) or not self._can_sample(ctx):
-            return None
-        if self.conditions and self.conditions.picture is not None:  # sources first, what became of them below
-            sources = self.shown[: PICTURE_COUNT // 2][1 + self.conditions.picture]
-            return torch.cat([sources.to(ctx.device), self._sample(model, len(sources), ctx)])
-        return self._sample(model, PICTURE_COUNT, ctx)
-
-    def _closeness(self, model: nn.Module, ctx: ProgramContext) -> dict[str, float]:
-        """For a source and a result that are pictures: how close the result is to the wanted one (``psnr``), and how
-        close the source already was (``source_psnr``), on held-out rows."""
-        if self.conditions is None or self.conditions.picture is None:
-            return {}
-        rows = self.shown[:CLIP_SAMPLE_COUNT]
-        wanted, source = rows[0], rows[1 + self.conditions.picture]
-        if source.shape != wanted.shape:
-            return {}
-        made = self._sample(model, len(wanted), ctx).cpu()
-        return {"psnr": psnr(made, wanted), "source_psnr": psnr(source, wanted)}
-
-    def _files(self, out_dir: Path, weights: dict[str, torch.Tensor], ctx: ProgramContext) -> None:
-        super()._files(out_dir, weights, ctx)
-        if self.latent:
-            self.latent.save(out_dir)
-        if self.conditions:
-            c = self.conditions
-            saved = {"inputs": c.inputs, "names": c.names, "degrade": c.degrade, "sample": self.x_name, "time": self.t_name}
-            if c.codec is not None:
-                saved["tokenizer"] = save_codec(c.codec, out_dir)
-            (out_dir / "conditions.json").write_text(json.dumps(saved, indent=2), encoding="utf-8")
-
-    def _record(self, ctx: ProgramContext) -> dict[str, Any]:
-        return {
-            "model_format": graph_runtime.FORMAT,
-            "graph_revision": content_hash(ModelPackage.model_validate(ctx.params.package)),
-            "data_kind": self.spec.kind,
-            "dataset_rows": len(self.real),
-            "latent_shape": self.shape if self.latent else None,
-            "conditions": self.conditions.names if self.conditions else [],
-        }
-
-    def _moment_gap(self, model: nn.Module, ctx: ProgramContext) -> float:
-        """Mean absolute gap of the per-feature mean and spread between generated and real data (0 = same moments)."""
-        most = CLIP_SAMPLE_COUNT if len(self.spec.sample_shape) == CLIP_AXES else SAMPLE_COUNT
-        samples = self._sample(model, min(len(self.real), most), ctx)
-        made = samples.cpu().numpy().reshape(len(samples), -1)
-        real = self.real.reshape(len(self.real), -1)
-        gap = float(np.abs(made.mean(0) - real.mean(0)).mean() + np.abs(made.std(0) - real.std(0)).mean())
-        return round(gap if math.isfinite(gap) else float("nan"), 6)
-
-    @staticmethod
-    def _can_sample(ctx: ProgramContext) -> bool:
-        return ctx.dist is None or ctx.dist.strategy != "fsdp"  # a sharded forward is collective, rank 0 cannot run it alone
 
 
 class DiffusionProgram(_TimeConditioned):

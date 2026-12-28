@@ -4,11 +4,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data, data_jellyfish, data_language, data_media
+from backend.core.features.samples import data, data_jellyfish, data_language, data_media, data_rover
 from backend.core.features.samples.catalog import Sample
 
 # Training settings of the small video generators on their generated clips.
 _SMALL_CLIPS: dict[str, Any] = {"max_steps": 0, "batch_size": "16", "learning_rate": 1e-3, "ema_decay": 0.995}
+
+
+def _token_steps(epochs: int) -> dict[str, dict[str, Any]]:
+    """Settings of a tokenizer step and of the generator step after it."""
+    return {
+        "training": {"dataset_path": "{dataset}", "max_steps": 0, "batch_size": "16"},
+        "tokenizer": {"model_graph": "{graph}", "num_epochs": 40, "learning_rate": 2e-3},
+        "generator": {"model_graph": "{generator_graph}", "num_epochs": epochs, "learning_rate": 1e-3},
+    }
+
 
 # Small enough to train on a CPU: a GPT for texts of one or two sentences. The settings of the language samples were
 # chosen by running them: enough steps for clean sentences, and a leash (method_beta) that keeps them clean.
@@ -321,6 +331,51 @@ SAMPLES: list[Sample] = [
         settings={"training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 150, **_SMALL_CLIPS}},
         graph_template="video_editor",
         task_id="flow_matching",
+    ),
+    Sample(
+        id="written_jellyfish",
+        title="Written jellyfish",
+        modality="video",
+        modality_label="Video",
+        description="Clips of jellyfish become rows of tokens, and a small Transformer writes new rows.",
+        data_summary=f"{data_jellyfish.JELLYFISH} generated clips",
+        estimate="about 20 minutes on CPU",
+        pipeline_template_id="autoregressive_video",
+        generate=data_jellyfish.jellyfish_zip,
+        settings=_token_steps(20),
+        graph_template="video_tokenizer",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "video_token_writer"},
+    ),
+    Sample(
+        id="filled_in_jellyfish",
+        title="Filled-in jellyfish",
+        modality="video",
+        modality_label="Video",
+        description="Clips of jellyfish become rows of tokens, and a small Transformer learns to fill in the hidden ones.",
+        data_summary=f"{data_jellyfish.JELLYFISH} generated clips",
+        estimate="about 30 minutes on CPU",
+        pipeline_template_id="masked_video_generation",
+        generate=data_jellyfish.jellyfish_zip,
+        settings=_token_steps(100),
+        graph_template="video_tokenizer",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "masked_video_generator"},
+    ),
+    Sample(
+        id="rover_world",
+        title="Rover world",
+        modality="video",
+        modality_label="Video",
+        description="A model of a small world: it sees a rover and your actions, and shows where the rover goes and what stops it.",
+        data_summary=f"{data_rover.ROVERS} generated clips with their actions",
+        estimate="about 30 minutes on CPU",
+        pipeline_template_id="video_world_model",
+        generate=data_rover.rover_zip,
+        settings=_token_steps(30),
+        graph_template="video_tokenizer",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "video_world_model"},
     ),
     Sample(
         id="shape_painter",

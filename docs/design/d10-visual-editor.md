@@ -256,7 +256,9 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > `pack.vision.UnpatchifyClip@1` lays the cubes out as a clip again. `looped_video_dit` runs one DiT block several times
 > instead of several blocks once (`pack.diffusion.LoopedDiT@1`). `video_vae` squeezes a clip into a small grid of numbers,
 > and `latent_video_dit` generates such grids (d13, latent space). `video_enhancer` and `video_editor` have further inputs,
-> a source clip and an instruction (d13, conditions). The video templates live in `templates_video.py`.
+> a source clip and an instruction (d13, conditions). The video templates live in `templates_video.py`. `templates_tokens.py` has
+> the ones that work on tokens: `video_tokenizer` with `pack.quant.FiniteScalar@1`, `video_token_writer`,
+> `masked_video_generator` and `video_world_model` (d13, tokens).
 
 ### 12.2 Import
 
