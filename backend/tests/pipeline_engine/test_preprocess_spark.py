@@ -117,6 +117,32 @@ def test_a_stop_request_cancels_the_running_spark_job(tmp_path: Path, monkeypatc
         session.stop()
 
 
+def test_a_stop_request_also_cancels_a_job_that_starts_after_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ps, "MONITOR_SECONDS", 0.01)
+    cancelled = threading.Semaphore(0)
+
+    class Context:
+        """Spark with no job yet when the stop request comes."""
+
+        def statusTracker(self) -> Any:
+            return type("Tracker", (), {"getActiveStageIds": lambda self: []})()
+
+        def cancelAllJobs(self) -> None:
+            cancelled.release()
+
+    def report(progress: float, message: str) -> None:
+        raise StepStopped("Step stopped by the user")
+
+    monitor = ps._Monitor(Context(), report)
+    monitor.start()
+    assert all(cancelled.acquire(timeout=10) for _ in range(3))
+    monitor.stopping.set()
+    monitor.join(timeout=10)
+    assert not monitor.is_alive()
+    with pytest.raises(StepStopped):
+        monitor.raise_stop(RuntimeError("cancelled"))
+
+
 def test_a_missing_pyspark_is_reported_with_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:
     import sys
 
