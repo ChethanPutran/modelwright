@@ -96,7 +96,39 @@ CLONE = TemplateDef(
     ],
 )
 
-PIPELINE_TEMPLATES = (ROVER, GRID, CLONE)
+WANDERER = TemplateDef(
+    id="rl_learn_from_a_wanderer",
+    name="Learn from a wanderer",
+    summary="Record a random walker, then learn the best way from its mistakes with CQL.",
+    description=(
+        "Records the episodes of a policy that walks at random, then learns from their rewards with conservative "
+        "Q-learning, offline. It finds the shortest way, which copying the walker cannot."
+    ),
+    modality=AGENTS,
+    tags=["reinforcement learning", "offline", "CQL"],
+    chips=["Record", "Learn", "Evaluate"],
+    source="Episodes of a random walker in the gridworld",
+    estimate="Under a minute on a CPU",
+    steps=[
+        TemplateStepDef(
+            key="record",
+            stage="record_episodes",
+            kind="data",
+            config={"environment": "gridworld", "policy": "random", "episodes": 100, "max_steps": 100},
+        ),
+        TemplateStepDef(
+            key="learn",
+            stage="learn_from_episodes",
+            kind="train",
+            config={"method": "cql", "only_finished": False, "epochs": 30},
+        ),
+        TemplateStepDef(
+            key="evaluate", stage="evaluate_policy", kind="eval", config={"variations": "0, 0.3", "episodes": 20}
+        ),
+    ],
+)
+
+PIPELINE_TEMPLATES = (ROVER, GRID, CLONE, WANDERER)
 
 
 def _sample(template: TemplateDef, title: str, data: str) -> Sample:
@@ -117,6 +149,7 @@ SAMPLES = (
     _sample(ROVER, "Rover driver", "No dataset: the policy learns by driving in the rover world"),
     _sample(GRID, "Grid escape", "No dataset: the policy learns by walking the gridworld"),
     _sample(CLONE, "Copy the expert", "100 episodes the pipeline records from a scripted expert"),
+    _sample(WANDERER, "Learn from a wanderer", "100 episodes the pipeline records from a random walker"),
 )
 
 
