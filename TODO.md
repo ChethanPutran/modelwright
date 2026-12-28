@@ -485,8 +485,9 @@ nothing for robots or scientific machine learning.
   `feat/rl-policies` and `feat/rl-sac-offline`; CQL or IQL remains.
 - [x] Evaluation of one policy across environments and seeds, with variations it never trained on, and replay videos:
   the "Evaluate policy" stage (unseen seeds, a list of variations, a replay of an episode). Branch `feat/rl-policies`.
-- [ ] Pipelines, ready samples and a guided project. Three pipelines with samples in the gallery's "Agents" group
-  (Rover driver, Grid escape, Copy the expert; branch `feat/rl-sac-offline`); the guided project remains.
+- [x] Pipelines, ready samples and a guided project. Three pipelines with samples in the gallery's "Agents" group
+  (Rover driver, Grid escape, Copy the expert; branch `feat/rl-sac-offline`) and the guided project Rover rescue
+  (branch `feat/rl-guided-project`).
 
 **2. `modelwright-robotics`** (robot learning in general, on the environments, episodes and evaluation of `modelwright-rl`)
 

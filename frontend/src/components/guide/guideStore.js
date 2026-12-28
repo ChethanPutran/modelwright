@@ -7,7 +7,7 @@ const KEY = 'modelwright.guidedProject';
 const FIRST_GUIDE = 'hidden_planets'; // the only one when progress was kept without its id
 const CLOSED = { phase: 'closed', guides: [], guide: null, index: 0, progress: null };
 
-const isProgress = (v) => Boolean(v) && typeof v.projectId === 'string' && typeof v.graphId === 'string'
+const isProgress = (v) => Boolean(v) && typeof v.projectId === 'string' && (v.graphId === null || typeof v.graphId === 'string')
   && Number.isInteger(v.index) && v.stages !== null && typeof v.stages === 'object';
 
 /**

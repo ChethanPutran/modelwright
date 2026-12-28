@@ -47,6 +47,7 @@ const NEEDS = {
   featurize_added: ['pipeline'],
   training_added: ['pipeline'],
   evaluation_added: ['pipeline'],
+  stage_added: ['pipeline'],
   run_started: ['runs'],
   run_finished: ['runs'],
   rerun_finished: ['runs', 'recipe'],

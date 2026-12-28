@@ -190,6 +190,8 @@ StoryDrawing = Literal[
     "messages",
     "forest_camera",
     "clip_and_question",
+    "rover_target",
+    "trial_and_error",
 ]
 
 
@@ -235,6 +237,7 @@ class GuidedStep(Contract):
             "featurize_added",
             "training_added",
             "evaluation_added",
+            "stage_added",
             "run_started",
             "run_finished",
             "dataset_imported",
@@ -258,7 +261,11 @@ class GuidedStep(Contract):
             "automation_saved",
         ]
         | None
-    ) = Field(None, description="what the user has to do before the next step; null: nothing")
+    ) = Field(
+        None,
+        description="what the user has to do before the next step; null: nothing. stage_added: put the step's "
+        "`stage` on the pipeline (any stage, such as one a plugin adds)",
+    )
     if_failed: str | None = Field(None, description="what to do when the step's work failed; null: the UI's text")
     optional: bool = Field(False, description="the user may skip from here to the next chapter")
 
@@ -301,7 +308,7 @@ class GuidedProjectStarted(Contract):
     }
     guide_id: str
     project_id: str
-    graph_id: str
+    graph_id: str | None = Field(description="the model graph the project starts with; null when it has none")
     stages: dict[str, dict[str, Any]] = Field(description="settings of the stages the user adds, by stage id")
     materials: GuidedMaterials = Field(
         description="what the steps' buttons fill in or send; names in braces such as {recipe}, here and in `stages`, "
