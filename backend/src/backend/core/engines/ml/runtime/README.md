@@ -26,11 +26,11 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.clip_array`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.save_pictures`, `prompt_runtime`, `prompt_runtime.BASE_DIR`, `prompt_runtime.KINDS`, `prompt_runtime.PromptedLM`, `prompt_runtime.is_prompt_model`, `prompt_runtime.load_prompt_model`, `prompt_runtime.refuse_prompt_model`, `prompt_runtime.save_prompt_model`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.SOUND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.clip_array`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `pictures.PICTURE_COUNT`, `pictures.PreviewClock`, `pictures.is_picture_shape`, `pictures.list_pictures`, `pictures.list_sounds`, `pictures.save_pictures`, `pictures.save_preview`, `prompt_runtime`, `prompt_runtime.BASE_DIR`, `prompt_runtime.KINDS`, `prompt_runtime.PromptedLM`, `prompt_runtime.is_prompt_model`, `prompt_runtime.load_prompt_model`, `prompt_runtime.refuse_prompt_model`, `prompt_runtime.save_prompt_model`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.modalities.video`, `platform.config`
+`engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.video`, `platform.config`
 
 ### Imported by
 
@@ -72,6 +72,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_sound_generation.py`
 - `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_pictures.py`

@@ -60,6 +60,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
+- `templates_audio.py`: Starter graphs that make sound: diffusion Transformers over the patches of a log-mel spectrogram, on their own or from a description. The diffusion and flow-matching programs train them; ``modalities/audio/sound.py`` turns the result into sound.
 - `templates_graph.py`: Model Studio templates for graphs (networks): one answer per node, and one per graph.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
@@ -77,7 +78,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
 
 ### Imported by
 
@@ -142,6 +143,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_sound_generation.py`
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`

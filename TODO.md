@@ -92,6 +92,8 @@ Rules:
   (`core/engines/ml/*`: missing annotations and docstrings). Branch `refactor/lint-burn-down` (both baselines empty).
 
 ## Training (d13)
+- [ ] Share the CPU cores between steps that train at the same time: up to `PIPELINE_WORKERS` steps run together and
+  PyTorch starts a thread per core in each, so they slow each other down (`torch.set_num_threads` per step).
 - [x] Shared optimisation options (AMP, accumulation, EMA, param groups, more optimizers, determinism), training-program plugin API with VAE and diffusion programs, DDP/FSDP on one node (tested on CPU). Branch `worktree-agent-af48e6b4e25c75787`.
 - [x] Distributed: NCCL/GPU DDP and FSDP verified on two GPUs (graphs, programs, language models); FSDP optimizer-state checkpoints; distributed language-model training (ISS-0472, ISS-0564).
 - [ ] Distributed: a multi-machine run on hardware; GAN and custom-component graphs across processes; EMA under FSDP; distribution fields on the finetuning stage.
@@ -425,7 +427,9 @@ a small model with generated data that runs on a CPU, or says that it needs a GP
 - [x] V03 autoregressive video: the templates `video_tokenizer` and `video_token_writer`, and the pipeline `autoregressive_video`.
 - [x] V04 masked video generation: the template and pipeline `masked_video_generator` / `masked_video_generation`.
 - [x] V05 video world model: the template and pipeline `video_world_model`, on generated clips of a rover and its actions.
-- [ ] Sound as model output: A03 audio diffusion / flow matching, A08 sound effects from a label or text, A05 text to music.
+- [x] A03 audio diffusion / flow matching: the template `audio_dit` and the pipeline `audio_generation`.
+- [x] A08 sound effects from a text: the template and pipeline `sound_effects`.
+- [ ] A05 text to music, on the tokens of the next item.
 - [ ] Sound as tokens (a neural codec first): A01 codec with an autoregressive Transformer, A02 text to speech, A07 speech to
   speech.
 - [ ] Sequences: A04 symbolic music (event tokens, the language-model trainer), A06 speech recognition (encoder-decoder and CTC).

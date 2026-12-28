@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data, data_jellyfish, data_language, data_media, data_rover
+from backend.core.features.samples import data, data_jellyfish, data_language, data_media, data_rover, data_sounds
 from backend.core.features.samples.catalog import Sample
 
-# Training settings of the small video generators on their generated clips.
+# Training settings of the small diffusion Transformers for clips and sounds.
 _SMALL_CLIPS: dict[str, Any] = {"max_steps": 0, "batch_size": "16", "learning_rate": 1e-3, "ema_decay": 0.995}
 
 
@@ -376,6 +376,34 @@ SAMPLES: list[Sample] = [
         graph_template="video_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "video_world_model"},
+    ),
+    Sample(
+        id="small_noises",
+        title="Small noises",
+        modality="audio",
+        modality_label="Audio",
+        description="A model that makes up bells, beeps, sirens, lasers, drums and wind.",
+        data_summary=f"{data_sounds.SOUNDS} generated sounds",
+        estimate="about 20 minutes on CPU",
+        pipeline_template_id="audio_generation",
+        generate=data_sounds.effects_zip,
+        settings={"training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 60, **_SMALL_CLIPS}},
+        graph_template="audio_dit",
+        task_id="flow_matching",
+    ),
+    Sample(
+        id="described_sounds",
+        title="Described sounds",
+        modality="audio",
+        modality_label="Audio",
+        description="Words such as 'a high bell' or 'a low drum' become the sound.",
+        data_summary=f"{data_sounds.SOUNDS} generated sounds with descriptions",
+        estimate="about 25 minutes on CPU",
+        pipeline_template_id="sound_effects",
+        generate=data_sounds.effects_zip,
+        settings={"training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 80, **_SMALL_CLIPS}},
+        graph_template="sound_effects",
+        task_id="flow_matching",
     ),
     Sample(
         id="shape_painter",

@@ -258,7 +258,8 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > and `latent_video_dit` generates such grids (d13, latent space). `video_enhancer` and `video_editor` have further inputs,
 > a source clip and an instruction (d13, conditions). The video templates live in `templates_video.py`. `templates_tokens.py` has
 > the ones that work on tokens: `video_tokenizer` with `pack.quant.FiniteScalar@1`, `video_token_writer`,
-> `masked_video_generator` and `video_world_model` (d13, tokens).
+> `masked_video_generator` and `video_world_model` (d13, tokens). `templates_audio.py` has the ones that make sound:
+> `audio_dit` and `sound_effects` (d13, sound).
 
 ### 12.2 Import
 

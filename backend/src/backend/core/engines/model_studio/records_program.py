@@ -9,6 +9,8 @@ dict), else the field with the input's own name. A field becomes the input's ten
   padded to ``T`` (its value, its symbol's ``max``, else its example);
 - a file name, for a float input ``[B, C, H, W]``: an image under the dataset's folder, resized and scaled to [0, 1];
 - a file name, for a float input ``[B, C, T, H, W]``: a video under the dataset's folder, ``T`` evenly spaced frames;
+- the name of a WAV file, for a float input ``[B, 1, mels, frames]`` or ``[B, 1, length]``: its log-mel spectrogram or its
+  waveform, scaled to [-1, 1];
 - a list of ``[u, v]`` links, for a float input ``[B, N, N]``: the symmetric matrix of a graph's links. The other inputs
   of such a graph (network) may have fewer rows than ``N``, one per node: ``[B, N, F]`` is padded with zeros, and
   ``[B, N]`` is 1 for the nodes the record has (feed it from the same field, ``input_map`` ``mask:x``).
@@ -33,6 +35,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
+from backend.core.engines.ml.modalities.audio.modality import WAV_SUFFIX
 from backend.core.engines.ml.modalities.data import DataError, split_indices, split_seed
 from backend.core.engines.ml.modalities.graph.modality import labelled_records
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec, save_codec
@@ -46,6 +49,7 @@ from backend.core.engines.ml.runtime.graph_runtime import (
     NODE_MASK,
     NODES,
     RECORDS_KIND,
+    SOUND,
     TEXT,
     VALUES,
     GraphInputError,
@@ -147,6 +151,8 @@ def describe_inputs(
             raise RecordsError(f"Graph input '{name}' is {t.dtype}; records feed float or int64 inputs")
         if isinstance(value, str) and t.dtype in INTEGRAL and t.rank == TOKEN_RANK:
             entry.update(encoding=TEXT, shape=[_token_length(a, name)], pad_id=codec.pad_id if codec else 0)
+        elif isinstance(value, str) and t.dtype in FLOATING and value.lower().endswith(WAV_SUFFIX):
+            entry["encoding"] = SOUND
         elif isinstance(value, str) and t.dtype in FLOATING and t.rank == IMAGE_RANK:
             entry["encoding"] = IMAGE
         elif isinstance(value, str) and t.dtype in FLOATING and t.rank == CLIP_RANK:
@@ -154,7 +160,8 @@ def describe_inputs(
         elif isinstance(value, str):
             raise RecordsError(
                 f"Field '{field_name}' holds text, but input '{name}' is {t.dtype} of rank {t.rank}: text needs int64 "
-                "[B, T], an image file float32 [B, C, H, W] and a video file float32 [B, C, T, H, W]"
+                "[B, T], an image file float32 [B, C, H, W], a video file float32 [B, C, T, H, W] and a WAV file float32 "
+                "[B, 1, mels, frames] or [B, 1, length]"
             )
         elif _links(t, value):
             entry["encoding"] = EDGES

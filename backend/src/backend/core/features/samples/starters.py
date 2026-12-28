@@ -33,6 +33,8 @@ _STARTERS: dict[str, Sample] = {
     "autoregressive_video": sample("written_jellyfish"),
     "masked_video_generation": sample("filled_in_jellyfish"),
     "video_world_model": sample("rover_world"),
+    "audio_generation": sample("small_noises"),
+    "sound_effects": sample("described_sounds"),
     "graph_classifier": sample("networks"),
     "video_text_data": sample("captioned_clips"),
 }

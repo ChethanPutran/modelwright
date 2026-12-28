@@ -36,14 +36,15 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
+from backend.core.engines.ml.modalities.audio.sound import SOUND_RATE
 from backend.core.engines.ml.modalities.data import DataError, split_seed
 from backend.core.engines.ml.modalities.text.codec import save_codec
 from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, SOUND
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
 from backend.core.engines.model_studio.conditions import (
     CLIP_AXES,
-    IMAGE_AXES,
     Conditioned,
     Conditions,
     dataset_folder,
@@ -91,6 +92,14 @@ def _split(x: np.ndarray, ctx: ProgramContext, *more: torch.Tensor) -> tuple[Any
     return train, torch.utils.data.TensorDataset(*(r[val_idx] for r in rows)) if n_val else None
 
 
+def sample_spec(size: list[int], encoding: str) -> GanSpec:
+    """What the samples of records are, from how their field was read."""
+    kind = {IMAGE: "gan_image", CLIP: "gan_video", SOUND: "gan_audio"}.get(encoding, "gan_records")
+    pixels = size if encoding in (IMAGE, CLIP) else []
+    rate = SOUND_RATE if encoding == SOUND else 0
+    return GanSpec(kind=kind, noise_dim=0, sample_shape=size, image_size=pixels, sound_rate=rate)
+
+
 class _Generative:
     """What the two programs share: data loading, the model files and the (empty) extra state."""
 
@@ -99,6 +108,13 @@ class _Generative:
     source: str
     analysis: Analysis
     real: np.ndarray
+
+    @property
+    def makes_sound(self) -> bool:
+        return self.spec.sound_rate > 0
+
+    def _can_show(self) -> bool:
+        return self.makes_sound or is_picture_shape(self.spec.sample_shape)
 
     def state_dict(self) -> dict[str, Any]:
         return {}
@@ -167,7 +183,7 @@ class VaeProgram(_Generative):
 
     def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
         """Real pictures in the first row and the model's reconstruction of each below it."""
-        if not is_picture_shape(self.spec.sample_shape):
+        if not self._can_show():
             return None
         real = torch.from_numpy(self.real[: PICTURE_COUNT // 2]).to(ctx.device)
         return torch.cat([real, model(real)[0]])
@@ -252,7 +268,7 @@ class Sampling(_Generative):
             self.noise.set_state(state["noise"].cpu())
 
     def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
-        if not is_picture_shape(self.spec.sample_shape) or not self._can_sample(ctx):
+        if not self._can_show() or not self._can_sample(ctx):
             return None
         if self.conditions and self.conditions.picture is not None:  # sources first, what became of them below
             sources = self.shown[: PICTURE_COUNT // 2][1 + self.conditions.picture]
@@ -379,8 +395,7 @@ class _TimeConditioned(Sampling):
             return x, spec
         x, self.conditions = read_conditions(a, self.x_name, self.t_name, names, ctx.params.dataset_path, o)
         size = list(x.shape[1:])
-        kind = {IMAGE_AXES: "gan_image", CLIP_AXES: "gan_video"}.get(len(size), "gan_records")
-        return x, GanSpec(kind=kind, noise_dim=0, sample_shape=size, image_size=size if kind != "gan_records" else [])
+        return x, sample_spec(size, self.conditions.sample_encoding)
 
     def _bound(self, model: nn.Module, conditions: Sequence[torch.Tensor], ctx: ProgramContext) -> Conditioned:
         """``model`` as a function of the sample and the time, for these rows of the conditions."""

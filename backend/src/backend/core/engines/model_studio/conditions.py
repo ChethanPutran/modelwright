@@ -18,17 +18,19 @@ import numpy as np
 import torch
 from torch import nn
 
+from backend.core.engines.ml.modalities.audio.modality import WAV_SUFFIX
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec
 from backend.core.engines.ml.runtime import graph_runtime
-from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, VALUES, GraphInputError
+from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, SOUND, VALUES, GraphInputError
 from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
 from backend.core.engines.model_studio.records_program import describe_inputs, parse_input_map
 from backend.core.engines.model_studio.shapes import INTEGRAL
 from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis
 
 DEFAULT_TARGET = "target"
-PIXELS = (IMAGE, CLIP)
+PIXELS = (IMAGE, CLIP)  # read as [0, 1]
+SHOWN = (*PIXELS, SOUND)
 IMAGE_AXES, CLIP_AXES = 3, 4  # [C, H, W], [C, T, H, W]
 DEGRADE_NOISE = 0.05  # of the pixel range [-1, 1]
 SMALLEST = 2  # picture sides of a degraded copy
@@ -44,13 +46,14 @@ class Conditions:
     inputs: list[dict[str, Any]] = field(default_factory=list)  # how a field becomes the tensor (``spec.inputs``)
     codec: TokenCodec | None = None
     degrade: int = 0
+    sample_encoding: str = VALUES  # how the samples themselves were read
 
     @property
     def picture(self) -> int | None:
         """Which condition is a picture or a clip, if one is: the source that the result is compared with."""
         if self.degrade:
             return 0
-        return next((i for i, entry in enumerate(self.inputs) if entry["encoding"] in PIXELS), None)
+        return next((i for i, entry in enumerate(self.inputs) if entry["encoding"] in SHOWN), None)
 
 
 def degraded(x: np.ndarray, factor: int, seed: int) -> torch.Tensor:
@@ -94,6 +97,8 @@ def read_conditions(
         entries = {e["name"]: e for e in describe_inputs(a, input_map, records[0], codec, skip=skip)}
         if pixel_shape:
             encoding = {IMAGE_AXES: IMAGE, CLIP_AXES: CLIP}.get(len(pixel_shape), VALUES)
+            if str(records[0][target]).lower().endswith(WAV_SUFFIX):
+                encoding = SOUND
             entry = {"name": sample_input, "field": target, "dtype": "float32", "shape": pixel_shape}
             entries[sample_input] = {**entry, "encoding": encoding}
         opener = image_opener(dataset)
@@ -107,7 +112,9 @@ def read_conditions(
         if entry["encoding"] in PIXELS:
             arrays[name] = arrays[name] * 2.0 - 1.0
     tensors = [torch.from_numpy(arrays[name]) for name in names]
-    return arrays[sample_input], Conditions(names, tensors, [entries[name] for name in names], codec)
+    read = Conditions(names, tensors, [entries[name] for name in names], codec)
+    read.sample_encoding = entries[sample_input]["encoding"]
+    return arrays[sample_input], read
 
 
 class Conditioned(nn.Module):

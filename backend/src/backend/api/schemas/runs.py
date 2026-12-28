@@ -154,7 +154,10 @@ class RunPicture(Contract):
     node_id: str
     step_name: str = Field(description="the training step's name")
     step: int = Field(description="training step the model was at; the last one is the finished model")
-    content_url: str = Field(description="grid of generated pictures (PNG), or of clips (a looping WebP animation)")
+    content_url: str = Field(
+        description="grid of generated pictures (PNG), of clips (a looping WebP animation), or the spectrograms of sounds"
+    )
+    sound_url: str | None = Field(default=None, description="WAV file of the generated sounds, one after another")
 
 
 class RunPictures(Contract):
