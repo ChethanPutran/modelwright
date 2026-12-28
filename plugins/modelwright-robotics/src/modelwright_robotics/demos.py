@@ -1,0 +1,109 @@
+"""Demonstrations as a dataset: what a robot saw, felt and did, episode by episode, with the task in words.
+
+A folder of kind ``demonstrations``:
+
+- ``demonstrations.json``: the robot (or the dataset it came from), the frame rate, the cameras and their picture
+  size, the names of the state numbers, the action space (with names when known) and one entry per episode: its
+  instruction, length, whether it succeeded (when known) and its file.
+- ``episodes/episode_000000.npz``: ``state`` (steps x state size, float32), ``action`` (steps x action size,
+  float32), ``reward`` (steps, float32; zeros when unknown) and ``image.<camera>`` (steps x height x width x 3, uint8)
+  for each camera.
+
+The same format holds demonstrations recorded in simulation and ones imported from LeRobot datasets, so the
+learning stages read one thing.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+FORMAT, VERSION = "modelwright-demonstrations", 1
+META_FILE, EPISODES_DIR = "demonstrations.json", "episodes"
+KIND = "demonstrations"
+IMAGE_PREFIX = "image."
+
+
+class DemonstrationsError(ValueError):
+    """A folder that is not a demonstrations dataset this plugin reads, or an episode that does not fit it."""
+
+
+@dataclass
+class DemoEpisode:
+    episode: int
+    instruction: str
+    length: int
+    success: bool | None
+    file: str
+
+
+@dataclass
+class DemoMeta:
+    robot: str
+    source: str  # "simulation:<environment>" or "lerobot:<folder name>"
+    fps: float
+    cameras: dict[str, list[int]]  # name -> [height, width]
+    state_names: list[str]
+    action: dict[str, Any]  # kind, size, low, high, names
+    options: dict[str, Any] = field(default_factory=dict)  # the environment's options, for simulated ones
+    episodes: list[DemoEpisode] = field(default_factory=list)
+    format: str = FORMAT
+    version: int = VERSION
+
+
+class DemoWriter:
+    """Writes one episode file at a time; ``close`` writes the description."""
+
+    def __init__(self, folder: Path, meta: DemoMeta) -> None:
+        self.folder = folder
+        self.meta = meta
+        (folder / EPISODES_DIR).mkdir(parents=True, exist_ok=True)
+
+    def add(self, instruction: str, state: np.ndarray, action: np.ndarray, images: dict[str, np.ndarray],
+            reward: np.ndarray | None = None, success: bool | None = None) -> DemoEpisode:  # fmt: skip
+        steps = len(state)
+        if len(action) != steps or any(len(v) != steps for v in images.values()):
+            raise DemonstrationsError("an episode's states, actions and pictures must have one row per step")
+        if set(images) != set(self.meta.cameras):
+            raise DemonstrationsError(
+                f"an episode must have pictures of {sorted(self.meta.cameras)}, not {sorted(images)}"
+            )
+        index = len(self.meta.episodes)
+        name = f"{EPISODES_DIR}/episode_{index:06d}.npz"
+        arrays = {
+            "state": np.asarray(state, dtype=np.float32).reshape(steps, -1),
+            "action": np.asarray(action, dtype=np.float32).reshape(steps, -1),
+            "reward": np.zeros(steps, np.float32) if reward is None else np.asarray(reward, dtype=np.float32),
+            **{IMAGE_PREFIX + k: np.asarray(v, dtype=np.uint8) for k, v in images.items()},
+        }
+        np.savez_compressed(self.folder / name, **arrays)  # type: ignore[arg-type]
+        entry = DemoEpisode(index, instruction, steps, success, name)
+        self.meta.episodes.append(entry)
+        return entry
+
+    def close(self) -> None:
+        (self.folder / META_FILE).write_text(json.dumps(asdict(self.meta), indent=2), encoding="utf-8")
+
+
+def read_meta(folder: Path) -> DemoMeta:
+    path = folder / META_FILE
+    if not path.is_file():
+        raise DemonstrationsError(f"{folder} holds no {META_FILE}: connect a step that makes demonstrations")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if raw.get("format") != FORMAT or raw.get("version") != VERSION:
+        raise DemonstrationsError(f"{folder} is not a demonstrations dataset of version {VERSION}")
+    raw["episodes"] = [DemoEpisode(**e) for e in raw.get("episodes", [])]
+    return DemoMeta(**raw)
+
+
+def read_episode(folder: Path, entry: DemoEpisode) -> dict[str, np.ndarray]:
+    """``state``, ``action``, ``reward`` and ``image.<camera>`` of one episode."""
+    path = (folder / entry.file).resolve()
+    if not path.is_relative_to(folder.resolve()):
+        raise DemonstrationsError(f"episode file {entry.file!r} lies outside the dataset")
+    with np.load(path, allow_pickle=False) as data:
+        return {k: data[k] for k in data.files}

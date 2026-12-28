@@ -336,6 +336,28 @@ The guided project **Rover rescue** (on the start page, with the plugin installe
 to reach its charging pad by itself. You add Train policy and Evaluate policy, run them, watch the returns climb, and
 find out how much wind it never felt costs it.
 
+## Robot learning (plugin)
+
+Install the `modelwright-robotics` plugin (`cd backend && uv sync --extra cpu --extra plugin-robotics`, with your
+other extras; `PLUGINS=robotics` in Docker), restart, and enable it on the Plugins screen. The builder's "From
+plugins" group gains two stages, and the robot it simulates is offered to the reinforcement learning stages too.
+
+**The block pusher** is a two-joint arm seen from above. A red and a blue block and a green circle lie on a table; an
+instruction such as "push the red block onto the circle" says which block goes there. It has two cameras: `top`
+sees the whole table, `wrist` a close view around the arm's tip. Its settings change what evaluation tests: Object
+spread (where things start), Light changes, and New phrasings of the instruction.
+
+**Record demonstrations** runs the robot with a scripted policy (it succeeds) or random actions and keeps every
+step: the instruction, the state (joint angles and positions), the action and a picture from each camera. The Runs
+screen shows what the cameras see, a table of the episodes and a replay of the first.
+
+**Import LeRobot dataset** reads a dataset in the LeRobot format (versions 2.0, 2.1 and 3.0) from a folder on the
+server, such as one downloaded with `huggingface-cli download --repo-type dataset <name> --local-dir <folder>`. The
+folder must lie under the runtime folder or `INPUT_PATH_ROOTS`. Pictures may be videos or stored in the Parquet
+files; they are scaled to a small square (64 pixels by default), and you can keep only some cameras or every nth step.
+
+Both make **demonstrations**: the same format whether recorded or imported, for the learning stages that come next.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

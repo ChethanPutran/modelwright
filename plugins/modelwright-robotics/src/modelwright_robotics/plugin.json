@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-robotics",
+  "version": "0.1.0",
+  "description": "Robot learning: a simulated arm with cameras and instructions, demonstrations as data (recorded in simulation or imported from LeRobot datasets).",
+  "kinds": [
+    "environment",
+    "stage"
+  ],
+  "plugin_api": "2.0"
+}
