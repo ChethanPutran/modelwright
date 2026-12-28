@@ -260,14 +260,16 @@ const Dashboard = () => {
       const stages = Array.isArray(saved) && saved.length
         ? saved
         : (run.steps || []).map((step) => {
-            const type = NODE_TO_STAGE[step.type] || step.type;
+            // A plugin's stage runs as the plugin_stage node; its job config names the stage (D27 §5).
+            const plugin = step.type === 'plugin_stage' && step.settings?.stage;
+            const type = plugin ? step.settings.stage : NODE_TO_STAGE[step.type] || step.type;
             const def = STAGE_DEFINITIONS.find((d) => d.id === type);
             return {
               id: step.node_id,
               type,
               name: step.name || def?.name || type,
               description: `${def?.name || type} stage`,
-              config: step.settings || {},
+              config: (plugin ? step.settings.settings : step.settings) || {},
               color: def?.color,
             };
           });

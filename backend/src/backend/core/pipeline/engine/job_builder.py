@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from backend.common.job_models import BaseJob, JobFactory
+from backend.common.job_models import BaseJob, JobFactory, PluginStageJob
 from backend.core.engines.data_collection.config import DataCollectionConfig
 from backend.core.engines.datasets.config import DatasetConfig
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
@@ -30,8 +30,10 @@ from backend.core.engines.ml.serving.release_config import ReleaseConfig
 from backend.core.engines.ml.training.config import TrainingConfig
 from backend.core.engines.ml.training.finetuning_config import FinetuningConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
+from backend.core.engines.runs.plugin_stage_config import PluginStageConfig, PluginStageInput
 from backend.core.models.config import ModelConfig
 from backend.core.pipeline.engine.artifact_resolver import FORM_NAMES
+from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES
 
 Settings = dict[str, Any]
 
@@ -95,6 +97,19 @@ BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
 }
 
 
+def _plugin_stage(stage_id: str) -> Callable[[Settings], BaseJob]:
+    """A builder for a step of a plugin's stage: its settings checked by the stage's config, its inputs copied in."""
+    stage = PLUGIN_STAGES.get(stage_id)
+
+    def build(settings: Settings) -> BaseJob:
+        own = {k: v for k, v in settings.items() if k in stage.config.model_fields}
+        checked = stage.config.model_validate(own).model_dump(mode="json")
+        inputs = [PluginStageInput(field=i.field, kind=i.kind, required=i.required) for i in stage.inputs]
+        return PluginStageJob(config=PluginStageConfig(stage=stage_id, settings=checked, inputs=inputs))
+
+    return build
+
+
 class StepSettingsError(ValueError):
     """A step's settings do not fit its stage's config; ``problems`` holds each (field, message)."""
 
@@ -112,6 +127,8 @@ def build_job(stage: str, settings: Settings | None, name: str = "") -> BaseJob 
     stage's config.
     """
     builder = BUILDERS.get(stage)
+    if builder is None:
+        builder = _plugin_stage(stage) if stage in PLUGIN_STAGES else None
     if builder is None:
         return None
     try:

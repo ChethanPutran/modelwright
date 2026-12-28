@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from backend.core.pipeline.engine.artifact_resolver import FORM_NAMES, INPUT_FIELDS, KIND_ALIASES, NODE_OUTPUTS
+from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES
 from backend.core.pipeline.engine.rerun import STAGE_NODE_TYPES
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 from backend.utils.artifact_refs import parse_artifact_ref
@@ -39,6 +40,8 @@ def _kinds_of(node: dict[str, Any]) -> set[str]:
     """The kinds of artifact a step makes; Fine-tuning makes a reward model or a language model, by its method."""
     stage = str(node.get("type"))
     kinds = {KIND_ALIASES.get(k, k) for k in NODE_OUTPUTS.get(STAGE_NODE_TYPES.get(stage, ""), {})}
+    if stage in PLUGIN_STAGES:  # a plugin's stage (D27 §5) makes the kinds it declares
+        kinds |= {KIND_ALIASES.get(k, k) for k in PLUGIN_STAGES.get(stage).produces}
     if stage == "finetuning":
         kinds &= {"reward_model" if (node.get("settings") or {}).get("method") == "reward_model" else "model"}
     return kinds

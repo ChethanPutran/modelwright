@@ -46,6 +46,7 @@ class JobType(Enum):
     DATASET_IMPORT = "dataset_import"
     LABELING_SUGGESTIONS = "labeling_suggestions"
     LABELING_DATASET_VERSION = "labeling_dataset_version"
+    PLUGIN_STAGE = "plugin_stage"  # every stage a plugin adds (D27 §5); the job names the stage
 
 
 class ModelType(StrEnum):
@@ -96,6 +97,7 @@ class NodeType(Enum):
     DATASET_IMPORT = "dataset_import"
     LABELING_SUGGESTIONS = "labeling_suggestions"
     LABELING_DATASET_VERSION = "labeling_dataset_version"
+    PLUGIN_STAGE = "plugin_stage"
     CUSTOM = "custom"
     PIPELINE_EXE = "pipeline_execution"
 

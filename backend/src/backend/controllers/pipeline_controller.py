@@ -14,6 +14,7 @@ from backend.core.features.workspace.store import DefinitionNotFoundError
 from backend.core.pipeline.engine.config import PipelineConfig
 from backend.core.pipeline.engine.job_builder import StepSettingsError, build_job
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+from backend.core.pipeline.engine.plugin_stages import node_type_for
 from backend.core.pipeline.engine.rerun import REUSED_KEY, STAGE_NODE_TYPES
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
@@ -257,7 +258,7 @@ class PipelineController(BaseController):
 
     def _frontend_node_type(self, stage_type: str) -> str:
         """Map UI stage identifiers to backend node types."""
-        return STAGE_NODE_TYPES.get(stage_type, stage_type)
+        return node_type_for(stage_type, STAGE_NODE_TYPES)
 
     def _job_from_node(self, node: dict[str, Any]) -> BaseJob | None:
         if (node.get("metadata") or {}).get(REUSED_KEY):

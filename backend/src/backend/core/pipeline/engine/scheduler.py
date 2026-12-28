@@ -68,6 +68,7 @@ DEFAULT_MEMORY_GB = {
     "dataset_import": 0.5,  # streams files to disk; images are written one at a time
     "labeling_suggestions": 1.0,  # a small Model Studio classifier scoring batches of 64 items
     "labeling_dataset_version": 0.5,  # copies files or rewrites one table
+    "plugin_stage": 1.0,  # a stage a plugin adds; a step's compute settings can ask for more
 }
 FALLBACK_MEMORY_GB = 2.0
 

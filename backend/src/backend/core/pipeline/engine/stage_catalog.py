@@ -1563,6 +1563,13 @@ def stage_catalog() -> list[dict[str, Any]]:
             # The keys the builder shows on the step; the other settings come from the recipe it names.
             stage["stepFields"] = [f["key"] for f in stage["fields"]] + [RUN_IF_FIELD["key"]]
             stage["stepFields"] += [f["key"] for f in COMPUTE_FIELDS]
+    from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES, catalog_entry
+
+    for plugin_stage in map(PLUGIN_STAGES.get, PLUGIN_STAGES):  # D27 §5: listed after the built-in stages
+        entry = catalog_entry(plugin_stage)
+        entry["compare"] = compare_for(entry["id"])
+        entry["advancedFields"] = [*entry["advancedFields"], dict(RUN_IF_FIELD), *(dict(f) for f in COMPUTE_FIELDS)]
+        stages.append(entry)
     return stages
 
 
@@ -1607,7 +1614,10 @@ PALETTE: list[dict[str, Any]] = [
 
 def stage_palette() -> list[dict[str, Any]]:
     """The palette's groups; a row of a stage takes the stage's icon, a planned row names its own."""
+    from backend.core.pipeline.engine.plugin_stages import palette_group
+
+    plugins = palette_group()
     return [
         {**group, "items": [{"icon": STAGE_ICONS.get(item["stage"] or ""), **item} for item in group["items"]]}
         for group in PALETTE
-    ]
+    ] + ([plugins] if plugins else [])
