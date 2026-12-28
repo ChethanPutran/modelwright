@@ -187,6 +187,24 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     program_options: str = Field(
         default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN)"
     )
+    distillation: Literal["off", "logits", "features", "self"] = Field(
+        default="off",
+        description="Graphs that classify or predict numbers: learn from a teacher as well as from the labels. logits: match "
+        "a trained model's softened outputs; features: match its values at one layer; self: match a moving average of the model itself",
+    )
+    teacher_model: str = Field(
+        default="", description="Folder of the trained graph model that teaches (logits, features); from an earlier training step when empty"
+    )
+    distill_alpha: float = Field(default=0.5, gt=0, le=1, description="Weight of the teacher; the labels get the rest")
+    distill_temperature: float = Field(
+        default=2.0, gt=0, le=100, description="Softens the outputs of both models, so the teacher's second choices count too"
+    )
+    distill_features: str = Field(
+        default="", description="Layers to match, as 'student_node:teacher_node' (node ids in Model Studio)"
+    )
+    distill_decay: float = Field(
+        default=0.99, gt=0, lt=1, description="Self-distillation: how slowly the averaged teacher follows the model"
+    )
     target_column: str = Field(default="", description="Label column for CSV/Parquet data (empty = last column)")
     cv_folds: int = Field(default=0, ge=0, le=20, description="Estimator graphs (scikit-learn): k-fold cross-validation on the training split (0 = off)")
     weight_decay: float = Field(default=0.01, ge=0, le=1, description="AdamW weight decay")

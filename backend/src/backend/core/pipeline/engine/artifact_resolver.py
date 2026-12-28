@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -65,7 +66,8 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "training": [("dataset_config.dataset_path", "data", True),
                  ("config.tokenizer_path", "tokenizer", False),
                  ("config.normalization_path", "normalization", False),
-                 ("config.graph_artifact", "model_graph", False)],
+                 ("config.graph_artifact", "model_graph", False),
+                 ("config.teacher_model", "model", False)],
     "finetuning": [("base_model_config.model_path", "model", False),
                    ("config.reward_model", "reward_model", False),
                    ("dataset_config.dataset_path", "data", True)],
@@ -76,6 +78,12 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "batch_inference": [("config.model_path", "model", True), ("config.dataset_path", "data", True)],
     "release": [("config.model_path", "model", True)],
     "dataset_publish": [("config.dataset_path", "data", True)],
+}
+
+# Inputs that count only under some settings: without this, any training step after another one would list that step's
+# model as an input it never reads.
+ACTIVE_FIELDS: dict[str, Callable[[Any], bool]] = {
+    "config.teacher_model": lambda job: job.config.distillation in ("logits", "features"),
 }
 
 # Kept for callers that still import it (pipelineStages.js produces keys).
@@ -285,6 +293,8 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
     project = (getattr(job, "metadata", None) or {}).get("project_id")
     resolved: dict[str, str] = {}
     for path, kind, required in fields:
+        if not ACTIVE_FIELDS.get(path, lambda _: True)(job):
+            continue
         try:
             current = _get(job, path)
         except (AttributeError, KeyError, TypeError):
