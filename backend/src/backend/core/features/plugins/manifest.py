@@ -31,7 +31,7 @@ PluginKindId = Literal[
 # incompatible until that registry exists, rather than loading and silently doing nothing.
 SUPPORTED_KINDS: frozenset[str] = frozenset({
     "component", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier",
-    "modality", "training_program",
+    "modality", "training_program", "optimization", "evaluator",
 })
 PluginPermissionId = Literal["network", "gpu", "secrets"]
 
