@@ -7,9 +7,13 @@ with a note, so the screen shows them honestly instead of failing when used.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from backend.core.features.data_sources.models import DataSourceNotFoundError, ProviderUnavailableError
+
+if TYPE_CHECKING:
+    from backend.core.features.data_sources.connectors import DatasetHub
 
 HUGGINGFACE = "huggingface"
 HUB_SORTS = [
@@ -60,6 +64,27 @@ BROWSABLE_STORAGE = CHECKED_STORAGE  # storage kinds a connection can be browsed
 # Hubs with their own connector (not the Hugging Face HTTP APIs), and storage kinds whose connection takes a secret.
 CONNECTOR_HUBS = {"kaggle", "openml", "torchvision"}
 SECRET_STORAGE = {"s3", "gcs", "azure", "hf_bucket"}
+
+
+def add_hub(found: DatasetHub) -> Callable[[], None]:
+    """List a plugin's dataset hub and route its search, details and import to its connector; returns the undo."""
+    from backend.core.features.data_sources.connectors import PLUGIN_HUBS
+
+    if any(p["id"] == found.id for p in PROVIDERS):
+        raise ValueError(f"data source {found.id!r} is already registered")
+    if found.needs_secret:
+        SECRET_HUBS.add(found.id)
+    PROVIDERS.append(_provider(found.id, found.name, found.badge, found.color, "hub", "available", found.note))
+    CONNECTOR_HUBS.add(found.id)
+    PLUGIN_HUBS[found.id] = found
+
+    def undo() -> None:
+        PLUGIN_HUBS.pop(found.id, None)
+        CONNECTOR_HUBS.discard(found.id)
+        SECRET_HUBS.discard(found.id)
+        PROVIDERS[:] = [p for p in PROVIDERS if p["id"] != found.id]
+
+    return undo
 
 
 def providers() -> list[dict[str, Any]]:

@@ -485,7 +485,9 @@ def test_plugin_backends_are_chosen_by_the_settings_and_listed(
         if f.key in ("ORCHESTRATION_BACKEND", "ARTIFACT_STORE")
     }
     assert "courier" in choices["ORCHESTRATION_BACKEND"] and "vault" in choices["ARTIFACT_STORE"]
-    assert {"id": "courier", "state": "available"}.items() <= next(b for b in backends() if b["id"] == "courier").items()
+    assert {"id": "courier", "state": "available"}.items() <= next(
+        b for b in backends() if b["id"] == "courier"
+    ).items()
     dispatcher = backend_module.execution_backend("courier").make()
     assert asyncio.run(dispatcher.dispatch("model_training", None)) == {"ran": "model_training"}
 
@@ -508,3 +510,82 @@ def test_a_plugin_backend_cannot_take_a_built_in_id(tmp_path: Path, packages: Pa
     registry = _registry(tmp_path, packages, {"fake_far_ray": source})
     registry.startup()
     assert "execution backend 'ray' is already registered" in (registry.get("far-away").error or "")
+
+
+HUB_AND_METRIC = """
+from backend.core.engines.ml.evaluation.metrics import Metric
+from backend.core.features.data_sources.connectors import DatasetHub
+
+MANIFEST = {"name": "shelf", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["connector", "metric"]}
+
+
+class Shelf:
+    def __init__(self, credentials):
+        self.credentials = credentials
+
+    def check_ref(self, ref):
+        return ref
+
+    def search(self, q, limit):
+        return [{"ref": "shelf/" + q, "credentials": self.credentials}][:limit]
+
+    def details(self, ref):
+        return {"ref": ref}
+
+    def fetch(self, ref, dest, scratch, check):
+        return {}
+
+
+def wrong_share(outputs, targets):
+    return float((outputs.argmax(dim=1) != targets).float().mean())
+
+
+def broken(outputs, targets):
+    raise RuntimeError("no")
+
+
+def register(context):
+    context.register_connector(DatasetHub("shelf", "The shelf", "Sh", "#123456", Shelf, needs_secret=True))
+    context.register_metric(Metric("wrong_share", "Wrong share", ("classification",), wrong_share, False))
+    context.register_metric(Metric("broken", "Broken", ("classification",), broken))
+"""
+
+
+def test_a_plugin_hub_is_listed_and_searched_through_its_connector(tmp_path: Path, packages: Path) -> None:
+    from backend.core.features.data_sources import connectors, providers
+
+    registry = _registry(tmp_path, packages, {"fake_shelf": HUB_AND_METRIC})
+    registry.startup()
+    assert registry.get("shelf").status == "loaded", registry.get("shelf").error
+    listed = next(p for p in providers.providers() if p["id"] == "shelf")
+    assert listed["kind"] == "hub" and listed["needs_secret"] and listed["result_types"] == ["datasets"]
+    assert providers.hub("shelf")["name"] == "The shelf" and "shelf" in providers.CONNECTOR_HUBS
+    connector = connectors.make_connector("shelf", "me:key")
+    assert connector.search("birds", 5) == [{"ref": "shelf/birds", "credentials": "me:key"}]
+    registry.update("shelf", False, None)
+    assert all(p["id"] != "shelf" for p in providers.providers()) and "shelf" not in providers.SECRET_HUBS
+
+
+def test_plugin_metrics_are_labelled_ranked_and_computed_for_their_task(tmp_path: Path, packages: Path) -> None:
+    import torch
+
+    from backend.core.engines.ml.evaluation import metrics
+
+    registry = _registry(tmp_path, packages, {"fake_shelf_metrics": HUB_AND_METRIC})
+    registry.startup()
+    assert metrics.METRIC_LABELS["wrong_share"] == "Wrong share" and "wrong_share" not in metrics.HIGHER_IS_BETTER
+    outputs, targets = torch.tensor([[2.0, 0.0], [0.0, 2.0], [2.0, 0.0], [2.0, 0.0]]), torch.tensor([0, 1, 1, 1])
+    assert metrics.plugin_metrics("classification", outputs, targets) == {"wrong_share": 0.5}  # broken is left out
+    assert metrics.plugin_metrics("regression", outputs, targets) == {}
+    registry.update("shelf", False, None)
+    assert (
+        "wrong_share" not in metrics.METRIC_LABELS and metrics.plugin_metrics("classification", outputs, targets) == {}
+    )
+
+
+def test_a_plugin_metric_cannot_take_a_built_in_id(tmp_path: Path, packages: Path) -> None:
+    registry = _registry(
+        tmp_path, packages, {"fake_shelf_acc": HUB_AND_METRIC.replace('Metric("wrong_share"', 'Metric("accuracy"')}
+    )
+    registry.startup()
+    assert "metric 'accuracy': metric 'accuracy' is already registered" in (registry.get("shelf").error or "")

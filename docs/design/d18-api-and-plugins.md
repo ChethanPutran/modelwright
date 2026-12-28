@@ -267,6 +267,12 @@ node dispatcher like the Ray one) and an artifact store (`StorageBackend`: `make
 `ARTIFACT_STORE` name one by id, the settings and Compute screens list them, and a built-in id is refused. Plugins
 start before the orchestrator, so it can start on a plugin's backend; a process that meets an id it does not know
 loads the enabled plugins by name (`PLUGIN_LOADER`) and otherwise fails naming the setting.
+Kind `connector` adds a dataset hub to the Data sources screen (`DatasetHub`: id, name, badge, colour, whether it
+needs a project secret, and `make(credentials)` returning a `DatasetConnector` with `search`, `details` and `fetch`);
+search, details and import then go through it as for Kaggle and OpenML. Kind `metric` adds an evaluation metric
+(`Metric`: id, label, the tasks it applies to, `compute(outputs, targets)`, its direction and decimals): graph
+evaluations compute it after the built-in ones, reports label and rank it, and one that raises is logged and left
+out rather than failing the run. Built-in hub and metric ids are refused.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
 worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins
