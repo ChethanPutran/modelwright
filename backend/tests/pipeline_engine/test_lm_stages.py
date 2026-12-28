@@ -208,14 +208,21 @@ def test_inputs_wire_from_nearest_upstream_outputs_and_refs():
 
 
 def test_a_student_is_taught_by_the_model_of_an_earlier_training_step():
-    teacher, student = TrainingJob(), TrainingJob()
-    p = _chain(("teacher", NodeType.MODEL_TRAINING, teacher), ("student", NodeType.MODEL_TRAINING, student))
-    student.dataset_config.dataset_path = "@stage:teacher:data"
-    p.nodes["teacher"].metadata["output"] = {"model_path": "/big", "data": "/rows.csv"}
-    assert "config.teacher_model" not in resolve_job_inputs(student, p, "student")  # distillation is off
-    student.config.distillation = "logits"
-    student.dataset_config.dataset_path = "@stage:teacher:data"
-    assert resolve_job_inputs(student, p, "student")["config.teacher_model"] == "/big"
+    def wired(distillation):
+        teacher, student = TrainingJob(), TrainingJob()
+        prep = PreprocessingJob()
+        p = _chain(
+            ("prep", NodeType.DATA_PROCESSING, prep),
+            ("teacher", NodeType.MODEL_TRAINING, teacher),
+            ("student", NodeType.MODEL_TRAINING, student),
+        )
+        p.nodes["prep"].metadata["output"] = {"output_path": "/rows"}
+        p.nodes["teacher"].metadata["output"] = {"model_path": "/big"}
+        student.config.distillation = distillation
+        return resolve_job_inputs(student, p, "student")
+
+    assert wired("logits")["config.teacher_model"] == "/big"
+    assert "config.teacher_model" not in wired("off") and "config.teacher_model" not in wired("self")
 
 
 def test_missing_required_input_has_a_clear_error():
