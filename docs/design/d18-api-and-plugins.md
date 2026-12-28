@@ -243,6 +243,9 @@ refused. Kind `optimization` registers an `OptimizationMethod` (`register_optimi
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose
 `accepts(model_path)` takes the model, in place of the built-in evaluations, and keeps its metrics, summary and report.
+Kind `content` adds pipeline templates, Model Studio graph templates, samples and guided projects
+(`register_content`, `features/plugins/content.py`) to the lists the galleries read; all of it is checked first (new
+ids, the built-in templates' checks, templates a sample names must exist) and none is added if anything fails.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
 worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins
