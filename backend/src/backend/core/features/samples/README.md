@@ -20,11 +20,10 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
 - `data_galaxies.py`: Simulated galaxies for the guided project "Galaxy painter": soft pictures a small generator can learn in minutes.
-- `data_grids.py`: Simulated power grids after a storm, for the guided project "Lights out": which places still have power?
 - `data_jellyfish.py`: Simulated clips of jellyfish that swim up through dark water, for the guided project "Deep-sea film".
 - `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
-- `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
+- `data_media.py`: Generated pictures and clips for the samples: captioned shapes and moving balls (with and without captions). Deterministic, no network. Same contract as ``data``.
 - `data_multimodal.py`: Generated data for the multimodal samples: small pictures with the sentence that says what they show, and clips of a bouncing ball with the knock of every bounce and a description. Drawings and synthesised sounds, deterministic, same contract as ``data``.
 - `data_rover.py`: Simulated clips of a rover on tiles, seen from above, with the actions that moved it, for the video world model.
 - `data_scores.py`: Written melodies for the symbolic music sample: a key, a metre and four bars, in the spirit of ABC notation.
@@ -35,7 +34,6 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data_wildlife.py`: Simulated night clips of a wildlife camera with a question about each, for the guided project "Forest camera".
 - `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.
 - `guided_galaxies.py`: The guided project "Galaxy painter": a flow-matching Transformer learns to turn noise into pictures of galaxies. The platform prepares the pictures and the model graph; training it and watching its pictures get better are the user's.
-- `guided_grids.py`: The guided project "Lights out": a small graph attention network finds the places without power after a storm. The platform prepares the grids and the model graph; training it and finding what it cannot see are the user's.
 - `guided_jellyfish.py`: The guided project "Deep-sea film": a video diffusion Transformer learns to turn noise into short films of jellyfish. The platform prepares the clips and the model graph; training it and watching its films get better are the user's.
 - `guided_logbooks.py`: The guided project "Ship's log": an encoder-decoder Transformer reads old logbook entries and writes the weather in them as clean records. The platform prepares the entries and the model graph; training and judging it are the user's.
 - `guided_storms.py`: The guided project "Storm watch": a small video Transformer tells from radar clips whether a storm grows or fades. The platform prepares the clips and the model graph; sampling frames, training and judging the model are the user's.
@@ -70,6 +68,7 @@ None.
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_latent_generation.py`

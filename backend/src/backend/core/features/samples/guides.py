@@ -7,7 +7,6 @@ from typing import Any
 from backend.core.features.samples import (
     guided,
     guided_galaxies,
-    guided_grids,
     guided_jellyfish,
     guided_logbooks,
     guided_storms,
@@ -21,7 +20,6 @@ GUIDES: list[Guide] = [
     guided.GUIDE,
     guided_wildlife.GUIDE,
     guided_galaxies.GUIDE,
-    guided_grids.GUIDE,
     guided_jellyfish.GUIDE,
     guided_logbooks.GUIDE,
     guided_storms.GUIDE,

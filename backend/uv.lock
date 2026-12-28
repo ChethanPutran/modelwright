@@ -598,6 +598,9 @@ hubs = [
 kubernetes = [
     { name = "kubernetes" },
 ]
+plugin-graph = [
+    { name = "modelwright-graph" },
+]
 plugin-onnx = [
     { name = "modelwright-onnx" },
 ]
@@ -657,6 +660,7 @@ requires-dist = [
     { name = "kubernetes", marker = "extra == 'kubernetes'", specifier = ">=31" },
     { name = "lightgbm", marker = "extra == 'boosting'", specifier = ">=4.7.0" },
     { name = "mlflow", specifier = ">=3.16.1" },
+    { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
     { name = "modelwright-onnx", marker = "extra == 'plugin-onnx'", editable = "../plugins/modelwright-onnx" },
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
     { name = "modelwright-rl", marker = "extra == 'plugin-rl'", editable = "../plugins/modelwright-rl" },
@@ -699,7 +703,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "cloud-storage", "qlora", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "cloud-storage", "qlora", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3332,6 +3336,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/64/91/d1a17b55ede41c074
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ef/8e/b24d0ac190ec69aa8aabc915f19e0ea139030945a109ceeb847e433b2a2f/mlflow_tracing-3.18.2-py3-none-any.whl", hash = "sha256:3a2232f393695617eac36ba6b5783d55a0c8874442c37c824b033a7702c05159", size = 2074664, upload-time = "2026-12-17T07:11:41.094Z" },
 ]
+
+[[package]]
+name = "modelwright-graph"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-graph" }
 
 [[package]]
 name = "modelwright-onnx"

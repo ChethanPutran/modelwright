@@ -1,4 +1,4 @@
-"""Graph networks: the layers of ``pack.gnn``, their templates, and the records program on graphs (one answer per node
+"""The ``modelwright-graph`` plugin's networks: the layers of ``pack.gnn``, their templates, and the records program on graphs (one answer per node
 or per graph) through training, evaluation and the generated server."""
 
 from __future__ import annotations
@@ -6,24 +6,34 @@ from __future__ import annotations
 import copy
 import json
 import random
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 import torch
+from first_party_plugins import registered, use
+from model_studio.test_graph_model_stages import _server
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.serving.deploy import build_context, usage
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
-from backend.core.engines.model_studio.component_packs import HELPERS
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.records_program import RecordsError
-from backend.core.engines.model_studio.templates_graph import graph_transformer, node_classifier
 from backend.core.engines.model_studio.trainer import build_module
 from backend.core.engines.model_studio.validator import analyze
 
-from .test_graph_model_stages import _server
+use("modelwright-graph")
+from modelwright_graph.components import HELPERS
+from modelwright_graph.templates import graph_transformer, node_classifier
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-graph"):
+        yield
+
 
 NODE_MAP = "adj:edges"
 GRAPH_MAP = "adj:edges|mask:x"

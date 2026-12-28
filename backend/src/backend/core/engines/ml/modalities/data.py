@@ -102,3 +102,35 @@ def load_dataset(
             loaded: tuple[np.ndarray, np.ndarray, DataSpec] = modality.load_dataset(path, target, task, in_shape)
             return loaded
     raise DataError(f"Dataset not found or not supported: {path} (CSV, Parquet, JSONL or an image folder)")
+
+
+def labelled_records(path: str | Path, target: str) -> list[dict[str, Any]]:
+    """The records of a dataset. A folder with sub-folders whose files are not such a dataset is offered to the
+    modalities that read one (``Modality.read_records``), as one sub-folder of graph files per class."""
+    from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.engines.ml.runtime.records import CorpusError, load_records
+    from backend.core.platform.first_party import install_hint, provider
+
+    root = Path(path)
+    folders = root.is_dir() and any(d.is_dir() for d in root.iterdir())
+    records: list[dict[str, Any]] | None = None
+    failure: CorpusError | None = None
+    try:
+        records = load_records(path)
+        if not folders or (records and target in records[0]):
+            return records
+    except CorpusError as exc:
+        if not folders:
+            raise
+        failure = exc
+    for modality in map(MODALITIES.get, MODALITIES):
+        found = modality.read_records(root, target) if modality.read_records else None
+        if found is not None:
+            return found
+    plugin = provider("modality", "graph")
+    if plugin is not None and "graph" not in MODALITIES and (not records or "edges" in records[0]):
+        problem = failure or f"No record in {path} has the field '{target}'"
+        raise CorpusError(f"{problem}. If it is a folder of graph files, {install_hint(plugin)}") from failure
+    if records is not None:
+        return records
+    raise failure or CorpusError(f"No records found in {path}")

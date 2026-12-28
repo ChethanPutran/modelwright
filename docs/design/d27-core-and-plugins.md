@@ -166,6 +166,11 @@ draws them below the run's pictures; a viewer this platform does not have shows 
    (`core/platform/first_party.py`) whose `provides` names the moved ids, from which the form, the export screen and a
    run's error say which plugin to install; the packages moved from the backend's dependencies to a `plugin-<name>`
    extra, which CI, the audit and the image's `PLUGINS` list name; tests with and without the plugin.
+   **`graph` is done (2026-12-29)** and settled what the other domains need: a first-party plugin may register the
+   components its `provides` names under their old `pack.*` ids; `Modality.read_records` lets a data type read a folder
+   for the `records` program, so the core no longer imports it; a project made from a plugin's template starts with the
+   plugin's sample; and every process that reads a graph loads the plugins first (pipeline workers, and the processes of
+   a run on several GPUs through `distributed.PROCESS_SETUP`). The drawings of guided projects stay in the core (§6).
 3. **The domains**, from the most separate to the most entangled: graph, 3d, timeseries, audio, video, vision,
    generative, llm. Then data, compute and team features.
 4. **`rl`, `robotics` and `sciml`** are new and are built as plugins from the start, after step 1.

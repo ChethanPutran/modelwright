@@ -1,4 +1,4 @@
-"""The graph-data modality (nodes and edges), as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+"""The graph-data modality (nodes and edges), registered by the plugin.
 
 Input is a folder ``root/<class>/<graph>`` with one graph per file, as ``.json`` (``{"nodes": N, "edges": [[u, v],
 ...], "x": [[...], ...]}``: ``nodes`` may be omitted when ``x`` is given; ``x`` holds optional node features) or as an
@@ -30,7 +30,6 @@ import numpy as np
 from backend.core.engines.ml.modalities import Modality
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-from backend.core.engines.ml.runtime.records import CorpusError, load_records
 
 GRAPH_SUFFIXES = {".json", ".edges", ".txt", ".csv"}
 LABEL = "label"  # the target field of a graph read from a class folder
@@ -101,18 +100,9 @@ def graph_records(root: Path) -> list[dict[str, Any]]:
     return records
 
 
-def labelled_records(path: str | Path, target: str) -> list[dict[str, Any]]:
-    """The records of a dataset; of a folder with one sub-folder of graph files per class, a record per graph."""
-    root = Path(path)
-    folder = root.is_dir() and target == LABEL and any(d.is_dir() for d in root.iterdir())
-    try:
-        records = load_records(path)
-        if not folder or (records and target in records[0]):
-            return records
-    except CorpusError:
-        if not folder:
-            raise
-    return graph_records(root)
+def read_records(root: Path, target: str) -> list[dict[str, Any]] | None:
+    """The ``read_records`` hook: a folder of graph files per class holds the target ``label``, nothing else."""
+    return graph_records(root) if target == LABEL else None
 
 
 def _components(nodes: int, edges: np.ndarray) -> list[int]:
@@ -179,9 +169,7 @@ def featurize(
     counts: dict[str, int] = {}
     for i, (file, label) in enumerate(items):
         nodes, edges, x = read_graph(file)
-        rows.append(
-            {**describe(nodes, edges, x, config.radial_bins), "label": label}
-        )
+        rows.append({**describe(nodes, edges, x, config.radial_bins), "label": label})
         counts[label] = counts.get(label, 0) + 1
         report(5 + 90 * (i + 1) / len(items), f"Graph {i + 1}/{len(items)}")
     widths = {tuple(k for k in r if k.startswith("x_mean_")) for r in rows}
@@ -201,4 +189,4 @@ def featurize(
     }
 
 
-GRAPH = Modality(name="graph", label="Graph", featurize=featurize)
+GRAPH = Modality(name="graph", label="Graph", featurize=featurize, read_records=read_records)

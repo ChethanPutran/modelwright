@@ -37,6 +37,7 @@ from backend.core.platform.backends import (
     ExecutionBackend,
     StorageBackend,
 )
+from backend.core.platform.first_party import is_installed, provider
 
 if TYPE_CHECKING:
     from backend.core.features.samples.catalog import Guide, Sample
@@ -60,11 +61,14 @@ class PluginContext:
 
     def register_components(self, components: list[Component], categories: list[dict[str, str]] | None = None) -> None:
         """Add component pack components (kind ``component``). Ids must start with ``plugin.`` and be unused; a
-        component's own helper classes go in ``Component.helper_sources``."""
+        component's own helper classes go in ``Component.helper_sources``. A component that moved here from the core
+        keeps its id: the plugin's ``provides`` in ``first_party`` names it (D27 §7)."""
         self._require_kind("component")
         refs = [c.ref for c in components]
         for component in components:
-            if not component.id.startswith(COMPONENT_PREFIX):
+            source = provider("component", component.id)
+            moved = source is not None and is_installed(source, {self.plugin_id})
+            if not component.id.startswith(COMPONENT_PREFIX) and not moved:
                 raise PluginError(f"component id {component.id!r} must start with {COMPONENT_PREFIX!r}")
         clashes = [ref for ref in refs if ref in COMPONENTS]
         if clashes or len(set(refs)) != len(refs):

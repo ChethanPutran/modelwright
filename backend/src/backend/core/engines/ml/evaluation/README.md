@@ -33,7 +33,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
+`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`
 
 ### Imported by
 
@@ -46,6 +46,7 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_forecasting.py`
@@ -57,7 +58,6 @@ None.
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
-- `backend/tests/model_studio/test_graph_networks.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`

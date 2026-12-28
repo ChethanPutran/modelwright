@@ -245,7 +245,7 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > `image_question_classifier`, a two-input image + question model (for the `records` program, `input_map`).
 > `image_captioner` (2026-12-27) reads a picture's patches and writes a caption, also with the `seq2seq` program.
 > `graph_node_classifier` (GATv2) and `graph_transformer` (2026-12-27) answer per node and per graph, with the `records`
-> program; their layers are in `component_packs_graph.py` and work on dense, padded graphs.
+> program; their layers are in the `modelwright-graph` plugin and work on dense, padded graphs.
 > `video_question_answerer` (2026-12-28) reads the cubes of a short clip and a question, and writes the answer, with the
 > `seq2seq` program.
 >

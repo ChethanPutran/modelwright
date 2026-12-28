@@ -235,6 +235,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Install first-party plugins from the Plugins screen (ISS-0643). Branch `feat/plugin-install`.
   - [x] Step 2: a pilot move: ONNX export is `plugins/modelwright-onnx`, with the "install this plugin" state for a
     missing plugin (`core/platform/first_party.py`, `provides`). Branch `feat/plugin-onnx`.
+  - [x] Step 3, `graph`: `plugins/modelwright-graph`. Branch `feat/plugin-graph`.
   - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
     features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:

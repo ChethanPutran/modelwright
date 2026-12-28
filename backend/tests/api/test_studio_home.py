@@ -41,7 +41,6 @@ from backend.core.features.samples import (
     SampleProjects,
     data,
     data_galaxies,
-    data_grids,
     data_logbooks,
     data_storms,
     data_street,
@@ -500,27 +499,6 @@ def test_storm_watch_wires_frames_into_training_and_sizes_the_model_for_two_clas
     assert next(n for n in definition["nodes"] if n["id"] == "head")["params"]["out_features"] == 2
     for stage, settings_ in started["stages"].items():
         build_job(stage, settings_, stage)
-
-
-def test_lights_out_trains_on_every_place_and_its_grids_need_the_links(client: TestClient) -> None:
-    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "lights_out"})
-    assert response.status_code == 201, response.text
-    training = response.json()["stages"]["training"]
-    assert training["graph_task"] == "records" and "target_field=light" in training["program_options"]
-    build_job("training", training, "Training")
-
-    made = data_grids.grids_jsonl()[1]
-    assert made == data_grids.grids_jsonl()[1]
-    grids = [json.loads(line) for line in made.decode().splitlines()]
-    assert len(grids) == data_grids.GRIDS
-    places = [(tuple(row), light) for g in grids for row, light in zip(g["x"], g["light"], strict=True)]
-    guess = mean(light == ("dark" if row[data_grids.FIELDS.index("broken")] else "light") for row, light in places)
-    assert 0.72 < guess < 0.82  # what a place's own row can tell; the guide says 8 in 10
-    distance = [
-        max(data_grids.powered(len(g["x"]), g["edges"], {i for i, r in enumerate(g["x"]) if r[0]}, set()).values())
-        for g in grids
-    ]
-    assert mean(d > 3 for d in distance) > 0.5  # beyond what the template's three rounds hear
 
 
 def test_forest_camera_asks_questions_whose_answers_fit_the_model(client: TestClient) -> None:

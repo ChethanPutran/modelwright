@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from backend.core.engines.ml.training.distributed import PROCESS_SETUP
 from backend.core.features.plugins.installer import PluginInstaller
 from backend.core.features.plugins.registry import PluginRegistry
 from backend.core.platform.config import settings
@@ -32,6 +33,9 @@ def ensure_plugins_loaded() -> None:
     installed_since = registry.installer is not None and registry.installer.use_installed()
     if not registry.started or installed_since:
         registry.startup(persist=False)
+
+
+PROCESS_SETUP.append(ensure_plugins_loaded)  # the processes of a run on several GPUs read the graph and data too
 
 
 def ensure_known(

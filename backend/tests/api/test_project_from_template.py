@@ -54,7 +54,6 @@ WITH_DATA = {
     "speech_recognition": "audio_text",
     "speech_recognition_ctc": "audio_text",
     "symbolic_music": "text",
-    "graph_classifier": "text",
     "video_text_data": "video_text",
     "unified_autoregressive": "image_text",
     "unified_diffusion": "image_text",

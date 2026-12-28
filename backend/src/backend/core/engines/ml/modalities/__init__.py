@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.registry import Registry, UnknownEntryError
+from backend.core.platform.first_party import install_hint, provider
 
 DEFAULT_MODALITY = "text"
 
@@ -47,6 +48,9 @@ class Modality:
     # Raw data -> what a trainer reads (the featurize stage): (dataset_path, output_dir, config: FeaturizeConfig,
     # report) -> {"output_path", "stats", "summary"}. Each featurizer reads its own fields of the config.
     featurize: Callable[..., dict[str, Any]] | None = None
+    # A folder that is no table or manifest -> records with the target field, or None when it is not this modality's:
+    # (folder, target field). See modalities/data.py, labelled_records.
+    read_records: Callable[[Path, str], list[dict[str, Any]] | None] | None = None
 
     def require(self, hook: str) -> Any:
         fn = getattr(self, hook)
@@ -67,12 +71,15 @@ MODALITIES.register("audio_text", "backend.core.engines.ml.modalities.audio_text
 MODALITIES.register("image_annotation", "backend.core.engines.ml.modalities.image_annotation.modality:IMAGE_ANNOTATION")
 MODALITIES.register("audio", "backend.core.engines.ml.modalities.audio.modality:AUDIO")
 MODALITIES.register("video", "backend.core.engines.ml.modalities.video.modality:VIDEO")
-MODALITIES.register("graph", "backend.core.engines.ml.modalities.graph.modality:GRAPH")
 MODALITIES.register("point_cloud", "backend.core.engines.ml.modalities.point_cloud.modality:POINT_CLOUD")
 
 
 def get_modality(name: str | None = None) -> Modality:
-    return MODALITIES.get((name or DEFAULT_MODALITY).lower())
+    name = (name or DEFAULT_MODALITY).lower()
+    plugin = provider("modality", name) if name not in MODALITIES else None
+    if plugin is not None:
+        raise ValueError(f"To use {plugin.provides['modality'][name].lower()} data, {install_hint(plugin)}")
+    return MODALITIES.get(name)
 
 
 __all__ = ["DEFAULT_MODALITY", "MODALITIES", "Modality", "UnknownEntryError", "get_modality"]

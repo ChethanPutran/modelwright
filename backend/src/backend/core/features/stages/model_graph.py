@@ -6,6 +6,7 @@ from typing import Any
 
 from backend.common.job_models import ModelGraphJob
 from backend.core.engines.model_studio.pin import default_store, pin_model_graph
+from backend.core.features.plugins import ensure_plugins_loaded
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,7 @@ class ModelGraphHandler(BaseHandler[ModelGraphJob]):
         await self._mark_started(job)
         c = job.config
         try:
+            ensure_plugins_loaded()  # on a pipeline worker: the graph may use a plugin's components
             result: dict[str, Any] = await asyncio.to_thread(pin_model_graph, c, default_store())
             warnings = f", {result['warnings']} warning(s)" if result["warnings"] else ""
             result.update(

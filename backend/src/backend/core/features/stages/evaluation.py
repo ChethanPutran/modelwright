@@ -16,7 +16,7 @@ from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
 from backend.core.engines.ml.runtime.made_by import made_by_plugin
 from backend.core.engines.ml.runtime.vlm_runtime import is_vlm_model
 from backend.core.features.evaluation.reports import write_mistakes
-from backend.core.features.plugins import ensure_known
+from backend.core.features.plugins import ensure_known, ensure_plugins_loaded
 from backend.core.pipeline.engine.artifact_resolver import (
     ArtifactResolutionError,
     check_input_path,
@@ -67,6 +67,7 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                     job, lambda report: run_evaluator(evaluator, c.model_path, c.dataset_path,
                                                       lambda pr, m: report(pr, m), may_read))
             elif graph:
+                ensure_plugins_loaded()  # on a pipeline worker: the data may be a plugin's
                 result = await self._run_with_progress(
                     job, lambda report: evaluate_graph_model(c.model_path, c.dataset_path,
                                                              report=lambda pr, m: report(pr, m), may_read=may_read))

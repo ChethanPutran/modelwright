@@ -19,7 +19,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `comments.py`: What the graph comment threads need from a graph: the current label of each node (ISS-0292).
 - `component_packs.py`: Component packs beyond torch.nn (d09 §9): state-space, temporal convolution, diffusion, VAE, graph neural network, vision transformer layers and metrics.
 - `component_packs_flow_pointcloud.py`: Normalizing-flow and point-cloud component packs (d09 §9).
-- `component_packs_graph.py`: Graph-network component pack: graph attention (GATv2), graph isomorphism (GIN), a graph Transformer and a readout.
 - `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
 - `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
 - `component_packs_tokens.py`: Components that turn pictures, clips and sound into tokens: the finite scalar quantizer.
@@ -62,7 +61,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
 - `templates_audio.py`: Starter graphs that make sound: diffusion Transformers over the patches of a log-mel spectrogram, on their own or from a description. The diffusion and flow-matching programs train them; ``modalities/audio/sound.py`` turns the result into sound.
-- `templates_graph.py`: Model Studio templates for graphs (networks): one answer per node, and one per graph.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
 - `templates_multimodal.py`: Starter graphs for several kinds of data at once: a picture tokenizer, writers and a filler over one sequence of caption, picture, clip and sound tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that attends over a text and a picture together.
@@ -82,7 +80,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.graph`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.timeseries`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `platform.first_party`, `tenancy.projects`
 
 ### Imported by
 
@@ -112,6 +110,9 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/experiments/test_experiments.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
@@ -131,7 +132,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
-- `backend/tests/model_studio/test_graph_networks.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_components.py`
 - `backend/tests/model_studio/test_language_programs.py`
