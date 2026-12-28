@@ -1,4 +1,4 @@
-// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the rover of RoverPictures.jsx, the forest of ForestPictures.jsx, the sea of JellyfishPictures.jsx, a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the rover of RoverPictures.jsx, the arm of ArmPictures.jsx, the forest of ForestPictures.jsx, the sea of JellyfishPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
 import { Galaxies, NoiseToGalaxy } from './GalaxyPictures.jsx';
@@ -7,6 +7,7 @@ import { ClipAndQuestion, ForestCamera } from './ForestPictures.jsx';
 import { Messages, PowerGrid } from './GridPictures.jsx';
 import { JellyfishAtSea, NoiseToFilm } from './JellyfishPictures.jsx';
 import { RoverTarget, TrialAndError } from './RoverPictures.jsx';
+import { ArmAndBlock, ShowAndCopy } from './ArmPictures.jsx';
 import { ClipToCubes, StormRadar } from './StormPictures.jsx';
 import { PictureToWords, Street } from './StreetPictures.jsx';
 import { Survey, Wells } from './WellPictures.jsx';
@@ -81,6 +82,8 @@ const PICTURES = {
   picture_to_words: { draw: PictureToWords, label: 'A picture cut into tiles, and the sentence that describes it' },
   rover_target: { draw: RoverTarget, label: 'A rover on dusty ground, its charging pad far away, and gusts of wind between them' },
   trial_and_error: { draw: TrialAndError, label: 'Three tries of the rover: two miss and earn little, one reaches the pad and earns the most' },
+  arm_and_block: { draw: ArmAndBlock, label: 'A robot arm over a table, a red block near its hand and a green circle beyond it, a camera above' },
+  show_and_copy: { draw: ShowAndCopy, label: 'The dashed path a demonstrator showed, and the arm following it to push the block to the circle' },
 };
 
 export default function StoryPicture({ name }) {

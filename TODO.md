@@ -503,7 +503,9 @@ nothing for robots or scientific machine learning.
 - [ ] World models: predict and plan, on the video world model (V05).
 - [x] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
   "Evaluate robot policy" (conditions seen, positions, lighting, phrasings). Branch `feat/robotics-imitation`.
-- [ ] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project.
+- [x] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project. The "Robots"
+  gallery group (Push the block, Action chunks, Diffusion Policy, Vision language action) and the guided project
+  "Robot apprentice". Branch `feat/robotics-content`.
 - Not planned: control of real robots, which needs safety work of its own.
 
 **3. `modelwright-sciml`**

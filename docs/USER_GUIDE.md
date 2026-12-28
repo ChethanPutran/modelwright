@@ -389,6 +389,12 @@ the demonstrations), `positions` (objects anywhere), `lighting` (changed light) 
 in new ways). It reports the success rate and mean steps per condition, with a replay of a failure. A policy learned
 from a LeRobot dataset of a real robot cannot be evaluated here, since there is no simulation of that robot.
 
+**Ready pipelines and the guided project.** The template gallery's **Robots** group has four ready pipelines:
+Push the block (behaviour cloning), Action chunks (ACT), Diffusion Policy, and Vision, language, action (the small
+VLA). Each records 100 demonstrations, learns from them and evaluates the policy; each also has a sample project. The
+guided project **Robot apprentice** walks you through adding the three stages yourself, running them and finding the
+conditions the arm copes with worst.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

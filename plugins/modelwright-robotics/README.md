@@ -24,9 +24,13 @@ and needs nothing beyond the backend's own packages (numpy, torch, Pillow, pyarr
 - **The "Evaluate robot policy" stage** (`evaluate.py`): success rate and steps in simulation under the conditions
   seen, positions, lighting and phrasings, from unseen seeds.
 
+- **Content** (`content.py`): the template gallery's "Robots" group (four ready pipelines, one per method family,
+  each with a sample project) and the guided project "Robot apprentice" (drawings in the frontend's
+  `components/guide/ArmPictures.jsx`).
+
 Not planned: control of real robots, which needs safety work of its own.
 
-Next (TODO.md, "modelwright-robotics"): world models, pipelines, samples and a guided project.
+Next (TODO.md, "modelwright-robotics"): world models, and fine-tuning SmolVLA on a GPU.
 
 Install: `cd backend && uv sync --extra cpu --extra plugin-robotics` (with your other extras), then enable it on the
 Plugins screen.

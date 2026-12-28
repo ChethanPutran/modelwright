@@ -1,10 +1,11 @@
 {
   "name": "modelwright-robotics",
   "version": "0.1.0",
-  "description": "Robot learning: a simulated arm with cameras and instructions, demonstrations as data (recorded in simulation or imported from LeRobot datasets).",
+  "description": "Robot learning: a simulated arm with cameras and instructions, demonstrations (recorded in simulation or imported from LeRobot datasets), imitation learning (behaviour cloning, ACT, Diffusion Policy, flow matching, a small VLA), evaluation in simulation, ready pipelines and a guided project.",
   "kinds": [
     "environment",
-    "stage"
+    "stage",
+    "content"
   ],
   "plugin_api": "2.0"
 }
