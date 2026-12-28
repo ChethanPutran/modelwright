@@ -14,6 +14,8 @@ All four are for text rows, as are the built-in text steps (clean, filter, near 
 
 ## Install
 
+On the Plugins screen, under "Available to install", or by hand:
+
 Install the plugin into the backend's environment:
 
 ```bash

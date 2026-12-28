@@ -292,10 +292,23 @@ PySpark code for each table step, in run order. It follows your edits before you
 the script is a starting point to copy and complete, not a file Modelwright runs. The code follows the steps' rules for
 usual data; each step's description gives the exact rules.
 
+## Plugins
+
+Some features are plugins you add when you need them. **Workspace settings > Plugins** lists those that ship with
+Modelwright under "Available to install". An admin clicks **Install** and confirms; when it is done the plugin is on and
+its stages, steps and guided projects are there, without a restart. The server may download packages, so it needs the
+internet for plugins with extra ones (Polars, Spark, Web text). Spark also needs Java 17 or later on the server.
+
+If an installation fails, the reason is shown and nothing changes; you can try again. "Install it by hand" has the
+command for the operator, for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`). The
+switch beside an installed plugin turns it off and on.
+
+Steps that run on another machine need the plugin there too: a worker that shares the server's runtime folder finds it
+by itself, any other needs it installed by hand.
+
 ## Reinforcement learning (plugin)
 
-Install the `modelwright-rl` plugin (`cd backend && uv sync --extra cpu --extra plugin-rl`, with your other extras),
-restart, and enable it on the Plugins screen. It adds three environments:
+Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
 
 - **Gridworld:** walk to the goal corner.
 - **Rover world:** steer a rover to a target.
@@ -338,8 +351,7 @@ find out how much wind it never felt costs it.
 
 ## Robot learning (plugin)
 
-Install the `modelwright-robotics` plugin (`cd backend && uv sync --extra cpu --extra plugin-robotics`, with your
-other extras; `PLUGINS=robotics` in Docker), restart, and enable it on the Plugins screen. The builder's "From
+Install **Robot learning** on the Plugins screen (see [Plugins](#plugins)). The builder's "From
 plugins" group gains two stages, and the robot it simulates is offered to the reinforcement learning stages too.
 
 **The block pusher** is a two-joint arm seen from above. A red and a blue block and a green circle lie on a table; an
@@ -397,8 +409,7 @@ conditions the arm copes with worst.
 
 ## Physics (plugin)
 
-Install the `modelwright-sciml` plugin (`cd backend && uv sync --extra cpu --extra plugin-sciml`, with your other
-extras; `PLUGINS=sciml` in Docker), restart, and enable it on the Plugins screen. The builder's "From plugins" group
+Install **Scientific machine learning** on the Plugins screen (see [Plugins](#plugins)). The builder's "From plugins" group
 gains five stages for scientific machine learning. None needs a dataset.
 
 **Simulate physics** solves a system from many starts with a small solver: heat in a plate or a rod, a wave on a string,

@@ -42,6 +42,8 @@ RUN --mount=type=bind,from=plugins,target=/plugins,rw --mount=type=cache,target=
 
 COPY config ./config
 COPY src ./src
+# The plugins' own source code (small), so an admin can install one from the Plugins screen of a running server.
+COPY --from=plugins / /plugins
 RUN --mount=type=bind,from=plugins,target=/plugins,rw --mount=type=cache,target=/root/.cache/uv \
     options=$(sync-options) && uv sync --frozen --no-dev $options
 

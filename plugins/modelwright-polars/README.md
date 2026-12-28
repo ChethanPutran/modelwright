@@ -5,6 +5,8 @@ built-in engine and pandas only.
 
 ## Install
 
+On the Plugins screen, under "Available to install", or by hand:
+
 Install the plugin into the backend's environment:
 
 ```bash

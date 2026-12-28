@@ -212,6 +212,8 @@ class Settings(BaseSettings):
 
     # Plugins (d18 §6): installed Python packages that declare the `modelwright.plugins` entry point load at startup
     # (they are trusted like any dependency the operator installed). PLUGINS_ENABLED=false loads none.
+    # Admins may install the plugins that ship with the platform from the Plugins screen (never any other package).
+    PLUGINS_INSTALL: bool = True
     # Plugins found as folders in RUNTIME_PATH/plugins run operator-placed code in the API process, so they load only
     # when PLUGINS_ALLOW_DIRECTORY=true and an admin has enabled them.
     PLUGINS_ENABLED: bool = True

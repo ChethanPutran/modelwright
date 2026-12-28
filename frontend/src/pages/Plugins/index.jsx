@@ -1,12 +1,14 @@
 // Plugins (d21 "Plugins"): installed plugin packages, what they provide, compatibility, their load state and errors,
-// packages that could not be read, and enable / disable. Packages are installed by the operator, then registered here.
+// packages that could not be read, and enable / disable. Plugins that ship with the platform
+// are installed here with a button; other packages by the operator, then registered here.
 // Kinds (the filter tabs) and the platform plugin API version come from GET /plugins.
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
 import { Callout, PageHeading, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import { useApiData } from '../../hooks/useApiData';
+import { loadStageDefinitions } from '../../constants/pipelineStages';
 import { runAction } from '../../utils/plannedAction';
 import { getPlugins, installPlugin, updatePlugin } from './api';
 import PluginCard from './PluginCard';
@@ -19,10 +21,18 @@ export default function Plugins() {
   const [message, setMessage] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
 
+  // The builder's stages are loaded once, when the app starts; a plugin that comes or goes changes them.
+  const pluginsChanged = useCallback(() => {
+    reload();
+    loadStageDefinitions({ force: true }).catch((err) => setMessage({
+      severity: 'warning', text: `Refresh the page to see the new stages in the builder (${err.message}).`,
+    }));
+  }, [reload]);
+
   const act = async (action, doneText) => {
     const result = await runAction(action, doneText);
     setMessage(result);
-    if (result.severity === 'success') reload();
+    if (result.severity === 'success') pluginsChanged();
     return result.severity === 'success';
   };
 
@@ -45,6 +55,8 @@ export default function Plugins() {
   if (loading) return <><WorkspaceSettingsPane active="plugins" /><LinearProgress /></>;
   if (error) return <><WorkspaceSettingsPane active="plugins" /><Alert severity="error">Could not load plugins: {error}</Alert></>;
 
+  // Only the kinds installed plugins have: the platform knows many more than fit in a row.
+  const kinds = catalog.kinds.filter((k) => catalog.items.some((p) => p.kinds.includes(k.id)));
   const shown = kind === 'all' ? catalog.items : catalog.items.filter((p) => p.kinds.includes(kind));
 
   return (
@@ -65,8 +77,8 @@ export default function Plugins() {
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
 
       <SegmentedControl
-        variant="pill" ariaLabel="Plugin kind" value={kind} onChange={setKind} sx={{ alignSelf: 'flex-start' }}
-        options={[{ id: 'all', label: 'All' }, ...catalog.kinds]}
+        variant="pill" ariaLabel="Plugin kind" value={kind} onChange={setKind} sx={{ alignSelf: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' }}
+        options={[{ id: 'all', label: 'All' }, ...kinds]}
       />
 
       {(catalog.unreadable || []).length > 0 && (
@@ -81,19 +93,20 @@ export default function Plugins() {
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         {shown.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            {catalog.items.length ? 'No plugin of this kind.' : 'No plugins installed. Install a plugin package on the server, then find it here by name.'}
+            {catalog.items.length ? 'No plugin of this kind.' : 'No plugins installed yet. Install one below.'}
           </Typography>
         )}
         {shown.map((p) => <PluginCard key={p.id} plugin={p} onToggle={toggle} />)}
       </Box>
 
-      <AvailablePlugins />
+      <AvailablePlugins onInstalled={pluginsChanged} />
 
       <Callout tone="info" sx={{ lineHeight: 1.45 }}>
         Plugin code runs inside the platform's own processes, with the platform's access, so install only packages you
-        trust: an operator adds them on the server (or to the image), then they appear here. A plugin that asks for
+        trust. The ones under Available to install ship with the platform; an operator adds any other on the server (or to
+        the image), then finds it here by name. A plugin that asks for
         permissions starts disabled until an owner approves them. What an enabled plugin provides appears where it
-        belongs (the component palette, the deployment targets, the data-pipeline steps and frameworks).
+        belongs, such as the builder's stages, the component palette or the data-pipeline steps.
       </Callout>
     </Box>
   );

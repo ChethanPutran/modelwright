@@ -37,6 +37,14 @@ The image installs them through the backend's `plugin-<name>` extras, so they ar
 without the build context stops the build with the reason. The registry also has `ghcr.io/<owner>/modelwright-backend`
 with the suffix `-plugins` (for example `:main-plugins`), which has all three.
 
+An admin can also install a first-party plugin on the Plugins screen of a running server, in Docker too. It goes to
+`RUNTIME_PATH/plugin_packages/<name>` (the `var` volume in Docker, so it outlives the container), and the workers that
+share that folder load it with their next step. Only the plugins that ship with the platform can be named; their code
+comes from the platform's own `plugins/` folder and the packages they need from the package index, at `uv.lock`'s
+versions. The backend image has the plugins' source when it is built with the `plugins` build context, as Compose does.
+Set `PLUGINS_INSTALL=false` to turn this off; plugins installed this way are then not loaded either. Spark's Java is
+not a Python package, so in Docker use the `PLUGINS` build argument for it.
+
 ## Two stacks on one Docker host
 
 When prod and dev (or any two stacks) share a Docker daemon, give them different `DEPLOY_STACK` values in their `.env`

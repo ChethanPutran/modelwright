@@ -1,17 +1,19 @@
 """Plugins (d21 "Plugins", d18 §6): list, register a found plugin, enable or disable it and approve permissions.
 
-Plugin code runs in the API process, so these routes never install or upload code: packages are installed by the
+Plugin code runs in the API process, so these routes take no code and no package names: ``POST
+/plugins/available/{name}/install`` installs a plugin that ships with the platform, other packages are installed by the
 operator, and ``POST /plugins`` only rescans for them. Writes need the admin role (``auth.action_for``).
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 
 from backend.api.schemas.plugins import (
     AvailablePlugin,
@@ -23,26 +25,38 @@ from backend.api.schemas.plugins import (
     PluginUpdate,
 )
 from backend.core.features.plugins import get_plugin_registry
-from backend.core.features.plugins.first_party import FIRST_PARTY, is_installed
+from backend.core.features.plugins.first_party import FIRST_PARTY, FirstPartyPlugin, is_installed
+from backend.core.features.plugins.installer import InstallStatus, PluginInstaller, PluginInstallError, first_party
 from backend.core.features.plugins.manifest import PLUGIN_API_VERSION
-from backend.core.features.plugins.registry import PluginNotFoundError, PluginRecord, PluginStateError
+from backend.core.features.plugins.registry import PluginNotFoundError, PluginRecord, PluginRegistry, PluginStateError
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/plugins", tags=["plugins"])
 
 KIND_LABELS = {
     "component": "Components",
     "stage": "Stages",
-    "connector": "Connectors",
+    "training_program": "Training programs",
+    "modality": "Data types",
+    "optimization": "Optimizations",
+    "evaluator": "Evaluators",
     "metric": "Metrics",
+    "environment": "Environments",
+    "content": "Templates and samples",
+    "connector": "Connectors",
     "deployment_target": "Deployment targets",
+    "execution_backend": "Execution backends",
+    "storage_backend": "Storage backends",
     "data_framework": "Data-pipeline frameworks",
     "data_step": "Data-pipeline steps",
     "processing_engine": "Processing engines",
     "data_verifier": "Data-generation verifiers",
 }
+PLUGINS_OFF = "Plugins are turned off on this server."
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")
 
 
@@ -83,23 +97,86 @@ async def list_plugins() -> PluginCatalog:
     )
 
 
+def _available(plugin: FirstPartyPlugin, registry: PluginRegistry) -> AvailablePlugin:
+    installer = registry.installer if registry.enabled else None
+    status_now = installer.status(plugin.name) if installer else InstallStatus()
+    reason = installer.why_not(plugin) if installer else PLUGINS_OFF
+    return AvailablePlugin(
+        name=plugin.name,
+        label=plugin.label,
+        kind=plugin.kind,
+        description=plugin.description,
+        installed=is_installed(plugin, _installed_ids(registry)),
+        needs=plugin.needs,
+        can_install=not reason,
+        cannot_install_reason=reason,
+        install_state=status_now.state,
+        install_message=status_now.message,
+        install_command=plugin.install,
+        docker_command=plugin.docker,
+    )
+
+
+def _installed_ids(registry: PluginRegistry) -> set[str]:
+    return {value for r, _ in registry.records() for value in (r.plugin_id, r.source_ref)}
+
+
 @router.get("/available", response_model=list[AvailablePlugin])
 async def list_available_plugins() -> list[AvailablePlugin]:
-    """The first-party plugins in the repository's plugins/ folder, whether each is installed, and how to install it."""
+    """The plugins that ship with the platform: whether each is installed, can be from here, or is being."""
     registry = get_plugin_registry()
-    installed = {value for r, _ in registry.records() for value in (r.plugin_id, r.source_ref)}
-    return [
-        AvailablePlugin(
-            name=p.name,
-            label=p.label,
-            kind=p.kind,
-            description=p.description,
-            installed=is_installed(p, installed),
-            install_command=p.install,
-            docker_command=p.docker,
+    return [_available(p, registry) for p in FIRST_PARTY]
+
+
+def _install(registry: PluginRegistry, installer: PluginInstaller, plugin: FirstPartyPlugin, actor: dict[str, str]) -> None:
+    """Install, then load it when it asks for no permissions (those an admin approves first)."""
+    try:
+        installer.install(plugin)
+        registry.discover(actor)
+        record = next((r for r, _ in registry.records() if is_installed(plugin, {r.plugin_id})), None)
+        if record is None:
+            raise PluginInstallError("It was installed, but the platform cannot read it; see the server's log.")
+        if not record.manifest.permissions:
+            registry.update(record.plugin_id, True, None)
+        if record.status == "failed":
+            raise PluginInstallError(f"It was installed, but does not start: {record.error}")
+    except PluginInstallError as exc:
+        installer.finish(plugin, str(exc))
+    except Exception as exc:  # a background task: the screen shows it, nothing else would
+        logger.exception("Installing the plugin %s failed", plugin.name)
+        installer.finish(plugin, f"{type(exc).__name__}: {exc}")
+    else:
+        installer.finish(plugin)
+
+
+@router.post("/available/{name}/install", response_model=AvailablePlugin, status_code=status.HTTP_202_ACCEPTED)
+async def install_available_plugin(
+    name: str,
+    request: Request,
+    background: BackgroundTasks,
+    principal: Principal = Depends(auth.current_principal),
+) -> AvailablePlugin:
+    """Start installing a plugin that ships with the platform; ``GET /plugins/available`` tells how it goes."""
+    auth.require(principal, "admin")
+    registry = get_plugin_registry()
+    installer, plugin = registry.installer, first_party(name)
+    if plugin is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No plugin {name!r} ships with the platform; there are {', '.join(p.name for p in FIRST_PARTY)}.",
         )
-        for p in FIRST_PARTY
-    ]
+    if is_installed(plugin, _installed_ids(registry)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{plugin.label} is installed already.")
+    if installer is None or not registry.enabled:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PLUGINS_OFF)
+    try:
+        installer.begin(plugin)
+    except PluginInstallError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    annotate(request, resource_id=f"modelwright-{plugin.name}", resource_label=plugin.label)
+    actor = {"id": principal.user_id or principal.subject, "name": principal.name, "kind": "user"}
+    background.add_task(_install, registry, installer, plugin, actor)  # a plain function: runs on a worker thread
+    return _available(plugin, registry)
 
 
 @router.post("", response_model=Plugin, response_model_by_alias=True, status_code=status.HTTP_201_CREATED)
@@ -114,8 +191,8 @@ async def register_plugin(
     if _REMOTE.search(source):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The platform does not download plugins (plugin code runs in the API process). Install the "
-            "package yourself (uv add <package>), restart or rescan, then give its name here.",
+            detail="The platform only installs the plugins that ship with it (plugin code runs in the API process). Install "
+            "this package yourself (uv add <package>), restart or rescan, then give its name here.",
         )
     registry = get_plugin_registry()
     actor = {"id": principal.user_id or principal.subject, "name": principal.name, "kind": "user"}

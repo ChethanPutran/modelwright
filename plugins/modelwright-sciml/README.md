@@ -27,5 +27,5 @@ A model is a `physics_model` folder: `physics.json` and `weights.safetensors`.
 Limits: one unknown `u` per typed equation, in up to x, y and t; boxes only, no other shapes; the solvers are small, so
 a network is not always faster than them (the evaluation says).
 
-Install: `cd backend && uv sync --extra cpu --extra plugin-sciml` (with your other extras), then enable it on the Plugins
+Install it on the Plugins screen, or by hand: `cd backend && uv sync --extra cpu --extra plugin-sciml` (with your other extras), then enable it on the Plugins
 screen.

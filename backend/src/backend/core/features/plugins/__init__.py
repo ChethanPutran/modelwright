@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from backend.core.features.plugins.installer import PluginInstaller
 from backend.core.features.plugins.registry import PluginRegistry
 from backend.core.platform.config import settings
 
@@ -18,15 +19,18 @@ def get_plugin_registry() -> PluginRegistry:
             Path(settings.RUNTIME_PATH) / "plugins",
             allow_directory=settings.PLUGINS_ALLOW_DIRECTORY,
             enabled=settings.PLUGINS_ENABLED,
+            installer=PluginInstaller(Path(settings.RUNTIME_PATH) / "plugin_packages", enabled=settings.PLUGINS_INSTALL),
         )
     return _registry
 
 
 def ensure_plugins_loaded() -> None:
     """Load the enabled plugins in this process once, without writing the plugin state: for the processes besides
-    the API that run plugin code (a data-pipeline preview, a pipeline worker running a stage)."""
+    the API that run plugin code (a data-pipeline preview, a pipeline worker running a stage). A plugin installed from
+    the Plugins screen since then is loaded too, so a worker need not be restarted."""
     registry = get_plugin_registry()
-    if not registry.started:
+    installed_since = registry.installer is not None and registry.installer.use_installed()
+    if not registry.started or installed_since:
         registry.startup(persist=False)
 
 
