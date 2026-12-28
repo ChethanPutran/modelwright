@@ -34,6 +34,7 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_studio_home.py`
 - `backend/tests/ml/test_video.py`
 
 <!-- module-facts:end -->

@@ -57,6 +57,7 @@ test('a reference to a stage type becomes the stage on the canvas, with the name
 
 test('steps wait for the stage, the run and its success', () => {
   const at = (doneWhen, pipeline, runs) => stepState(doneWhen, { pipeline, runs });
+  assert.equal(at('featurize_added', [{ type: 'featurize' }], []).done, true);
   assert.equal(at('evaluation_added', [{ type: 'training' }], []).done, false);
   assert.equal(at('evaluation_added', [{ type: 'evaluation' }], []).done, true);
   assert.equal(at('run_started', [], []).done, false);

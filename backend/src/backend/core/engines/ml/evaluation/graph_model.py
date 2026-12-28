@@ -242,6 +242,7 @@ def evaluate_graph_model(
         "model_path": model_path,
         "dataset_path": dataset_path,
         "split": split,
+        "sample_unit": noun,
         "model_format": graph_runtime.FORMAT,
         "optimization": gm.info.get("format"),
     }

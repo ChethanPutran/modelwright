@@ -21,11 +21,12 @@ DatasetKind = Literal[
     "multimodal",
     "image_annotation",
     "audio_folder",
+    "video_folder",
     "folder",
     "file",
 ]
 DatasetModality = Literal[
-    "image", "text", "table", "audio", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "other"
+    "image", "video", "text", "table", "audio", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "other"
 ]
 
 

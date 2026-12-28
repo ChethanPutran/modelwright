@@ -27,6 +27,7 @@ from backend.core.tenancy.projects import DEFAULT_PROJECT, project_of
 ALLOWED_SUFFIXES = {".jsonl", ".json", ".csv", ".parquet", ".txt", ".zip"}
 TABLE_SUFFIXES = {".csv", ".parquet"}
 TEXT_SUFFIXES = {".jsonl", ".json", ".txt"}
+VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".webm"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
 META_FILE = "meta.json"
 MAX_ZIP_MEMBERS = 200_000
@@ -59,6 +60,7 @@ KIND_LABELS = {
     "multimodal": "Multimodal examples",
     "image_annotation": "Annotated images",
     "audio_folder": "Audio folder",
+    "video_folder": "Video folder",
     "folder": "Folder",
     "file": "File",
 }
@@ -99,6 +101,8 @@ def _kind(path: Path) -> str:
         return "image_folder"
     if subdirs and all(any(f.suffix.lower() == ".wav" for f in d.rglob("*")) for d in subdirs):
         return "audio_folder"  # <class>/<clip>.wav: what the audio modality reads
+    if subdirs and all(any(f.suffix.lower() in VIDEO_SUFFIXES for f in d.rglob("*")) for d in subdirs):
+        return "video_folder"  # <class>/<clip>.mp4: what the video modality reads
     suffixes = {f.suffix.lower() for f in path.rglob("*") if f.is_file()}
     if suffixes and suffixes <= TABLE_SUFFIXES:
         return "table"
