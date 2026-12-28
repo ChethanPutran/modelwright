@@ -316,37 +316,6 @@ def _audio_rows(root: Path) -> Path:
     )
 
 
-def test_audio_text_is_cleaned_and_read(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.audio_text.data import accepts as audio_accepts
-    from backend.core.engines.ml.modalities.audio_text.data import read_pairs as read_audio_pairs
-
-    modality = get_modality("audio_text")
-    assert modality.available and not modality.trainable
-    root = _audio_rows(tmp_path / "raw")
-    assert audio_accepts(root) and not accepts(root)
-    result = modality.require("featurize")(
-        str(root), tmp_path / "clean", FeaturizeConfig(modality="audio_text", max_audio_seconds=5, validation_split=0.0)
-    )
-    assert result["stats"]["pairs"] == 3 and result["stats"]["audios"] == 2
-    assert result["stats"]["dropped"] == {
-        "duplicate": 1,
-        "too_long": 1,
-        "undecodable_audio": 1,
-        "missing_audio": 1,
-        "empty_transcript": 1,
-    }
-    pairs = read_audio_pairs(tmp_path / "clean")
-    assert [(p.transcript, p.split) for p in pairs] == [
-        ("hello world", "train"),
-        ("second take", "train"),
-        ("goodbye", "test"),
-    ]
-    assert pairs[0].extra["language"] == "en" and pairs[0].extra["sample_rate"] == 8000
-    assert 0.9 < pairs[0].extra["duration"] < 1.1 and pairs[0].audio == pairs[1].audio
-    with pytest.raises(PairError, match="missing, outside the dataset or not audio"):
-        read_audio_pairs(root)
-
-
 def _annotated(root: Path) -> Path:
     _image(root / "images" / "a.png", (200, 0, 0), size=(200, 100))
     _image(root / "images" / "b.png", (0, 0, 200), size=(100, 100))

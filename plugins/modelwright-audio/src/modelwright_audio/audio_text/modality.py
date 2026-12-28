@@ -1,4 +1,4 @@
-"""The audio-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+"""The audio-text data type.
 
 A featurizer and a reader (`data.read_pairs`); no array reader and no trainer yet (`trainable=False`)."""
 
@@ -10,9 +10,8 @@ from typing import Any
 
 from backend.core.engines.ml.modalities import Modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-
-from .data import accepts
-from .featurize import clean_pairs
+from modelwright_audio.audio_text.data import accepts
+from modelwright_audio.audio_text.featurize import clean_pairs
 
 
 def featurize(

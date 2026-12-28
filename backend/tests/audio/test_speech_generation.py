@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 import torch
+from first_party_plugins import registered, use
 from torch import nn
 
 from backend.core.engines.ml.runtime.pictures import list_sounds
@@ -17,11 +19,19 @@ from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.templates_speech import SOUND_TOKENS, TOKENS, WAVE, WAVE_TOKENS, speech_templates
 from backend.core.engines.model_studio.token_programs import spectral_loss
 from backend.core.engines.model_studio.validator import analyze
-from backend.core.features.samples import data_speech
-from backend.core.features.samples.data_sounds import RATE, wav_bytes
+
+use("modelwright-audio")
+from modelwright_audio import data_speech
+from modelwright_audio.data_sounds import RATE, wav_bytes
+from modelwright_audio.templates_speech import SOUND_TOKENS, TOKENS, WAVE, WAVE_TOKENS, speech_templates
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-audio"):
+        yield
 
 
 def _template(name: str) -> dict[str, Any]:

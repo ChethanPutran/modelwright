@@ -118,6 +118,28 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             "pipeline_template": {"time_series_forecaster": "Time-series forecaster"},
         },
     ),
+    FirstPartyPlugin(
+        "audio",
+        "Audio",
+        "modality",
+        "Recordings, speech and music: data types, and models that recognise, transcribe, speak and compose.",
+        provides={
+            "modality": {"audio": "Audio", "audio_text": "Audio and transcript"},
+            "pipeline_template": {
+                "keyword_spotting": "Keyword spotting",
+                "audio_generation": "Audio generation",
+                "sound_effects": "Sound effects from a description",
+                "autoregressive_sound": "Autoregressive sound",
+                "text_to_speech": "Text to speech",
+                "text_to_music": "Text to music",
+                "speech_to_speech": "Speech to speech",
+                "speech_recognition": "Speech recognition",
+                "speech_recognition_ctc": "Speech recognition (CTC)",
+                "symbolic_music": "Symbolic music",
+                "joint_audio_video": "Joint audio and video",
+            },
+        },
+    ),
 )
 
 

@@ -44,6 +44,10 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 ### Tests
 
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
@@ -52,7 +56,6 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_alignment.py`
-- `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
@@ -73,9 +76,6 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
-- `backend/tests/model_studio/test_sound_generation.py`
-- `backend/tests/model_studio/test_speech_generation.py`
 - `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_pictures.py`

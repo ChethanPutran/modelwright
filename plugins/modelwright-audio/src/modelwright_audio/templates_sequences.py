@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.engines.model_studio.templates_audio import FRAMES, MELS
 from backend.core.engines.model_studio.templates_language import FFN, HEADS, WIDTH, _Graph
 from backend.core.engines.model_studio.templates_video import VOCAB
+from modelwright_audio.templates_sound import FRAMES, MELS
 
 STRIDE = 2  # 20 ms of sound become one position
 MOMENTS = FRAMES // STRIDE

@@ -43,6 +43,9 @@ None.
 ### Tests
 
 - `backend/tests/api/test_studio_capabilities.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_light_finetuning.py`
@@ -61,9 +64,6 @@ None.
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
-- `backend/tests/model_studio/test_sequence_templates.py`
-- `backend/tests/model_studio/test_sound_generation.py`
-- `backend/tests/model_studio/test_speech_generation.py`
 - `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/model_studio/test_training_programs.py`

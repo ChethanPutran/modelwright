@@ -2,7 +2,7 @@
 
 Each part goes through the cleaner of its kind: images are decoded, scaled to ``max_image_side`` and stored under their
 content hash (``image_text.featurize.store_image``); audio clips are probed, dropped over ``max_audio_seconds`` and
-copied once under their hash, not re-encoded (``audio_text.featurize.probe``); text parts and the target are
+copied once under their hash, not re-encoded (``audio.files.probe``); text parts and the target are
 whitespace-normalised and cut to ``max_text_chars``. A row with no parts, an unusable part or an empty target is
 dropped and counted by reason, and so is an exact duplicate. A row without a split gets one by its first image (never
 one image in two splits), else by its parts, from ``validation_split`` and ``seed``. ``rows_kept`` set to
@@ -20,8 +20,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.modalities.audio_text.data import AUDIO_DIR, AUDIO_SUFFIXES
-from backend.core.engines.ml.modalities.audio_text.featurize import probe
+from backend.core.engines.ml.modalities.audio.files import AUDIO_DIR, AUDIO_SUFFIXES, probe
 from backend.core.engines.ml.modalities.captioned import file_hash
 from backend.core.engines.ml.modalities.image_text.data import IMAGES_DIR, PairError, image_file, read_rows
 from backend.core.engines.ml.modalities.image_text.featurize import normalise_caption, split_of, store_image

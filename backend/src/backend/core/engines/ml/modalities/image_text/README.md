@@ -30,7 +30,7 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.audio_text`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.video_text`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.video_text`, `features.stages`
 
 ### Settings read
 
@@ -38,6 +38,7 @@ None.
 
 ### Tests
 
+- `backend/tests/audio/test_audio_plugin.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`

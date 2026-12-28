@@ -66,9 +66,7 @@ MODALITIES.register("image", "backend.core.engines.ml.modalities.image.modality:
 MODALITIES.register("image_text", "backend.core.engines.ml.modalities.image_text.modality:IMAGE_TEXT")
 MODALITIES.register("multimodal", "backend.core.engines.ml.modalities.multimodal.modality:MULTIMODAL")
 MODALITIES.register("video_text", "backend.core.engines.ml.modalities.video_text.modality:VIDEO_TEXT")
-MODALITIES.register("audio_text", "backend.core.engines.ml.modalities.audio_text.modality:AUDIO_TEXT")
 MODALITIES.register("image_annotation", "backend.core.engines.ml.modalities.image_annotation.modality:IMAGE_ANNOTATION")
-MODALITIES.register("audio", "backend.core.engines.ml.modalities.audio.modality:AUDIO")
 MODALITIES.register("video", "backend.core.engines.ml.modalities.video.modality:VIDEO")
 
 

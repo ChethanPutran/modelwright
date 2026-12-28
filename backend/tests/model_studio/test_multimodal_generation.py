@@ -1,5 +1,5 @@
 """Several kinds of data in one model: a caption and a picture written in one sequence (Chameleon), filled in from
-each other (4M), drawn with joint attention over words and patches (MMDiT), and a clip written with its sound."""
+each other (4M), and drawn with joint attention over words and patches (MMDiT)."""
 
 from __future__ import annotations
 
@@ -25,15 +25,12 @@ from backend.core.engines.model_studio.multimodal_programs import Layout, Part
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.templates_multimodal import (
     CAPTION_AND_PICTURE,
-    SOUNDING_CLIP,
     TEXT,
     multimodal_templates,
 )
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.engines.runs.models import Pipeline, PipelineEdge, PipelineNode
 from backend.core.features.samples import data_multimodal
-from backend.core.features.samples.data_sounds import wav_bytes
-from backend.core.features.samples.mp4 import encode_mp4
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 from backend.core.pipeline.engine.templates_library import LIBRARY_TEMPLATES
 from backend.core.platform.config import settings
@@ -101,7 +98,6 @@ def test_the_parts_share_one_vocabulary_with_a_begin_for_each() -> None:
     begin_caption, begin_image = layout.begins
     assert layout.sequence(rows, [1, 0]).tolist() == [[begin_image, 259, 264, 883, begin_caption, 1, 2, 3, 258]]
     assert layout.spans([1, 0]) == {1: (1, 4), 0: (5, 9)}
-    assert SOUNDING_CLIP[0] == 259 + 625 + 3125 + 3 + 1
 
 
 @pytest.mark.parametrize(("program", "graph", "more"), [
@@ -164,31 +160,6 @@ def test_wrong_settings_say_what_to_change(pictures: Path, tmp_path: Path) -> No
         _run("multimodal_autoregressive", small, data, tmp_path, parts="caption+image", autoencoder=folder)
 
 
-def test_a_clip_and_its_sound_are_written_together(tmp_path: Path) -> None:
-    """Two tokenizers, one for the clips and one for the sounds, and one writer of the description, clip and sound."""
-    data, rng, rows = tmp_path / "data", random.Random(1), []
-    (data / "clips").mkdir(parents=True)
-    (data / "sounds").mkdir()
-    for i in range(8):
-        bounces = 1 + i % 3
-        frames = data_multimodal._clip_frames("red", 0.28, 0.5, data_multimodal._heights(bounces, 0.2))
-        (data / "clips" / f"{i}.mp4").write_bytes(encode_mp4(frames, 200_000))
-        (data / "sounds" / f"{i}.wav").write_bytes(wav_bytes(data_multimodal._knocks(bounces, 0.2, 260.0, rng)))
-        rows.append({"description": f"bounces {bounces}", "clip": f"clips/{i}.mp4", "sound": f"sounds/{i}.wav"})
-    (data / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
-    clip = _run("tokenizer", "video_tokenizer", data, tmp_path / "clip_tokenizer")
-    sound = _run("tokenizer", "sound_tokenizer", data, tmp_path / "sound_tokenizer")
-    assert (clip["data_kind"], sound["data_kind"]) == ("tokenizer_video", "tokenizer_audio")
-    result = _run(
-        "multimodal_autoregressive", "joint_av_writer", data, tmp_path / "writer", parts="description+clip+sound",
-        autoencoder=str(tmp_path / "clip_tokenizer"), second_autoencoder=str(tmp_path / "sound_tokenizer"),
-    )  # fmt: skip
-    assert result["vocabulary"] == SOUNDING_CLIP[0] and result["sequence_length"] == SOUNDING_CLIP[1]
-    assert np.isfinite(result["description_to_clip_psnr"]) and result["clip_to_sound_gap"] >= 0
-    assert "sound_to_description_exact" not in result  # written in a fixed order: description, clip, sound
-    assert (tmp_path / "writer" / "autoencoder_2" / "spec.json").exists()
-
-
 def test_the_second_tokenizer_is_wired_only_for_multimodal_tokens() -> None:
     first, second, writer = TrainingJob(), TrainingJob(), TrainingJob()
     p = Pipeline(name="joint")
@@ -216,11 +187,8 @@ def test_the_second_tokenizer_is_wired_only_for_multimodal_tokens() -> None:
     assert "config.second_autoencoder" not in resolve_job_inputs(writer, p, "writer")
 
 
-def test_the_pipelines_name_each_tokenizer_of_the_joint_writer() -> None:
+def test_the_pipelines_are_multimodal() -> None:
     templates = {t.id: t for t in LIBRARY_TEMPLATES}
-    joint = {s.key: s.config for s in templates["joint_audio_video"].steps}
-    assert joint["generator"]["autoencoder"] == "@stage:clip_tokenizer:model"
-    assert joint["generator"]["second_autoencoder"] == "@stage:sound_tokenizer:model"
     for name in ("unified_autoregressive", "unified_diffusion", "multimodal_masked"):
         assert templates[name].modality == "multimodal"
 
@@ -232,11 +200,3 @@ def test_the_generated_data_says_what_it_shows() -> None:
         rows = [json.loads(line) for line in archive.read("manifest.jsonl").decode().splitlines()]
         assert len(rows) == data_multimodal.PICTURES and all(len(r["caption"]) < 40 for r in rows)
         assert len({r["caption"] for r in rows}) == 4 * 3 * 5 * 2
-    _, blob = data_multimodal.bouncing_balls_zip()
-    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
-        rows = [json.loads(line) for line in archive.read("manifest.jsonl").decode().splitlines()]
-        assert all(len(r["description"]) < 40 for r in rows) and len(rows) == data_multimodal.CLIPS
-    knocks = data_multimodal._knocks(3, 0.2, 260.0, random.Random(0))
-    loud = np.abs(knocks) > 0.2
-    onsets = int(np.sum(loud[1:] & ~np.convolve(loud, np.ones(200), "same")[:-1].astype(bool)))
-    assert onsets <= 3 and loud.any()
