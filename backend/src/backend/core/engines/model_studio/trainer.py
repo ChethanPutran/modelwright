@@ -47,6 +47,7 @@ from backend.core.engines.ml.training.optim import Amp, build_optimizer, determi
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 from backend.core.engines.model_studio.codegen import generate
+from backend.core.engines.model_studio.distillation import Distiller, DistillSettings, WithAids
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL
 from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
@@ -96,6 +97,7 @@ class GraphTrainingParams:
     distributed: DistributedConfig = field(default_factory=DistributedConfig)
     cv_folds: int = 0  # estimator graphs only: k-fold cross-validation on the train split (0 or 1 = off)
     tokenizer_path: str = ""  # text data on token-id inputs: the tokenizer directory (empty = UTF-8 bytes)
+    distill: DistillSettings = field(default_factory=DistillSettings)  # learn from a teacher as well as the labels
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
@@ -269,6 +271,8 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     from backend.core.engines.model_studio import estimators
 
     if estimators.is_estimator_package(ModelPackage.model_validate(params.package)):
+        if params.distill.on:
+            raise GraphTrainingError("A scikit-learn graph cannot be distilled into; use a graph of neural layers")
         from backend.core.engines.model_studio.estimator_trainer import train_estimator
 
         return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
@@ -298,6 +302,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         raise GraphTrainingError("gradient_accumulation_steps must be at least 1")
     if dctx is not None and dctx.strategy == "fsdp" and params.extras.ema_decay > 0:
         raise GraphTrainingError("ema_decay is not supported with FSDP; use DDP or turn the average off")
+    if dctx is not None and dctx.strategy == "fsdp" and params.distill.on:
+        raise GraphTrainingError("Distillation is not supported with FSDP; use DDP")
 
     package = ModelPackage.model_validate(params.package)
     analysis = analyze(package)
@@ -365,10 +371,19 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     if params.scheduler not in ("cosine", "linear", "constant"):
         raise GraphTrainingError(f"Unknown scheduler {params.scheduler!r}; use cosine, linear or constant")
     # FSDP shards in place, so the module is wrapped before the optimizer is built over its parameters.
+    distiller: Distiller | None = None
+    trained: Any = model  # what the optimizer steps: the model, and the layers that help it imitate the teacher
+    if params.distill.on:
+        distiller = Distiller(params.distill, model, spec, device)
+        model.eval()
+        with torch.no_grad():
+            probe = prepare(xt[train_idx[:2]].to(device), train=False)
+            distiller.check(probe, model(probe))
+        trained = WithAids(model, distiller.aids)
     forward_model = distributed.wrap_model(model, dctx) if dctx else model
     try:
         optimizer = build_optimizer(
-            params.optimizer, model, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
+            params.optimizer, trained, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
             params.extras.lr_multipliers,
         )
     except ValueError as exc:
@@ -417,6 +432,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 with amp.autocast():
                     logits = model(bx)
                     loss, metrics = objective_outputs(logits, by)
+                    if distiller and distiller.picks_the_epoch:
+                        metrics = {**metrics, "distill_loss": distiller.loss(bx, logits, loss)}
                 losses.append(float(loss) * len(by))
                 for name, value in metrics.items():
                     extra[name] = extra.get(name, 0.0) + float(value) * len(by)
@@ -472,6 +489,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 "model": weights,
                 "optimizer": None if dctx and dctx.strategy == "fsdp" else optimizer.state_dict(),
                 "ema": ema.state_dict() if ema else None,
+                "distill": distiller.state_dict() if distiller else None,
                 "scheduler": scheduler.state_dict() if scheduler else None,
                 "best_loss": best["loss"],
                 "best_epoch": best["epoch"],
@@ -505,6 +523,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             optimizer.load_state_dict(ckpt["optimizer"])
         if ema and ckpt.get("ema"):
             ema.load_state_dict(ckpt["ema"])
+        if distiller and ckpt.get("distill"):
+            distiller.load_state_dict(ckpt["distill"])
         if scheduler and ckpt.get("scheduler"):
             scheduler.load_state_dict(ckpt["scheduler"])
         step = int(ckpt["step"])
@@ -535,7 +555,10 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             sync = no_sync() if no_sync is not None and not boundary else contextlib.nullcontext()
             with sync:
                 with amp.autocast():
-                    loss = compute_loss(forward_model(bx), by)
+                    logits = forward_model(bx)
+                    loss = compute_loss(logits, by)
+                    if distiller:
+                        loss = distiller.loss(bx, logits, loss)
                 if not torch.isfinite(loss):
                     raise GraphTrainingError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
                 amp.backward(loss / window)
@@ -552,6 +575,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 scheduler.step()
             if ema:
                 ema.update(model)
+            if distiller:
+                distiller.after_step(model)
             step += 1
             batches += 1
             if step % max(1, steps_per_epoch // 4) == 0:
@@ -567,7 +592,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             val = evaluate(val_idx)
             record.update({f"val_{k}": v for k, v in val.items()})
         history.append(record)
-        monitor = record.get("val_loss", record["train_loss"])
+        monitor = record.get("val_distill_loss", record.get("val_loss", record["train_loss"]))
         if monitor < best["loss"]:
             with ema.applied(model) if ema else contextlib.nullcontext():
                 best_state = distributed.full_state_dict(model, dctx)
@@ -671,6 +696,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         **({"precision_note": amp.note} if amp.note else {}),
         "gradient_accumulation_steps": accumulation,
         "ema_decay": params.extras.ema_decay,
+        "distillation": distiller.record(n_params) if distiller else None,
         "determinism": determinism_state,
         "distributed": distributed.summary(params.distributed) if dctx else None,
     }

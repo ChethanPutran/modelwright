@@ -852,6 +852,41 @@ def _training() -> dict[str, Any]:
                 showWhen=own_retention, helperText=C.model_fields["keep_last"].description,
             ),
             _field(
+                "distillation", "Learn from a teacher", "select", default=_default(C, "distillation"), showWhen=graph,
+                options=[
+                    _opt("off", "Off"),
+                    _opt("logits", "Match a trained model's answers"),
+                    _opt("features", "Match a trained model's layer"),
+                    _opt("self", "Match an average of itself"),
+                ],
+                helperText=C.model_fields["distillation"].description,
+            ),
+            _field(
+                "teacher_model", "Teacher model", "artifact", accept=["model"],
+                showWhen={**graph, "distillation": ["logits", "features"]},
+                helperText=C.model_fields["teacher_model"].description,
+            ),
+            _field(
+                "distill_features", "Layers to match", "text", default=_default(C, "distill_features"),
+                showWhen={**graph, "distillation": ["features"]},
+                helperText=C.model_fields["distill_features"].description,
+            ),
+            _field(
+                "distill_alpha", "Weight of the teacher", "number", min=0.05, max=1, step=0.05,
+                default=_default(C, "distill_alpha"), showWhen={**graph, "distillation": ["logits", "features", "self"]},
+                helperText=C.model_fields["distill_alpha"].description,
+            ),
+            _field(
+                "distill_temperature", "Temperature", "number", min=0.5, max=100, step=0.5,
+                default=_default(C, "distill_temperature"), showWhen={**graph, "distillation": ["logits", "self"]},
+                helperText=C.model_fields["distill_temperature"].description,
+            ),
+            _field(
+                "distill_decay", "Teacher's averaging", "number", min=0.5, max=0.9999, step=0.01,
+                default=_default(C, "distill_decay"), showWhen={**graph, "distillation": ["self"]},
+                helperText=C.model_fields["distill_decay"].description,
+            ),
+            _field(
                 "cv_folds", "Cross-validation folds (estimator graphs, 0 = off)", "number", min=0, max=20,
                 default=_default(C, "cv_folds"), showWhen=graph,
                 helperText=C.model_fields["cv_folds"].description,

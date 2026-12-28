@@ -362,6 +362,19 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 
 The same pipelines are in the **Templates** gallery, for your own data. Try *Friendly answers, by reward* again with *Preference strength* at 0.1 instead of 0.3: the reward still rises, but the model has learned to please the reward model ("Sure. A A A") and no longer writes sentences.
 
+## Teaching a small model with a large one
+
+A small model often learns more from a good large model than from the labels alone. Train the large one first, then add a
+second Train step after it with a smaller graph for the same data, and set *Learn from a teacher*:
+
+- **Match a trained model's answers**: the usual choice. The teacher is the model of the earlier step, or one you pick under
+  *Teacher model*. It must know the same classes. This also helps when some labels are wrong.
+- **Match a trained model's layer**: write the ids of two nodes in Model Studio, for example `block2:block4`.
+- **Match an average of itself**: needs no other model.
+
+*Weight of the teacher* says how much the teacher counts against the labels. This works for Model Studio graphs that sort
+into classes or predict numbers.
+
 ## Pictures from a model in training
 
 A run that trains an image generator (GAN, diffusion, flow matching) or a VAE shows **Generated pictures** on its page: a grid the model made at five points of the training, the last one by the finished model. The grids start from the same noise, so you see the same pictures getting better; go back through them with the step buttons. For a VAE the first row is real pictures and the second what the model rebuilt from them. The files are in the model's `pictures` folder.

@@ -349,7 +349,7 @@ What the platform has on `main` against a proposed library of 39 generative temp
 | Multimodal | Image captioning, image + question | All 4 generation templates |
 | Fine-tuning | Full, LoRA | QLoRA, prefix/prompt tuning, unfreezing |
 | RL and preferences | DPO, IPO, SimPO, ORPO, KTO, reward model, PPO, GRPO, Dr. GRPO, GSPO, RLOO; RLAIF data steps | Preference tuning of image and video models |
-| Distillation | None | All 10 |
+| Distillation | Logits, features and self, for graphs that classify or predict numbers | Language models, sequence-level, multi-teacher |
 | Efficiency | Mixed precision, accumulation, EMA, DDP, FSDP, Muon | Gradient checkpointing, tensor/pipeline parallelism |
 | Generation metrics | Perplexity, BLEU, CIDEr | FID, CLIP score, FVD, FAD |
 
@@ -364,7 +364,8 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
      video, video-text, graph, audio, series, table) with generated data, a model and a pipeline; a data pipeline for
      the types its steps read (text, table, image).
    - [ ] Data-pipeline sources for clips, captioned media, audio folders and graphs, so those samples get one too.
-2. - [ ] Distillation (logits, features, self-distillation).
+2. - [x] Distillation (logits, features, self-distillation) for graphs that classify or predict numbers.
+   - [ ] Distillation of language models, encoder-decoders and image generators (their training programs have no teacher).
    - [x] The Muon optimizer, for every trainer with an optimizer choice.
    - [ ] Lighter fine-tuning: QLoRA (needs a GPU to test), prefix and prompt tuning, step-by-step unfreezing, gradient
      checkpointing.

@@ -18,6 +18,7 @@ from backend.core.engines.ml.training.programs import PROGRAMS, ProgramParams, p
 from backend.core.engines.model_studio.components import Component, scoped_components
 from backend.core.engines.model_studio.custom_components import CustomComponentStore
 from backend.core.engines.model_studio.custom_lowering import check_graph_execution, custom_ops, lower_registered
+from backend.core.engines.model_studio.distillation import DistillSettings
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.pin import parse_graph_ref
 from backend.core.engines.model_studio.store import ModelGraphStore
@@ -298,10 +299,16 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             extras=_extras(c), distributed=_distribution(c),
             checkpoint_every_epochs=c.checkpoint_every_epochs, keep_checkpoint=policy.keep_last,
             keep_epoch_checkpoints=policy.keep_best > 0, tokenizer_path=c.tokenizer_path,
+            distill=DistillSettings(
+                kind=c.distillation, teacher_path=c.teacher_model, alpha=c.distill_alpha,
+                temperature=c.distill_temperature, features=c.distill_features, decay=c.distill_decay,
+            ),
         )
         control = self._control_for(job)
         library = await asyncio.to_thread(custom_library, package, store.project(c.model_graph))
         if c.graph_task not in ("auto", "classification", "regression"):
+            if params.distill.on:
+                raise ValueError(f"Distillation works for classification and regression graphs, not for {c.graph_task}")
             return await self._train_program(job, c, package, dataset, out_dir, control, library)
         if params.distributed.is_distributed and library:
             raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")
