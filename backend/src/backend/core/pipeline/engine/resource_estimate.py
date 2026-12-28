@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.runtime.prompt_runtime import BASE_DIR, is_prompt_model
+
 logger = logging.getLogger(__name__)
 
 GB = 1024**3
@@ -79,6 +81,8 @@ def _local_dir(value: Any) -> Path | None:
 def shape_of_dir(model_dir: Path) -> ModelShape | None:
     """The shape of a model folder from its ``config.json``; None without one."""
     config = model_dir / "config.json"
+    if is_prompt_model(model_dir):
+        config = model_dir / BASE_DIR / "config.json"
     if not config.is_file():
         return None
     try:

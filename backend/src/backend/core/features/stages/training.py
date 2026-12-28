@@ -133,6 +133,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                 n_layer=c.n_layer, n_head=c.n_head, n_embd=c.n_embd,
                 learning_rate=c.learning_rate, num_epochs=c.num_epochs, max_steps=c.max_steps,
                 batch_size=c.batch_size, gradient_accumulation_steps=c.gradient_accumulation_steps,
+                gradient_checkpointing=c.gradient_checkpointing,
                 max_length=c.max_length, validation_split=c.validation_split,
                 sample_prompts=c.sample_prompts, seed=c.seed,
                 device="cpu" if c.device == "cpu" else "auto",

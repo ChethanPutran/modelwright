@@ -85,6 +85,10 @@ cloud-storage = [
     "azure-storage-blob>=12.20",
     "google-cloud-storage>=3",
 ]
+# QLoRA fine-tuning: base models held in 4 bits (core/engines/ml/modalities/text/adapters.py).
+qlora = [
+    "bitsandbytes>=0.49",
+]
 diffusion = [
     "diffusers>=0.43",
 ]

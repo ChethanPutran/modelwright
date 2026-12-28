@@ -29,7 +29,7 @@ Status legend:
 | Multi-source scraping (Wikipedia, arXiv, web crawler, Gutenberg, Open Library), with pause/stop per scraper and a live monitor | `backend/src/backend/core/engines/data_collection/` | tests plus a live run |
 | Text preprocessing: normalisation, URL and citation stripping, exact and MinHash/LSH near-duplicate removal, language filter, keywords and entities, chunking, train/validation split | `core/engines/ml/modalities/text/preprocess.py` | tests |
 | Tokenizer training (BPE, WordPiece, Unigram) | `core/engines/ml/modalities/text/tokenizer.py` | tests |
-| LM training: causal or masked objective, from scratch or pretrained, full or LoRA, with pause/stop | `core/engines/ml/modalities/text/trainer.py` | tests and a smoke run |
+| LM training: causal or masked objective, from scratch or pretrained; full (also block by block), LoRA, QLoRA, prompt or prefix tuning; with pause/stop | `core/engines/ml/modalities/text/trainer.py` | tests and a smoke run |
 | Evaluation: loss, perplexity, token accuracy, samples | `core/engines/ml/modalities/text/evaluate.py` | smoke run |
 | Optimization: int8 dynamic quantization, L1 pruning, bf16, each with size and latency measured before and after | `core/engines/ml/optimization/optimize.py` | smoke run |
 | Docker deployment of a FastAPI model server (`/predict`, and `/generate`, `/fill-mask` for text), plus listing and removal | `core/engines/ml/serving/deploy.py` | live run |

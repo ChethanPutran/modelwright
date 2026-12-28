@@ -571,3 +571,20 @@ is the registry the form, the validation and the dispatch read.
 - **When:** at the first epoch end after each fifth of the steps, and once for the finished model (with EMA, its average).
   Samplers have their own generators, so previews do not change what the model learns.
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
+
+## 17. Lighter fine-tuning of language models (built 2026-12-28)
+
+- **Strategies** (`modalities/text/adapters.py`, also the options of the form): `lora`, `full`, `qlora`, `prompt_tuning`,
+  `prefix_tuning`. Preference and reinforcement learning take `lora` and `full`; the others are refused there.
+- **QLoRA:** the base model is loaded in 4 bits (NF4, double quantization) and LoRA trains on top. The adapters are then
+  merged into the full-precision base, because merging into 4-bit weights would round them. Needs the `qlora` extra
+  (`bitsandbytes`); without it the option is off and says what to install.
+- **Prompt and prefix tuning** (`runtime/prompt_runtime.py`): only the learned positions train. They cannot be merged, so
+  the folder has the learned tensor and the tokenizer, with a copy of the base model in `base/` and no `config.json` of its
+  own: a loader that does not know the layout fails instead of running the base model without its prompt. Evaluation, batch
+  inference, the model server and the registry read it; optimization and further training refuse it.
+- **Step-by-step unfreezing** (`training/unfreeze.py`, `unfreeze_every`): the last block and what follows it train first,
+  and one more block opens every N steps, the embeddings last. The open groups depend on the step alone, so a resumed run
+  continues with the same ones. One process only.
+- **Gradient checkpointing:** for language models, in training and fine-tuning. Not with prefix tuning, whose learned keys and
+  values it would drop.
