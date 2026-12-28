@@ -710,6 +710,7 @@ def _training() -> dict[str, Any]:
                     _opt("adamax", "Adamax"),
                     _opt("nadam", "NAdam"),
                     _opt("radam", "RAdam"),
+                    _opt("muon", "Muon (AdamW for all but matrices)"),
                     _opt("adafactor", "Adafactor (language models)"),
                 ],
             ),

@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass, field  # ← added `field`
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import torch
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 
@@ -19,6 +19,7 @@ class OptimizerType(StrEnum):
     ADAMAX = "adamax"
     NADAM = "nadam"
     RADAM = "radam"
+    MUON = "muon"
     ADAFACTOR = "adafactor"
 
 
@@ -137,8 +138,12 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default="", description="Id of a training recipe; its settings, model and dataset are applied at run start"
     )
     recipe_revision: str = Field(default="latest", description="'latest', or the recipe revision number to pin")
-    optimizer: Literal["adamw", "adam", "sgd", "rmsprop", "adagrad", "adamax", "nadam", "radam", "adafactor"] = Field(
-        default="adamw", description="Torch optimizers (sgd uses momentum 0.9); adafactor is for language models only"
+    optimizer: Literal[
+        "adamw", "adam", "sgd", "rmsprop", "adagrad", "adamax", "nadam", "radam", "muon", "adafactor"
+    ] = Field(
+        default="adamw",
+        description="Torch optimizers (sgd uses momentum 0.9). muon steps the weight matrices with Muon and the rest with "
+        "adamw, at the learning rate of adamw; adafactor is for language models only",
     )
     batch_size: int = Field(default=8, ge=1, le=128, description="Batch size for training")
     learning_rate: float = Field(
@@ -218,6 +223,14 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default_factory=lambda: TrainingTaskConfig(task_name="text_classification"),
         description="Configuration for the training task",
     )
+
+    @model_validator(mode="after")
+    def _muon_needs_whole_matrices(self) -> Self:
+        if self.optimizer == "muon" and self.is_distributed and self.distributed_strategy != "ddp":
+            raise ValueError(
+                f"muon needs whole weight matrices and {self.distributed_strategy} splits them; use ddp or adamw"
+            )
+        return self
 
     @field_validator("data_seed", mode="before")
     @classmethod

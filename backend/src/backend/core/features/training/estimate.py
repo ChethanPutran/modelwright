@@ -7,7 +7,7 @@ Nothing is run: there is no dry-run batch yet, so time, throughput and cost are 
   (a local folder, or the Hugging Face cache without a download) or, for a scratch model, from its layer sizes and its
   tokenizer's vocabulary. Otherwise unknown (null), and so is the memory.
 - **Memory (GB):** weights 4 bytes per parameter (fp32; mixed precision keeps fp32 master weights); optimizer state
-  8 (AdamW), 4 (SGD with momentum) or about 0 (Adafactor's factored moments); workspace = gradients (4 bytes per
+  8 (AdamW), 4 (SGD with momentum, Muon) or about 0 (Adafactor's factored moments); workspace = gradients (4 bytes per
   parameter) + 0.7 GB runtime; activations from the graph validator's shapes (forward, doubled for backward) or the
   language-model formula of ``resource_estimate`` (halved with mixed precision).
 - **Steps:** a graph's dataset is counted (rows or images) and split like the graph trainer does. A language model's
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 WEIGHT_BYTES = 4
 GRADIENT_BYTES = 4
-OPTIMIZER_BYTES = {"adamw": 8, "sgd": 4, "adafactor": 0}
+OPTIMIZER_BYTES = {"adamw": 8, "sgd": 4, "muon": 4, "adafactor": 0}
 MIXED_PRECISION_ACTIVATIONS = 0.5
 BACKWARD_FACTOR = 2  # the validator's activations are the forward pass; backward keeps about as much again
 LR_POINTS = 41
