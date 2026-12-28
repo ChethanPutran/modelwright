@@ -55,6 +55,14 @@ class GymAdapter:
     def scripted_action(self, observation: Any) -> Any:
         return self._plain(self.env.action_space.sample())
 
+    def action_info(self) -> dict[str, Any]:
+        """The action space, read from the environment (it differs between Gymnasium's environments)."""
+        space = self.env.action_space
+        if hasattr(space, "n"):
+            return {"kind": "discrete", "size": int(space.n)}
+        return {"kind": "continuous", "size": int(np.prod(space.shape)), "low": float(np.min(space.low)),
+                "high": float(np.max(space.high))}  # fmt: skip
+
     def render(self) -> np.ndarray:
         return np.asarray(self.env.render(), dtype=np.uint8)
 
