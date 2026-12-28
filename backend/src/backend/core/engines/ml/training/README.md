@@ -16,6 +16,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 - `config.py`: Training stage config: the single source of its defaults and limits.
 - `distributed.py`: Multi-process training (DDP, FSDP) driven through ``RunHooks``.
 - `finetuning_config.py`: Fine-tuning stage config: the single source of its defaults and limits.
+- `muon.py`: Muon for the weight matrices of a model and AdamW for everything else, as one optimizer.
 - `optim.py`: Optimizer building blocks shared by the graph, GAN, program and language-model trainers.
 - `options.py`: Optimisation and distribution options shared by every trainer (single source of their defaults and limits).
 - `programs.py`: Training programs: the plugin API of the training stage, and the generic loop that runs them.
@@ -42,6 +43,7 @@ None.
 
 - `backend/tests/api/test_studio_capabilities.py`
 - `backend/tests/ml/test_lm_distributed.py`
+- `backend/tests/ml/test_muon.py`
 - `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`

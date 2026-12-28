@@ -1,6 +1,6 @@
 """Optimizer building blocks shared by the graph, GAN, program and language-model trainers.
 
-Torch built-ins only: parameter groups (no weight decay on biases and norms, per-group learning rates), the optimizer
+Torch built-ins, and `muon` which pairs two of them: parameter groups (no weight decay on biases and norms, per-group learning rates), the optimizer
 registry, EMA of weights, mixed precision with a CPU-safe fallback, and the determinism switch.
 """
 
@@ -15,6 +15,7 @@ from typing import Any
 import torch
 from torch import nn
 
+from backend.core.engines.ml.training.muon import MuonAdamW, matrices
 from backend.core.engines.ml.training.options import OPTIMIZER_NAMES
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,8 @@ def build_optimizer(
     groups = build_param_groups(model, learning_rate, weight_decay, no_decay_bias_norm, lr_multipliers)
     if name == "sgd":
         return torch.optim.SGD(groups, lr=learning_rate, momentum=SGD_MOMENTUM)
+    if name == "muon":
+        return MuonAdamW(groups, matrices(model), learning_rate)
     classes = {
         "adamw": torch.optim.AdamW,
         "adam": torch.optim.Adam,
