@@ -250,7 +250,27 @@ PROGRAMS.register(
 )
 
 
-TOKEN_PROGRAMS = ("token_autoregressive", "token_masked")  # those that need a tokenizer
+PROGRAMS.register(
+    "multimodal_autoregressive",
+    ProgramSpec(
+        "multimodal_autoregressive",
+        "Multimodal tokens, one by one",
+        "A causal model writes a text and the tokens of pictures, clips or sounds in one sequence, in any order",
+        "backend.core.engines.model_studio.multimodal_programs:MultimodalAutoregressiveProgram",
+    ),
+)
+PROGRAMS.register(
+    "multimodal_masked",
+    ProgramSpec(
+        "multimodal_masked",
+        "Multimodal tokens, by filling in",
+        "Fills in any hidden part of a text and of picture, clip or sound tokens, many at a time (4M)",
+        "backend.core.engines.model_studio.multimodal_programs:MultimodalMaskedProgram",
+    ),
+)
+
+MULTIMODAL_PROGRAMS = ("multimodal_autoregressive", "multimodal_masked")  # tokens of a text and of one or two tokenizers
+TOKEN_PROGRAMS = ("token_autoregressive", "token_masked", *MULTIMODAL_PROGRAMS)  # those that need a tokenizer
 LATENT_PROGRAMS = ("diffusion", "flow_matching", *TOKEN_PROGRAMS)  # those that can work on an autoencoder's codes
 
 

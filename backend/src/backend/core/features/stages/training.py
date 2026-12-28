@@ -16,6 +16,7 @@ from backend.core.engines.ml.tasks import check_task
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.programs import (
     LATENT_PROGRAMS,
+    MULTIMODAL_PROGRAMS,
     PROGRAMS,
     TOKEN_PROGRAMS,
     ProgramParams,
@@ -68,6 +69,8 @@ def _program_options(c: Any) -> dict[str, Any]:
         if not c.autoencoder:
             raise ValueError("Generating in a latent space needs an autoencoder: train one with the VAE or tokenizer program first")
         options["autoencoder"] = c.autoencoder
+        if c.graph_task in MULTIMODAL_PROGRAMS and c.second_autoencoder:
+            options["second_autoencoder"] = c.second_autoencoder
     if getattr(c, "target_column", "") and "target_field" not in options:  # the records program's target
         options["target_field"] = c.target_column
     return options

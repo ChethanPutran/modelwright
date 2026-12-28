@@ -262,7 +262,9 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > `audio_dit` and `sound_effects` (d13, sound). `templates_speech.py` makes sound as tokens: `neural_codec` (waveforms, with
 > `core.nn.ConvTranspose1d@1`), `sound_tokenizer` (spectrograms) and the writers `sound_token_writer`, `speech_writer`,
 > `music_writer` and `speech_translator`. `templates_sequences.py` has `speech_recognizer`, `speech_ctc` and `score_writer`
-> (d13, CTC).
+> (d13, CTC). `templates_multimodal.py` has those for several kinds of data at once: `picture_tokenizer`, the writers
+> `unified_writer` and `joint_av_writer`, the filler `multimodal_filler`, and `unified_flow`, which keeps the patches of
+> its joint sequence with `core.tensor.narrow@1` (d13, several modalities).
 
 ### 12.2 Import
 

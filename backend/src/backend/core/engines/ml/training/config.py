@@ -201,8 +201,11 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     autoencoder: str = Field(
         default="", description="Folder of a model trained with the VAE program, or the tokenizer program for token generation; from an earlier training step when empty"
     )
+    second_autoencoder: str = Field(
+        default="", description="For multimodal tokens with two kinds of files (a clip and its sound): the tokenizer of the second; from an earlier training step when empty"
+    )
     program_options: str = Field(
-        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN), keep and temperature (token generation)"
+        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN), keep and temperature (token generation), parts and order (multimodal tokens)"
     )
     distillation: Literal["off", "logits", "features", "self"] = Field(
         default="off",

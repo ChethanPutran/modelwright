@@ -25,6 +25,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
+- `data_multimodal.py`: Generated data for the multimodal samples: small pictures with the sentence that says what they show, and clips of a bouncing ball with the knock of every bounce and a description. Drawings and synthesised sounds, deterministic, same contract as ``data``.
 - `data_rover.py`: Simulated clips of a rover on tiles, seen from above, with the actions that moved it, for the video world model.
 - `data_scores.py`: Written melodies for the symbolic music sample: a key, a metre and four bars, in the spirit of ABC notation.
 - `data_sounds.py`: Synthesised sound effects with descriptions, for the samples of audio generation: bells, beeps, sirens, lasers, drums and gusts of wind, high or low, near or far. Made with arithmetic, not recorded. Deterministic, same contract as ``data``.
@@ -72,6 +73,7 @@ None.
 - `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_latent_generation.py`
+- `backend/tests/model_studio/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/model_studio/test_sound_generation.py`

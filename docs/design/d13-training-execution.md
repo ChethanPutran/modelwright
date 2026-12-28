@@ -601,6 +601,18 @@ is the registry the form, the validation and the dispatch read.
   last id is the blank. The saved model is a `seq2seq` one with `decoding: ctc`, so evaluation and serving are the same
   code. Models that read a recording report the word and character error rate (`wer`, `cer`), and their server takes the
   WAV file in base64 in `record`.
+- **Several modalities:** (2026-12-28) `core/engines/model_studio/multimodal_programs.py`. `multimodal_autoregressive`
+  and `multimodal_masked` learn records whose fields (`parts=caption+image`) lie in one sequence: a text as bytes
+  (`text_length`, 40 by default) and files as the tokens of trained tokenizers, each part after a begin token of its own,
+  in one shared vocabulary (bytes, the codes of each tokenizer, the begins, the hidden token). The first field of files
+  uses `autoencoder`, a second one `second_autoencoder`, a training setting of its own (wired like the first, or named
+  with `@stage:<step>:model` when two tokenizers come before). `order=random` shuffles the parts every batch, so one
+  causal model makes any part from those before it; the masked one hides a whole part in half of the rows. Held-out
+  records score every pair the model learnt (in the fixed order, a part from those before it): `<from>_to_<to>_exact` for texts, `_psnr` for pictures and clips, `_gap` for spectrograms;
+  `written.json` keeps texts it wrote. The tokenizers are copied into the model (`autoencoder`, `autoencoder_2`), and
+  `multimodal.json` holds the layout. Serving these models is not built yet. Joint attention over a text and a picture
+  (MMDiT) needs no program of its own: the `flow_matching` program with a text condition, and a graph that concatenates
+  the letters and the patches, runs the DiT blocks over both and keeps the patches (`core.tensor.narrow`).
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
 
 ## 17. Lighter fine-tuning of language models (built 2026-12-28)

@@ -55,9 +55,9 @@ class Codec:
         finally:
             hook.remove()
 
-    def save(self, out_dir: Path) -> None:
+    def save(self, out_dir: Path, folder: str = FOLDER) -> None:
         """A copy of the autoencoder, so the generator's folder is complete."""
-        target = out_dir / FOLDER
+        target = out_dir / folder
         if target.resolve() != self.folder.resolve():
             shutil.copytree(self.folder, target, dirs_exist_ok=True, ignore=NOT_COPIED)
 
@@ -87,8 +87,8 @@ class LatentSpace(Codec):
             parts.append(self._decoded(z, len(z)))
         return torch.cat(parts)
 
-    def save(self, out_dir: Path) -> None:
-        super().save(out_dir)
+    def save(self, out_dir: Path, folder: str = FOLDER) -> None:
+        super().save(out_dir, folder)
         scale: dict[str, Any] = {"mean": self.mean.flatten().tolist(), "std": self.std.flatten().tolist()}
         (out_dir / SCALE_FILE).write_text(json.dumps(scale), encoding="utf-8")
 

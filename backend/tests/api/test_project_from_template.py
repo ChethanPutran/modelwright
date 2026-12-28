@@ -56,6 +56,10 @@ WITH_DATA = {
     "symbolic_music": "text",
     "graph_classifier": "text",
     "video_text_data": "video_text",
+    "unified_autoregressive": "image_text",
+    "unified_diffusion": "image_text",
+    "joint_audio_video": "video_text",
+    "multimodal_masked": "image_text",
 }
 
 

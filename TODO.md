@@ -439,8 +439,14 @@ a small model with generated data that runs on a CPU, or says that it needs a GP
 - [x] A04 symbolic music: the template `score_writer` and the pipeline `symbolic_music`.
   - [ ] Play the tunes it writes (notes to sound), and read MIDI files.
 - [x] A06 speech recognition: the templates `speech_recognizer` (encoder-decoder) and `speech_ctc`, each with a pipeline.
-- [ ] Several modalities, on the tokenizers above: M01 unified autoregressive, M02 unified diffusion / flow, M03 joint audio
-  and video, M04 multimodal masked generator.
+- [x] M01 unified autoregressive: the templates `picture_tokenizer` and `unified_writer`, and the pipeline
+  `unified_autoregressive`.
+- [x] M02 unified diffusion: the template `unified_flow` (MMDiT-style joint attention) and the pipeline
+  `unified_diffusion`.
+- [x] M03 joint audio and video: the template `joint_av_writer` and the pipeline `joint_audio_video`, with two tokenizers.
+- [x] M04 multimodal masked generator: the template `multimodal_filler` and the pipeline `multimodal_masked`.
+  - [ ] Serve the multimodal token models (a caption, a picture or a clip with its sound from the server), and use a
+    key/value cache when they write.
 
 ### Three plugins after M01-M04, in this order: `modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`
 
