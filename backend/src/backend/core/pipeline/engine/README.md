@@ -215,6 +215,9 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/rl/test_rl_offline_content.py`
 - `backend/tests/rl/test_rl_plugin.py`
 - `backend/tests/rl/test_rl_policies.py`
+- `backend/tests/robotics/test_robotics_content.py`
+- `backend/tests/robotics/test_robotics_imitation.py`
+- `backend/tests/robotics/test_robotics_plugin.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
 - `backend/tests/shared_memory/test_crash_resume.py`

@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-robotics"
+version = "0.1.0"
+description = "Modelwright plugin: robot learning (simulated robots, demonstrations as data, imitation and VLA policies, evaluation)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`, numpy, torch, Pillow, pyarrow and av from it).
+dependencies = []
+
+[project.entry-points."modelwright.plugins"]
+robotics = "modelwright_robotics.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_robotics"
