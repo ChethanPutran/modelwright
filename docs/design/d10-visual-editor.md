@@ -255,7 +255,8 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > the same for clips: a 3D convolution cuts them into cubes, attention runs over space and time together, and
 > `pack.vision.UnpatchifyClip@1` lays the cubes out as a clip again. `looped_video_dit` runs one DiT block several times
 > instead of several blocks once (`pack.diffusion.LoopedDiT@1`). `video_vae` squeezes a clip into a small grid of numbers,
-> and `latent_video_dit` generates such grids (d13, latent space).
+> and `latent_video_dit` generates such grids (d13, latent space). `video_enhancer` and `video_editor` have further inputs,
+> a source clip and an instruction (d13, conditions). The video templates live in `templates_video.py`.
 
 ### 12.2 Import
 

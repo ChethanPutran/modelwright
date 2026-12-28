@@ -15,6 +15,9 @@ embedding varies across it). ``flow_sample`` integrates the velocity with ``step
 **In a latent space**: with the option ``autoencoder`` (a folder trained with the VAE program), diffusion and flow matching
 learn the autoencoder's codes, and samples are decoded (``latent.LatentSpace``).
 
+**With conditions**: any further graph input tells the model what to make: a source picture or clip, an instruction, a
+label (``conditions``).
+
 Data is a table (numeric columns, standardised), an image folder or a folder of videos (pixels in [-1, 1]), as for
 the GAN.
 """
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -33,9 +37,18 @@ from safetensors.torch import save_file
 from torch import nn
 
 from backend.core.engines.ml.modalities.data import DataError, split_seed
+from backend.core.engines.ml.modalities.text.codec import save_codec
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
+from backend.core.engines.model_studio.conditions import (
+    Conditioned,
+    Conditions,
+    dataset_folder,
+    degraded,
+    psnr,
+    read_conditions,
+)
 from backend.core.engines.model_studio.gan import GanSpec, _load_real
 from backend.core.engines.model_studio.latent import LatentSpace
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
@@ -45,7 +58,7 @@ from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, anal
 VAE_OUTPUTS = ("recon", "mu", "logvar")
 DIFFUSION_INPUTS = 2
 SAMPLE_COUNT = 256
-CLIP_AXES = 4  # [C, T, H, W]
+IMAGE_AXES, CLIP_AXES = 3, 4  # [C, H, W], [C, T, H, W]
 CLIP_SAMPLE_COUNT = 32  # a clip takes many times as long to make as a picture
 BETA_START, BETA_END, REFERENCE_STEPS = 1e-4, 0.02, 1000  # the DDPM paper's schedule, rescaled to ``timesteps``
 DEFAULT_TIMESTEPS = 100
@@ -65,14 +78,16 @@ def _analysis(ctx: ProgramContext) -> Analysis:
     return a
 
 
-def _split(x: np.ndarray, ctx: ProgramContext) -> tuple[Any, Any]:
+def _split(x: np.ndarray, ctx: ProgramContext, *more: torch.Tensor) -> tuple[Any, Any]:
+    """Training and validation rows of ``x`` and of the tensors that go with it."""
     rng = np.random.RandomState(split_seed(ctx.params.data_seed, ctx.params.seed))
     order = rng.permutation(len(x))
     n_val = int(len(x) * ctx.params.validation_split)
     val_idx, train_idx = order[:n_val], order[n_val:]
     xt = torch.from_numpy(x)
-    train = torch.utils.data.TensorDataset(xt[train_idx])
-    return train, torch.utils.data.TensorDataset(xt[val_idx]) if n_val else None
+    rows = [xt, *more]
+    train = torch.utils.data.TensorDataset(*(r[train_idx] for r in rows))
+    return train, torch.utils.data.TensorDataset(*(r[val_idx] for r in rows)) if n_val else None
 
 
 class _Generative:
@@ -203,8 +218,12 @@ class _TimeConditioned(_Generative):
     """What diffusion and flow matching share: a graph taking the sample and a time ``t`` [B] and returning a tensor
     shaped like the sample, validation on fixed noise, the noise stream in checkpoints, and the sample check."""
 
-    x_first: bool
     int_t: bool
+    order: list[str]  # the graph's inputs
+    x_name: str
+    t_name: str
+    conditions: Conditions | None = None
+    shown: Any = None  # rows with conditions the model did not learn from, for pictures and scores
     noise: torch.Generator
     latent: LatentSpace | None = None
     shape: list[int]  # what the graph makes: a sample, or its code in a latent space
@@ -213,25 +232,32 @@ class _TimeConditioned(_Generative):
         a = _analysis(ctx)
         d = a.definition
         assert d is not None
-        if len(d.inputs) != DIFFUSION_INPUTS or len(d.outputs) != 1:
+        if len(d.inputs) < DIFFUSION_INPUTS or len(d.outputs) != 1:
             raise DataError(
-                f"A {label} graph needs two inputs (the noisy sample and the timestep t [B]) and one output (the {target})"
+                f"A {label} graph needs two inputs (the noisy sample and the timestep t [B]) and one output (the {target}); "
+                "further inputs are conditions"
             )
-        types = [a.types[(GRAPH_IN, i.name)] for i in d.inputs]
-        t_index = next((i for i, t in enumerate(types) if t.rank == 1), None)
-        if t_index is None:
+        self.order = [i.name for i in d.inputs]
+        types = {name: a.types[(GRAPH_IN, name)] for name in self.order}
+        times = [name for name in self.order if types[name].rank == 1]
+        if not times:
             raise DataError(f"One {label} input must be the timestep t of shape [B]")
-        self.x_first = t_index == 1
-        x_index = 1 - t_index
-        sample = _concrete(a, types[x_index].shape)
+        self.t_name = "t" if "t" in times else times[0]
         out = _concrete(a, a.types[a.output_sources[d.outputs[0].name].key].shape)
+        rest = [name for name in self.order if name != self.t_name]
+        fitting = [name for name in rest if _concrete(a, types[name].shape) == out]
+        self.x_name = "x" if "x" in rest else (fitting or rest)[0]
+        rest.remove(self.x_name)
+        sample = _concrete(a, types[self.x_name].shape)
         if out != sample:
             raise DataError(f"The graph predicts {out} but the sample is {sample}; the {target} must match the sample")
-        self.int_t = types[t_index].dtype.startswith(("int", "uint"))
+        self.int_t = types[self.t_name].dtype.startswith(("int", "uint"))
         self.shape = [int(v) for v in sample[1:] if v is not None]
         folder = str(ctx.params.options.get("autoencoder", ""))
         self.latent = LatentSpace(folder, ctx.device) if folder else None
-        x, spec = _load_real(Path(ctx.params.dataset_path), [None, *self.latent.pixel_shape] if self.latent else sample)
+        if rest and self.latent:
+            raise DataError("A generator with conditions works on pixels; leave the latent space off")
+        x, spec = self._read(ctx, a, sample, rest)
         learned = x
         if self.latent:
             learned = self.latent.fit(torch.from_numpy(x)).numpy()
@@ -241,16 +267,36 @@ class _TimeConditioned(_Generative):
                     f"they must match"
                 )
         spec.kind = spec.kind.replace("gan_", f"{self.kind}_")
-        spec.input_name, spec.output_name = d.inputs[x_index].name, d.outputs[0].name
+        spec.input_name, spec.output_name = self.x_name, d.outputs[0].name
         self.spec, self.analysis, self.real = spec, a, x
         module, self.source = build_module(a)
         self.noise = torch.Generator().manual_seed(ctx.params.seed + 7 + (ctx.dist.rank if ctx.dist else 0))
-        train, val = _split(learned, ctx)
+        train, val = _split(learned, ctx, *(self.conditions.tensors if self.conditions else ()))
+        self.shown = val if val is not None else train
         return ProgramSetup(module.build_model(), train, val)
 
-    def _call(self, model: nn.Module, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
-        out: torch.Tensor = model(x, t) if self.x_first else model(t, x)
-        return out
+    def _read(self, ctx: ProgramContext, a: Analysis, sample: Any, names: list[str]) -> tuple[np.ndarray, GanSpec]:
+        """The samples to learn; sets ``conditions`` when the graph has inputs for them."""
+        o = ctx.params.options
+        if not names:
+            shape = [None, *self.latent.pixel_shape] if self.latent else sample
+            return _load_real(Path(ctx.params.dataset_path), shape)
+        if factor := int(o.get("degrade", 0)):
+            if len(names) != 1 or _concrete(a, a.types[(GRAPH_IN, names[0])].shape) != sample:
+                raise DataError("degrade needs a graph with one condition, shaped like the sample")
+            x, spec = _load_real(dataset_folder(ctx.params.dataset_path), sample)
+            self.conditions = Conditions(names, [degraded(x, factor, ctx.params.seed)], degrade=factor)
+            return x, spec
+        x, self.conditions = read_conditions(a, self.x_name, self.t_name, names, ctx.params.dataset_path, o)
+        size = list(x.shape[1:])
+        kind = {IMAGE_AXES: "gan_image", CLIP_AXES: "gan_video"}.get(len(size), "gan_records")
+        return x, GanSpec(kind=kind, noise_dim=0, sample_shape=size, image_size=size if kind != "gan_records" else [])
+
+    def _bound(self, model: nn.Module, conditions: Sequence[torch.Tensor], ctx: ProgramContext) -> Conditioned:
+        """``model`` as a function of the sample and the time, for these rows of the conditions."""
+        names = self.conditions.names if self.conditions else []
+        given = {name: c.to(ctx.device) for name, c in zip(names, conditions, strict=True)}
+        return Conditioned(model, self.order, self.x_name, self.t_name, given)
 
     def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
         raise NotImplementedError
@@ -273,23 +319,45 @@ class _TimeConditioned(_Generative):
             self.noise.set_state(state["noise"].cpu())
 
     def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
-        """``n`` samples of the model, from the noise of the run's seed."""
-        made = self._generate(model, n, ctx)
+        """At most ``n`` samples of the model, from the noise of the run's seed, for the conditions of ``shown``."""
+        rows = self.shown[:n][1:] if self.conditions else []
+        made = self._generate(self._bound(model, rows, ctx), len(rows[0]) if rows else n, ctx)
         return self.latent.decode(made) if self.latent else made
 
     def _generate(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
         """``n`` tensors shaped like the graph's output."""
         raise NotImplementedError
 
+    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
+        if not is_picture_shape(self.spec.sample_shape) or not self._can_sample(ctx):
+            return None
+        if self.conditions and self.conditions.picture is not None:  # sources first, what became of them below
+            sources = self.shown[: PICTURE_COUNT // 2][1 + self.conditions.picture]
+            return torch.cat([sources.to(ctx.device), self._sample(model, len(sources), ctx)])
+        return self._sample(model, PICTURE_COUNT, ctx)
+
+    def _closeness(self, model: nn.Module, ctx: ProgramContext) -> dict[str, float]:
+        """For a source and a result that are pictures: how close the result is to the wanted one (``psnr``), and how
+        close the source already was (``source_psnr``), on held-out rows."""
+        if self.conditions is None or self.conditions.picture is None:
+            return {}
+        rows = self.shown[:CLIP_SAMPLE_COUNT]
+        wanted, source = rows[0], rows[1 + self.conditions.picture]
+        if source.shape != wanted.shape:
+            return {}
+        made = self._sample(model, len(wanted), ctx).cpu()
+        return {"psnr": psnr(made, wanted), "source_psnr": psnr(source, wanted)}
+
     def _files(self, out_dir: Path, weights: dict[str, torch.Tensor], ctx: ProgramContext) -> None:
         super()._files(out_dir, weights, ctx)
         if self.latent:
             self.latent.save(out_dir)
-
-    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
-        if not is_picture_shape(self.spec.sample_shape) or not self._can_sample(ctx):
-            return None
-        return self._sample(model, PICTURE_COUNT, ctx)
+        if self.conditions:
+            c = self.conditions
+            saved = {"inputs": c.inputs, "names": c.names, "degrade": c.degrade, "sample": self.x_name, "time": self.t_name}
+            if c.codec is not None:
+                saved["tokenizer"] = save_codec(c.codec, out_dir)
+            (out_dir / "conditions.json").write_text(json.dumps(saved, indent=2), encoding="utf-8")
 
     def _record(self, ctx: ProgramContext) -> dict[str, Any]:
         return {
@@ -298,6 +366,7 @@ class _TimeConditioned(_Generative):
             "data_kind": self.spec.kind,
             "dataset_rows": len(self.real),
             "latent_shape": self.shape if self.latent else None,
+            "conditions": self.conditions.names if self.conditions else [],
         }
 
     def _moment_gap(self, model: nn.Module, ctx: ProgramContext) -> float:
@@ -327,14 +396,14 @@ class DiffusionProgram(_TimeConditioned):
         return setup
 
     def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
-        (x,) = batch
+        x, *conditions = batch
         x = x.to(ctx.device)
         n = len(x)
         t = torch.randint(0, self.timesteps, (n,), generator=self.noise).to(ctx.device)
         eps = torch.randn(x.shape, generator=self.noise).to(ctx.device)
         bar = self.bar.to(ctx.device)[t].reshape(n, *([1] * (x.dim() - 1)))
         xt = torch.sqrt(bar) * x + torch.sqrt(1 - bar) * eps
-        pred = self._call(model, xt, t if self.int_t else t.float())
+        pred = self._bound(model, conditions, ctx)(xt, t if self.int_t else t.float())
         loss: torch.Tensor = ((pred - eps) ** 2).mean()
         return loss
 
@@ -348,7 +417,7 @@ class DiffusionProgram(_TimeConditioned):
                     "timesteps": self.timesteps,
                     "beta_start": float(self.betas[0]),
                     "beta_end": float(self.betas[-1]),
-                    "x_first": self.x_first,
+                    "x_first": self.order[0] == self.x_name,
                     "int_t": self.int_t,
                 },
                 indent=2,
@@ -356,13 +425,13 @@ class DiffusionProgram(_TimeConditioned):
         )
         extra = {**self._record(ctx), "timesteps": self.timesteps}
         if self._can_sample(ctx):
-            extra["moment_gap"] = self._moment_gap(model, ctx)
+            extra |= {"moment_gap": self._moment_gap(model, ctx), **self._closeness(model, ctx)}
         return extra
 
     def _generate(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
         return ddpm_sample(
             model, self.betas.to(ctx.device), self.shape, n,
-            self.x_first, self.int_t, ctx.params.seed, ctx.device,
+            True, self.int_t, ctx.params.seed, ctx.device,
         )
 
 
@@ -411,13 +480,13 @@ class FlowMatchingProgram(_TimeConditioned):
         return self._setup_graph(ctx, "flow matching", "velocity")
 
     def _loss(self, model: nn.Module, batch: Any, ctx: ProgramContext) -> torch.Tensor:
-        (x1,) = batch
+        x1, *conditions = batch
         x1 = x1.to(ctx.device)
         n = len(x1)
         t = torch.rand(n, generator=self.noise).to(ctx.device)
         x0 = torch.randn(x1.shape, generator=self.noise).to(ctx.device)
         tb = t.reshape(n, *([1] * (x1.dim() - 1)))
-        pred = self._call(model, (1 - tb) * x0 + tb * x1, flow_time(t, self.time_scale, self.int_t))
+        pred = self._bound(model, conditions, ctx)((1 - tb) * x0 + tb * x1, flow_time(t, self.time_scale, self.int_t))
         loss: torch.Tensor = ((pred - (x1 - x0)) ** 2).mean()
         return loss
 
@@ -425,15 +494,15 @@ class FlowMatchingProgram(_TimeConditioned):
         self, out_dir: Path, model: nn.Module, weights: dict[str, torch.Tensor], ctx: ProgramContext
     ) -> dict[str, Any]:
         self._files(out_dir, weights, ctx)
-        settings = {"steps": self.steps, "time_scale": self.time_scale, "x_first": self.x_first, "int_t": self.int_t}
+        settings = {"steps": self.steps, "time_scale": self.time_scale, "x_first": self.order[0] == self.x_name, "int_t": self.int_t}
         (out_dir / "flow_matching.json").write_text(json.dumps(settings, indent=2))
         extra = {**self._record(ctx), "sampling_steps": self.steps}  # ``steps`` is the training steps of the run
         if self._can_sample(ctx):
-            extra["moment_gap"] = self._moment_gap(model, ctx)
+            extra |= {"moment_gap": self._moment_gap(model, ctx), **self._closeness(model, ctx)}
         return extra
 
     def _generate(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
         return flow_sample(
             model, self.shape, n, self.steps, self.time_scale,
-            self.x_first, self.int_t, ctx.params.seed, ctx.device,
+            True, self.int_t, ctx.params.seed, ctx.device,
         )

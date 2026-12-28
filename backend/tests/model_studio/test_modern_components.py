@@ -11,6 +11,7 @@ import torch
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.templates_modern import modern_templates
+from backend.core.engines.model_studio.templates_video import video_templates
 from backend.core.engines.model_studio.validator import analyze
 
 from .test_language_components import SEQ, _build, _package
@@ -137,7 +138,7 @@ def test_wrong_sizes_are_explained() -> None:
     assert any("divisible" in d.message for d in uneven.errors)
 
 
-@pytest.mark.parametrize("template_id", [t["id"] for t in modern_templates()])
+@pytest.mark.parametrize("template_id", [t["id"] for t in [*modern_templates(), *video_templates()]])
 def test_every_template_validates_and_passes_gradients_to_every_weight(template_id: str) -> None:
     template = get_template(template_id)
     assert template is not None
@@ -151,7 +152,10 @@ def test_every_template_validates_and_passes_gradients_to_every_weight(template_
             if isinstance(module, torch.nn.Linear) and not module.weight.any():
                 torch.nn.init.normal_(module.weight, std=0.02)
         shape = (2, *(int(d) for d in package.definitions["Model"].inputs[0].type.shape[1:]))
-        out = model(torch.randn(shape), torch.tensor([3.0, 40.0]))
+        inputs = [torch.randn(shape), torch.tensor([3.0, 40.0])]
+        for extra in package.definitions["Model"].inputs[2:]:  # a source clip, an instruction
+            inputs.append(torch.randn(shape) if extra.name == "source" else torch.randint(0, 259, (2, 12)))
+        out = model(*inputs)
         assert out.shape == shape
         loss = out.square().mean()
     elif template["task_id"] == "vae":

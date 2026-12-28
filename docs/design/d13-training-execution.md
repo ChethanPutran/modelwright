@@ -578,6 +578,12 @@ is the registry the form, the validation and the dispatch read.
   (`core/engines/model_studio/latent.py`). The data is encoded once and scaled to unit variance; generated codes go
   through the autoencoder's decoder for the pictures and `moment_gap`, and the autoencoder is stored with the model. To
   decode, the output of the graph's reparameterize node is replaced, so any VAE graph with one such node works.
+- **Conditions:** (2026-12-28) every input of a `diffusion` or `flow_matching` graph besides the sample (`x`) and the time
+  (`t`) is a condition (`core/engines/model_studio/conditions.py`). Records feed them: `target_field` is what to make and
+  `input_map` names the fields, with the encodings of the `records` program. Or `degrade=<n>` makes the source from the
+  sample itself, `n` times smaller and noisy, to train enhancement on a plain folder. Pictures of the run show held-out
+  sources above their results, and `psnr` / `source_psnr` say how close the results and the sources are to the wanted
+  ones. Conditions and a latent space cannot be combined yet.
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
 
 ## 17. Lighter fine-tuning of language models (built 2026-12-28)

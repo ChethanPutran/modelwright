@@ -40,6 +40,8 @@ WITH_DATA = {
     "image_captioning": "image_text",
     "video_classifier": "video_folder",
     "video_generation": "video_folder",
+    "video_enhancement": "video_folder",
+    "video_editing": "video_text",
     "graph_classifier": "text",
     "video_text_data": "video_text",
 }

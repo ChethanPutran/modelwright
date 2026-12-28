@@ -252,6 +252,57 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="About 15 minutes on the CPU for tiny clips; a GPU for larger ones",
     ),
     TemplateDef(
+        id="video_enhancement",
+        name="Video enhancement",
+        summary="Make sharp clips from small, noisy ones.",
+        description=(
+            "Every clip is shrunk and made noisy, and a small diffusion Transformer learns to bring the sharp clip back. "
+            "The page of the run shows poor clips above their restored ones and how close they are to the real ones."
+        ),
+        modality="video",
+        tags=["model studio", "diffusion", "super-resolution", "video"],
+        chips=["Clips", "Degrade", "Restore"],
+        source="Folder of clips",
+        steps=[
+            _step(
+                "train", "training", "Train to restore", "train", modality="video", model_type="graph",
+                graph_task="flow_matching", program_options="degrade=4,steps=10",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="train", field="model_graph", help="The Video enhancement template."),
+            TemplateInputDef(step="train", field="dataset_path", help="A folder of short, sharp clips."),
+        ],
+        provide="A folder of short clips, in one or more sub-folders. The poor copies are made for you.",
+        estimate="About 45 minutes on the CPU for tiny clips; a GPU for larger ones",
+    ),
+    TemplateDef(
+        id="video_editing",
+        name="Video editing by instruction",
+        summary="Change a clip as a sentence says.",
+        description=(
+            "Learn from pairs of clips, before and after a change that a sentence describes. The page of the run shows "
+            "clips above their edited versions."
+        ),
+        modality="video",
+        tags=["model studio", "diffusion", "instructions", "video"],
+        chips=["Clip", "Instruction", "Edited clip"],
+        source="Pairs of clips with an instruction",
+        steps=[
+            _step(
+                "train", "training", "Train to edit", "train", modality="video_text", model_type="graph",
+                graph_task="flow_matching",
+                program_options="input_map=source:video|instruction:caption,target_field=target,steps=10",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="train", field="model_graph", help="The Video editing template."),
+            TemplateInputDef(step="train", field="dataset_path", help="videos/ and manifest.jsonl."),
+        ],
+        provide="videos/ and a manifest.jsonl of video, caption (what to change) and target (the changed clip).",
+        estimate="About 50 minutes on the CPU for tiny clips; a GPU for larger ones",
+    ),
+    TemplateDef(
         id="graph_classifier",
         name="Graph classifier",
         summary="Tell networks apart by their structure.",
