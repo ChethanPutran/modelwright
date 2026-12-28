@@ -11,6 +11,7 @@ from backend.core.features.plugins import ensure_plugins_loaded
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES, StageContext
 from backend.core.platform.config import settings
+from backend.core.platform.storage.step_artifacts import PRODUCED_KEY
 from backend.core.tenancy.projects import job_project, project_output_path
 
 logger = logging.getLogger(__name__)
@@ -46,11 +47,14 @@ class PluginStageHandler(BaseHandler[PluginStageJob]):
                     StageContext(out_dir, RunHooks(report=lambda p, m, x: report(p, m, x), control=control), project),
                 ),
             )
-            artifacts = result.get("artifacts")
+            artifacts = result.pop("artifacts", None)
             if not isinstance(artifacts, dict) or not all(isinstance(v, str) for v in artifacts.values()):
                 raise PluginStageError(f"The {stage.name} stage returned no artifacts mapping (kind -> path)")
-            for kind, path in artifacts.items():  # also under its kind, where the catalog's "produces" points
-                result.setdefault(kind, path)
+            # Each output under its kind, and the kinds under PRODUCED_KEY: "artifacts" is where the artifact store
+            # records its uploaded copies (with_artifacts), so the plugin's mapping must not live there.
+            for kind, path in artifacts.items():
+                result[kind] = path
+            result[PRODUCED_KEY] = sorted(artifacts)
             result.setdefault("summary", f"{stage.name}: {', '.join(sorted(artifacts)) or 'done'}")
             result.update({"success": True, "stage": c.stage, "output_dir": str(out_dir)})
             job.result = result
