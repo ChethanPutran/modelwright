@@ -185,7 +185,9 @@ class Distiller:
             teacher_out = self._teacher(x)
         if self.captures is not None:
             mine, theirs = self.captures[0].value, self.captures[1].value
-            imitation = nn.functional.mse_loss(self._projector(mine, theirs)(mine), theirs.detach())  # type: ignore[arg-type]
+            if mine is None or theirs is None:
+                raise GraphTrainingError(f"The layers {self.settings.features} did not run in this forward pass")
+            imitation = nn.functional.mse_loss(self._projector(mine, theirs)(mine), theirs.detach())
             return (1 - alpha) * task_loss + alpha * imitation
         if self.spec.task == "classification":
             t = self.settings.temperature
