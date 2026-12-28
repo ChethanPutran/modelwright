@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
 from backend.core.engines.model_studio.templates_modern import DIT_DEPTH, DIT_FEATURES
-from backend.core.engines.model_studio.templates_video import INSTRUCTION, _instruction
+from backend.core.engines.model_studio.templates_shared import INSTRUCTION, instruction_vector
 
 MELS, FRAMES = 64, 128  # 1.27 seconds of 10 ms frames
 PATCH = 8
@@ -30,7 +30,7 @@ def _sound_dit(name: str, description: str, described: bool = False) -> dict[str
     x = g.add("positions", "core.nn.PositionalEmbedding@1", {"max_len": ROWS * COLUMNS, "dim": WIDTH}, {"x": x})
     time = g.add("time", "pack.diffusion.TimestepEmbedding@1", {"dim": 128, "hidden": WIDTH}, {"t": "$in:t"}, side=1)
     if described:
-        time = g.add("told", "core.math.add@1", {}, {"a": time, "b": _instruction(g)}, side=1)
+        time = g.add("told", "core.math.add@1", {}, {"a": time, "b": instruction_vector(g)}, side=1)
     block = {"d_model": WIDTH, "num_heads": HEADS, "hidden": 4 * WIDTH}
     for i in range(1, DIT_DEPTH + 1):
         x = g.add(f"block{i}", "pack.diffusion.DiTBlock@1", block, {"x": x, "cond": time})

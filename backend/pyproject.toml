@@ -81,6 +81,7 @@ plugin-graph = ["modelwright-graph"]
 plugin-3d = ["modelwright-3d"]
 plugin-timeseries = ["modelwright-timeseries"]
 plugin-audio = ["modelwright-audio"]
+plugin-video = ["modelwright-video"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -144,6 +145,7 @@ modelwright-graph = { path = "../plugins/modelwright-graph", editable = true }
 modelwright-3d = { path = "../plugins/modelwright-3d", editable = true }
 modelwright-timeseries = { path = "../plugins/modelwright-timeseries", editable = true }
 modelwright-audio = { path = "../plugins/modelwright-audio", editable = true }
+modelwright-video = { path = "../plugins/modelwright-video", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

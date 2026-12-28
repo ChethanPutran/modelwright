@@ -1,4 +1,4 @@
-"""The video modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`."""
+"""The video data type: clips in class folders, made into frames to train on."""
 
 from __future__ import annotations
 
@@ -8,8 +8,7 @@ from typing import Any
 
 from backend.core.engines.ml.modalities import Modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-
-from .frames import sample_frames
+from modelwright_video.frames import sample_frames
 
 
 def featurize(

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
+from first_party_plugins import use
 from PIL import Image
 
 from backend.api.routes import datasets as dataset_routes
@@ -126,7 +127,8 @@ def test_samples_page_filter_and_serve_bytes_and_thumbnails(client: TestClient) 
 
 
 def test_videos_have_classes_and_moving_thumbnails(client: TestClient) -> None:
-    from backend.core.features.samples.data_media import CLIPS_PER_MOTION, moving_balls_zip
+    use("modelwright-video")
+    from modelwright_video.data_balls import CLIPS_PER_MOTION, moving_balls_zip
 
     dataset = _upload(client, *moving_balls_zip())
     summary = _get(client, dataset).json()

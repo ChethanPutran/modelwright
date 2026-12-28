@@ -11,7 +11,6 @@ import torch
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.templates_modern import modern_templates
-from backend.core.engines.model_studio.templates_video import video_templates
 from backend.core.engines.model_studio.validator import analyze
 
 from .test_language_components import SEQ, _build, _package
@@ -138,7 +137,7 @@ def test_wrong_sizes_are_explained() -> None:
     assert any("divisible" in d.message for d in uneven.errors)
 
 
-@pytest.mark.parametrize("template_id", [t["id"] for t in [*modern_templates(), *video_templates()]])
+@pytest.mark.parametrize("template_id", [t["id"] for t in modern_templates()])
 def test_every_template_validates_and_passes_gradients_to_every_weight(template_id: str) -> None:
     template = get_template(template_id)
     assert template is not None

@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from backend.core.engines.model_studio.templates_multimodal import BYTES, TEXT, _sequence_model
-from backend.core.engines.model_studio.templates_tokens import CLIP_TOKENS
-from backend.core.engines.model_studio.templates_tokens import TOKENS as PICTURE_VOCAB
+from backend.core.engines.model_studio.templates_shared import CLIP_TOKENS
+from backend.core.engines.model_studio.templates_shared import TOKENS as PICTURE_VOCAB
 from modelwright_audio.templates_speech import SOUND_TOKENS
 from modelwright_audio.templates_speech import TOKENS as SOUND_VOCAB
 

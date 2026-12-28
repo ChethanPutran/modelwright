@@ -23,7 +23,7 @@ def test_text_is_the_default_modality_and_every_modality_is_built():
     assert text.comparison_metric == "perplexity"
     assert all(get_modality(name).available for name in MODALITIES)
     with pytest.raises(ValueError, match="does not support"):
-        get_modality("video").require("load_model")
+        get_modality("image_text").require("load_model")
 
 
 def test_tasks_and_backends_line_up():

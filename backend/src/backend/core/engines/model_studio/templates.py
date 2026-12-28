@@ -16,9 +16,8 @@ from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates_language import language_templates
 from backend.core.engines.model_studio.templates_modern import modern_templates
 from backend.core.engines.model_studio.templates_multimodal import multimodal_templates
-from backend.core.engines.model_studio.templates_tokens import token_templates
-from backend.core.engines.model_studio.templates_video import video_templates
 from backend.core.engines.model_studio.validator import analyze, report
+from backend.core.platform.first_party import install_hint, provider
 
 GAP = 110  # vertical spacing used for the default layout
 
@@ -193,51 +192,6 @@ def _templates() -> list[dict[str, Any]]:
         doc="Conv stem, one residual block, pooling and a linear classifier (CIFAR-10 sized).",
         offsets={"conv1": -170, "bn1": -170, "act1": -170, "conv2": -170, "bn2": -170},
     )
-    c3d = _chain(
-        "small_3d_cnn",
-        [{"name": "x", "type": {"dtype": "float32", "shape": ["B", 3, "T", "H", "W"]}}],
-        "logits",
-        [
-            ("conv1", "core.nn.Conv3d@1", {"in_channels": 3, "out_channels": 16, "padding": 1, "padding_time": 1}),
-            ("bn1", "core.nn.BatchNorm3d@1", {"num_features": 16}),
-            ("act1", "core.act.ReLU@1", {}),
-            ("pool1", "core.nn.MaxPool3d@1", {"kernel_size": 2, "kernel_size_time": 1}),
-            ("conv2", "core.nn.Conv3d@1", {"in_channels": 16, "out_channels": 32, "padding": 1, "padding_time": 1}),
-            ("bn2", "core.nn.BatchNorm3d@1", {"num_features": 32}),
-            ("act2", "core.act.ReLU@1", {}),
-            ("gap", "core.nn.AdaptiveAvgPool3d@1", {}),
-            ("flatten", "core.tensor.Flatten@1", {}),
-            ("head", "core.nn.Linear@1", {"in_features": 32, "out_features": 2}),
-        ],
-        symbols={
-            "B": {"kind": "batch", "min": 1, "example": 4},
-            "T": {"kind": "seq", "min": 1, "example": 8},
-            "H": {"kind": "spatial", "min": 2, "example": 32},
-            "W": {"kind": "spatial", "min": 2, "example": 32},
-        },
-        doc="Two 3D convolutions over frames and space, global pooling and a linear classifier: sees motion.",
-    )
-    layer = {"d_model": 96, "nhead": 4, "dim_feedforward": 192, "dropout": 0.0, "activation": "gelu", "norm_first": True}
-    cube = {"kernel_size": 8, "stride": 8, "kernel_size_time": 2, "stride_time": 2}
-    video_transformer = _chain(
-        "video_transformer",
-        [{"name": "x", "type": {"dtype": "float32", "shape": ["B", 3, 8, 32, 32]}}],
-        "logits",
-        [
-            ("cubes", "core.nn.Conv3d@1", {"in_channels": 3, "out_channels": 96, **cube}),
-            ("line_up", "core.tensor.Flatten@1", {"start_dim": 2}),
-            ("tokens", "core.tensor.permute@1", {"dims": [0, 2, 1]}),
-            ("position", "core.nn.PositionalEmbedding@1", {"max_len": 64, "dim": 96}),
-            ("block1", "core.attn.TransformerEncoderLayer@1", layer),
-            ("block2", "core.attn.TransformerEncoderLayer@1", layer),
-            ("norm", "core.nn.LayerNorm@1", {"normalized_shape": 96}),
-            ("average", "core.tensor.mean@1", {"dim": 1}),
-            ("head", "core.nn.Linear@1", {"in_features": 96, "out_features": 2}),
-        ],
-        symbols={"B": {"kind": "batch", "min": 1, "example": 4}},
-        doc="A small video Transformer (ViViT style): 8 frames of 32 x 32 pixels are cut into 64 cubes of 2 frames by 8 x 8 "
-        "pixels, each with a learned position in space and time, and every cube attends to every other one.",
-    )
     lstm = _chain(
         "lstm_sequence_classifier",
         [{"name": "x", "type": {"dtype": "float32", "shape": ["B", "T", 32]}}],
@@ -320,26 +274,6 @@ def _templates() -> list[dict[str, Any]]:
             "package": resnet34,
         },
         {
-            "id": "small_3d_cnn",
-            "name": "Small 3D CNN",
-            "task": "Video classification",
-            "modality": "video",
-            "task_id": "classification",
-            "description": "3D convolutions over clips of frames (featurize video first), for classes told apart by motion.",
-            "rank": 1,
-            "package": c3d,
-        },
-        {
-            "id": "video_transformer",
-            "name": "Video Transformer",
-            "task": "Video classification",
-            "modality": "video",
-            "task_id": "classification",
-            "description": "Clips cut into small cubes of space and time that attend to each other (8 frames of 32 x 32).",
-            "rank": 2,
-            "package": video_transformer,
-        },
-        {
             "id": "lstm_sequence_classifier",
             "name": "LSTM sequence classifier",
             "task": "Sequence classification",
@@ -381,7 +315,7 @@ def _gallery() -> list[dict[str, Any]]:
     """The templates above, the language / vision-transformer ones and the recent ones, with the blank graph last."""
     base = _templates()
     blank = [t for t in base if t["id"] == "blank"]
-    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + video_templates() + token_templates() + multimodal_templates() + blank
+    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + multimodal_templates() + blank
 
 
 TEMPLATES = _gallery()
@@ -389,6 +323,14 @@ TEMPLATES = _gallery()
 
 def get_template(template_id: str) -> dict[str, Any] | None:
     return next((t for t in TEMPLATES if t["id"] == template_id), None)
+
+
+def missing_reason(template_id: str) -> str:
+    """Why ``get_template`` has nothing under this id: the first-party plugin that brings it, or no such template."""
+    plugin = provider("graph_template", template_id)
+    if plugin is not None:
+        return f"The model template {plugin.provides['graph_template'][template_id]!r} is missing: {install_hint(plugin)}"
+    return f"No template {template_id!r}; see GET /model-studio/templates"
 
 
 class TemplateChoice(BaseModel):

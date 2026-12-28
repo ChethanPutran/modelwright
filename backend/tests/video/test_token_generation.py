@@ -5,11 +5,13 @@ from __future__ import annotations
 import copy
 import json
 import random
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 import torch
+from first_party_plugins import registered, use
 from PIL import Image
 
 from backend.core.engines.ml.modalities.data import DataError
@@ -18,11 +20,19 @@ from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.latent import TokenSpace
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.templates_tokens import CLIP_TOKENS, TOKENS, token_templates
 from backend.core.engines.model_studio.token_programs import TokenAutoregressiveProgram, TokenMaskedProgram
 from backend.core.engines.model_studio.validator import analyze
-from backend.core.features.samples import data_rover
 from backend.core.features.samples.mp4 import encode_mp4
+
+use("modelwright-video")
+from modelwright_video import data_rover
+from modelwright_video.templates_tokens import CLIP_TOKENS, TOKENS, token_templates
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-video"):
+        yield
 
 CPU = torch.device("cpu")
 

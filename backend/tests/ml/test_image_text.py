@@ -224,46 +224,6 @@ def _video_rows(root: Path) -> Path:
     )
 
 
-def test_video_text_is_registered_featurizable_and_left_alone_by_the_other_readers(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.image.data import accepts as image_accepts
-    from backend.core.engines.ml.modalities.video_text.data import accepts as video_accepts
-
-    modality = get_modality("video_text")
-    assert modality.available and modality.trainable and modality.featurize is not None
-    root = _video_rows(tmp_path / "raw")
-    assert video_accepts(root) and not accepts(root)  # not an image-text dataset
-    assert not image_accepts(root)  # the image folder reader leaves any manifest.jsonl folder alone
-
-
-def test_video_text_featurize_drops_bad_rows_and_copies_clips_once(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.video_text.data import read_pairs as read_video_pairs
-
-    root = _video_rows(tmp_path / "raw")
-    config = FeaturizeConfig(modality="video_text", max_video_seconds=5, validation_split=0.0)
-    result = get_modality("video_text").require("featurize")(str(root), tmp_path / "clean", config)
-    stats = result["stats"]
-    assert stats["pairs"] == 3 and stats["videos"] == 2
-    assert stats["dropped"] == {
-        "duplicate": 1,
-        "too_long": 1,
-        "undecodable_video": 2,
-        "missing_video": 1,
-        "empty_caption": 1,
-    }
-    pairs = read_video_pairs(tmp_path / "clean")
-    assert [(p.caption, p.split) for p in pairs] == [
-        ("a red clip", "train"),
-        ("again red", "train"),
-        ("a blue clip", "test"),
-    ]
-    assert pairs[0].video == pairs[1].video and pairs[0].video.suffix == ".mp4"
-    assert pairs[0].extra["source"] == "x" and 0.5 < pairs[0].extra["duration"] < 2
-    assert len(list((tmp_path / "clean" / "videos").iterdir())) == 2
-    assert [p.caption for p in read_video_pairs(tmp_path / "clean", "test")] == ["a blue clip"]
-    with pytest.raises(PairError, match="is missing, outside the dataset or not a video"):
-        read_video_pairs(root)
-
-
 def test_the_explorer_lists_video_text_pairs(tmp_path: Path) -> None:
     import shutil
 

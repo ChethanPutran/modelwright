@@ -15,6 +15,7 @@ from pipeline_engine.test_pipeline_templates import _client
 from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.ml.modalities.image_text.data import PairError, accepts
+from backend.core.engines.model_studio import templates as graph_templates
 from backend.core.pipeline.engine import templates
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 
@@ -91,3 +92,14 @@ def test_without_the_plugin_the_platform_names_it(client: TestClient, monkeypatc
         assert templates.check_templates() == []  # nothing left in the core needs the plugin
         with pytest.raises(ValueError, match=HINT):
             get_modality("audio")
+
+
+def test_a_template_that_needs_the_video_plugin_names_it(
+    plugin: None, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audio plugin loads without the video one; only starting from its joint template needs both."""
+    left = [t for t in graph_templates.TEMPLATES if t["id"] != "video_tokenizer"]
+    monkeypatch.setattr(graph_templates, "TEMPLATES", left)
+    response = client.post(f"{API}/projects", json={"name": "X", "pipeline_template_id": "joint_audio_video"})
+    assert response.status_code == 400
+    assert "install or enable the Video plugin on the Plugins screen" in response.json()["detail"]

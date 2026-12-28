@@ -65,7 +65,7 @@ Names drop the `modelwright-` prefix here.
 |---|---|
 | `generative` | Diffusion, flow matching, VAE, GAN, tokenizers and token generators, latent space (`model_studio/generative.py`, `gan.py`, `latent.py`, `token_programs.py`, `conditions.py`, the diffusion, VAE and token component packs) |
 | `vision` | Labelled boxes, captioning, vision-language models (`modalities/image_text`, `image_annotation`, `serving/server_vlm.py`) |
-| `video` | Video, video with text, the templates V01 to V08 (`modalities/video`, `video_text`, `templates_video.py`, `templates_tokens.py`) |
+| `video` | Video, video with text, the templates V01 to V08, clip classifiers, questions about clips, and three guided projects (done: `plugins/modelwright-video`). Reading clips (`modalities/video/frames.py`) stays in the core, which serves trained models, and so do the sizes and parts that starter graphs of several domains share (`templates_shared.py`) |
 | `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition, and clips written with their sound (done: `plugins/modelwright-audio`). Reading and writing sound (`modalities/audio/{mel,sound,files}.py`) and the CTC loss stay in the core, which serves trained models |
 | `graph` | Graph networks (done: `plugins/modelwright-graph`) |
 | `3d` | Point clouds (done: `plugins/modelwright-3d`; the normalizing-flow layers that shared its file stay in the core until `generative`) |
@@ -177,6 +177,9 @@ Each move is one pull request with its tests, and the platform works between any
 
 1. **Plugins that depend on plugins** (`video` on `generative`): through package dependencies only, or also declared in
    the manifest so the Plugins screen can explain it? Default: both.
+   Where only one template needs the other plugin (Joint audio and video in `audio` trains the tokenizer of `video`),
+   neither: the plugin loads without the other, and using that template names what to install (`provides`, kind
+   `graph_template`).
 2. **Repository layout:** the plugins stay in this repository's `plugins/` folder, tested by the same CI. Default: yes,
    until someone outside the project writes one.
 3. **Where tests live:** with the plugin's code. The core's CI runs the tests of the plugins that ship in the

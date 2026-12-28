@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.modalities.image_text.data import DEFAULT_SPLIT, MANIFEST, PairError, image_file, read_rows
+from backend.core.engines.ml.modalities.video.frames import VIDEO_SUFFIXES
 
 VIDEOS_DIR = "videos"
-VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".webm"}
 
 
 @dataclass(frozen=True)
