@@ -336,6 +336,10 @@ The guided project **Rover rescue** (on the start page, with the plugin installe
 to reach its charging pad by itself. You add Train policy and Evaluate policy, run them, watch the returns climb, and
 find out how much wind it never felt costs it.
 
+The guided project **Rover rescue** (on the start page, with the plugin installed) tells the story of a rover that has
+to reach its charging pad by itself. You add Train policy and Evaluate policy, run them, watch the returns climb, and
+find out how much wind it never felt costs it.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).
