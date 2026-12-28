@@ -1,7 +1,7 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
 frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
 (plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content, pipeline
-stages, environments, and execution and storage backends.
+stages, environments, execution and storage backends, dataset hubs and metrics.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
 from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
+from backend.core.engines.ml.evaluation.metrics import Metric, add_metric
 from backend.core.engines.ml.modalities import MODALITIES, Modality
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, OptimizationMethod
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
@@ -25,6 +26,8 @@ from backend.core.engines.ml.training.programs import PROGRAMS, ProgramSpec
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
 from backend.core.features.data_pipelines.steps import StepDef, register_step
+from backend.core.features.data_sources.connectors import DatasetHub
+from backend.core.features.data_sources.providers import add_hub
 from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
 from backend.core.platform.backends import (
     BUILT_IN_EXECUTION,
@@ -208,6 +211,25 @@ class PluginContext:
         refused."""
         self._require_kind("storage_backend")
         self._add_backend(STORAGE_BACKENDS, BUILT_IN_STORAGE, "storage backend", backend.id, backend)
+
+    def register_connector(self, hub: DatasetHub) -> None:
+        """Add a dataset hub (kind ``connector``) to the Data sources screen: search, details and import go to the
+        hub's connector, as for Kaggle and OpenML."""
+        self._require_kind("connector")
+        self._add_undo(lambda: add_hub(hub), f"data source {hub.id!r}")
+
+    def register_metric(self, metric: Metric) -> None:
+        """Add an evaluation metric (kind ``metric``): computed for the tasks it names, labelled in reports, and
+        ranked by its direction. A built-in metric id is refused."""
+        self._require_kind("metric")
+        self._add_undo(lambda: add_metric(metric), f"metric {metric.id!r}")
+
+    def _add_undo(self, add: Callable[[], Callable[[], None]], what: str) -> None:
+        try:
+            undo = add()
+        except ValueError as exc:
+            raise PluginError(f"{what}: {exc}") from exc
+        self._undo.append(undo)
 
     def _add_backend[B](self, table: dict[str, B], built_in: tuple[str, ...], what: str, key: str, entry: B) -> None:
         if key in built_in or key in table:

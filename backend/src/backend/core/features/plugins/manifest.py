@@ -32,7 +32,7 @@ PluginKindId = Literal[
 SUPPORTED_KINDS: frozenset[str] = frozenset({
     "component", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier",
     "modality", "training_program", "optimization", "evaluator", "content", "stage", "environment",
-    "execution_backend", "storage_backend",
+    "execution_backend", "storage_backend", "connector", "metric",
 })
 PluginPermissionId = Literal["network", "gpu", "secrets"]
 

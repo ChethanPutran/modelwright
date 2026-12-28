@@ -160,7 +160,8 @@ def test_manifest_is_validated_and_checked_for_compatibility() -> None:
         assert compatibility(ok.model_copy(update={"plugin_api": loads})) is None
     for refused in ("0.9", "2.1", "3.0"):
         assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": refused})) or "")
-    assert "no registry" in (compatibility(ok.model_copy(update={"kinds": ["connector"]})) or "")
+    # Every kind the manifest names now has a registry; a kind from a newer platform still has none here.
+    assert "no registry" in (compatibility(ok.model_copy(update={"kinds": ["viewer"]})) or "")
 
 
 def test_plugin_components_load_validate_and_generate_code_then_unload(tmp_path: Path, packages: Path) -> None:
@@ -191,7 +192,13 @@ def test_plugin_components_load_validate_and_generate_code_then_unload(tmp_path:
     assert get_component("plugin.acme.Scale@1") is None
 
 
-def test_broken_plugins_are_isolated_and_rolled_back(tmp_path: Path, packages: Path) -> None:
+def test_broken_plugins_are_isolated_and_rolled_back(
+    tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.plugins import manifest
+
+    # As on a platform version without the connector registry (every declared kind has one now).
+    monkeypatch.setattr(manifest, "SUPPORTED_KINDS", manifest.SUPPORTED_KINDS - {"connector"})
     points = [
         _package(packages, "fake_half", HALF_BROKEN),
         _package(packages, "fake_bad_manifest", BAD_MANIFEST),

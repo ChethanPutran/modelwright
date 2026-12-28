@@ -15,6 +15,7 @@ import csv
 import logging
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -295,7 +296,26 @@ def make_connector(provider_id: str, credentials: str | None = None) -> DatasetC
         return OpenMLConnector(_openml_module())
     if provider_id == TORCHVISION:
         return TorchvisionConnector(_torchvision_module())
+    if provider_id in PLUGIN_HUBS:
+        return PLUGIN_HUBS[provider_id].make(credentials)
     raise ProviderUnavailableError(f"No connector for {provider_id!r}")
 
 
 ConnectorFactory = Callable[[str, str | None], DatasetConnector]
+
+
+@dataclass(frozen=True)
+class DatasetHub:
+    """A dataset hub a plugin adds (D27 §5, kind ``connector``): ``make(credentials)`` returns its connector, the
+    credentials being the project secret the user picked when ``needs_secret``."""
+
+    id: str
+    name: str
+    badge: str  # two letters on the provider's tile
+    color: str
+    make: Callable[[str | None], DatasetConnector]
+    needs_secret: bool = False
+    note: str | None = None
+
+
+PLUGIN_HUBS: dict[str, DatasetHub] = {}

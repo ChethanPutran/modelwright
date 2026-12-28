@@ -29,8 +29,7 @@ A part belongs in the core when most users need it on their first day, or when o
 | Piece | State |
 |---|---|
 | Plugin system | `core/features/plugins`: manifest (`plugin.json` or an entry point in the group `modelwright.plugins`), plugin API 1.0, permissions an admin approves, failure isolation, the Plugins screen |
-| Kinds with a registry | `component`, `deployment_target`, `data_framework`, `data_step`, `processing_engine`, `data_verifier` |
-| Kinds without one | `stage`, `connector`, `metric`: a plugin that declares one is marked incompatible (ISS-0460) |
+| Kinds with a registry | `component`, `deployment_target`, `data_framework`, `data_step`, `processing_engine`, `data_verifier` (before 2.0); every D27 §5 kind since plugin API 2.0 |
 | First-party plugins | `plugins/modelwright-polars`, `modelwright-spark`, `modelwright-web-text`, installed with the backend's `plugin-<name>` extras and the image's `PLUGINS` build argument |
 | Registries in the core | data types (`ml/modalities`), tasks (`ml/tasks`), training backends (`ml/backends.py`), training programs (`ml/training/programs.py`, `PROGRAMS`), processing engines, cloud targets, compute providers |
 | Optional extras | `boosting`, `kubernetes`, `deepspeed`, `cloud-storage`, `diffusers`, `hubs`: installable, but invisible in the UI when missing |
@@ -115,11 +114,11 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `environment` | An environment for policies | rl, robotics |
 | `evaluator` | Metrics and a report for a kind of model | audio, rl, sciml |
 | `content` | Samples, templates, pipelines and guided projects | all |
-| `connector`, `metric` | Already in the manifest, without a registry (ISS-0460) | hubs, explain |
+| `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
 Built so far (plugin API 2.0, `core/features/plugins/context.py`): `modality`, `training_program`, `optimization`,
-`evaluator`, `content`, `stage`, `environment`, `execution_backend` and `storage_backend`. The others
-are accepted in a manifest and mark the plugin incompatible until their registry lands (TODO.md, D27 step 1).
+`evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
+every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 
 Every kind keeps the rule of the existing ones: ids are prefixed or checked for clashes, and a plugin that fails to
 load is shown with its error and does not stop the server.
