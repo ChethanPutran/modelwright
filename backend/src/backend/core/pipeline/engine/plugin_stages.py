@@ -45,7 +45,8 @@ class StageContext:
 
 @dataclass(frozen=True)
 class PluginStage:
-    """``run(settings, context)`` returns ``{"artifacts": {kind: path}, "summary": str, ...}``; ``fields`` and
+    """``run(settings, context)`` returns ``{"artifacts": {kind: path}, "summary": str, "views": [...], ...}``
+    (``views``: optional, what the Runs screen shows with the core's viewers, ``viewers.py``); ``fields`` and
     ``advanced_fields`` are stage-catalog field dicts (key, label, type, default, options, ...), whose keys must be
     fields of ``config``."""
 

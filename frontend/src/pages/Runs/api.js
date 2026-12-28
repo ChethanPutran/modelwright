@@ -46,6 +46,9 @@ export const getMetrics = (id, nodeId) => apiService.request(`${run(id)}/metrics
 /** Grids of pictures the run's generative models made while they trained: { pictures: [{ node_id, step, content_url }] }. */
 export const getPictures = (id) => apiService.request(`${run(id)}/pictures`);
 
+/** What the run's plugin steps returned to be shown, with the core's viewers (D27 §6). */
+export const getViews = (id) => apiService.request(`${run(id)}/views`);
+
 /** Every checkpoint of the run's training step, kept and pruned, with the retention summary. */
 export const getCheckpoints = (id, nodeId) => apiService.request(`${run(id)}/checkpoints`, { params: { node_id: nodeId || undefined } });
 export const getRetention = () => apiService.request('/checkpoints/retention');

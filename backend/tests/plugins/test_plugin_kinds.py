@@ -589,3 +589,44 @@ def test_a_plugin_metric_cannot_take_a_built_in_id(tmp_path: Path, packages: Pat
     )
     registry.startup()
     assert "metric 'accuracy': metric 'accuracy' is already registered" in (registry.get("shelf").error or "")
+
+
+VIEW_STAGE = """
+from pydantic import BaseModel
+
+from backend.core.pipeline.engine.plugin_stages import PluginStage
+
+MANIFEST = {"name": "painter", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["stage"]}
+
+
+class Settings(BaseModel):
+    escape: bool = False
+
+
+def run(config, context):
+    (context.output_dir / "canvas.png").write_bytes(b"png")
+    shown = "../../canvas.png" if config.escape else "canvas.png"
+    views = [{"viewer": "image_grid", "title": "Canvas", "files": [shown]}]
+    return {"artifacts": {"report": str(context.output_dir)}, "views": views}
+
+
+def register(context):
+    fields = [{"key": "escape", "label": "Escape", "type": "boolean", "default": False}]
+    context.register_stage(PluginStage(id="paint", name="Paint", config=Settings, run=run, fields=fields))
+"""
+
+
+def test_a_plugin_stage_returns_views_the_core_checks(tmp_path: Path, packages: Path) -> None:
+    registry = _registry(tmp_path, packages, {"fake_painter": VIEW_STAGE})
+    registry.startup()
+    assert registry.get("painter").status == "loaded", registry.get("painter").error
+    handler = build_node_handlers()[JOB_TYPE_TO_NODE_TYPE["plugin_stage"]]
+    job = build_job("paint", {})
+    job.metadata["project_id"] = "default"
+    result = asyncio.run(handler.execute(job))
+    assert result["views"] == [{"viewer": "image_grid", "title": "Canvas", "files": ["canvas.png"], "captions": None}]
+    escaping = build_job("paint", {"escape": True})
+    escaping.metadata["project_id"] = "default"
+    with pytest.raises(Exception, match=r"views that cannot be shown: .*outside the step's output folder"):
+        asyncio.run(handler.execute(escaping))
+    registry.update("painter", False, None)

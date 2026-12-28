@@ -4,15 +4,10 @@
 import { useState } from 'react';
 import { Box } from '@mui/material';
 import ApiImage from '../../../components/ui/ApiImage';
-import useApiImage from '../../../hooks/useApiImage';
+import { ApiAudio } from '../../../components/ui/ApiMedia';
 import Panel from '../../../components/ui/Panel';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import { chosenPicture, pictureOptions } from './runPictures';
-
-function Sound({ src, label }) {
-  const loaded = useApiImage(src);
-  return <audio controls src={loaded || undefined} aria-label={label} style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }} />;
-}
 
 export default function RunPictures({ pictures }) {
   const [wanted, setWanted] = useState(null);
@@ -29,7 +24,10 @@ export default function RunPictures({ pictures }) {
     >
       <ApiImage src={shown.content_url} alt={`Pictures made by ${shown.step_name} at step ${shown.step}`}
                 sx={{ width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: '6px' }} />
-      {shown.sound_url && <Sound src={shown.sound_url} label={`Sounds made by ${shown.step_name} at step ${shown.step}`} />}
+      {shown.sound_url && (
+        <ApiAudio src={shown.sound_url} label={`Sounds made by ${shown.step_name} at step ${shown.step}`}
+                  sx={{ maxWidth: 560, alignSelf: 'center' }} />
+      )}
     </Panel>
   );
 }

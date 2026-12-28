@@ -273,6 +273,9 @@ search, details and import then go through it as for Kaggle and OpenML. Kind `me
 (`Metric`: id, label, the tasks it applies to, `compute(outputs, targets)`, its direction and decimals): graph
 evaluations compute it after the built-in ones, reports label and rank it, and one that raises is logged and left
 out rather than failing the run. Built-in hub and metric ids are refused.
+A plugin stage shows its results with the core's viewers (D27 §6, `pipeline/engine/viewers.py`): it returns
+`views`, which the handler checks and the Runs screen draws (`GET /pipelines/executions/{id}/views`); plugins ship
+no JavaScript.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
 worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins

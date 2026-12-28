@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -22,7 +23,7 @@ from backend.api.routes.pipeline import _execution_in_project
 from backend.api.schemas.checkpoints import CheckpointList, CheckpointPromoteRequest
 from backend.api.schemas.common import ModelVersionSummary
 from backend.api.schemas.run_failures import FailureAnalysis
-from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunPictures, RunRecord
+from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunPictures, RunRecord, RunViews
 from backend.api.schemas.step_resources import StepResourceUsage
 from backend.controllers.pipeline_controller import PipelineController
 from backend.controllers.recipe_controller import get_recipe_controller
@@ -41,6 +42,7 @@ from backend.core.pipeline.engine import run_diff, run_insights
 from backend.core.pipeline.engine.artifact_resolver import allowed_input_roots
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.pipeline.engine.run_store import RunStore
+from backend.core.pipeline.engine.viewers import MEDIA_TYPES, VIEWERS, ViewerError, resolve_file, view_files
 from backend.core.pipeline.step_resources import StepResourceStore, step_usage
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity.auth import current_principal, current_project
@@ -235,6 +237,59 @@ async def get_pictures(
         ]
 
     return {"pictures": await asyncio.to_thread(find)}
+
+
+def _view_steps(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    return [s for s in snapshot.get("steps") or [] if isinstance(s, dict) and isinstance(s.get("views"), list)]
+
+
+def _with_urls(view: dict[str, Any], base: str) -> dict[str, Any]:
+    if view.get("viewer") == "episode":
+        steps = [{**s, "frame_url": f"{base}/{quote(s['frame'])}" if s.get("frame") else None} for s in view["steps"]]
+        return {**view, "steps": steps}
+    if "files" in view:
+        return {**view, "file_urls": [f"{base}/{quote(f)}" for f in view["files"]]}
+    return view
+
+
+@router.get("/executions/{execution_id}/views", response_model=RunViews)
+async def get_views(
+    execution_id: str, http_request: HttpRequest, controller: PipelineController = Depends(get_pipeline_controller)
+) -> dict[str, Any]:
+    """What the run's plugin steps returned to be shown (D27 §6), with the URLs of their files."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    steps = []
+    for step in _view_steps(snapshot):
+        base = f"/api/v1/pipelines/executions/{quote(execution_id)}/views/{quote(step['node_id'], safe='')}/files"
+        views = [_with_urls(v, base) for v in step["views"] if isinstance(v, dict)]
+        steps.append({"node_id": step["node_id"], "step_name": step.get("name") or step["node_id"], "views": views})
+    return {"viewers": VIEWERS, "steps": steps}
+
+
+@router.get("/executions/{execution_id}/views/{node_id}/files/{path:path}", response_class=FileResponse)
+async def get_view_file(
+    execution_id: str,
+    node_id: str,
+    path: str,
+    http_request: HttpRequest,
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> FileResponse:
+    """A picture, clip, sound or episode frame one of the step's views shows; only files its views name."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    for step in _view_steps(snapshot):
+        folder = step.get("views_dir")
+        if step.get("node_id") != node_id or not isinstance(folder, str):
+            continue
+        if path not in {f for v in step["views"] if isinstance(v, dict) for f in view_files(v)}:
+            break
+        try:
+            found = resolve_file(Path(folder), path)
+        except ViewerError:
+            break
+        if _in_allowed_roots(str(found)) and await asyncio.to_thread(found.is_file):
+            return FileResponse(found, media_type=MEDIA_TYPES[found.suffix.lower()])
+        break
+    raise HTTPException(status_code=404, detail="The run has no such view file")
 
 
 @router.get("/executions/{execution_id}/pictures/{node_id}/{step}", response_class=FileResponse)
