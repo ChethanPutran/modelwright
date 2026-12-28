@@ -309,8 +309,8 @@ The **Record episodes** stage (palette group "From plugins") runs a policy and s
 policy is the environment's scripted one, which knows the world, or random actions. On the Runs screen the step shows
 the return of each episode, a table of the episodes and a replay of the first one that you can step through.
 
-**Train policy** learns a policy with PPO (discrete or continuous actions) or DQN (discrete actions) for a number of
-environment steps. The policy network is a Model Studio graph sized to the environment (an MLP; hidden units and
+**Train policy** learns a policy with PPO (discrete or continuous actions), DQN (discrete actions) or SAC (continuous
+actions) for a number of environment steps. The policy network is a Model Studio graph sized to the environment (an MLP; hidden units and
 layers are advanced settings), saved with its weights. Its `graph.json` opens in Model Studio. The Runs screen
 shows the return of each training episode. These are small runs for a CPU: the gridworld is learned in a few thousand
 steps.
@@ -319,6 +319,15 @@ steps.
 variations (for example `0, 0.5, 1`). It reports the mean return, the success rate and the episode length per
 variation, with a chart, a table and a replay of an episode at the largest variation. A policy trained at variation
 0 usually does worse at 1: that gap is what the stage is for.
+
+**Learn from episodes** learns a policy offline from the episodes of a Record episodes step, by behaviour cloning: it
+copies the action taken in each observation and runs no environment while learning. By default it keeps only the
+episodes that reached the end; "Share of episodes to keep" keeps the best ones by return. Record episodes can also
+play a trained policy (Policy: Trained) from a Train policy or Learn from episodes step before it.
+
+The template gallery's **Agents** group has three ready pipelines, each with a sample project: Rover driver (PPO on
+the rover, tested in wind), Grid escape (DQN on the gridworld, tested with walls) and Copy the expert (record a
+scripted expert, clone it, evaluate the copy). Each runs in under a minute on a CPU.
 
 ## Importing files from connected storage
 

@@ -13,7 +13,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 ### Files
 
 - `__init__.py`: Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest.
-- `content.py`: Content a plugin adds (D27 §5, kind ``content``): pipeline templates, Model Studio graph templates, samples and guided projects, appended to the built-in lists the galleries read.
+- `content.py`: Content a plugin adds (D27 §5, kind ``content``): pipeline templates, Model Studio graph templates, samples and guided projects, appended to the built-in lists the galleries read, and the template gallery's groups (modalities) its templates need, such as "Agents" for reinforcement learning.
 - `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and (plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content, pipeline stages, environments, execution and storage backends, dataset hubs and metrics.
 - `first_party.py`: The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list.
 - `manifest.py`: The versioned plugin manifest and its validation (d18 §6).
@@ -43,5 +43,6 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 - `backend/tests/plugins/test_first_party_available.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_plugins.py`
+- `backend/tests/rl/test_rl_offline_content.py`
 
 <!-- module-facts:end -->

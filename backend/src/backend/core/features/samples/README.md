@@ -81,5 +81,6 @@ None.
 - `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/rl/test_rl_offline_content.py`
 
 <!-- module-facts:end -->
