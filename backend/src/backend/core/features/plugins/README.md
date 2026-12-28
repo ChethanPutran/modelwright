@@ -21,7 +21,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 ### Used by other packages (its public interface)
 
-`ensure_known`, `ensure_plugins_loaded`, `first_party.FIRST_PARTY`, `first_party.is_installed`, `get_plugin_registry`, `manifest.PLUGIN_API_VERSION`, `registry.PluginNotFoundError`, `registry.PluginRecord`, `registry.PluginStateError`
+`ensure_known`, `ensure_plugins_loaded`, `first_party.FIRST_PARTY`, `first_party.is_installed`, `get_plugin_registry`, `manifest.PLUGIN_API_VERSION`, `manifest.PluginKindId`, `registry.PluginNotFoundError`, `registry.PluginRecord`, `registry.PluginStateError`
 
 ### Depends on
 
@@ -29,7 +29,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 ### Imported by
 
-`api.routes`, `features.data_pipelines`, `features.stages`, `main`
+`api.routes`, `api.schemas`, `features.data_pipelines`, `features.stages`, `main`
 
 ### Settings read
 
