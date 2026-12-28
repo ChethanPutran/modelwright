@@ -53,9 +53,11 @@ Pure code: no store, no HTTP, no pipeline engine. The saved generators, previews
 - `backend/tests/data_generation/test_fitted_table.py`
 - `backend/tests/data_generation/test_generators.py`
 - `backend/tests/data_generation/test_llm.py`
+- `backend/tests/data_generation/test_llm_dataset.py`
 - `backend/tests/data_generation/test_speech.py`
 - `backend/tests/data_generation/test_text_verifiers.py`
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`
+- `backend/tests/data_pipelines/test_generator_llm_dataset_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`

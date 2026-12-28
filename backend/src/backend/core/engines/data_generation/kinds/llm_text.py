@@ -8,6 +8,11 @@ parsed and checked field by field; rows that do not fit are counted as rejected.
 Cost is capped: each request is sent only when its worst case still fits under the cap (the run's, else the
 generator's), so a run stops before it would overspend and keeps the rows it has. Answers are cached by request,
 so a preview repeated with the same settings and seed, or a run started again, does not pay twice.
+
+Examples to imitate come from the settings and, when ``examples_dataset_id`` names a project dataset, from its rows
+(read by the text and label column names below); for classification the examples of the cell's label are preferred.
+The ``paraphrase`` task rewrites the texts of that dataset instead of inventing new ones: each request takes a few
+source texts and asks for ``copies_per_row`` rewrites of each, and a row keeps its source's label.
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ SECRET_REFERENCE = re.compile(r"^secret://[A-Z][A-Z0-9_]*$")  # tenancy/secrets/
 LABEL_MEANING = re.compile(r"^\s*([\w-]+)\s*:\s*(.+)$")
 CHARS_PER_TOKEN = 3  # a cautious estimate of prompt tokens before the server counts them
 MIN_LABELS = 2
+AVERAGE_EXAMPLE_CHARS = 400  # what a dataset row adds to a prompt, before the run has read the dataset
 MAX_ATTEMPT_FACTOR = 2  # requests allowed per needed request, for answers that yield fewer rows than asked
 TERMS_WARNING = (
     "Some providers' terms forbid using a model's output to train a competing model; check yours before training on "
@@ -89,7 +95,7 @@ class LLMTextSettings(KindSettings):
         description="A project secret allowed for the data_pipeline stage, written secret://NAME",
         json_schema_extra={"label": "API key (secret://NAME)", "type": "text"},
     )
-    task: Literal["classification", "instruction"] = Field(
+    task: Literal["classification", "instruction", "paraphrase"] = Field(
         default="classification",
         json_schema_extra={
             "label": "Rows to write",
@@ -97,6 +103,7 @@ class LLMTextSettings(KindSettings):
             "options": [
                 {"value": "classification", "label": "Text with a label"},
                 {"value": "instruction", "label": "Prompt and response"},
+                {"value": "paraphrase", "label": "Rewrites of the texts of a dataset"},
             ],
         },
     )
@@ -119,7 +126,7 @@ class LLMTextSettings(KindSettings):
     topics: list[str] = Field(
         default_factory=lambda: ["mobile app", "web dashboard", "account and sign-in", "exports and reports"],
         max_length=200,
-        json_schema_extra={"label": "Topics", "type": "tags"},
+        json_schema_extra={"label": "Topics", "type": "tags", "showWhen": {"task": ["classification", "instruction"]}},
     )
     styles: list[str] = Field(
         default_factory=lambda: ["short and informal", "detailed and polite", "frustrated"],
@@ -138,6 +145,21 @@ class LLMTextSettings(KindSettings):
                 {"key": "label", "label": "Label", "type": "text"},
             ],
         },
+    )
+    examples_dataset_id: str = Field(
+        default="",
+        description=(
+            "A dataset of this project: its rows are shown as examples to imitate (read by the column names under "
+            "Advanced); for rewrites, the texts to rewrite"
+        ),
+        json_schema_extra={"label": "Examples from a dataset", "type": "select", "optionsFrom": "datasets"},
+    )
+    copies_per_row: int = Field(
+        default=2,
+        ge=1,
+        le=10,
+        description="Rewrites made of each source text",
+        json_schema_extra={"label": "Rewrites per text", "type": "number", "showWhen": {"task": ["paraphrase"]}},
     )
     examples_per_request: int = Field(
         default=3, ge=0, le=10, json_schema_extra={"label": "Examples per request", "type": "number", "advanced": True}
@@ -225,6 +247,8 @@ class LLMTextSettings(KindSettings):
             raise ValueError("api_key must be a project secret written secret://NAME, never the key itself")
         if self.task == "classification" and len(self.label_names()) < MIN_LABELS:
             raise ValueError("labels: give at least two labels")
+        if self.task == "paraphrase" and not self.examples_dataset_id:
+            raise ValueError("examples_dataset_id: choose the dataset whose texts are rewritten")
         if len(set(self.label_names())) != len(self.label_names()):
             raise ValueError("labels: each label must be given once")
         return self
@@ -233,7 +257,7 @@ class LLMTextSettings(KindSettings):
         return [_label(entry)[0] for entry in self.labels]
 
     def columns(self) -> list[str]:
-        if self.task == "classification":
+        if self.task in ("classification", "paraphrase"):
             return [self.text_column, self.label_column]
         return [self.prompt_column, self.response_column]
 
@@ -253,9 +277,10 @@ class Cell:
 
 def _cells(s: LLMTextSettings, rng: np.random.Generator) -> list[Cell]:
     labels = [_label(entry) for entry in s.labels] if s.task == "classification" else [("", "")]
+    topics = [""] if s.task == "paraphrase" else s.topics or [""]
     grid = [
         Cell(topic, style, label, meaning)
-        for topic, style, (label, meaning) in itertools.product(s.topics or [""], s.styles or [""], labels)
+        for topic, style, (label, meaning) in itertools.product(topics, s.styles or [""], labels)
     ]
     order = rng.permutation(len(grid))
     return [grid[int(i)] for i in order]
@@ -263,18 +288,35 @@ def _cells(s: LLMTextSettings, rng: np.random.Generator) -> list[Cell]:
 
 def _schema(s: LLMTextSettings) -> dict[str, object]:
     fields = ["text"] if s.task == "classification" else ["prompt", "response"]
-    item = {
-        "type": "object",
-        "properties": {name: {"type": "string"} for name in fields},
-        "required": fields,
-        "additionalProperties": False,
-    }
+    properties: dict[str, object] = {name: {"type": "string"} for name in fields}
+    if s.task == "paraphrase":
+        properties = {"source": {"type": "integer"}, "text": {"type": "string"}}
+        fields = ["source", "text"]
+    item = {"type": "object", "properties": properties, "required": fields, "additionalProperties": False}
     return {
         "type": "object",
         "properties": {"rows": {"type": "array", "items": item}},
         "required": ["rows"],
         "additionalProperties": False,
     }
+
+
+def _paraphrase_prompt(s: LLMTextSettings, cell: Cell, sources: list[str]) -> str:
+    lines = [f"The dataset: {s.description.strip()}", ""]
+    lines.append(
+        f"Rewrite each numbered text {s.copies_per_row} different {'way' if s.copies_per_row == 1 else 'ways'}, "
+        "keeping its meaning and its kind (a rewrite of a complaint stays a complaint). Change the wording and the "
+        "sentence structure, not the facts."
+    )
+    if cell.style:
+        lines.append(f"Style: {cell.style}.")
+    lines += ["", "Texts:"] + [f"{number}. {text}" for number, text in enumerate(sources)]
+    lines += [
+        "",
+        'Answer with JSON only: {"rows": [{"source": 0, "text": "..."}, ...]} where source is the number of the text '
+        f"rewritten, with exactly {s.copies_per_row} rows for each text.",
+    ]
+    return "\n".join(lines)
 
 
 def _prompt(s: LLMTextSettings, cell: Cell, shots: list[FewShot]) -> str:
@@ -318,9 +360,17 @@ def parse_rows(text: str) -> list[Any] | None:
     return data if isinstance(data, list) else None
 
 
-def _record(s: LLMTextSettings, item: Any, cell: Cell) -> GeneratedRecord | None:
+def _record(s: LLMTextSettings, item: Any, request: _Request) -> GeneratedRecord | None:
+    cell = request.cell
     if not isinstance(item, dict):
         return None
+    if s.task == "paraphrase":
+        source, text = item.get("source"), item.get("text")
+        if not isinstance(text, str) or not text.strip() or not isinstance(source, int) or isinstance(source, bool):
+            return None
+        if not 0 <= source < len(request.sources):
+            return None
+        return GeneratedRecord({s.text_column: text.strip(), s.label_column: request.sources[source][1]})
     if s.task == "classification":
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
@@ -364,9 +414,12 @@ def make_client(s: LLMTextSettings, ctx: GenerationContext) -> LLMClient:
 
 def estimate(s: LLMTextSettings, rows: int) -> dict[str, Any]:
     """Requests, tokens and the most a run of ``rows`` rows can cost (every answer at ``max_tokens``)."""
-    requests = math.ceil(rows / s.rows_per_request)
+    requests = math.ceil(rows / _rows_per_request(s))
     prompt_tokens = len(SYSTEM_PROMPT + _prompt(s, Cell("x" * 20, "x" * 20, "x" * 10, ""), [])) // CHARS_PER_TOKEN
     shot_tokens = sum(len(e.text) for e in s.examples[: s.examples_per_request]) // CHARS_PER_TOKEN
+    if s.examples_dataset_id:  # rows of a dataset whose length is not known here: a short text each
+        shots = _rows_per_request(s) // s.copies_per_row if s.task == "paraphrase" else s.examples_per_request
+        shot_tokens = max(shot_tokens, shots * AVERAGE_EXAMPLE_CHARS // CHARS_PER_TOKEN)
     input_tokens = requests * (prompt_tokens + shot_tokens)
     output_tokens = requests * s.max_tokens
     worst = Pricing(s.price_input, s.price_output).cost(input_tokens, output_tokens)
@@ -385,6 +438,80 @@ class _Request:
     cell: Cell
     prompt: str
     key: str
+    sources: list[tuple[str, str]]  # (text, label) of the texts a paraphrase request rewrites; empty otherwise
+
+
+MAX_POOL = 2000  # dataset rows kept as examples or sources for a run
+
+
+def _dataset_rows(s: LLMTextSettings, ctx: GenerationContext) -> list[dict[str, Any]]:
+    rows = ctx.reference_rows.get(s.examples_dataset_id)
+    if rows is None:
+        raise GeneratorError("The examples dataset could not be read", "settings.examples_dataset_id")
+    return rows
+
+
+def _pool(s: LLMTextSettings, ctx: GenerationContext, rng: np.random.Generator) -> list[FewShot]:
+    """The examples a request may show: the settings' own and, with ``examples_dataset_id``, up to ``MAX_POOL`` rows of
+    that dataset (a seeded sample), read by the text and label (or prompt and response) column names."""
+    pool = list(s.examples)
+    if not s.examples_dataset_id or s.task == "paraphrase":
+        return pool
+    found: list[FewShot] = []
+    for row in _dataset_rows(s, ctx):
+        if s.task == "classification":
+            text, label = row.get(s.text_column), row.get(s.label_column)
+            if isinstance(text, str) and text.strip():
+                found.append(FewShot(text=text.strip()[:4000], label="" if label is None else str(label)))
+        else:
+            prompt, response = row.get(s.prompt_column), row.get(s.response_column)
+            if isinstance(prompt, str) and isinstance(response, str) and prompt.strip() and response.strip():
+                found.append(FewShot(text=f"{prompt.strip()} -> {response.strip()}"[:4000]))
+    if not found:
+        columns = (s.text_column,) if s.task == "classification" else (s.prompt_column, s.response_column)
+        raise GeneratorError(
+            f"The examples dataset has no rows with text in {' and '.join(repr(c) for c in columns)}",
+            "settings.examples_dataset_id",
+        )
+    if len(found) > MAX_POOL:
+        found = [found[int(i)] for i in rng.choice(len(found), size=MAX_POOL, replace=False)]
+    return pool + found
+
+
+def _sources(s: LLMTextSettings, ctx: GenerationContext, rng: np.random.Generator) -> list[tuple[str, str]]:
+    """The (text, label) pairs a paraphrase run rewrites, in a seeded order; at most ``MAX_POOL`` of them."""
+    found = []
+    for row in _dataset_rows(s, ctx):
+        text, label = row.get(s.text_column), row.get(s.label_column)
+        if isinstance(text, str) and text.strip():
+            found.append((text.strip()[:4000], "" if label is None else str(label)))
+    if not found:
+        raise GeneratorError(
+            f"The dataset has no rows with text in {s.text_column!r}; set Text column", "settings.examples_dataset_id"
+        )
+    order = rng.permutation(len(found))[:MAX_POOL]
+    return [found[int(i)] for i in order]
+
+
+def _rows_per_request(s: LLMTextSettings) -> int:
+    """Rows one answer yields: ``rows_per_request``, or for a rewrite the sources it takes times the copies of each."""
+    if s.task != "paraphrase":
+        return s.rows_per_request
+    return max(1, s.rows_per_request // s.copies_per_row) * s.copies_per_row
+
+
+def _shots_for(s: LLMTextSettings, pool: list[FewShot], cell: Cell, rng: np.random.Generator) -> list[FewShot]:
+    """``examples_per_request`` examples of the pool; with a dataset behind it and labels in play, those of the cell's
+    label when there are enough of them."""
+    candidates = pool
+    if s.examples_dataset_id and s.task == "classification" and cell.label:
+        same = [shot for shot in pool if shot.label == cell.label]
+        if len(same) >= s.examples_per_request:
+            candidates = same
+    count = min(s.examples_per_request, len(candidates))
+    if not count:
+        return []
+    return [candidates[int(i)] for i in rng.choice(len(candidates), size=count, replace=False)]
 
 
 def generate_llm(s: LLMTextSettings, rows: int, ctx: GenerationContext) -> Iterator[GeneratedRecord]:
@@ -394,7 +521,10 @@ def generate_llm(s: LLMTextSettings, rows: int, ctx: GenerationContext) -> Itera
     budget = Budget(Pricing(s.price_input, s.price_output), min(caps) if caps else None)
     cache = ResponseCache(ctx.cache_dir)
     schema = _schema(s)
-    needed = math.ceil(rows / s.rows_per_request)
+    needed = math.ceil(rows / _rows_per_request(s))
+    example_pool = _pool(s, ctx, rng)
+    sources = _sources(s, ctx, rng) if s.task == "paraphrase" else []
+    batch = _rows_per_request(s) // s.copies_per_row
     max_requests = needed * MAX_ATTEMPT_FACTOR + 1
     interval = 60.0 / s.requests_per_minute
     stats: dict[str, Any] = {
@@ -420,11 +550,13 @@ def generate_llm(s: LLMTextSettings, rows: int, ctx: GenerationContext) -> Itera
                 wave: list[_Request] = []
                 for _ in range(min(s.concurrency, max_requests - index)):
                     cell = cells[index % len(cells)]
-                    count = min(s.examples_per_request, len(s.examples))
-                    picks: list[int] = (
-                        [int(i) for i in rng.choice(len(s.examples), size=count, replace=False)] if count else []
-                    )
-                    prompt = _prompt(s, cell, [s.examples[int(i)] for i in picks])
+                    if s.task == "paraphrase":
+                        start = index * batch
+                        chosen = [sources[(start + offset) % len(sources)] for offset in range(batch)]
+                        prompt = _paraphrase_prompt(s, cell, [text for text, _ in chosen])
+                    else:
+                        chosen = []
+                        prompt = _prompt(s, cell, _shots_for(s, example_pool, cell, rng))
                     key = request_key(
                         {
                             "backend": s.backend,
@@ -438,7 +570,7 @@ def generate_llm(s: LLMTextSettings, rows: int, ctx: GenerationContext) -> Itera
                             "index": index,
                         }
                     )
-                    wave.append(_Request(index, cell, prompt, key))
+                    wave.append(_Request(index, cell, prompt, key, chosen))
                     index += 1
                 started = time.monotonic()
                 answers, capped = _send(wave, client, cache, budget, schema, s, pool, ctx)
@@ -454,7 +586,7 @@ def generate_llm(s: LLMTextSettings, rows: int, ctx: GenerationContext) -> Itera
                         ctx.metrics[reason] = ctx.metrics.get(reason, 0) + 1
                         continue
                     for item in items:
-                        record = _record(s, item, request.cell)
+                        record = _record(s, item, request)
                         if record is None:
                             ctx.rejected["bad_row"] = ctx.rejected.get("bad_row", 0) + 1
                             continue
@@ -538,7 +670,8 @@ KIND = GeneratorKind(
     modality="text",
     description=(
         "Examples written by Claude or an OpenAI-compatible model from a grid of topics, styles and labels, "
-        "with a few of your own examples to imitate. Capped by cost; answers are cached."
+        "with examples of your own, or rows of a dataset, to imitate, or rewrites of the texts of a dataset. Capped by cost; "
+        "answers are cached."
     ),
     settings=LLMTextSettings,
     output="table",
@@ -547,6 +680,8 @@ KIND = GeneratorKind(
     warning=TERMS_WARNING,
     calls_model=True,
     estimate=estimate,
+    reference="rows",
+    reference_field="examples_dataset_id",
 )
 
 KINDS = [KIND]

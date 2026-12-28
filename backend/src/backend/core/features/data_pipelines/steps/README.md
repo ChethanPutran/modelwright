@@ -52,6 +52,7 @@ None.
 - `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_fused_build.py`
 - `backend/tests/data_pipelines/test_generator_fitted_step.py`
+- `backend/tests/data_pipelines/test_generator_llm_dataset_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_pandas_stop.py`

@@ -16,6 +16,7 @@ from backend.core.engines.data_generation.records import GeneratedRecord, Genera
 from backend.core.engines.data_generation.verifiers.base import Verifier, VerifierSettings, VerifyResult
 from backend.core.engines.data_generation.verifiers.fidelity import FIDELITY_VERIFIERS
 from backend.core.engines.data_generation.verifiers.text_checks import TEXT_VERIFIERS
+from backend.core.engines.data_generation.verifiers.text_fidelity import TEXT_FIDELITY_VERIFIERS
 
 ALL = frozenset({"tabular", "timeseries", "image", "text", "audio"})
 LABELLED = frozenset({"tabular", "image", "text", "audio"})
@@ -178,5 +179,6 @@ VERIFIERS: dict[str, Verifier] = {
         ),
         *TEXT_VERIFIERS,
         *FIDELITY_VERIFIERS,
+        *TEXT_FIDELITY_VERIFIERS,
     )
 }

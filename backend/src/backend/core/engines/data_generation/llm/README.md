@@ -39,6 +39,8 @@ None.
 ### Tests
 
 - `backend/tests/data_generation/test_llm.py`
+- `backend/tests/data_generation/test_llm_dataset.py`
+- `backend/tests/data_pipelines/test_generator_llm_dataset_step.py`
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 
 <!-- module-facts:end -->
