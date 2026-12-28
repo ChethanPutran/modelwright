@@ -8,7 +8,7 @@ from backend.core.platform.first_party import FIRST_PARTY, is_installed
 
 
 def test_every_first_party_plugin_has_install_commands() -> None:
-    assert {p.name for p in FIRST_PARTY} == {"polars", "spark", "web-text", "rl", "robotics", "sciml", "onnx", "graph", "3d", "timeseries", "audio", "video", "vision"}
+    assert {p.name for p in FIRST_PARTY} == {"polars", "spark", "web-text", "rl", "robotics", "sciml", "onnx", "graph", "3d", "timeseries", "audio", "video", "vision", "generative"}
     for p in FIRST_PARTY:
         assert f"--extra {p.extra}" in p.install
         assert f'PLUGINS="{p.name}"' in p.docker

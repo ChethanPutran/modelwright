@@ -1,18 +1,15 @@
 """Normalizing-flow component pack (d09 §9).
 
 Flow layers return ``(out, logdet)`` where ``logdet`` is the per-sample log-determinant of the Jacobian ``[B]``, so a
-graph can add them into a negative log-likelihood. Helper sources are platform code in ``component_packs.HELPERS``
-(plain torch, copied into generated files); parameters reach them only as literals. The point-cloud layers are the
-``modelwright-3d`` plugin.
+graph can add them into a negative log-likelihood. Helper sources are plain torch, copied into generated files;
+parameters reach them only as literals.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from backend.core.engines.model_studio.component_packs import HELPERS
 from backend.core.engines.model_studio.components import (
-    COMPONENTS,
     Component,
     Inputs,
     Param,
@@ -21,13 +18,11 @@ from backend.core.engines.model_studio.components import (
     Rule,
     expect_dim,
     expect_floating,
-    register,
 )
 from backend.core.engines.model_studio.shapes import ShapeEnv, ShapeError, TensorType, fmt_shape
 
-HELPERS.update(
-    {
-        "MgirActNorm": '''class MgirActNorm(nn.Module):
+HELPERS: dict[str, str] = {
+    "MgirActNorm": '''class MgirActNorm(nn.Module):
     """Flow layer: per-feature affine y = x * exp(log_scale) + bias over [B, ..., D]; returns (y, logdet [B])."""
 
     def __init__(self, features: int) -> None:
@@ -39,7 +34,7 @@ HELPERS.update(
         positions = x[0].numel() // x.shape[-1]
         logdet = self.log_scale.sum() * positions
         return x * self.log_scale.exp() + self.bias, logdet.expand(x.shape[0])''',
-        "MgirAffineCoupling": '''class MgirAffineCoupling(nn.Module):
+    "MgirAffineCoupling": '''class MgirAffineCoupling(nn.Module):
     """Flow layer (RealNVP): the second half of [B, D] is scaled and shifted by a net of the first half.
 
     Returns (y, logdet [B]). The scale is tanh-bounded so the transform stays stable; invert with
@@ -57,7 +52,7 @@ HELPERS.update(
         s, t = self.net(a).chunk(2, dim=-1)
         s = torch.tanh(s)
         return torch.cat([a, b * s.exp() + t], dim=-1), s.sum(dim=-1)''',
-        "MgirInvertible1x1": '''class MgirInvertible1x1(nn.Module):
+    "MgirInvertible1x1": '''class MgirInvertible1x1(nn.Module):
     """Flow layer (Glow): multiplies the features of [B, ..., D] by a learned square matrix, initialised orthogonal.
 
     Returns (y, logdet [B]) with logdet = positions * log|det W|."""
@@ -70,8 +65,7 @@ HELPERS.update(
         positions = x[0].numel() // x.shape[-1]
         logdet = torch.linalg.slogdet(self.weight)[1] * positions
         return x @ self.weight, logdet.expand(x.shape[0])''',
-    }
-)
+}
 
 
 def _call(*ports: str) -> Callable[[Params, dict[str, str], str], str]:
@@ -132,6 +126,7 @@ def flow_components() -> list[Component]:
             member=member,
             call=_call("x"),
             helpers=(helper,),
+            helper_sources={helper: HELPERS[helper]},
             color=_FLOW_COLOR,
         )
 
@@ -174,7 +169,3 @@ def flow_components() -> list[Component]:
             [features],
         ),
     ]
-
-
-if "pack.flow.ActNorm@1" not in COMPONENTS:
-    register(flow_components(), CATEGORIES)

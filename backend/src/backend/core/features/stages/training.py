@@ -18,9 +18,9 @@ from backend.core.engines.ml.training.options import DistributedConfig, OptimExt
 from backend.core.engines.ml.training.programs import (
     LATENT_PROGRAMS,
     MULTIMODAL_PROGRAMS,
-    PROGRAMS,
     TOKEN_PROGRAMS,
     ProgramParams,
+    get_program,
     parse_options,
     run_program,
 )
@@ -254,7 +254,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
     async def _train_program(self, job: TrainingJob, c: Any, package: dict[str, Any], dataset: str, out_dir: Path,
                              control: Any, library: list[Component]) -> dict[str, Any]:
         """A registered training program of the graph (gan, vae, diffusion; ml/training/programs.py)."""
-        spec = PROGRAMS.get(c.graph_task)
+        spec = get_program(c.graph_task)
         distribution = _distribution(c)
         if distribution.is_distributed and library:
             raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")

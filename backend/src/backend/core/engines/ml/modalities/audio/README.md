@@ -19,7 +19,7 @@ Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into 
 
 ### Used by other packages (its public interface)
 
-`files.AUDIO_DIR`, `files.AUDIO_SUFFIXES`, `files.WAV_SUFFIX`, `files.probe`, `mel`, `mel.AudioError`, `mel.SOUND_RATE`, `mel.WAVE_AXES`, `mel.read_wav`, `mel.sound_array`, `sound.is_sound_shape`, `sound.load_sounds`, `sound.save_sounds`, `sound.spectrograms`
+`files.AUDIO_DIR`, `files.AUDIO_SUFFIXES`, `files.WAV_SUFFIX`, `files.probe`, `mel`, `mel.AudioError`, `mel.read_wav`, `mel.sound_array`, `sound.save_sounds`, `sound.spectrograms`
 
 ### Depends on
 

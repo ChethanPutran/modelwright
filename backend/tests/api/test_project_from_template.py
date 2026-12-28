@@ -34,10 +34,6 @@ WITH_DATA = {
     "rlhf": "text",
     "reasoning_grpo": "text",
     "text_to_text": "text",
-    "image_generation": "image_folder",
-    "unified_autoregressive": "image_text",
-    "unified_diffusion": "image_text",
-    "multimodal_masked": "image_text",
 }
 
 

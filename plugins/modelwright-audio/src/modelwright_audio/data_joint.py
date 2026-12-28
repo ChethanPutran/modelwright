@@ -6,9 +6,9 @@ from __future__ import annotations
 import random
 
 import numpy as np
+from modelwright_generative.data_multimodal import BACKGROUND, COLOURS, SCALE, SIDE, _archive
 from PIL import Image, ImageDraw
 
-from backend.core.features.samples.data_multimodal import BACKGROUND, COLOURS, SCALE, SIDE, _archive
 from backend.core.features.samples.mp4 import encode_mp4
 from modelwright_audio.data_sounds import RATE, SECONDS, wav_bytes
 

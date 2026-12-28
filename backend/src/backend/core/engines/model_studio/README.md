@@ -18,14 +18,11 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `codegen.py`: MGIR → readable PyTorch (d12 §3-4), one-way for the MVP.
 - `comments.py`: What the graph comment threads need from a graph: the current label of each node (ISS-0292).
 - `component_packs.py`: Component packs beyond torch.nn (d09 §9): state-space, temporal convolution, diffusion, VAE, graph neural network, vision transformer layers and metrics.
-- `component_packs_flow.py`: Normalizing-flow component pack (d09 §9).
 - `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
-- `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
-- `component_packs_tokens.py`: Components that turn pictures, clips and sound into tokens: the finite scalar quantizer.
+- `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and the layers that turn patches back into pictures and clips.
 - `component_packs_transformer.py`: Our own multi-head attention and Transformer layer: the modules behind ``core.attn.*`` in the generated code.
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
 - `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
-- `conditions.py`: What a generator is told besides the noise and the time: a source picture or clip, an instruction, a label, numbers.
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
 - `custom_components.py`: Custom components of a project (the ComponentLibrary screen, d21): drafts, tests and registration.
 - `custom_lowering.py`: Registered custom components as graph components (ISS-0123, d21).
@@ -40,20 +37,16 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `export.py`: Standalone project export of a model graph (d12 §9): generated model, plain PyTorch training, self-test.
 - `expressions.py`: Safe evaluation of parameter expressions such as ``"=2*d_model"`` (d09 §5.1).
 - `external.py`: Opaque ``external`` nodes: a part of a graph that the component library cannot show (d09 §9, d12 §6).
-- `gan.py`: GAN training recipe for graph models (d09 §9, d13): a generator and a discriminator trained against each other.
-- `generative.py`: VAE, diffusion and flow-matching training programs for Model Studio graphs (loop programs of ml/training/programs.py).
 - `graph_runs.py`: Runs that trained a model graph, read from stored run snapshots (GET /model-graphs/{id}/runs, d21 GraphDiff).
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.
 - `language.py`: Language-model training programs for Model Studio graphs (loop programs of ml/training/programs.py).
-- `latent.py`: The latent space of a trained autoencoder, for generators that work on codes instead of pixels (latent diffusion).
 - `library_nodes.py`: Library-backed nodes: a module of an installed, allowed library rebuilt from its class path and constructor (D2).
 - `live.py`: Live co-editing room per model graph (d21 CoEditing, ISS-0121).
 - `live_ops.py`: Graph operations of the live co-editing room (d21 CoEditing, ISS-0121): what they are, how they apply, what changed.
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
-- `multimodal_programs.py`: Programs that write several kinds of tokens in one sequence: a caption and a picture, or a description, a clip and its sound.
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
-- `programs.py`: The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
+- `programs.py`: The built-in supervised trainer as a registered training program (ml/training/programs.py).
 - `records_program.py`: Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1), or on a folder of graph files (one sub-folder per class).
 - `seq2seq_program.py`: Training program ``seq2seq``: an encoder-decoder graph that reads its sources and writes a target text (C2).
 - `shapes.py`: Symbolic tensor types and the shape environment (d09 §6).
@@ -61,10 +54,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer.
-- `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
-- `templates_multimodal.py`: Starter graphs for several kinds of data at once: a picture tokenizer, a writer and a filler over one sequence of caption and picture tokens (programs of ``multimodal_programs``), and a flow-matching Transformer that attends over a text and a picture together.
-- `templates_shared.py`: Sizes and parts that the starter graphs of several kinds of data share: sound, clips and pictures with texts are read by one another's generators, so their tokens and texts must have the same sizes.
-- `token_programs.py`: Programs that work on tokens of pictures, clips or sound.
+- `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, and a Mamba and attention hybrid. They take and return what the language models of ``templates_language`` do (token ids in, tied logits out).
 - `trainability.py`: What each node of a graph is, for training: a component, a library module or neither (D3).
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
@@ -76,7 +66,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 ### Depends on
 
-`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `platform.first_party`, `tenancy.projects`
+`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `platform.first_party`, `tenancy.projects`
 
 ### Imported by
 
@@ -112,20 +102,24 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/experiments/test_experiments.py`
 - `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_component_packs_flow.py`
+- `backend/tests/generative/test_components.py`
+- `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_gan.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/generative/test_multimodal_generation.py`
+- `backend/tests/generative/test_training_programs.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/model_studio/test_code_sync.py`
 - `backend/tests/model_studio/test_component_packs.py`
-- `backend/tests/model_studio/test_component_packs_flow.py`
-- `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
-- `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
@@ -139,7 +133,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_model_import.py`
 - `backend/tests/model_studio/test_model_studio.py`
 - `backend/tests/model_studio/test_modern_components.py`
-- `backend/tests/model_studio/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_project_export.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_records_program.py`
@@ -149,8 +142,6 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_trainability.py`
 - `backend/tests/model_studio/test_training_controls.py`
-- `backend/tests/model_studio/test_training_pictures.py`
-- `backend/tests/model_studio/test_training_programs.py`
 - `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_plugins.py`

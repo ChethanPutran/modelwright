@@ -19,13 +19,13 @@ from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.token_programs import spectral_loss
 from backend.core.engines.model_studio.validator import analyze
 
 use("modelwright-audio")
 from modelwright_audio import data_speech
 from modelwright_audio.data_sounds import RATE, wav_bytes
 from modelwright_audio.templates_speech import SOUND_TOKENS, TOKENS, WAVE, WAVE_TOKENS, speech_templates
+from modelwright_generative.token_programs import spectral_loss
 
 
 @pytest.fixture(scope="module", autouse=True)

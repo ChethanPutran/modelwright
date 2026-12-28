@@ -8,9 +8,17 @@ from typing import Any
 
 from backend.core.engines.ml.modalities.text.codec import ByteCodec
 from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
-from backend.core.engines.model_studio.templates_modern import DIT_DEPTH, DIT_FEATURES, DIT_IMAGE, DIT_PATCH
-from backend.core.engines.model_studio.templates_shared import QUANT_CHANNELS, QUANT_LEVELS, VAE_WIDTH, VOCAB
-from backend.core.engines.model_studio.templates_shared import TOKENS as PICTURE_VOCAB
+from modelwright_generative.templates_shared import (
+    DIT_DEPTH,
+    DIT_FEATURES,
+    DIT_IMAGE,
+    DIT_PATCH,
+    QUANT_CHANNELS,
+    QUANT_LEVELS,
+    VAE_WIDTH,
+    VOCAB,
+)
+from modelwright_generative.templates_shared import TOKENS as PICTURE_VOCAB
 
 TEXT = 40  # bytes of a caption or a description, with the end of text (TEXT_LENGTH of the programs)
 BYTES = ByteCodec().vocab_size

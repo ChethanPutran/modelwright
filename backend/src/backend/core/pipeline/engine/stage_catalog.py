@@ -329,6 +329,18 @@ def _missing_modalities() -> list[dict[str, Any]]:
     ]
 
 
+def _missing_programs() -> list[dict[str, Any]]:
+    """The training programs of first-party plugins that are not installed, disabled, with the plugin to install."""
+    from backend.core.engines.ml.training.programs import PROGRAMS
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided("training_program")
+        if name not in PROGRAMS
+    ]
+
+
 def _missing_backend(name: str) -> dict[str, Any]:
     """Marks an option as disabled, with the plugin to install, when its training backend is not here."""
     from backend.core.engines.ml.backends import BACKENDS
@@ -630,9 +642,9 @@ def _training() -> dict[str, Any]:
                     _opt("auto", "Auto (from the target column)"),
                     _opt("classification", "Classification (cross-entropy)"),
                     _opt("regression", "Regression (MSE)"),
-                    _opt("gan", "GAN (this graph generates; needs a 'discriminator' submodel)"),
                     *[_opt(p.name, f"{p.label}: {p.summary}", disabled=not p.available)
-                      for p in map(PROGRAMS.get, PROGRAMS) if p.name not in ("supervised", "gan")],
+                      for p in map(PROGRAMS.get, PROGRAMS) if p.name != "supervised"],
+                    *_missing_programs(),
                 ],
             ),
             _field(

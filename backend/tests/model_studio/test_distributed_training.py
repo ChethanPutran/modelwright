@@ -13,10 +13,7 @@ import pytest
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.distributed import DistributedTrainingError
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
-from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
-
-from .test_training_programs import _csv, vae_package
 
 TWO_PROCESSES = {"num_processes": 2}
 
@@ -79,41 +76,11 @@ def test_ddp_accumulation_with_ema(tmp_path: Path) -> None:
     assert result["steps"] == 4 * 2  # 160 train rows -> 80 per rank -> 3 micro-batches of 32 -> 2 updates per epoch
 
 
-def test_fsdp_trains_a_program_on_cpu(tmp_path: Path) -> None:
-    params = ProgramParams(
-        program="vae",
-        package=vae_package(),
-        dataset_path=str(_csv(tmp_path / "v.csv")),
-        output_dir=str(tmp_path / "v"),
-        device="cpu",
-        num_epochs=3,
-        batch_size=32,
-        learning_rate=3e-3,
-        distributed=DistributedConfig(distributed_strategy="fsdp", **TWO_PROCESSES),
-    )
-    result = run_program(params)
-    assert result["distributed"]["strategy"] == "fsdp" and (tmp_path / "v" / "weights.safetensors").exists()
-
-
 def test_a_failing_rank_raises_with_its_traceback(tmp_path: Path) -> None:
     params = _graph_params(tmp_path, "ddp")
     params.dataset_path = str(tmp_path / "missing.csv")
     with pytest.raises(DistributedTrainingError, match="rank"):
         train_graph(params)
-
-
-def test_runner_programs_refuse_distribution(tmp_path: Path) -> None:
-    from backend.core.engines.ml.training.programs import ProgramError
-
-    with pytest.raises(ProgramError, match="across processes"):
-        run_program(
-            ProgramParams(
-                program="gan",
-                dataset_path="x",
-                output_dir="y",
-                distributed=DistributedConfig(distributed_strategy="ddp", **TWO_PROCESSES),
-            )
-        )
 
 
 def test_fsdp_trains_the_graph_and_restores_the_best_epoch_on_every_rank(tmp_path: Path) -> None:

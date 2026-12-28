@@ -63,17 +63,17 @@ Names drop the `modelwright-` prefix here.
 
 | Plugin | Contents (today in) |
 |---|---|
-| `generative` | Diffusion, flow matching, VAE, GAN, tokenizers and token generators, latent space (`model_studio/generative.py`, `gan.py`, `latent.py`, `token_programs.py`, `conditions.py`, the diffusion, VAE and token component packs) |
+| `generative` | Diffusion, flow matching, VAE, GAN, tokenizers and token generators, generation in a latent space, the components they need (DiT blocks, timestep embedding, VAE parts, finite scalar quantizer, normalizing flows), starter graphs, four pipelines with samples, and a guided project (done: `plugins/modelwright-generative`). The core keeps the loop that runs training programs, the names of the programs the training form has settings for, and loading trained generators |
 | `vision` | Labelled boxes, captioning graphs, fine-tuning of vision-language models, and a guided project (done: `plugins/modelwright-vision`). Pictures with captions as a data type stay in the core, because the generative templates and the Spark, audio and video plugins read them; so do evaluating and serving a trained vision-language model |
-| `video` | Video, video with text, the templates V01 to V08, clip classifiers, questions about clips, and three guided projects (done: `plugins/modelwright-video`). Reading clips (`modalities/video/frames.py`) stays in the core, which serves trained models, and so do the sizes and parts that starter graphs of several domains share (`templates_shared.py`) |
+| `video` | Video, video with text, the templates V01 to V08, clip classifiers, questions about clips, and three guided projects (done: `plugins/modelwright-video`). Reading clips (`modalities/video/frames.py`) stays in the core, which serves trained models. The sizes and parts it shares with other generators are in `generative` (`templates_shared.py`) |
 | `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition, and clips written with their sound (done: `plugins/modelwright-audio`). Reading and writing sound (`modalities/audio/{mel,sound,files}.py`) and the CTC loss stay in the core, which serves trained models |
 | `graph` | Graph networks (done: `plugins/modelwright-graph`) |
-| `3d` | Point clouds (done: `plugins/modelwright-3d`; the normalizing-flow layers that shared its file stay in the core until `generative`) |
+| `3d` | Point clouds (done: `plugins/modelwright-3d`) |
 | `timeseries` | Forecasting (done: `plugins/modelwright-timeseries`); backtests are still to build |
 | `llm` | DPO, PPO, GRPO and the other alignment methods, QLoRA, AI judges, distillation of language models (`ml/alignment`, the QLoRA parts of fine-tuning) |
 | `rl`, `robotics`, `sciml` | New, as planned in `TODO.md` |
 
-The generative plugin is what `video` and `audio` build on: a plugin may depend on another (§9).
+The generative plugin is what `video` and `audio` build on: both require it (§9).
 
 ### 4.2 Data
 
@@ -117,7 +117,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.1, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `optimization`,
+Built so far (plugin API 2.2, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 
@@ -177,7 +177,10 @@ Each move is one pull request with its tests, and the platform works between any
 ## 9. Open questions
 
 1. **Plugins that depend on plugins** (`video` on `generative`): through package dependencies only, or also declared in
-   the manifest so the Plugins screen can explain it? Default: both.
+   the manifest so the Plugins screen can explain it? Decided
+   (2026-12-29): both. The package dependency installs it, by hand and from the Plugins screen. The manifest's `requires`
+   (plugin API 2.2) lists plugin ids: those load first, a plugin without one of them is shown as failed with the reason,
+   and a plugin that another one uses cannot be switched off before it.
    Where only one template needs the other plugin (Joint audio and video in `audio` trains the tokenizer of `video`),
    neither: the plugin loads without the other, and using that template names what to install (`provides`, kind
    `graph_template`).

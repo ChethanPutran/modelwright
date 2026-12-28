@@ -109,12 +109,13 @@ class PluginInstaller:
             self._status[plugin.name] = InstallStatus("failed", error) if error else InstallStatus("installed")
 
     def install(self, plugin: FirstPartyPlugin) -> None:
-        """Put the plugin and what it needs in its folder (blocking). A failure leaves an earlier copy as it was."""
+        """Put the plugin and what it needs in its folder (blocking): packages, and copies of the first-party plugins it
+        requires (Python ignores the links of editable installs there). A failure leaves an earlier copy as it was."""
         self.packages.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=f".{plugin.name}-", dir=self.packages) as scratch:
             pins, target = Path(scratch) / "pins.txt", Path(scratch) / "packages"
             pins.write_text(self._pins(plugin), encoding="utf-8")
-            self._run(["uv", "pip", "install", "--python", sys.executable, "--target", str(target),
+            self._run(["uv", "pip", "install", "--python", sys.executable, "--target", str(target), "--no-editable",
                        "--constraint", str(pins), str(self._source(plugin))])  # fmt: skip
             folder = self.packages / plugin.name
             if folder.exists():

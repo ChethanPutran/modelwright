@@ -1,0 +1,11 @@
+{
+  "name": "modelwright-generative",
+  "version": "0.1.0",
+  "description": "Generative models: training programs, components, templates and samples for diffusion, flow matching, autoencoders, GANs and generators of tokens.",
+  "kinds": [
+    "training_program",
+    "component",
+    "content"
+  ],
+  "plugin_api": "2.0"
+}

@@ -40,6 +40,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 - `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
 - `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_generative_plugin.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/plugins/test_plugin_install.py`
 - `backend/tests/plugins/test_plugin_kinds.py`

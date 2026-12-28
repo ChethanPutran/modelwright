@@ -77,6 +77,7 @@ def _view(record: PluginRecord, entry: dict[str, Any]) -> Plugin:
             "enabled": bool(entry.get("enabled")),
             "status": record.status,
             "error": record.error,
+            "requires": manifest.requires,
             "permissions": [
                 {"id": p.id, "detail": p.detail, "approved": p.id in approved} for p in manifest.permissions
             ],
@@ -141,7 +142,7 @@ def _install(registry: PluginRegistry, installer: PluginInstaller, plugin: First
             registry.update(record.plugin_id, True, None)
         if record.status == "failed":
             raise PluginInstallError(f"It was installed, but does not start: {record.error}")
-    except PluginInstallError as exc:
+    except (PluginInstallError, PluginStateError) as exc:
         installer.finish(plugin, str(exc))
     except Exception as exc:  # a background task: the screen shows it, nothing else would
         logger.exception("Installing the plugin %s failed", plugin.name)

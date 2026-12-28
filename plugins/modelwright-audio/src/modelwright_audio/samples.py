@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from modelwright_generative.samples import SMALL_GENERATOR, token_steps
+
 from backend.core.features.samples.catalog import Sample
-from backend.core.features.samples.library import _SMALL_CLIPS, _token_steps
 from modelwright_audio import data_joint, data_scores, data_sounds, data_speech, data_tones
 
 
@@ -57,7 +58,7 @@ SAMPLES = [
         pipeline_template_id="audio_generation",
         generate=data_sounds.effects_zip,
         settings={
-            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 60, **_SMALL_CLIPS}
+            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 60, **SMALL_GENERATOR}
         },
         graph_template="audio_dit",
         task_id="flow_matching",
@@ -73,7 +74,7 @@ SAMPLES = [
         pipeline_template_id="sound_effects",
         generate=data_sounds.effects_zip,
         settings={
-            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 80, **_SMALL_CLIPS}
+            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 80, **SMALL_GENERATOR}
         },
         graph_template="sound_effects",
         task_id="flow_matching",
@@ -88,7 +89,7 @@ SAMPLES = [
         estimate="about 30 minutes on CPU",
         pipeline_template_id="autoregressive_sound",
         generate=data_sounds.effects_zip,
-        settings=_token_steps(40),
+        settings=token_steps(40),
         graph_template="neural_codec",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "sound_token_writer"},
@@ -103,7 +104,7 @@ SAMPLES = [
         estimate="about 20 minutes on CPU",
         pipeline_template_id="text_to_speech",
         generate=data_speech.speech_zip,
-        settings=_token_steps(12),
+        settings=token_steps(12),
         graph_template="sound_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "speech_writer"},
@@ -118,7 +119,7 @@ SAMPLES = [
         estimate="about 20 minutes on CPU",
         pipeline_template_id="text_to_music",
         generate=data_speech.tunes_zip,
-        settings=_token_steps(16),
+        settings=token_steps(16),
         graph_template="sound_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "music_writer"},
@@ -133,7 +134,7 @@ SAMPLES = [
         estimate="about 20 minutes on CPU",
         pipeline_template_id="speech_to_speech",
         generate=data_speech.translation_zip,
-        settings=_token_steps(13),
+        settings=token_steps(13),
         graph_template="sound_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "speech_translator"},

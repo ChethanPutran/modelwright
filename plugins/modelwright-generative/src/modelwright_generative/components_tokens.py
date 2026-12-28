@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import sympy as sp
 
-from backend.core.engines.model_studio.component_packs import HELPERS
 from backend.core.engines.model_studio.component_packs_language import _call
 from backend.core.engines.model_studio.components import (
-    COMPONENTS,
     Component,
     Inputs,
     Param,
@@ -15,13 +13,11 @@ from backend.core.engines.model_studio.components import (
     PortSpec,
     expect_dim,
     expect_floating,
-    register,
 )
 from backend.core.engines.model_studio.shapes import ShapeEnv, ShapeError, TensorType, fmt_shape
 
-HELPERS.update(
-    {
-        "MgirFiniteScalarQuantizer": '''class MgirFiniteScalarQuantizer(nn.Module):
+HELPERS: dict[str, str] = {
+    "MgirFiniteScalarQuantizer": '''class MgirFiniteScalarQuantizer(nn.Module):
     """Finite scalar quantization: every channel of [B, D, ...] is squeezed into [-1, 1] and rounded to one of ``levels``
     values, so a position holds one of levels ** D tokens. Gradients pass the rounding unchanged."""
 
@@ -40,8 +36,7 @@ HELPERS.update(
         """The channels [B, D, ...] of tokens [B, ...]."""
         digits = codes.unsqueeze(-1) // self.places % self.levels
         return digits.movedim(-1, 1).float() / (self.levels - 1) * 2 - 1''',
-    }
-)
+}
 
 MOST_TOKENS = 65_536
 
@@ -80,12 +75,9 @@ def token_components() -> list[Component]:
                 )
             ],
             helpers=("MgirFiniteScalarQuantizer",),
+            helper_sources=HELPERS,
             docs_url="https://arxiv.org/abs/2309.15505",
             color="#7c3aed",
             inline=["channels", "levels"],
         ),
     ]
-
-
-if "pack.quant.FiniteScalar@1" not in COMPONENTS:
-    register(token_components(), [])

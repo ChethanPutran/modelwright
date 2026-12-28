@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from first_party_plugins import registered, use
-from model_studio.test_multimodal_generation import _run
-from model_studio.test_multimodal_generation import test_templates_validate_and_count_their_weights as check_template
+from generative.test_multimodal_generation import _run
+from generative.test_multimodal_generation import test_templates_validate_and_count_their_weights as check_template
 
 from backend.core.features.samples.mp4 import encode_mp4
 from backend.core.pipeline.engine import templates

@@ -251,7 +251,7 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 >
 > `templates_modern.py` (2026-12-27) adds `looped_transformer`, `latent_moe_decoder` (latent attention with
 > mixture-of-experts blocks), `differential_transformer`, `hybrid_mamba` (Mamba and attention blocks) and `tiny_dit`, a
-> diffusion Transformer over 32 x 32 images for the `diffusion` and `flow_matching` programs. `video_dit` (2026-12-28) does
+> diffusion Transformer over 32 x 32 images for the `diffusion` and `flow_matching` programs, now in the `modelwright-generative` plugin. `video_dit` (2026-12-28) does
 > the same for clips: a 3D convolution cuts them into cubes, attention runs over space and time together, and
 > `pack.vision.UnpatchifyClip@1` lays the cubes out as a clip again. `looped_video_dit` runs one DiT block several times
 > instead of several blocks once (`pack.diffusion.LoopedDiT@1`). `video_vae` squeezes a clip into a small grid of numbers,
@@ -262,7 +262,7 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > `audio_dit` and `sound_effects` (d13, sound). It also makes sound as tokens: `neural_codec` (waveforms, with
 > `core.nn.ConvTranspose1d@1`), `sound_tokenizer` (spectrograms) and the writers `sound_token_writer`, `speech_writer`,
 > `music_writer` and `speech_translator`. It has `speech_recognizer`, `speech_ctc` and `score_writer` (d13, CTC), and `joint_av_writer`,
-> which writes a clip with its sound. `templates_multimodal.py` has those for several kinds of data at once: `picture_tokenizer`, the writer
+> which writes a clip with its sound. `templates_multimodal.py` of the `modelwright-generative` plugin has those for several kinds of data at once: `picture_tokenizer`, the writer
 > `unified_writer`, the filler `multimodal_filler`, and `unified_flow`, which keeps the patches of
 > its joint sequence with `core.tensor.narrow@1` (d13, several modalities).
 

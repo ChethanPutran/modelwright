@@ -1,4 +1,4 @@
-"""Training programs (VAE, diffusion), the program registry, and the shared optimisation options (CPU, tiny models)."""
+"""The training programs (VAE, diffusion, flow matching) and the loop that runs them (CPU, tiny models)."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from modelwright_generative.generative import _split
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training import programs
-from backend.core.engines.ml.training.optim import EMA, OptimizerError, build_param_groups, parse_lr_multipliers
-from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
-from backend.core.engines.ml.training.programs import PROGRAMS, ProgramError, ProgramParams, run_program
+from backend.core.engines.ml.training.options import OptimExtras
+from backend.core.engines.ml.training.programs import PROGRAMS, ProgramContext, ProgramError, ProgramParams, run_program
 from backend.core.engines.model_studio.mgir import ModelPackage
+from backend.core.platform.first_party import provided
 
 
 def _node(node_id: str, op: str, **params: Any) -> dict[str, Any]:
@@ -116,27 +117,11 @@ def _params(tmp_path: Path, program: str, package: dict[str, Any], **kw: Any) ->
     )
 
 
-def test_registry_lists_the_programs_and_refuses_an_unbuilt_one(monkeypatch: pytest.MonkeyPatch) -> None:
-    # An installed plugin may have added its own; which tests ran before this one decides whether it is loaded.
-    own = {n: spec for n in PROGRAMS if (spec := PROGRAMS.get(n)).entry.startswith("backend.")}
-    names = {n: spec.available for n, spec in own.items()}
-    assert names == {
-        "supervised": True,
-        "gan": True,
-        "vae": True,
-        "diffusion": True,
-        "flow_matching": True,
-        "language_modeling": True,
-        "masked_language_modeling": True,
-        "records": True,
-        "seq2seq": True,
-        "tokenizer": True,
-        "token_autoregressive": True,
-        "token_masked": True,
-        "ctc": True,
-        "multimodal_autoregressive": True,
-        "multimodal_masked": True,
-    }
+def test_the_plugin_adds_its_programs_and_an_unbuilt_one_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    own = [n for n in PROGRAMS if PROGRAMS.get(n).entry.startswith("modelwright_generative.")]
+    assert sorted(own) == sorted(i for i, _, plugin in provided("training_program") if plugin.name == "generative")
+    built_in = [n for n in PROGRAMS if PROGRAMS.get(n).entry.startswith("backend.")]
+    assert built_in == ["supervised", "language_modeling", "masked_language_modeling", "records", "seq2seq", "ctc"]
     unbuilt = programs.ProgramSpec("later", "Later", "Not yet", "", available=False)
     monkeypatch.setattr(programs.PROGRAMS, "get", lambda name: unbuilt)
     with pytest.raises(ProgramError, match="not built"):
@@ -169,10 +154,10 @@ def test_diffusion_learns_and_samples(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("t_dtype", ["int64", "float32"])
 def test_flow_matching_learns_the_shape_of_the_data_and_samples(tmp_path: Path, t_dtype: str) -> None:
+    from modelwright_generative.generative import flow_sample
     from safetensors.torch import load_file
 
     from backend.core.engines.ml.runtime import graph_runtime
-    from backend.core.engines.model_studio.generative import flow_sample
 
     # Two strongly correlated columns: standardised, each looks like the noise, so only learning recovers the link.
     rng = np.random.default_rng(0)
@@ -256,34 +241,18 @@ def test_bf16_runs_on_cpu(tmp_path: Path) -> None:
     assert result["precision"] == "bf16"
 
 
-def test_param_groups_split_decay_and_learning_rates() -> None:
-    model = torch.nn.Sequential(torch.nn.Linear(2, 4), torch.nn.LayerNorm(4), torch.nn.Linear(4, 1))
-    groups = build_param_groups(model, 0.1, 0.01, no_decay_bias_norm=True, lr_multipliers="0.=0.5")
-    by = {(g["lr"], g["weight_decay"]): len(g["params"]) for g in groups}
-    assert by == {(0.05, 0.01): 1, (0.05, 0.0): 1, (0.1, 0.01): 1, (0.1, 0.0): 3}
-    with pytest.raises(OptimizerError, match="match no parameter"):
-        build_param_groups(model, 0.1, 0.01, lr_multipliers="nothing=2")
-    with pytest.raises(OptimizerError, match="pattern=factor"):
-        parse_lr_multipliers("oops")
-
-
-def test_ema_averages_and_restores() -> None:
-    model = torch.nn.Linear(1, 1, bias=False)
-    torch.nn.init.constant_(model.weight, 1.0)
-    ema = EMA(model, 0.5)
-    ema.updates = 1000  # past the warm-up
-    torch.nn.init.constant_(model.weight, 3.0)
-    ema.update(model)
-    with ema.applied(model):
-        assert float(model.weight) == pytest.approx(2.0)
-    assert float(model.weight) == 3.0
-
-
-def test_distributed_config_world_size() -> None:
-    cfg = DistributedConfig(distributed_strategy="ddp", num_processes=2, num_nodes=2)
-    assert cfg.world_size == 4 and cfg.is_distributed and not DistributedConfig().is_distributed
-
-
 def test_package_models_validate() -> None:
     ModelPackage.model_validate(vae_package())
     ModelPackage.model_validate(diffusion_package())
+
+
+def test_programs_split_with_the_data_seed() -> None:
+    x = np.arange(40, dtype=np.float32).reshape(-1, 1)
+
+    def held_out(**kw: Any) -> list[float]:
+        params = ProgramParams("vae", "", "", validation_split=0.25, **kw)
+        _, val = _split(x, ProgramContext(params, torch.device("cpu"), RunHooks(), None))
+        return [float(row[0]) for row in val]
+
+    assert held_out(seed=1, data_seed=9) == held_out(seed=2, data_seed=9)
+    assert held_out(seed=1) != held_out(seed=2)

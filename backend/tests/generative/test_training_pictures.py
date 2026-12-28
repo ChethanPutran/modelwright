@@ -9,11 +9,11 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
+from modelwright_generative.gan import GanTrainingParams, train_gan
 from PIL import Image
 
 from backend.core.engines.ml.runtime.pictures import PREVIEWS, PreviewClock, list_pictures, save_pictures
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
-from backend.core.engines.model_studio.gan import GanTrainingParams, train_gan
 
 SIDE = 8
 
@@ -72,9 +72,8 @@ def test_a_program_keeps_pictures_from_its_training_and_of_the_finished_model(tm
 
 
 def test_previews_do_not_change_what_the_model_learns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from modelwright_generative.generative import DiffusionProgram
     from safetensors.torch import load_file
-
-    from backend.core.engines.model_studio.generative import DiffusionProgram
 
     data = _image_folder(tmp_path / "images")
 

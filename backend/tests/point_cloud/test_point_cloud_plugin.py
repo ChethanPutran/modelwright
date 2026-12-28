@@ -11,8 +11,8 @@ import pandas as pd
 import pytest
 import torch
 from first_party_plugins import registered, without_plugin_entries
-from model_studio.test_component_packs_flow import _build, _package
-from model_studio.test_component_packs_flow import test_component_matches_pytorch as check_component
+from generative.test_component_packs_flow import _build, _package
+from generative.test_component_packs_flow import test_component_matches_pytorch as check_component
 
 from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig

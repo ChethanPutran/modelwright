@@ -69,6 +69,7 @@ class Plugin(Contract):
         "status": "loaded",
         "error": None,
         "permissions": [],
+        "requires": [],
         "installed_at": "2026-12-10T14:00:00Z",
         "installed_by": {"id": "system", "name": "Platform", "kind": "system"},
     }
@@ -84,6 +85,7 @@ class Plugin(Contract):
     status: Literal["loaded", "disabled", "failed", "incompatible"] = Field(description="what the platform did with it")
     error: str | None = Field(None, description="why it failed to load")
     permissions: list[PluginPermission]
+    requires: list[str] = Field(default_factory=list, description="ids of the plugins it builds on")
     installed_at: datetime
     installed_by: UserRef
 

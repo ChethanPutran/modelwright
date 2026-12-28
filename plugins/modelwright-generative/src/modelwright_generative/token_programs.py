@@ -24,9 +24,12 @@ from backend.core.engines.ml.modalities.audio.mel import WAVE_AXES
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
-from backend.core.engines.model_studio.conditions import psnr, read_conditions
-from backend.core.engines.model_studio.gan import _load_real
-from backend.core.engines.model_studio.generative import (
+from backend.core.engines.model_studio.shapes import INTEGRAL
+from backend.core.engines.model_studio.trainer import build_module
+from backend.core.engines.model_studio.validator import GRAPH_IN
+from modelwright_generative.conditions import psnr, read_conditions
+from modelwright_generative.gan import _load_real
+from modelwright_generative.generative import (
     CLIP_SAMPLE_COUNT,
     Sampling,
     VaeProgram,
@@ -35,10 +38,7 @@ from backend.core.engines.model_studio.generative import (
     _split,
     sample_spec,
 )
-from backend.core.engines.model_studio.latent import QUANTIZER, TokenSpace
-from backend.core.engines.model_studio.shapes import INTEGRAL
-from backend.core.engines.model_studio.trainer import build_module
-from backend.core.engines.model_studio.validator import GRAPH_IN
+from modelwright_generative.latent import QUANTIZER, TokenSpace
 
 TOKENIZER_OUTPUTS = ("recon", "codes")
 SPECTRA, SPECTRAL_WEIGHT, SILENT = (128, 256, 512), 40.0, 1e-3

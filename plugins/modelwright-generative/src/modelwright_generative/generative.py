@@ -43,7 +43,10 @@ from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, SOUND
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
-from backend.core.engines.model_studio.conditions import (
+from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
+from backend.core.engines.model_studio.trainer import build_module
+from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
+from modelwright_generative.conditions import (
     CLIP_AXES,
     Conditioned,
     Conditions,
@@ -52,11 +55,8 @@ from backend.core.engines.model_studio.conditions import (
     psnr,
     read_conditions,
 )
-from backend.core.engines.model_studio.gan import GanSpec, _load_real
-from backend.core.engines.model_studio.latent import Codec, LatentSpace
-from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
-from backend.core.engines.model_studio.trainer import build_module
-from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
+from modelwright_generative.gan import GanSpec, _load_real
+from modelwright_generative.latent import Codec, LatentSpace
 
 VAE_OUTPUTS = ("recon", "mu", "logvar")
 DIFFUSION_INPUTS = 2

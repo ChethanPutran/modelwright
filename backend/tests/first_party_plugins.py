@@ -9,7 +9,7 @@ import os
 import shutil
 import sys
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from importlib import import_module
 from pathlib import Path
 from types import ModuleType
@@ -18,6 +18,7 @@ from unittest.mock import patch
 from backend.core.engines.ml.backends import BACKENDS
 from backend.core.engines.ml.modalities import MODALITIES
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+from backend.core.engines.ml.training.programs import PROGRAMS
 from backend.core.engines.model_studio.components import COMPONENTS
 from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.features.plugins.manifest import MANIFEST_FILE
@@ -28,8 +29,13 @@ PLUGINS = Path(__file__).resolve().parents[2] / "plugins"
 
 
 def use(package: str) -> None:
-    """Make ``package`` (e.g. ``modelwright-spark``) importable here and in Spark's Python workers."""
-    src = str(PLUGINS / package / "src")
+    """Make ``package`` (e.g. ``modelwright-spark``) and the plugins it requires importable here and in Spark's
+    Python workers."""
+    folder = PLUGINS / package / "src"
+    manifest = folder / package.replace("-", "_") / MANIFEST_FILE
+    for name in json.loads(manifest.read_text(encoding="utf-8")).get("requires", []) if manifest.is_file() else []:
+        use(name)
+    src = str(folder)
     if src not in sys.path:
         sys.path.insert(0, src)
     paths = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
@@ -39,22 +45,26 @@ def use(package: str) -> None:
 
 @contextmanager
 def registered(package: str) -> Iterator[ModuleType]:
-    """The plugin registered with the kinds its manifest declares and removed afterwards; when the platform already
+    """The plugin registered with the kinds its manifest declares, after the
+    plugins it requires, and removed afterwards; when the platform already
     loaded it (an installed plugin and an app start-up in this test process), it is left as it is."""
     use(package)
     plugin = import_module(f"{package.replace('-', '_')}.plugin")
     manifest = json.loads((Path(str(plugin.__file__)).parent / MANIFEST_FILE).read_text(encoding="utf-8"))
     context = PluginContext(package, manifest["kinds"])
-    try:
-        plugin.register(context)
-    except PluginError as exc:
-        context.rollback()
-        if "already registered" not in str(exc):
-            raise
-    try:
-        yield plugin
-    finally:
-        context.rollback()
+    with ExitStack() as required:
+        for name in manifest.get("requires", []):
+            required.enter_context(registered(name))
+        try:
+            plugin.register(context)
+        except PluginError as exc:
+            context.rollback()
+            if "already registered" not in str(exc):
+                raise
+        try:
+            yield plugin
+        finally:
+            context.rollback()
 
 
 @contextmanager
@@ -64,7 +74,7 @@ def without_plugin_entries(kind: str) -> Iterator[None]:
     Installed plugins do not load meanwhile: what they registered would be dropped at the end, while the registry
     counts them as loaded, and the tests after this one would miss them."""
     entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
-               "training_backend": BACKENDS._entries}[kind]  # fmt: skip
+               "training_backend": BACKENDS._entries, "training_program": PROGRAMS._entries}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
     before = dict(entries)
     for key in before:

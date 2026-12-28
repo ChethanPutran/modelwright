@@ -241,7 +241,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `audio`: `plugins/modelwright-audio`. Branch `feat/plugin-audio`.
   - [x] Step 3, `video`: `plugins/modelwright-video`. Branch `feat/plugin-video`.
   - [x] Step 3, `vision`: `plugins/modelwright-vision`. Branch `feat/plugin-vision`.
-  - [ ] Step 3: the other domains (generative, llm), then data, compute and team
+  - [x] Step 3, `generative`: `plugins/modelwright-generative`, which `audio` and `video` require. Branch `feat/plugin-generative`.
+  - [ ] Step 3: the last domain (llm), then data, compute and team
     features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.

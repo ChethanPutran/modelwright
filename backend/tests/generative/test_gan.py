@@ -9,10 +9,10 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from modelwright_generative.gan import GanTrainingParams, train_gan
 
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.model_studio.gan import GanTrainingParams, train_gan
 from backend.core.engines.model_studio.trainer import GraphTrainingError
 
 

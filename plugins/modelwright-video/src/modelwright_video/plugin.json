@@ -6,5 +6,8 @@
     "modality",
     "content"
   ],
-  "plugin_api": "2.0"
+  "plugin_api": "2.2",
+  "requires": [
+    "modelwright-generative"
+  ]
 }

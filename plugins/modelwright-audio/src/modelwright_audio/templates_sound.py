@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from modelwright_generative.templates_shared import DIT_DEPTH, DIT_FEATURES, INSTRUCTION, instruction_vector
+
 from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
-from backend.core.engines.model_studio.templates_modern import DIT_DEPTH, DIT_FEATURES
-from backend.core.engines.model_studio.templates_shared import INSTRUCTION, instruction_vector
 
 MELS, FRAMES = 64, 128  # 1.27 seconds of 10 ms frames
 PATCH = 8

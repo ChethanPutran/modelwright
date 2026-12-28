@@ -7,15 +7,19 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
-from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
-from backend.core.engines.model_studio.templates_modern import DIT_DEPTH, DIT_FEATURES, DIT_IMAGE, DIT_PATCH
-from backend.core.engines.model_studio.templates_shared import (
+from modelwright_generative.templates_shared import (
     CLIP_FRAMES,
     CUBE_FRAMES,
+    DIT_DEPTH,
+    DIT_FEATURES,
+    DIT_IMAGE,
+    DIT_PATCH,
     INSTRUCTION,
     VAE_WIDTH,
     instruction_vector,
 )
+
+from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
 
 
 class ClipSize(NamedTuple):

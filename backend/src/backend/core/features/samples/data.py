@@ -18,7 +18,6 @@ from PIL import Image, ImageDraw
 
 SHAPES = ("circle", "square")
 SHAPE_IMAGES_PER_CLASS = 60
-PAINTER_IMAGES_PER_CLASS = 500  # enough batches in 100 epochs, the most a run may have, to learn to draw
 IMAGE_SIDE = 32
 HOUSE_ROWS = 600
 STORY_LINES = 1500
@@ -90,11 +89,6 @@ def starlight_zip(seed: int = 5) -> tuple[str, bytes]:
 
 
 HOUSE_FEATURES = ("area_m2", "rooms", "bathrooms", "age_years", "garage", "distance_km", "floor", "garden_m2")
-
-
-def painter_shapes_zip() -> tuple[str, bytes]:
-    """The same pictures as ``shapes_zip``, more of them."""
-    return shapes_zip(per_class=PAINTER_IMAGES_PER_CLASS)
 
 
 def house_prices_csv(seed: int = 11) -> tuple[str, bytes]:
