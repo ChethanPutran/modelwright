@@ -210,6 +210,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_viewers.py`
 - `backend/tests/registry/test_text_reports.py`
+- `backend/tests/rl/test_rl_guided_project.py`
 - `backend/tests/rl/test_rl_offline_content.py`
 - `backend/tests/rl/test_rl_plugin.py`
 - `backend/tests/rl/test_rl_policies.py`
