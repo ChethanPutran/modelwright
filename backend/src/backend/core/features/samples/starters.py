@@ -27,6 +27,7 @@ _STARTERS: dict[str, Sample] = {
     "image_generation": sample("shape_painter"),
     "image_captioning": sample("captioned_shapes"),
     "video_classifier": sample("moving_balls"),
+    "video_generation": sample("deep_sea_codes"),
     "graph_classifier": sample("networks"),
     "video_text_data": sample("captioned_clips"),
 }

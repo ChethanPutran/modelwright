@@ -221,6 +221,37 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="A few minutes on the CPU for short clips",
     ),
     TemplateDef(
+        id="video_generation",
+        name="Video generation (latent diffusion)",
+        summary="Squeeze clips into codes, then learn to make new codes.",
+        description=(
+            "Train the video autoencoder from Model Studio on your clips, then a small diffusion Transformer that makes "
+            "its codes instead of pixels. The generated clips are on the page of the run."
+        ),
+        modality="video",
+        tags=["model studio", "diffusion", "vae", "generative", "video"],
+        chips=["Clips", "VAE", "Latent DiT"],
+        source="Folder of clips",
+        steps=[
+            _step(
+                "autoencoder", "training", "Video autoencoder", "train", modality="video", model_type="graph",
+                graph_task="vae", program_options="beta=0.01",
+            ),
+            _step(
+                "generator", "training", "Generator in the latent space", "train", modality="video", model_type="graph",
+                graph_task="flow_matching", latent_space=True,
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="autoencoder", field="model_graph", help="The Video autoencoder template."),
+            TemplateInputDef(step="autoencoder", field="dataset_path", help="A folder of short clips."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Video latent diffusion template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same clips."),
+        ],
+        provide="A folder of short clips, in one or more sub-folders.",
+        estimate="About 15 minutes on the CPU for tiny clips; a GPU for larger ones",
+    ),
+    TemplateDef(
         id="graph_classifier",
         name="Graph classifier",
         summary="Tell networks apart by their structure.",

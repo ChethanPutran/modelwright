@@ -44,6 +44,12 @@ CASES = [
         {"x": IMAGE_TOKENS},
         (2, 3, 8, 8, 8),
     ),
+    (
+        "pack.diffusion.LoopedDiT@1",
+        {"d_model": 16, "num_heads": 4, "hidden": 24, "layers": 2, "loops": 3},
+        {"x": IMAGE_TOKENS, "cond": COND},
+        (2, 16, 16),
+    ),
 ]
 
 
@@ -148,6 +154,11 @@ def test_every_template_validates_and_passes_gradients_to_every_weight(template_
         out = model(torch.randn(shape), torch.tensor([3.0, 40.0]))
         assert out.shape == shape
         loss = out.square().mean()
+    elif template["task_id"] == "vae":
+        clip = torch.randn(2, *(int(d) for d in package.definitions["Model"].inputs[0].type.shape[1:]))
+        recon, mu, logvar = model(clip)
+        assert recon.shape == clip.shape and mu.shape == logvar.shape
+        loss = recon.square().mean() + mu.square().mean() + logvar.square().mean()
     else:
         result = model(torch.randint(0, 8000, (2, 12)))
         logits, aux = result if isinstance(result, tuple) else (result, torch.zeros(()))

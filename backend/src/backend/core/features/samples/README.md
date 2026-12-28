@@ -66,6 +66,7 @@ None.
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 

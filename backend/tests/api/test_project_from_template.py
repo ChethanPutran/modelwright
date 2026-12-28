@@ -39,6 +39,7 @@ WITH_DATA = {
     "image_generation": "image_folder",
     "image_captioning": "image_text",
     "video_classifier": "video_folder",
+    "video_generation": "video_folder",
     "graph_classifier": "text",
     "video_text_data": "video_text",
 }
@@ -105,7 +106,7 @@ def test_every_gallery_template_creates_its_pipeline_data_and_graph(
         assert [d["kind"] for d in datasets] == [WITH_DATA[template_id]]
         used = {v for n in nodes for v in n["settings"].values() if isinstance(v, str)}
         assert datasets[0]["path"] in used and all(g["id"] in used for g in graphs)
-        assert bool(graphs) == any(n["type"] == "model_graph" for n in nodes)
+        assert bool(graphs) == any(n["settings"].get("model_type") == "graph" for n in nodes)
 
 
 def test_a_starting_point_creates_the_pipeline_it_names(client: TestClient, stores: Stores) -> None:

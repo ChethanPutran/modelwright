@@ -573,6 +573,11 @@ is the registry the form, the validation and the dispatch read.
 - **Clips:** (2026-12-28) samples of `[B, C, T, H, W]` are written as one looping WebP, `step-<n>.webp`. The generative
   programs read a folder of videos when the graph's sample is a clip, and compare 32 generated clips with the real ones
   for `moment_gap` (pictures use more, but a clip takes many times as long to make).
+- **Latent space:** (2026-12-28) with `latent_space` on, the `diffusion` and `flow_matching` programs learn the codes of a
+  trained `vae` graph (`autoencoder`, wired from an upstream training step) instead of pixels
+  (`core/engines/model_studio/latent.py`). The data is encoded once and scaled to unit variance; generated codes go
+  through the autoencoder's decoder for the pictures and `moment_gap`, and the autoencoder is stored with the model. To
+  decode, the output of the graph's reparameterize node is replaced, so any VAE graph with one such node works.
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
 
 ## 17. Lighter fine-tuning of language models (built 2026-12-28)

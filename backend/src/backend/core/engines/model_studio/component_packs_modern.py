@@ -150,6 +150,23 @@ HELPERS.update(
         )
         x = x + gate1 * self.attn(self.norm1(x) * (1 + scale1) + shift1)
         return x + gate2 * self.mlp(self.norm2(x) * (1 + scale2) + shift2)''',
+        "MgirLoopedDiT": '''class MgirLoopedDiT(nn.Module):
+    """Diffusion Transformer blocks applied ``loops`` times with the same weights over tokens [B, N, D]; the tokens that
+    came in are added again before every later pass. A learned vector per pass tells the blocks how far they are."""
+
+    def __init__(self, d_model: int, num_heads: int, hidden: int, layers: int, loops: int) -> None:
+        super().__init__()
+        self.blocks = nn.ModuleList(MgirDiTBlock(d_model, num_heads, hidden) for _ in range(layers))
+        self.passes = nn.Parameter(torch.zeros(loops, d_model))
+
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        state = x
+        for number, step in enumerate(self.passes):
+            if number:
+                state = state + x
+            for block in self.blocks:
+                state = block(state, cond + step)
+        return state''',
         "MgirUnpatchify": '''class MgirUnpatchify(nn.Module):
     """Image from patch tokens: a linear map of [B, N, D] to pixels, laid out as [B, C, S, S]. The map starts at zero,
     as the output layer of a diffusion Transformer does."""
@@ -255,6 +272,10 @@ def _differential_count(p: Params) -> int:
 def _dit_count(p: Params) -> int:
     d, h = int(p["d_model"]), int(p["hidden"])
     return _mha(d, d, True) + 2 * d * h + h + d + MODULATIONS * d * d + MODULATIONS * d
+
+
+def _looped_dit_count(p: Params) -> int:
+    return int(p["layers"]) * _dit_count(p) + int(p["loops"]) * int(p["d_model"])
 
 
 def _heads_checks(rotary: bool) -> list[tuple[Check, str, str]]:
@@ -398,6 +419,33 @@ def modern_components() -> list[Component]:
             docs_url="https://arxiv.org/abs/2212.09748",
             color=VISION_COLOR,
             inline=["num_heads"],
+        ),
+        Component(
+            id="pack.diffusion.LoopedDiT",
+            version=1,
+            category="generative",
+            label="Looped DiT",
+            summary="DiT blocks applied several times with the same weights over tokens [B, N, D], conditioned by [B, D]",
+            inputs=[PortSpec("x", rank="[B, N, D]"), PortSpec("cond", rank="[B, D]")],
+            outputs=["out"],
+            params=[
+                _width(),
+                _heads(),
+                Param("hidden", "int", minimum=1, description="Feed-forward width", suggested=512),
+                Param("layers", "int", default=1, minimum=1, maximum=64, description="Blocks in one loop"),
+                Param("loops", "int", default=4, minimum=1, maximum=64, description="Passes through the blocks"),
+            ],
+            rule=_dit,
+            count=_looped_dit_count,
+            member=lambda p: (
+                f"MgirLoopedDiT({p['d_model']}, {p['num_heads']}, {p['hidden']}, layers={p['layers']}, loops={p['loops']})"
+            ),
+            call=_call("x", "cond"),
+            checks=_heads_checks(rotary=False),
+            helpers=("MgirAttention", "MgirDiTBlock", "MgirLoopedDiT"),
+            docs_url="https://arxiv.org/abs/2604.09168",
+            color=VISION_COLOR,
+            inline=["loops", "layers"],
         ),
         Component(
             id="pack.vision.Unpatchify",

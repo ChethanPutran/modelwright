@@ -45,6 +45,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.
 - `language.py`: Language-model training programs for Model Studio graphs (loop programs of ml/training/programs.py).
+- `latent.py`: The latent space of a trained autoencoder, for generators that work on codes instead of pixels (latent diffusion).
 - `library_nodes.py`: Library-backed nodes: a module of an installed, allowed library rebuilt from its class path and constructor (D2).
 - `live.py`: Live co-editing room per model graph (d21 CoEditing, ISS-0121).
 - `live_ops.py`: Graph operations of the live co-editing room (d21 CoEditing, ISS-0121): what they are, how they apply, what changed.
@@ -124,6 +125,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_language_components.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_language_templates.py`
+- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`

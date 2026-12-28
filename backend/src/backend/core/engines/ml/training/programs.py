@@ -213,6 +213,9 @@ PROGRAMS.register(
 )
 
 
+LATENT_PROGRAMS = ("diffusion", "flow_matching")  # those that can work on an autoencoder's codes
+
+
 def parse_options(spec: str) -> dict[str, Any]:
     """``'beta=0.5,timesteps=200'`` -> ``{'beta': 0.5, 'timesteps': 200}`` (numbers where they parse)."""
     options: dict[str, Any] = {}
