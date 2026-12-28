@@ -9,8 +9,12 @@ turning it into actions.
   conditioned on the encoding (DDPM training, deterministic DDIM sampling).
 - ``flow``: a flow-matching policy: a network learns the velocity that carries noise to a chunk of actions along
   straight lines, followed in a few Euler steps.
+- ``vla``: a small vision-language-action model: the cameras' pictures cut into patches, the instruction's words in
+  order and the state are all tokens of one transformer; one query per future step reads a chunk of actions out of
+  it. Unlike the others it reads the words as a sentence, not as a bag.
 
-The instruction is a bag of hashed words, so a new phrasing still carries the words it shares ("red", "block").
+For the others the instruction is a bag of hashed words, so a new phrasing still carries the words it shares ("red",
+"block").
 """
 
 from __future__ import annotations
@@ -24,8 +28,9 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-METHODS = ("bc", "act", "diffusion", "flow")
+METHODS = ("bc", "act", "diffusion", "flow", "vla")
 WORD_BUCKETS = 64
+VOCABULARY, MAX_WORDS, PATCH = 512, 12, 8  # the VLA's hashed word ids (0 pads), words it reads, patch side in pixels
 DIFFUSION_STEPS, SAMPLING_STEPS = 100, 10
 
 
@@ -35,6 +40,17 @@ def instruction_vector(text: str) -> list[float]:
     for word in set(re.findall(r"[a-z]+", text.lower())):
         vector[zlib.crc32(word.encode()) % WORD_BUCKETS] = 1.0
     return vector
+
+
+def word_ids(text: str) -> list[float]:
+    """The VLA's input: the first MAX_WORDS words as hashed ids (1 to VOCABULARY - 1), 0 after them."""
+    words = re.findall(r"[a-z]+", text.lower())[:MAX_WORDS]
+    ids = [float(1 + zlib.crc32(w.encode()) % (VOCABULARY - 1)) for w in words]
+    return ids + [0.0] * (MAX_WORDS - len(ids))
+
+
+def instruction_input(text: str, method: str) -> list[float]:
+    return word_ids(text) if method == "vla" else instruction_vector(text)
 
 
 class Attention(nn.Module):
@@ -112,6 +128,18 @@ class Policy(nn.Module):
         self.cameras = cameras
         self.pictures = Pictures(cameras, width) if cameras else None
         self.state = nn.Linear(max(state_size, 1), width)
+        if method == "vla":
+            self.patches = nn.Conv2d(3, width, PATCH, stride=PATCH)  # every camera's patches, told apart below
+            self.camera_embedding = nn.Parameter(torch.randn(1, max(cameras, 1), 1, width) * 0.02)
+            cells = math.ceil(image_size / PATCH) ** 2
+            self.patch_position = nn.Parameter(torch.randn(1, 1, cells, width) * 0.02)
+            self.word_embedding = nn.Embedding(VOCABULARY, width, padding_idx=0)
+            self.word_position = nn.Parameter(torch.randn(1, MAX_WORDS, width) * 0.02)
+            self.encoder = nn.ModuleList(Block(width, 4) for _ in range(3))
+            self.queries = nn.Parameter(torch.randn(1, chunk, width) * 0.02)
+            self.decoder = nn.ModuleList(Block(width, 4, cross=True) for _ in range(2))
+            self.to_action = nn.Linear(width, action_size)
+            return
         self.words = nn.Linear(WORD_BUCKETS, width)
         if method == "act":
             tokens = 2 + cameras * math.ceil(image_size / 8) ** 2  # state, words and each camera's cells
@@ -159,6 +187,20 @@ class Policy(nn.Module):
             x = block(x, memory)
         return self.to_action(x)
 
+    def _vla_chunk(self, state: Tensor, images: list[Tensor], words: Tensor) -> Tensor:
+        ids = words.long()
+        tokens = [self.state(state).unsqueeze(1), self.word_embedding(ids) + self.word_position]
+        for i, image in enumerate(images):
+            cells = self.patches(image).flatten(2).transpose(1, 2)  # batch x patches x width
+            tokens.append(cells + self.patch_position[0] + self.camera_embedding[:, i])
+        memory = torch.cat(tokens, dim=1)
+        for block in self.encoder:
+            memory = block(memory)
+        x = self.queries.expand(state.shape[0], -1, -1)
+        for block in self.decoder:
+            x = block(x, memory)
+        return self.to_action(x)
+
     def _denoise(self, noisy: Tensor, t: Tensor, condition: Tensor) -> Tensor:
         b = noisy.shape[0]
         out = self.head(torch.cat([noisy.reshape(b, -1), self.time(_time_features(t)), condition], dim=1))
@@ -168,8 +210,11 @@ class Policy(nn.Module):
     def loss(self, state: Tensor, images: list[Tensor], words: Tensor, target: Tensor, mask: Tensor) -> Tensor:
         """``target``: batch x chunk x actions (normalized); ``mask``: batch x chunk, 0 past an episode's end."""
         weight = mask.unsqueeze(-1)
-        if self.method == "act":
-            return ((self._act_chunk(state, images, words) - target).abs() * weight).sum() / weight.sum().clamp(min=1)
+        if self.method in {"act", "vla"}:
+            chunk = (
+                self._act_chunk(state, images, words) if self.method == "act" else self._vla_chunk(state, images, words)
+            )
+            return ((chunk - target).abs() * weight).sum() / weight.sum().clamp(min=1)
         condition = self._condition(state, images, words)
         if self.method == "bc":
             predicted = self.head(condition).reshape(target.shape)
@@ -194,6 +239,8 @@ class Policy(nn.Module):
         """A chunk of normalized actions: batch x chunk x actions."""
         if self.method == "act":
             return self._act_chunk(state, images, words)
+        if self.method == "vla":
+            return self._vla_chunk(state, images, words)
         condition = self._condition(state, images, words)
         if self.method == "bc":
             return self.head(condition).reshape(-1, self.chunk, self.action_size)
@@ -234,4 +281,5 @@ def describe(method: str) -> dict[str, Any]:
         "act": "ACT: a transformer predicts a chunk of actions",
         "diffusion": "Diffusion Policy: a chunk of actions denoised from noise",
         "flow": "Flow matching: a chunk of actions carried from noise along straight lines",
+        "vla": "Small VLA: pictures, words and state as tokens of one transformer",
     }[method]

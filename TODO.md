@@ -497,7 +497,9 @@ nothing for robots or scientific machine learning.
 - [x] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
   "Learn from demonstrations" (our own networks, `networks.py`; ACT without its CVAE). Branch
   `feat/robotics-imitation`.
-- [ ] Vision-language-action (VLA): a small model of our own, and fine-tuning of open ones such as SmolVLA (needs a larger GPU).
+- [x] Vision-language-action (VLA): a small model of our own (method "Small VLA" of Learn from demonstrations).
+  Branch `feat/robotics-vla`.
+- [ ] Fine-tuning of open VLAs such as SmolVLA (needs a larger GPU and a download of its weights; listed as coming soon).
 - [ ] World models: predict and plan, on the video world model (V05).
 - [x] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
   "Evaluate robot policy" (conditions seen, positions, lighting, phrasings). Branch `feat/robotics-imitation`.

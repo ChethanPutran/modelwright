@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import torch
 
-from modelwright_robotics.networks import Policy, instruction_vector
+from modelwright_robotics.networks import Policy, instruction_input
 
 KIND = "robot_policy"
 CONFIG_FILE, WEIGHTS_FILE = "config.json", "weights.safetensors"
@@ -91,7 +91,7 @@ class RobotPolicy:
             else:  # no state numbers: the one constant input it learned with
                 s = np.zeros(1, np.float32)
             pictures = [to_tensor(images[name][None]) for name in c.cameras] if c.observation != "state" else []
-            words = torch.tensor([instruction_vector(instruction)])
+            words = torch.tensor([instruction_input(instruction, c.method)])
             chunk = self.net.act(torch.from_numpy(s.astype(np.float32))[None], pictures, words, self.generator)[
                 0
             ].numpy()

@@ -374,6 +374,12 @@ instruction (a bag of its words). Methods:
   original is left out.
 - **Diffusion Policy:** a chunk of actions is denoised from noise, conditioned on what the robot sees.
 - **Flow matching:** a chunk of actions is carried from noise along straight lines.
+- **Small VLA:** a vision-language-action model of our own: the cameras' pictures cut into patches, the
+  instruction's words in order and the state are all tokens of one transformer, which predicts a chunk of actions.
+  Unlike the others it reads the instruction as a sentence, so "red block to the green circle" and "green block to
+  the red circle" differ. It has only seen the instructions in your demonstrations, so expect it to do worse on new
+  phrasings: in our runs it succeeded about 6 times in 10 as demonstrated and 2 in 10 with new phrasings.
+  Fine-tuning a large pretrained VLA (SmolVLA) is listed as coming soon; it needs a GPU.
 
 Observation chooses what the policy reads: the cameras and the whole state, the cameras and the joints only (the
 honest choice for a real robot, which does not know where the objects are), or the state only.

@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from backend.core.engines.ml.runtime.hooks import TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
 from modelwright_robotics import demos, robot_policy
-from modelwright_robotics.networks import describe, instruction_vector
+from modelwright_robotics.networks import METHODS, describe, instruction_input
 from modelwright_robotics.robot_policy import PolicyConfig, state_columns, to_tensor
 
 MIN_STD = 1e-3
@@ -27,7 +27,7 @@ MIN_STD = 1e-3
 
 class LearnFromDemonstrationsSettings(BaseModel):
     demonstrations_path: str = ""  # filled from the step before it
-    method: Literal["bc", "act", "diffusion", "flow"] = "bc"
+    method: Literal["bc", "act", "diffusion", "flow", "vla"] = "bc"
     observation: Literal["all", "cameras_and_joints", "state"] = "all"
     chunk: int = Field(8, ge=1, le=64, description="actions predicted at once (behaviour cloning: 1)")
     execute: int = Field(4, ge=1, le=64, description="actions of each chunk carried out before looking again")
@@ -40,7 +40,8 @@ class LearnFromDemonstrationsSettings(BaseModel):
 class Samples:
     """Every step of every demonstration: its inputs and the chunk of actions that followed it."""
 
-    def __init__(self, folder: Path, meta: demos.DemoMeta, columns: list[int], chunk: int, cameras: list[str]) -> None:
+    def __init__(self, folder: Path, meta: demos.DemoMeta, columns: list[int], chunk: int, cameras: list[str],
+                 method: str) -> None:  # fmt: skip
         states, words, targets, masks = [], [], [], []
         pictures: dict[str, list[np.ndarray]] = {c: [] for c in cameras}
         for entry in meta.episodes:
@@ -50,7 +51,7 @@ class Samples:
             states.append(data["state"][:, columns] if columns else np.zeros((steps, 1), np.float32))
             targets.append(np.stack([padded[t : t + chunk] for t in range(steps)]))
             masks.append(np.stack([(np.arange(chunk) < steps - t).astype(np.float32) for t in range(steps)]))
-            words += [instruction_vector(entry.instruction)] * steps
+            words += [instruction_input(entry.instruction, method)] * steps
             for c in cameras:
                 pictures[c].append(data[demos.IMAGE_PREFIX + c])
         self.state = np.concatenate(states).astype(np.float32)
@@ -77,7 +78,7 @@ def learn(config: LearnFromDemonstrationsSettings, context: StageContext) -> dic
     sizes = {tuple(v) for v in meta.cameras.values()}
     image_size = next(iter(sizes))[0] if sizes else 64
     columns = state_columns(meta.state_names, config.observation)  # empty when the robot reports no state
-    data = Samples(folder, meta, columns, chunk, cameras)
+    data = Samples(folder, meta, columns, chunk, cameras, config.method)
     state_mean, state_std = data.state.mean(0), np.maximum(data.state.std(0), MIN_STD)
     flat_actions = data.target[:, 0]
     action_mean, action_std = flat_actions.mean(0), np.maximum(flat_actions.std(0), MIN_STD)
@@ -141,7 +142,9 @@ def learn(config: LearnFromDemonstrationsSettings, context: StageContext) -> dic
 def stage() -> PluginStage:
     fields = [
         {"key": "method", "label": "Method", "type": "select", "default": "bc",
-         "options": [{"value": m, "label": describe(m)} for m in ("bc", "act", "diffusion", "flow")]},
+         "options": [*({"value": m, "label": describe(m)} for m in METHODS),
+                     {"value": "smolvla", "label": "Fine-tune SmolVLA (pretrained)", "disabled": True,
+                      "note": "Coming soon: needs a GPU and a download of its weights"}]},
         {"key": "observation", "label": "Observation", "type": "select", "default": "all",
          "options": [{"value": "all", "label": "Cameras and the whole state"},
                      {"value": "cameras_and_joints", "label": "Cameras and the joints only"},

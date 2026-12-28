@@ -16,7 +16,7 @@ from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES, StageContext
 from backend.core.pipeline.engine.viewers import check_views
 
-METHODS = ["bc", "act", "diffusion", "flow"]
+METHODS = ["bc", "act", "diffusion", "flow", "vla"]
 
 
 @pytest.fixture(autouse=True)
@@ -44,12 +44,13 @@ def demonstrations(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 
 @pytest.mark.parametrize("method", METHODS)
 def test_each_method_fits_a_batch_of_its_chunks(method: str) -> None:
-    from modelwright_robotics.networks import Policy
+    from modelwright_robotics.networks import MAX_WORDS, VOCABULARY, Policy
 
     torch.manual_seed(0)
     net = Policy(method, 4, 2, 2, 1 if method == "bc" else 4, image_size=16)
     state, images = torch.randn(16, 4), [torch.rand(16, 3, 16, 16) for _ in range(2)]
-    words, target = torch.zeros(16, 64), torch.randn(16, 1 if method == "bc" else 4, 2)
+    words = torch.randint(0, VOCABULARY, (16, MAX_WORDS)).float() if method == "vla" else torch.zeros(16, 64)
+    target = torch.randn(16, 1 if method == "bc" else 4, 2)
     mask = torch.ones(target.shape[:2])
     optimizer = torch.optim.Adam(net.parameters(), lr=3e-3)
     losses = []
@@ -60,7 +61,7 @@ def test_each_method_fits_a_batch_of_its_chunks(method: str) -> None:
         optimizer.step()
         losses.append(loss.item())
     # diffusion and flow draw noise and times at random, so part of their loss cannot go away
-    assert sum(losses[-5:]) < (0.5 if method in {"bc", "act"} else 0.65) * sum(losses[:5]), losses[::10]
+    assert sum(losses[-5:]) < (0.5 if method in {"bc", "act", "vla"} else 0.65) * sum(losses[:5]), losses[::10]
     assert net.act(state[:2], [i[:2] for i in images], words[:2]).shape == (2, target.shape[1], 2)
 
 
@@ -83,6 +84,26 @@ def test_every_method_learns_and_is_evaluated_through_the_stages(
     assert [r["condition"] for r in rows] == ["seen", "phrasings"]
     views = check_views(report["views"], tmp_path / "eval")
     assert [v["viewer"] for v in views] == ["chart", "table", "episode"]
+
+
+def test_the_vla_reads_the_words_in_order_and_a_pretrained_vla_is_coming_soon() -> None:
+    from modelwright_robotics.networks import MAX_WORDS, instruction_input
+
+    first, second = "push the red block to the green circle", "push the green block to the red circle"
+    assert instruction_input(first, "bc") == instruction_input(second, "bc")  # a bag of words cannot tell them apart
+    assert instruction_input(first, "vla") != instruction_input(second, "vla")
+    assert len(instruction_input("a " * 40, "vla")) == MAX_WORDS
+    method = next(f for f in PLUGIN_STAGES.get("learn_from_demonstrations").fields if f["key"] == "method")
+    assert {o["value"]: o.get("disabled", False) for o in method["options"]} == {
+        "bc": False,
+        "act": False,
+        "diffusion": False,
+        "flow": False,
+        "vla": False,
+        "smolvla": True,
+    }
+    with pytest.raises(ValueError):
+        PLUGIN_STAGES.get("learn_from_demonstrations").config.model_validate({"method": "smolvla"})
 
 
 def test_behaviour_cloning_of_noisy_demonstrations_pushes_the_block(tmp_path: Path, demonstrations: str) -> None:
