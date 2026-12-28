@@ -1,6 +1,6 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
 frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
-(plugin API 2.0, D27 §5) modalities, training programs, optimization methods and evaluators.
+(plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators and content.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -8,7 +8,8 @@ platform exactly as it was.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
+from typing import TYPE_CHECKING, Any
 
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
@@ -23,6 +24,10 @@ from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS,
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
 from backend.core.features.data_pipelines.steps import StepDef, register_step
 from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
+
+if TYPE_CHECKING:
+    from backend.core.features.samples.catalog import Guide, Sample
+    from backend.core.pipeline.engine.template_defs import TemplateDef
 
 COMPONENT_PREFIX = "plugin."
 
@@ -140,6 +145,25 @@ class PluginContext:
         place of the built-in evaluations."""
         self._require_kind("evaluator")
         self._add(EVALUATORS, evaluator.id, evaluator)
+
+    def register_content(
+        self,
+        *,
+        pipeline_templates: Sequence[TemplateDef] = (),
+        graph_templates: Sequence[dict[str, Any]] = (),
+        samples: Sequence[Sample] = (),
+        guides: Sequence[Guide] = (),
+    ) -> None:
+        """Add pipeline templates, Model Studio graph templates, samples and guided projects (kind ``content``). Ids
+        must be new; a pipeline template must pass the built-in templates' checks; a sample may name the plugin's own
+        templates."""
+        self._require_kind("content")
+        from backend.core.features.plugins.content import ContentError, add_content
+
+        try:
+            self._undo.append(add_content(pipeline_templates, graph_templates, samples, guides))
+        except ContentError as exc:
+            raise PluginError(str(exc)) from exc
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""

@@ -223,7 +223,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
     - [x] Plugin API 2.0 (1.x plugins still load), `modality` and `training_program`. Branch `feat/plugin-api-2`.
     - [x] `optimization` and `evaluator`, and `made_by_plugin.json` naming the plugin that made a model. Branch
       `feat/plugin-optimizations-evaluators`.
-    - [ ] `content` (samples, templates, pipelines, guided projects).
+    - [x] `content` (pipeline and graph templates, samples, guided projects). Branch `feat/plugin-content`.
     - [ ] `stage` (config model, handler, resolver inputs and outputs, catalog entry).
     - [ ] `environment` (for `modelwright-rl` and `modelwright-robotics`).
     - [ ] `execution_backend` and `storage_backend`; registries for `connector` and `metric` (ISS-0460).

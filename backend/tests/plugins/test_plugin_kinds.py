@@ -195,3 +195,72 @@ def settings_path(*parts: str) -> Path:
     path = Path(settings.RUNTIME_PATH, "plugin-kinds-test", *parts)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
+
+
+CONTENT = """
+from dataclasses import replace
+
+from backend.core.engines.model_studio.templates import get_template
+from backend.core.features.samples import guided
+from backend.core.features.samples.library import SAMPLES
+from backend.core.pipeline.engine.templates import TEMPLATES
+
+MANIFEST = {"name": "starter-pack", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["content"]}
+
+BASE = next(s for s in SAMPLES if s.graph_template)
+PIPELINE = next(t for t in TEMPLATES if t.id == BASE.pipeline_template_id).model_copy(
+    update={"id": "pack_pipeline", "name": "Pack pipeline"}
+)
+GRAPH = {**get_template(BASE.graph_template), "id": "pack_graph", "name": "Pack graph"}
+SAMPLE = replace(BASE, id="pack_sample", title="Pack sample", pipeline_template_id="pack_pipeline", graph_template="pack_graph")
+GUIDE = replace(guided.GUIDE, sample=replace(guided.GUIDE.sample, id="pack_guide"))
+
+
+def register(context):
+    context.register_content(pipeline_templates=[PIPELINE], graph_templates=[GRAPH], samples=[SAMPLE], guides=[GUIDE])
+"""
+
+CONTENT_CLASH = """
+from dataclasses import replace
+
+from backend.core.features.samples.library import SAMPLES
+
+MANIFEST = {"name": "clash-pack", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["content"]}
+
+
+def register(context):
+    context.register_content(samples=[replace(SAMPLES[0], pipeline_template_id="nowhere")])
+"""
+
+
+def test_a_plugin_adds_templates_samples_and_a_guided_project_and_takes_them_away(
+    tmp_path: Path, packages: Path
+) -> None:
+    from backend.core.engines.model_studio import templates as graph_templates
+    from backend.core.features.samples import guided_projects, sample_projects
+    from backend.core.pipeline.engine import templates as pipeline_templates
+
+    registry = _registry(tmp_path, packages, {"fake_pack": CONTENT})
+    registry.startup()
+    assert registry.get("starter-pack").status == "loaded", registry.get("starter-pack").error
+    assert "pack_pipeline" in {t.id for t in pipeline_templates.gallery().templates}
+    assert "pack_graph" in {t.id for t in graph_templates.listed()}
+    assert next(s for s in sample_projects() if s["id"] == "pack_sample")["available"] is True
+    assert "pack_guide" in {g["id"] for g in guided_projects()}
+
+    registry.update("starter-pack", False, None)
+    assert "pack_pipeline" not in {t.id for t in pipeline_templates.gallery().templates}
+    assert "pack_graph" not in {t.id for t in graph_templates.listed()}
+    assert "pack_sample" not in {s["id"] for s in sample_projects()}
+    assert "pack_guide" not in {g["id"] for g in guided_projects()}
+
+
+def test_plugin_content_must_not_clash_or_name_missing_templates(tmp_path: Path, packages: Path) -> None:
+    from backend.core.features.samples.library import SAMPLES
+
+    before = list(SAMPLES)
+    registry = _registry(tmp_path, packages, {"fake_clash_pack": CONTENT_CLASH})
+    registry.startup()
+    error = registry.get("clash-pack").error or ""
+    assert "is already registered" in error and "no pipeline template 'nowhere'" in error
+    assert before == SAMPLES
