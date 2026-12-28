@@ -161,6 +161,10 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     tokenizer_path: str = Field(default="", description="Tokenizer directory (e.g. from the tokenization step)")
     max_steps: int = Field(default=200, ge=0, description="Cap on optimisation steps (0 = epochs decide)")
     gradient_accumulation_steps: int = Field(default=1, ge=1, le=128)
+    gradient_checkpointing: bool = Field(
+        default=False,
+        description="Language models: recompute activations in the backward pass: much less memory, about a third slower",
+    )
     n_layer: int = Field(default=2, ge=1, le=48, description="Layers (scratch models)")
     n_head: int = Field(default=4, ge=1, le=64, description="Attention heads (scratch models)")
     n_embd: int = Field(default=128, ge=16, le=8192, description="Hidden size (scratch models)")

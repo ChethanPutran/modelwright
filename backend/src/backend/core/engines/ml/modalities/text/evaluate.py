@@ -12,10 +12,11 @@ import math
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.evaluation import leakage
 from backend.core.engines.ml.evaluation.diagnostics import LEAKAGE_REFUSED, MayRead
+from backend.core.engines.ml.runtime.prompt_runtime import is_prompt_model, load_prompt_model
 from backend.core.engines.ml.runtime.records import resolve_split
 
 from .corpus import load_texts
@@ -66,6 +67,9 @@ def load_model_any(model_path: str) -> tuple[PreTrainedModel, PreTrainedTokenize
     from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForMaskedLM, AutoTokenizer
 
     path = Path(model_path)
+    if is_prompt_model(path):
+        tok = AutoTokenizer.from_pretrained(model_path)
+        return cast("PreTrainedModel", load_prompt_model(path)), tok, {}
     tok = AutoTokenizer.from_pretrained(model_path)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token or tok.unk_token

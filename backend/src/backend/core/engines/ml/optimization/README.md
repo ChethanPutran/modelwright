@@ -63,6 +63,7 @@ None.
 
 ### Tests
 
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`

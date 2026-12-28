@@ -207,6 +207,38 @@ Rules:
 - [x] Standalone project export (model, training script, requirements) (d12 §9): "Export" in Model Studio. Branch
   `feat/project-export`.
 
+## Plugins: what could move out of the core, and new ones (ideas, 2026-12-28, not scheduled)
+
+The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`) are under the starter library below.
+
+- [x] Remove packages nothing imports: celery, faiss-cpu, plotly and sentence-transformers (ISS-0634).
+- Core and plugins ([D27](docs/design/d27-core-and-plugins.md)), after M01-M04, in this order:
+  - [ ] Step 1: the plugin kinds of D27 §5 (modality, training program, stage, optimization, execution and storage
+    backends, environment, evaluator, content; registries for connector and metric) and the viewers of §6, each with a
+    test plugin; plugin API 2.0.
+  - [ ] Step 2: a pilot move, `onnx` or `scrapers`, with the "install this plugin" state for a missing plugin.
+  - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
+    features; one pull request each. The meta-package `modelwright`.
+- Move out of the core:
+  - [ ] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
+  - [ ] MLflow tracking: the run store already keeps runs.
+  - [ ] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face): plugins can already add deployment targets.
+  - [ ] GPU rental (RunPod, Lambda).
+  - [ ] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
+  - [ ] The assistant and generators that call an outside language model service, so sending data out is installed on purpose.
+  - [ ] The optional extras (boosting, Kubernetes, DeepSpeed, Kaggle and OpenML, diffusers), so they show in the UI.
+- New plugins:
+  - [ ] `modelwright-explain`: SHAP, integrated gradients, counterfactuals and attention maps for the models we train.
+  - [ ] `modelwright-timeseries`: seasonal models, forecasting foundation models and backtests over rolling windows.
+  - [ ] `modelwright-tabular`: AutoML over boosted trees and CatBoost, and feature selection.
+  - [ ] `modelwright-privacy`: differentially private training, anonymisation and membership-inference checks.
+  - [ ] `modelwright-llmops`: prompt versions, evaluation suites, judges, tracing and red-teaming.
+  - [ ] `modelwright-vector`: retrieval and RAG with a vector store.
+  - [ ] `modelwright-serving-pro`: fast serving of large language models (vLLM or TGI).
+  - [ ] `modelwright-audio-pro`: speech models such as Whisper, speaker identification and diarisation.
+  - [ ] `modelwright-bio`: proteins, molecules and sequence data.
+  - [ ] `modelwright-geo`: satellite pictures, map tiles and map labels.
+
 ## Frontend
 - [x] UI redesign phase 1: macOS-style app shell (sidebar sections Data / Build / Train / Ship, project button, 52 px
   toolbar, light and dark theme tokens, dashboard tabs addressable by URL). Branch `feat/macos-app-shell`. Built vs
@@ -347,10 +379,10 @@ What the platform has on `main` against a proposed library of 39 generative temp
 | Video | Classification only | All 8 generation templates |
 | Audio | Keyword classification; synthetic speech data | All 8 templates, including speech recognition |
 | Multimodal | Image captioning, image + question | All 4 generation templates |
-| Fine-tuning | Full, LoRA | QLoRA, prefix/prompt tuning, unfreezing |
+| Fine-tuning | Full, LoRA, QLoRA, prefix and prompt tuning, step-by-step unfreezing | QLoRA for preference training and vision-language models |
 | RL and preferences | DPO, IPO, SimPO, ORPO, KTO, reward model, PPO, GRPO, Dr. GRPO, GSPO, RLOO; RLAIF data steps | Preference tuning of image and video models |
 | Distillation | Logits, features and self, for graphs that classify or predict numbers | Language models, sequence-level, multi-teacher |
-| Efficiency | Mixed precision, accumulation, EMA, DDP, FSDP, Muon | Gradient checkpointing, tensor/pipeline parallelism |
+| Efficiency | Gradient checkpointing (language models), mixed precision, accumulation, EMA, DDP, FSDP, Muon | Tensor/pipeline parallelism |
 | Generation metrics | Perplexity, BLEU, CIDEr | FID, CLIP score, FVD, FAD |
 
 Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, large GPU).
@@ -367,8 +399,9 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
 2. - [x] Distillation (logits, features, self-distillation) for graphs that classify or predict numbers.
    - [ ] Distillation of language models, encoder-decoders and image generators (their training programs have no teacher).
    - [x] The Muon optimizer, for every trainer with an optimizer choice.
-   - [ ] Lighter fine-tuning: QLoRA (needs a GPU to test), prefix and prompt tuning, step-by-step unfreezing, gradient
+   - [x] Lighter fine-tuning of language models: QLoRA, prefix and prompt tuning, step-by-step unfreezing, gradient
      checkpointing.
+   - [ ] QLoRA on a GPU (tested on the CPU so far), and for preference training and vision-language models.
 3. - [ ] Elastic looped DiT (ELT, arXiv 2604.09168) and MeanFlow (with representation autoencoders: arXiv 2511.13019);
      looped language-model training recipes (arXiv 2610.00673, 2610.23036).
    - [ ] Text-conditioned pictures: a VQ or VAE tokenizer, then latent diffusion on its codes with a caption as input.

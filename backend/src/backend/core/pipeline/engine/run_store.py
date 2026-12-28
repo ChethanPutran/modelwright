@@ -267,14 +267,17 @@ def run_kinds(steps: list[dict[str, Any]]) -> list[str]:
 OPTIMIZATION_TAGS = {"quantization": "int8", "pruning": "pruned", "half_precision": "bf16", "onnx": "onnx"}
 
 
+FINETUNING_TAGS = {"lora": "LoRA", "qlora": "QLoRA", "prompt_tuning": "prompt", "prefix_tuning": "prefix"}
+
+
 def artifact_tag(step_type: str, settings: dict[str, Any] | None) -> str | None:
     """A short note on how an output differs from its kind ('int8', 'LoRA'), from the step's settings."""
     settings = settings or {}
     if step_type == "optimization":
         kind = str(settings.get("optimization_type") or "").lower().replace("-", "_")
         return OPTIMIZATION_TAGS.get(kind, kind or None)
-    if step_type == "model_finetuning" and str(settings.get("strategy_type") or "").lower() == "lora":
-        return "LoRA"
+    if step_type == "model_finetuning":
+        return FINETUNING_TAGS.get(str(settings.get("strategy_type") or "").lower())
     return None
 
 

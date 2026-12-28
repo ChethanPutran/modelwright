@@ -65,8 +65,6 @@ modular system with:
   upload, with a factory pattern for adding sources.
 - **Preprocessing**: text cleaning/normalization, deduplication and filtering
   (`core/engines/ml/modalities/text/preprocess.py`).
-- Retrieval-Augmented Generation (RAG) prototype using **FAISS** dense vector search
-  with sentence-transformers embeddings.
 
 ---
 
@@ -76,10 +74,10 @@ modular system with:
 |------------|------------|
 | Frontend   | React 19, Vite 8, Material UI 6, React Flow 11, Recharts, socket.io-client |
 | Backend    | Python 3.12+, FastAPI, Uvicorn, Pydantic v2, WebSockets |
-| ML/NLP     | peft, datasets, tokenizers, sentencepiece, sentence-transformers, faiss-cpu, rouge-score, scikit-learn |
+| ML/NLP     | peft, datasets, tokenizers, sentencepiece, rouge-score, scikit-learn |
 | Processing | pandas, NumPy, BeautifulSoup4, aiohttp |
 | Serving    | ONNX Runtime, TorchServe, TensorFlow Serving |
-| Infra      | PostgreSQL (SQLAlchemy/asyncpg/Alembic), Redis, Celery, Docker, Docker Compose |
+| Infra      | PostgreSQL (SQLAlchemy/asyncpg/Alembic), Redis, Docker, Docker Compose |
 | Tracking   | MLflow (experiment tracking hooks) |
 | Testing    | pytest, pytest-asyncio |
 
@@ -107,7 +105,7 @@ modular system with:
 │   │   │   ├── training/           # Trainer loop, metrics, per-task trainers
 │   │   │   ├── optimization/       # Pruning, quantization, distillation + factory
 │   │   │   ├── evaluation/         # Quality metric computation
-│   │   │   ├── rag/                # FAISS-based retrieval-augmented generation
+│   │   │   ├── rag/                # RAG settings only (no retrieval yet)
 │   │   │   ├── deployment/         # TorchServe / TF-Serving / ONNX pipelines + factory
 │   │   │   ├── engine/    # DAG builder/validator, orchestrator, executor,
 │   │   │   │                       # scheduler, retries, state, handlers per stage

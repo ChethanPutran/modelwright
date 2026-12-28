@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from backend.core.engines.ml.modalities.audio import mel
-from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, vlm_runtime
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, prompt_runtime, vlm_runtime
 from backend.core.engines.ml.serving.metrics import server_metrics_source
 from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
 from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
@@ -57,6 +57,9 @@ BUILD_LOG_INTERVAL_SECONDS = 5  # report a build log line at least this often
 # driver comes from the host through the NVIDIA container runtime.
 TORCH_INDEX = {False: " --index-url https://download.pytorch.org/whl/cpu", True: ""}
 RESTART_TIMEOUT_SECONDS = 10  # how long a container may take to stop before Docker kills it
+
+
+PROMPT_FILE = "prompt_runtime.py"
 
 
 class DeploymentError(RuntimeError):
@@ -157,7 +160,8 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
     if not src.is_dir():
         raise DeploymentError(f"Model directory not found: {model_path}")
     graph = graph_runtime.is_graph_model(src)
-    if not graph and not any((src / f).exists() for f in ("config.json", "optimization.json")):
+    prompt = prompt_runtime.is_prompt_model(src)
+    if not graph and not prompt and not any((src / f).exists() for f in ("config.json", "optimization.json")):
         raise DeploymentError(f"{model_path} is not a saved model (no config.json or spec.json)")
     if context_dir.exists():
         shutil.rmtree(context_dir)
@@ -195,6 +199,9 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
     if graph:  # library modules of an imported graph (D2): the image installs the host's version of each library
         extra += library_packages((src / graph_runtime.MODEL_FILE).read_text(encoding="utf-8"))
     extra_files = ""
+    if prompt:
+        shutil.copy(prompt_runtime.__file__, context_dir / PROMPT_FILE)
+        extra_files = f" {PROMPT_FILE}"
     if (context_dir / AUDIO_MEL_FILE).is_file():
         import scipy
 
