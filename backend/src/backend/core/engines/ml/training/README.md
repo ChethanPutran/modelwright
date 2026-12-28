@@ -26,7 +26,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.TOKEN_PROGRAMS`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
+`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
@@ -34,7 +34,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.experiments`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.experiments`, `features.plugins`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -70,6 +70,7 @@ None.
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/shared_memory/test_gang.py`
 
 <!-- module-facts:end -->

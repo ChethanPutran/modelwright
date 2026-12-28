@@ -13,18 +13,18 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 ### Files
 
 - `__init__.py`: Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest.
-- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, and data-generation verifiers.
+- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and (plugin API 2.0, D27 §5) modalities and training programs.
 - `first_party.py`: The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list.
 - `manifest.py`: The versioned plugin manifest and its validation (d18 §6).
 - `registry.py`: The plugin registry: discovers plugins, keeps their enabled state, loads and unloads them with failure isolation.
 
 ### Used by other packages (its public interface)
 
-`ensure_plugins_loaded`, `first_party.FIRST_PARTY`, `first_party.is_installed`, `get_plugin_registry`, `manifest.PLUGIN_API_VERSION`, `registry.PluginNotFoundError`, `registry.PluginRecord`, `registry.PluginStateError`
+`ensure_known`, `ensure_plugins_loaded`, `first_party.FIRST_PARTY`, `first_party.is_installed`, `get_plugin_registry`, `manifest.PLUGIN_API_VERSION`, `registry.PluginNotFoundError`, `registry.PluginRecord`, `registry.PluginStateError`
 
 ### Depends on
 
-`engines.data_generation.verifiers`, `engines.ml`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `pipeline.compute`, `platform.config`
+`engines.data_generation.verifiers`, `engines.ml`, `engines.ml.modalities`, `engines.ml.serving.cloud`, `engines.ml.training`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `pipeline.compute`, `platform.config`
 
 ### Imported by
 
@@ -40,6 +40,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/plugins/test_first_party_available.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_plugins.py`
 
 <!-- module-facts:end -->
