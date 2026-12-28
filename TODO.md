@@ -494,10 +494,13 @@ nothing for robots or scientific machine learning.
 - [x] Demonstrations as data: several cameras, joint states, actions and an instruction; import of the LeRobot format.
   The block pusher arm (two cameras, instructions), "Record demonstrations" and "Import LeRobot dataset" (formats 2.0,
   2.1, 3.0). Branch `feat/robotics-demonstrations` (`plugins/modelwright-robotics`).
-- [ ] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
+- [x] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
+  "Learn from demonstrations" (our own networks, `networks.py`; ACT without its CVAE). Branch
+  `feat/robotics-imitation`.
 - [ ] Vision-language-action (VLA): a small model of our own, and fine-tuning of open ones such as SmolVLA (needs a larger GPU).
 - [ ] World models: predict and plan, on the video world model (V05).
-- [ ] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
+- [x] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
+  "Evaluate robot policy" (conditions seen, positions, lighting, phrasings). Branch `feat/robotics-imitation`.
 - [ ] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project.
 - Not planned: control of real robots, which needs safety work of its own.
 

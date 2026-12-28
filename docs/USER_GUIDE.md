@@ -356,7 +356,32 @@ server, such as one downloaded with `huggingface-cli download --repo-type datase
 folder must lie under the runtime folder or `INPUT_PATH_ROOTS`. Pictures may be videos or stored in the Parquet
 files; they are scaled to a small square (64 pixels by default), and you can keep only some cameras or every nth step.
 
-Both make **demonstrations**: the same format whether recorded or imported, for the learning stages that come next.
+Both make **demonstrations**: the same format whether recorded or imported.
+
+By default Record demonstrations adds a little noise to the actions the scripted robot carries out while keeping the
+scripted actions as the labels ("Noise on carried-out actions"). The demonstrations then show how to recover from
+small mistakes. A policy needs that, because its own small mistakes lead it to places a perfect demonstrator never
+went: in our runs, behaviour cloning without the noise pushed the block home about 3 times in 10, and with it about
+8 times in 10.
+
+**Learn from demonstrations** trains a policy to do what the demonstrations did, from the cameras, the state and the
+instruction (a bag of its words). Methods:
+
+- **Behaviour cloning:** one action per step. The default; the quickest to train and, on this robot, the most
+  reliable.
+- **ACT:** a transformer reads the cameras' pictures as tokens and predicts a chunk of the next actions. The robot
+  carries out part of each chunk (advanced: Actions per chunk, Actions carried out per chunk). The CVAE of the
+  original is left out.
+- **Diffusion Policy:** a chunk of actions is denoised from noise, conditioned on what the robot sees.
+- **Flow matching:** a chunk of actions is carried from noise along straight lines.
+
+Observation chooses what the policy reads: the cameras and the whole state, the cameras and the joints only (the
+honest choice for a real robot, which does not know where the objects are), or the state only.
+
+**Evaluate robot policy** runs the policy in simulation from new seeds under the conditions you list: `seen` (as in
+the demonstrations), `positions` (objects anywhere), `lighting` (changed light) and `phrasings` (instructions worded
+in new ways). It reports the success rate and mean steps per condition, with a replay of a failure. A policy learned
+from a LeRobot dataset of a real robot cannot be evaluated here, since there is no simulation of that robot.
 
 ## Importing files from connected storage
 

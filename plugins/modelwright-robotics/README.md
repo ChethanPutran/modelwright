@@ -16,10 +16,17 @@ and needs nothing beyond the backend's own packages (numpy, torch, Pillow, pyarr
   as videos or in the Parquet files) as demonstrations. It reads only folders steps may read and makes no network
   calls.
 
+- **The "Learn from demonstrations" stage** (`imitate.py`, networks in `networks.py`, saved by `robot_policy.py`):
+  behaviour cloning, ACT (chunks of actions from a transformer over picture tokens; no CVAE), Diffusion Policy (DDPM
+  training, DDIM sampling) and flow matching, all our own PyTorch code. The result is a `robot_policy`: `config.json`
+  and `weights.safetensors`.
+- **The "Evaluate robot policy" stage** (`evaluate.py`): success rate and steps in simulation under the conditions
+  seen, positions, lighting and phrasings, from unseen seeds.
+
 Not planned: control of real robots, which needs safety work of its own.
 
-Next (TODO.md, "modelwright-robotics"): imitation learning (behaviour cloning, ACT, Diffusion Policy, flow matching),
-a small vision-language-action model, world models, evaluation in simulation, pipelines, samples and a guided project.
+Next (TODO.md, "modelwright-robotics"): a small vision-language-action model, world models, pipelines, samples and a
+guided project.
 
 Install: `cd backend && uv sync --extra cpu --extra plugin-robotics` (with your other extras), then enable it on the
 Plugins screen.

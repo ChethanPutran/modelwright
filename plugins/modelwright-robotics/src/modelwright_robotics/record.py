@@ -1,6 +1,9 @@
 """The "Record demonstrations" stage: a simulated robot does its task, and every step is kept with its pictures.
 
-The scripted policy knows the world and succeeds; the random one gives failures to compare with. Each episode keeps
+The scripted policy knows the world and succeeds; the random one gives failures to compare with. With
+``action_noise`` the scripted robot carries out a noisy version of each action while the demonstration keeps the
+scripted one (as in DART): the episodes then show how to get back on track, which a policy learned from them needs,
+since its own small mistakes take it to states a perfect demonstrator never visits. Each episode keeps
 the instruction, the state, the action and one picture per camera at every step. Evaluation settings (spread of the
 objects, light, new phrasings of the instruction) are the environment's own options, so the same stage records
 training data and harder test data.
@@ -37,6 +40,7 @@ class RecordDemonstrationsSettings(BaseModel):
     max_steps: int = Field(200, ge=1, le=2000)
     seed: int = Field(0, ge=0, le=2**31 - 1)
     replay: bool = True
+    action_noise: float = Field(0.3, ge=0.0, le=2.0, description="scripted: noise on the actions carried out")
 
 
 def robot_options() -> list[dict[str, str]]:
@@ -85,7 +89,10 @@ def record(config: RecordDemonstrationsSettings, context: StageContext) -> dict[
                                  "action": [round(float(a), 4) for a in np.ravel(act)]})  # fmt: skip
             states.append(observation)
             actions.append(act)
-            observation, reward, done, truncated, _ = env.step(act)
+            carried_out = act
+            if config.policy == "scripted" and config.action_noise > 0:  # the label stays the scripted action
+                carried_out = list(np.clip(np.asarray(act) + rng.normal(0, config.action_noise, len(act)), -1, 1))
+            observation, reward, done, truncated, _ = env.step(carried_out)
             rewards.append(reward)
             if replayed and episode == 0 and t < REPLAY_FRAMES:
                 replayed[-1]["reward"] = float(reward)
@@ -160,6 +167,10 @@ def stage() -> PluginStage:
          "default": 64},
         {"key": "max_steps", "label": "Most steps per episode", "type": "number", "min": 1, "max": 2000,
          "default": 200},
+        {"key": "action_noise", "label": "Noise on carried-out actions (scripted)", "type": "number", "min": 0,
+         "max": 2, "step": 0.1, "default": 0.3,
+         "helperText": "The robot carries out a noisy action but the scripted one is kept, so the demonstrations show "
+         "how to recover from small mistakes"},
         {"key": "seed", "label": "Seed", "type": "number", "min": 0, "default": 0},
         {"key": "replay", "label": "Keep a replay of the first episode", "type": "boolean", "default": True},
     ]  # fmt: skip
