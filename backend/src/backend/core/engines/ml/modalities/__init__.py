@@ -71,7 +71,6 @@ MODALITIES.register("audio_text", "backend.core.engines.ml.modalities.audio_text
 MODALITIES.register("image_annotation", "backend.core.engines.ml.modalities.image_annotation.modality:IMAGE_ANNOTATION")
 MODALITIES.register("audio", "backend.core.engines.ml.modalities.audio.modality:AUDIO")
 MODALITIES.register("video", "backend.core.engines.ml.modalities.video.modality:VIDEO")
-MODALITIES.register("point_cloud", "backend.core.engines.ml.modalities.point_cloud.modality:POINT_CLOUD")
 
 
 def get_modality(name: str | None = None) -> Modality:

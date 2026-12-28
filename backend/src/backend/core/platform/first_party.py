@@ -92,6 +92,21 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "3d",
+        "Point clouds",
+        "modality",
+        "3D shapes as lists of points: shape descriptors to train on, and components that read the points.",
+        provides={
+            "modality": {"point_cloud": "Point cloud"},
+            "component": {
+                "pack.pointcloud.SharedMLP": "Shared MLP (per point)",
+                "pack.pointcloud.MaxPoolPoints": "Max-pool over points",
+                "pack.pointcloud.FarthestPointSample": "Farthest-point sampling",
+                "pack.pointcloud.KNNGroup": "kNN grouping",
+            },
+        },
+    ),
 )
 
 

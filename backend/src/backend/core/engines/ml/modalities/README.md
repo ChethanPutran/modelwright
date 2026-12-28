@@ -28,7 +28,6 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `image_annotation/`: Image-annotation modality: images with labelled boxes, for detection and segmentation models (D24 sibling).
 - `image_text/`: Image-text modality: (image, caption) pairs for vision-language models (D24).
 - `multimodal/`: Multimodal modality: examples of typed parts (image, audio, text) and a target (D24 §3.2).
-- `point_cloud/`: The point-cloud modality: ``root/<class>/<cloud>`` files featurized into a table of shape descriptors.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
 - `timeseries/`: Time-series modality: a table ordered in time, turned into supervised windows that the tabular reader and a graph model train on.
@@ -97,5 +96,6 @@ None.
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/point_cloud/test_point_cloud_plugin.py`
 
 <!-- module-facts:end -->

@@ -314,6 +314,9 @@ which plugin to install, and a saved pipeline that uses it stops with the same m
 sample "Rings, trees and communities" and the guided project "Lights out". Without it, a saved model graph that uses one of
 its components says which plugin to install. Models you have already trained keep working.
 
+**Point clouds** brings 3D shapes given as lists of points: the Point cloud data type of the Featurize step and the Model
+Studio components that read points.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

@@ -67,8 +67,8 @@ Names drop the `modelwright-` prefix here.
 | `vision` | Labelled boxes, captioning, vision-language models (`modalities/image_text`, `image_annotation`, `serving/server_vlm.py`) |
 | `video` | Video, video with text, the templates V01 to V08 (`modalities/video`, `video_text`, `templates_video.py`, `templates_tokens.py`) |
 | `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition (`modalities/audio`, `audio_text`, `templates_audio.py`, `templates_speech.py`, `templates_sequences.py`) |
-| `graph` | Graph networks (`modalities/graph`, `component_packs_graph.py`) |
-| `3d` | Point clouds (`modalities/point_cloud`, `component_packs_flow_pointcloud.py`) |
+| `graph` | Graph networks (done: `plugins/modelwright-graph`) |
+| `3d` | Point clouds (done: `plugins/modelwright-3d`; the normalizing-flow layers that shared its file stay in the core until `generative`) |
 | `timeseries` | Forecasting and backtests (`modalities/timeseries`) |
 | `llm` | DPO, PPO, GRPO and the other alignment methods, QLoRA, AI judges, distillation of language models (`ml/alignment`, the QLoRA parts of fine-tuning) |
 | `rl`, `robotics`, `sciml` | New, as planned in `TODO.md` |
@@ -119,10 +119,6 @@ language-model service, so sending data out is installed on purpose), and the ne
 Built so far (plugin API 2.0, `core/features/plugins/context.py`): `modality`, `training_program`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
-
-Built so far (plugin API 2.0, `core/features/plugins/context.py`): `modality`, `training_program`, `optimization`,
-`evaluator`, `content`, `stage`, `environment`, `execution_backend` and `storage_backend`. The others
-are accepted in a manifest and mark the plugin incompatible until their registry lands (TODO.md, D27 step 1).
 
 Every kind keeps the rule of the existing ones: ids are prefixed or checked for clashes, and a plugin that fails to
 load is shown with its error and does not stop the server.
