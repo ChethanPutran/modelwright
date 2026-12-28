@@ -150,7 +150,7 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default=5e-5, ge=1e-6, le=1.0, description="Learning rate for training"
     )
     num_epochs: int = Field(
-        default=3, ge=1, le=100, description="Number of epochs for training"
+        default=3, ge=1, le=1000, description="Number of epochs for training (small datasets need hundreds)"
     )
     max_length: int = Field(
         default=128, ge=16, le=4096, description="Tokens per training block"
@@ -193,6 +193,14 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default="", description="Fitted feature statistics from a Featurize step (tabular graphs); empty = fitted on the train split here"
     )
     graph_task: str = Field(default="auto", description="auto | classification | regression | a training program: gan | vae | diffusion | language_modeling | masked_language_modeling | records (several named inputs) | seq2seq (ml.training.programs)")
+    latent_space: bool = Field(
+        default=False,
+        description="Diffusion and flow matching: generate the codes of a trained autoencoder instead of pixels, which is "
+        "several times faster (latent diffusion)",
+    )
+    autoencoder: str = Field(
+        default="", description="Folder of a model trained with the VAE program; from an earlier training step when empty"
+    )
     program_options: str = Field(
         default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN)"
     )

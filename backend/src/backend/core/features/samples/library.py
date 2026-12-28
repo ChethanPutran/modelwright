@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data, data_language, data_media
+from backend.core.features.samples import data, data_jellyfish, data_language, data_media
 from backend.core.features.samples.catalog import Sample
 
 # Small enough to train on a CPU: a GPT for texts of one or two sentences. The settings of the language samples were
@@ -262,6 +262,34 @@ SAMPLES: list[Sample] = [
             ("split", "Split 80/10/10", {"train": 0.8, "validation": 0.1, "test": 0.1}),
             ("write_dataset", "Write date-pairs-clean", {"dataset": "date-pairs-clean", "format": "jsonl"}),
         ),
+    ),
+    Sample(
+        id="deep_sea_codes",
+        title="Deep-sea codes",
+        modality="video",
+        modality_label="Video",
+        description="An autoencoder squeezes clips of jellyfish into codes, and a small Transformer learns to make new ones.",
+        data_summary=f"{data_jellyfish.JELLYFISH} generated clips",
+        estimate="about 15 minutes on CPU",
+        pipeline_template_id="video_generation",
+        generate=data_jellyfish.jellyfish_zip,
+        settings={
+            "training": {
+                "dataset_path": "{dataset}",
+                "max_steps": 0,
+                "batch_size": "16",
+            },
+            "autoencoder": {"model_graph": "{graph}", "num_epochs": 40, "learning_rate": 2e-3},
+            "generator": {
+                "model_graph": "{generator_graph}",
+                "num_epochs": 150,
+                "learning_rate": 1e-3,
+                "ema_decay": 0.995,
+            },
+        },
+        graph_template="video_vae",
+        task_id="vae",
+        more_graphs={"{generator_graph}": "latent_video_dit"},
     ),
     Sample(
         id="shape_painter",

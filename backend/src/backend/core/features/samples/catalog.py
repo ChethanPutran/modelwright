@@ -29,9 +29,10 @@ class Sample:
     estimate: str
     pipeline_template_id: str
     generate: Callable[[], tuple[str, bytes]] | None  # None: the pipeline collects its own data
-    settings: dict[str, dict[str, Any]] = field(default_factory=dict)
+    settings: dict[str, dict[str, Any]] = field(default_factory=dict)  # per stage type, or per step key of the template
     skip: tuple[str, ...] = ()
     graph_template: str | None = None
+    more_graphs: dict[str, str] = field(default_factory=dict)  # name in braces -> graph template, for a second model
     task_id: str = "classification"
     num_classes: int | None = None  # for data whose classes the graph template cannot read
     size_on_features: bool = False  # size the graph for what the pipeline's Featurize step makes of the data

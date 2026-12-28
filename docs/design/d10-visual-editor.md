@@ -253,7 +253,9 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > mixture-of-experts blocks), `differential_transformer`, `hybrid_mamba` (Mamba and attention blocks) and `tiny_dit`, a
 > diffusion Transformer over 32 x 32 images for the `diffusion` and `flow_matching` programs. `video_dit` (2026-12-28) does
 > the same for clips: a 3D convolution cuts them into cubes, attention runs over space and time together, and
-> `pack.vision.UnpatchifyClip@1` lays the cubes out as a clip again.
+> `pack.vision.UnpatchifyClip@1` lays the cubes out as a clip again. `looped_video_dit` runs one DiT block several times
+> instead of several blocks once (`pack.diffusion.LoopedDiT@1`). `video_vae` squeezes a clip into a small grid of numbers,
+> and `latent_video_dit` generates such grids (d13, latent space).
 
 ### 12.2 Import
 

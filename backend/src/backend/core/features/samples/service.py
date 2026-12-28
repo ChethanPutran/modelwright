@@ -18,6 +18,7 @@ from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.model_studio.instantiate import instantiate as size_template
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.store import ModelGraphStore
+from backend.core.engines.model_studio.templates import get_template
 from backend.core.features.samples.catalog import Sample, sample
 from backend.core.features.samples.guides import guide
 from backend.core.features.samples.starters import starter
@@ -51,22 +52,29 @@ class Definitions(Protocol):
     ) -> dict[str, Any]: ...
 
 
-def _fill(value: Any, dataset: str | None, graph: str | None) -> Any:
+def _fill(value: Any, dataset: str | None, graph: str | None, more: dict[str, str] | None = None) -> Any:
     if value == "{dataset}":
         return dataset
     if value == "{graph}":
         return graph
-    return value
+    return (more or {}).get(value, value) if isinstance(value, str) else value
 
 
-def pipeline_document(s: Sample, dataset_path: str | None, graph_id: str | None) -> dict[str, Any]:
+def pipeline_document(
+    s: Sample, dataset_path: str | None, graph_id: str | None, more: dict[str, str] | None = None
+) -> dict[str, Any]:
     """The saved-pipeline document: the template's steps in a chain, with the sample's settings."""
-    stages = [st for st in templates.instantiate(s.pipeline_template_id).stages if st.type not in s.skip]
+    steps = templates.get_template(s.pipeline_template_id).steps
+    made = zip(templates.instantiate(s.pipeline_template_id).stages, steps, strict=True)
+    stages = [(stage, step.key) for stage, step in made if stage.type not in s.skip]
     nodes = []
-    for i, stage in enumerate(stages):
+    for i, (stage, key) in enumerate(stages):
         settings = {
             **stage.config,
-            **{k: _fill(v, dataset_path, graph_id) for k, v in s.settings.get(stage.type, {}).items()},
+            **{
+                k: _fill(v, dataset_path, graph_id, more)
+                for k, v in {**s.settings.get(stage.type, {}), **s.settings.get(key, {})}.items()
+            },
         }
         nodes.append(
             {
@@ -137,6 +145,18 @@ class SampleProjects:
                 return self._save_graph(s, _featurized(s, dataset, Path(folder)), project_id, author, target)
         return self._save_graph(s, dataset, project_id, author, target)
 
+    def _more_graphs(self, s: Sample, project_id: str, creator: str, author: dict[str, Any]) -> dict[str, str]:
+        """The graphs of ``more_graphs``, as their templates are; returns their ids by the name in braces."""
+        made = {}
+        by = {"id": str(author.get("user_id") or creator), "name": str(author.get("name") or "")}
+        for name, template_id in s.more_graphs.items():
+            template = get_template(template_id)
+            if template is None:
+                raise ValueError(f"No graph template {template_id!r}")
+            package = ModelPackage.model_validate(template["package"])
+            made[name] = str(self.graphs.create(package, project_id, by)["id"])
+        return made
+
     def _save_graph(
         self, s: Sample, dataset: dict[str, Any], project_id: str, author: dict[str, str], target: str | None
     ) -> str:
@@ -174,7 +194,8 @@ class SampleProjects:
         On failure the project is removed."""
         async with self._removed_on_failure(s, project_id):
             dataset_path, graph_id = await self._data_and_graph(s, project_id, creator, author)
-            document = pipeline_document(s, dataset_path, graph_id)
+            more = await asyncio.to_thread(self._more_graphs, s, project_id, creator, author)
+            document = pipeline_document(s, dataset_path, graph_id, more)
             saved = await self.definitions.create_definition(project_id, s.title, document, author)
         logger.info("%s filled project %s (pipeline %s)", s.id, project_id, saved["id"])
         return str(saved["id"])

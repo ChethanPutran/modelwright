@@ -36,6 +36,7 @@ None.
 
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/ml/test_video.py`
+- `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 
 <!-- module-facts:end -->
