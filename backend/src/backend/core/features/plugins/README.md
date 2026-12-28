@@ -14,7 +14,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 - `__init__.py`: Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest.
 - `content.py`: Content a plugin adds (D27 §5, kind ``content``): pipeline templates, Model Studio graph templates, samples and guided projects, appended to the built-in lists the galleries read.
-- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and (plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content and pipeline stages.
+- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and (plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content, pipeline stages and environments.
 - `first_party.py`: The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list.
 - `manifest.py`: The versioned plugin manifest and its validation (d18 §6).
 - `registry.py`: The plugin registry: discovers plugins, keeps their enabled state, loads and unloads them with failure isolation.
