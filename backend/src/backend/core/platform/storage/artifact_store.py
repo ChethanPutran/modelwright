@@ -396,8 +396,15 @@ def get_artifact_store() -> ArtifactStore:
         elif settings.ARTIFACT_STORE == "azure":
             cache = Path(settings.RUNTIME_PATH) / "cache" / "artifacts"
             _STORE = AzureArtifactStore(_azure_service(settings), settings.AZURE_STORAGE_CONTAINER, cache)
-        else:
+        elif settings.ARTIFACT_STORE == "local":
             _STORE = LocalArtifactStore()
+        else:  # a store an enabled plugin adds (D27 §5)
+            from backend.core.platform.backends import UnknownBackendError, storage_backend
+
+            try:
+                _STORE = storage_backend(settings.ARTIFACT_STORE).make(settings)
+            except UnknownBackendError as exc:
+                raise ArtifactStoreError(str(exc)) from exc
     return _STORE
 
 

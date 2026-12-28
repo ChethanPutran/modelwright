@@ -54,7 +54,8 @@ class Settings(BaseSettings):
     #   "local"         - in the API process (default)
     #   "shared_memory" - on Redis-backed workers started with
     #                     `python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker`
-    ORCHESTRATION_BACKEND: Literal["local", "shared_memory", "ray"] = "local"
+    #   or the id of an execution backend an enabled plugin adds (D27 §5, core/platform/backends.py)
+    ORCHESTRATION_BACKEND: str = Field("local", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     # Max seconds the API waits for one remote node; 0 = no limit.
     SHARED_MEMORY_NODE_TIMEOUT_SECONDS: int = 0
     # A worker that stops renewing its lease this long is presumed dead and
@@ -259,7 +260,8 @@ class Settings(BaseSettings):
 
     # Artifact store (d16 §4): "local" keeps step outputs as files under RUNTIME_PATH (workers share the folder);
     # "s3" also uploads them to S3-compatible storage (MinIO locally) so workers without the folder can fetch inputs.
-    ARTIFACT_STORE: Literal["local", "s3", "gcs", "azure"] = "local"
+    # Or the id of a storage backend an enabled plugin adds (D27 §5, core/platform/backends.py).
+    ARTIFACT_STORE: str = Field("local", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     S3_ENDPOINT_URL: str = ""  # e.g. http://minio:9000; empty = AWS S3
     S3_BUCKET: str = "modelwright"
     S3_REGION: str = "us-east-1"

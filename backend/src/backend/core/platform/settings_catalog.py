@@ -15,6 +15,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from backend.core.platform import runtime_settings
+from backend.core.platform.backends import EXECUTION_BACKENDS, STORAGE_BACKENDS
 from backend.core.platform.config import Settings, settings
 
 FieldType = Literal["text", "number", "boolean", "path", "list", "secret", "choice"]
@@ -269,6 +270,9 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                                 SettingOption(value="local", label="This machine (worker pool in the app)"),
                                 SettingOption(value="shared_memory", label="Shared workers (Redis queue)"),
                                 SettingOption(value="ray", label="Ray cluster (needs the ray package)"),
+                                *(  # from plugins (D27 §5)
+                                    SettingOption(value=b.id, label=b.label) for b in EXECUTION_BACKENDS.values()
+                                ),
                             ],
                         ),
                         f(
@@ -539,6 +543,7 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                                 SettingOption(value="s3", label="Amazon S3 or S3-compatible (MinIO)"),
                                 SettingOption(value="gcs", label="Google Cloud Storage"),
                                 SettingOption(value="azure", label="Azure Blob Storage"),
+                                *(SettingOption(value=b.id, label=b.label) for b in STORAGE_BACKENDS.values()),
                             ],
                         ),
                         f("S3_ENDPOINT_URL", "S3 endpoint", "text", "Empty means AWS S3.", when=s3),

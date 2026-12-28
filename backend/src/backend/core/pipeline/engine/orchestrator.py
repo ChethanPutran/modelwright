@@ -1684,6 +1684,15 @@ class PipelineOrchestrator:
             self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
             self.pipeline_executor.set_preflight(self._check_model_input)
             logger.info("Pipeline nodes will run on a Ray cluster")
+        elif settings.ORCHESTRATION_BACKEND != "local":  # an execution backend an enabled plugin adds (D27 §5)
+            from backend.core.platform.backends import execution_backend
+
+            backend = execution_backend(settings.ORCHESTRATION_BACKEND)
+            self.node_dispatcher = backend.make()
+            await self.node_dispatcher.start()
+            self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
+            self.pipeline_executor.set_preflight(self._check_model_input)
+            logger.info("Pipeline nodes will run on %s (a plugin's execution backend)", backend.label)
         await self.async_executor.start()
         try:
             store = RunStore(run_store_url())
