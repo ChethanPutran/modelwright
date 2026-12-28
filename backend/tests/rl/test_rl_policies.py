@@ -32,7 +32,7 @@ def _run(stage_id: str, out: Path, settings: dict[str, Any], control: Any = lamb
     return result
 
 
-@pytest.mark.parametrize(("algorithm", "steps"), [("dqn", 3000), ("ppo", 4000)])
+@pytest.mark.parametrize(("algorithm", "steps"), [("dqn", 5000), ("ppo", 8000)]  # budgets that solve it for seeds 0 to 4)
 def test_dqn_and_ppo_learn_the_gridworld(tmp_path: Path, algorithm: str, steps: int) -> None:
     from modelwright_rl.policy import Policy
 
