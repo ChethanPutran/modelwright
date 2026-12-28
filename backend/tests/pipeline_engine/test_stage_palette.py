@@ -29,4 +29,6 @@ def test_inspector_fields_name_settings_of_their_stage() -> None:
 def test_the_stages_route_serves_the_palette() -> None:
     body = TestClient(app).get("/api/v1/pipelines/stages").json()
     assert body["palette"] == stage_palette()
-    assert [g["label"] for g in body["palette"]] == ["Data", "Model", "Evaluate & ship"]
+    labels = [g["label"] for g in body["palette"]]
+    assert labels[:3] == ["Data", "Model", "Evaluate & ship"]
+    assert labels[3:] in ([], ["From plugins"]), "only an installed plugin with stages adds a group"
