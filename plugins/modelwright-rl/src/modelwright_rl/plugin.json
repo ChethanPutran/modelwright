@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-rl",
+  "version": "0.1.0",
+  "description": "Reinforcement learning: built-in environments (a gridworld and a rover world), Gymnasium when installed, and a stage that records episodes as a dataset.",
+  "kinds": [
+    "environment",
+    "stage"
+  ],
+  "plugin_api": "2.0"
+}
