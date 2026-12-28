@@ -62,6 +62,30 @@ CASES = [
         [3, 7, 4],
     ),
     (
+        "pack.gnn.GraphAttention@1",
+        {"in_features": 6, "head_features": 3, "heads": 2},
+        {"x": ("float32", ["B", 7, 6]), "adj": ("float32", ["B", 7, 7])},
+        [3, 7, 6],
+    ),
+    (
+        "pack.gnn.GraphIsomorphism@1",
+        {"in_features": 6, "out_features": 5},
+        {"x": ("float32", ["B", 7, 6]), "adj": ("float32", ["B", 7, 7])},
+        [3, 7, 5],
+    ),
+    (
+        "pack.gnn.GraphTransformerLayer@1",
+        {"dim": 6, "heads": 2, "hidden": 9, "max_hops": 3},
+        {"x": ("float32", ["B", 7, 6]), "adj": ("float32", ["B", 7, 7]), "mask": ("float32", ["B", 7])},
+        [3, 7, 6],
+    ),
+    (
+        "pack.gnn.GraphReadout@1",
+        {"mode": "sum"},
+        {"x": ("float32", ["B", 7, 6]), "mask": ("float32", ["B", 7])},
+        [3, 6],
+    ),
+    (
         "pack.metric.Accuracy@1",
         {},
         {"pred": ("float32", ["B", 4]), "target": ("int64", ["B"])},

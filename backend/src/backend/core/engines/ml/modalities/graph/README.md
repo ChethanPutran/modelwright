@@ -17,15 +17,15 @@ The graph modality: ``root/<class>/<graph>`` files featurized into a table of gr
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`modality.labelled_records`
 
 ### Depends on
 
-No other backend package.
+`engines.ml.runtime`
 
 ### Imported by
 
-No other backend package.
+`engines.ml.evaluation`, `engines.model_studio`
 
 ### Settings read
 

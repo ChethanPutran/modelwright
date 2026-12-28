@@ -7,6 +7,7 @@ from typing import Any
 from backend.core.features.samples import (
     guided,
     guided_galaxies,
+    guided_grids,
     guided_logbooks,
     guided_storms,
     guided_street,
@@ -17,6 +18,7 @@ from backend.core.features.samples.catalog import Guide, SampleNotFoundError
 GUIDES: list[Guide] = [
     guided.GUIDE,
     guided_galaxies.GUIDE,
+    guided_grids.GUIDE,
     guided_logbooks.GUIDE,
     guided_storms.GUIDE,
     guided_street.GUIDE,

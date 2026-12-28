@@ -49,6 +49,7 @@ None.
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
+- `backend/tests/model_studio/test_graph_networks.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_language_templates.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`

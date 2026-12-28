@@ -12,7 +12,8 @@ on, with plain PyTorch and no ``torch_geometric``:
   stays fast on large graphs;
 - with node features: ``x_mean_*`` and ``x_std_*`` per feature column (graphs must agree on the width).
 
-A message-passing network reading the graphs directly is TODO.md work.
+A graph network (``pack.gnn`` components) reads the graphs themselves: ``graph_records`` turns the folder into records
+with ``x``, ``edges`` and ``label`` for the ``records`` program.
 """
 
 from __future__ import annotations
@@ -29,8 +30,10 @@ import numpy as np
 from backend.core.engines.ml.modalities import Modality
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
+from backend.core.engines.ml.runtime.records import CorpusError, load_records
 
 GRAPH_SUFFIXES = {".json", ".edges", ".txt", ".csv"}
+LABEL = "label"  # the target field of a graph read from a class folder
 MIN_CLASSES = 2
 PAIR = 2  # a node index pair
 MAX_NODES = 200_000
@@ -85,6 +88,31 @@ def graph_files(root: Path) -> list[tuple[Path, str]]:
     if len(classes) < MIN_CLASSES:
         raise DataError(f"{root} needs at least {MIN_CLASSES} class folders of graphs (found {len(classes)})")
     return items
+
+
+def graph_records(root: Path) -> list[dict[str, Any]]:
+    """A folder of graphs as records with ``x`` (a row per node; a single 1 when the graphs have no node features),
+    ``edges`` and ``label``."""
+    records = []
+    for file, label in graph_files(root):
+        nodes, edges, x = read_graph(file)
+        rows = x.tolist() if x is not None else [[1.0]] * nodes
+        records.append({"x": rows, "edges": edges.reshape(-1, PAIR).tolist(), "label": label})
+    return records
+
+
+def labelled_records(path: str | Path, target: str) -> list[dict[str, Any]]:
+    """The records of a dataset; of a folder with one sub-folder of graph files per class, a record per graph."""
+    root = Path(path)
+    folder = root.is_dir() and target == LABEL and any(d.is_dir() for d in root.iterdir())
+    try:
+        records = load_records(path)
+        if not folder or (records and target in records[0]):
+            return records
+    except CorpusError:
+        if not folder:
+            raise
+    return graph_records(root)
 
 
 def _components(nodes: int, edges: np.ndarray) -> list[int]:
