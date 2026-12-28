@@ -13,7 +13,7 @@ resume, DDP/FSDP, and the run record. A program implements ``TrainingProgram``:
 
 Register one with ``PROGRAMS.register(name, ProgramSpec(...))``; ``entry`` is ``"package.module:attr"``, imported when a
 run starts. ``kind="loop"`` entries are program classes run by the loop; ``kind="runner"`` entries are functions
-``(ProgramParams, RunHooks) -> dict`` for programs that own their loop (the built-in supervised and GAN trainers).
+``(ProgramParams, RunHooks) -> dict`` for programs that own their loop (the supervised and GAN trainers).
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from backend.core.engines.ml.runtime.pictures import save_preview as write_previ
 from backend.core.engines.ml.training import distributed
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
+from backend.core.platform.first_party import install_hint, provider
 
 logger = logging.getLogger(__name__)
 
@@ -138,70 +139,6 @@ PROGRAMS.register(
         kind="runner",
     ),
 )
-PROGRAMS.register(
-    "gan",
-    ProgramSpec(
-        "gan",
-        "GAN",
-        "Generator against a discriminator submodel",
-        "backend.core.engines.model_studio.programs:run_gan",
-        kind="runner",
-    ),
-)
-PROGRAMS.register(
-    "vae",
-    ProgramSpec(
-        "vae",
-        "VAE",
-        "Reconstruction plus a KL term on the latent",
-        "backend.core.engines.model_studio.generative:VaeProgram",
-    ),
-)
-PROGRAMS.register(
-    "diffusion",
-    ProgramSpec(
-        "diffusion",
-        "Diffusion (DDPM)",
-        "Noise prediction with a DDPM schedule and ancestral sampler",
-        "backend.core.engines.model_studio.generative:DiffusionProgram",
-    ),
-)
-PROGRAMS.register(
-    "flow_matching",
-    ProgramSpec(
-        "flow_matching",
-        "Flow matching",
-        "Velocity regression along straight paths from noise, Euler sampler",
-        "backend.core.engines.model_studio.generative:FlowMatchingProgram",
-    ),
-)
-PROGRAMS.register(
-    "tokenizer",
-    ProgramSpec(
-        "tokenizer",
-        "Tokenizer for pictures and clips",
-        "Rebuilds its input through a quantizer, whose codes are tokens",
-        "backend.core.engines.model_studio.token_programs:TokenizerProgram",
-    ),
-)
-PROGRAMS.register(
-    "token_autoregressive",
-    ProgramSpec(
-        "token_autoregressive",
-        "Token generation, one by one",
-        "A causal model writes the tokens of a trained tokenizer",
-        "backend.core.engines.model_studio.token_programs:TokenAutoregressiveProgram",
-    ),
-)
-PROGRAMS.register(
-    "token_masked",
-    ProgramSpec(
-        "token_masked",
-        "Token generation by filling in",
-        "Predicts hidden tokens of a trained tokenizer, many at a time (MaskGIT)",
-        "backend.core.engines.model_studio.token_programs:TokenMaskedProgram",
-    ),
-)
 
 PROGRAMS.register(
     "language_modeling",
@@ -250,28 +187,18 @@ PROGRAMS.register(
 )
 
 
-PROGRAMS.register(
-    "multimodal_autoregressive",
-    ProgramSpec(
-        "multimodal_autoregressive",
-        "Multimodal tokens, one by one",
-        "A causal model writes a text and the tokens of pictures, clips or sounds in one sequence, in any order",
-        "backend.core.engines.model_studio.multimodal_programs:MultimodalAutoregressiveProgram",
-    ),
-)
-PROGRAMS.register(
-    "multimodal_masked",
-    ProgramSpec(
-        "multimodal_masked",
-        "Multimodal tokens, by filling in",
-        "Fills in any hidden part of a text and of picture, clip or sound tokens, many at a time (4M)",
-        "backend.core.engines.model_studio.multimodal_programs:MultimodalMaskedProgram",
-    ),
-)
-
+# Programs of the modelwright-generative plugin that the training step has settings for.
 MULTIMODAL_PROGRAMS = ("multimodal_autoregressive", "multimodal_masked")  # tokens of a text and of one or two tokenizers
 TOKEN_PROGRAMS = ("token_autoregressive", "token_masked", *MULTIMODAL_PROGRAMS)  # those that need a tokenizer
 LATENT_PROGRAMS = ("diffusion", "flow_matching", *TOKEN_PROGRAMS)  # those that can work on an autoencoder's codes
+
+
+def get_program(name: str) -> ProgramSpec:
+    """The program; ProgramError naming the first-party plugin that brings it when it is not here."""
+    plugin = provider("training_program", name) if name not in PROGRAMS else None
+    if plugin is not None:
+        raise ProgramError(f"To train {plugin.provides['training_program'][name]!r}, {install_hint(plugin)}")
+    return PROGRAMS.get(name)
 
 
 def parse_options(spec: str) -> dict[str, Any]:
@@ -302,7 +229,7 @@ def _load_entry(entry: str) -> Any:
 def run_program(params: ProgramParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Run the named program (spawning ranks when ``params.distributed`` asks for it); returns the run record."""
     hooks = hooks or RunHooks()
-    spec = PROGRAMS.get(params.program)
+    spec = get_program(params.program)
     if not spec.available:
         raise ProgramError(f"The {spec.label} program is not built yet")
     if spec.kind == "runner":

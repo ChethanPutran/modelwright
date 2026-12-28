@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data_galaxies
 from backend.core.features.samples.catalog import Guide, Sample
 from backend.core.features.samples.catalog import instruction as _do
+from modelwright_generative import data_galaxies
 
 GALAXIES = len(data_galaxies.GALAXY_KINDS) * data_galaxies.GALAXIES_PER_KIND
 

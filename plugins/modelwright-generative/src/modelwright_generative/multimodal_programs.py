@@ -38,12 +38,12 @@ from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, SOUND, TEXT, GraphInputError
 from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
-from backend.core.engines.model_studio.conditions import PIXELS, psnr
-from backend.core.engines.model_studio.generative import Sampling, _analysis, _concrete, _split, sample_spec
-from backend.core.engines.model_studio.latent import FOLDER, TokenSpace
 from backend.core.engines.model_studio.shapes import INTEGRAL
 from backend.core.engines.model_studio.trainer import build_module
 from backend.core.engines.model_studio.validator import GRAPH_IN
+from modelwright_generative.conditions import PIXELS, psnr
+from modelwright_generative.generative import Sampling, _analysis, _concrete, _split, sample_spec
+from modelwright_generative.latent import FOLDER, TokenSpace
 
 TEXT_LENGTH = 40  # bytes of a text, with the end of text
 CHECKED = 32  # held-out records scored for every pair of parts

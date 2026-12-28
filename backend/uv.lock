@@ -604,6 +604,9 @@ plugin-3d = [
 plugin-audio = [
     { name = "modelwright-audio" },
 ]
+plugin-generative = [
+    { name = "modelwright-generative" },
+]
 plugin-graph = [
     { name = "modelwright-graph" },
 ]
@@ -677,6 +680,7 @@ requires-dist = [
     { name = "mlflow", specifier = ">=3.16.1" },
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
+    { name = "modelwright-generative", marker = "extra == 'plugin-generative'", editable = "../plugins/modelwright-generative" },
     { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
     { name = "modelwright-onnx", marker = "extra == 'plugin-onnx'", editable = "../plugins/modelwright-onnx" },
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
@@ -723,7 +727,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "cloud-storage", "qlora", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "cloud-storage", "qlora", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3366,6 +3370,17 @@ source = { editable = "../plugins/modelwright-3d" }
 name = "modelwright-audio"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-audio" }
+dependencies = [
+    { name = "modelwright-generative" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "modelwright-generative", editable = "../plugins/modelwright-generative" }]
+
+[[package]]
+name = "modelwright-generative"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-generative" }
 
 [[package]]
 name = "modelwright-graph"
@@ -3439,6 +3454,12 @@ source = { editable = "../plugins/modelwright-timeseries" }
 name = "modelwright-video"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-video" }
+dependencies = [
+    { name = "modelwright-generative" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "modelwright-generative", editable = "../plugins/modelwright-generative" }]
 
 [[package]]
 name = "modelwright-vision"

@@ -18,7 +18,7 @@ from backend.core.engines.ml.modalities import MODALITIES
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
 from backend.core.engines.ml.runtime.made_by import mark_made_by_plugin
 from backend.core.engines.ml.training.programs import PROGRAMS, ProgramParams, run_program
-from backend.core.features.plugins.registry import PluginRegistry
+from backend.core.features.plugins.registry import PluginRegistry, PluginStateError
 from backend.core.pipeline.engine.handlers.registry import JOB_TYPE_TO_NODE_TYPE, build_node_handlers
 from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
@@ -50,7 +50,7 @@ MANIFEST = {"name": "clashing", "version": "1.0.0", "plugin_api": "2.0", "kinds"
 
 def register(context):
     context.register_modality(Modality("clash_points", "Clash points"))
-    context.register_training_program(ProgramSpec("gan", "Another GAN", "", "x:y"))
+    context.register_training_program(ProgramSpec("supervised", "Another one", "", "x:y"))
 """
 
 UNDECLARED = """
@@ -91,6 +91,28 @@ def score(model_path, dataset_path, report, may_read):
 def register(context):
     context.register_optimization(OptimizationMethod("halving", "Halving", shrink))
     context.register_evaluator(Evaluator("returns", "Returns", lambda path: made_by_plugin(path) == "scorer", score))
+"""
+
+
+BASE = """
+from backend.core.engines.ml.modalities import Modality
+
+MANIFEST = {"name": "base", "version": "1.0.0", "kinds": ["modality"]}
+
+
+def register(context):
+    context.register_modality(Modality("base_data", "Base data"))
+"""
+
+# Named so that it is found before the plugin it needs.
+ADDITION = """
+from backend.core.engines.ml.modalities import MODALITIES, Modality
+
+MANIFEST = {"name": "addition", "version": "1.0.0", "kinds": ["modality"], "requires": ["base"]}
+
+
+def register(context):
+    context.register_modality(Modality("more_data", "More " + MODALITIES.get("base_data").label))
 """
 
 
@@ -141,7 +163,7 @@ def test_a_plugin_cannot_replace_a_built_in_program_and_is_rolled_back(tmp_path:
     record = registry.get("clashing")
     assert record.status == "failed" and "already registered" in (record.error or "")
     assert "clash_points" not in MODALITIES  # what it added before the clash is undone
-    assert PROGRAMS.get("gan").label != "Another GAN"
+    assert PROGRAMS.get("supervised").label != "Another one"
 
 
 def test_a_kind_must_be_declared_in_the_manifest(tmp_path: Path, packages: Path) -> None:
@@ -630,3 +652,44 @@ def test_a_plugin_stage_returns_views_the_core_checks(tmp_path: Path, packages: 
     with pytest.raises(Exception, match=r"views that cannot be shown: .*outside the step's output folder"):
         asyncio.run(handler.execute(escaping))
     registry.update("painter", False, None)
+
+
+def test_a_plugin_loads_after_the_one_it_requires_which_then_cannot_be_disabled(tmp_path: Path, packages: Path) -> None:
+    registry = _registry(tmp_path, packages, {"fake_addition": ADDITION, "fake_base": BASE})
+    registry.startup()
+    assert [r.status for r, _ in registry.records()] == ["loaded", "loaded"]
+    assert MODALITIES.get("more_data").label == "More Base data"
+    with pytest.raises(PluginStateError, match="addition cannot run without base; disable addition first"):
+        registry.update("base", False, None)
+    registry.update("addition", False, None)
+    registry.update("base", False, None)
+    with pytest.raises(PluginStateError, match="addition needs base; install or enable that first"):
+        registry.update("addition", True, None)
+    assert "base_data" not in MODALITIES and "more_data" not in MODALITIES
+
+
+def test_a_plugin_waits_for_the_one_it_requires(tmp_path: Path, packages: Path) -> None:
+    alone = _registry(tmp_path, packages, {"fake_addition": ADDITION})
+    alone.startup()
+    record = alone.get("addition")
+    assert record.status == "failed" and record.error == "It needs base: install or enable that first."
+
+    both = _registry(tmp_path, packages, {"fake_addition": ADDITION, "fake_base": BASE})
+    state = tmp_path / "plugins" / "state.json"
+    entries = json.loads(state.read_text())
+    entries["base"] = {**entries["addition"], "enabled": False}
+    state.write_text(json.dumps(entries))
+    both.startup()
+    assert both.get("addition").status == "failed"
+    both.update("base", True, None)
+    assert both.get("addition").status == "loaded" and both.get("addition").error is None
+    both.update("addition", False, None)
+    both.update("base", False, None)
+
+
+def test_plugins_that_require_each_other_fail_without_a_loop(tmp_path: Path, packages: Path) -> None:
+    circle = BASE.replace('"kinds": ["modality"]', '"kinds": ["modality"], "requires": ["addition"]')
+    registry = _registry(tmp_path, packages, {"fake_addition": ADDITION, "fake_base": circle})
+    registry.startup()
+    assert {r.status for r, _ in registry.records()} == {"failed"}
+    assert "base_data" not in MODALITIES

@@ -16,7 +16,6 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-import numpy as np
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -40,7 +39,6 @@ from backend.core.features.automations import AutomationService, get_automation_
 from backend.core.features.samples import (
     SampleProjects,
     data,
-    data_galaxies,
     data_logbooks,
 )
 from backend.core.features.workspace import empty_states
@@ -401,37 +399,6 @@ def test_starlight_data_is_deterministic_and_only_planets_dip() -> None:
     assert dips[0] > 2 * dips[1]
 
 
-def test_guided_galaxies_starts_with_its_pictures_and_a_model_that_paints_their_size(client: TestClient) -> None:
-    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "galaxy_painter"})
-    assert response.status_code == 201, response.text
-    started = response.json()
-    headers = {"X-Project-Id": started["project_id"]}
-    [dataset] = client.get(f"{API}/datasets", headers=headers).json()
-    assert dataset["name"] == "galaxies.zip"
-    graph = client.get(f"{API}/model-graphs/{started['graph_id']}", headers=headers).json()
-    [definition] = graph["package"]["definitions"].values()
-    side = data_galaxies.GALAXY_SIDE
-    assert definition["inputs"][0]["type"]["shape"] == ["B", 3, side, side]
-    training = started["stages"]["training"]
-    assert training["graph_task"] == "flow_matching" and training["model_graph"] == started["graph_id"]
-    build_job("training", training, "Training")  # the filled-in form is within the stage's limits
-
-
-def test_galaxy_pictures_are_deterministic_and_spirals_are_bluer() -> None:
-    def pictures() -> dict[str, bytes]:
-        archive = zipfile.ZipFile(io.BytesIO(data_galaxies.galaxies_zip()[1]))
-        return {name: archive.read(name) for name in archive.namelist()}
-
-    made = pictures()
-    assert made == pictures() and len(made) == len(data_galaxies.GALAXY_KINDS) * data_galaxies.GALAXIES_PER_KIND
-    rng = np.random.default_rng(0)
-
-    def blueness(kind: str) -> float:
-        return mean(float(p[..., 2].mean() - p[..., 0].mean()) for p in (data_galaxies._galaxy(kind, rng) for _ in range(20)))
-
-    assert blueness("spiral") > 0 > blueness("elliptical")
-
-
 def test_guided_logbooks_start_with_forms_within_the_stages_limits(client: TestClient) -> None:
     response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "ships_log"})
     assert response.status_code == 201, response.text
@@ -585,9 +552,9 @@ def test_sample_zips_do_not_carry_the_time_they_were_made() -> None:
     import io
     import zipfile
 
-    from backend.core.features.samples import data, data_galaxies
+    from backend.core.features.samples import data
 
-    for make_zip in (data.shapes_zip, data.starlight_zip, data_galaxies.galaxies_zip):
+    for make_zip in (data.shapes_zip, data.starlight_zip):
         with zipfile.ZipFile(io.BytesIO(make_zip()[1])) as archive:
             assert {entry.date_time for entry in archive.infolist()} == {(1980, 1, 1, 0, 0, 0)}
 

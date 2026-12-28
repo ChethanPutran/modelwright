@@ -206,7 +206,7 @@ Recommendation: **Python packages with entry points plus a declarative manifest*
 
 **Implemented (2026-12-21, `core/features/plugins`).** The entry-point group is `modelwright.plugins` (this supersedes the
 `platform.plugins` name above). The entry point names a module with `register(context)`; its manifest (validated by
-`PluginManifest`: name, semver version, kinds, `plugin_api`, permissions) is a `plugin.json` beside the module, which
+`PluginManifest`: name, semver version, kinds, `plugin_api`, permissions, `requires`) is a `plugin.json` beside the module, which
 discovery finds with `importlib.machinery.PathFinder` and reads without importing anything, so a disabled plugin's code
 never runs; the module is imported when the plugin is enabled (ISS-0460). An older package with a `MANIFEST` dict in the
 module and no `plugin.json` is still imported to read it. Folder plugins (`RUNTIME_PATH/plugins/<name>/plugin.json`)
@@ -245,7 +245,8 @@ is valid in a manifest and marks the plugin incompatible. Kind `modality` regist
 (`PluginContext.register_modality`) and kind `training_program` a `ProgramSpec` (`register_training_program`), in the
 shared registries the training, featurize and optimization stages read; a name in use, a built-in one included, is
 refused. Kind `training_backend` (plugin API 2.1) registers a `Backend` (`register_training_backend`, `ml/backends.py`),
-whose `trainer` the training step imports when it trains one of its tasks on one of its data types. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+whose `trainer` the training step imports when it trains one of its tasks on one of its data types. The manifest's `requires` (plugin API 2.2) names
+plugins this one builds on: they load first, and it does not load without them (d27 §9). Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

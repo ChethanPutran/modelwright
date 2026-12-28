@@ -23,6 +23,9 @@ export default function PluginCard({ plugin, onToggle }) {
         </Box>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{plugin.description}</Typography>
         <Typography sx={{ fontSize: 11, lineHeight: '1.55 !important', color: 'text.secondary', fontFamily: MONO_STACK }}>{`${plugin.source.type}: ${plugin.source.ref}`}</Typography>
+        {plugin.requires?.length > 0 && (
+          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Needs: {plugin.requires.join(', ')}</Typography>
+        )}
         {plugin.status === 'failed' && (
           <Typography sx={{ fontSize: 11, color: 'error.main' }}>Failed to load: {plugin.error || 'unknown error'}</Typography>
         )}

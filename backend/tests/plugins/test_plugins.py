@@ -156,9 +156,9 @@ def test_manifest_is_validated_and_checked_for_compatibility() -> None:
         with pytest.raises(ValueError):
             PluginManifest.model_validate(bad)
     # API 2.0 only added kinds: a plugin written for any 1.x still loads (D27 §7).
-    for loads in ("1.0", "1.9", "2.0", "2.1"):
+    for loads in ("1.0", "1.9", "2.0", "2.1", "2.2"):
         assert compatibility(ok.model_copy(update={"plugin_api": loads})) is None
-    for refused in ("0.9", "2.2", "3.0"):
+    for refused in ("0.9", "2.3", "3.0"):
         assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": refused})) or "")
     # Every kind the manifest names now has a registry; a kind from a newer platform still has none here.
     assert "no registry" in (compatibility(ok.model_copy(update={"kinds": ["viewer"]})) or "")
@@ -349,7 +349,7 @@ def client(tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch) -> I
 
 def test_list_register_and_update_routes(client: TestClient) -> None:
     catalog = client.get("/api/v1/plugins").json()
-    assert catalog["plugin_api_version"] == "2.1"
+    assert catalog["plugin_api_version"] == "2.2"
     assert [p["id"] for p in catalog["items"]] == ["acme-layers", "net-plugin"]
     acme = catalog["items"][0]
     assert acme["status"] == "loaded" and acme["source"] == {"type": "pip", "ref": "fake_acme"}

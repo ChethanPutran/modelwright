@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-PLUGIN_API_VERSION = "2.1"
+PLUGIN_API_VERSION = "2.2"  # 2.2 added ``requires``
 # The oldest major version still loaded: 2.0 only added kinds (D27 §5), so a plugin written for 1.x keeps working.
 OLDEST_PLUGIN_API_MAJOR = 1
 ENTRY_POINT_GROUP = "modelwright.plugins"
@@ -59,6 +59,9 @@ class PluginManifest(BaseModel):
     kinds: list[PluginKindId] = Field(min_length=1)
     plugin_api: str = Field(PLUGIN_API_VERSION, description="the plugin API version it was written for, e.g. '1.0'")
     permissions: list[PluginPermissionRequest] = Field(default_factory=list)
+    requires: list[str] = Field(
+        default_factory=list, description="ids of the plugins this one builds on; it loads after them, and not without them"
+    )
     entry: str = Field("plugin.py", description="folder plugins only: the Python file with register(context)")
 
     @field_validator("version")
@@ -82,7 +85,7 @@ class PluginManifest(BaseModel):
             raise ValueError("entry must be the name of a .py file inside the plugin folder")
         return value
 
-    @field_validator("kinds", "permissions")
+    @field_validator("kinds", "permissions", "requires")
     @classmethod
     def _unique(cls, value: list[Any]) -> list[Any]:
         keys = [getattr(v, "id", v) for v in value]

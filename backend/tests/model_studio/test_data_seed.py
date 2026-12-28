@@ -15,10 +15,7 @@ from safetensors.torch import load_file
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
 from backend.core.engines.ml.modalities.data import recorded_split_seed, split_indices
-from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.config import TrainingConfig
-from backend.core.engines.ml.training.programs import ProgramContext, ProgramParams
-from backend.core.engines.model_studio.generative import _split
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 
@@ -94,18 +91,6 @@ def test_evaluation_scores_the_rows_the_data_seed_held_out(table: Path, tmp_path
 def test_a_model_from_before_the_data_seed_is_split_with_its_seed() -> None:
     assert recorded_split_seed({"seed": 5}) == 5
     assert recorded_split_seed({"seed": 5, "data_seed": 0}) == 0
-
-
-def test_programs_split_with_the_data_seed() -> None:
-    x = np.arange(40, dtype=np.float32).reshape(-1, 1)
-
-    def held_out(**kw: Any) -> list[float]:
-        params = ProgramParams("vae", "", "", validation_split=SPLIT, **kw)
-        _, val = _split(x, ProgramContext(params, torch.device("cpu"), RunHooks(), None))
-        return [float(row[0]) for row in val]
-
-    assert held_out(seed=1, data_seed=9) == held_out(seed=2, data_seed=9)
-    assert held_out(seed=1) != held_out(seed=2)
 
 
 def test_a_scikit_learn_graph_splits_with_the_data_seed(tmp_path: Path) -> None:

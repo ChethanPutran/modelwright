@@ -168,7 +168,7 @@ Design rules:
 | `seq2seq` (encoder-decoder) | Built 2026-12-26 (C2, ISS-0592, `model_studio/seq2seq_program.py`): the last input is the decoder ids `[B, T]`, every input before it a source (since 2026-12-27: a text `[B, S]`, a picture `[B, C, H, W]`, a clip `[B, C, T, H, W]` (since 2026-12-28) or numbers, read from record fields like the `records` program and listed in `spec.inputs`), and logits `[B, T, V]` come first; `source_field` or `input_map`, and `target_field`; teacher forcing with the target shifted right behind a start token (the padding id, as T5) and end of text appended, padding not scored. Validation: `loss`, `perplexity`, `token_accuracy`, then greedy `bleu` (corpus BLEU-4, `evaluation/captioning.bleu`) and `exact_match` on up to 256 pairs. Encoding and greedy decoding are `graph_runtime.source_arrays` / `target_arrays` / `greedy_decode`, shared with evaluation and serving | Straightforward |
 | `builtin.gan` | Args: `n_critic`, loss variant (non-saturating, hinge, WGAN-GP), EMA of the generator | Substantial engineering (stability defaults, GP double-backward under FSDP) |
 | `builtin.diffusion` | DDPM/v-prediction/epsilon objectives; noise schedule as program args; EMA; sampling-based eval hook. Could wrap the `diffusers` schedulers. | Substantial engineering |
-| `builtin.flow_matching` | Rectified flow / conditional flow matching objective; ODE sampler for eval. Built as `flow_matching` (`model_studio/generative.py`, 2026-12-23): the diffusion graph contract, straight paths from noise, uniform `t` scaled by `time_scale` for the timestep embedding, Euler sampler with `steps`; no EMA default or logit-normal time sampling yet | Substantial engineering |
+| `builtin.flow_matching` | Rectified flow / conditional flow matching objective; ODE sampler for eval. Built as `flow_matching` (`generative.py` of the `modelwright-generative` plugin, 2026-12-23): the diffusion graph contract, straight paths from noise, uniform `t` scaled by `time_scale` for the timestep embedding, Euler sampler with `steps`; no EMA default or logit-normal time sampling yet | Substantial engineering |
 | `builtin.contrastive` | InfoNCE/CLIP loss with cross-rank gather | Straightforward to Substantial (gather semantics under FSDP) |
 | `builtin.distillation` | Built 2026-12-28 as an option of supervised graph training, not a program (`model_studio/distillation.py`, `TrainingConfig.distillation`). `logits`: `(1 - alpha) * task + alpha * T^2 * KL` against a trained graph model (squared error for regression). `features`: mean squared error between one layer of each, through a learned layer when the widths differ, which is not saved. `self`: the teacher is a moving average of the student. The teacher is `teacher_model` (a folder, or the model of an earlier training step; not an input of the step while distillation is off) and must have the same task, classes and input. It reads each batch normalised as in its own training. With `logits` the kept epoch is the one with the lowest `val_distill_loss`: judged by wrong labels, a good student would lose to an untrained one. In a trial with 40% wrong labels, `logits` scored 98% on the true ones, `features`, `self` and no teacher 67%. Refused with FSDP, scikit-learn graphs and the other programs | Straightforward |
 | `custom:<component>` | A user-written class implementing `TrainingProgram`, registered as a component ([d18](d18-api-and-plugins.md)), run only inside the job sandbox ([d17](d17-security-and-isolation.md)) | Straightforward interface; sandboxing is Substantial engineering |
@@ -575,16 +575,16 @@ is the registry the form, the validation and the dispatch read.
   for `moment_gap` (pictures use more, but a clip takes many times as long to make).
 - **Latent space:** (2026-12-28) with `latent_space` on, the `diffusion` and `flow_matching` programs learn the codes of a
   trained `vae` graph (`autoencoder`, wired from an upstream training step) instead of pixels
-  (`core/engines/model_studio/latent.py`). The data is encoded once and scaled to unit variance; generated codes go
+  (`modelwright_generative/latent.py`). The data is encoded once and scaled to unit variance; generated codes go
   through the autoencoder's decoder for the pictures and `moment_gap`, and the autoencoder is stored with the model. To
   decode, the output of the graph's reparameterize node is replaced, so any VAE graph with one such node works.
 - **Conditions:** (2026-12-28) every input of a `diffusion` or `flow_matching` graph besides the sample (`x`) and the time
-  (`t`) is a condition (`core/engines/model_studio/conditions.py`). Records feed them: `target_field` is what to make and
+  (`t`) is a condition (`modelwright_generative/conditions.py`). Records feed them: `target_field` is what to make and
   `input_map` names the fields, with the encodings of the `records` program. Or `degrade=<n>` makes the source from the
   sample itself, `n` times smaller and noisy, to train enhancement on a plain folder. Pictures of the run show held-out
   sources above their results, and `psnr` / `source_psnr` say how close the results and the sources are to the wanted
   ones. Conditions and a latent space cannot be combined yet.
-- **Tokens:** (2026-12-28) `core/engines/model_studio/token_programs.py`. `tokenizer` trains a graph with outputs `recon`
+- **Tokens:** (2026-12-28) `modelwright_generative/token_programs.py`. `tokenizer` trains a graph with outputs `recon`
   and `codes` around one finite scalar quantizer: rounding needs no codebook and no extra loss. `token_autoregressive` and
   `token_masked` learn the token rows of such a tokenizer (`autoencoder`, wired like the latent space, which must be on)
   and decode what they make through it (`latent.TokenSpace`). The graph scores one more token than the tokenizer has: the
@@ -601,7 +601,7 @@ is the registry the form, the validation and the dispatch read.
   last id is the blank. The saved model is a `seq2seq` one with `decoding: ctc`, so evaluation and serving are the same
   code. Models that read a recording report the word and character error rate (`wer`, `cer`), and their server takes the
   WAV file in base64 in `record`.
-- **Several modalities:** (2026-12-28) `core/engines/model_studio/multimodal_programs.py`. `multimodal_autoregressive`
+- **Several modalities:** (2026-12-28) `modelwright_generative/multimodal_programs.py`. `multimodal_autoregressive`
   and `multimodal_masked` learn records whose fields (`parts=caption+image`) lie in one sequence: a text as bytes
   (`text_length`, 40 by default) and files as the tokens of trained tokenizers, each part after a begin token of its own,
   in one shared vocabulary (bytes, the codes of each tokenizer, the begins, the hidden token). The first field of files

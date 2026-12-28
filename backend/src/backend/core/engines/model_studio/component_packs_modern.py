@@ -1,4 +1,5 @@
-"""Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
+"""Recent architecture components: the looped Transformer, latent and differential attention, and the layers
+that turn patches back into pictures and clips.
 
 Written here rather than taken from ``torch.nn``: each lowers to helper modules in ``component_packs.HELPERS`` (some
 build on ``MgirAttention`` and ``MgirGatedMLP`` of the language pack), copied into the generated file. Sources:
@@ -8,7 +9,6 @@ build on ``MgirAttention`` and ``MgirGatedMLP`` of the language pack), copied in
 - latent attention: keys and values rebuilt from a small shared latent (DeepSeek-V2, arXiv 2405.04434), with the
   rotary embedding on whole heads instead of the paper's separate rotary part;
 - differential attention: the difference of two softmax maps (Ye et al. 2024, arXiv 2410.05258);
-- DiT block: adaLN-Zero conditioning (Peebles and Xie 2022, arXiv 2212.09748).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from collections.abc import Callable
 import sympy as sp
 
 from backend.core.engines.model_studio.component_packs import HELPERS
-from backend.core.engines.model_studio.component_packs_language import _call, _mha, _sequence
+from backend.core.engines.model_studio.component_packs_language import _call, _sequence
 from backend.core.engines.model_studio.components import (
     COMPONENTS,
     Component,
@@ -27,9 +27,6 @@ from backend.core.engines.model_studio.components import (
     Params,
     PortSpec,
     Rule,
-    expect_dim,
-    expect_floating,
-    expect_rank,
     register,
 )
 from backend.core.engines.model_studio.shapes import ShapeEnv, ShapeError, TensorType, fmt_shape
@@ -129,44 +126,6 @@ HELPERS.update(
         )
         y = self.head_norm((first - weight * second) @ v) * (1 - self.lambda_init)
         return self.out_proj(y.transpose(1, 2).reshape(batch, steps, width))''',
-        "MgirDiTBlock": '''class MgirDiTBlock(nn.Module):
-    """Diffusion Transformer block with adaLN-Zero: the condition [B, D] sets the shift, scale and gate of the
-    attention and feed-forward branches over tokens [B, N, D]. The gates start at zero, so a new block is the
-    identity."""
-
-    def __init__(self, d_model: int, num_heads: int, hidden: int) -> None:
-        super().__init__()
-        self.norm1 = nn.LayerNorm(d_model, elementwise_affine=False, eps=1e-6)
-        self.attn = MgirAttention(d_model, num_heads, num_heads)
-        self.norm2 = nn.LayerNorm(d_model, elementwise_affine=False, eps=1e-6)
-        self.mlp = nn.Sequential(nn.Linear(d_model, hidden), nn.GELU(), nn.Linear(hidden, d_model))
-        self.modulation = nn.Linear(d_model, 6 * d_model)
-        nn.init.zeros_(self.modulation.weight)
-        nn.init.zeros_(self.modulation.bias)
-
-    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
-        shift1, scale1, gate1, shift2, scale2, gate2 = (
-            self.modulation(nn.functional.silu(cond)).unsqueeze(1).chunk(6, dim=-1)
-        )
-        x = x + gate1 * self.attn(self.norm1(x) * (1 + scale1) + shift1)
-        return x + gate2 * self.mlp(self.norm2(x) * (1 + scale2) + shift2)''',
-        "MgirLoopedDiT": '''class MgirLoopedDiT(nn.Module):
-    """Diffusion Transformer blocks applied ``loops`` times with the same weights over tokens [B, N, D]; the tokens that
-    came in are added again before every later pass. A learned vector per pass tells the blocks how far they are."""
-
-    def __init__(self, d_model: int, num_heads: int, hidden: int, layers: int, loops: int) -> None:
-        super().__init__()
-        self.blocks = nn.ModuleList(MgirDiTBlock(d_model, num_heads, hidden) for _ in range(layers))
-        self.passes = nn.Parameter(torch.zeros(loops, d_model))
-
-    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
-        state = x
-        for number, step in enumerate(self.passes):
-            if number:
-                state = state + x
-            for block in self.blocks:
-                state = block(state, cond + step)
-        return state''',
         "MgirUnpatchify": '''class MgirUnpatchify(nn.Module):
     """Image from patch tokens: a linear map of [B, N, D] to pixels, laid out as [B, C, S, S]. The map starts at zero,
     as the output layer of a diffusion Transformer does."""
@@ -203,7 +162,6 @@ HELPERS.update(
 
 LM_COLOR, VISION_COLOR = "#dc2626", "#7c3aed"
 Check = Callable[[Params], bool]
-MODULATIONS = 6  # shift, scale and gate of the two branches of a DiT block
 
 
 def _tokens(label: str) -> Rule:
@@ -212,17 +170,6 @@ def _tokens(label: str) -> Rule:
         return {"out": i["x"]}
 
     return rule
-
-
-def _dit(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
-    x, cond = i["x"], i["cond"]
-    _sequence(x, "x", p["d_model"], "d_model", "DiT block", env)
-    expect_floating(cond, "cond", "DiT block")
-    expect_rank(cond, (2,), "cond", "[B, D]")
-    expect_dim(env, cond, -1, p["d_model"], "d_model", "cond", "DiT block")
-    if env.equal(x.shape[0], cond.shape[0], "DiT batch") is False:
-        raise ShapeError("E-SHAPE-002", f"x is {fmt_shape(x)} but cond is {fmt_shape(cond)}", port="cond")
-    return {"out": x}
 
 
 def _unpatchify(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
@@ -267,15 +214,6 @@ def _latent_count(p: Params) -> int:
 def _differential_count(p: Params) -> int:
     d = int(p["d_model"])
     return 6 * d * d + 5 * (d // int(p["num_heads"]))
-
-
-def _dit_count(p: Params) -> int:
-    d, h = int(p["d_model"]), int(p["hidden"])
-    return _mha(d, d, True) + 2 * d * h + h + d + MODULATIONS * d * d + MODULATIONS * d
-
-
-def _looped_dit_count(p: Params) -> int:
-    return int(p["layers"]) * _dit_count(p) + int(p["loops"]) * int(p["d_model"])
 
 
 def _heads_checks(rotary: bool) -> list[tuple[Check, str, str]]:
@@ -396,56 +334,6 @@ def modern_components() -> list[Component]:
             docs_url="https://arxiv.org/abs/2410.05258",
             color=LM_COLOR,
             inline=["num_heads"],
-        ),
-        Component(
-            id="pack.diffusion.DiTBlock",
-            version=1,
-            category="generative",
-            label="DiT block",
-            summary="Transformer block over tokens [B, N, D] conditioned by a vector [B, D] through adaLN-Zero",
-            inputs=[PortSpec("x", rank="[B, N, D]"), PortSpec("cond", rank="[B, D]")],
-            outputs=["out"],
-            params=[
-                _width(),
-                _heads(),
-                Param("hidden", "int", minimum=1, description="Feed-forward width", suggested=512),
-            ],
-            rule=_dit,
-            count=_dit_count,
-            member=lambda p: f"MgirDiTBlock({p['d_model']}, {p['num_heads']}, {p['hidden']})",
-            call=_call("x", "cond"),
-            checks=_heads_checks(rotary=False),
-            helpers=("MgirAttention", "MgirDiTBlock"),
-            docs_url="https://arxiv.org/abs/2212.09748",
-            color=VISION_COLOR,
-            inline=["num_heads"],
-        ),
-        Component(
-            id="pack.diffusion.LoopedDiT",
-            version=1,
-            category="generative",
-            label="Looped DiT",
-            summary="DiT blocks applied several times with the same weights over tokens [B, N, D], conditioned by [B, D]",
-            inputs=[PortSpec("x", rank="[B, N, D]"), PortSpec("cond", rank="[B, D]")],
-            outputs=["out"],
-            params=[
-                _width(),
-                _heads(),
-                Param("hidden", "int", minimum=1, description="Feed-forward width", suggested=512),
-                Param("layers", "int", default=1, minimum=1, maximum=64, description="Blocks in one loop"),
-                Param("loops", "int", default=4, minimum=1, maximum=64, description="Passes through the blocks"),
-            ],
-            rule=_dit,
-            count=_looped_dit_count,
-            member=lambda p: (
-                f"MgirLoopedDiT({p['d_model']}, {p['num_heads']}, {p['hidden']}, layers={p['layers']}, loops={p['loops']})"
-            ),
-            call=_call("x", "cond"),
-            checks=_heads_checks(rotary=False),
-            helpers=("MgirAttention", "MgirDiTBlock", "MgirLoopedDiT"),
-            docs_url="https://arxiv.org/abs/2604.09168",
-            color=VISION_COLOR,
-            inline=["loops", "layers"],
         ),
         Component(
             id="pack.vision.Unpatchify",

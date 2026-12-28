@@ -14,6 +14,14 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
+from modelwright_generative import data_multimodal
+from modelwright_generative.multimodal_programs import Layout, Part
+from modelwright_generative.pipelines import PIPELINE_TEMPLATES
+from modelwright_generative.templates_multimodal import (
+    CAPTION_AND_PICTURE,
+    TEXT,
+    multimodal_templates,
+)
 
 from backend.common.enums import NodeType
 from backend.common.job_models import PreprocessingJob, TrainingJob
@@ -21,18 +29,10 @@ from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage
-from backend.core.engines.model_studio.multimodal_programs import Layout, Part
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.templates_multimodal import (
-    CAPTION_AND_PICTURE,
-    TEXT,
-    multimodal_templates,
-)
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.engines.runs.models import Pipeline, PipelineEdge, PipelineNode
-from backend.core.features.samples import data_multimodal
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
-from backend.core.pipeline.engine.templates_library import LIBRARY_TEMPLATES
 from backend.core.platform.config import settings
 
 
@@ -188,7 +188,7 @@ def test_the_second_tokenizer_is_wired_only_for_multimodal_tokens() -> None:
 
 
 def test_the_pipelines_are_multimodal() -> None:
-    templates = {t.id: t for t in LIBRARY_TEMPLATES}
+    templates = {t.id: t for t in PIPELINE_TEMPLATES}
     for name in ("unified_autoregressive", "unified_diffusion", "multimodal_masked"):
         assert templates[name].modality == "multimodal"
 

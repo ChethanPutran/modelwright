@@ -18,7 +18,7 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
 - **Hidden planets** (about 5 minutes): planets around other stars are too faint to photograph, but a star dims when one
   passes in front of it. The data (600 simulated stars) and a small model are ready; you add training and evaluation, run
   them and read the result.
-- **Galaxy painter** (about 10 minutes): astronomers test their software on galaxies that do not exist. You train a small
+- **Galaxy painter** (about 10 minutes, with the Generative models plugin): astronomers test their software on galaxies that do not exist. You train a small
   diffusion Transformer on 800 simulated galaxies with flow matching and watch its pictures turn from noise into galaxies.
 - **Ship's log** (about 15 minutes): old logbooks hold weather from long before there were weather stations at sea. You
   train an encoder-decoder Transformer to turn their entries into clean records, and read its answers beside the right ones.
@@ -333,6 +333,12 @@ The template Joint audio and video needs both plugins, Audio and Video.
 captions or answer questions about pictures, the sample Captioned shapes and the guided project Street eyes. Plain pictures,
 and pictures with captions as data for your own graphs, need no plugin.
 
+**Generative models** brings models that make pictures: the training tasks GAN, VAE, Diffusion, Flow matching, Tokenizer,
+Token generation and Multimodal tokens, their Model Studio components and starter models, the templates Image generation,
+Unified autoregressive, Unified diffusion and Multimodal masked generator with their samples, and the guided project Galaxy
+painter. The Audio and Video plugins need it: installing one of them installs it too, and it cannot be switched off while
+one of them is on. Models you have already trained keep working.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -561,7 +567,7 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
 | Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
 | Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
-| Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes; watch the pictures on the run page |
+| Shape painter (Generative models plugin) | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes; watch the pictures on the run page |
 | Captioned shapes (Vision plugin) | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
 | Moving balls (Video plugin) | video | a 3D CNN sees which way things move | under a minute |
 | Captioned clips (Video plugin) | video and text | check and split the data (no training yet) | seconds |
@@ -584,7 +590,7 @@ into classes or predict numbers.
 
 ## Pictures from a model in training
 
-A run that trains an image generator (GAN, diffusion, flow matching) or a VAE shows **Generated pictures** on its page: a grid the model made at five points of the training, the last one by the finished model. The grids start from the same noise, so you see the same pictures getting better; go back through them with the step buttons. For a VAE the first row is real pictures and the second what the model rebuilt from them. The files are in the model's `pictures` folder.
+A run that trains an image generator (GAN, diffusion, flow matching) or a VAE, with the **Generative models** plugin, shows **Generated pictures** on its page: a grid the model made at five points of the training, the last one by the finished model. The grids start from the same noise, so you see the same pictures getting better; go back through them with the step buttons. For a VAE the first row is real pictures and the second what the model rebuilt from them. The files are in the model's `pictures` folder.
 
 A short training shows only the last grid when it ends within one epoch, and a model trained with FSDP makes none.
 

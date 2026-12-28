@@ -1,4 +1,4 @@
-"""Generators told what to make (``model_studio/conditions.py``): from a poor copy, from a source and an instruction,
+"""Generators told what to make (``modelwright_generative/conditions.py``): from a poor copy, from a source and an instruction,
 from a label or numbers."""
 
 from __future__ import annotations
@@ -11,10 +11,10 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
+from modelwright_generative.conditions import Conditioned, degraded, psnr
 
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
-from backend.core.engines.model_studio.conditions import Conditioned, degraded, psnr
 from backend.core.engines.model_studio.templates import get_template
 
 
@@ -86,10 +86,10 @@ def test_the_condition_decides_what_is_made(tmp_path: Path) -> None:
     result = _run("flow_matching", package, data, out, num_epochs=30, batch_size=32, options={"time_scale": 1.0})
     assert result["conditions"] == ["side"] and result["data_kind"] == "flow_matching_records"
 
+    from modelwright_generative.generative import flow_sample
     from safetensors.torch import load_file
 
     from backend.core.engines.ml.runtime.graph_runtime import build_model
-    from backend.core.engines.model_studio.generative import flow_sample
 
     model = build_model(out)
     model.load_state_dict(load_file(str(out / "weights.safetensors")))

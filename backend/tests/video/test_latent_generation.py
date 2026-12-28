@@ -1,4 +1,4 @@
-"""Latent diffusion: a generator that learns the codes of a trained autoencoder (``model_studio/latent.py``), and the
+"""Latent diffusion: a generator that learns the codes of a trained autoencoder (``modelwright_generative/latent.py``), and the
 video templates built on it."""
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from safetensors.torch import load_file
 
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
-from backend.core.engines.model_studio.latent import FOLDER, LatentSpace
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.trainer import build_module
@@ -26,7 +25,7 @@ from backend.core.engines.model_studio.validator import analyze
 from backend.core.features.samples.mp4 import encode_mp4
 
 use("modelwright-video")
-
+from modelwright_generative.latent import FOLDER, LatentSpace
 
 
 @pytest.fixture(scope="module", autouse=True)

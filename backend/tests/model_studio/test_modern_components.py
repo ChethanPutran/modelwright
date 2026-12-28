@@ -16,7 +16,6 @@ from backend.core.engines.model_studio.validator import analyze
 from .test_language_components import SEQ, _build, _package
 
 IMAGE_TOKENS = ("float32", ["B", 16, 16])
-COND = ("float32", ["B", 16])
 CASES = [
     (
         "pack.loop.LoopedTransformer@1",
@@ -26,12 +25,6 @@ CASES = [
     ),
     ("pack.attn.LatentAttention@1", {"d_model": 16, "num_heads": 4, "kv_rank": 6}, {"x": SEQ}, (2, 5, 16)),
     ("pack.attn.DifferentialAttention@1", {"d_model": 16, "num_heads": 4}, {"x": SEQ}, (2, 5, 16)),
-    (
-        "pack.diffusion.DiTBlock@1",
-        {"d_model": 16, "num_heads": 4, "hidden": 24},
-        {"x": IMAGE_TOKENS, "cond": COND},
-        (2, 16, 16),
-    ),
     (
         "pack.vision.Unpatchify@1",
         {"dim": 16, "channels": 3, "patch_size": 2, "image_size": 8},
@@ -43,12 +36,6 @@ CASES = [
         {"dim": 16, "channels": 3, "patch_size": 4, "patch_frames": 2, "image_size": 8, "frames": 8},
         {"x": IMAGE_TOKENS},
         (2, 3, 8, 8, 8),
-    ),
-    (
-        "pack.diffusion.LoopedDiT@1",
-        {"d_model": 16, "num_heads": 4, "hidden": 24, "layers": 2, "loops": 3},
-        {"x": IMAGE_TOKENS, "cond": COND},
-        (2, 16, 16),
     ),
 ]
 
@@ -92,18 +79,8 @@ def test_more_loops_compute_more_with_the_same_weights() -> None:
     assert not torch.allclose(one(x), four(x), atol=1e-3)
 
 
-def test_a_new_dit_block_is_the_identity_until_its_gates_open() -> None:
-    model = _module(*CASES[3][:3])
-    x, cond = torch.randn(2, 16, 16), torch.randn(2, 16)
-    assert torch.equal(model(x, cond), x)
-    modulation = next(m for name, m in model.named_modules() if name.endswith("modulation"))
-    torch.nn.init.normal_(modulation.weight)
-    assert not torch.allclose(model(x, cond), x)
-    assert not torch.allclose(model(x, cond), model(x, cond + 1))
-
-
 def test_unpatchify_puts_each_token_in_its_own_patch() -> None:
-    model = _module(*CASES[4][:3])
+    model = _module(*CASES[3][:3])
     proj = next(m for m in model.modules() if isinstance(m, torch.nn.Linear))
     torch.nn.init.ones_(proj.weight)
     x = torch.zeros(1, 16, 16)
@@ -113,7 +90,7 @@ def test_unpatchify_puts_each_token_in_its_own_patch() -> None:
 
 
 def test_unpatchify_clip_undoes_the_order_of_a_conv3d() -> None:
-    model = _module(*CASES[5][:3])
+    model = _module(*CASES[4][:3])
     proj = next(m for m in model.modules() if isinstance(m, torch.nn.Linear))
     torch.nn.init.ones_(proj.weight)
     clip = torch.zeros(1, 1, 8, 8, 8)
@@ -146,27 +123,10 @@ def test_every_template_validates_and_passes_gradients_to_every_weight(template_
     assert not a.errors, [d.message for d in a.errors]
     torch.manual_seed(0)
     model = _build(package)
-    if template["task_id"] in ("diffusion", "flow_matching"):
-        for module in model.modules():  # open the zero-initialised gates and output so gradients reach every layer
-            if isinstance(module, torch.nn.Linear) and not module.weight.any():
-                torch.nn.init.normal_(module.weight, std=0.02)
-        shape = (2, *(int(d) for d in package.definitions["Model"].inputs[0].type.shape[1:]))
-        inputs = [torch.randn(shape), torch.tensor([3.0, 40.0])]
-        for extra in package.definitions["Model"].inputs[2:]:  # a source clip, an instruction
-            inputs.append(torch.randn(shape) if extra.name == "source" else torch.randint(0, 259, (2, 12)))
-        out = model(*inputs)
-        assert out.shape == shape
-        loss = out.square().mean()
-    elif template["task_id"] == "vae":
-        clip = torch.randn(2, *(int(d) for d in package.definitions["Model"].inputs[0].type.shape[1:]))
-        recon, mu, logvar = model(clip)
-        assert recon.shape == clip.shape and mu.shape == logvar.shape
-        loss = recon.square().mean() + mu.square().mean() + logvar.square().mean()
-    else:
-        result = model(torch.randint(0, 8000, (2, 12)))
-        logits, aux = result if isinstance(result, tuple) else (result, torch.zeros(()))
-        assert logits.shape == (2, 12, 8000)
-        assert "head" in a.ties
-        loss = logits.logsumexp(-1).mean() + aux
+    result = model(torch.randint(0, 8000, (2, 12)))
+    logits, aux = result if isinstance(result, tuple) else (result, torch.zeros(()))
+    assert logits.shape == (2, 12, 8000)
+    assert "head" in a.ties
+    loss = logits.logsumexp(-1).mean() + aux
     loss.backward()
     assert [n for n, p in model.named_parameters() if p.grad is None] == []

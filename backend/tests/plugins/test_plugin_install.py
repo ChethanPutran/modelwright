@@ -133,6 +133,7 @@ def test_an_admin_installs_a_plugin_and_it_loads_without_a_restart(
     assert uv.pins == "numpy==2.3.1\npolars==1.9.0 ; python_version >= '3'"
     [_, install] = uv.commands
     assert install[-1].endswith("plugins/modelwright-rl") and install[:3] == ["uv", "pip", "install"]
+    assert "--no-editable" in install  # a plugin it requires is copied, not linked
     folder = str(tmp_path / "plugin_packages" / "rl")
     assert sys.path[-1] == folder and os.environ["PYTHONPATH"].endswith(folder)  # last: platform packages win
     assert [p.name for p in (tmp_path / "plugin_packages").iterdir()] == ["rl"]  # nothing half-made is left

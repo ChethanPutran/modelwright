@@ -15,7 +15,6 @@ from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates_language import language_templates
 from backend.core.engines.model_studio.templates_modern import modern_templates
-from backend.core.engines.model_studio.templates_multimodal import multimodal_templates
 from backend.core.engines.model_studio.validator import analyze, report
 from backend.core.platform.first_party import install_hint, provider
 
@@ -315,7 +314,7 @@ def _gallery() -> list[dict[str, Any]]:
     """The templates above, the language / vision-transformer ones and the recent ones, with the blank graph last."""
     base = _templates()
     blank = [t for t in base if t["id"] == "blank"]
-    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + multimodal_templates() + blank
+    return [t for t in base if t["id"] != "blank"] + language_templates() + modern_templates() + blank
 
 
 TEMPLATES = _gallery()

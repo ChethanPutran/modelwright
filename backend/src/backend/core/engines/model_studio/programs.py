@@ -1,7 +1,7 @@
-"""The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
+"""The built-in supervised trainer as a registered training program (ml/training/programs.py).
 
-Both own their loop (``kind="runner"``): these adapters map the shared ``ProgramParams`` onto their parameter classes,
-so every program is started the same way. Behaviour is that of ``train_graph`` and ``train_gan``.
+It owns its loop (``kind="runner"``): this adapter maps the shared ``ProgramParams`` onto its parameter class, so every
+program is started the same way. Behaviour is that of ``train_graph``.
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from typing import Any
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.programs import ProgramParams
-from backend.core.engines.model_studio.gan import GanTrainingParams, train_gan
 from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
 
 
@@ -44,30 +43,6 @@ def run_supervised(params: ProgramParams, hooks: RunHooks) -> dict[str, Any]:
             gradient_accumulation_steps=params.gradient_accumulation_steps,
             extras=params.extras,
             distributed=params.distributed,
-        ),
-        hooks,
-    )
-
-
-def run_gan(params: ProgramParams, hooks: RunHooks) -> dict[str, Any]:
-    """Options: ``discriminator_steps``."""
-    return train_gan(
-        GanTrainingParams(
-            package=params.package,
-            dataset_path=params.dataset_path,
-            output_dir=params.output_dir,
-            learning_rate=params.learning_rate,
-            batch_size=params.batch_size,
-            num_epochs=params.num_epochs,
-            max_steps=params.max_steps,
-            discriminator_steps=params.options.get("discriminator_steps", 1),
-            seed=params.seed,
-            device=params.device,
-            optimizer="adam" if params.optimizer == "adamw" else params.optimizer,
-            weight_decay=params.weight_decay,
-            mixed_precision=params.mixed_precision,
-            gradient_accumulation_steps=params.gradient_accumulation_steps,
-            extras=params.extras,
         ),
         hooks,
     )

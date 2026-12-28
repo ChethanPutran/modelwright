@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from modelwright_generative.samples import SMALL_GENERATOR, token_steps
+
 from backend.core.features.samples.catalog import Sample
-from backend.core.features.samples.library import _SMALL_CLIPS, _token_steps
 from modelwright_video import data_balls, data_jellyfish, data_rover
 
 SAMPLES = [
@@ -46,7 +47,7 @@ SAMPLES = [
         pipeline_template_id="video_enhancement",
         generate=data_jellyfish.jellyfish_zip,
         settings={
-            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 120, **_SMALL_CLIPS}
+            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 120, **SMALL_GENERATOR}
         },
         graph_template="video_enhancer",
         task_id="flow_matching",
@@ -62,7 +63,7 @@ SAMPLES = [
         pipeline_template_id="video_editing",
         generate=data_jellyfish.edits_zip,
         settings={
-            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 150, **_SMALL_CLIPS}
+            "training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 150, **SMALL_GENERATOR}
         },
         graph_template="video_editor",
         task_id="flow_matching",
@@ -77,7 +78,7 @@ SAMPLES = [
         estimate="about 20 minutes on CPU",
         pipeline_template_id="autoregressive_video",
         generate=data_jellyfish.jellyfish_zip,
-        settings=_token_steps(20),
+        settings=token_steps(20),
         graph_template="video_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "video_token_writer"},
@@ -92,7 +93,7 @@ SAMPLES = [
         estimate="about 30 minutes on CPU",
         pipeline_template_id="masked_video_generation",
         generate=data_jellyfish.jellyfish_zip,
-        settings=_token_steps(100),
+        settings=token_steps(100),
         graph_template="video_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "masked_video_generator"},
@@ -107,7 +108,7 @@ SAMPLES = [
         estimate="about 30 minutes on CPU",
         pipeline_template_id="video_world_model",
         generate=data_rover.rover_zip,
-        settings=_token_steps(30),
+        settings=token_steps(30),
         graph_template="video_tokenizer",
         task_id="tokenizer",
         more_graphs={"{generator_graph}": "video_world_model"},

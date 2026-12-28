@@ -52,9 +52,6 @@ CASES = [
         [3, 6, 10],
     ),
     ("pack.temporal.TCNBlock@1", {"in_channels": 4, "out_channels": 4}, {"x": ("float32", ["B", 4, 5])}, [3, 4, 5]),
-    ("pack.diffusion.TimestepEmbedding@1", {"dim": 9, "hidden": 16}, {"t": ("int64", ["B"])}, [3, 16]),
-    ("pack.vae.Reparameterize@1", {}, {"mu": ("float32", ["B", 5]), "logvar": ("float32", ["B", 5])}, [3, 5]),
-    ("pack.vae.GaussianKL@1", {}, {"mu": ("float32", ["B", 5]), "logvar": ("float32", ["B", 5])}, []),
     (
         "pack.gnn.GraphConv@1",
         {"in_features": 6, "out_features": 4},
@@ -142,7 +139,7 @@ def test_shape_errors_name_the_port() -> None:
 def test_pack_categories_are_served_with_the_catalog() -> None:
     served = catalog()
     ids = {c["id"] for c in served["categories"]}
-    assert {"ssm", "generative", "graph", "metric", "vision"} <= ids
+    assert {"ssm", "graph", "metric", "vision"} <= ids
     assert all(c.category in ids for c in COMPONENTS.values())
 
 

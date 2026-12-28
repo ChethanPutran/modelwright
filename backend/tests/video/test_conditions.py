@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from first_party_plugins import registered
-from model_studio.test_conditional_generation import _run, _template
+from generative.test_conditional_generation import _run, _template
 from PIL import Image
 
 from backend.core.engines.ml.modalities.data import DataError

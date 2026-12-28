@@ -5,17 +5,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
-from backend.core.engines.model_studio.templates_modern import DIT_FEATURES, DIT_IMAGE, DIT_PATCH
-from backend.core.engines.model_studio.templates_shared import (
+from modelwright_generative.templates_shared import (
     CLIP_FRAMES,
     CLIP_TOKENS,
     CUBE_FRAMES,
+    DIT_FEATURES,
+    DIT_IMAGE,
+    DIT_PATCH,
     QUANT_CHANNELS,
     QUANT_LEVELS,
     TOKENS,
     VAE_WIDTH,
 )
+
+from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
 from modelwright_video.templates_video import CLIP, _blended, _clip_from_tokens, _conv_residual, _same_size
 
 LAYERS = 4

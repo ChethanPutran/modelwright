@@ -10,11 +10,9 @@ import torch
 from api.test_project_from_template import API, check_featurized_start, client, stores  # noqa: F401 (fixtures)
 from fastapi.testclient import TestClient
 from first_party_plugins import registered, use, without_plugin_entries
+from generative.test_components import check_gradients
 from ml.test_image_text import _video_rows
 from model_studio.test_model_studio import _build, _model, _node, _template
-from model_studio.test_modern_components import (
-    test_every_template_validates_and_passes_gradients_to_every_weight as check_gradients,
-)
 
 from backend.core.engines.ml.modalities import get_modality
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig

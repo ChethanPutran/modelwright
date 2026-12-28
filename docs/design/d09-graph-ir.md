@@ -554,7 +554,8 @@ The validator never executes user code in the API process. Declarative and expre
 > on PyTorch as helper classes: `pack.loop.LoopedTransformer` (one set of blocks applied several times),
 > `pack.attn.LatentAttention` (multi-head latent attention: keys and values from a small shared latent),
 > `pack.attn.DifferentialAttention` (the difference of two attention maps), `pack.diffusion.DiTBlock` (adaLN-Zero
-> conditioning) and `pack.vision.Unpatchify` (patch tokens back to an image).
+> conditioning) and `pack.vision.Unpatchify` (patch tokens back to an image). Since 2026-12-29 the `pack.diffusion.*`, `pack.vae.*`,
+> `pack.quant.*` and `pack.flow.*` components are in the `modelwright-generative` plugin, under the same ids.
 
 > As implemented (`feat/component-packs`): besides `mgir-core` (`components.py`), `component_packs.py` registers
 > layers that have no single `torch.nn` class: `pack.ssm.DiagonalSSM` (S4D-style diagonal state space, FFT

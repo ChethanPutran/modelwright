@@ -4,8 +4,9 @@ by one another's generators, so their tokens and texts must have the same sizes.
 from __future__ import annotations
 
 from backend.core.engines.model_studio.templates_language import HEADS, WIDTH, _Graph
-from backend.core.engines.model_studio.templates_modern import DIT_IMAGE, DIT_PATCH
 
+DIT_IMAGE, DIT_PATCH, DIT_DEPTH = 32, 4, 4
+DIT_FEATURES = 16  # channels per pixel before the last layer
 INSTRUCTION = 32  # letters
 VOCAB = 260  # bytes and the special ids of the byte codec
 VAE_WIDTH = 96  # channels inside the autoencoders and tokenizers

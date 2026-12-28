@@ -17,14 +17,14 @@ from PIL import Image
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.training.programs import ProgramParams, run_program
 from backend.core.engines.model_studio.codegen import generate
-from backend.core.engines.model_studio.latent import TokenSpace
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
-from backend.core.engines.model_studio.token_programs import TokenAutoregressiveProgram, TokenMaskedProgram
 from backend.core.engines.model_studio.validator import analyze
 from backend.core.features.samples.mp4 import encode_mp4
 
 use("modelwright-video")
+from modelwright_generative.latent import TokenSpace
+from modelwright_generative.token_programs import TokenAutoregressiveProgram, TokenMaskedProgram
 from modelwright_video import data_rover
 from modelwright_video.templates_tokens import CLIP_TOKENS, TOKENS, token_templates
 
