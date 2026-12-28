@@ -18,15 +18,15 @@ Video modality: a folder of clips per class, featurized into an image folder of 
 
 ### Used by other packages (its public interface)
 
-`frames.read_frames`
+`frames.load_clip_pixels`, `frames.read_frames`
 
 ### Depends on
 
-No other backend package.
+`engines.ml.modalities.image`, `engines.ml.runtime`
 
 ### Imported by
 
-`engines.ml.runtime`
+`engines.ml.runtime`, `engines.model_studio`
 
 ### Settings read
 

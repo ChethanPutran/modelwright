@@ -164,6 +164,23 @@ HELPERS.update(
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         pixels = self.proj(x).transpose(1, 2)
         return nn.functional.fold(pixels, self.image_size, self.patch_size, stride=self.patch_size)''',
+        "MgirUnpatchifyClip": '''class MgirUnpatchifyClip(nn.Module):
+    """Clip from cube tokens: a linear map of [B, N, D] to pixels, laid out as [B, C, T, S, S]. The cubes are in the
+    order a flattened Conv3d gives: row by row, moment after moment. The map starts at zero, as in a diffusion
+    Transformer."""
+
+    def __init__(self, dim: int, channels: int, patch_size: int, patch_frames: int, image_size: int, frames: int) -> None:
+        super().__init__()
+        side = image_size // patch_size
+        self.cubes = (frames // patch_frames, side, side, channels, patch_frames, patch_size, patch_size)
+        self.shape = (channels, frames, image_size, image_size)
+        self.proj = nn.Linear(dim, channels * patch_frames * patch_size * patch_size)
+        nn.init.zeros_(self.proj.weight)
+        nn.init.zeros_(self.proj.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        cubes = self.proj(x).reshape(x.shape[0], *self.cubes)
+        return cubes.permute(0, 4, 1, 5, 2, 6, 3, 7).reshape(x.shape[0], *self.shape)''',
     }
 )
 
@@ -203,6 +220,21 @@ def _unpatchify(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
             port="x",
         )
     return {"out": x.with_shape([x.shape[0], sp.Integer(p["channels"]), sp.Integer(side), sp.Integer(side)])}
+
+
+def _unpatchify_clip(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    _sequence(x, "x", p["dim"], "dim", "Unpatchify clip", env)
+    side, frames = p["image_size"], p["frames"]
+    cubes = (side // p["patch_size"]) ** 2 * (frames // p["patch_frames"])
+    if env.equal(x.shape[1], sp.Integer(cubes), "cube count") is False:
+        raise ShapeError(
+            "E-SHAPE-002",
+            f"{frames} frames of {side} x {side} have {cubes} cubes of {p['patch_frames']} x {p['patch_size']} x "
+            f"{p['patch_size']}, but x is {fmt_shape(x)}",
+            port="x",
+        )
+    return {"out": x.with_shape([x.shape[0], *(sp.Integer(v) for v in (p["channels"], frames, side, side))])}
 
 
 def _loop_count(p: Params) -> int:
@@ -395,6 +427,45 @@ def modern_components() -> list[Component]:
             helpers=("MgirUnpatchify",),
             color=VISION_COLOR,
             inline=["patch_size"],
+        ),
+        Component(
+            id="pack.vision.UnpatchifyClip",
+            version=1,
+            category="vision",
+            label="Unpatchify clip",
+            summary="Cube tokens [B, N, D] back to a clip [B, C, T, S, S] through a linear layer",
+            inputs=[PortSpec("x", rank="[B, N, D]")],
+            outputs=["out"],
+            params=[
+                Param("dim", "int", minimum=1, description="Token width D", infer_from="x:-1"),
+                Param("channels", "int", default=3, minimum=1, description="Clip channels C"),
+                Param("patch_size", "int", default=4, minimum=1, description="Cube side in pixels"),
+                Param("patch_frames", "int", default=2, minimum=1, description="Frames in a cube"),
+                Param("image_size", "int", default=32, minimum=1, description="Frame side S"),
+                Param("frames", "int", default=8, minimum=1, description="Frames T"),
+            ],
+            rule=_unpatchify_clip,
+            count=lambda p: (p["dim"] + 1) * p["channels"] * p["patch_frames"] * p["patch_size"] ** 2,
+            member=lambda p: (
+                f"MgirUnpatchifyClip({p['dim']}, {p['channels']}, {p['patch_size']}, {p['patch_frames']}, "
+                f"{p['image_size']}, {p['frames']})"
+            ),
+            call=_call("x"),
+            checks=[
+                (
+                    lambda p: p["image_size"] % p["patch_size"] == 0,
+                    "image_size must be divisible by patch_size",
+                    "patch_size",
+                ),
+                (
+                    lambda p: p["frames"] % p["patch_frames"] == 0,
+                    "frames must be divisible by patch_frames",
+                    "patch_frames",
+                ),
+            ],
+            helpers=("MgirUnpatchifyClip",),
+            color=VISION_COLOR,
+            inline=["patch_size", "patch_frames"],
         ),
     ]
 

@@ -1,4 +1,5 @@
-"""Pictures a generative model makes while it trains: one PNG grid per preview, kept next to the model.
+"""Pictures a generative model makes while it trains: one grid per preview, kept next to the model: a PNG,
+or for clips a looping WebP animation.
 
 A training loop asks ``PreviewClock`` when a preview is due and gives ``save_pictures`` the samples; the run page lists
 them with ``list_pictures``. Every preview starts from the same noise, so the grids show one set of pictures getting
@@ -22,9 +23,12 @@ CELL_PIXELS = 64  # small pictures are enlarged to at least this, without smooth
 GAP = 2
 GAP_SHADE = 255
 IMAGE_RANK = 4  # [N, C, H, W]
+CLIP_RANK = 5  # [N, C, T, H, W]
+CLIP_COLUMNS = 4  # moving pictures are easier to follow when they are larger
+FRAME_MS = 150
 CHANNELS = (1, 3)
 
-_NAME = re.compile(r"^step-(\d+)\.png$")
+_NAME = re.compile(r"^step-(\d+)\.(?:png|webp)$")
 
 
 class PreviewClock:
@@ -43,8 +47,8 @@ class PreviewClock:
 
 
 def is_picture_shape(shape: list[int]) -> bool:
-    """Whether one sample of this shape ([C, H, W]) can be shown as a picture."""
-    return len(shape) == IMAGE_RANK - 1 and shape[0] in CHANNELS
+    """Whether one sample of this shape ([C, H, W], or [C, T, H, W] for a clip) can be shown."""
+    return len(shape) + 1 in (IMAGE_RANK, CLIP_RANK) and shape[0] in CHANNELS
 
 
 def _grid(samples: torch.Tensor, columns: int) -> Image.Image:
@@ -63,14 +67,20 @@ def _grid(samples: torch.Tensor, columns: int) -> Image.Image:
 
 
 def save_pictures(samples: torch.Tensor, model_dir: Path, step: int, columns: int = 8) -> Path | None:
-    """Write ``samples`` ([N, C, H, W], pixels in [-1, 1]) as the grid of ``step``; None when they are not pictures."""
-    if samples.dim() != IMAGE_RANK or not len(samples) or not is_picture_shape(list(samples.shape[1:])):
+    """Write ``samples`` ([N, C, H, W] or [N, C, T, H, W], pixels in [-1, 1]) as the grid of ``step``; None when they are
+    not pictures."""
+    if not len(samples) or not is_picture_shape(list(samples.shape[1:])):
         return None
     folder = model_dir / PICTURE_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"step-{step}.png"
+    clips = samples.dim() == CLIP_RANK
+    path = folder / f"step-{step}.{'webp' if clips else 'png'}"
     partial = path.with_suffix(".part")  # the run page may read the folder while this writes
-    _grid(samples, min(columns, len(samples))).save(partial, format="PNG")
+    if clips:
+        first, *others = [_grid(frame, min(CLIP_COLUMNS, len(samples))).convert("RGB") for frame in samples.unbind(2)]
+        first.save(partial, format="WEBP", save_all=True, append_images=others, duration=FRAME_MS, loop=0, quality=90)
+    else:
+        _grid(samples, min(columns, len(samples))).save(partial, format="PNG")
     partial.replace(path)
     return path
 

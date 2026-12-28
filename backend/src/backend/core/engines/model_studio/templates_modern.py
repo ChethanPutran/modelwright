@@ -23,6 +23,7 @@ SWIGLU_HIDDEN = 344  # about 8/3 of the width, the usual SwiGLU size
 RMS_NORM = "core.nn.RMSNorm@1"
 KV_RANK = 32
 DIT_IMAGE, DIT_PATCH, DIT_DEPTH = 32, 4, 4
+CLIP_FRAMES, CUBE_FRAMES = 8, 2  # of the video diffusion Transformer
 DIT_FEATURES = 16  # channels per pixel before the last layer
 
 
@@ -125,6 +126,38 @@ def tiny_dit() -> dict[str, Any]:
     return g.package({"prediction": g.add("blend", "core.nn.Conv2d@1", blend, {"x": x})})
 
 
+def video_dit() -> dict[str, Any]:
+    g = _Graph(
+        "video_dit",
+        f"Video diffusion Transformer (small): a noisy clip of {CLIP_FRAMES} frames of {DIT_IMAGE} x {DIT_IMAGE} pixels is "
+        f"cut into cubes of {CUBE_FRAMES} frames by {DIT_PATCH} x {DIT_PATCH} pixels. Every cube attends to every other one "
+        "in space and time, so the frames fit together. Train it with flow matching (velocity) or diffusion (noise).",
+        [
+            {"name": "x", "type": {"dtype": "float32", "shape": ["B", 3, CLIP_FRAMES, DIT_IMAGE, DIT_IMAGE]}},
+            {"name": "t", "type": {"dtype": "float32", "shape": ["B"]}},
+        ],
+        {"B": {"kind": "batch", "min": 1, "example": 8}},
+    )
+    cube = {"kernel_size": DIT_PATCH, "stride": DIT_PATCH, "kernel_size_time": CUBE_FRAMES, "stride_time": CUBE_FRAMES}
+    x = g.add("cubes", "core.nn.Conv3d@1", {"in_channels": 3, "out_channels": WIDTH, **cube}, {"x": "$in:x"})
+    x = g.add("line_up", "core.tensor.Flatten@1", {"start_dim": 2}, {"x": x})
+    x = g.add("tokens", "core.tensor.permute@1", {"dims": [0, 2, 1]}, {"x": x})
+    tokens = (CLIP_FRAMES // CUBE_FRAMES) * (DIT_IMAGE // DIT_PATCH) ** 2
+    x = g.add("positions", "core.nn.PositionalEmbedding@1", {"max_len": tokens, "dim": WIDTH}, {"x": x})
+    time = g.add("time", "pack.diffusion.TimestepEmbedding@1", {"dim": 128, "hidden": WIDTH}, {"t": "$in:t"}, side=1)
+    block = {"d_model": WIDTH, "num_heads": HEADS, "hidden": 4 * WIDTH}
+    for i in range(1, DIT_DEPTH + 1):
+        x = g.add(f"block{i}", "pack.diffusion.DiTBlock@1", block, {"x": x, "cond": time})
+    x = g.add("norm", "core.nn.LayerNorm@1", {"normalized_shape": WIDTH, "eps": 1e-6}, {"x": x})
+    size = {"image_size": DIT_IMAGE, "frames": CLIP_FRAMES, "patch_size": DIT_PATCH, "patch_frames": CUBE_FRAMES}
+    x = g.add("pixels", "pack.vision.UnpatchifyClip@1", {"dim": WIDTH, "channels": DIT_FEATURES, **size}, {"x": x})
+    x = g.add("act", "core.act.SiLU@1", {}, {"x": x})
+    # As in tiny_dit: blends the borders of the cubes, here in space and in time.
+    blend = {"in_channels": DIT_FEATURES, "out_channels": 3, "kernel_size": 3, "padding": 1}
+    blend |= {"kernel_size_time": 3, "padding_time": 1}
+    return g.package({"prediction": g.add("blend", "core.nn.Conv3d@1", blend, {"x": x})})
+
+
 def modern_templates() -> list[dict[str, Any]]:
     """Gallery entries (the fields of ``templates._templates``)."""
     lm = {"modality": "text", "task": "Language modeling", "task_id": "language_modeling"}
@@ -170,5 +203,15 @@ def modern_templates() -> list[dict[str, Any]]:
             "description": "Generates 32 × 32 images; train it with the diffusion or the flow-matching program.",
             "rank": 1,
             "package": tiny_dit(),
+        },
+        {
+            "id": "video_dit",
+            "name": "Video diffusion Transformer",
+            "modality": "video",
+            "task": "Video generation",
+            "task_id": "flow_matching",
+            "description": f"Generates clips of {CLIP_FRAMES} frames of 32 × 32 with attention across space and time.",
+            "rank": 3,
+            "package": video_dit(),
         },
     ]

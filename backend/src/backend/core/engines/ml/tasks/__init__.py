@@ -71,11 +71,11 @@ TASKS.register(
 )
 TASKS.register(
     "diffusion",
-    Task("diffusion", "Diffusion (DDPM)", ("loss", "moment_gap"), (), ("image", "tabular")),
+    Task("diffusion", "Diffusion (DDPM)", ("loss", "moment_gap"), (), ("image", "video", "tabular")),
 )
 TASKS.register(
     "flow_matching",
-    Task("flow_matching", "Flow matching", ("loss", "moment_gap"), (), ("image", "tabular")),
+    Task("flow_matching", "Flow matching", ("loss", "moment_gap"), (), ("image", "video", "tabular")),
 )
 
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import copy
+import io
 import json
+import zipfile
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -12,7 +14,7 @@ import numpy as np
 import pytest
 
 from backend.core.engines.ml.modalities.data import DataError, frame_groups, split_indices
-from backend.core.engines.ml.modalities.video.frames import frame_indices, sample_frames
+from backend.core.engines.ml.modalities.video.frames import frame_indices, load_clip_pixels, sample_frames
 
 FRAMES = 8
 SIDE = 16
@@ -271,3 +273,16 @@ def test_a_3d_cnn_learns_motion_and_serves_clips(tmp_path: Path, monkeypatch: py
     assert client.post("/predict", json={"clips": [clips[0][:3]]}).status_code == 200  # short clips repeat frames
     refused = client.post("/predict", json={"images": clips[0][:1]})
     assert refused.status_code == 400 and "'clips'" in refused.json()["detail"]
+
+
+def test_a_generator_reads_videos_and_their_sampled_frames_alike(tmp_path: Path) -> None:
+    from backend.core.features.samples.data_media import moving_balls_zip
+
+    with zipfile.ZipFile(io.BytesIO(moving_balls_zip()[1])) as archive:
+        archive.extractall(tmp_path)
+    [videos] = [d for d in tmp_path.iterdir() if d.is_dir()]
+    sample_frames(str(videos), tmp_path / "frames", frames_per_clip=4, frame_size=32)
+    clips = load_clip_pixels(videos, (3, 4, 32, 32))
+    frames = load_clip_pixels(tmp_path / "frames", (3, 4, 32, 32))
+    assert clips.shape == frames.shape and clips.shape[1:] == (3, 4, 32, 32)
+    assert np.abs(clips - frames).mean() < 0.02  # the frames were resized once more on the way

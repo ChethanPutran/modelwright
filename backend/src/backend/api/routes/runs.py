@@ -245,7 +245,7 @@ async def get_picture(
     for _, folder in run_insights.picture_steps(snapshot, node_id):
         for at, path in await asyncio.to_thread(list_pictures, folder):
             if at == step and _in_allowed_roots(str(path)):
-                return FileResponse(path, media_type="image/png")
+                return FileResponse(path, media_type=f"image/{path.suffix[1:]}")
     raise HTTPException(status_code=404, detail="The run has no such picture")
 
 

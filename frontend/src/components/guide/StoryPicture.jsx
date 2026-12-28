@@ -1,10 +1,11 @@
-// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the forest of ForestPictures.jsx, a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the forest of ForestPictures.jsx, the sea of JellyfishPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
 import { Galaxies, NoiseToGalaxy } from './GalaxyPictures.jsx';
 import { Logbook, ShipAtSea } from './LogbookPictures.jsx';
 import { ClipAndQuestion, ForestCamera } from './ForestPictures.jsx';
 import { Messages, PowerGrid } from './GridPictures.jsx';
+import { JellyfishAtSea, NoiseToFilm } from './JellyfishPictures.jsx';
 import { ClipToCubes, StormRadar } from './StormPictures.jsx';
 import { PictureToWords, Street } from './StreetPictures.jsx';
 import { Survey, Wells } from './WellPictures.jsx';
@@ -64,6 +65,8 @@ const PICTURES = {
   wells: { draw: Wells, label: 'Wells of different depths; some end in a layer of the ground that holds arsenic' },
   survey: { draw: Survey, label: 'A table of wells with missing readings and a row that is there twice' },
   galaxies: { draw: Galaxies, label: 'Many galaxies, some with spiral arms and some smooth' },
+  jellyfish: { draw: JellyfishAtSea, label: 'Three glowing jellyfish swim in dark water' },
+  noise_to_film: { draw: NoiseToFilm, label: 'Three pictures of noise turn into three pictures of a swimming jellyfish' },
   noise_to_galaxy: { draw: NoiseToGalaxy, label: 'Four pictures in a row: noise turns into a spiral galaxy' },
   ship_at_sea: { draw: ShipAtSea, label: 'A sailing ship on the waves' },
   logbook: { draw: Logbook, label: 'A handwritten logbook entry, and the same weather as a clean record' },
