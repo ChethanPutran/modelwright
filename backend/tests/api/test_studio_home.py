@@ -42,7 +42,6 @@ from backend.core.features.samples import (
     data,
     data_galaxies,
     data_logbooks,
-    data_street,
 )
 from backend.core.features.workspace import empty_states
 from backend.core.features.workspace import store as workspace_store
@@ -457,40 +456,6 @@ def test_logbook_entries_fit_the_model_and_agree_with_their_records() -> None:
         entry = row["source"].lower()
         assert day[:4] in entry and bar in entry and sky in entry
         assert data_logbooks.WINDS[int(force)] in entry and (wind == "-") == (force == "0")
-
-
-@pytest.mark.parametrize("family", ["graph", "vlm"])
-def test_captions_train_a_graph_or_a_pretrained_model(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, family: str
-) -> None:
-    from backend.core.features.stages.training import TrainingHandler
-
-    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "street_eyes"})
-    assert response.status_code == 201, response.text
-    training = response.json()["stages"]["training"]
-    assert training["program_options"] == "target_field=caption"
-    job = build_job("training", {**training, "model_type": family}, "Training")
-    taken: list[str] = []
-
-    async def route(name: str) -> dict[str, Any]:
-        taken.append(name)
-        return {}
-
-    monkeypatch.setattr(TrainingHandler, "_train_graph", lambda self, job, dataset: route("graph"))
-    monkeypatch.setattr(TrainingHandler, "_train_vlm", lambda self, job, dataset: route("vlm"))
-    asyncio.run(TrainingHandler()._execute(job))
-    assert taken == [family]
-
-
-def test_street_pictures_are_named_by_captions_the_model_can_write() -> None:
-    made = data_street.street_zip()[1]
-    assert made == data_street.street_zip()[1]
-    archive = zipfile.ZipFile(io.BytesIO(made))
-    rows = [json.loads(line) for line in archive.read("manifest.jsonl").decode().splitlines()]
-    assert {row["image"] for row in rows} == set(archive.namelist()) - {"manifest.jsonl"}
-    captions = [row["caption"] for row in rows]
-    assert len(captions) == data_street.STREET_PICTURES and max(map(len, captions)) < 64  # with the end mark
-    assert 0.2 < mean("empty" in caption for caption in captions) < 0.3
 
 
 def test_a_viewer_may_record_their_own_tour() -> None:

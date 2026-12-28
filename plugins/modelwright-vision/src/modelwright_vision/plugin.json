@@ -1,0 +1,11 @@
+{
+  "name": "modelwright-vision",
+  "version": "0.1.0",
+  "description": "Pictures with words and boxes: fine-tuning of vision-language models, labelled boxes as a data type, and templates, a sample and a guided project for captions.",
+  "kinds": [
+    "training_backend",
+    "modality",
+    "content"
+  ],
+  "plugin_api": "2.1"
+}

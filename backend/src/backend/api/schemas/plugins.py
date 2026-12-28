@@ -14,6 +14,7 @@ PluginKindId = Literal[
     "component",
     "stage",
     "training_program",
+    "training_backend",
     "modality",
     "optimization",
     "evaluator",

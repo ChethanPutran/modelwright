@@ -57,14 +57,12 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_notification_settings_and_events.py`
-- `backend/tests/api/test_studio_home.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_light_finetuning.py`
-- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
@@ -85,5 +83,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/timeseries/test_windows.py`
 - `backend/tests/video/test_latent_generation.py`
 - `backend/tests/video/test_video.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

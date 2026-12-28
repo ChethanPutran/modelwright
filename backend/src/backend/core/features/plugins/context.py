@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
+from backend.core.engines.ml.backends import BACKENDS, Backend
 from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
 from backend.core.engines.ml.evaluation.metrics import Metric, add_metric
@@ -147,6 +148,12 @@ class PluginContext:
         (``"package.module:attr"``, a loop or a runner as ``kind`` says) is imported when a step runs it."""
         self._require_kind("training_program")
         self._add(PROGRAMS, program.name, program)
+
+    def register_training_backend(self, backend: Backend) -> None:
+        """Add a way to build and train models (kind ``training_backend``): its ``trainer`` (``"package.module:function"``)
+        is imported when a step trains one of its tasks on one of its data types."""
+        self._require_kind("training_backend")
+        self._add(BACKENDS, backend.name, backend)
 
     def register_optimization(self, method: OptimizationMethod) -> None:
         """Add an optimization method (kind ``optimization``): the Optimization step lists it after the built-in ones

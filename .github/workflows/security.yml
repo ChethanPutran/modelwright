@@ -39,7 +39,7 @@ jobs:
         working-directory: backend
         # The plugin extras: the packages the first-party plugins bring (their own sources are not packages to audit).
         run: >-
-          uv export --frozen --extra cpu --extra plugin-polars --extra plugin-spark --extra plugin-web-text --extra plugin-rl --extra plugin-robotics --extra plugin-sciml --extra plugin-onnx --extra plugin-graph --extra plugin-3d --extra plugin-timeseries --extra plugin-audio --extra plugin-video
+          uv export --frozen --extra cpu --extra plugin-polars --extra plugin-spark --extra plugin-web-text --extra plugin-rl --extra plugin-robotics --extra plugin-sciml --extra plugin-onnx --extra plugin-graph --extra plugin-3d --extra plugin-timeseries --extra plugin-audio --extra plugin-video --extra plugin-vision
           --no-hashes --no-emit-project --no-emit-local > "${RUNNER_TEMP}/requirements.txt"
       # Ignored advisories (each has an ISSUES.md row; remove the flag once a fixed release is locked):
       # CVE-2026-137940 (pillow ImageMath INT32_MIN / -1 crash): no fixed pillow release yet and the backend never

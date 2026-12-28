@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -102,9 +103,14 @@ def test_edit_applies_broadcasts_and_saves(tmp_path: Path, monkeypatch: pytest.M
                 "2",
             )
 
-            stored = client.get(f"/api/v1/model-graphs/{graph_id}").json()["package"]
-            head = next(n for n in stored["definitions"]["Model"]["nodes"] if n["id"] == "head")
-            assert head["params"]["out_features"] == 2
+            def saved_features() -> int:
+                stored = client.get(f"/api/v1/model-graphs/{graph_id}").json()["package"]
+                return int(next(n for n in stored["definitions"]["Model"]["nodes"] if n["id"] == "head")["params"]["out_features"])
+
+            deadline = time.monotonic() + 5  # the edit is sent to everyone just before the working copy is written
+            while saved_features() != 2 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert saved_features() == 2
 
             room = client.get(_url(graph_id), headers=RAVI).json()
             assert room["version"] == 1 and room["validated_by_server"] is True

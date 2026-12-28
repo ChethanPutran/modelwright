@@ -174,6 +174,21 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "vision",
+        "Vision",
+        "training_backend",
+        "Pictures with words and boxes: fine-tuning of vision-language models, captioning models and labelled boxes.",
+        provides={
+            "training_backend": {"hf-vlm": "a pretrained vision-language model"},
+            "modality": {"image_annotation": "Image and boxes"},
+            "pipeline_template": {"image_captioning": "Image captioning"},
+            "graph_template": {
+                "image_captioner": "Image captioner",
+                "image_question_classifier": "Image + question classifier",
+            },
+        },
+    ),
 )
 
 

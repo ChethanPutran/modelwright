@@ -65,7 +65,6 @@ MODALITIES.register("tabular", "backend.core.engines.ml.modalities.tabular.modal
 MODALITIES.register("image", "backend.core.engines.ml.modalities.image.modality:IMAGE")
 MODALITIES.register("image_text", "backend.core.engines.ml.modalities.image_text.modality:IMAGE_TEXT")
 MODALITIES.register("multimodal", "backend.core.engines.ml.modalities.multimodal.modality:MULTIMODAL")
-MODALITIES.register("image_annotation", "backend.core.engines.ml.modalities.image_annotation.modality:IMAGE_ANNOTATION")
 
 
 def get_modality(name: str | None = None) -> Modality:

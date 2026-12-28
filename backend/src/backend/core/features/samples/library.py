@@ -7,7 +7,6 @@ from typing import Any
 from backend.core.features.samples import (
     data,
     data_language,
-    data_media,
     data_multimodal,
 )
 from backend.core.features.samples.catalog import Sample
@@ -264,18 +263,6 @@ SAMPLES: list[Sample] = [
         },
         graph_template="tiny_dit",
         task_id="diffusion",
-    ),
-    Sample(
-        id="captioned_shapes",
-        title="Captioned shapes",
-        modality="image_text",
-        modality_label="Images and text",
-        description="Fine-tune a small vision-language model to say what a picture shows.",
-        data_summary=f"{data_media.CAPTIONED_IMAGES} generated pictures with captions",
-        estimate="downloads SmolVLM-256M first; a GPU is advised",
-        pipeline_template_id="image_captioning",
-        generate=data_media.captioned_shapes_zip,
-        settings={"featurize": {"dataset_path": "{dataset}"}, "training": {"max_steps": 100, "batch_size": "2"}},
     ),
     Sample(
         id="shapes_both_ways",

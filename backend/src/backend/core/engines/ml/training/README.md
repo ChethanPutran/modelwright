@@ -51,7 +51,6 @@ None.
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_muon.py`
-- `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
@@ -74,5 +73,7 @@ None.
 - `backend/tests/shared_memory/test_gang.py`
 - `backend/tests/video/test_latent_generation.py`
 - `backend/tests/video/test_token_generation.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
 
 <!-- module-facts:end -->

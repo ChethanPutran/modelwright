@@ -22,7 +22,7 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
   diffusion Transformer on 800 simulated galaxies with flow matching and watch its pictures turn from noise into galaxies.
 - **Ship's log** (about 15 minutes): old logbooks hold weather from long before there were weather stations at sea. You
   train an encoder-decoder Transformer to turn their entries into clean records, and read its answers beside the right ones.
-- **Street eyes** (about 15 minutes): an app that tells a blind person what a camera sees. You train an encoder-decoder that
+- **Street eyes** (about 15 minutes, with the Vision plugin): an app that tells a blind person what a camera sees. You train an encoder-decoder that
   cuts drawn street pictures into tiles and writes a sentence about them. It is never meant for crossing a real road.
 - **Storm watch** (about 10 minutes, with the Video plugin): a rain radar that warns of storms before they get worse. You sample frames from radar
   clips and train a video Transformer that tells growing storms from fading ones, which no single frame shows.
@@ -329,6 +329,10 @@ forms and the templates that need it say so. Models you have already trained kee
 recognise, make, restore, edit and continue clips, and the guided projects Forest camera, Storm watch and Deep-sea film.
 The template Joint audio and video needs both plugins, Audio and Video.
 
+**Vision** brings fine-tuning of pretrained vision-language models, the Image and boxes data type, starter models that write
+captions or answer questions about pictures, the sample Captioned shapes and the guided project Street eyes. Plain pictures,
+and pictures with captions as data for your own graphs, need no plugin.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -492,6 +496,8 @@ The profile reads at most the first 200,000 rows or 100,000 records and says so 
 
 ## Image-caption data and vision-language models
 
+Fine-tuning a vision-language model needs the **Vision** plugin (see [Plugins](#plugins)); preparing the data does not.
+
 Collect pairs with a **Data collection** step whose only scraper is **Image-caption pairs**: it searches Wikimedia Commons for the topic (every file states its licence), or reads the pages you list under *Pages to read images from* (captions come from `figcaption` or `alt` text). It follows `robots.txt`, skips pages and images that say `noai`/`noimageai`, keeps only jpeg, png and webp within the size limits, drops duplicates, and keeps items with no stated licence only if you tick *Keep images with no stated licence*. Collecting images raises copyright and privacy questions the platform cannot settle for you; the licensed Commons source is the safe default. *Safety filter* **NSFW classifier** also runs a Hub model on every image and stops the run if it cannot load. The step's output is an image-caption dataset.
 
 Import an image dataset from the Hub with a caption column (**Data → Sources**, the import's `caption_column`; a licence that is not clearly open needs `accept_license`), or lay out a folder yourself: `images/` plus `manifest.jsonl` with one `{"image": "images/a.jpg", "caption": "..."}` per line. Video-and-caption (`videos/`), audio-and-transcript (`audio/`, field `transcript`) and image-and-boxes (`images/` plus `annotations.jsonl`) datasets use the same idea.
@@ -556,7 +562,7 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 | Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
 | Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
 | Shape painter | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes; watch the pictures on the run page |
-| Captioned shapes | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
+| Captioned shapes (Vision plugin) | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |
 | Moving balls (Video plugin) | video | a 3D CNN sees which way things move | under a minute |
 | Captioned clips (Video plugin) | video and text | check and split the data (no training yet) | seconds |
 | Rings, trees and communities (Graph networks plugin) | graphs | tell networks apart by their structure | under a minute |

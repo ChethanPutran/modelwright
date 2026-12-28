@@ -24,22 +24,20 @@ import logging
 import math
 import shutil
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.modalities.image_text.data import Pair
 from backend.core.engines.ml.modalities.image_text.featurize import split_of
-from backend.core.engines.ml.modalities.multimodal.pairs import PROMPT_KEY, vlm_pairs
+from backend.core.engines.ml.modalities.image_text.vlm import PairBatcher, VLMTrainingParams
+from backend.core.engines.ml.modalities.multimodal.pairs import vlm_pairs
 from backend.core.engines.ml.modalities.text.trainer import latest_checkpoint
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.runtime.vlm_runtime import DEFAULT_PROMPT, caption_images, chat_messages
-from backend.core.engines.ml.training.options import DistributedConfig
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 
 if TYPE_CHECKING:
-    import torch
     import torch.nn as nn
 
 logger = logging.getLogger(__name__)
@@ -51,44 +49,6 @@ MIN_IMAGES_FOR_VALIDATION_SPLIT = 5
 ADAPTER_DIR, PROJECTOR_FILE, OPTIMIZER_FILE, STATE_FILE = "adapter", "projector.pt", "optimizer.pt", "state.json"
 SHARDED = ("fsdp", "deepspeed")  # strategies whose checkpoint every rank takes part in
 SCHEDULERS = ("linear", "cosine", "constant")
-
-
-@dataclass
-class VLMTrainingParams:
-    dataset_path: str
-    output_dir: str
-    model_name: str  # a Hub id or a local folder with the model and its processor
-    prompt: str = DEFAULT_PROMPT  # what the user asks; the caption is the answer
-    learning_rate: float = 1e-4
-    num_epochs: float = 1.0
-    max_steps: int = 200  # 0 = epochs decide
-    batch_size: int = 4
-    gradient_accumulation_steps: int = 1
-    max_length: int = 64  # caption tokens kept
-    weight_decay: float = 0.0
-    warmup_ratio: float = 0.05
-    scheduler: str = "cosine"  # linear | cosine | constant
-    grad_clip: float = 1.0  # 0 = off
-    mixed_precision: str = "no"  # no | bf16 | fp16 (GPU only)
-    seed: int = 42
-    data_seed: int | None = None  # the validation split (None = seed)
-    lora_r: int = 8
-    lora_alpha: int = 16
-    lora_dropout: float = 0.05
-    train_projector: bool = True
-    validation_split: float = 0.1  # used when the dataset has no validation split; carved out by image
-    early_stopping_patience: int = 0  # evaluations without a lower eval loss (0 = off)
-    target_metric: str = ""  # eval_loss | eval_perplexity
-    target_op: str = "<="
-    target_value: float = 0.0
-    checkpoint_steps: int = 0  # 0 = checkpoint only when stopped
-    save_total_limit: int | None = 2  # None = no rotation (a retention policy prunes instead)
-    keep_checkpoints: bool = False  # keep checkpoints/ after a completed run
-    resume_from: str | None = None  # an earlier output_dir: continue from its newest checkpoint
-    sample_count: int = 3  # captions generated after training
-    max_new_tokens: int = 32
-    device: str = "auto"  # auto | cpu | cuda
-    distributed: DistributedConfig = field(default_factory=DistributedConfig)  # ddp over several GPUs; not fsdp
 
 
 def _side(name: str) -> str:
@@ -129,62 +89,6 @@ def _split(params: VLMTrainingParams) -> tuple[list[Pair], list[Pair]]:
     if not train:
         raise ValueError(f"No training pairs in {params.dataset_path}")
     return train, val
-
-
-class PairBatcher:
-    """Turns pairs into model inputs: a chat of (image, prompt) answered by the caption, loss on the caption only."""
-
-    def __init__(self, processor: Any, model: Any, prompt: str, max_length: int) -> None:
-        self.processor, self.prompt, self.max_length = processor, prompt, max_length
-        self.tokenizer = processor.tokenizer
-        cfg = getattr(model.config, "image_token_id", None) or getattr(model.config, "image_token_index", None)
-        self.image_token_id = cfg
-        self.tokenizer.padding_side = "right"
-
-    def _prompt_of(self, pair: Pair) -> str:
-        """The row's own prompt (a multimodal example's text parts) or the run's."""
-        return str(pair.extra.get(PROMPT_KEY) or self.prompt)
-
-    def _caption(self, caption: str) -> str:
-        ids = self.tokenizer(caption, add_special_tokens=False)["input_ids"][: self.max_length]
-        return str(self.tokenizer.decode(ids))
-
-    def _images(self, pairs: list[Pair]) -> list[Any]:
-        from PIL import Image
-
-        images = []
-        for pair in pairs:
-            with Image.open(pair.image) as img:
-                images.append(img.convert("RGB"))
-        return images
-
-    def batch(self, pairs: list[Pair]) -> dict[str, torch.Tensor]:
-        images = self._images(pairs)
-        full = [
-            self.processor.apply_chat_template(
-                chat_messages(self._prompt_of(p), self._caption(p.caption)), add_generation_prompt=False
-            )
-            for p in pairs
-        ]
-        asked = [
-            self.processor.apply_chat_template(chat_messages(self._prompt_of(p)), add_generation_prompt=True)
-            for p in pairs
-        ]
-        inputs = self.processor(images=images, text=full, return_tensors="pt", padding=True)
-        prompt_len = self.processor(images=images, text=asked, return_tensors="pt", padding=True)["attention_mask"].sum(
-            1
-        )
-        labels = inputs["input_ids"].clone()
-        for row, n in enumerate(prompt_len.tolist()):
-            labels[row, :n] = -100
-        labels[inputs["attention_mask"] == 0] = -100
-        if self.image_token_id is not None:
-            labels[inputs["input_ids"] == self.image_token_id] = -100
-        inputs["labels"] = labels
-        return dict(inputs)
-
-    def generate(self, model: Any, pair: Pair, max_new_tokens: int, device: Any) -> str:
-        return caption_images(model, self.processor, self._images([pair]), self._prompt_of(pair), max_new_tokens)[0]
 
 
 def _stream(pairs: list[Pair], batch_size: int, seed: int, rank: int = 0, world: int = 1) -> Any:
@@ -240,7 +144,12 @@ def _save_checkpoint(
     if ctx is not None and strategy in SHARDED:
         torch.distributed.barrier()  # every shard is written before the step file says the checkpoint is whole
     if ctx is None or ctx.rank == 0:
-        saved = {"step": step, "history": history[-200:], "strategy": strategy, "world_size": ctx.world_size if ctx else 1}
+        saved = {
+            "step": step,
+            "history": history[-200:],
+            "strategy": strategy,
+            "world_size": ctx.world_size if ctx else 1,
+        }
         (target / STATE_FILE).write_text(json.dumps(saved), encoding="utf-8")
         if limit:
             found = sorted(
@@ -310,7 +219,9 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
 
     if params.distributed.is_distributed:
         if params.distributed.distributed_strategy == "deepspeed" and params.mixed_precision == "fp16":
-            raise ValueError("DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)")
+            raise ValueError(
+                "DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)"
+            )
         if distributed.current() is None:
             return distributed.launch(_train_vlm, params, params.distributed, hooks or RunHooks())
     return _train_vlm(params, hooks or RunHooks())
@@ -393,8 +304,14 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
     engine: Any = None
     if is_ds:
         engine, optimizer, scheduler = distributed.deepspeed_engine(
-            model, trainable, optimizer, scheduler, params.distributed.zero_stage,
-            micro_batch=params.batch_size, accumulation=params.gradient_accumulation_steps, clip=params.grad_clip,
+            model,
+            trainable,
+            optimizer,
+            scheduler,
+            params.distributed.zero_stage,
+            micro_batch=params.batch_size,
+            accumulation=params.gradient_accumulation_steps,
+            clip=params.grad_clip,
         )
         wrapped = engine
 
@@ -417,7 +334,9 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
 
     def evaluate() -> float:
         if ctx is not None and not is_main and not is_fsdp:
-            return agreed(0.0)  # rank 0 scores the validation split and shares the loss (a sharded model needs every rank)
+            return agreed(
+                0.0
+            )  # rank 0 scores the validation split and shares the loss (a sharded model needs every rank)
         model.eval()
         total, n = 0.0, 0
         with torch.no_grad():
@@ -510,7 +429,12 @@ def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
             f" · eval loss {entry['eval_loss']:.3f}" if "eval_loss" in entry else ""
         )
         run.report(10 + 80 * step / max_steps, message, {"step": step, "max_steps": max_steps, "last": entry})
-        if params.checkpoint_steps and step % params.checkpoint_steps == 0 and step < max_steps and (is_main or sharded):
+        if (
+            params.checkpoint_steps
+            and step % params.checkpoint_steps == 0
+            and step < max_steps
+            and (is_main or sharded)
+        ):
             _save_checkpoint(
                 model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history, ctx, engine
             )

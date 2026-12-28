@@ -329,6 +329,15 @@ def _missing_modalities() -> list[dict[str, Any]]:
     ]
 
 
+def _missing_backend(name: str) -> dict[str, Any]:
+    """Marks an option as disabled, with the plugin to install, when its training backend is not here."""
+    from backend.core.engines.ml.backends import BACKENDS
+    from backend.core.platform.first_party import install_hint, provider
+
+    plugin = provider("training_backend", name)
+    return {"disabled": True, "note": install_hint(plugin)} if plugin is not None and name not in BACKENDS else {}
+
+
 def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
@@ -581,7 +590,7 @@ def _training() -> dict[str, Any]:
                     _opt(GRAPH_FAMILY, "Custom graph (Model Studio)"),
                     _opt("t5", "T5 / BART (encoder-decoder)", disabled=True),
                     _opt("vit", "Vision Transformer", disabled=True),
-                    _opt("vlm", "Vision-language model (LoRA fine-tune; image and caption data)"),
+                    _opt("vlm", "Vision-language model (LoRA fine-tune; image and caption data)", **_missing_backend("hf-vlm")),
                 ],
             ),
             _field(

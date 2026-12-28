@@ -5,18 +5,28 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 import torch
+from first_party_plugins import registered, use
+from ml.vlm_fixtures import build_pairs, build_tiny_vlm
 
 from backend.core.engines.ml.modalities.image_text.data import Pair
-from backend.core.engines.ml.modalities.image_text.trainer import VLMTrainingParams, _stream, train_vlm
+from backend.core.engines.ml.modalities.image_text.vlm import VLMTrainingParams
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.options import DistributedConfig
 
-from .vlm_fixtures import build_pairs, build_tiny_vlm
+use("modelwright-vision")
+from modelwright_vision.trainer import _stream, train_vlm
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-vision"):
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -99,8 +109,13 @@ def test_two_nodes_train_one_model_together(tiny: Path, tmp_path: Path) -> None:
 
     def node(rank: int) -> dict[str, Any]:
         distributed = DistributedConfig(
-            distributed_strategy="ddp", num_processes=1, num_nodes=2, node_rank=rank,
-            master_addr="127.0.0.1", master_port=port, distributed_backend="gloo",
+            distributed_strategy="ddp",
+            num_processes=1,
+            num_nodes=2,
+            node_rank=rank,
+            master_addr="127.0.0.1",
+            master_port=port,
+            distributed_backend="gloo",
         )
         return train_vlm(_params(tiny, tmp_path, distributed=distributed), RunHooks(report=lambda p, m, x: None))
 
@@ -117,7 +132,8 @@ def test_fsdp_trains_a_sharded_model_and_saves_the_whole_one(tiny: Path, tmp_pat
     reports: list[str] = []
     fsdp = DistributedConfig(distributed_strategy="fsdp", num_processes=2, distributed_backend="gloo")
     result = train_vlm(
-        _params(tiny, tmp_path, distributed=fsdp, gradient_accumulation_steps=2), RunHooks(report=lambda p, m, x: reports.append(m))
+        _params(tiny, tmp_path, distributed=fsdp, gradient_accumulation_steps=2),
+        RunHooks(report=lambda p, m, x: reports.append(m)),
     )
     assert result["distributed"]["strategy"] == "fsdp" and result["distributed"]["world_size"] == 2
     assert result["metrics"]["steps"] == 4 and result["parameters"]["trainable"] > 0
@@ -127,7 +143,9 @@ def test_fsdp_trains_a_sharded_model_and_saves_the_whole_one(tiny: Path, tmp_pat
     before = AutoModelForImageTextToText.from_pretrained(str(tiny)).state_dict()
     after = AutoModelForImageTextToText.from_pretrained(str(tmp_path / "out")).state_dict()
     changed = {k for k in before if k in after and not torch.equal(before[k], after[k])}
-    assert any("language_model" in k and "q_proj" in k for k in changed) and not any("vision_tower" in k for k in changed)
+    assert any("language_model" in k and "q_proj" in k for k in changed) and not any(
+        "vision_tower" in k for k in changed
+    )
     assert all(v.shape == after[k].shape for k, v in before.items() if k in after)  # whole tensors, not shards
     assert len(result["samples"]) >= 1
 
@@ -154,7 +172,9 @@ def test_a_fully_sharded_run_checkpoints_and_resumes_to_the_same_result(tiny: Pa
     resumed = train_vlm(_params(tiny, tmp_path / "resumed", resume_from=str(tmp_path / "whole" / "out"), **kept))
     assert resumed["metrics"]["steps"] == 4
     assert [h["step"] for h in resumed["history"]] == [1, 2, 3, 4]  # the first two come from the checkpoint
-    assert [h["loss"] for h in resumed["history"]][2:] == pytest.approx([h["loss"] for h in whole["history"]][2:], rel=5e-3)
+    assert [h["loss"] for h in resumed["history"]][2:] == pytest.approx(
+        [h["loss"] for h in whole["history"]][2:], rel=5e-3
+    )
 
 
 def test_a_checkpoint_resumes_only_with_the_strategy_that_wrote_it(tiny: Path, tmp_path: Path) -> None:

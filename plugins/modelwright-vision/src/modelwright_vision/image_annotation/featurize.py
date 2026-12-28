@@ -19,8 +19,7 @@ from typing import Any
 
 from backend.core.engines.ml.modalities.image_text.data import IMAGES_DIR, PairError, image_file
 from backend.core.engines.ml.modalities.image_text.featurize import split_of, store_image
-
-from .data import ANNOTATIONS, accepts, parse_box, read_rows
+from modelwright_vision.image_annotation.data import ANNOTATIONS, accepts, parse_box, read_rows
 
 MIN_BOX_PIXELS = 1.0
 REPORT_EVERY = 200

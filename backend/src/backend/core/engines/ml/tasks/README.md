@@ -46,8 +46,8 @@ None.
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
-- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/timeseries/test_forecasting.py`
 - `backend/tests/video/test_video.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

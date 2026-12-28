@@ -70,7 +70,6 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/execution/test_compute_metering.py`
 - `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/ml/test_image_text_spark.py`
-- `backend/tests/ml/test_vlm_distributed.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
@@ -81,5 +80,6 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/shared_memory/test_reachability.py`
+- `backend/tests/vision/test_vlm_distributed.py`
 
 <!-- module-facts:end -->

@@ -15,7 +15,7 @@ from typing import Any
 
 from backend.core.engines.ml.evaluation.captioning import bleu, cider, tokens
 from backend.core.engines.ml.modalities.image_text.data import Pair
-from backend.core.engines.ml.modalities.image_text.trainer import PairBatcher
+from backend.core.engines.ml.modalities.image_text.vlm import PairBatcher
 from backend.core.engines.ml.modalities.multimodal.pairs import PROMPT_KEY, vlm_pairs
 from backend.core.engines.ml.runtime import vlm_runtime
 

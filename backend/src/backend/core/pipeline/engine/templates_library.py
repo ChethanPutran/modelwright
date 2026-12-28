@@ -170,35 +170,6 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="Hours on the CPU for good pictures; a GPU is advised",
     ),
     TemplateDef(
-        id="image_captioning",
-        name="Image captioning",
-        summary="Fine-tune a vision-language model on captions.",
-        description=(
-            "Check image and caption pairs, fine-tune SmolVLM with LoRA to write captions in their style, and score "
-            "it with BLEU and CIDEr."
-        ),
-        modality="image",
-        tags=["vlm", "pretrained", "lora", "captions"],
-        chips=["Captions", "Fine-tune", "Eval"],
-        source="Images with captions",
-        steps=[
-            _step("prepare", "featurize", "Check the pairs", "prep", modality="image_text"),
-            _step(
-                "train",
-                "training",
-                "SmolVLM fine-tune",
-                "train",
-                modality="image_text",
-                model_type="vlm",
-                model_name="HuggingFaceTB/SmolVLM-256M-Instruct",
-            ),
-            _step("evaluate", "evaluation", "Evaluate (BLEU, CIDEr)", "eval"),
-        ],
-        inputs=[TemplateInputDef(step="prepare", field="dataset_path", help="images/ and manifest.jsonl.")],
-        provide="A dataset with images/ and a manifest.jsonl of image and caption.",
-        estimate="Downloads SmolVLM first; a GPU is advised",
-    ),
-    TemplateDef(
         id="unified_autoregressive",
         name="Unified autoregressive (text and pictures)",
         summary="One model that draws from a caption and writes the caption of a picture.",

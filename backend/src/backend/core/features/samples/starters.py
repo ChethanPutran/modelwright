@@ -25,7 +25,6 @@ _STARTERS: dict[str, Sample] = {
     "reasoning_grpo": sample("sums"),
     "text_to_text": sample("date_formats"),
     "image_generation": sample("shape_painter"),
-    "image_captioning": sample("captioned_shapes"),
     "unified_autoregressive": sample("shapes_both_ways"),
     "unified_diffusion": sample("shapes_from_words"),
     "multimodal_masked": sample("fill_in_shapes"),

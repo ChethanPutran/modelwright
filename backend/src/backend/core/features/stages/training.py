@@ -8,8 +8,9 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.common.job_models import TrainingJob
+from backend.core.engines.ml.backends import load_trainer
 from backend.core.engines.ml.modalities import get_modality
-from backend.core.engines.ml.modalities.image_text.trainer import VLMTrainingParams, train_vlm
+from backend.core.engines.ml.modalities.image_text.vlm import VLMTrainingParams
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, objective_for, train_language_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
@@ -48,6 +49,7 @@ logger = logging.getLogger(__name__)
 PLACEHOLDER_NAMES = {"", "default_model", "default", "none"}
 GRAPH_MODEL_TYPE = "graph"  # a Model Studio graph instead of a language model
 VLM_MODALITIES = ("image_text", "multimodal")  # data types the vision-language trainer reads
+VLM_BACKEND = "hf-vlm"  # its trainer is in the modelwright-vision plugin
 VLM_MODEL_TYPE = "vlm"  # a pretrained vision-language model, fine-tuned with LoRA on image-caption pairs (D24)
 
 
@@ -195,13 +197,15 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             raise
 
     async def _train_vlm(self, job: TrainingJob, dataset: str) -> dict[str, Any]:
-        """Fine-tune a pretrained vision-language model on an image-text dataset (ml/modalities/image_text/trainer.py)."""
+        """Fine-tune a pretrained vision-language model on an image-text dataset (the ``hf-vlm`` training backend)."""
         c = job.config
         if c.modality not in VLM_MODALITIES or job.train_model_config.model_type != VLM_MODEL_TYPE:
             raise ValueError("Vision-language models train on the Image and caption data type (or Image, audio and text parts): "
                              "set both the data type and the model family to the vision-language options")
         if not c.learning_task:
             c.learning_task = "image_captioning"
+        ensure_plugins_loaded()  # on a pipeline worker: the trainer comes from a plugin
+        train_vlm = load_trainer(VLM_BACKEND)
         model_name = _model_name(job)
         if not model_name:
             raise ValueError("Set the pretrained vision-language model (a Hub id or a local folder)")
