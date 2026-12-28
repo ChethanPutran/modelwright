@@ -627,6 +627,6 @@ def test_a_plugin_stage_returns_views_the_core_checks(tmp_path: Path, packages: 
     assert result["views"] == [{"viewer": "image_grid", "title": "Canvas", "files": ["canvas.png"], "captions": None}]
     escaping = build_job("paint", {"escape": True})
     escaping.metadata["project_id"] = "default"
-    with pytest.raises(Exception, match="views that cannot be shown: .*outside the step's output folder"):
+    with pytest.raises(Exception, match=r"views that cannot be shown: .*outside the step's output folder"):
         asyncio.run(handler.execute(escaping))
     registry.update("painter", False, None)
