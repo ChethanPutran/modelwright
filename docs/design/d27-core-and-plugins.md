@@ -120,6 +120,10 @@ Built so far (plugin API 2.0, `core/features/plugins/context.py`): `modality`, `
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 
+Built so far (plugin API 2.0, `core/features/plugins/context.py`): `modality`, `training_program`, `optimization`,
+`evaluator`, `content`, `stage`, `environment`, `execution_backend` and `storage_backend`. The others
+are accepted in a manifest and mark the plugin incompatible until their registry lands (TODO.md, D27 step 1).
+
 Every kind keeps the rule of the existing ones: ids are prefixed or checked for clashes, and a plugin that fails to
 load is shown with its error and does not stop the server.
 

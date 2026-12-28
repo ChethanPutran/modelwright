@@ -15,6 +15,7 @@ L0 platform: shared kernel (settings, database, storage); imports no other core 
 
 Single-file modules:
 
+- `backends.py`: Execution and storage backends that plugins add (D27 §5, kinds ``execution_backend`` and ``storage_backend``).
 - `config.py`: Platform settings (pydantic-settings) read from backend/.env, with paths resolved under RUNTIME_PATH.
 - `db.py`: Shared plumbing of the stores that keep their rows in the run-store database (``RUN_STORE_URL``).
 - `environment.py`: The software and hardware a run executes on, captured once per run for its reproducibility record (ISS-0093).
