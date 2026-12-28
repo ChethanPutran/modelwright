@@ -30,11 +30,25 @@ def ensure_plugins_loaded() -> None:
         registry.startup(persist=False)
 
 
-def ensure_known(modality: str | None = None, program: str | None = None) -> None:
-    """Load the enabled plugins when a step names a modality or training program this process does not know: on a
-    pipeline worker, those a plugin adds are registered only once the plugins load (D27 §5)."""
+def ensure_known(
+    modality: str | None = None,
+    program: str | None = None,
+    optimization: str | None = None,
+    model_path: str | None = None,
+) -> None:
+    """Load the enabled plugins when a step names a modality, training program or optimization this process does not
+    know, or reads a model a plugin made: on a pipeline worker, what a plugin adds is registered only once the plugins
+    load (D27 §5)."""
     from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+    from backend.core.engines.ml.optimization.optimize import SUPPORTED
+    from backend.core.engines.ml.runtime.made_by import made_by_plugin
     from backend.core.engines.ml.training.programs import PROGRAMS
 
-    if (modality and modality not in MODALITIES) or (program and program not in PROGRAMS):
+    if (
+        (modality and modality not in MODALITIES)
+        or (program and program not in PROGRAMS)
+        or (optimization and optimization not in SUPPORTED and optimization not in OPTIMIZATIONS)
+        or (model_path and made_by_plugin(model_path))
+    ):
         ensure_plugins_loaded()

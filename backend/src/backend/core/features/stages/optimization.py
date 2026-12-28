@@ -6,8 +6,10 @@ from typing import Any
 
 from backend.common.job_models import OptimizationJob
 from backend.core.engines.ml.optimization.graph_model import optimize_graph_model, quality_change
+from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, run_method
 from backend.core.engines.ml.optimization.optimize import optimize_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
+from backend.core.features.plugins import ensure_known
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
@@ -25,11 +27,18 @@ class OptimizationHandler(BaseHandler[OptimizationJob]):
             out_dir = (Path(c.output_model_path) if c.output_model_path
                        else project_output_path(settings.MODEL_STORAGE_PATH, "optimized", job_project(job), str(job.job_id))).resolve()
             graph = is_graph_model(c.input_model_path)
-            optimize = optimize_graph_model if graph else optimize_model
-            result: dict[str, Any] = await self._run_with_progress(
-                job, lambda report: optimize(
-                    c.input_model_path, out_dir, c.optimization_type, c.target_sparsity,
-                    dataset_path=c.dataset_path or None, report=lambda p, m: report(p, m)))
+            ensure_known(optimization=c.optimization_type)  # on a pipeline worker: it may come from a plugin
+            if c.optimization_type in OPTIMIZATIONS:  # a plugin's method (D27 §5)
+                method = OPTIMIZATIONS.get(c.optimization_type)
+                result: dict[str, Any] = await self._run_with_progress(
+                    job, lambda report: run_method(method, c.input_model_path, out_dir, c.target_sparsity,
+                                                   c.dataset_path or None, lambda p, m: report(p, m)))
+            else:
+                optimize = optimize_graph_model if graph else optimize_model
+                result = await self._run_with_progress(
+                    job, lambda report: optimize(
+                        c.input_model_path, out_dir, c.optimization_type, c.target_sparsity,
+                        dataset_path=c.dataset_path or None, report=lambda p, m: report(p, m)))
             mt = result["metrics"]
             result.update({"success": True, "input_model_path": c.input_model_path,
                            "summary": f"{result['optimization_type']}: {mt['size_before_mb']} → {mt['size_after_mb']} MB, "

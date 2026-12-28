@@ -1,7 +1,10 @@
-"""Plugin API 2.0 kinds (D27 §5): a modality and a training program from a plugin."""
+"""Plugin API 2.0 kinds (D27 §5): a modality, a training program, an optimization method and an evaluator from a
+plugin."""
 
 from __future__ import annotations
 
+import asyncio
+import json
 import sys
 import textwrap
 from collections.abc import Iterator
@@ -10,9 +13,14 @@ from pathlib import Path
 
 import pytest
 
+from backend.core.engines.ml.evaluation.evaluators import EVALUATORS
 from backend.core.engines.ml.modalities import MODALITIES
+from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+from backend.core.engines.ml.runtime.made_by import mark_made_by_plugin
 from backend.core.engines.ml.training.programs import PROGRAMS, ProgramParams, run_program
 from backend.core.features.plugins.registry import PluginRegistry
+from backend.core.pipeline.engine.handlers.registry import JOB_TYPE_TO_NODE_TYPE, build_node_handlers
+from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 
 POINTS = """
@@ -53,6 +61,36 @@ MANIFEST = {"name": "undeclared", "version": "1.0.0", "kinds": ["component"]}
 
 def register(context):
     context.register_modality(Modality("sneaky", "Sneaky"))
+"""
+
+
+SCORER = """
+import json
+from pathlib import Path
+
+from backend.core.engines.ml.evaluation.evaluators import Evaluator
+from backend.core.engines.ml.optimization.methods import OptimizationMethod
+from backend.core.engines.ml.runtime.made_by import made_by_plugin
+
+MANIFEST = {"name": "scorer", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["optimization", "evaluator"]}
+
+
+def shrink(model_path, output_dir, sparsity, dataset_path, report):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "weights.txt").write_text("small")
+    report(50, "halving")
+    metrics = {"size_before_mb": 2.0, "size_after_mb": 1.0, "speedup": 1.5, "compression_ratio": 2.0}
+    return {"model_path": str(output_dir), "metrics": metrics}
+
+
+def score(model_path, dataset_path, report, may_read):
+    rows = len(Path(dataset_path).read_text().splitlines())
+    return {"metrics": {"episodes": rows, "mean_return": 7.5}, "summary": f"mean return 7.5 over {rows} episodes"}
+
+
+def register(context):
+    context.register_optimization(OptimizationMethod("halving", "Halving", shrink))
+    context.register_evaluator(Evaluator("returns", "Returns", lambda path: made_by_plugin(path) == "scorer", score))
 """
 
 
@@ -112,3 +150,48 @@ def test_a_kind_must_be_declared_in_the_manifest(tmp_path: Path, packages: Path)
     registry.startup()
     assert "does not declare the kind 'modality'" in (registry.get("undeclared").error or "")
     assert "sneaky" not in MODALITIES
+
+
+def _run(stage: str, settings: dict[str, object]) -> dict[str, object]:
+    job = build_job(stage, settings)
+    assert job is not None
+    job.metadata["project_id"] = "default"
+    return asyncio.run(build_node_handlers()[JOB_TYPE_TO_NODE_TYPE[stage]].execute(job))
+
+
+def test_a_plugin_adds_an_optimization_and_an_evaluator_the_steps_run(tmp_path: Path, packages: Path) -> None:
+    registry = _registry(tmp_path, packages, {"fake_scorer": SCORER})
+    registry.startup()
+    assert registry.get("scorer").status == "loaded"
+    optimization = next(s for s in stage_catalog() if s["id"] == "optimization")
+    kinds = next(f for f in optimization["fields"] if f["key"] == "optimization_type")["options"]
+    assert {"value": "halving", "label": "Halving"}.items() <= next(o for o in kinds if o["value"] == "halving").items()
+
+    model = settings_path("models", "policy")
+    model.mkdir(parents=True)
+    (model / "config.json").write_text(json.dumps({"made": "by a plugin"}))
+    mark_made_by_plugin(model, "scorer")
+    episodes = settings_path("data", "episodes.txt")
+    episodes.write_text("a\nb\nc\n")
+
+    optimized = _run("optimization", {"input_model_path": str(model), "optimization_type": "halving"})
+    assert optimized["optimization_type"] == "halving" and optimized["metrics"]["speedup"] == 1.5
+    assert (Path(str(optimized["model_path"])) / "weights.txt").read_text() == "small"
+
+    evaluated = _run("evaluation", {"model_path": str(model), "dataset_path": str(episodes)})
+    assert evaluated["metrics"] == {"episodes": 3, "mean_return": 7.5}
+    assert evaluated["summary"] == "mean return 7.5 over 3 episodes"
+    assert evaluated["evaluator"] == "returns"
+
+    registry.update("scorer", False, None)
+    assert "halving" not in OPTIMIZATIONS and "returns" not in EVALUATORS
+    with pytest.raises(ValueError, match="made by the plugin 'scorer'"):
+        _run("evaluation", {"model_path": str(model), "dataset_path": str(episodes)})
+
+
+def settings_path(*parts: str) -> Path:
+    from backend.core.platform.config import settings
+
+    path = Path(settings.RUNTIME_PATH, "plugin-kinds-test", *parts)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path

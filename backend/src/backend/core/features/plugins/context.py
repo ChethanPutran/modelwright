@@ -1,6 +1,6 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
 frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
-(plugin API 2.0, D27 §5) modalities and training programs.
+(plugin API 2.0, D27 §5) modalities, training programs, optimization methods and evaluators.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -11,7 +11,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
+from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
 from backend.core.engines.ml.modalities import MODALITIES, Modality
+from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, OptimizationMethod
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
@@ -122,6 +124,22 @@ class PluginContext:
         (``"package.module:attr"``, a loop or a runner as ``kind`` says) is imported when a step runs it."""
         self._require_kind("training_program")
         self._add(PROGRAMS, program.name, program)
+
+    def register_optimization(self, method: OptimizationMethod) -> None:
+        """Add an optimization method (kind ``optimization``): the Optimization step lists it after the built-in ones
+        and runs it on the models it says it supports."""
+        self._require_kind("optimization")
+        from backend.core.engines.ml.optimization.optimize import SUPPORTED
+
+        if method.id in SUPPORTED:
+            raise PluginError(f"optimization {method.id!r} is built in")
+        self._add(OPTIMIZATIONS, method.id, method)
+
+    def register_evaluator(self, evaluator: Evaluator) -> None:
+        """Add an evaluator (kind ``evaluator``): the Evaluation step runs it on the models its ``accepts`` takes, in
+        place of the built-in evaluations."""
+        self._require_kind("evaluator")
+        self._add(EVALUATORS, evaluator.id, evaluator)
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""
