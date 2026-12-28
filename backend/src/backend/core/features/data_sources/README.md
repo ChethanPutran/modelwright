@@ -34,7 +34,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 
 ### Used by other packages (its public interface)
 
-`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `connections`, `connectors`, `get_data_source_store`, `providers`, `reset_data_source_store`, `service`, `storage_browser`, `store.DataSourceStore`, `store.get_data_source_store`
+`DataSourceError`, `DataSourceNotFoundError`, `DataSourceService`, `HubUnreachableError`, `ProviderUnavailableError`, `connections`, `connectors`, `connectors.DatasetHub`, `get_data_source_store`, `providers`, `providers.add_hub`, `reset_data_source_store`, `service`, `storage_browser`, `store.DataSourceStore`, `store.get_data_source_store`
 
 ### Depends on
 
@@ -42,7 +42,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.stages`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.plugins`, `features.stages`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -53,5 +53,6 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 - `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 
 <!-- module-facts:end -->
