@@ -104,3 +104,50 @@ def test_a_trained_policy_s_episodes_can_be_recorded(tmp_path: Path) -> None:
     assert meta.policy == "trained" and all(e.finished for e in meta.episodes)
     with pytest.raises(ValueError, match="connect one"):
         _run("record_episodes", tmp_path / "none", {"policy": "trained"})
+
+
+SHORT = {"steps": 200, "episodes": 3, "epochs": 2}  # each sample's pipeline, cut short
+
+
+@pytest.mark.parametrize("sample_id", ["rl_rover_driver_sample", "rl_grid_escape_sample", "rl_copy_the_expert_sample"])
+def test_a_sample_project_s_pipeline_runs_through_the_platform(sample_id: str) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from backend.core.features.samples import SampleProjects
+    from backend.core.features.workspace.store import TRAINING
+    from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
+    from backend.core.pipeline.engine.handlers.registry import build_node_handlers
+    from backend.core.pipeline.engine.job_builder import build_job
+    from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGE_NODE_TYPE
+
+    saved: dict[str, Any] = {}
+
+    class Recorder:
+        async def create_project(self, name: str, description: str | None, creator: str) -> dict[str, Any]:
+            return {"id": "default", "name": name}
+
+        async def create_definition(self, project_id: str, name: str, document: dict[str, Any], actor: Any,
+                                    kind: str = TRAINING) -> dict[str, Any]:  # fmt: skip
+            saved[kind] = document
+            return {"id": kind}
+
+    recorder = Recorder()
+    asyncio.run(SampleProjects(recorder, None, None, recorder).instantiate(sample_id, "u1", {}))  # type: ignore[arg-type]
+    document = saved[TRAINING]
+    order = [n["id"] for n in document["nodes"]]
+    nodes = {
+        n["id"]: SimpleNamespace(name=n["name"], type=PLUGIN_STAGE_NODE_TYPE, metadata={}) for n in document["nodes"]
+    }
+    pipeline = SimpleNamespace(nodes=nodes, get_dependencies=lambda n: order[: order.index(n)][-1:])
+    handler = build_node_handlers()[PLUGIN_STAGE_NODE_TYPE]
+    result: dict[str, Any] = {}
+    for node in document["nodes"]:
+        settings = {**node["settings"], **{k: v for k, v in SHORT.items() if k in node["settings"]}}
+        job = build_job(node["type"], settings, node["name"])
+        assert job is not None
+        job.metadata["project_id"] = "default"
+        resolve_job_inputs(job, pipeline, node["id"])  # type: ignore[arg-type]
+        result = asyncio.run(handler.execute(job))
+        nodes[node["id"]].metadata["output"] = result
+    assert result["produced"] == ["report"] and Path(result["report"]).exists()

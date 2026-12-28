@@ -70,8 +70,8 @@ CLONE = TemplateDef(
     name="Copy the expert",
     summary="Record an expert's episodes, learn a policy from them offline, and test it.",
     description=(
-        "Records the episodes of the gridworld's scripted expert, learns a policy from them by behaviour cloning "
-        "(no environment while learning), and evaluates it like a policy trained by trial and error."
+        "Records the episodes of the gridworld's scripted expert in an open grid, learns a policy from them by "
+        "behaviour cloning (no environment while learning), and evaluates it in grids with walls it never saw."
     ),
     modality=AGENTS,
     tags=["reinforcement learning", "offline", "behaviour cloning"],
@@ -83,7 +83,7 @@ CLONE = TemplateDef(
             key="record",
             stage="record_episodes",
             kind="data",
-            config={"environment": "gridworld", "policy": "scripted", "episodes": 100, "variation": 0.3},
+            config={"environment": "gridworld", "policy": "scripted", "episodes": 100},
         ),
         TemplateStepDef(key="learn", stage="learn_from_episodes", kind="train", config={"epochs": 30}),
         TemplateStepDef(

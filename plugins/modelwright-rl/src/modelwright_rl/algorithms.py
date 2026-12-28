@@ -280,6 +280,6 @@ def behaviour_cloning(net: Any, observations: np.ndarray, taken: np.ndarray, act
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
-            total += float(loss) * len(idx)
+            total += loss.item() * len(idx)
         on_epoch(epoch + 1, total / len(o_all))
     return Trained(net)
