@@ -17,15 +17,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from backend.core.platform.first_party import install_hint, provider
+
 if TYPE_CHECKING:
     import torch.nn as nn
     from transformers.pytorch_utils import Conv1D
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED = ("quantization", "pruning", "half_precision", "onnx")
-# Optimizations only graph models have; a language model gets a clear error.
-GRAPH_ONLY = ("onnx",)
+SUPPORTED = ("quantization", "pruning", "half_precision")
 
 
 QUANTIZED_FILE = "weights.quantized.pt"
@@ -45,6 +45,9 @@ def normalize_optimization_type(optimization_type: str) -> str:
     if kind in ("fp16", "bf16", "half"):
         kind = "half_precision"
     if kind not in SUPPORTED:
+        plugin = provider("optimization", kind)
+        if plugin is not None:
+            raise ValueError(f"{plugin.provides['optimization'][kind]}: {install_hint(plugin)}")
         raise ValueError(f"Optimization {optimization_type!r} is not supported; use one of {SUPPORTED}")
     return kind
 
@@ -74,11 +77,6 @@ def optimize_model(
 
     report = report or (lambda p, m: None)
     kind = normalize_optimization_type(optimization_type)
-    if kind in GRAPH_ONLY:
-        raise ValueError(
-            f"{kind} export is available for models trained from a Model Studio graph; for language models use "
-            "quantization, pruning or half_precision"
-        )
 
     report(5, f"Loading {input_model_path}")
     refuse_prompt_model(input_model_path, "optimized")

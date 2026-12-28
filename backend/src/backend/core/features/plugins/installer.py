@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Literal
 
 import backend
-from backend.core.features.plugins.first_party import FIRST_PARTY, FirstPartyPlugin
+from backend.core.platform.first_party import FIRST_PARTY, FirstPartyPlugin
 
 logger = logging.getLogger(__name__)
 

@@ -160,6 +160,12 @@ draws them below the run's pictures; a viewer this platform does not have shows 
 1. **The new plugin kinds** of §5 and the viewers of §6, in the core, each with a test plugin.
 2. **A pilot move:** `onnx` (one optimization type, few imports) or `scrapers` (one registry). It shows what a move costs
    and fixes the process: code, tests, import contracts, module READMEs, the catalog's "install this plugin" state.
+   **Done (2026-12-29):** `onnx`. The method keeps its id. The core keeps what reads an exported model
+   (`graph_runtime.OnnxModule`, the server image), and `convert_graph_model` runs any conversion with the same
+   checks and comparison. What a move takes: the plugin's folder; an entry in `FIRST_PARTY`
+   (`core/platform/first_party.py`) whose `provides` names the moved ids, from which the form, the export screen and a
+   run's error say which plugin to install; the packages moved from the backend's dependencies to a `plugin-<name>`
+   extra, which CI, the audit and the image's `PLUGINS` list name; tests with and without the plugin.
 3. **The domains**, from the most separate to the most entangled: graph, 3d, timeseries, audio, video, vision,
    generative, llm. Then data, compute and team features.
 4. **`rl`, `robotics` and `sciml`** are new and are built as plugins from the start, after step 1.

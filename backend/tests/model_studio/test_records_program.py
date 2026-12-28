@@ -242,5 +242,10 @@ def test_evaluation_and_optimization_handle_records_models(tmp_path: Path) -> No
     assert result["metrics"]["accuracy"] >= 0.9 and result["samples"][0]["target"] in ("red", "blue")
     quantized = optimize_graph_model(str(tmp_path / "model"), tmp_path / "q", "quantization")["model_path"]
     assert evaluate_graph_model(quantized, str(data))["metrics"]["accuracy"] >= 0.9
-    with pytest.raises(ValueError, match="ONNX export takes one float input"):
-        optimize_graph_model(str(tmp_path / "model"), tmp_path / "o", "onnx")
+    from first_party_plugins import registered
+
+    from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, run_method
+
+    pytest.importorskip("onnxruntime")
+    with registered("modelwright-onnx"), pytest.raises(ValueError, match="ONNX export takes one float input"):
+        run_method(OPTIMIZATIONS.get("onnx"), str(tmp_path / "model"), tmp_path / "o", 0.5, None, lambda p, m: None)

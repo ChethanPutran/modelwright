@@ -14,8 +14,10 @@ from importlib import import_module
 from pathlib import Path
 from types import ModuleType
 
+from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
 from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.features.plugins.manifest import MANIFEST_FILE
+from backend.core.platform.first_party import provided
 
 PLUGINS = Path(__file__).resolve().parents[2] / "plugins"
 
@@ -48,6 +50,20 @@ def registered(package: str) -> Iterator[ModuleType]:
         yield plugin
     finally:
         context.rollback()
+
+
+@contextmanager
+def without_plugin_entries(kind: str) -> Iterator[None]:
+    """As on a server without the first-party plugins that provide entries of ``kind``, whatever was loaded before."""
+    registry = {"optimization": OPTIMIZATIONS}[kind]
+    taken = {entry: registry.get(entry) for entry, _, _ in provided(kind) if entry in registry}
+    for entry in taken:
+        registry.unregister(entry)
+    try:
+        yield
+    finally:
+        for entry, value in taken.items():
+            registry.register(entry, value)
 
 
 def web_text_ready() -> bool:

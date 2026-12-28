@@ -1,8 +1,7 @@
-"""Optimisation of a scikit-learn estimator model (Model Studio estimator graph).
+"""ONNX export of a scikit-learn estimator model (Model Studio estimator graph).
 
-Quantization, pruning and half precision act on neural-network weights and do not apply, so they are refused with a
-clear message. ONNX export is the one supported type: it writes ``model.onnx`` beside a copy of the model, for use
-outside the platform (its own server keeps serving ``model.skops``), and needs the optional ``skl2onnx`` package.
+It writes ``model.onnx`` beside a copy of the model, for use outside the platform (its own server keeps serving
+``model.skops``), and needs the optional ``skl2onnx`` package.
 """
 
 from __future__ import annotations
@@ -14,26 +13,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.optimization.optimize import dir_size, normalize_optimization_type
+from backend.core.engines.ml.optimization.optimize import dir_size
 from backend.core.engines.ml.runtime import estimator_runtime
 
 ONNX_FILE = "model.onnx"
 
 
-def optimize_estimator_model(
-    input_model_path: str,
-    output_dir: Path,
-    optimization_type: str = "onnx",
-    target_sparsity: float = 0.0,
-    dataset_path: str | None = None,
-    report: Callable[[float, str], None] | None = None,
+def export_estimator_model(
+    input_model_path: str, output_dir: Path, report: Callable[[float, str], None]
 ) -> dict[str, Any]:
-    report = report or (lambda p, m: None)
-    kind = normalize_optimization_type(optimization_type)
-    if kind != "onnx":
-        raise ValueError(
-            f"{kind} applies to neural-network weights; scikit-learn estimator models support only onnx export"
-        )
     if importlib.util.find_spec("skl2onnx") is None:
         raise ValueError(
             "ONNX export of an estimator model needs the optional package skl2onnx, which is not installed"
@@ -64,7 +52,7 @@ def optimize_estimator_model(
     return {
         "model_path": str(output_dir),
         "output_path": str(output_dir),
-        "optimization_type": kind,
+        "optimization_type": "onnx",
         "format": "onnx",
         "model_format": estimator_runtime.FORMAT,
         "task": em.task,

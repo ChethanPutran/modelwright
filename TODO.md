@@ -233,11 +233,12 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
     - [x] The viewers of §6: picture grid, looping clips, sound players, charts, table, 3D points, episode replay.
       Branch `feat/plugin-viewers`.
   - [x] Install first-party plugins from the Plugins screen (ISS-0643). Branch `feat/plugin-install`.
-  - [ ] Step 2: a pilot move, `onnx` or `scrapers`, with the "install this plugin" state for a missing plugin.
+  - [x] Step 2: a pilot move: ONNX export is `plugins/modelwright-onnx`, with the "install this plugin" state for a
+    missing plugin (`core/platform/first_party.py`, `provides`). Branch `feat/plugin-onnx`.
   - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
     features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
-  - [ ] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
+  - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [ ] MLflow tracking: the run store already keeps runs.
   - [ ] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face): plugins can already add deployment targets.
   - [ ] GPU rental (RunPod, Lambda).

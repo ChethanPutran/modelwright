@@ -190,7 +190,12 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
     (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
     extra = ""
     if graph and graph_runtime.read_json(src / graph_runtime.OPTIMIZATION_FILE).get("format") == "onnx":
-        import onnxruntime
+        try:
+            import onnxruntime
+        except ImportError as exc:
+            raise DeploymentError(
+                "This model was exported to ONNX; serving it needs the ONNX plugin (install it on the Plugins screen)"
+            ) from exc
 
         extra = f" onnxruntime=={onnxruntime.__version__}"
     if graph and (src / graph_runtime.TOKENIZER_DIR).is_dir():  # a text model encodes with its saved tokenizer

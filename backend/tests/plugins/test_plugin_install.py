@@ -17,10 +17,10 @@ from fastapi.testclient import TestClient
 from backend.api.routes import plugins as routes
 from backend.api.schemas.plugins import PluginKindId as ShownKindId
 from backend.core.features.plugins import installer as installing
-from backend.core.features.plugins.first_party import FIRST_PARTY, is_installed
 from backend.core.features.plugins.installer import PluginInstaller, PluginInstallError, first_party
 from backend.core.features.plugins.manifest import PluginKindId, PluginManifest
 from backend.core.features.plugins.registry import PluginRegistry
+from backend.core.platform.first_party import FIRST_PARTY, is_installed
 from backend.core.tenancy.identity.store import Principal
 
 PLUGIN_SOURCES = Path(__file__).resolve().parents[3] / "plugins"

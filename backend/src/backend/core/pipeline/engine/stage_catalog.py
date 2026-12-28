@@ -1286,12 +1286,17 @@ def _optimization() -> dict[str, Any]:
         "quantization": "Int8 dynamic quantization (smaller, faster on CPU)",
         "pruning": "Magnitude pruning",
         "half_precision": "Half precision (bfloat16, half the size)",
-        "onnx": "ONNX export (Model Studio graph models)",
     }
     from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+    from backend.core.platform.first_party import install_hint, provided
 
     options = [_opt(t, labels.get(t, t)) for t in SUPPORTED]
     options += [_opt(m.id, m.label) for m in map(OPTIMIZATIONS.get, OPTIMIZATIONS)]  # from plugins (D27 §5)
+    options += [
+        _opt(entry, label, disabled=True, note=install_hint(plugin))
+        for entry, label, plugin in provided("optimization")
+        if entry not in OPTIMIZATIONS
+    ]
     options += [
         _opt("distillation", "Knowledge distillation", disabled=True),
     ]

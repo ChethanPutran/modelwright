@@ -4,7 +4,7 @@
 # build: cpu (default, small) or cu (PyPI wheels with CUDA, several GB larger). ENGINE_EXTRA names an engine
 # environment's extra (deepspeed); ENGINE_EXTRA=spark is the image of the spark environment (D23 §10.3,
 # COMPUTE_ENVIRONMENT_IMAGES spark=<image>), the same as PLUGINS=spark.
-# PLUGINS lists first-party plugins to install (polars, spark, web-text, rl, robotics, sciml; space-separated), through the backend's
+# PLUGINS lists first-party plugins to install (polars, spark, web-text, rl, robotics, sciml, onnx; space-separated), through the backend's
 # plugin-<name> extras; spark also brings a Java runtime. They come from the repository's plugins/ folder, given as a
 # second build context:
 #   docker build --build-arg PLUGINS="polars web-text" --build-context plugins=plugins -t <image> backend

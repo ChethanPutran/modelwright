@@ -30,10 +30,10 @@ jobs:
         image: [backend, frontend]
         variant: [""]
         include:
-          # The backend with every first-party plugin (Polars, Spark with Java, web-text, rl, robotics, sciml), tagged with -plugins.
+          # The backend with every first-party plugin (Polars, Spark with Java, web-text, rl, robotics, sciml, onnx), tagged with -plugins.
           - image: backend
             variant: -plugins
-            plugins: polars spark web-text rl robotics sciml
+            plugins: polars spark web-text rl robotics sciml onnx
     steps:
       - uses: actions/checkout@v7
         with:

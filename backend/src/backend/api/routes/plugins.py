@@ -25,10 +25,10 @@ from backend.api.schemas.plugins import (
     PluginUpdate,
 )
 from backend.core.features.plugins import get_plugin_registry
-from backend.core.features.plugins.first_party import FIRST_PARTY, FirstPartyPlugin, is_installed
 from backend.core.features.plugins.installer import InstallStatus, PluginInstaller, PluginInstallError, first_party
 from backend.core.features.plugins.manifest import PLUGIN_API_VERSION
 from backend.core.features.plugins.registry import PluginNotFoundError, PluginRecord, PluginRegistry, PluginStateError
+from backend.core.platform.first_party import FIRST_PARTY, FirstPartyPlugin, is_installed
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal

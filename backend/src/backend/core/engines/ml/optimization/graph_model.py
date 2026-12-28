@@ -3,8 +3,8 @@
     quantization     dynamic int8 of the Linear layers; saved as a quantized state dict (no pickled classes)
     pruning          global L1 magnitude pruning of Linear and Conv weights, made permanent
     half_precision   weights stored in bfloat16
-    onnx             ``model.onnx`` from the ``torch.export``-based exporter, batch dimension dynamic, checked
-                     against the PyTorch model with onnxruntime
+
+ONNX export is the plugin ``plugins/modelwright-onnx``.
 
 The output folder is a complete graph model (``model.py``, ``spec.json``, ``graph.json``, weights,
 ``optimization.json``); the source's ``metrics.json`` is kept as ``source_metrics.json``. With a dataset, the task
@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
-from backend.core.engines.ml.optimization.estimator_model import optimize_estimator_model
 from backend.core.engines.ml.optimization.optimize import dir_size, normalize_optimization_type
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats
 
@@ -40,43 +39,8 @@ def _prunable(model: Any) -> list[tuple[Any, str]]:
     return [(m, "weight") for m in model.modules() if isinstance(m, kinds)]
 
 
-ONNX_TOLERANCE = 1e-3
-
-
-def export_onnx(gm: graph_runtime.GraphModel, path: Path) -> dict[str, Any]:
-    """Export with a dynamic batch dimension and check the ONNX model gives the same outputs (ISS-0006)."""
-    import numpy as np
-    import onnxruntime as ort
-    import torch
-
-    if gm.kind in (graph_runtime.RECORDS_KIND, graph_runtime.SEQ2SEQ_KIND, *graph_runtime.LM_KINDS):
-        raise ValueError("ONNX export takes one float input; use int8, pruning or bf16 for this model")
-    model = gm.model.eval()
-    example = gm.example_input(2)
-    batch = torch.export.Dim("batch", min=1)
-    try:
-        program = torch.onnx.export(model, (example,), dynamo=True, dynamic_shapes=({0: batch},),
-                                    input_names=["x"], output_names=["y"])
-    except Exception as exc:  # the exporter raises many types; the message says which operator failed
-        raise ValueError(f"ONNX export failed: {exc}") from exc
-    if program is None:  # only when exporting to a file directly, which this does not do
-        raise ValueError("ONNX export produced no program")
-    program.save(str(path))
-    check = gm.example_input(5)  # a batch size the export did not see
-    with torch.no_grad():
-        expected = model(check).float().numpy()
-    got = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]).run(None, {"x": check.numpy()})[0]
-    diff = float(np.abs(got - expected).max())
-    if diff > ONNX_TOLERANCE:
-        raise ValueError(f"The ONNX model differs from the PyTorch model by up to {diff:.2e}; not saved")
-    return {
-        "format": "onnx",
-        "file": graph_runtime.ONNX_FILE,
-        "opset": int(program.model.opset_imports.get("", 0)),
-        "max_abs_diff": round(diff, 8),
-        "parameters": gm.parameters(),
-        "torch_version": torch.__version__,
-    }
+# Writes a converted model in the output folder; returns what ``optimization.json`` says and the extra metrics.
+Conversion = Callable[[graph_runtime.GraphModel, Path], tuple[dict[str, Any], dict[str, Any]]]
 
 
 def optimize_graph_model(
@@ -87,25 +51,28 @@ def optimize_graph_model(
     dataset_path: str | None = None,
     report: Callable[[float, str], None] | None = None,
 ) -> dict[str, Any]:
+    kind = normalize_optimization_type(optimization_type)
+    if estimator_runtime.is_estimator_model(input_model_path):
+        raise ValueError(
+            f"{kind} applies to neural-network weights; scikit-learn estimator models support only ONNX export"
+        )
+    return convert_graph_model(
+        input_model_path,
+        output_dir,
+        kind,
+        lambda gm, out: _apply(kind, gm, out, target_sparsity),
+        dataset_path=dataset_path,
+        report=report,
+    )
+
+
+def _apply(
+    kind: str, gm: graph_runtime.GraphModel, output_dir: Path, target_sparsity: float
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The built-in methods, as a ``Conversion``."""
     import torch
     from safetensors.torch import save_file
 
-    if estimator_runtime.is_estimator_model(input_model_path):  # scikit-learn model: only an ONNX export applies
-        return optimize_estimator_model(
-            input_model_path, output_dir, optimization_type, target_sparsity, dataset_path, report
-        )
-    report = report or (lambda p, m: None)
-    kind = normalize_optimization_type(optimization_type)
-    report(5, f"Loading graph model {input_model_path}")
-    src = Path(input_model_path)
-    gm = graph_runtime.load(src)
-    if gm.info.get("format"):
-        raise ValueError(f"{input_model_path} is already optimized ({gm.info['format']})")
-    size_before = dir_size(src)
-    latency_before = graph_runtime.latency_ms(gm)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    report(30, f"Applying {kind}")
     model = gm.model
     details: dict[str, Any] = {}
     if kind == "quantization":
@@ -141,10 +108,6 @@ def optimize_graph_model(
         )
         info = {"format": "pruned", "method": "global_l1_unstructured", "target_sparsity": target_sparsity}
         details.update({"sparsity": round(zeros / max(1, total), 4), "pruned_layers": len(layers_p)})
-    elif kind == "onnx":
-        info = export_onnx(gm, output_dir / graph_runtime.ONNX_FILE)
-        details["onnx_max_abs_diff"] = info["max_abs_diff"]
-        details["opset"] = info["opset"]
     else:
         state = {
             k: (v.to(torch.bfloat16) if v.is_floating_point() else v).contiguous()
@@ -152,6 +115,32 @@ def optimize_graph_model(
         }
         save_file(state, str(output_dir / graph_runtime.WEIGHTS_FILE))
         info = {"format": "half_precision", "dtype": "bfloat16"}
+    return info, details
+
+
+def convert_graph_model(
+    input_model_path: str,
+    output_dir: Path,
+    kind: str,
+    convert: Conversion,
+    *,
+    dataset_path: str | None = None,
+    report: Callable[[float, str], None] | None = None,
+) -> dict[str, Any]:
+    """Load a graph model, let ``convert`` write the converted one, complete the output folder and compare the two
+    (size, latency, task metric). Plugins with another conversion use it too."""
+    report = report or (lambda p, m: None)
+    report(5, f"Loading graph model {input_model_path}")
+    src = Path(input_model_path)
+    gm = graph_runtime.load(src)
+    if gm.info.get("format"):
+        raise ValueError(f"{input_model_path} is already optimized ({gm.info['format']})")
+    size_before = dir_size(src)
+    latency_before = graph_runtime.latency_ms(gm)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    report(30, f"Applying {kind}")
+    info, details = convert(gm, output_dir)
 
     for name in COPIED_FILES:
         if (src / name).is_file():

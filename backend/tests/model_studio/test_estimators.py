@@ -428,8 +428,12 @@ def test_optimization_gates_non_onnx_and_missing_skl2onnx(tmp_path: Path) -> Non
     import importlib.util
 
     if importlib.util.find_spec("skl2onnx") is None:
-        with pytest.raises(ValueError, match="skl2onnx"):
-            optimize_graph_model(str(tmp_path / "out"), tmp_path / "q", "onnx")
+        from first_party_plugins import registered
+
+        from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, run_method
+
+        with registered("modelwright-onnx"), pytest.raises(ValueError, match="skl2onnx"):
+            run_method(OPTIMIZATIONS.get("onnx"), str(tmp_path / "out"), tmp_path / "q", 0.0, None, lambda p, m: None)
 
 
 def test_deploy_context_uses_the_sklearn_server_without_torch(tmp_path: Path) -> None:

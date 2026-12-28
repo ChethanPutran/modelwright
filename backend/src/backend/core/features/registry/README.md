@@ -23,7 +23,7 @@ Model registry: registered models, versions, stages and model cards (d21 Models)
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.serving`, `pipeline.engine`, `platform.database`, `platform.environment`, `platform.storage`
+`engines.ml.evaluation`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `pipeline.engine`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.storage`
 
 ### Imported by
 
