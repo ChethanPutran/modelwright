@@ -1,4 +1,4 @@
-// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the rover of RoverPictures.jsx, the arm of ArmPictures.jsx, the forest of ForestPictures.jsx, the sea of JellyfishPictures.jsx, a night sky, a planet passing in front of its star
+// The drawings of the guided projects' stories (presentation only): the wells of WellPictures.jsx, the galaxies of GalaxyPictures.jsx, the ship of LogbookPictures.jsx, the street of StreetPictures.jsx, the storm of StormPictures.jsx, the grid of GridPictures.jsx, the rover of RoverPictures.jsx, the arm of ArmPictures.jsx, the plate of PlatePictures.jsx, the forest of ForestPictures.jsx, the sea of JellyfishPictures.jsx, a night sky, a planet passing in front of its star
 // while the brightness below dips, and many stars at once. Still for people who prefer reduced motion.
 import { Box } from '@mui/material';
 import { Galaxies, NoiseToGalaxy } from './GalaxyPictures.jsx';
@@ -8,6 +8,7 @@ import { Messages, PowerGrid } from './GridPictures.jsx';
 import { JellyfishAtSea, NoiseToFilm } from './JellyfishPictures.jsx';
 import { RoverTarget, TrialAndError } from './RoverPictures.jsx';
 import { ArmAndBlock, ShowAndCopy } from './ArmPictures.jsx';
+import { HotPlate, NetworkAndLaw } from './PlatePictures.jsx';
 import { ClipToCubes, StormRadar } from './StormPictures.jsx';
 import { PictureToWords, Street } from './StreetPictures.jsx';
 import { Survey, Wells } from './WellPictures.jsx';
@@ -84,6 +85,8 @@ const PICTURES = {
   trial_and_error: { draw: TrialAndError, label: 'Three tries of the rover: two miss and earn little, one reaches the pad and earns the most' },
   arm_and_block: { draw: ArmAndBlock, label: 'A robot arm over a table, a red block near its hand and a green circle beyond it, a camera above' },
   show_and_copy: { draw: ShowAndCopy, label: 'The dashed path a demonstrator showed, and the arm following it to push the block to the circle' },
+  hot_plate: { draw: HotPlate, label: 'A metal plate with a warm spot under a heat camera, and the noisy picture the camera makes of it' },
+  network_and_law: { draw: NetworkAndLaw, label: 'Noisy readings and the law of heat both lead into a network, which gives the temperatures and the number alpha' },
 };
 
 export default function StoryPicture({ name }) {

@@ -610,6 +610,9 @@ plugin-rl = [
 plugin-robotics = [
     { name = "modelwright-robotics" },
 ]
+plugin-sciml = [
+    { name = "modelwright-sciml" },
+]
 plugin-spark = [
     { name = "modelwright-spark" },
 ]
@@ -657,6 +660,7 @@ requires-dist = [
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
     { name = "modelwright-rl", marker = "extra == 'plugin-rl'", editable = "../plugins/modelwright-rl" },
     { name = "modelwright-robotics", marker = "extra == 'plugin-robotics'", editable = "../plugins/modelwright-robotics" },
+    { name = "modelwright-sciml", marker = "extra == 'plugin-sciml'", editable = "../plugins/modelwright-sciml" },
     { name = "modelwright-spark", marker = "extra == 'plugin-spark'", editable = "../plugins/modelwright-spark" },
     { name = "modelwright-web-text", marker = "extra == 'plugin-web-text'", editable = "../plugins/modelwright-web-text" },
     { name = "numpy", specifier = "==2.4.1" },
@@ -697,7 +701,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "cloud-storage", "qlora", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "cloud-storage", "qlora", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3355,6 +3359,11 @@ provides-extras = ["gymnasium"]
 name = "modelwright-robotics"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-robotics" }
+
+[[package]]
+name = "modelwright-sciml"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-sciml" }
 
 [[package]]
 name = "modelwright-spark"

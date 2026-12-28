@@ -194,6 +194,8 @@ StoryDrawing = Literal[
     "trial_and_error",
     "arm_and_block",
     "show_and_copy",
+    "hot_plate",
+    "network_and_law",
 ]
 
 

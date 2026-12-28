@@ -395,6 +395,49 @@ VLA). Each records 100 demonstrations, learns from them and evaluates the policy
 guided project **Robot apprentice** walks you through adding the three stages yourself, running them and finding the
 conditions the arm copes with worst.
 
+## Physics (plugin)
+
+Install the `modelwright-sciml` plugin (`cd backend && uv sync --extra cpu --extra plugin-sciml`, with your other
+extras; `PLUGINS=sciml` in Docker), restart, and enable it on the Plugins screen. The builder's "From plugins" group
+gains five stages for scientific machine learning. None needs a dataset.
+
+**Simulate physics** solves a system from many starts with a small solver: heat in a plate or a rod, a wave on a string,
+Burgers' equation (a wave that steepens), a pendulum or a double pendulum. Measurement noise makes the data look
+measured. Coefficients such as `alpha=0.1` change the system.
+
+**Solve an equation** trains a physics-informed network. Its loss is how far the network's own derivatives are from
+obeying the equation, so it needs no examples. Choose a built-in problem or type your own equation for `u`:
+
+- derivatives are written `u_t`, `u_x`, `u_xx`, `u_xy`; for example `u_t = alpha*u_xx` or `u_xx + u_yy = -1`;
+- you can use `+ - * / **`, `sin cos tan tanh exp log sqrt abs`, `pi`, the coordinates x, y and t, and coefficients you
+  name (advanced: Coefficients);
+- say where it holds (`x=0..1, t=0..2`), what `u` is at the edges and, with t, at the start.
+
+A mistake in an equation is reported when the pipeline is checked. After a Simulate physics step the stage learns that
+step's first case instead, and can **find unknown coefficients** from its noisy measurements: give each a first guess,
+such as `alpha=0.2`. In our runs it found 0.049 for a true 0.05 with 5 % noise.
+
+The same training is a task of the ordinary Training step, **Physics-informed (solve an equation)**, for a Model Studio
+graph of your own: one input `[B, coordinates]`, one output `[B, 1]`, smooth activations (Tanh, GELU, SiLU; not ReLU),
+with a Simulate physics step before it. Program settings: `points`, `conditions` (exact or learned),
+`condition_weight`, `data_weight`, `unknown` (`alpha:0.2|c:1`).
+
+**Learn a simulator** learns a neural operator from simulated fields: a network that carries any field a moment further.
+FNO works on frequencies and also runs on finer grids than it saw; DeepONet is tied to its grid.
+
+**Learn the laws of motion** learns from pendulum recordings: a Hamiltonian network (keeps the energy, so only for
+undamped systems), a neural ODE, or SINDy, which finds an equation you can read. SINDy drops terms smaller than the
+threshold; raise it when the equation has too many terms.
+
+**Evaluate physics model** compares any of these with the solver on new starts: the error after one moment, at the end
+of the learned time and several times beyond it, how far each step is from what the equation says, a pendulum's energy,
+and the speed against the solver. The built-in solvers are small and fast, so a network is not always the faster one.
+The Evaluation step gives the same numbers for these models.
+
+**Ready pipelines and the guided project.** The template gallery's **Physics** group has Heat flow in a plate, Mystery
+metal, A learned simulator (FNO), A pendulum that keeps its energy and Find the equation; each also has a sample
+project. The guided project **Mystery metal** has you identify a metal from noisy pictures of how it cools.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

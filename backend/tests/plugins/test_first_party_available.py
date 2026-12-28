@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from backend.core.features.plugins.first_party import FIRST_PARTY, is_installed
 
 
 def test_every_first_party_plugin_has_install_commands() -> None:
-    assert {p.name for p in FIRST_PARTY} == {"polars", "spark", "web-text"}
+    assert {p.name for p in FIRST_PARTY} == {"polars", "spark", "web-text", "rl", "robotics", "sciml"}
     for p in FIRST_PARTY:
         assert f"--extra {p.extra}" in p.install
         assert f'PLUGINS="{p.name}"' in p.docker
+
+
+def test_the_list_has_every_plugin_in_the_repository() -> None:
+    folder = Path(__file__).resolve().parents[3] / "plugins"
+    shipped = {p.parent.name.removeprefix("modelwright-") for p in folder.glob("modelwright-*/pyproject.toml")}
+    assert {p.name for p in FIRST_PARTY} == shipped
 
 
 def test_an_installed_plugin_is_recognised_by_its_id_or_source() -> None:

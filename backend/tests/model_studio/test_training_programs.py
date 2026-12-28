@@ -117,7 +117,9 @@ def _params(tmp_path: Path, program: str, package: dict[str, Any], **kw: Any) ->
 
 
 def test_registry_lists_the_programs_and_refuses_an_unbuilt_one(monkeypatch: pytest.MonkeyPatch) -> None:
-    names = {n: PROGRAMS.get(n).available for n in PROGRAMS}
+    # An installed plugin may have added its own; which tests ran before this one decides whether it is loaded.
+    own = {n: spec for n in PROGRAMS if (spec := PROGRAMS.get(n)).entry.startswith("backend.")}
+    names = {n: spec.available for n, spec in own.items()}
     assert names == {
         "supervised": True,
         "gan": True,

@@ -64,5 +64,7 @@ None.
 - `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/sciml/test_sciml_content.py`
+- `backend/tests/sciml/test_sciml_networks.py`
 
 <!-- module-facts:end -->

@@ -85,5 +85,6 @@ None.
 - `backend/tests/rl/test_rl_offline_content.py`
 - `backend/tests/robotics/test_robotics_content.py`
 - `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/sciml/test_sciml_content.py`
 
 <!-- module-facts:end -->

@@ -45,6 +45,24 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "data_step",
         "Data-pipeline steps for web text: WARC source, extract text, detect language, tokenize.",
     ),
+    FirstPartyPlugin(
+        "rl",
+        "Reinforcement learning",
+        "stage",
+        "Environments, recorded episodes, policies (DQN, PPO, SAC, behaviour cloning, CQL) and their evaluation.",
+    ),
+    FirstPartyPlugin(
+        "robotics",
+        "Robot learning",
+        "stage",
+        "A simulated arm, demonstrations (recorded or from LeRobot), imitation learning and a small VLA.",
+    ),
+    FirstPartyPlugin(
+        "sciml",
+        "Scientific machine learning",
+        "stage",
+        "Physics simulations, physics-informed networks, neural operators and learned laws of motion.",
+    ),
 )
 
 

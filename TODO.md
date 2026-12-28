@@ -512,13 +512,18 @@ nothing for robots or scientific machine learning.
 
 **3. `modelwright-sciml`**
 
-- [ ] A training program whose loss uses derivatives of the model's output, and a safe way to type in an equation.
-- [ ] Physics-informed networks: solve an equation, or find its unknown coefficients from data.
-- [ ] Neural operators: FNO and DeepONet.
-- [ ] Learned dynamics: neural ODEs, Hamiltonian networks and SINDy.
-- [ ] Data from small built-in solvers: heat, waves, Burgers and pendulums.
-- [ ] Evaluation: error against the solver, how well the equation holds, long-run stability and speed-up.
-- [ ] Pipelines, ready samples (first: heat flow in a plate) and a guided project.
+- [x] A training program whose loss uses derivatives of the model's output, and a safe way to type in an equation:
+  `physics_informed` (`pinn.py`; any Model Studio graph) and `expressions.py`. Branch `feat/sciml-plugin`, as the rest.
+- [x] Physics-informed networks: solve an equation, or find its unknown coefficients from data ("Solve an equation").
+- [x] Neural operators: FNO and DeepONet ("Learn a simulator").
+- [x] Learned dynamics: neural ODEs, Hamiltonian networks and SINDy ("Learn the laws of motion").
+- [x] Data from small built-in solvers: heat, waves, Burgers and pendulums ("Simulate physics").
+- [x] Evaluation: error against the solver, how well the equation holds, long-run stability and speed-up ("Evaluate
+  physics model", and the evaluator the Evaluation step uses).
+- [x] Pipelines, ready samples (first: heat flow in a plate) and a guided project. The "Physics" gallery group and
+  "Mystery metal".
+- [ ] Later: systems of several unknowns in typed equations, shapes other than boxes, and learning from measured data
+  that was not simulated here.
 
 Guided projects after "Hidden planets" and "Safe wells", one PR each, with attention and Transformer blocks written by us
 instead of torch's. They include engine work the roadmap needs:
