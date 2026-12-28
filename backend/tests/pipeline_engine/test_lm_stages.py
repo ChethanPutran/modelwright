@@ -302,7 +302,8 @@ def test_resume_from_outside_the_allowed_roots_is_refused():
         resolve_job_inputs(job, _chain(("t", NodeType.MODEL_TRAINING, job)), "t")
 
 
-def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path):
+@pytest.mark.parametrize("optimizer", ["sgd", "muon"])
+def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path, optimizer):
     from backend.core.engines.ml.modalities.text.tokenizer import train_tokenizer
     from backend.core.engines.ml.modalities.text.trainer import (
         LMTrainingParams,
@@ -318,7 +319,7 @@ def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path):
         return LMTrainingParams(
             dataset_path=data, output_dir=str(tmp_path / out), init="scratch", tokenizer_path=tok,
             n_layer=1, n_embd=32, n_head=2, max_steps=12, batch_size=2, max_length=32, learning_rate=1e-3,
-            num_epochs=50, optimizer="sgd", scheduler="cosine", mixed_precision="fp16", **extra,
+            num_epochs=50, optimizer=optimizer, scheduler="cosine", mixed_precision="fp16", **extra,
         )
 
     calls = {"n": 0}

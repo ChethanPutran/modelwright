@@ -193,7 +193,8 @@ def test_flow_matching_refuses_a_graph_without_a_timestep(tmp_path: Path) -> Non
         run_program(_params(tmp_path, "flow_matching", diffusion_package(), options={"steps": 0}))
 
 
-def test_stop_keeps_a_checkpoint_and_resume_finishes(tmp_path: Path) -> None:
+@pytest.mark.parametrize("optimizer", ["adamw", "muon"])
+def test_stop_keeps_a_checkpoint_and_resume_finishes(tmp_path: Path, optimizer: str) -> None:
     calls = {"n": 0}
 
     def control() -> str | None:
@@ -201,9 +202,10 @@ def test_stop_keeps_a_checkpoint_and_resume_finishes(tmp_path: Path) -> None:
         return "stopped" if calls["n"] > 10 else None
 
     package = vae_package()
-    stopped = run_program(_params(tmp_path, "vae", package, num_epochs=4), RunHooks(control=control))
+    settings = {"num_epochs": 4, "optimizer": optimizer}
+    stopped = run_program(_params(tmp_path, "vae", package, **settings), RunHooks(control=control))
     assert stopped["stopped_early"] and (tmp_path / "out" / "checkpoint.pt").exists()
-    resumed = run_program(_params(tmp_path, "vae", package, num_epochs=4, resume_from=str(tmp_path / "out")))
+    resumed = run_program(_params(tmp_path, "vae", package, **settings, resume_from=str(tmp_path / "out")))
     assert resumed["resumed_from"] and resumed["epochs"] == 4 and not resumed["stopped_early"]
 
 
