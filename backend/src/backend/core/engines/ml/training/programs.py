@@ -34,7 +34,8 @@ from torch import nn
 from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.runtime.pictures import PreviewClock, save_pictures
+from backend.core.engines.ml.runtime.pictures import PreviewClock
+from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
 from backend.core.engines.ml.training import distributed
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
@@ -434,7 +435,7 @@ def _loop(
         finally:
             model.train()
         if samples is not None:
-            save_pictures(samples, out_dir, step)
+            write_preview(samples, out_dir, step, sound=bool(getattr(program, "makes_sound", False)))
 
     previews = PreviewClock(total_steps, start=step)
     model.train()

@@ -396,6 +396,57 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="About 30 minutes on the CPU for tiny clips; a GPU for larger ones",
     ),
     TemplateDef(
+        id="audio_generation",
+        name="Audio generation",
+        summary="Learn to make short sounds like yours.",
+        description=(
+            "A small diffusion Transformer learns the spectrograms of your sounds and makes new ones. The page of the run "
+            "shows them and plays them."
+        ),
+        modality="audio",
+        tags=["model studio", "diffusion", "generative", "audio"],
+        chips=["Sounds", "Spectrograms", "DiT"],
+        source="WAV files",
+        steps=[
+            _step(
+                "train", "training", "Train the generator", "train", modality="audio", model_type="graph",
+                graph_task="flow_matching", program_options="steps=20",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="train", field="model_graph", help="The Audio diffusion Transformer template."),
+            TemplateInputDef(step="train", field="dataset_path", help="A folder of short WAV files."),
+        ],
+        provide="A folder of WAV files; the first 1.3 seconds of each are used.",
+        estimate="About 20 minutes on the CPU; a GPU for longer sounds",
+    ),
+    TemplateDef(
+        id="sound_effects",
+        name="Sound effects from a description",
+        summary="Turn a few words into a sound.",
+        description=(
+            "A small diffusion Transformer learns which sound a description means, and makes new sounds from held-out "
+            "descriptions. The page of the run plays them."
+        ),
+        modality="audio",
+        tags=["model studio", "diffusion", "text to audio", "audio"],
+        chips=["Words", "Sound", "DiT"],
+        source="Sounds with descriptions",
+        steps=[
+            _step(
+                "train", "training", "Train the generator", "train", modality="audio_text", model_type="graph",
+                graph_task="flow_matching",
+                program_options="input_map=instruction:transcript,target_field=audio,steps=20",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="train", field="model_graph", help="The Sound effects template."),
+            TemplateInputDef(step="train", field="dataset_path", help="audio/ and manifest.jsonl."),
+        ],
+        provide="audio/ with WAV files and a manifest.jsonl of audio and transcript (the description).",
+        estimate="About 25 minutes on the CPU; a GPU for longer sounds",
+    ),
+    TemplateDef(
         id="graph_classifier",
         name="Graph classifier",
         summary="Tell networks apart by their structure.",

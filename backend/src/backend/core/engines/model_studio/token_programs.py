@@ -21,10 +21,10 @@ import torch
 from torch import nn
 
 from backend.core.engines.ml.modalities.data import DataError
-from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
+from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
-from backend.core.engines.model_studio.conditions import CLIP_AXES, IMAGE_AXES, psnr, read_conditions
-from backend.core.engines.model_studio.gan import GanSpec, _load_real
+from backend.core.engines.model_studio.conditions import psnr, read_conditions
+from backend.core.engines.model_studio.gan import _load_real
 from backend.core.engines.model_studio.generative import (
     CLIP_SAMPLE_COUNT,
     Sampling,
@@ -32,6 +32,7 @@ from backend.core.engines.model_studio.generative import (
     _analysis,
     _concrete,
     _split,
+    sample_spec,
 )
 from backend.core.engines.model_studio.latent import QUANTIZER, TokenSpace
 from backend.core.engines.model_studio.shapes import INTEGRAL
@@ -92,8 +93,7 @@ class _TokenGenerator(Sampling):
             x, self.conditions = read_conditions(
                 a, self.x_name, "", names, ctx.params.dataset_path, o, pixel_shape=size
             )
-            data = {IMAGE_AXES: "image", CLIP_AXES: "video"}.get(len(size), "records")
-            spec = GanSpec(kind=data, noise_dim=0, sample_shape=size, image_size=size if data != "records" else [])
+            spec = sample_spec(size, self.conditions.sample_encoding)
         else:
             x, spec = _load_real(Path(ctx.params.dataset_path), [None, *size])
         tokens = self.latent.encode(torch.from_numpy(x))
@@ -161,7 +161,7 @@ class _TokenGenerator(Sampling):
         return self.latent.decode(self._made(model, n, ctx))
 
     def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None:
-        if self.keep and is_picture_shape(self.spec.sample_shape) and self._can_sample(ctx):
+        if self.keep and self._can_show() and self._can_sample(ctx):
             wanted = self.latent.decode(
                 self.shown[: PICTURE_COUNT // 2][0]
             )  # the truth first, the model's version below

@@ -461,3 +461,22 @@ def test_a_run_lists_and_serves_the_pictures_its_model_made(
     monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir / "elsewhere"])
     assert client.get(url).json() == {"pictures": []}
     assert client.get(found[0]["content_url"]).status_code == 404
+
+
+def test_a_run_lists_and_serves_the_sounds_its_model_made(
+    client: TestClient, out_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import torch
+
+    from backend.core.engines.ml.runtime.pictures import save_preview
+
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir.parent])
+    save_preview(torch.zeros(2, 1, 16, 20), out_dir, 600, sound=True)
+    save_preview(torch.zeros(2, 1, 16, 20), out_dir, 1200)
+    found = client.get(f"/api/v1/pipelines/executions/{RUN}/pictures").json()["pictures"]
+    assert [bool(p["sound_url"]) for p in found] == [True, False]
+    assert client.get(found[0]["content_url"]).content.startswith(b"\x89PNG")
+    sound = client.get(found[0]["sound_url"])
+    assert sound.status_code == 200 and sound.content.startswith(b"RIFF") and sound.headers["content-type"] == "audio/wav"
+    assert client.get(found[0]["sound_url"], headers=OTHER).status_code == 404
+    assert client.get(found[0]["sound_url"].replace("600", "1200")).status_code == 404

@@ -22,6 +22,8 @@ from typing import Any
 
 import numpy as np
 
+from backend.core.engines.ml.modalities.audio.modality import WAV_SUFFIX
+from backend.core.engines.ml.modalities.audio.sound import SOUND_RATE, is_sound_shape, load_sounds
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
@@ -73,6 +75,7 @@ class GanSpec:
     mean: list[float] = field(default_factory=list)
     std: list[float] = field(default_factory=list)
     image_size: list[int] = field(default_factory=list)
+    sound_rate: int = 0  # samples per second, when a sample is a sound (``modalities/audio/sound.py``)
 
 
 def _concrete(a: Analysis, shape: Any) -> list[int | None]:
@@ -123,6 +126,9 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
         if len(shape) == IMAGE_RANK + 1:
             clips = load_clip_pixels(path, shape) * 2.0 - 1.0
             return clips, GanSpec(kind="gan_video", noise_dim=0, sample_shape=shape, image_size=shape)
+        if is_sound_shape(shape) and (recordings := sorted(path.rglob(f"*{WAV_SUFFIX}"))):
+            sounds = load_sounds(recordings, shape)
+            return sounds, GanSpec(kind="gan_audio", noise_dim=0, sample_shape=shape, sound_rate=SOUND_RATE)
         if len(shape) != IMAGE_RANK:
             raise GraphTrainingError(
                 f"A folder needs a generator output of [B, C, H, W] for images or [B, C, T, H, W] for videos; it is {sample}"

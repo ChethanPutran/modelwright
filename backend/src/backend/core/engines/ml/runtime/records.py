@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import csv
 import json
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -141,17 +141,27 @@ def write_jsonl(records: Iterable[dict[str, Any]], path: Path) -> int:
 
 
 def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
-    """Opens an image file a record names, or that many frames of a video file, relative to the dataset's folder and
+    """Opens an image file a record names, that many frames of a video file, or a WAV file as a sample of the shape
+    ``sound``, relative to the dataset's folder and
     never outside it (records models)."""
     from PIL import Image, UnidentifiedImageError
 
     path = Path(dataset_path)
     root = (path if path.is_dir() else path.parent).resolve()
 
-    def open_image(name: Any, frames: int = 0) -> Any:
+    def open_image(name: Any, frames: int = 0, sound: Sequence[int] | None = None) -> Any:
         found = (root / str(name)).resolve()
         if not found.is_relative_to(root) or not found.is_file():
-            raise CorpusError(f"{'Video' if frames else 'Image'} {name!r} is not a file under the dataset folder")
+            kind = "Recording" if sound else "Video" if frames else "Image"
+            raise CorpusError(f"{kind} {name!r} is not a file under the dataset folder")
+        if sound:
+            from backend.core.engines.ml.modalities.audio.mel import AudioError, read_wav
+            from backend.core.engines.ml.modalities.audio.sound import sound_array
+
+            try:
+                return sound_array(*read_wav(found), sound)
+            except AudioError as exc:
+                raise CorpusError(str(exc)) from exc
         if frames:
             from backend.core.engines.ml.modalities.data import DataError
             from backend.core.engines.ml.modalities.video.frames import read_frames

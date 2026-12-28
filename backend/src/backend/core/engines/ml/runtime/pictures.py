@@ -24,11 +24,13 @@ GAP = 2
 GAP_SHADE = 255
 IMAGE_RANK = 4  # [N, C, H, W]
 CLIP_RANK = 5  # [N, C, T, H, W]
+SOUND_COUNT, SOUND_COLUMNS = 8, 4  # sounds are heard one after another
 CLIP_COLUMNS = 4  # moving pictures are easier to follow when they are larger
 FRAME_MS = 150
 CHANNELS = (1, 3)
 
 _NAME = re.compile(r"^step-(\d+)\.(?:png|webp)$")
+_SOUND_NAME = re.compile(r"^step-(\d+)\.wav$")
 
 
 class PreviewClock:
@@ -66,6 +68,22 @@ def _grid(samples: torch.Tensor, columns: int) -> Image.Image:
     return Image.fromarray(sheet[:, :, 0] if channels == 1 else sheet)
 
 
+def save_preview(samples: torch.Tensor, model_dir: Path, step: int, sound: bool = False) -> None:
+    """The preview of ``step``: pictures or clips, or for ``sound`` a WAV file and the spectrograms of what it plays."""
+    if not sound:
+        save_pictures(samples, model_dir, step)
+        return
+    from backend.core.engines.ml.modalities.audio.sound import save_sounds, spectrograms
+
+    samples = samples[:SOUND_COUNT]
+    save_pictures(spectrograms(samples).flip(2), model_dir, step, columns=SOUND_COLUMNS)  # low frequencies at the bottom
+    folder = model_dir / PICTURE_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    partial = folder / f"step-{step}.wav.part"
+    save_sounds(samples, partial)
+    partial.replace(folder / f"step-{step}.wav")
+
+
 def save_pictures(samples: torch.Tensor, model_dir: Path, step: int, columns: int = 8) -> Path | None:
     """Write ``samples`` ([N, C, H, W] or [N, C, T, H, W], pixels in [-1, 1]) as the grid of ``step``; None when they are
     not pictures."""
@@ -91,3 +109,11 @@ def list_pictures(model_dir: Path) -> list[tuple[int, Path]]:
     if not folder.is_dir():
         return []
     return sorted((int(m.group(1)), p) for p in folder.iterdir() if (m := _NAME.match(p.name)))
+
+
+def list_sounds(model_dir: Path) -> dict[int, Path]:
+    """The WAV file of each step whose preview is a sound."""
+    folder = model_dir / PICTURE_FOLDER
+    if not folder.is_dir():
+        return {}
+    return {int(m.group(1)): p for p in folder.iterdir() if (m := _SOUND_NAME.match(p.name))}

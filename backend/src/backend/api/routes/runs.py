@@ -26,7 +26,7 @@ from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunPictu
 from backend.api.schemas.step_resources import StepResourceUsage
 from backend.controllers.pipeline_controller import PipelineController
 from backend.controllers.recipe_controller import get_recipe_controller
-from backend.core.engines.ml.runtime.pictures import list_pictures
+from backend.core.engines.ml.runtime.pictures import list_pictures, list_sounds
 from backend.core.features.checkpoints.promote import (
     CheckpointNotFoundError,
     CheckpointPromoteError,
@@ -223,9 +223,14 @@ async def get_pictures(
                 "step": at,
                 "content_url": f"/api/v1/pipelines/executions/{quote(execution_id)}/pictures/"
                 f"{quote(step['node_id'], safe='')}/{at}",
+                "sound_url": f"/api/v1/pipelines/executions/{quote(execution_id)}/sounds/"
+                f"{quote(step['node_id'], safe='')}/{at}"
+                if at in sounds
+                else None,
             }
             for step, folder in run_insights.picture_steps(snapshot)
             if _in_allowed_roots(str(folder))
+            for sounds in [list_sounds(folder)]
             for at, _ in list_pictures(folder)
         ]
 
@@ -247,6 +252,23 @@ async def get_picture(
             if at == step and _in_allowed_roots(str(path)):
                 return FileResponse(path, media_type=f"image/{path.suffix[1:]}")
     raise HTTPException(status_code=404, detail="The run has no such picture")
+
+
+@router.get("/executions/{execution_id}/sounds/{node_id}/{step}", response_class=FileResponse)
+async def get_sound(
+    execution_id: str,
+    node_id: str,
+    step: int,
+    http_request: HttpRequest,
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> FileResponse:
+    """The sounds a model made at one step of its training, as a WAV file."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    for _, folder in run_insights.picture_steps(snapshot, node_id):
+        path = (await asyncio.to_thread(list_sounds, folder)).get(step)
+        if path is not None and _in_allowed_roots(str(path)):
+            return FileResponse(path, media_type="audio/wav")
+    raise HTTPException(status_code=404, detail="The run has no such sound")
 
 
 @router.get("/executions/{execution_id}/checkpoints", response_model=CheckpointList)
