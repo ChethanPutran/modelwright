@@ -192,6 +192,8 @@ StoryDrawing = Literal[
     "clip_and_question",
     "rover_target",
     "trial_and_error",
+    "arm_and_block",
+    "show_and_copy",
 ]
 
 

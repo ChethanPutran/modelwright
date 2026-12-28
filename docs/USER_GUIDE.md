@@ -336,9 +336,64 @@ The guided project **Rover rescue** (on the start page, with the plugin installe
 to reach its charging pad by itself. You add Train policy and Evaluate policy, run them, watch the returns climb, and
 find out how much wind it never felt costs it.
 
-The guided project **Rover rescue** (on the start page, with the plugin installed) tells the story of a rover that has
-to reach its charging pad by itself. You add Train policy and Evaluate policy, run them, watch the returns climb, and
-find out how much wind it never felt costs it.
+## Robot learning (plugin)
+
+Install the `modelwright-robotics` plugin (`cd backend && uv sync --extra cpu --extra plugin-robotics`, with your
+other extras; `PLUGINS=robotics` in Docker), restart, and enable it on the Plugins screen. The builder's "From
+plugins" group gains two stages, and the robot it simulates is offered to the reinforcement learning stages too.
+
+**The block pusher** is a two-joint arm seen from above. A red and a blue block and a green circle lie on a table; an
+instruction such as "push the red block onto the circle" says which block goes there. It has two cameras: `top`
+sees the whole table, `wrist` a close view around the arm's tip. Its settings change what evaluation tests: Object
+spread (where things start), Light changes, and New phrasings of the instruction.
+
+**Record demonstrations** runs the robot with a scripted policy (it succeeds) or random actions and keeps every
+step: the instruction, the state (joint angles and positions), the action and a picture from each camera. The Runs
+screen shows what the cameras see, a table of the episodes and a replay of the first.
+
+**Import LeRobot dataset** reads a dataset in the LeRobot format (versions 2.0, 2.1 and 3.0) from a folder on the
+server, such as one downloaded with `huggingface-cli download --repo-type dataset <name> --local-dir <folder>`. The
+folder must lie under the runtime folder or `INPUT_PATH_ROOTS`. Pictures may be videos or stored in the Parquet
+files; they are scaled to a small square (64 pixels by default), and you can keep only some cameras or every nth step.
+
+Both make **demonstrations**: the same format whether recorded or imported.
+
+By default Record demonstrations adds a little noise to the actions the scripted robot carries out while keeping the
+scripted actions as the labels ("Noise on carried-out actions"). The demonstrations then show how to recover from
+small mistakes. A policy needs that, because its own small mistakes lead it to places a perfect demonstrator never
+went: in our runs, behaviour cloning without the noise pushed the block home about 3 times in 10, and with it about
+8 times in 10.
+
+**Learn from demonstrations** trains a policy to do what the demonstrations did, from the cameras, the state and the
+instruction (a bag of its words). Methods:
+
+- **Behaviour cloning:** one action per step. The default; the quickest to train and, on this robot, the most
+  reliable.
+- **ACT:** a transformer reads the cameras' pictures as tokens and predicts a chunk of the next actions. The robot
+  carries out part of each chunk (advanced: Actions per chunk, Actions carried out per chunk). The CVAE of the
+  original is left out.
+- **Diffusion Policy:** a chunk of actions is denoised from noise, conditioned on what the robot sees.
+- **Flow matching:** a chunk of actions is carried from noise along straight lines.
+- **Small VLA:** a vision-language-action model of our own: the cameras' pictures cut into patches, the
+  instruction's words in order and the state are all tokens of one transformer, which predicts a chunk of actions.
+  Unlike the others it reads the instruction as a sentence, so "red block to the green circle" and "green block to
+  the red circle" differ. It has only seen the instructions in your demonstrations, so expect it to do worse on new
+  phrasings: in our runs it succeeded about 6 times in 10 as demonstrated and 2 in 10 with new phrasings.
+  Fine-tuning a large pretrained VLA (SmolVLA) is listed as coming soon; it needs a GPU.
+
+Observation chooses what the policy reads: the cameras and the whole state, the cameras and the joints only (the
+honest choice for a real robot, which does not know where the objects are), or the state only.
+
+**Evaluate robot policy** runs the policy in simulation from new seeds under the conditions you list: `seen` (as in
+the demonstrations), `positions` (objects anywhere), `lighting` (changed light) and `phrasings` (instructions worded
+in new ways). It reports the success rate and mean steps per condition, with a replay of a failure. A policy learned
+from a LeRobot dataset of a real robot cannot be evaluated here, since there is no simulation of that robot.
+
+**Ready pipelines and the guided project.** The template gallery's **Robots** group has four ready pipelines:
+Push the block (behaviour cloning), Action chunks (ACT), Diffusion Policy, and Vision, language, action (the small
+VLA). Each records 100 demonstrations, learns from them and evaluates the policy; each also has a sample project. The
+guided project **Robot apprentice** walks you through adding the three stages yourself, running them and finding the
+conditions the arm copes with worst.
 
 ## Importing files from connected storage
 

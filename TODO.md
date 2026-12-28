@@ -491,12 +491,21 @@ nothing for robots or scientific machine learning.
 
 **2. `modelwright-robotics`** (robot learning in general, on the environments, episodes and evaluation of `modelwright-rl`)
 
-- [ ] Demonstrations as data: several cameras, joint states, actions and an instruction; import of the LeRobot format.
-- [ ] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
-- [ ] Vision-language-action (VLA): a small model of our own, and fine-tuning of open ones such as SmolVLA (needs a larger GPU).
+- [x] Demonstrations as data: several cameras, joint states, actions and an instruction; import of the LeRobot format.
+  The block pusher arm (two cameras, instructions), "Record demonstrations" and "Import LeRobot dataset" (formats 2.0,
+  2.1, 3.0). Branch `feat/robotics-demonstrations` (`plugins/modelwright-robotics`).
+- [x] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
+  "Learn from demonstrations" (our own networks, `networks.py`; ACT without its CVAE). Branch
+  `feat/robotics-imitation`.
+- [x] Vision-language-action (VLA): a small model of our own (method "Small VLA" of Learn from demonstrations).
+  Branch `feat/robotics-vla`.
+- [ ] Fine-tuning of open VLAs such as SmolVLA (needs a larger GPU and a download of its weights; listed as coming soon).
 - [ ] World models: predict and plan, on the video world model (V05).
-- [ ] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
-- [ ] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project.
+- [x] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
+  "Evaluate robot policy" (conditions seen, positions, lighting, phrasings). Branch `feat/robotics-imitation`.
+- [x] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project. The "Robots"
+  gallery group (Push the block, Action chunks, Diffusion Policy, Vision language action) and the guided project
+  "Robot apprentice". Branch `feat/robotics-content`.
 - Not planned: control of real robots, which needs safety work of its own.
 
 **3. `modelwright-sciml`**

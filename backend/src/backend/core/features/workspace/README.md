@@ -59,6 +59,7 @@ None.
 - `backend/tests/pipeline_engine/test_pipeline_page.py`
 - `backend/tests/pipeline_engine/test_pipeline_revisions.py`
 - `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/robotics/test_robotics_content.py`
 - `backend/tests/sdk/test_sdk.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`
