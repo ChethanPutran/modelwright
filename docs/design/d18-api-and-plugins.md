@@ -259,6 +259,12 @@ Kind `environment` adds an environment for policies (`register_environment`, `ml
 follow the reset/step protocol of Gymnasium without the core depending on it. `make_environment(id, options)`,
 `environment_options()` (a stage field's select options) and `rollout(env, policy, max_steps)` are what the rl and
 robotics plugins build on.
+Kinds `execution_backend` and `storage_backend` add a way to run steps (`ExecutionBackend`: `make()` returns a
+node dispatcher like the Ray one) and an artifact store (`StorageBackend`: `make(settings)` returns an
+`ArtifactStore`), in registries of the platform layer (`core/platform/backends.py`). `ORCHESTRATION_BACKEND` and
+`ARTIFACT_STORE` name one by id, the settings and Compute screens list them, and a built-in id is refused. Plugins
+start before the orchestrator, so it can start on a plugin's backend; a process that meets an id it does not know
+loads the enabled plugins by name (`PLUGIN_LOADER`) and otherwise fails naming the setting.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
 worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins

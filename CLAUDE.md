@@ -202,14 +202,14 @@ var/                            runtime output (git-ignored), see Configuration
   Docker): `data/`, `models/`, `logs/app.log`, `mlruns/`, `temp/`, and `config/settings.json` (edited from the UI).
   Relative `DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`, `TEMP_PATH`, `LOG_PATH` and `MLFLOW_TRACKING_URI` values are resolved
   under it. `var/` is git-ignored; never commit anything from it.
-- **Execution:** `ORCHESTRATION_BACKEND` (`local` | `shared_memory`), `PIPELINE_WORKERS`, `REDIS_URL`,
+- **Execution:** `ORCHESTRATION_BACKEND` (`local` | `shared_memory` | `ray` | a plugin's backend id), `PIPELINE_WORKERS`, `REDIS_URL`,
   `SHARED_MEMORY_LEASE_SECONDS`.
 - **Run history:** `RUN_STORE_URL` (empty = SQLite at `var/runs.db`; `postgresql+asyncpg://…` for Postgres). Schema changes
   are Alembic revisions in `core/platform/database/migrations/`, applied when the orchestrator starts.
 - **Auth and scraping:** `API_TOKENS` (bootstrap admin token hashes), `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_ROLE_CLAIM`
   (single sign-on; both empty = no auth), `SCRAPER_ALLOW_PRIVATE_NETWORKS`,
   `INPUT_PATH_ROOTS` / `INPUT_PATH_CHECK` (folders stage inputs may read besides `var/`).
-- **Artifacts:** `ARTIFACT_STORE` (`local` | `s3`), `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+- **Artifacts:** `ARTIFACT_STORE` (`local` | `s3` | `gcs` | `azure` | a plugin's store id), `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
   (d16; Compose uses its `object-store` service).
 - **Deployments:** `DEPLOY_RUNNER_URL` / `DEPLOY_RUNNER_TOKEN` send Docker work to the deploy runner
   (`python -m backend.core.features.deployment.runner`, ISS-0028); empty = the API uses the local Docker socket. `DEPLOY_NETWORK`

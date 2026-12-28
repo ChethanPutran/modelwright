@@ -48,6 +48,13 @@ def backends() -> list[dict[str, str]]:
         rows.append({**RAY_BACKEND, "state": "active" if active == "ray" else "available"})
     else:  # installed nowhere: shown, with what to install
         rows.append({**RAY_BACKEND, "state": "unavailable", "description": f"{RAY_BACKEND['description']} {reason}."})
+    from backend.core.platform.backends import EXECUTION_BACKENDS
+
+    for backend in EXECUTION_BACKENDS.values():  # from plugins (D27 §5)
+        ok, why = backend.availability()
+        state = "active" if backend.id == active else "available" if ok else "unavailable"
+        description = backend.description if ok else f"{backend.description} {why}."
+        rows.append({"id": backend.id, "label": backend.label, "description": description, "state": state})
     return rows
 
 
