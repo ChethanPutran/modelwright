@@ -8,6 +8,7 @@ import textwrap
 from collections.abc import Awaitable, Callable, Iterator
 from importlib.metadata import EntryPoint
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from fastapi import FastAPI, Request, Response
@@ -19,7 +20,7 @@ from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, get_component
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.validator import analyze, report
-from backend.core.features.plugins.manifest import PluginManifest, compatibility
+from backend.core.features.plugins.manifest import PluginKindId, PluginManifest, compatibility
 from backend.core.features.plugins.registry import PluginRegistry
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
@@ -365,6 +366,27 @@ def test_list_register_and_update_routes(client: TestClient) -> None:
     assert client.post("/api/v1/plugins", json={"source": "missing"}).status_code == 404
     remote = client.post("/api/v1/plugins", json={"source": "git+https://example.com/x.git"})
     assert remote.status_code == 422 and "does not download" in remote.json()["detail"]
+
+
+NEWER_KINDS = (
+    'MANIFEST = {"name": "gym-pack", "version": "1.0.0", "kinds": ["environment", "content"]}\n'
+    "def register(context):\n    pass\n"
+)
+
+
+def test_plugins_of_the_api_2_kinds_are_listed(tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ISS-0643: a plugin declaring a plugin API 2.0 kind (the rl plugin's environment, content) broke GET /plugins."""
+    registry = _registry(tmp_path, [_package(packages, "fake_gym", NEWER_KINDS)])
+    monkeypatch.setattr(plugins_module, "_registry", registry)
+    registry.startup()
+    app = FastAPI()
+    app.include_router(plugin_routes.router, prefix="/api/v1")
+    response = TestClient(app).get("/api/v1/plugins")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["items"][0]["kinds"] == ["environment", "content"]
+    labelled = {k["id"] for k in body["kinds"]}
+    assert set(get_args(PluginKindId)) == labelled
 
 
 def test_only_admins_change_plugins(client: TestClient) -> None:

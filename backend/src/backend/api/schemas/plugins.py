@@ -9,8 +9,7 @@ from pydantic import Field
 
 from backend.api.schemas.base import Contract
 from backend.api.schemas.common import UserRef
-
-PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"]
+from backend.core.features.plugins.manifest import PluginKindId
 
 
 class PluginKind(Contract):

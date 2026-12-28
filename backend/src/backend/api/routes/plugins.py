@@ -42,6 +42,15 @@ KIND_LABELS = {
     "data_step": "Data-pipeline steps",
     "processing_engine": "Processing engines",
     "data_verifier": "Data-generation verifiers",
+    # Plugin API 2.0 (D27 §5)
+    "modality": "Data types",
+    "training_program": "Training programs",
+    "optimization": "Optimizations",
+    "execution_backend": "Execution backends",
+    "storage_backend": "Artifact stores",
+    "environment": "Environments",
+    "evaluator": "Evaluators",
+    "content": "Templates and guided projects",
 }
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")
 
