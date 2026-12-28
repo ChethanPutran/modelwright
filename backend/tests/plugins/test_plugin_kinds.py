@@ -99,9 +99,8 @@ def packages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     root = tmp_path / "site"
     root.mkdir()
     monkeypatch.syspath_prepend(str(root))
-    before = set(sys.modules)
     yield root
-    for name in set(sys.modules) - before:
+    for name in [m for m in sys.modules if m.startswith("fake_")]:  # only the plugins: platform modules stay loaded
         sys.modules.pop(name, None)
 
 
@@ -264,3 +263,102 @@ def test_plugin_content_must_not_clash_or_name_missing_templates(tmp_path: Path,
     error = registry.get("clash-pack").error or ""
     assert "is already registered" in error and "no pipeline template 'nowhere'" in error
     assert before == SAMPLES
+
+
+STAGE = """
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+from backend.core.pipeline.engine.plugin_stages import PluginStage, StageInput
+
+MANIFEST = {"name": "line-tools", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["stage"]}
+
+
+class CountConfig(BaseModel):
+    dataset_path: str = ""
+    repeat: int = Field(2, ge=1, le=10)
+
+
+def count(config, context):
+    lines = Path(config.dataset_path).read_text().splitlines()
+    context.hooks.report(50, f"{len(lines)} lines", {})
+    out = context.output_dir / "counted.txt"
+    out.write_text("\\n".join(lines * config.repeat))
+    return {"artifacts": {"data": str(out)}, "summary": f"{len(lines) * config.repeat} lines"}
+
+
+def register(context):
+    context.register_stage(PluginStage(
+        id="count_lines", name="Count lines", config=CountConfig, run=count,
+        fields=[{"key": "repeat", "label": "Repeat", "type": "number", "default": 2, "min": 1, "max": 10}],
+        inputs=[StageInput("dataset_path", "data")], produces=["data"],
+    ))
+"""
+
+BAD_STAGE = """
+from pydantic import BaseModel
+
+from backend.core.pipeline.engine.plugin_stages import PluginStage
+
+MANIFEST = {"name": "bad-stage", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["stage"]}
+
+
+class Empty(BaseModel):
+    pass
+
+
+def register(context):
+    context.register_stage(PluginStage(id="training", name="Mine", config=Empty, run=None, fields=[]))
+"""
+
+
+def test_a_plugin_stage_is_listed_built_wired_and_run_like_a_built_in_one(tmp_path: Path, packages: Path) -> None:
+    from types import SimpleNamespace
+
+    from backend.common.job_models import PluginStageJob
+    from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
+    from backend.core.pipeline.engine.rerun import stage_of
+    from backend.core.pipeline.engine.stage_catalog import stage_palette
+
+    registry = _registry(tmp_path, packages, {"fake_lines": STAGE})
+    registry.startup()
+    assert registry.get("line-tools").status == "loaded", registry.get("line-tools").error
+    entry = next(s for s in stage_catalog() if s["id"] == "count_lines")
+    assert entry["requires"] == ["data"] and entry["fields"][0]["key"] == "repeat"
+    assert {"label": "Count lines", "stage": "count_lines", "icon": "plugins"} in stage_palette()[-1]["items"]
+
+    source = settings_path("data", "lines.txt")
+    source.write_text("one\ntwo\n")
+    first = build_job("count_lines", {"repeat": 3})
+    assert isinstance(first, PluginStageJob) and first.config.settings == {"dataset_path": "", "repeat": 3}
+    upstream = SimpleNamespace(name="data", type="data_processing", metadata={"output": {"output_path": str(source)}})
+    pipeline = SimpleNamespace(
+        nodes={"up": upstream, "a": SimpleNamespace(name="a", type="plugin_stage", metadata={})},
+        get_dependencies=lambda n: ["up"] if n == "a" else ["a"],
+    )
+    resolve_job_inputs(first, pipeline, "a")  # type: ignore[arg-type]
+    assert first.config.settings["dataset_path"] == str(source)
+    first.metadata["project_id"] = "default"
+    result = asyncio.run(build_node_handlers()[JOB_TYPE_TO_NODE_TYPE["plugin_stage"]].execute(first))
+    assert result["summary"] == "6 lines" and Path(result["data"]).read_text().count("\n") == 5
+
+    # A second step of it reads the first one's output through the resolver.
+    pipeline.nodes["a"].metadata["output"] = result
+    pipeline.nodes["b"] = SimpleNamespace(name="b", type="plugin_stage", metadata={})
+    second = build_job("count_lines", {})
+    resolve_job_inputs(second, pipeline, "b")  # type: ignore[arg-type]
+    assert second.config.settings["dataset_path"] == result["data"]
+    assert stage_of("plugin_stage", first.config.model_dump()) == "count_lines"
+
+    with pytest.raises(ValueError, match="repeat"):
+        build_job("count_lines", {"repeat": 99})
+    registry.update("line-tools", False, None)
+    assert build_job("count_lines", {}) is None
+    assert all(s["id"] != "count_lines" for s in stage_catalog())
+
+
+def test_a_plugin_stage_cannot_take_a_built_in_id(tmp_path: Path, packages: Path) -> None:
+    registry = _registry(tmp_path, packages, {"fake_bad_stage": BAD_STAGE})
+    registry.startup()
+    assert "pipeline stage 'training' is built in" in (registry.get("bad-stage").error or "")

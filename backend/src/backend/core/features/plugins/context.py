@@ -1,6 +1,7 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
 frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
-(plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators and content.
+(plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content and pipeline
+stages.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -27,6 +28,7 @@ from backend.core.pipeline.compute.environments import EnvironmentRule, register
 
 if TYPE_CHECKING:
     from backend.core.features.samples.catalog import Guide, Sample
+    from backend.core.pipeline.engine.plugin_stages import PluginStage
     from backend.core.pipeline.engine.templates import TemplateDef
 
 COMPONENT_PREFIX = "plugin."
@@ -164,6 +166,21 @@ class PluginContext:
             self._undo.append(add_content(pipeline_templates, graph_templates, samples, guides))
         except ContentError as exc:
             raise PluginError(str(exc)) from exc
+
+    def register_stage(self, stage: PluginStage) -> None:
+        """Add a pipeline stage (kind ``stage``): the builder lists it under "From plugins" with the fields it declares,
+        and its steps run on the ``plugin_stage`` handler. Its id must not be a built-in stage's."""
+        self._require_kind("stage")
+        from backend.core.pipeline.engine.job_builder import BUILDERS
+        from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES, check_stage
+        from backend.core.pipeline.engine.rerun import STAGE_NODE_TYPES
+
+        if stage.id in BUILDERS or stage.id in STAGE_NODE_TYPES:
+            raise PluginError(f"pipeline stage {stage.id!r} is built in")
+        problems = check_stage(stage)
+        if problems:
+            raise PluginError(f"pipeline stage {stage.id!r}: {'; '.join(problems)}")
+        self._add(PLUGIN_STAGES, stage.id, stage)
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""

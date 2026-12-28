@@ -17,6 +17,7 @@ from backend.core.engines.ml.inference.config import BatchInferenceConfig
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.ml.serving.release_config import ReleaseConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
+from backend.core.engines.runs.plugin_stage_config import PluginStageConfig
 
 from ..config.config_provider import (
     DataCollectionConfig,
@@ -202,6 +203,13 @@ class DataPipelineJob(BaseJob):
     job_type: JobType = JobType.DATA_PIPELINE
     config: DataPipelineBuildConfig = Field(default_factory=DataPipelineBuildConfig)
     max_retries: int = Field(0)  # a build is not retried: a failure is in the data or the graph
+
+
+class PluginStageJob(BaseJob):
+    """A step of a stage a plugin adds (core/features/stages/plugin_stage.py)."""
+
+    job_type: JobType = JobType.PLUGIN_STAGE
+    config: PluginStageConfig
 
 
 class ReleaseJob(BaseJob):

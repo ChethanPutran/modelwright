@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+PLUGIN_STAGE = "plugin_stage"  # the node and job type of every plugin stage (plugin_stages.PLUGIN_STAGE_NODE_TYPE)
+
 # What each node type produces: kind -> key in the step's result.
 NODE_OUTPUTS: dict[str, dict[str, str]] = {
     "data_ingestion": {"data": "output_path", "raw_data": "output_path"},
@@ -241,8 +243,11 @@ def _get(obj: Any, path: str) -> Any:
 def _set(obj: Any, path: str, value: Any) -> None:
     *parents, last = path.split(".")
     for part in parents:
-        obj = getattr(obj, part)
-    setattr(obj, last, value)
+        obj = obj[part] if isinstance(obj, dict) else getattr(obj, part)
+    if isinstance(obj, dict):
+        obj[last] = value
+    else:
+        setattr(obj, last, value)
 
 
 def _node_type(node: PipelineNode) -> str:
@@ -253,6 +258,10 @@ def _output_of(node: PipelineNode, kind: str) -> str | None:
     result = (node.metadata or {}).get("output") or {}
     if not isinstance(result, dict):
         return None
+    if _node_type(node) == PLUGIN_STAGE:  # a plugin's stage names what it made by kind (D27 §5)
+        artifacts = result.get("artifacts") or {}
+        found = artifacts.get(kind) or artifacts.get(KIND_ALIASES.get(kind, kind)) if isinstance(artifacts, dict) else None
+        return found if isinstance(found, str) and found else None
     outputs = NODE_OUTPUTS.get(_node_type(node), {})
     key = outputs.get(kind) or outputs.get(KIND_ALIASES.get(kind, kind))
     value = result.get(key) if key else None
@@ -293,6 +302,8 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
     its kind in ``job.metadata["hash_inputs"]`` for the content hashes of ``storage.step_artifacts.hash_inputs``."""
     job_type = getattr(getattr(job, "job_type", None), "value", getattr(job, "job_type", None))
     fields = INPUT_FIELDS.get(job_type or "", [])
+    if job_type == PLUGIN_STAGE:  # the inputs a plugin's stage declared, copied into its job (D27 §5)
+        fields = [(f"config.settings.{i.field}", i.kind, i.required) for i in job.config.inputs]
     ancestors = _ancestors_nearest_first(pipeline, node_id)
     # The project the run stamped on the job (orchestrator); None for a job run outside the orchestrator.
     project = (getattr(job, "metadata", None) or {}).get("project_id")

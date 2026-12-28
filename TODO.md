@@ -221,7 +221,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
     - [x] `optimization` and `evaluator`, and `made_by_plugin.json` naming the plugin that made a model. Branch
       `feat/plugin-optimizations-evaluators`.
     - [x] `content` (pipeline and graph templates, samples, guided projects). Branch `feat/plugin-content`.
-    - [ ] `stage` (config model, handler, resolver inputs and outputs, catalog entry).
+    - [x] `stage` (config model, run, resolver inputs and outputs, catalog entry, palette group). Branch
+      `feat/plugin-stages`.
     - [ ] `environment` (for `modelwright-rl` and `modelwright-robotics`).
     - [ ] `execution_backend` and `storage_backend`; registries for `connector` and `metric` (ISS-0460).
     - [ ] The viewers of §6: picture grid, looping clips, sound players, charts, table, 3D points, episode replay.

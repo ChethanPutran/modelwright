@@ -246,6 +246,14 @@ its result must carry the model path and the size and speed metrics the step rec
 Kind `content` adds pipeline templates, Model Studio graph templates, samples and guided projects
 (`register_content`, `features/plugins/content.py`) to the lists the galleries read; all of it is checked first (new
 ids, the built-in templates' checks, templates a sample names must exist) and none is added if anything fails.
+Kind `stage` adds a pipeline stage (`register_stage`, `pipeline/engine/plugin_stages.py`): a config model, a
+`run(settings, context)`, the catalog fields it shows, the settings fields that take upstream artifacts (`inputs`) and
+the kinds it makes (`produces`). Every plugin stage runs as the node type `plugin_stage`, whose job
+(`PluginStageConfig`) carries the stage id, the checked settings and the inputs, so the job reaches a pipeline worker
+without the plugin's classes; one handler (`features/stages/plugin_stage.py`) loads the plugins if needed, checks the
+settings again and runs it in a fresh output folder with the step's progress, pause and stop. The resolver fills its
+inputs like any stage's and reads its outputs from the `artifacts` (kind to path) it returns. The builder lists plugin
+stages in a "From plugins" palette group; a built-in stage id is refused.
 A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
 reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
 worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins
