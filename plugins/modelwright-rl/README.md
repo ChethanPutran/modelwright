@@ -15,8 +15,9 @@ Reinforcement learning for Modelwright, as a plugin (D27). It adds:
 
 - **The "Learn from episodes" stage:** behaviour cloning from an `episodes` dataset (`offline.py`), keeping the episodes that reached the end or the best share by return. "Record episodes" can play a trained policy too.
 - **Ready pipelines and samples** (`content.py`) in the template gallery's "Agents" group, which the plugin adds: Rover driver, Grid escape and Copy the expert.
+- **The guided project Rover rescue** (`content.py`): train a rover by trial and error, then test it in wind it never felt.
 
-CQL or IQL and a guided project come next (TODO.md, "modelwright-rl").
+CQL or IQL come next (TODO.md, "modelwright-rl").
 
 ## Install
 

@@ -87,7 +87,7 @@ export function isDataPipelineReady(document, wanted) {
  * Whether the user has done what the step waits for: { done, failed, found }. `found` are the objects later steps open
  * or fill in. `facts` are what `loadFacts` looked up, lists newest first.
  */
-export function stepState(doneWhen, facts, progress = {}) {
+export function stepState(doneWhen, facts, progress = {}, stage = null) {
   const objects = progress.objects || {};
   const { runs = [] } = facts;
   switch (doneWhen) {
@@ -95,6 +95,8 @@ export function stepState(doneWhen, facts, progress = {}) {
     case 'training_added':
     case 'evaluation_added':
       return state(facts.pipeline.some((s) => `${s.type}_added` === doneWhen));
+    case 'stage_added': // the step's own stage, such as one a plugin adds
+      return state(facts.pipeline.some((s) => s.type === stage));
     case 'run_started':
       return state(runs.length > 0);
     case 'run_finished':
