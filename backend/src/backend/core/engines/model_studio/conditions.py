@@ -21,7 +21,7 @@ from torch import nn
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.modalities.text.codec import CodecError, TokenCodec, load_codec
 from backend.core.engines.ml.runtime import graph_runtime
-from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, GraphInputError
+from backend.core.engines.ml.runtime.graph_runtime import CLIP, IMAGE, VALUES, GraphInputError
 from backend.core.engines.ml.runtime.records import CorpusError, image_opener, load_records
 from backend.core.engines.model_studio.records_program import describe_inputs, parse_input_map
 from backend.core.engines.model_studio.shapes import INTEGRAL
@@ -29,6 +29,7 @@ from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis
 
 DEFAULT_TARGET = "target"
 PIXELS = (IMAGE, CLIP)
+IMAGE_AXES, CLIP_AXES = 3, 4  # [C, H, W], [C, T, H, W]
 DEGRADE_NOISE = 0.05  # of the pixel range [-1, 1]
 SMALLEST = 2  # picture sides of a degraded copy
 LOWEST_ERROR = 1e-10
@@ -65,9 +66,16 @@ def degraded(x: np.ndarray, factor: int, seed: int) -> torch.Tensor:
 
 
 def read_conditions(
-    a: Analysis, sample_input: str, time_input: str, names: list[str], dataset: str, options: dict[str, Any]
+    a: Analysis,
+    sample_input: str,
+    time_input: str,
+    names: list[str],
+    dataset: str,
+    options: dict[str, Any],
+    pixel_shape: list[int] | None = None,
 ) -> tuple[np.ndarray, Conditions]:
-    """The samples to learn, scaled to [-1, 1] when they are pixels, and their conditions, from records."""
+    """The samples to learn, scaled to [-1, 1] when they are pixels, and their conditions, from records.
+    ``pixel_shape`` is the size of a sample when the graph takes its tokens instead."""
     target = str(options.get("target_field") or DEFAULT_TARGET)
     try:
         records = load_records(dataset)
@@ -79,7 +87,15 @@ def read_conditions(
         reads_text = any(a.types[(GRAPH_IN, name)].dtype in INTEGRAL for name in names)
         codec = load_codec(str(options.get("tokenizer_path") or "")) if reads_text else None
         input_map = {**parse_input_map(options.get("input_map")), sample_input: target}
-        entries = {e["name"]: e for e in describe_inputs(a, input_map, records[0], codec, skip=(time_input,))}
+        skip = (time_input,)
+        if pixel_shape:
+            skip = (sample_input,)
+            del input_map[sample_input]
+        entries = {e["name"]: e for e in describe_inputs(a, input_map, records[0], codec, skip=skip)}
+        if pixel_shape:
+            encoding = {IMAGE_AXES: IMAGE, CLIP_AXES: CLIP}.get(len(pixel_shape), VALUES)
+            entry = {"name": sample_input, "field": target, "dtype": "float32", "shape": pixel_shape}
+            entries[sample_input] = {**entry, "encoding": encoding}
         opener = image_opener(dataset)
         arrays = {
             name: graph_runtime.field_array([r.get(e["field"]) for r in records], e, codec, opener)

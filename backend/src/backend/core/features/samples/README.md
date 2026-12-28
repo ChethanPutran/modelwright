@@ -25,6 +25,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
+- `data_rover.py`: Simulated clips of a rover on tiles, seen from above, with the actions that moved it, for the video world model.
 - `data_storms.py`: Simulated rain-radar clips of storms that grow or fade, for the guided project "Storm watch".
 - `data_street.py`: Simulated pictures of a street crossing with a sentence that says what is there, for the guided project "Street eyes".
 - `data_wildlife.py`: Simulated night clips of a wildlife camera with a question about each, for the guided project "Forest camera".
@@ -69,6 +70,7 @@ None.
 - `backend/tests/model_studio/test_conditional_generation.py`
 - `backend/tests/model_studio/test_latent_generation.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_training_pictures.py`
 
 <!-- module-facts:end -->

@@ -22,6 +22,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `component_packs_graph.py`: Graph-network component pack: graph attention (GATv2), graph isomorphism (GIN), a graph Transformer and a readout.
 - `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
 - `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and diffusion Transformers.
+- `component_packs_tokens.py`: Components that turn pictures, clips and sound into tokens: the finite scalar quantizer.
 - `component_packs_transformer.py`: Our own multi-head attention and Transformer layer: the modules behind ``core.attn.*`` in the generated code.
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
 - `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
@@ -62,7 +63,9 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `templates_graph.py`: Model Studio templates for graphs (networks): one answer per node, and one per graph.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
+- `templates_tokens.py`: Starter graphs that make video as tokens: a clip tokenizer, a decoder that writes tokens in order, an encoder that fills in hidden ones, and a world model that continues a clip as actions say (programs of ``token_programs``).
 - `templates_video.py`: Starter graphs that make video: diffusion Transformers over the cubes of a clip (plain, looped, in a latent space, from a source clip and an instruction) and the video autoencoder. The diffusion and flow-matching programs train them all but the autoencoder, which the VAE program trains.
+- `token_programs.py`: Programs that work on tokens of pictures, clips or sound.
 - `trainability.py`: What each node of a graph is, for training: a component, a library module or neither (D3).
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
@@ -142,6 +145,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`
+- `backend/tests/model_studio/test_token_generation.py`
 - `backend/tests/model_studio/test_trainability.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/model_studio/test_training_pictures.py`

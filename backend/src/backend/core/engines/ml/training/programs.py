@@ -174,6 +174,33 @@ PROGRAMS.register(
         "backend.core.engines.model_studio.generative:FlowMatchingProgram",
     ),
 )
+PROGRAMS.register(
+    "tokenizer",
+    ProgramSpec(
+        "tokenizer",
+        "Tokenizer for pictures and clips",
+        "Rebuilds its input through a quantizer, whose codes are tokens",
+        "backend.core.engines.model_studio.token_programs:TokenizerProgram",
+    ),
+)
+PROGRAMS.register(
+    "token_autoregressive",
+    ProgramSpec(
+        "token_autoregressive",
+        "Token generation, one by one",
+        "A causal model writes the tokens of a trained tokenizer",
+        "backend.core.engines.model_studio.token_programs:TokenAutoregressiveProgram",
+    ),
+)
+PROGRAMS.register(
+    "token_masked",
+    ProgramSpec(
+        "token_masked",
+        "Token generation by filling in",
+        "Predicts hidden tokens of a trained tokenizer, many at a time (MaskGIT)",
+        "backend.core.engines.model_studio.token_programs:TokenMaskedProgram",
+    ),
+)
 
 PROGRAMS.register(
     "language_modeling",
@@ -213,7 +240,8 @@ PROGRAMS.register(
 )
 
 
-LATENT_PROGRAMS = ("diffusion", "flow_matching")  # those that can work on an autoencoder's codes
+TOKEN_PROGRAMS = ("token_autoregressive", "token_masked")  # those that need a tokenizer
+LATENT_PROGRAMS = ("diffusion", "flow_matching", *TOKEN_PROGRAMS)  # those that can work on an autoencoder's codes
 
 
 def parse_options(spec: str) -> dict[str, Any]:

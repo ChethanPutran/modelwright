@@ -584,6 +584,13 @@ is the registry the form, the validation and the dispatch read.
   sample itself, `n` times smaller and noisy, to train enhancement on a plain folder. Pictures of the run show held-out
   sources above their results, and `psnr` / `source_psnr` say how close the results and the sources are to the wanted
   ones. Conditions and a latent space cannot be combined yet.
+- **Tokens:** (2026-12-28) `core/engines/model_studio/token_programs.py`. `tokenizer` trains a graph with outputs `recon`
+  and `codes` around one finite scalar quantizer: rounding needs no codebook and no extra loss. `token_autoregressive` and
+  `token_masked` learn the token rows of such a tokenizer (`autoencoder`, wired like the latent space, which must be on)
+  and decode what they make through it (`latent.TokenSpace`). The graph scores one more token than the tokenizer has: the
+  start of a row, or a hidden place. `keep=<n>` gives the first `n` tokens and scores only the rest; `tokens_right` and
+  `psnr` then compare held-out continuations with what really followed. With an `action` input this is a world model.
+  Writing has no key/value cache yet, so a long row takes long.
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
 
 ## 17. Lighter fine-tuning of language models (built 2026-12-28)

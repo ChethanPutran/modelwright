@@ -422,8 +422,9 @@ a small model with generated data that runs on a CPU, or says that it needs a GP
 - [x] V08 looped video generator: the template `looped_video_dit` (`pack.diffusion.LoopedDiT@1`).
 - [x] V06 video enhancement: the template `video_enhancer`, the pipeline `video_enhancement` and the sample "Sharp jellyfish".
 - [x] V07 conditional video editing: the template `video_editor`, the pipeline `video_editing` and the sample "Jellyfish edits".
-- [ ] Clips as tokens (a video VQ tokenizer first): V03 autoregressive video, V04 masked video generation, V05 video world
-  model (next frame from the past frames and an action).
+- [x] V03 autoregressive video: the templates `video_tokenizer` and `video_token_writer`, and the pipeline `autoregressive_video`.
+- [x] V04 masked video generation: the template and pipeline `masked_video_generator` / `masked_video_generation`.
+- [x] V05 video world model: the template and pipeline `video_world_model`, on generated clips of a rover and its actions.
 - [ ] Sound as model output: A03 audio diffusion / flow matching, A08 sound effects from a label or text, A05 text to music.
 - [ ] Sound as tokens (a neural codec first): A01 codec with an autoregressive Transformer, A02 text to speech, A07 speech to
   speech.
