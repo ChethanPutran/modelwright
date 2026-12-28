@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageDraw
 
+from backend.core.features.samples.mp4 import encode_mp4
+
 CLIPS = 1600
 SIDE, FRAMES = 48, 8
 GROUND = 38
@@ -80,22 +82,6 @@ def scene_frames(rng: random.Random, scene: Scene) -> list[Image.Image]:
     return frames
 
 
-def _mp4(frames: list[Image.Image]) -> bytes:
-    import av
-
-    buffer = io.BytesIO()
-    with av.open(buffer, "w", format="mp4") as container:
-        stream = container.add_stream("mpeg4", rate=4)
-        stream.width = stream.height = SIDE
-        stream.pix_fmt = "yuv420p"
-        stream.bit_rate = 400_000
-        stream.thread_count = 1  # the same bytes every time
-        for image in frames:
-            container.mux(stream.encode(av.VideoFrame.from_image(image)))
-        container.mux(stream.encode())
-    return buffer.getvalue()
-
-
 def wildlife_zip(seed: int = 59) -> tuple[str, bytes]:
     """``videos/`` and a ``manifest.jsonl`` with a video, a question and its answer (``caption``) in each line."""
     rng = random.Random(seed)
@@ -106,7 +92,7 @@ def wildlife_zip(seed: int = 59) -> tuple[str, bytes]:
         )
         question = QUESTIONS[i % len(QUESTIONS)]
         name = f"videos/{i:04d}.mp4"
-        clips[name] = _mp4(scene_frames(rng, scene))
+        clips[name] = encode_mp4(scene_frames(rng, scene), 400_000, rate=4)
         rows.append(json.dumps({"video": name, "question": question, "caption": scene.answer(question)}))
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:

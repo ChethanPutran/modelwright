@@ -30,6 +30,8 @@ the app's own buttons; a card says what to do and why, and goes on once a step i
   listen to their neighbours, and find out why it cannot see far enough.
 - **Forest camera** (about 15 minutes): ask a wildlife camera which animal came by and where it went. You train a model that
   watches a clip, reads your question and writes the answer.
+- **Deep-sea film** (about 30 minutes): make short films of jellyfish that do not exist. You train a small video diffusion
+  Transformer and watch its clips come out of the noise.
 - **Safe wells** (about 30 minutes): find wells whose water holds arsenic, from a messy survey (1,500 simulated wells,
   never for judging a real one) to a monitored model. You import the survey, clean it in a data pipeline, write a recipe,
   build and run a pipeline, tune it with a sweep, compare the runs, register and promote the model, predict a whole table,

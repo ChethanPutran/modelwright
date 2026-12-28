@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -190,3 +191,33 @@ def test_a_gan_keeps_pictures_from_its_training(tmp_path: Path) -> None:
     )
     assert result["steps"] == 10
     assert [step for step, _ in list_pictures(tmp_path / "out")] == [2, 4, 6, 8, 10]
+
+
+def test_a_folder_of_videos_becomes_moving_pictures(tmp_path: Path) -> None:
+    from backend.core.features.samples.mp4 import encode_mp4
+
+    videos = tmp_path / "videos" / "one"
+    videos.mkdir(parents=True)
+    rng = np.random.default_rng(0)
+    for i in range(6):
+        frames = [Image.fromarray(rng.integers(0, 255, (16, 16, 3), dtype=np.uint8)) for _ in range(5)]
+        (videos / f"{i}.mp4").write_bytes(encode_mp4(frames, 100_000))
+    package = _denoiser()
+    main = package["definitions"]["Main"]
+    main["inputs"][0]["type"]["shape"] = ["B", 3, 4, SIDE, SIDE]
+    main["nodes"][0] |= {"op": "core.nn.Conv3d@1"}
+    main["nodes"][0]["params"]["kernel_size_time"] = 1
+    params = ProgramParams(
+        program="flow_matching", package=package, dataset_path=str(videos.parent), output_dir=str(tmp_path / "out"),
+        device="cpu", batch_size=6, num_epochs=1, options={"steps": 2},
+    )  # fmt: skip
+    result = run_program(params)
+    assert result["data_kind"] == "flow_matching_video" and result["dataset_rows"] == 6
+    ((_, clip_file),) = list_pictures(tmp_path / "out")
+    with Image.open(clip_file) as clip:
+        assert (clip.format, clip.n_frames, clip.info["loop"]) == ("WEBP", 4, 0)
+        assert clip.width == clip.height  # 16 clips in rows of 4
+
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(ValueError, match="No videos"):
+        run_program(replace(params, dataset_path=str(tmp_path / "empty")))

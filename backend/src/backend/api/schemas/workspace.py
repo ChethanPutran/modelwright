@@ -178,6 +178,8 @@ StoryDrawing = Literal[
     "survey",
     "galaxies",
     "noise_to_galaxy",
+    "jellyfish",
+    "noise_to_film",
     "ship_at_sea",
     "logbook",
     "street",

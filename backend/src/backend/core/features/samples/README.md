@@ -21,6 +21,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
 - `data_galaxies.py`: Simulated galaxies for the guided project "Galaxy painter": soft pictures a small generator can learn in minutes.
 - `data_grids.py`: Simulated power grids after a storm, for the guided project "Lights out": which places still have power?
+- `data_jellyfish.py`: Simulated clips of jellyfish that swim up through dark water, for the guided project "Deep-sea film".
 - `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
 - `data_media.py`: Generated pictures, clips and graphs for the samples: captioned shapes, moving balls (with and without captions) and small networks. Deterministic, no network. Same contract as ``data``.
@@ -30,6 +31,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.
 - `guided_galaxies.py`: The guided project "Galaxy painter": a flow-matching Transformer learns to turn noise into pictures of galaxies. The platform prepares the pictures and the model graph; training it and watching its pictures get better are the user's.
 - `guided_grids.py`: The guided project "Lights out": a small graph attention network finds the places without power after a storm. The platform prepares the grids and the model graph; training it and finding what it cannot see are the user's.
+- `guided_jellyfish.py`: The guided project "Deep-sea film": a video diffusion Transformer learns to turn noise into short films of jellyfish. The platform prepares the clips and the model graph; training it and watching its films get better are the user's.
 - `guided_logbooks.py`: The guided project "Ship's log": an encoder-decoder Transformer reads old logbook entries and writes the weather in them as clean records. The platform prepares the entries and the model graph; training and judging it are the user's.
 - `guided_storms.py`: The guided project "Storm watch": a small video Transformer tells from radar clips whether a storm grows or fades. The platform prepares the clips and the model graph; sampling frames, training and judging the model are the user's.
 - `guided_street.py`: The guided project "Street eyes": an encoder-decoder Transformer looks at pictures of a street crossing and writes what they show. The platform prepares the pictures and the model graph; training and judging it are the user's.
@@ -37,6 +39,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `guided_wildlife.py`: The guided project "Forest camera": an encoder-decoder Transformer watches a clip of a wildlife camera, reads a question and writes the answer. The platform prepares the clips and the model graph; training and judging it are the user's.
 - `guides.py`: The guided projects a user can build step by step, in the order the UI offers them.
 - `library.py`: The sample projects, in the order the UI offers them: every kind of data, each with a pipeline that runs on it.
+- `mp4.py`: Drawn frames as a small MP4 file, for the sample datasets of clips.
 - `service.py`: Create a sample project, or a new project from a pipeline template: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
 - `starters.py`: What a new project made from a pipeline template starts with (ISS-0495): the template's own steps, all of them, on a small generated dataset and with a Model Studio graph sized for it, so the project runs before the user brings data.
 
@@ -62,6 +65,8 @@ None.
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_training_pictures.py`
 
 <!-- module-facts:end -->

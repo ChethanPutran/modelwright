@@ -26,6 +26,7 @@ from backend.core.engines.ml.modalities.data import DataError as GraphTrainingEr
 from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
+from backend.core.engines.ml.modalities.video.frames import load_clip_pixels
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, PreviewClock, is_picture_shape, save_pictures
@@ -63,7 +64,7 @@ class GanTrainingParams:
 
 @dataclass
 class GanSpec:
-    kind: str  # gan_tabular | gan_image
+    kind: str  # gan_tabular | gan_image | gan_video
     noise_dim: int
     sample_shape: list[int]
     input_name: str = "z"
@@ -119,8 +120,13 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
     if path.is_dir():
         from PIL import Image
 
+        if len(shape) == IMAGE_RANK + 1:
+            clips = load_clip_pixels(path, shape) * 2.0 - 1.0
+            return clips, GanSpec(kind="gan_video", noise_dim=0, sample_shape=shape, image_size=shape)
         if len(shape) != IMAGE_RANK:
-            raise GraphTrainingError(f"An image folder needs a generator output of [B, C, H, W]; it is {sample}")
+            raise GraphTrainingError(
+                f"A folder needs a generator output of [B, C, H, W] for images or [B, C, T, H, W] for videos; it is {sample}"
+            )
         files = sorted(f for f in path.rglob("*") if f.suffix.lower() in IMAGE_SUFFIXES)
         if not files:
             raise GraphTrainingError(f"No images in {path}")

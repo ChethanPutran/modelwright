@@ -12,7 +12,8 @@ scaled to ``timesteps``; ``ddpm_sample`` is the ancestral sampler.
 data (t = 1); the graph sees ``t * time_scale`` (default 1000, the range of DDPM step indices, so a sinusoidal timestep
 embedding varies across it). ``flow_sample`` integrates the velocity with ``steps`` Euler steps.
 
-Data is a table (numeric columns, standardised) or an image folder (pixels in [-1, 1]), as for the GAN.
+Data is a table (numeric columns, standardised) an image folder or a folder of videos (pixels in [-1, 1]), as for
+the GAN.
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, anal
 VAE_OUTPUTS = ("recon", "mu", "logvar")
 DIFFUSION_INPUTS = 2
 SAMPLE_COUNT = 256
+CLIP_AXES = 4  # [C, T, H, W]
+CLIP_SAMPLE_COUNT = 32  # a clip takes many times as long to make as a picture
 BETA_START, BETA_END, REFERENCE_STEPS = 1e-4, 0.02, 1000  # the DDPM paper's schedule, rescaled to ``timesteps``
 DEFAULT_TIMESTEPS = 100
 DEFAULT_FLOW_STEPS = 50  # Euler steps when sampling a flow-matching model
@@ -269,8 +272,10 @@ class _TimeConditioned(_Generative):
             "dataset_rows": len(self.real),
         }
 
-    def _moment_gap(self, samples: torch.Tensor) -> float:
+    def _moment_gap(self, model: nn.Module, ctx: ProgramContext) -> float:
         """Mean absolute gap of the per-feature mean and spread between generated and real data (0 = same moments)."""
+        most = CLIP_SAMPLE_COUNT if len(self.spec.sample_shape) == CLIP_AXES else SAMPLE_COUNT
+        samples = self._sample(model, min(len(self.real), most), ctx)
         made = samples.cpu().numpy().reshape(len(samples), -1)
         real = self.real.reshape(len(self.real), -1)
         gap = float(np.abs(made.mean(0) - real.mean(0)).mean() + np.abs(made.std(0) - real.std(0)).mean())
@@ -323,7 +328,7 @@ class DiffusionProgram(_TimeConditioned):
         )
         extra = {**self._record(ctx), "timesteps": self.timesteps}
         if self._can_sample(ctx):
-            extra["moment_gap"] = self._moment_gap(self._sample(model, min(len(self.real), SAMPLE_COUNT), ctx))
+            extra["moment_gap"] = self._moment_gap(model, ctx)
         return extra
 
     def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:
@@ -396,7 +401,7 @@ class FlowMatchingProgram(_TimeConditioned):
         (out_dir / "flow_matching.json").write_text(json.dumps(settings, indent=2))
         extra = {**self._record(ctx), "sampling_steps": self.steps}  # ``steps`` is the training steps of the run
         if self._can_sample(ctx):
-            extra["moment_gap"] = self._moment_gap(self._sample(model, min(len(self.real), SAMPLE_COUNT), ctx))
+            extra["moment_gap"] = self._moment_gap(model, ctx)
         return extra
 
     def _sample(self, model: nn.Module, n: int, ctx: ProgramContext) -> torch.Tensor:

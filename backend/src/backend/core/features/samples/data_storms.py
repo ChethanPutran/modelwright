@@ -12,6 +12,8 @@ import zipfile
 
 from PIL import Image, ImageDraw
 
+from backend.core.features.samples.mp4 import encode_mp4
+
 STORM_CLASSES = ("fading", "growing")
 STORMS_PER_CLASS = 240
 SIDE = 64
@@ -44,22 +46,6 @@ def storm_frames(rng: random.Random) -> list[Image.Image]:
     return frames
 
 
-def _mp4(frames: list[Image.Image]) -> bytes:
-    import av
-
-    buffer = io.BytesIO()
-    with av.open(buffer, "w", format="mp4") as container:
-        stream = container.add_stream("mpeg4", rate=8)
-        stream.width = stream.height = SIDE
-        stream.pix_fmt = "yuv420p"
-        stream.bit_rate = 400_000
-        stream.thread_count = 1  # the same bytes every time
-        for image in frames:
-            container.mux(stream.encode(av.VideoFrame.from_image(image)))
-        container.mux(stream.encode())
-    return buffer.getvalue()
-
-
 def storms_zip(seed: int = 47) -> tuple[str, bytes]:
     """Clips ``storms/<fading|growing>/<n>.mp4``."""
     rng = random.Random(seed)
@@ -68,6 +54,6 @@ def storms_zip(seed: int = 47) -> tuple[str, bytes]:
         for kind in STORM_CLASSES:
             for i in range(STORMS_PER_CLASS):
                 frames = storm_frames(rng)
-                clip = _mp4(frames if kind == "growing" else frames[::-1])
+                clip = encode_mp4(frames if kind == "growing" else frames[::-1], 400_000)
                 archive.writestr(zipfile.ZipInfo(f"storms/{kind}/{i:03d}.mp4"), clip)  # a fixed date: the same bytes
     return "storm_clips.zip", buffer.getvalue()

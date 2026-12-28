@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import VIDEO_SETTINGS_FILE, DataError
+from backend.core.engines.ml.modalities.data import VIDEO_SETTINGS_FILE, DataError, frame_groups
+from backend.core.engines.ml.runtime.graph_runtime import clip_array
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,35 @@ def read_frames(path: Path, count: int, size: int | None = None) -> list[Any]:
     if not frames:
         raise DataError(f"Video {path} has no frames")
     return frames
+
+
+def load_clip_pixels(root: Path, size: Sequence[int]) -> np.ndarray:
+    """Every clip below ``root`` as ``[N, C, T, H, W]`` pixels in [0, 1], without classes: video files, or the frames of
+    a featurized video folder."""
+    if (root / VIDEO_SETTINGS_FILE).is_file():
+        from backend.core.engines.ml.modalities.image.data import image_files
+
+        files = sorted((f for f, _ in image_files(root)), key=lambda f: (f.parent, len(f.stem), f.stem))
+        clips: dict[str, list[Path]] = {}
+        for f, clip in zip(files, frame_groups(root, [f.relative_to(root).as_posix() for f in files]), strict=True):
+            clips.setdefault(clip, []).append(f)
+        sources: list[Any] = list(clips.values())
+    else:
+        sources = sorted(f for f in root.rglob("*") if f.is_file() and f.suffix.lower() in VIDEO_SUFFIXES)
+    if not sources:
+        raise DataError(f"No videos ({', '.join(sorted(VIDEO_SUFFIXES))}) in {root}")
+    x = np.empty((len(sources), *(int(v) for v in size)), dtype=np.float32)
+    for i, source in enumerate(sources):
+        frames = read_frames(source, int(size[1])) if isinstance(source, Path) else [_open_frame(f) for f in source]
+        x[i] = clip_array(frames, size)
+    return x
+
+
+def _open_frame(path: Path) -> Any:
+    from PIL import Image
+
+    with Image.open(path) as image:
+        return image.convert("RGB")
 
 
 def _clip_name(path: Path, class_dir: Path) -> str:

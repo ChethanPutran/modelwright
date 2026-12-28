@@ -376,16 +376,18 @@ Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, l
      graph Transformer, and answers per node or per graph.
    - [ ] FID, precision/recall and CLIP score for generated images. Link prediction; numbers on links; large graphs (the
      layers use a full N x N matrix).
-5. - [ ] A tiny video DiT with flow matching (FVD), then a neural audio codec with an autoregressive Transformer (FAD).
+5. - [x] A tiny video DiT with flow matching (`video_dit`).
+   - [ ] FVD for generated clips; a neural audio codec with an autoregressive Transformer (FAD).
 6. - [ ] Later: Titans and test-time training, RWKV and xLSTM, a diffusion language model, speculative decoding. Tensor,
      pipeline and expert parallelism wait for hardware to test them on.
 
 The 20 generation templates of the proposal (requested 2026-12-27), after the guided projects, distillation and Muon. Each is
 a small model with generated data that runs on a CPU, or says that it needs a GPU. Grouped by the code they share:
 
-- [ ] Clips as model output, with flow matching: V02 video diffusion Transformer (the guided video project), V01 video latent
-  diffusion (a video VAE first), V08 looped video generator, V06 video enhancement (a low-quality clip as input), V07
-  conditional video editing (a clip and an instruction as input).
+- [x] V02 video diffusion Transformer: the template `video_dit` and the guided project "Deep-sea film".
+- [ ] Clips as model output, with flow matching: V01 video latent diffusion (a video VAE first), V08 looped video
+  generator, V06 video enhancement (a low-quality clip as input), V07 conditional video editing (a clip and an instruction
+  as input).
 - [ ] Clips as tokens (a video VQ tokenizer first): V03 autoregressive video, V04 masked video generation, V05 video world
   model (next frame from the past frames and an action).
 - [ ] Sound as model output: A03 audio diffusion / flow matching, A08 sound effects from a label or text, A05 text to music.
@@ -406,7 +408,7 @@ instead of torch's. They include engine work the roadmap needs:
   as text.
 - [x] Video classification: the guided project "Storm watch", with a small video Transformer template.
 - [x] Graph neural network: the guided project "Lights out" (roadmap item 4).
-- [ ] Video generation: the same work as roadmap item 5; build it once.
+- [x] Video generation: the guided project "Deep-sea film", with a small video diffusion Transformer (template V02).
 - [x] Live video question answering: the guided project "Forest camera". The seq2seq program reads clips and answers; the
   deployed model takes the last frames of a camera with a question.
 - [x] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
