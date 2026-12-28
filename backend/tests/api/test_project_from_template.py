@@ -47,6 +47,10 @@ WITH_DATA = {
     "video_world_model": "video_text",
     "audio_generation": "audio_text",
     "sound_effects": "audio_text",
+    "autoregressive_sound": "audio_text",
+    "text_to_speech": "audio_text",
+    "text_to_music": "audio_text",
+    "speech_to_speech": "audio_text",
     "graph_classifier": "text",
     "video_text_data": "video_text",
 }
@@ -54,7 +58,7 @@ WITH_DATA = {
 
 class Stores:
     def __init__(self, root: Path) -> None:
-        self.datasets = DatasetStore(root / "uploads", 2**24)
+        self.datasets = DatasetStore(root / "uploads", 2**26)
         self.graphs = ModelGraphStore(root / "graphs")
 
     def definitions(self, project: str) -> list[dict[str, Any]]:

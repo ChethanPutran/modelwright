@@ -20,6 +20,7 @@ from typing import Any
 import torch
 from torch import nn
 
+from backend.core.engines.ml.modalities.audio.sound import WAVE_AXES
 from backend.core.engines.ml.modalities.data import DataError
 from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT
 from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup
@@ -40,9 +41,24 @@ from backend.core.engines.model_studio.trainer import build_module
 from backend.core.engines.model_studio.validator import GRAPH_IN
 
 TOKENIZER_OUTPUTS = ("recon", "codes")
+SPECTRA, SPECTRAL_WEIGHT, SILENT = (128, 256, 512), 40.0, 1e-3
 SEQUENCE_RANK = 2  # [B, T]
 MASK_STEPS = 12  # passes in which a masked generator fills in a sample
 GUESS_NOISE = 1.0  # how much chance decides which guesses are kept, less with every pass
+
+
+def spectral_loss(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    """How far the spectra of two batches of waveforms are apart, at three resolutions. Samples alone punish a sound that
+    is only shifted a little, which an ear does not hear."""
+    total = torch.zeros((), device=a.device)
+    for size in SPECTRA:
+        window = torch.hann_window(size, device=a.device)
+        first, second = (
+            torch.stft(wave, size, size // 4, window=window, return_complex=True).abs().clamp(min=SILENT)
+            for wave in (a, b)
+        )
+        total = total + (first - second).abs().mean() + (first.log() - second.log()).abs().mean()
+    return total / len(SPECTRA)
 
 
 class TokenizerProgram(VaeProgram):
@@ -54,6 +70,8 @@ class TokenizerProgram(VaeProgram):
         x = x.to(ctx.device)
         recon, codes = model(x)
         loss = ((recon - x) ** 2).flatten(1).sum(1).mean()
+        if x.dim() == WAVE_AXES + 1:
+            loss = loss + SPECTRAL_WEIGHT * spectral_loss(recon[:, 0], x[:, 0])
         return loss, {"recon": float(loss.detach()), "tokens_used": float(codes.unique().numel())}
 
     def save(
@@ -169,14 +187,20 @@ class _TokenGenerator(Sampling):
         return super().preview(model, ctx)
 
     def _closeness(self, model: nn.Module, ctx: ProgramContext) -> dict[str, float]:
-        """How close held-out samples continued from their first tokens come to what really followed."""
-        if not self.keep:
-            return super()._closeness(model, ctx)
-        wanted = self.shown[:CLIP_SAMPLE_COUNT][0]
+        """How close held-out samples come to the wanted ones, when their first tokens or a source are given; with a
+        source also how close that already was (``source_psnr``)."""
+        picture = self.conditions.picture if self.conditions else None
+        if not self.keep and picture is None:
+            return {}
+        rows = self.shown[:CLIP_SAMPLE_COUNT]
+        wanted = rows[0]
         made = self._made(model, len(wanted), ctx).cpu()
         same = float((made[:, self.keep :] == wanted[:, self.keep :]).float().mean())
-        close = psnr(self.latent.decode(made).cpu(), self.latent.decode(wanted).cpu())
-        return {"psnr": close, "tokens_right": round(same, 4)}
+        real = self.latent.decode(wanted).cpu()
+        scores = {"psnr": psnr(self.latent.decode(made).cpu(), real), "tokens_right": round(same, 4)}
+        if picture is not None and rows[1 + picture].shape == real.shape:
+            scores["source_psnr"] = psnr(rows[1 + picture], real)
+        return scores
 
     def save(
         self, out_dir: Path, model: nn.Module, weights: dict[str, torch.Tensor], ctx: ProgramContext

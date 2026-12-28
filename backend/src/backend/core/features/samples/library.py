@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.samples import data, data_jellyfish, data_language, data_media, data_rover, data_sounds
+from backend.core.features.samples import (
+    data,
+    data_jellyfish,
+    data_language,
+    data_media,
+    data_rover,
+    data_sounds,
+    data_speech,
+)
 from backend.core.features.samples.catalog import Sample
 
 # Training settings of the small diffusion Transformers for clips and sounds.
@@ -404,6 +412,66 @@ SAMPLES: list[Sample] = [
         settings={"training": {"dataset_path": "{dataset}", "model_graph": "{graph}", "num_epochs": 80, **_SMALL_CLIPS}},
         graph_template="sound_effects",
         task_id="flow_matching",
+    ),
+    Sample(
+        id="codec_noises",
+        title="Noises from a codec",
+        modality="audio",
+        modality_label="Audio",
+        description="A neural codec turns bells, sirens and drums into tokens, and a small Transformer writes new ones.",
+        data_summary=f"{data_sounds.SOUNDS} generated sounds",
+        estimate="about 30 minutes on CPU",
+        pipeline_template_id="autoregressive_sound",
+        generate=data_sounds.effects_zip,
+        settings=_token_steps(40),
+        graph_template="neural_codec",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "sound_token_writer"},
+    ),
+    Sample(
+        id="talking_robot",
+        title="Talking robot",
+        modality="audio",
+        modality_label="Audio",
+        description="A robot voice that says two digits, such as three seven, from their text.",
+        data_summary=f"{data_speech.SPOKEN} generated recordings with texts",
+        estimate="about 20 minutes on CPU",
+        pipeline_template_id="text_to_speech",
+        generate=data_speech.speech_zip,
+        settings=_token_steps(12),
+        graph_template="sound_tokenizer",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "speech_writer"},
+    ),
+    Sample(
+        id="small_tunes",
+        title="Small tunes",
+        modality="audio",
+        modality_label="Audio",
+        description="Words such as 'a slow rising flute' become a short tune.",
+        data_summary=f"{data_speech.TUNES} generated tunes with descriptions",
+        estimate="about 20 minutes on CPU",
+        pipeline_template_id="text_to_music",
+        generate=data_speech.tunes_zip,
+        settings=_token_steps(16),
+        graph_template="sound_tokenizer",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "music_writer"},
+    ),
+    Sample(
+        id="robot_interpreter",
+        title="Robot interpreter",
+        modality="audio",
+        modality_label="Audio",
+        description="Listens to two digits in English and says them in Spanish.",
+        data_summary=f"{data_speech.TRANSLATED} generated pairs of recordings",
+        estimate="about 20 minutes on CPU",
+        pipeline_template_id="speech_to_speech",
+        generate=data_speech.translation_zip,
+        settings=_token_steps(13),
+        graph_template="sound_tokenizer",
+        task_id="tokenizer",
+        more_graphs={"{generator_graph}": "speech_translator"},
     ),
     Sample(
         id="shape_painter",

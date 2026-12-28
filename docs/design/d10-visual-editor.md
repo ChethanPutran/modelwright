@@ -259,7 +259,9 @@ Curated MGIR packages, each with description, parameter presets, expected input 
 > a source clip and an instruction (d13, conditions). The video templates live in `templates_video.py`. `templates_tokens.py` has
 > the ones that work on tokens: `video_tokenizer` with `pack.quant.FiniteScalar@1`, `video_token_writer`,
 > `masked_video_generator` and `video_world_model` (d13, tokens). `templates_audio.py` has the ones that make sound:
-> `audio_dit` and `sound_effects` (d13, sound).
+> `audio_dit` and `sound_effects` (d13, sound). `templates_speech.py` makes sound as tokens: `neural_codec` (waveforms, with
+> `core.nn.ConvTranspose1d@1`), `sound_tokenizer` (spectrograms) and the writers `sound_token_writer`, `speech_writer`,
+> `music_writer` and `speech_translator`.
 
 ### 12.2 Import
 

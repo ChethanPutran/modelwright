@@ -35,6 +35,10 @@ _STARTERS: dict[str, Sample] = {
     "video_world_model": sample("rover_world"),
     "audio_generation": sample("small_noises"),
     "sound_effects": sample("described_sounds"),
+    "autoregressive_sound": sample("codec_noises"),
+    "text_to_speech": sample("talking_robot"),
+    "text_to_music": sample("small_tunes"),
+    "speech_to_speech": sample("robot_interpreter"),
     "graph_classifier": sample("networks"),
     "video_text_data": sample("captioned_clips"),
 }

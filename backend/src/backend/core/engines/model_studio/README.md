@@ -64,6 +64,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `templates_graph.py`: Model Studio templates for graphs (networks): one answer per node, and one per graph.
 - `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer and an image + question classifier.
 - `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, a Mamba and attention hybrid, and a small diffusion Transformer (DiT).
+- `templates_speech.py`: Starter graphs that make sound as tokens: a neural codec for waveforms, a tokenizer for spectrograms, and decoders that write the tokens on their own, from a text (speech, music) or from another recording (programs of ``token_programs``).
 - `templates_tokens.py`: Starter graphs that make video as tokens: a clip tokenizer, a decoder that writes tokens in order, an encoder that fills in hidden ones, and a world model that continues a clip as actions say (programs of ``token_programs``).
 - `templates_video.py`: Starter graphs that make video: diffusion Transformers over the cubes of a clip (plain, looped, in a latent space, from a source clip and an instruction) and the video autoencoder. The diffusion and flow-matching programs train them all but the autoencoder, which the VAE program trains.
 - `token_programs.py`: Programs that work on tokens of pictures, clips or sound.
@@ -144,6 +145,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_sound_generation.py`
+- `backend/tests/model_studio/test_speech_generation.py`
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
 - `backend/tests/model_studio/test_text_classification.py`

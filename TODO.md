@@ -429,9 +429,13 @@ a small model with generated data that runs on a CPU, or says that it needs a GP
 - [x] V05 video world model: the template and pipeline `video_world_model`, on generated clips of a rover and its actions.
 - [x] A03 audio diffusion / flow matching: the template `audio_dit` and the pipeline `audio_generation`.
 - [x] A08 sound effects from a text: the template and pipeline `sound_effects`.
-- [ ] A05 text to music, on the tokens of the next item.
-- [ ] Sound as tokens (a neural codec first): A01 codec with an autoregressive Transformer, A02 text to speech, A07 speech to
-  speech.
+- [x] A05 text to music: the template `music_writer` and the pipeline `text_to_music`.
+- [x] A01 neural codec with an autoregressive Transformer: the templates `neural_codec` and `sound_token_writer`, and the
+  pipeline `autoregressive_sound`.
+- [x] A02 text to speech: the template `speech_writer` and the pipeline `text_to_speech`.
+- [x] A07 speech to speech: the template `speech_translator` and the pipeline `speech_to_speech`.
+- [ ] Early stopping and the best weights for the training programs (generators, language models): the setting is only read
+  for supervised graphs today, so a small dataset is learnt by heart when the epochs are too many.
 - [ ] Sequences: A04 symbolic music (event tokens, the language-model trainer), A06 speech recognition (encoder-decoder and CTC).
 - [ ] Several modalities, on the tokenizers above: M01 unified autoregressive, M02 unified diffusion / flow, M03 joint audio
   and video, M04 multimodal masked generator.
