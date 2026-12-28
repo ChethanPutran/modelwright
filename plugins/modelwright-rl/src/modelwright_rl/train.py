@@ -46,6 +46,9 @@ def train(config: TrainPolicySettings, context: StageContext) -> dict[str, Any]:
     if config.algorithm == "dqn" and actions.kind != "discrete":
         raise ValueError(f"DQN needs discrete actions and the {spec.label} environment's are continuous; use PPO")
     package = policy.mlp_package(f"{config.environment}_policy", size, actions.size, config.hidden, config.layers)
+    import torch
+
+    torch.manual_seed(config.seed)  # the starting weights too, so a run repeats
     net, source = policy.build(package)
     returns: list[float] = []
     finished: list[bool] = []
