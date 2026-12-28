@@ -122,6 +122,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("API Version: v1")
     auth.check_configuration()
     
+    # Plugins (d18 §6): enabled ones register their components and targets; a broken plugin is recorded, not fatal.
+    # Before the orchestrator: a plugin may add the execution backend it starts on (D27 §5).
+    await asyncio.to_thread(get_plugin_registry().startup)
+
     # Initialize orchestrator
     # The same instance the API routes use (via get_orchestrator); a separate
     # one here would be started while the routes ran pipelines on another.
@@ -129,9 +133,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await orchestrator.start()
     app.state.orchestrator = orchestrator
     logger.info("Pipeline orchestrator initialized and started")
-    
-    # Plugins (d18 §6): enabled ones register their components and targets; a broken plugin is recorded, not fatal.
-    await asyncio.to_thread(get_plugin_registry().startup)
 
     # Machine utilisation history for the Compute screen (one sample every 5 minutes).
     app.state.utilization_sampler = asyncio.create_task(run_sampler(orchestrator))

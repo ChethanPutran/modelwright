@@ -1,7 +1,7 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
 frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
 (plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content, pipeline
-stages and environments.
+stages, environments, and execution and storage backends.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -26,6 +26,14 @@ from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS,
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
 from backend.core.features.data_pipelines.steps import StepDef, register_step
 from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
+from backend.core.platform.backends import (
+    BUILT_IN_EXECUTION,
+    BUILT_IN_STORAGE,
+    EXECUTION_BACKENDS,
+    STORAGE_BACKENDS,
+    ExecutionBackend,
+    StorageBackend,
+)
 
 if TYPE_CHECKING:
     from backend.core.features.samples.catalog import Guide, Sample
@@ -188,6 +196,28 @@ class PluginContext:
         ``environment_options()`` lists it for a stage's select field."""
         self._require_kind("environment")
         self._add(ENVIRONMENTS, spec.id, spec)
+
+    def register_execution_backend(self, backend: ExecutionBackend) -> None:
+        """Add a way to run steps (kind ``execution_backend``): ``ORCHESTRATION_BACKEND`` chooses it by id, the settings
+        and Compute screens list it. A built-in id is refused."""
+        self._require_kind("execution_backend")
+        self._add_backend(EXECUTION_BACKENDS, BUILT_IN_EXECUTION, "execution backend", backend.id, backend)
+
+    def register_storage_backend(self, backend: StorageBackend) -> None:
+        """Add an artifact store (kind ``storage_backend``): ``ARTIFACT_STORE`` chooses it by id. A built-in id is
+        refused."""
+        self._require_kind("storage_backend")
+        self._add_backend(STORAGE_BACKENDS, BUILT_IN_STORAGE, "storage backend", backend.id, backend)
+
+    def _add_backend[B](self, table: dict[str, B], built_in: tuple[str, ...], what: str, key: str, entry: B) -> None:
+        if key in built_in or key in table:
+            raise PluginError(f"{what} {key!r} is already registered")
+        table[key] = entry
+
+        def undo() -> None:
+            table.pop(key, None)
+
+        self._undo.append(undo)
 
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""

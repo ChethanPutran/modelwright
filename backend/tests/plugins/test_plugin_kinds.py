@@ -413,3 +413,83 @@ def test_a_plugin_environment_is_listed_made_with_options_and_rolled_out(tmp_pat
         make_environment("corridor", {"length": "far"})
     registry.update("corridors", False, None)
     assert "corridor" not in ENVIRONMENTS
+
+
+BACKENDS = """
+from backend.core.platform.backends import ExecutionBackend, StorageBackend
+
+MANIFEST = {
+    "name": "far-away", "version": "1.0.0", "plugin_api": "2.0", "kinds": ["execution_backend", "storage_backend"],
+}
+
+
+class Vault:
+    def __init__(self, bucket):
+        self.bucket = bucket
+
+
+class Courier:
+    async def start(self):
+        pass
+
+    async def stop(self):
+        pass
+
+    async def dispatch(self, node_type, job):
+        return {"ran": node_type}
+
+
+def register(context):
+    context.register_execution_backend(ExecutionBackend("courier", "Courier", "Steps go by courier.", Courier))
+    context.register_storage_backend(StorageBackend("vault", "Vault", lambda settings: Vault(settings.S3_BUCKET)))
+"""
+
+
+def test_plugin_backends_are_chosen_by_the_settings_and_listed(
+    tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.pipeline.compute.service import backends
+    from backend.core.platform import backends as backend_module
+    from backend.core.platform.config import settings
+    from backend.core.platform.settings_catalog import settings_catalog
+    from backend.core.platform.storage.artifact_store import (
+        ArtifactStoreError,
+        get_artifact_store,
+        reset_artifact_store,
+    )
+
+    monkeypatch.setattr(backend_module, "load_plugins", lambda: None)  # the test's registry is the only one
+    registry = _registry(tmp_path, packages, {"fake_far": BACKENDS})
+    registry.startup()
+    assert registry.get("far-away").status == "loaded", registry.get("far-away").error
+    choices = {
+        f.key: [o.value for o in f.options or []]
+        for section in settings_catalog()
+        for group in section.groups
+        for f in group.fields
+        if f.key in ("ORCHESTRATION_BACKEND", "ARTIFACT_STORE")
+    }
+    assert "courier" in choices["ORCHESTRATION_BACKEND"] and "vault" in choices["ARTIFACT_STORE"]
+    assert {"id": "courier", "state": "available"}.items() <= next(b for b in backends() if b["id"] == "courier").items()
+    dispatcher = backend_module.execution_backend("courier").make()
+    assert asyncio.run(dispatcher.dispatch("model_training", None)) == {"ran": "model_training"}
+
+    monkeypatch.setattr(settings, "ARTIFACT_STORE", "vault")
+    reset_artifact_store()
+    try:
+        assert get_artifact_store().bucket == settings.S3_BUCKET
+        registry.update("far-away", False, None)
+        reset_artifact_store()
+        with pytest.raises(ArtifactStoreError, match="no enabled plugin adds it"):
+            get_artifact_store()
+    finally:
+        reset_artifact_store()
+    with pytest.raises(backend_module.UnknownBackendError, match="ORCHESTRATION_BACKEND='courier'"):
+        backend_module.execution_backend("courier")
+
+
+def test_a_plugin_backend_cannot_take_a_built_in_id(tmp_path: Path, packages: Path) -> None:
+    source = BACKENDS.replace('ExecutionBackend("courier"', 'ExecutionBackend("ray"')
+    registry = _registry(tmp_path, packages, {"fake_far_ray": source})
+    registry.startup()
+    assert "execution backend 'ray' is already registered" in (registry.get("far-away").error or "")

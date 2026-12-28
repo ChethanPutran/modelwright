@@ -27,7 +27,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Depends on
 
-`platform.config`
+`platform.backends`, `platform.config`
 
 ### Imported by
 
@@ -44,6 +44,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 - `backend/tests/pipeline_engine/test_hub.py`
 - `backend/tests/pipeline_engine/test_lineage_status.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/shared_memory/test_reachability.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_cloud_artifact_stores.py`
