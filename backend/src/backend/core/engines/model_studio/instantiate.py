@@ -16,11 +16,10 @@ from __future__ import annotations
 
 import copy
 import csv
-import re
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.modalities.timeseries.windows import LAG_FEATURE, TARGET
+from backend.core.engines.ml.modalities.tabular.data import LAG_FEATURE, STEP_TARGET, TARGET
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.validator import analyze, report
@@ -34,7 +33,6 @@ SUMMARY_KEYS = ("parameters", "weights_bytes", "training_bytes_estimate", "batch
 FORECASTING = "forecasting"
 RESHAPE = "core.tensor.reshape@1"
 TCN = "pack.temporal.TCNBlock@1"
-STEP_TARGET = re.compile(rf"^{TARGET}__h\d+$")
 
 
 class TemplateNotFoundError(LookupError):

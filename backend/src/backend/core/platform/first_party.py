@@ -84,6 +84,7 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "Data of nodes and edges: graph network components and templates, a sample and the guided project Lights out.",
         provides={
             "modality": {"graph": "Graph"},
+            "pipeline_template": {"graph_classifier": "Graph classifier"},
             "component": {
                 "pack.gnn.GraphAttention": "Graph attention",
                 "pack.gnn.GraphIsomorphism": "Graph isomorphism (GIN)",
@@ -105,6 +106,16 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
                 "pack.pointcloud.FarthestPointSample": "Farthest-point sampling",
                 "pack.pointcloud.KNNGroup": "kNN grouping",
             },
+        },
+    ),
+    FirstPartyPlugin(
+        "timeseries",
+        "Time series",
+        "modality",
+        "Values measured over time: windows to train on, a forecaster with its pipeline template, and a sample.",
+        provides={
+            "modality": {"timeseries": "Time series"},
+            "pipeline_template": {"time_series_forecaster": "Time-series forecaster"},
         },
     ),
 )

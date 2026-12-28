@@ -19,7 +19,7 @@ from backend.core.features.collaboration.store import get_collaboration_store
 from backend.core.features.samples import SampleProjects
 from backend.core.features.workspace.people import actor_of
 from backend.core.features.workspace.store import get_workspace_store
-from backend.core.pipeline.engine.templates import TemplateNotFound
+from backend.core.pipeline.engine.templates import TemplateNotFound, missing_reason
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import (
@@ -90,10 +90,19 @@ async def list_projects(principal: Principal = Depends(auth.current_principal)) 
     return projects
 
 
+def _project_templates() -> list[ProjectTemplate]:
+    """The starting points; one whose pipeline template a plugin brings is disabled while that plugin is missing."""
+    reasons = {t.id: missing_reason(t.pipeline_template_id) for t in PROJECT_TEMPLATES if t.pipeline_template_id}
+    return [
+        t.model_copy(update={"disabled": True, "disabled_reason": reasons[t.id]}) if reasons.get(t.id) else t
+        for t in PROJECT_TEMPLATES
+    ]
+
+
 @router.get("/templates", response_model=list[ProjectTemplate])
 async def list_project_templates(principal: Principal = Depends(auth.current_principal)) -> list[ProjectTemplate]:
     """Ways to start a new project: the pipeline it is created with, or the page it opens on."""
-    return PROJECT_TEMPLATES
+    return _project_templates()
 
 
 CANDIDATE_LIMIT_MAX = 100
@@ -126,7 +135,7 @@ def _pipeline_template_of(body: CreateProjectRequest) -> str | None:
     """The pipeline template the new project is created with; None for an empty one."""
     if body.template_id is None:
         return body.pipeline_template_id
-    template = next((t for t in PROJECT_TEMPLATES if t.id == body.template_id), None)
+    template = next((t for t in _project_templates() if t.id == body.template_id), None)
     if template is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No project template '{body.template_id}'")
     if template.disabled:

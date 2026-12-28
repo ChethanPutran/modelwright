@@ -3,15 +3,25 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import numpy as np
 import pandas as pd
 import pytest
+from first_party_plugins import registered, use
 
 from backend.core.engines.ml.modalities.data import DataError, load_dataset
-from backend.core.engines.ml.modalities.timeseries.windows import make_windows
+
+use("modelwright-timeseries")
+from modelwright_timeseries.windows import make_windows
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-timeseries"):
+        yield
 
 
 def _series(path: Path, rows: int = 200) -> Path:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -11,13 +12,23 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from first_party_plugins import registered, use
 
 from backend.core.engines.ml.modalities.data import DataError, load_dataset
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
-from backend.core.engines.ml.modalities.timeseries.modality import featurize
-from backend.core.engines.ml.modalities.timeseries.windows import is_window_table, make_windows
+from backend.core.engines.ml.modalities.tabular.data import is_window_table
 from backend.core.engines.ml.tasks import get_task
 from backend.core.engines.ml.tasks.metrics import forecasting_metrics, mase, naive_scale, regression_metrics, smape
+
+use("modelwright-timeseries")
+from modelwright_timeseries.modality import featurize
+from modelwright_timeseries.windows import make_windows
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plugin() -> Iterator[None]:
+    with registered("modelwright-timeseries"):
+        yield
 
 
 def _series(path: Path, rows: int = 240) -> Path:

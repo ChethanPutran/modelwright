@@ -44,10 +44,10 @@ None.
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/ml/test_audio.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
-- `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_video.py`
 - `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/timeseries/test_forecasting.py`
 
 <!-- module-facts:end -->

@@ -368,7 +368,8 @@ def _featurize() -> dict[str, Any]:
                 "modality",
                 "Data type",
                 "select",
-                default=_default(C, "modality"),
+                # the config's default, unless its plugin is not installed; the form always sends the value it shows
+                default=_default(C, "modality") if _default(C, "modality") in MODALITIES else "tabular",
                 options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities] + _missing_modalities(),
                 helperText="Text fits a tokenizer on the train split, like the Tokenization step",
             ),

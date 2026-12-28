@@ -14,7 +14,6 @@ import random
 import wave
 import zipfile
 from array import array
-from datetime import datetime, timedelta
 from typing import Any
 
 from PIL import Image, ImageDraw
@@ -25,7 +24,6 @@ PAINTER_IMAGES_PER_CLASS = 500  # enough batches in 100 epochs, the most a run m
 IMAGE_SIDE = 32
 HOUSE_ROWS = 600
 STORY_LINES = 1500
-SERIES_ROWS = 2000
 TONES = {"low": 440.0, "high": 1760.0}  # class folder -> pitch in Hz
 CLIPS_PER_CLASS = 60
 CLIP_RATE = 8000
@@ -155,21 +153,6 @@ def stories_jsonl(seed: int = 3) -> tuple[str, bytes]:
         ]
         lines.append(json.dumps({"text": " ".join(sentences)}))
     return "stories.jsonl", ("\n".join(lines) + "\n").encode()
-
-
-def hourly_load_csv(seed: int = 5) -> tuple[str, bytes]:
-    """A generated hourly series ``timestamp, load``: a daily and a weekly cycle, a slow trend and noise."""
-    rng = random.Random(seed)
-    start = datetime(2024, 1, 1)
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(["timestamp", "load"])
-    for hour in range(SERIES_ROWS):
-        daily = 20 * math.sin(2 * math.pi * hour / 24)
-        weekly = 8 * math.sin(2 * math.pi * hour / (24 * 7))
-        value = 100 + 0.005 * hour + daily + weekly + rng.gauss(0, 2)
-        writer.writerow([(start + timedelta(hours=hour)).isoformat(), round(value, 3)])
-    return "hourly_load.csv", out.getvalue().encode()
 
 
 def tones_zip(seed: int = 13) -> tuple[str, bytes]:

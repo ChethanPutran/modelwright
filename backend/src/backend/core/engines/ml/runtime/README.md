@@ -53,7 +53,6 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/ml/test_alignment.py`
 - `backend/tests/ml/test_audio.py`
-- `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
@@ -96,5 +95,6 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/sciml/test_sciml_equations.py`
 - `backend/tests/sciml/test_sciml_networks.py`
 - `backend/tests/shared_memory/test_gang.py`
+- `backend/tests/timeseries/test_forecasting.py`
 
 <!-- module-facts:end -->

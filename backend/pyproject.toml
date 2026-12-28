@@ -79,6 +79,7 @@ plugin-sciml = ["modelwright-sciml"]
 plugin-onnx = ["modelwright-onnx"]
 plugin-graph = ["modelwright-graph"]
 plugin-3d = ["modelwright-3d"]
+plugin-timeseries = ["modelwright-timeseries"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -140,6 +141,7 @@ modelwright-sciml = { path = "../plugins/modelwright-sciml", editable = true }
 modelwright-onnx = { path = "../plugins/modelwright-onnx", editable = true }
 modelwright-graph = { path = "../plugins/modelwright-graph", editable = true }
 modelwright-3d = { path = "../plugins/modelwright-3d", editable = true }
+modelwright-timeseries = { path = "../plugins/modelwright-timeseries", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },
