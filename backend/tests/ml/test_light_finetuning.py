@@ -12,21 +12,24 @@ import pytest
 import torch
 from safetensors.torch import load_file
 
-from backend.core.engines.ml.modalities.text.adapters import (
-    STRATEGIES,
-    qlora_available,
-    refuse_prompt_model,
-)
+from backend.core.engines.ml.modalities.text.adapters import STRATEGIES, qlora_available
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model, load_model_any
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, train_language_model
 from backend.core.engines.ml.optimization.optimize import optimize_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.runtime.prompt_runtime import PromptedLM, is_prompt_model, load_prompt_model
+from backend.core.engines.ml.runtime.prompt_runtime import (
+    PromptedLM,
+    is_prompt_model,
+    load_prompt_model,
+    refuse_prompt_model,
+)
 from backend.core.engines.ml.serving.deploy import build_context
 from backend.core.engines.ml.training.unfreeze import Unfreezing, stages
 from backend.core.features.registry.model_files import describe_model
 from backend.core.pipeline.engine.resource_estimate import shape_of_dir
 
+# Four-bit weights are packed for CPUs with AVX-512 in blocks of 64 inputs, so no layer may be narrower.
+WIDTH = 64
 WORDS = "red blue green one two three cat dog bird sees likes and".split()
 WEIGHTS = "model.safetensors"
 
@@ -46,7 +49,7 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> str:
     ).save_pretrained(folder)
     torch.manual_seed(0)
     config = GPT2Config(
-        vocab_size=len(vocab), n_positions=64, n_embd=32, n_layer=3, n_head=2, bos_token_id=1, eos_token_id=1
+        vocab_size=len(vocab), n_positions=64, n_embd=WIDTH, n_layer=3, n_head=2, bos_token_id=1, eos_token_id=1
     )
     model = GPT2LMHeadModel(config)
     # It knows two kinds of sentence, so a learned prompt has something to choose between.
@@ -100,7 +103,7 @@ def test_a_learned_prompt_leaves_the_model_alone_and_works_everywhere(
     out = tmp_path / "out"
     result = train_language_model(_params(base, corpus, out, strategy=strategy, virtual_tokens=6, learning_rate=0.1))
     assert _fell(result) and result["prompt"] == {"kind": strategy, "tokens": 6} and result["lora"] is None
-    per_token = 32 if strategy == "prompt_tuning" else 2 * 3 * 32
+    per_token = WIDTH if strategy == "prompt_tuning" else 2 * 3 * WIDTH  # a vector, or a key and a value per layer
     assert result["parameters"]["trainable"] == 6 * per_token
     before, after = load_file(f"{base}/{WEIGHTS}"), load_file(out / "base" / WEIGHTS)
     assert all(torch.equal(before[k], after[k]) for k in before)

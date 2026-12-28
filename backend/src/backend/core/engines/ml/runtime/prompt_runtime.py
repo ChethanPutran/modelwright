@@ -30,6 +30,12 @@ PREFIX_SCALE = 0.02
 IGNORED = -100  # a label that is not scored
 
 
+def _learned_only(module: nn.Module, state: dict[str, Any], prefix: str, _metadata: Any) -> None:
+    """Checkpoints and averages hold what is learned, not another copy of the base model."""
+    for key in [k for k in state if k != prefix + LEARNED]:
+        del state[key]
+
+
 class PromptedLM(nn.Module):
     """``base`` with ``tokens`` learned positions in front of every text; only those can train."""
 
@@ -48,6 +54,8 @@ class PromptedLM(nn.Module):
             shape = (c.num_hidden_layers, 2, heads, tokens, size)
             start = torch.randn(shape, device=table.device) * PREFIX_SCALE
         self.learned = nn.Parameter(start)
+        register: Any = self.register_state_dict_post_hook  # torch leaves it untyped
+        register(_learned_only)
 
     @property
     def config(self) -> Any:
@@ -59,10 +67,6 @@ class PromptedLM(nn.Module):
 
     def gradient_checkpointing_enable(self, **options: Any) -> None:
         self.base.gradient_checkpointing_enable(**options)
-
-    # Checkpoints and averages hold what is learned, not another copy of the base model.
-    def state_dict(self, *_: Any, **__: Any) -> dict[str, Any]:
-        return {LEARNED: self.learned.detach()}
 
     def load_state_dict(self, state_dict: Any, strict: bool = True, assign: bool = False) -> Any:
         with torch.no_grad():
@@ -133,3 +137,12 @@ def load_prompt_model(path: str | Path) -> PromptedLM:
     )
     model.load_state_dict(load_file(str(folder / LEARNED_FILE)))
     return model.eval()
+
+
+def refuse_prompt_model(path: str | Path, action: str) -> None:
+    """A learned prompt belongs to the exact weights it was trained on, so what changes the weights cannot take it."""
+    if is_prompt_model(path):
+        raise ValueError(
+            f"{path} is a model with a learned prompt or prefix, which cannot be {action}. "
+            f"Use its base model in {Path(path) / BASE_DIR}, or fine-tune with LoRA instead"
+        )

@@ -51,7 +51,7 @@ Optimizers should validate input artifact paths and return clear errors. Metrics
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.runtime`
+`engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.runtime`
 
 ### Imported by
 

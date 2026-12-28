@@ -8,10 +8,9 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from backend.core.engines.ml.runtime.prompt_runtime import BASE_DIR, KINDS, PromptedLM, is_prompt_model
+from backend.core.engines.ml.runtime.prompt_runtime import KINDS, PromptedLM
 
 if TYPE_CHECKING:
     import torch
@@ -65,12 +64,3 @@ def with_prompt(
             f"lower the block length to {room - tokens} or less"
         )
     return PromptedLM(model, strategy, tokens), {"kind": strategy, "tokens": tokens}
-
-
-def refuse_prompt_model(path: str | Path, action: str) -> None:
-    """A learned prompt belongs to the exact weights it was trained on, so what changes the weights cannot take it."""
-    if is_prompt_model(path):
-        raise ValueError(
-            f"{path} is a model with a learned prompt or prefix, which cannot be {action}. "
-            f"Use its base model in {Path(path) / BASE_DIR}, or fine-tune with LoRA instead"
-        )

@@ -17,9 +17,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.alignment.config import METHODS, AlignmentSettings
-from backend.core.engines.ml.modalities.text.adapters import refuse_prompt_model
 from backend.core.engines.ml.modalities.text.trainer import DEFAULT_CAUSAL_MODEL, lora_targets, param_count
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.prompt_runtime import refuse_prompt_model
 
 if TYPE_CHECKING:
     import torch

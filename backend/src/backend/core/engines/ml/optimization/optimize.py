@@ -66,7 +66,7 @@ def optimize_model(
     import torch.nn as nn
 
     from backend.core.engines.ml.modalities import get_modality
-    from backend.core.engines.ml.modalities.text.adapters import refuse_prompt_model
+    from backend.core.engines.ml.runtime.prompt_runtime import refuse_prompt_model
 
     mod = get_modality(modality)
     load_model = mod.require("load_model")

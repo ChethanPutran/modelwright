@@ -207,6 +207,38 @@ Rules:
 - [x] Standalone project export (model, training script, requirements) (d12 §9): "Export" in Model Studio. Branch
   `feat/project-export`.
 
+## Plugins: what could move out of the core, and new ones (ideas, 2026-12-28, not scheduled)
+
+The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`) are under the starter library below.
+
+- [x] Remove packages nothing imports: celery, faiss-cpu, plotly and sentence-transformers (ISS-0634).
+- Core and plugins ([D27](docs/design/d27-core-and-plugins.md)), after M01-M04, in this order:
+  - [ ] Step 1: the plugin kinds of D27 §5 (modality, training program, stage, optimization, execution and storage
+    backends, environment, evaluator, content; registries for connector and metric) and the viewers of §6, each with a
+    test plugin; plugin API 2.0.
+  - [ ] Step 2: a pilot move, `onnx` or `scrapers`, with the "install this plugin" state for a missing plugin.
+  - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
+    features; one pull request each. The meta-package `modelwright`.
+- Move out of the core:
+  - [ ] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
+  - [ ] MLflow tracking: the run store already keeps runs.
+  - [ ] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face): plugins can already add deployment targets.
+  - [ ] GPU rental (RunPod, Lambda).
+  - [ ] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
+  - [ ] The assistant and generators that call an outside language model service, so sending data out is installed on purpose.
+  - [ ] The optional extras (boosting, Kubernetes, DeepSpeed, Kaggle and OpenML, diffusers), so they show in the UI.
+- New plugins:
+  - [ ] `modelwright-explain`: SHAP, integrated gradients, counterfactuals and attention maps for the models we train.
+  - [ ] `modelwright-timeseries`: seasonal models, forecasting foundation models and backtests over rolling windows.
+  - [ ] `modelwright-tabular`: AutoML over boosted trees and CatBoost, and feature selection.
+  - [ ] `modelwright-privacy`: differentially private training, anonymisation and membership-inference checks.
+  - [ ] `modelwright-llmops`: prompt versions, evaluation suites, judges, tracing and red-teaming.
+  - [ ] `modelwright-vector`: retrieval and RAG with a vector store.
+  - [ ] `modelwright-serving-pro`: fast serving of large language models (vLLM or TGI).
+  - [ ] `modelwright-audio-pro`: speech models such as Whisper, speaker identification and diarisation.
+  - [ ] `modelwright-bio`: proteins, molecules and sequence data.
+  - [ ] `modelwright-geo`: satellite pictures, map tiles and map labels.
+
 ## Frontend
 - [x] UI redesign phase 1: macOS-style app shell (sidebar sections Data / Build / Train / Ship, project button, 52 px
   toolbar, light and dark theme tokens, dashboard tabs addressable by URL). Branch `feat/macos-app-shell`. Built vs

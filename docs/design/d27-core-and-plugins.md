@@ -1,0 +1,164 @@
+# D27: What the core contains and what plugins contain
+
+Purpose: decide which parts of Modelwright stay in the core package and which become plugins, which plugin kinds the
+core must offer for that, and in what order the parts move, before any code moves.
+
+Status: design (2026-12-28), agreed with the user the same day. Nothing has moved yet. The work starts after the
+multimodal templates M01 to M04 (`TODO.md`, starter library); the plugins `modelwright-rl`, `modelwright-robotics` and
+`modelwright-sciml` are built as plugins from the start. Open questions are in §9; the defaults below apply until they
+are answered.
+
+It builds on [D18](d18-api-and-plugins.md) §6 (the plugin system, its manifest and permissions),
+[D07](d07-module-architecture.md) and `core/README.md` (the layers `platform < tenancy < engines < pipeline <
+features`), and docs/architecture/modality-generalization.md (the registries of data types, tasks and backends).
+
+---
+
+## 1. The rule
+
+**The core runs the whole loop (data, training, evaluation, deployment) for tables, text and pictures on one machine,
+and holds the extension points. A domain, a vendor, a heavy dependency or a feature only teams need is a plugin.**
+
+A domain plugin brings everything of its area: data types, Model Studio components, training programs, templates,
+pipelines, samples and guided projects. Installing it adds a whole area to every screen; nothing in the core names it.
+
+A part belongs in the core when most users need it on their first day, or when other parts are built on it.
+
+## 2. What exists
+
+| Piece | State |
+|---|---|
+| Plugin system | `core/features/plugins`: manifest (`plugin.json` or an entry point in the group `modelwright.plugins`), plugin API 1.0, permissions an admin approves, failure isolation, the Plugins screen |
+| Kinds with a registry | `component`, `deployment_target`, `data_framework`, `data_step`, `processing_engine`, `data_verifier` |
+| Kinds without one | `stage`, `connector`, `metric`: a plugin that declares one is marked incompatible (ISS-0460) |
+| First-party plugins | `plugins/modelwright-polars`, `modelwright-spark`, `modelwright-web-text`, installed with the backend's `plugin-<name>` extras and the image's `PLUGINS` build argument |
+| Registries in the core | data types (`ml/modalities`), tasks (`ml/tasks`), training backends (`ml/backends.py`), training programs (`ml/training/programs.py`, `PROGRAMS`), processing engines, cloud targets, compute providers |
+| Optional extras | `boosting`, `kubernetes`, `deepspeed`, `cloud-storage`, `diffusers`, `hubs`: installable, but invisible in the UI when missing |
+
+The registries are the reason the move is possible: most areas already register themselves by name. What is missing is
+a way for a plugin to fill them.
+
+## 3. `modelwright-core`
+
+| Area | Contents |
+|---|---|
+| Platform | Settings, database and migrations, run store, local artifact storage, logging |
+| Projects and access | Projects, users, API tokens, single sign-on, roles, audit log, secrets |
+| Pipeline engine | Orchestrator, scheduler, pause and stop, input wiring, stage catalog, local workers |
+| Data | Uploads, dataset versions, data pipelines on pandas, Hugging Face Hub import |
+| Model Studio | Graph format (MGIR), validator, code generation, the basic components (layers, convolutions, attention and Transformer blocks, normalisation, activations, losses) |
+| Training | The training loop, checkpoints, sweeps, recipes; the supervised, records, language-model and encoder-decoder programs; fine-tuning with full weights and LoRA |
+| Data types | Tables, text, pictures |
+| Evaluation | Metrics, reports, comparisons |
+| Optimization | int8 quantization, pruning, bf16 |
+| Deployment | The local Docker model server, batch inference, basic monitoring |
+| Extension points | The plugin system with the kinds of §5, the API, the SDK, the Plugins screen |
+| Starters | A few samples and guided projects on tables, text and pictures |
+| Interface | Shell, Builder, Model Studio, Runs, Datasets, Models, Deployments, Settings, Plugins, and the viewers of §6 |
+
+## 4. Plugins
+
+Names drop the `modelwright-` prefix here.
+
+### 4.1 Domains
+
+| Plugin | Contents (today in) |
+|---|---|
+| `generative` | Diffusion, flow matching, VAE, GAN, tokenizers and token generators, latent space (`model_studio/generative.py`, `gan.py`, `latent.py`, `token_programs.py`, `conditions.py`, the diffusion, VAE and token component packs) |
+| `vision` | Labelled boxes, captioning, vision-language models (`modalities/image_text`, `image_annotation`, `serving/server_vlm.py`) |
+| `video` | Video, video with text, the templates V01 to V08 (`modalities/video`, `video_text`, `templates_video.py`, `templates_tokens.py`) |
+| `audio` | Sound, recordings with text, the templates A01 to A08, speech recognition (`modalities/audio`, `audio_text`, `templates_audio.py`, `templates_speech.py`, `templates_sequences.py`) |
+| `graph` | Graph networks (`modalities/graph`, `component_packs_graph.py`) |
+| `3d` | Point clouds (`modalities/point_cloud`, `component_packs_flow_pointcloud.py`) |
+| `timeseries` | Forecasting and backtests (`modalities/timeseries`) |
+| `llm` | DPO, PPO, GRPO and the other alignment methods, QLoRA, AI judges, distillation of language models (`ml/alignment`, the QLoRA parts of fine-tuning) |
+| `rl`, `robotics`, `sciml` | New, as planned in `TODO.md` |
+
+The generative plugin is what `video` and `audio` build on: a plugin may depend on another (§9).
+
+### 4.2 Data
+
+| Plugin | Contents |
+|---|---|
+| `polars`, `spark`, `web-text` | Already plugins |
+| `scrapers` | Wikipedia, arXiv, Gutenberg, Open Library and the image scraper (`engines/data_collection`); the polite HTTP client stays in the core |
+| `datagen` | Synthetic data: CTGAN, language-model and diffusion generators, verifiers (`engines/data_generation`, `features/data_generators`) |
+| `labeling` | The labeling tool (`features/labeling`) |
+| `hubs` | Kaggle and OpenML (`data_sources/connectors.py`) |
+
+### 4.3 Compute and deployment
+
+| Plugin | Contents |
+|---|---|
+| `cloud` | SageMaker, Vertex AI, Azure ML, the S3, GCS and Azure storage, RunPod and Lambda (`serving/cloud`, `pipeline/compute/cloud`, `platform/storage`'s S3 store) |
+| `distributed` | Redis workers, Kubernetes, DeepSpeed, several machines (`pipeline/engine/orchestration`, the `kubernetes` and `deepspeed` extras) |
+| `onnx` | ONNX export and its runtime (onnx, onnxruntime, onnxscript) |
+| `mlflow` | MLflow tracking |
+| `serving-pro` | vLLM or TGI for large language models |
+
+### 4.4 Teams and other features
+
+`teams` (comments, sharing, automations, rollouts, alerts), `classroom`, `federated`, `assistant` (the outside
+language-model service, so sending data out is installed on purpose), and the new ideas listed in `TODO.md`
+(`explain`, `privacy`, `llmops`, `vector`, `bio`, `geo`).
+
+## 5. Plugin kinds the core must add
+
+| Kind | What a plugin registers | Needed by |
+|---|---|---|
+| `modality` | A data type: reader, featurize step, form fields, icon | every domain plugin |
+| `training_program` | An entry of `PROGRAMS` | generative, llm, rl, sciml |
+| `stage` | A pipeline stage: config model, handler, inputs and outputs for the artifact resolver, catalog entry | rl, robotics |
+| `optimization` | An optimization type | onnx |
+| `execution_backend` | A way to run steps (local is built in) | distributed |
+| `storage_backend` | An artifact store (local is built in) | cloud |
+| `environment` | An environment for policies | rl, robotics |
+| `evaluator` | Metrics and a report for a kind of model | audio, rl, sciml |
+| `content` | Samples, templates, pipelines and guided projects | all |
+| `connector`, `metric` | Already in the manifest, without a registry (ISS-0460) | hubs, explain |
+
+Every kind keeps the rule of the existing ones: ids are prefixed or checked for clashes, and a plugin that fails to
+load is shown with its error and does not stop the server.
+
+## 6. The interface
+
+Forms already come from the backend (the stage catalog), so a plugin's stages and options need no frontend code.
+Plugins do **not** ship JavaScript at first: code from a plugin running in the browser could read every page and act as
+the user.
+
+Displays come from a fixed set of **viewers** in the core, which a plugin chooses by name in what it returns: a grid of
+pictures, looping clips, sound players, charts, a table, a 3D point view and an episode replay (frames with actions and
+rewards). A new kind of display is added to the core when a plugin needs it.
+
+## 7. Compatibility
+
+- **Ids stay.** Stage ids, component ids (`core.*`, `pack.*`), program names and template ids do not change when their
+  code moves, so saved pipelines, graphs and models open as before.
+- **A missing plugin is named.** A pipeline, graph, model or sample that needs a plugin which is not installed says
+  which one, on its page and in the API's error, instead of failing with an unknown id.
+- **One install for most people.** A meta-package `modelwright` installs the core and the common plugins (generative,
+  vision, audio, video, graph, llm, scrapers, datagen, onnx); `modelwright-core` alone is for small installs. The Docker
+  image keeps its `PLUGINS` build argument.
+- **The plugin API version** goes to 2.0 with the new kinds. Plugins written for 1.0 keep loading.
+
+## 8. Order
+
+1. **The new plugin kinds** of §5 and the viewers of §6, in the core, each with a test plugin.
+2. **A pilot move:** `onnx` (one optimization type, few imports) or `scrapers` (one registry). It shows what a move costs
+   and fixes the process: code, tests, import contracts, module READMEs, the catalog's "install this plugin" state.
+3. **The domains**, from the most separate to the most entangled: graph, 3d, timeseries, audio, video, vision,
+   generative, llm. Then data, compute and team features.
+4. **`rl`, `robotics` and `sciml`** are new and are built as plugins from the start, after step 1.
+
+Each move is one pull request with its tests, and the platform works between any two of them.
+
+## 9. Open questions
+
+1. **Plugins that depend on plugins** (`video` on `generative`): through package dependencies only, or also declared in
+   the manifest so the Plugins screen can explain it? Default: both.
+2. **Repository layout:** the plugins stay in this repository's `plugins/` folder, tested by the same CI. Default: yes,
+   until someone outside the project writes one.
+3. **Where tests live:** with the plugin's code. The core's CI runs the tests of the plugins that ship in the
+   meta-package. Default: yes.
+4. **Releases:** one version for the core and the first-party plugins, or a version each. Default: one version while
+   they live in one repository.

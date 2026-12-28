@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.runtime.prompt_runtime import PromptedLM, save_prompt_model
+from backend.core.engines.ml.runtime.prompt_runtime import PromptedLM, refuse_prompt_model, save_prompt_model
 from backend.core.engines.ml.runtime.records import resolve_split
 from backend.core.engines.ml.training.optim import EMA, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, DistributedConfig, OptimExtras
@@ -40,7 +40,6 @@ from .adapters import (
     PROMPTS,
     STRATEGIES,
     four_bit_options,
-    refuse_prompt_model,
     with_prompt,
 )
 from .corpus import load_texts
@@ -346,8 +345,8 @@ def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None
     from backend.core.engines.ml.training import distributed
 
     if distributed.current() is None:
+        check_distribution(params)  # first: what cannot be spread over processes says how to run it instead
         check_strategy(params)
-        check_distribution(params)
     if params.distributed.is_distributed and distributed.current() is None:
         return distributed.launch(train_language_model, params, params.distributed, hooks or RunHooks())
     with determinism(params.extras.deterministic) as determinism_state:
@@ -393,7 +392,8 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     if options is not None:
         from peft import prepare_model_for_kbit_training
 
-        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=False)
+        prepare: Any = prepare_model_for_kbit_training  # peft leaves it untyped
+        model = prepare(model, use_gradient_checkpointing=False)
 
     lora_info = None
     prompt_info = None
@@ -414,7 +414,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
             task_type=task,
             fan_in_fan_out=any(t == "c_attn" for t in targets),
         )
-        model = get_peft_model(model, lcfg)
+        model = get_peft_model(cast("PreTrainedModel", model), lcfg)
         lora_info = {"target_modules": targets, "r": params.lora_r, "alpha": params.lora_alpha}
     counts = param_count(model)
     unfreezing = Unfreezing(model, params.unfreeze_every) if params.unfreeze_every else None
