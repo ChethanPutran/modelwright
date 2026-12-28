@@ -1,0 +1,22 @@
+[project]
+name = "modelwright-rl"
+version = "0.1.0"
+description = "Modelwright plugin: reinforcement learning (environments, episodes as data, policies and their evaluation)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`, numpy, torch and Pillow from it).
+# Gymnasium is optional: its environments are offered when it is installed.
+dependencies = []
+
+[project.optional-dependencies]
+gymnasium = ["gymnasium>=1.0"]
+
+[project.entry-points."modelwright.plugins"]
+rl = "modelwright_rl.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_rl"

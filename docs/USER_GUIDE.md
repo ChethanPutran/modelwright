@@ -292,6 +292,24 @@ PySpark code for each table step, in run order. It follows your edits before you
 the script is a starting point to copy and complete, not a file Modelwright runs. The code follows the steps' rules for
 usual data; each step's description gives the exact rules.
 
+## Reinforcement learning (plugin)
+
+Install the `modelwright-rl` plugin (`cd backend && uv sync --extra cpu --extra plugin-rl`, with your other extras),
+restart, and enable it on the Plugins screen. It adds three environments:
+
+- **Gridworld:** walk to the goal corner.
+- **Rover world:** steer a rover to a target.
+- **Gymnasium:** any Gymnasium environment by id. It is offered once Gymnasium is installed, for example with the
+  plugin's `gymnasium` extra.
+
+**Variation** (0 to 1) changes the world between episodes. In the gridworld it adds walls and slipping. In the rover
+world it moves the start and the target and adds wind.
+
+The **Record episodes** stage (palette group "From plugins") runs a policy and saves its episodes as a dataset. The
+policy is the environment's scripted one, which knows the world, or random actions. On the Runs screen the step shows
+the return of each episode, a table of the episodes and a replay of the first one that you can step through.
+Training a policy and evaluating it across seeds and variations come next.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

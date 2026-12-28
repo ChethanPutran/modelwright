@@ -82,5 +82,6 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
+- `backend/tests/rl/test_rl_plugin.py`
 
 <!-- module-facts:end -->
