@@ -696,7 +696,8 @@ def _training() -> dict[str, Any]:
         ],
         "advancedFields": [
             _field("max_steps", "Max steps (0 = use epochs)", "number", min=0, default=_default(C, "max_steps")),
-            _field("num_epochs", "Epochs", "number", min=1, max=100, default=_default(C, "num_epochs")),
+            _field("num_epochs", "Epochs", "number", min=1, default=_default(C, "num_epochs"),
+                   max=next(m.le for m in C.model_fields["num_epochs"].metadata if type(m).__name__ == "Le")),
             _field(
                 "batch_size",
                 "Batch Size",

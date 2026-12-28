@@ -150,7 +150,7 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default=5e-5, ge=1e-6, le=1.0, description="Learning rate for training"
     )
     num_epochs: int = Field(
-        default=3, ge=1, le=100, description="Number of epochs for training"
+        default=3, ge=1, le=1000, description="Number of epochs for training (small datasets need hundreds)"
     )
     max_length: int = Field(
         default=128, ge=16, le=4096, description="Tokens per training block"

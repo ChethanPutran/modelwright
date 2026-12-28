@@ -231,6 +231,17 @@ def test_a_typed_tokenizer_path_must_be_an_allowed_input(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(settings, "INPUT_PATH_CHECK", True)
     with pytest.raises(ArtifactResolutionError):
-        training._program_options(SimpleNamespace(program_options="tokenizer_path=/etc", tokenizer_path=""))
-    wired = training._program_options(SimpleNamespace(program_options="block_size=8", tokenizer_path="/var/x"))
+        training._program_options(
+            SimpleNamespace(
+                graph_task="language_modeling",
+                latent_space=False,
+                program_options="tokenizer_path=/etc",
+                tokenizer_path="",
+            )
+        )
+    wired = training._program_options(
+        SimpleNamespace(
+            graph_task="language_modeling", latent_space=False, program_options="block_size=8", tokenizer_path="/var/x"
+        )
+    )
     assert wired == {"block_size": 8, "tokenizer_path": "/var/x"}
