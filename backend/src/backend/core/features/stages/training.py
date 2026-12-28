@@ -35,6 +35,7 @@ from backend.core.features.checkpoints import DEFAULT_POLICY, RetentionPolicy
 from backend.core.features.checkpoints.apply import apply_retention
 from backend.core.features.checkpoints.enforce import enforce_project_quota
 from backend.core.features.checkpoints.store import get_project_settings_store
+from backend.core.features.plugins import ensure_known
 from backend.core.pipeline.engine.artifact_resolver import check_input_path
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
@@ -121,6 +122,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             dataset = job.dataset_config.dataset_path
             if not dataset:
                 raise ValueError("No training data: connect a preprocessing step or set dataset_path")
+            ensure_known(c.modality, c.graph_task)  # on a pipeline worker: either may come from a plugin
             check_task(c.modality, c.learning_task)
             family = job.train_model_config.model_type
             # A Model Studio graph reads pictures and texts as records; every other family needs the pretrained route.

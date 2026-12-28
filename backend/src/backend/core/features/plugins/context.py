@@ -1,5 +1,6 @@
 """What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline
-frameworks and steps, processing engines of the Preprocessing and Featurize stages, and data-generation verifiers.
+frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and
+(plugin API 2.0, D27 §5) modalities and training programs.
 
 Every registration is recorded with its undo, so disabling a plugin, or a ``register`` that fails halfway, leaves the
 platform exactly as it was.
@@ -10,9 +11,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
+from backend.core.engines.ml.modalities import MODALITIES, Modality
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
+from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
+from backend.core.engines.ml.training.programs import PROGRAMS, ProgramSpec
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
 from backend.core.features.data_pipelines.steps import StepDef, register_step
@@ -107,10 +111,29 @@ class PluginContext:
         except ValueError as exc:
             raise PluginError(str(exc)) from exc
 
+    def register_modality(self, modality: Modality) -> None:
+        """Add a data type (kind ``modality``): the training, featurize and optimization stages list it, and its hooks
+        (readers, featurizer, model loader) run like a built-in modality's."""
+        self._require_kind("modality")
+        self._add(MODALITIES, modality.name, modality)
+
+    def register_training_program(self, program: ProgramSpec) -> None:
+        """Add a training program (kind ``training_program``): the training step's Task lists it, and its ``entry``
+        (``"package.module:attr"``, a loop or a runner as ``kind`` says) is imported when a step runs it."""
+        self._require_kind("training_program")
+        self._add(PROGRAMS, program.name, program)
+
     def rollback(self) -> None:
         """Undo everything registered so far, newest first."""
         while self._undo:
             self._undo.pop()()
+
+    def _add[T](self, registry: Registry[T], name: str, entry: T) -> None:
+        """Register in one of the shared registries, refusing a name in use (a built-in one included)."""
+        if name in registry:
+            raise PluginError(f"{registry.kind} {name!r} is already registered")
+        registry.register(name, entry)
+        self._undo.append(lambda: registry.unregister(name))
 
     def _require_kind(self, kind: str) -> None:
         if kind not in self._kinds:

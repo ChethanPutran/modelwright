@@ -11,17 +11,28 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-PLUGIN_API_VERSION = "1.0"
+PLUGIN_API_VERSION = "2.0"
+# The oldest major version still loaded: 2.0 only added kinds (D27 §5), so a plugin written for 1.x keeps working.
+OLDEST_PLUGIN_API_MAJOR = 1
 ENTRY_POINT_GROUP = "modelwright.plugins"
 MANIFEST_FILE = "plugin.json"
 PLUGIN_NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 _VERSION = re.compile(r"^\d+\.\d+\.\d+([-+.][0-9A-Za-z.-]+)?$")
 _API_VERSION = re.compile(r"^(\d+)(?:\.(\d+))?$")
 
-PluginKindId = Literal["component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"]
+PluginKindId = Literal[
+    "component", "stage", "connector", "metric", "deployment_target", "data_framework", "data_step",
+    "processing_engine", "data_verifier",
+    # Plugin API 2.0 (D27 §5)
+    "modality", "training_program", "optimization", "execution_backend", "storage_backend", "environment",
+    "evaluator", "content",
+]
 # Kinds the platform has a registry for. The others are valid in a manifest, but a plugin declaring one is marked
 # incompatible until that registry exists, rather than loading and silently doing nothing.
-SUPPORTED_KINDS: frozenset[str] = frozenset({"component", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier"})
+SUPPORTED_KINDS: frozenset[str] = frozenset({
+    "component", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier",
+    "modality", "training_program",
+})
 PluginPermissionId = Literal["network", "gpu", "secrets"]
 
 
@@ -85,9 +96,9 @@ def compatibility(manifest: PluginManifest) -> str | None:
         return f"unreadable plugin API version {manifest.plugin_api!r}"
     wanted_major, wanted_minor = int(wanted[1]), int(wanted[2] or 0)
     have_major, have_minor = int(have[1]), int(have[2] or 0)
-    if wanted_major != have_major:
+    if not OLDEST_PLUGIN_API_MAJOR <= wanted_major <= have_major:
         return f"built for plugin API {manifest.plugin_api}; this platform provides {PLUGIN_API_VERSION}"
-    if wanted_minor > have_minor:
+    if wanted_major == have_major and wanted_minor > have_minor:
         return f"needs plugin API >= {manifest.plugin_api}; this platform provides {PLUGIN_API_VERSION}"
     unsupported = sorted(set(manifest.kinds) - SUPPORTED_KINDS)
     if unsupported:

@@ -7,7 +7,7 @@ from typing import Any
 from backend.common.job_models import FeaturizeJob
 from backend.core.engines.ml import processing_engines
 from backend.core.engines.ml.modalities import get_modality
-from backend.core.features.plugins import ensure_plugins_loaded
+from backend.core.features.plugins import ensure_known, ensure_plugins_loaded
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
@@ -23,6 +23,7 @@ class FeaturizeHandler(BaseHandler[FeaturizeJob]):
             if not c.dataset_path:
                 raise ValueError("No data: connect a data step or set dataset_path")
             if c.engine == processing_engines.DEFAULT_ENGINE:
+                ensure_known(c.modality)  # on a pipeline worker: the modality may come from a plugin
                 featurize = get_modality(c.modality).require("featurize")
             else:
                 ensure_plugins_loaded()  # on a pipeline worker: the engine comes from a plugin

@@ -215,9 +215,15 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
 
 - [x] Remove packages nothing imports: celery, faiss-cpu, plotly and sentence-transformers (ISS-0634).
 - Core and plugins ([D27](docs/design/d27-core-and-plugins.md)), after M01-M04, in this order:
-  - [ ] Step 1: the plugin kinds of D27 §5 (modality, training program, stage, optimization, execution and storage
-    backends, environment, evaluator, content; registries for connector and metric) and the viewers of §6, each with a
-    test plugin; plugin API 2.0.
+  - [ ] Step 1: the plugin kinds of D27 §5 and the viewers of §6, each with a test plugin; plugin API 2.0. One pull
+    request each:
+    - [x] Plugin API 2.0 (1.x plugins still load), `modality` and `training_program`. Branch `feat/plugin-api-2`.
+    - [ ] `optimization` and `evaluator`.
+    - [ ] `content` (samples, templates, pipelines, guided projects).
+    - [ ] `stage` (config model, handler, resolver inputs and outputs, catalog entry).
+    - [ ] `environment` (for `modelwright-rl` and `modelwright-robotics`).
+    - [ ] `execution_backend` and `storage_backend`; registries for `connector` and `metric` (ISS-0460).
+    - [ ] The viewers of §6: picture grid, looping clips, sound players, charts, table, 3D points, episode replay.
   - [ ] Step 2: a pilot move, `onnx` or `scrapers`, with the "install this plugin" state for a missing plugin.
   - [ ] Step 3: the domains (graph, 3d, timeseries, audio, video, vision, generative, llm), then data, compute and team
     features; one pull request each. The meta-package `modelwright`.

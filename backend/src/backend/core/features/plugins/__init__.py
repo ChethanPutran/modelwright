@@ -28,3 +28,13 @@ def ensure_plugins_loaded() -> None:
     registry = get_plugin_registry()
     if not registry.started:
         registry.startup(persist=False)
+
+
+def ensure_known(modality: str | None = None, program: str | None = None) -> None:
+    """Load the enabled plugins when a step names a modality or training program this process does not know: on a
+    pipeline worker, those a plugin adds are registered only once the plugins load (D27 §5)."""
+    from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.engines.ml.training.programs import PROGRAMS
+
+    if (modality and modality not in MODALITIES) or (program and program not in PROGRAMS):
+        ensure_plugins_loaded()
