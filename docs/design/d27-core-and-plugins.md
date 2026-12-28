@@ -118,7 +118,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `connector`, `metric` | Already in the manifest, without a registry (ISS-0460) | hubs, explain |
 
 Built so far (plugin API 2.0, `core/features/plugins/context.py`): `modality`, `training_program`, `optimization`,
-`evaluator` and `content`. The others
+`evaluator`, `content` and `stage`. The others
 are accepted in a manifest and mark the plugin incompatible until their registry lands (TODO.md, D27 step 1).
 
 Every kind keeps the rule of the existing ones: ids are prefixed or checked for clashes, and a plugin that fails to

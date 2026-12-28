@@ -112,7 +112,8 @@ React (frontend/src)                      FastAPI (backend/src/backend)
   - Stop is final; pause is inherited by child scopes.
 - **Artifact wiring:** `core/pipeline/engine/artifact_resolver.py` maps each job type's input fields (`INPUT_FIELDS`) to
   the outputs of upstream steps (`NODE_OUTPUTS`, from `node.metadata["output"]`). It accepts explicit `@stage:<id>:<name>`
-  references and raises `ArtifactResolutionError` with a readable message otherwise.
+  references and raises `ArtifactResolutionError` with a readable message otherwise. A plugin's stage runs as the node
+  type `plugin_stage`: its inputs come from its job config and its outputs from the `artifacts` it returns (D27 §5).
 - **Progress:** handlers call `BaseHandler._report(job, progress, message, metrics=...)`. The orchestrator's
   `stage_reporter` turns that into execution updates for the UI. Heavy work goes through `_run_with_progress`.
 

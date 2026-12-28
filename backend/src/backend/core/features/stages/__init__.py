@@ -27,6 +27,7 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
     from backend.core.features.stages.finetuning import FinetuningHandler
     from backend.core.features.stages.model_graph import ModelGraphHandler
     from backend.core.features.stages.optimization import OptimizationHandler
+    from backend.core.features.stages.plugin_stage import PluginStageHandler
     from backend.core.features.stages.preprocessing import PreprocessingHandler
     from backend.core.features.stages.release import ReleaseHandler
     from backend.core.features.stages.tokenization import TokenizationHandler
@@ -51,4 +52,5 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         NodeType.DATASET_IMPORT.value: DatasetImportHandler(),
         NodeType.LABELING_SUGGESTIONS.value: LabelingSuggestionsHandler(),
         NodeType.LABELING_DATASET_VERSION.value: LabelingVersionHandler(),
+        NodeType.PLUGIN_STAGE.value: PluginStageHandler(),  # every stage a plugin adds (D27 §5)
     }
