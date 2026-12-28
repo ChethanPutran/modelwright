@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from importlib import import_module
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import patch
 
 from backend.core.engines.ml.backends import BACKENDS
 from backend.core.engines.ml.modalities import MODALITIES
@@ -20,6 +21,7 @@ from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
 from backend.core.engines.model_studio.components import COMPONENTS
 from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.features.plugins.manifest import MANIFEST_FILE
+from backend.core.features.plugins.registry import PluginRegistry
 from backend.core.platform.first_party import provided
 
 PLUGINS = Path(__file__).resolve().parents[2] / "plugins"
@@ -57,7 +59,10 @@ def registered(package: str) -> Iterator[ModuleType]:
 
 @contextmanager
 def without_plugin_entries(kind: str) -> Iterator[None]:
-    """As on a server without the first-party plugins that provide entries of ``kind``, whatever was loaded before."""
+    """As on a server without the first-party plugins that provide entries of ``kind``, whatever was loaded before.
+
+    Installed plugins do not load meanwhile: what they registered would be dropped at the end, while the registry
+    counts them as loaded, and the tests after this one would miss them."""
     entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
                "training_backend": BACKENDS._entries}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
@@ -66,7 +71,8 @@ def without_plugin_entries(kind: str) -> Iterator[None]:
         if key.split("@", 1)[0] in moved:
             del entries[key]
     try:
-        yield
+        with patch.object(PluginRegistry, "startup", lambda self, *, persist=True: None):
+            yield
     finally:
         entries.clear()
         entries.update(before)

@@ -197,7 +197,6 @@ def _options(key: str) -> dict[str, dict[str, Any]]:
 def test_without_the_plugin_the_platform_names_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     moved = {t.id for t in PIPELINE_TEMPLATES}
     monkeypatch.setattr(templates, "TEMPLATES", [t for t in templates.TEMPLATES if t.id not in moved])
-    monkeypatch.setattr("backend.core.features.stages.training.ensure_plugins_loaded", lambda: None)
     with without_plugin_entries("modality"), without_plugin_entries("training_backend"):
         assert HINT in str(templates.missing_reason("image_captioning"))
         assert _options("model_type")["vlm"]["note"] == HINT and _options("model_type")["vlm"]["disabled"]
