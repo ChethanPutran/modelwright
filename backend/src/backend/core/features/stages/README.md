@@ -27,6 +27,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `finetuning.py`: Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
 - `model_graph.py`: Pin a saved Model Studio graph revision as the step's `model_graph` artifact (core/engines/model_studio/pin.py).
 - `optimization.py`: Quantize, prune or halve a model; reports size/latency/perplexity before and after.
+- `plugin_stage.py`: Run a step of a stage a plugin adds (D27 §5): the stage is looked up by the id its job carries, its settings are checked by its config model again, and its ``run`` gets a fresh output folder and the step's progress and controls.
 - `preprocessing.py`: Clean, filter, dedupe, chunk and split collected documents into a dataset.
 - `release.py`: Publish a model as a registered version (core/features/registry), linked to the run and step that made it.
 - `tokenization.py`: Train a tokenizer on the dataset; saved so AutoTokenizer can load it.
