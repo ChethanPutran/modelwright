@@ -458,6 +458,15 @@ def _conv_transpose2d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorTy
     return {"out": x.with_shape([x.shape[0], sp.Integer(p["out_channels"]), *spatial])}
 
 
+def _conv_transpose1d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    expect_floating(x, "x", "ConvTranspose1d")
+    expect_rank(x, (3,), "x", "[B, C, L]")
+    expect_dim(env, x, 1, p["in_channels"], "in_channels", "x", "ConvTranspose1d")
+    length = (x.shape[2] - 1) * p["stride"] - 2 * p["padding"] + p["kernel_size"] + p["output_padding"]
+    return {"out": x.with_shape([x.shape[0], sp.Integer(p["out_channels"]), length])}
+
+
 def _pool2d(label: str) -> Rule:
     def rule(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
         x = i["x"]
@@ -1020,6 +1029,43 @@ def _build() -> list[Component]:
             docs_url=TORCH_DOCS.format("Conv2d"),
             color="#7c3aed",
             inline=["out_channels", "kernel_size", "stride"],
+        ),
+        Component(
+            id="core.nn.ConvTranspose1d",
+            version=1,
+            category="cnn",
+            label="ConvTranspose1d",
+            summary="Transposed 1D convolution (upsampling) over [B, C, L]",
+            inputs=[PortSpec("x", rank="[B, C, L]")],
+            outputs=["out"],
+            params=[
+                Param("in_channels", "int", minimum=1, description="Input channels", infer_from="x:1"),
+                Param("out_channels", "int", minimum=1, description="Output channels", suggested=32),
+                Param("kernel_size", "int", default=4, minimum=1, description="Kernel size"),
+                Param("stride", "int", default=2, minimum=1, description="Stride"),
+                Param("padding", "int", default=0, minimum=0, description="Padding"),
+                Param("output_padding", "int", default=0, minimum=0, description="Extra output size"),
+                Param("bias", "bool", default=True, description="Learn an additive bias"),
+            ],
+            rule=_conv_transpose1d,
+            count=lambda p: (
+                p["in_channels"] * p["out_channels"] * p["kernel_size"] + (p["out_channels"] if p["bias"] else 0)
+            ),
+            member=lambda p: (
+                f"nn.ConvTranspose1d({p['in_channels']}, {p['out_channels']}, kernel_size={p['kernel_size']}"
+                f"{_kwargs(p, {'stride': 1, 'padding': 0, 'output_padding': 0, 'bias': True})})"
+            ),
+            call=_call_self,
+            checks=[
+                (
+                    lambda p: p["output_padding"] < p["stride"],
+                    "output_padding must be smaller than stride",
+                    "output_padding",
+                )
+            ],
+            docs_url=TORCH_DOCS.format("ConvTranspose1d"),
+            color="#7c3aed",
+            inline=["out_channels", "stride"],
         ),
         Component(
             id="core.nn.ConvTranspose2d",

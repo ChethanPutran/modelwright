@@ -594,7 +594,9 @@ is the registry the form, the validation and the dispatch read.
 - **Sound:** (2026-12-28) a sample `[1, mels, frames]` or `[1, length]` read from WAV files is a sound at 8 kHz
   (`ml/modalities/audio/sound.py`): a log-mel spectrogram or the waveform, in [-1, 1]. The generative programs and records
   read both. A spectrogram becomes sound with the fast Griffin-Lim algorithm, without a trained vocoder. Previews keep a
-  WAV file next to the spectrograms, and the run page plays it (`sound_url` of the run's pictures).
+  WAV file next to the spectrograms, and the run page plays it (`sound_url` of the run's pictures). The `tokenizer` program
+  adds a loss on the spectra of waveforms at three resolutions: compared sample by sample, a sound that is shifted a
+  little looks wrong although it sounds the same. A sound's tokens lie moment after moment, so a writer makes it in time.
 - **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
 
 ## 17. Lighter fine-tuning of language models (built 2026-12-28)

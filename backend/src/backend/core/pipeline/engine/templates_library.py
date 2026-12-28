@@ -447,6 +447,129 @@ LIBRARY_TEMPLATES: list[TemplateDef] = [
         estimate="About 25 minutes on the CPU; a GPU for longer sounds",
     ),
     TemplateDef(
+        id="autoregressive_sound",
+        name="Autoregressive sound",
+        summary="Turn waveforms into tokens, then write new ones.",
+        description=(
+            "A neural codec turns every waveform into a row of tokens and back. A causal Transformer learns to write such rows, "
+            "and the codec plays them. The page of the run has the sounds."
+        ),
+        modality="audio",
+        tags=["model studio", "autoregressive", "tokenizer", "audio"],
+        chips=["Waveform", "Codec", "Writer"],
+        source="WAV files",
+        steps=[
+            _step(
+                "tokenizer", "training", "Neural audio codec", "train", modality="audio", model_type="graph", graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "Token writer", "train", modality="audio", model_type="graph",
+                graph_task="token_autoregressive", latent_space=True,
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Neural audio codec template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="A folder of short WAV files."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Autoregressive sound template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same recordings."),
+        ],
+        provide="A folder of WAV files; the first second of each is used.",
+        estimate="About 30 minutes on the CPU; a GPU for longer sounds",
+    ),
+    TemplateDef(
+        id="text_to_speech",
+        name="Text to speech",
+        summary="Learn a voice that says any text of its kind.",
+        description=(
+            "A tokenizer turns recordings into tokens. A Transformer then reads a text and writes the tokens of the speech, "
+            "looking back at the letters for every one. Held-out texts are played on the page of the run."
+        ),
+        modality="audio",
+        tags=["model studio", "autoregressive", "tokenizer", "speech"],
+        chips=["Text", "Tokens", "Speech"],
+        source="Recordings with texts",
+        steps=[
+            _step(
+                "tokenizer", "training", "Sound tokenizer", "train", modality="audio", model_type="graph", graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "Speech writer", "train", modality="audio_text", model_type="graph",
+                graph_task="token_autoregressive", latent_space=True,
+                program_options="input_map=text:transcript,target_field=audio,temperature=0.6",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Sound tokenizer template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="audio/ and manifest.jsonl."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Text to speech template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same recordings."),
+        ],
+        provide="audio/ with WAV files and a manifest.jsonl of audio and transcript.",
+        estimate="About 30 minutes on the CPU; a GPU for longer sounds",
+    ),
+    TemplateDef(
+        id="text_to_music",
+        name="Text to music",
+        summary="Turn a description into a tune.",
+        description=(
+            "A tokenizer turns tunes into tokens. A Transformer then reads a description, such as a slow rising flute, and "
+            "writes the tokens of a tune that fits. The page of the run plays them."
+        ),
+        modality="audio",
+        tags=["model studio", "autoregressive", "tokenizer", "music"],
+        chips=["Words", "Tokens", "Tune"],
+        source="Tunes with descriptions",
+        steps=[
+            _step(
+                "tokenizer", "training", "Sound tokenizer", "train", modality="audio", model_type="graph", graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "Music writer", "train", modality="audio_text", model_type="graph",
+                graph_task="token_autoregressive", latent_space=True,
+                program_options="input_map=text:transcript,target_field=audio,temperature=0.6",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Sound tokenizer template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="audio/ and manifest.jsonl."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Text to music template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same recordings."),
+        ],
+        provide="audio/ with WAV files and a manifest.jsonl of audio and transcript (the description).",
+        estimate="About 30 minutes on the CPU; a GPU for longer sounds",
+    ),
+    TemplateDef(
+        id="speech_to_speech",
+        name="Speech to speech",
+        summary="Listen to a sentence and say it in another language.",
+        description=(
+            "A tokenizer turns recordings into tokens. A Transformer then listens to a recording and writes the tokens of "
+            "another one, without a text in between. The page of the run plays recordings and their translations."
+        ),
+        modality="audio",
+        tags=["model studio", "autoregressive", "tokenizer", "speech", "translation"],
+        chips=["Speech", "Tokens", "Speech"],
+        source="Pairs of recordings",
+        steps=[
+            _step(
+                "tokenizer", "training", "Sound tokenizer", "train", modality="audio", model_type="graph", graph_task="tokenizer",
+            ),
+            _step(
+                "generator", "training", "Speech translator", "train", modality="audio_text", model_type="graph",
+                graph_task="token_autoregressive", latent_space=True,
+                program_options="input_map=source:audio,target_field=target,temperature=0.6",
+            ),
+        ],
+        inputs=[
+            TemplateInputDef(step="tokenizer", field="model_graph", help="The Sound tokenizer template."),
+            TemplateInputDef(step="tokenizer", field="dataset_path", help="audio/ and manifest.jsonl."),
+            TemplateInputDef(step="generator", field="model_graph", help="The Speech to speech template."),
+            TemplateInputDef(step="generator", field="dataset_path", help="The same recordings."),
+        ],
+        provide="audio/ with WAV files and a manifest.jsonl of audio (what is heard) and target (what to say).",
+        estimate="About 30 minutes on the CPU; a GPU for longer sounds",
+    ),
+    TemplateDef(
         id="graph_classifier",
         name="Graph classifier",
         summary="Tell networks apart by their structure.",
