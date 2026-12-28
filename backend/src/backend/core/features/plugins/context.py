@@ -29,7 +29,7 @@ from backend.core.pipeline.compute.environments import EnvironmentRule, register
 if TYPE_CHECKING:
     from backend.core.features.samples.catalog import Guide, Sample
     from backend.core.pipeline.engine.plugin_stages import PluginStage
-    from backend.core.pipeline.engine.templates import TemplateDef
+    from backend.core.pipeline.engine.template_defs import TemplateDef
 
 COMPONENT_PREFIX = "plugin."
 

@@ -43,11 +43,12 @@ Optimizers should validate input artifact paths and return clear errors. Metrics
 - `config.py`: Optimization stage config: the single source of its defaults and limits.
 - `estimator_model.py`: Optimisation of a scikit-learn estimator model (Model Studio estimator graph).
 - `graph_model.py`: Optimize a model trained from a Model Studio graph: the same three methods as for language models.
+- `methods.py`: Optimization methods that plugins add (D27 §5, kind ``optimization``).
 - `optimize.py`: Make a trained model smaller / faster for serving:
 
 ### Used by other packages (its public interface)
 
-`config.OptimizationConfig`, `graph_model.optimize_graph_model`, `graph_model.quality_change`, `optimize.SUPPORTED`, `optimize.optimize_model`
+`config.OptimizationConfig`, `graph_model.optimize_graph_model`, `graph_model.quality_change`, `methods.OPTIMIZATIONS`, `methods.OptimizationMethod`, `methods.run_method`, `optimize.SUPPORTED`, `optimize.optimize_model`
 
 ### Depends on
 
@@ -55,7 +56,7 @@ Optimizers should validate input artifact paths and return clear errors. Metrics
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `features.plugins`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -71,5 +72,6 @@ None.
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_sequence_templates.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 
 <!-- module-facts:end -->

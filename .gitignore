@@ -21,3 +21,4 @@ frontend/dist/
 # Editors and archives
 .vscode/
 *.zip
+.testmondata*

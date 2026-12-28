@@ -14,8 +14,9 @@ from backend.core.engines.model_studio.templates import TEMPLATES as GRAPH_TEMPL
 from backend.core.features.samples.catalog import Guide, Sample
 from backend.core.features.samples.guides import GUIDES
 from backend.core.features.samples.library import SAMPLES
+from backend.core.pipeline.engine.template_defs import TemplateDef
 from backend.core.pipeline.engine.templates import TEMPLATES as PIPELINE_TEMPLATES
-from backend.core.pipeline.engine.templates import TemplateDef, check_templates
+from backend.core.pipeline.engine.templates import check_templates
 
 
 class ContentError(ValueError):
