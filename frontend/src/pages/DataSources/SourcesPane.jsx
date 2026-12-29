@@ -4,7 +4,7 @@ import SourceBadge from '../../components/ui/SourceBadge';
 
 const NOTE = { coming_soon: 'coming soon', plugin: 'plugin' };
 const ACCESS = { read_only: 'read only', read_write: 'read and write' };
-const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+const sec = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 
 export default function SourcesPane({ providers, connections, selected, browsing, onSelect, onBrowse, onEdit, onRemove }) {
   const hubs = providers.filter((p) => p.kind === 'hub');
@@ -30,7 +30,7 @@ export default function SourcesPane({ providers, connections, selected, browsing
           >
             <SourceBadge code={p.badge} colorKey={p.id} color={p.badge_color} />
             <Box component="span" sx={{ flexGrow: 1, textAlign: 'left' }}>{p.name}</Box>
-            {NOTE[p.status] && <Box component="span" sx={{ fontSize: 11 }}>{NOTE[p.status]}</Box>}
+            {NOTE[p.status] && <Box component="span" sx={{ fontSize: 12 }}>{NOTE[p.status]}</Box>}
           </ButtonBase>
         );
       })}
@@ -59,10 +59,10 @@ export default function SourcesPane({ providers, connections, selected, browsing
             <Box sx={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: 13 }}>
               <SourceBadge code={provider?.badge || c.provider_id.slice(0, 2)} colorKey={c.provider_id} color={provider?.badge_color} />
               <Box component="span" sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}>{c.display_uri ?? c.uri}</Box>
-              {onEdit && <ButtonBase aria-label={`Edit ${c.display_uri ?? c.uri}`} onClick={(e) => { e.stopPropagation(); onEdit(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'primary.dark' }}>Edit</ButtonBase>}
-              {onRemove && <ButtonBase aria-label={`Remove ${c.display_uri ?? c.uri}`} onClick={(e) => { e.stopPropagation(); onRemove(c); }} sx={{ fontSize: 11, color: active ? 'inherit' : 'error.main' }}>Remove</ButtonBase>}
+              {onEdit && <ButtonBase aria-label={`Edit ${c.display_uri ?? c.uri}`} onClick={(e) => { e.stopPropagation(); onEdit(c); }} sx={{ fontSize: 12, color: active ? 'inherit' : 'primary.dark' }}>Edit</ButtonBase>}
+              {onRemove && <ButtonBase aria-label={`Remove ${c.display_uri ?? c.uri}`} onClick={(e) => { e.stopPropagation(); onRemove(c); }} sx={{ fontSize: 12, color: active ? 'inherit' : 'error.main' }}>Remove</ButtonBase>}
             </Box>
-            <Box component="span" sx={{ fontSize: 11, color: active ? 'inherit' : ok ? 'success.main' : 'error.main', pl: '30px' }}>
+            <Box component="span" sx={{ fontSize: 12, color: active ? 'inherit' : ok ? 'success.main' : 'error.main', pl: '30px' }}>
               {`● ${ok ? `Connected · ${c.status_note || ACCESS[c.access]}` : c.detail || 'Error'}`}
             </Box>
           </Box>
@@ -74,10 +74,10 @@ export default function SourcesPane({ providers, connections, selected, browsing
             <SourceBadge code={p.badge} colorKey={p.id} color={p.badge_color} />
             <Box component="span" sx={{ flexGrow: 1 }}>{p.name}</Box>
           </Box>
-          <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', pl: '30px' }}>{NOTE[p.status] ? `${NOTE[p.status].charAt(0).toUpperCase()}${NOTE[p.status].slice(1)}` : ''}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', pl: '30px' }}>{NOTE[p.status] ? `${NOTE[p.status].charAt(0).toUpperCase()}${NOTE[p.status].slice(1)}` : ''}</Box>
         </Box>
       ))}
-      {!connections.length && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', px: '10px' }}>No storage connected.</Box>}
+      {!connections.length && <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', px: '10px' }}>No storage connected.</Box>}
     </Box>
   );
 }

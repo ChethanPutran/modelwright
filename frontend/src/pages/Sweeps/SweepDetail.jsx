@@ -99,7 +99,7 @@ export default function SweepDetail({ sweepId }) {
 
       <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <Panel variant="card" headerSx={cardHeadSx} title={`${xParam?.label || 'Parameter'} vs ${objective.label}`}
-               actions={sizeParam && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{`dot size = ${sizeParam.label.toLowerCase()}`}</Box>}>
+               actions={sizeParam && <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{`dot size = ${sizeParam.label.toLowerCase()}`}</Box>}>
           <XYChart
             look="card"
             {...axis}
@@ -118,7 +118,7 @@ export default function SweepDetail({ sweepId }) {
             ariaLabel={`${xParam?.label} against ${objective.label} for each trial`}
           />
         </Panel>
-        <Panel variant="card" headerSx={cardHeadSx} title={`Best ${objective.metric_label || objective.label} so far`} actions={<Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>by trial</Box>}>
+        <Panel variant="card" headerSx={cardHeadSx} title={`Best ${objective.metric_label || objective.label} so far`} actions={<Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>by trial</Box>}>
           <XYChart look="card" {...axis} series={[{ id: 'best', label: 'Best so far', points: bestCurve }]} ariaLabel={`Best ${objective.label} after each trial`} />
         </Panel>
       </Box>

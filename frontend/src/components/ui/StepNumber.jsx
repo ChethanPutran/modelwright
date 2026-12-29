@@ -23,7 +23,7 @@ export default function StepNumber({ n, state = 'plain', size = 20 }) {
       sx={{
         width: size, height: size, flex: `0 0 ${size}px`, borderRadius: '50%', boxSizing: 'border-box',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: size > 22 ? 12 : 10, fontWeight: 700, borderStyle: 'solid', ...LOOK[state],
+        fontSize: 12, fontWeight: 700, borderStyle: 'solid', ...LOOK[state],
       }}
     >
       {state === 'done' ? <Check sx={{ fontSize: size * 0.65 }} /> : n}

@@ -33,11 +33,11 @@ function CompactTokenTable({ tokens, onRevoke }) {
           <TableRow key={t.id}>
             <TableCell>
               <Box component="span" sx={{ fontWeight: 600 }}>{t.name}</Box>{' '}
-              <Typography component="span" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: '1.55 !important', color: 'text.secondary' }}>{`${t.prefix}…`}</Typography>
+              <Typography component="span" sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: '1.55 !important', color: 'text.secondary' }}>{`${t.prefix}…`}</Typography>
             </TableCell>
             <TableCell>{t.role}</TableCell>
-            <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatShortDate(t.created_at)}</TableCell>
-            <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatLastSeen(t.last_used_at) || 'never'}</TableCell>
+            <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{formatShortDate(t.created_at)}</TableCell>
+            <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{formatLastSeen(t.last_used_at) || 'never'}</TableCell>
             <TableCell>
               {t.state === 'active' ? (
                 <Link component="button" underline="none" color="error" sx={{ fontSize: 12 }} onClick={() => onRevoke(t)}>Revoke</Link>

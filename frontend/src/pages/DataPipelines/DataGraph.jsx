@@ -46,7 +46,7 @@ function StepCard({ data, selected }) {
         <Box component="span" sx={{ fontWeight: 600 }}>{node.title}</Box>
       </Box>
       <Box sx={{ p: '6px 10px', color: 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{node.summary || spec?.name || node.step}</Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', p: '4px 10px 7px', fontSize: 11 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', p: '4px 10px 7px', fontSize: 12 }}>
         <Box component="span" sx={{ color: 'text.secondary' }}>{rowsText(stats)}</Box>
         {typeof delta === 'number' && delta !== 0 && (
           <Box component="span" sx={{ color: delta > 0 ? 'success.main' : 'warning.main' }}>
@@ -60,7 +60,7 @@ function StepCard({ data, selected }) {
 }
 
 const nodeTypes = { step: StepCard };
-const EDGE_LABEL_STYLE = { fontSize: 11, fontWeight: 600 };
+const EDGE_LABEL_STYLE = { fontSize: 12, fontWeight: 600 };
 
 // The alignment lines of a drag, over the canvas.
 function GuidesLayer({ guides }) {
@@ -165,7 +165,7 @@ export default function DataGraph({ specs, readOnly = false, ...props }) {
       )}
       {categories.length > 0 && (
         <Box sx={{
-          position: 'absolute', left: 14, bottom: 12, display: 'flex', gap: '12px', fontSize: 11, lineHeight: 'normal', zIndex: 5,
+          position: 'absolute', left: 14, bottom: 12, display: 'flex', gap: '12px', fontSize: 12, lineHeight: 'normal', zIndex: 5,
           bgcolor: (t) => alpha(t.palette.background.paper, 0.9), p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
         }}
         >

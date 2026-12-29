@@ -11,7 +11,7 @@ const SCOPES = [{ id: 'project', label: 'Project' }, { id: 'run', label: 'Single
 
 export default function SecretAccessFields({ value, onChange, stages, runs, compact = false }) {
   const label = (id) => stages.find((s) => s.id === id)?.label || id;
-  const caption = compact ? fieldLabelSx : { fontSize: 11, color: 'text.secondary' };
+  const caption = compact ? fieldLabelSx : { fontSize: 12, color: 'text.secondary' };
   return (
     <>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>

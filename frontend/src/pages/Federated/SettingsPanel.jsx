@@ -7,8 +7,8 @@ import SegmentedControl from '../../components/ui/SegmentedControl';
 import InspectorPane from '../../components/ui/InspectorPane';
 import { compactNumber } from '../../utils/format';
 
-const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
-const lab = { fontSize: 11, color: 'text.secondary' };
+const sec = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
 const inp = {
   // The designs' .inp: 26 px plus its border.
   height: 28, border: 1, borderColor: 'line.frame', borderRadius: '5px', fontSize: 12, bgcolor: 'background.paper', boxSizing: 'border-box',

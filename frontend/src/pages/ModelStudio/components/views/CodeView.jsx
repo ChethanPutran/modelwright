@@ -10,7 +10,7 @@ import { errorText, useLoad } from './viewUtils.js';
 import { generateCode, syncCode } from '../../api.js';
 
 const FILE = 'model.py';
-const LAB = { fontSize: 11, color: 'text.secondary' };
+const LAB = { fontSize: 12, color: 'text.secondary' };
 const DOT = { display: 'inline-block', width: 7, height: 7, borderRadius: '50%', mr: '5px', verticalAlign: '1px' };
 
 export default function CodeView({ pkg, report, selection, onReplace, onExport }) {
@@ -56,7 +56,7 @@ export default function CodeView({ pkg, report, selection, onReplace, onExport }
         <Box sx={{ flex: 1 }} />
         {selected && <Box component="span" sx={LAB}>Selected: {selected}{where ? '' : ' (no code of its own)'}</Box>}
         {edit === null ? (
-          <Button size="small" variant="text" onClick={() => setEdit(generated)} disabled={!generated} sx={{ fontSize: 11, minHeight: 0, p: 0, minWidth: 0 }}>Edit</Button>
+          <Button size="small" variant="text" onClick={() => setEdit(generated)} disabled={!generated} sx={{ fontSize: 12, minHeight: 0, p: 0, minWidth: 0 }}>Edit</Button>
         ) : (
           <>
             <Button size="small" onClick={() => setEdit(null)}>Discard edits</Button>
@@ -78,7 +78,7 @@ export default function CodeView({ pkg, report, selection, onReplace, onExport }
             value={edit}
             onChange={(e) => setEdit(e.target.value)}
             slotProps={{ htmlInput: { spellCheck: false, 'aria-label': 'model.py source' } }}
-            sx={{ flex: 1, '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start', fontFamily: MONO_STACK, fontSize: 11, overflow: 'auto', borderRadius: 0 } }}
+            sx={{ flex: 1, '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start', fontFamily: MONO_STACK, fontSize: 12, overflow: 'auto', borderRadius: 0 } }}
           />
         )}
         {(result?.custom_nodes || []).map((c) => (
@@ -95,7 +95,7 @@ export default function CodeView({ pkg, report, selection, onReplace, onExport }
             {result.in_sync ? 'The code maps to the graph with no changes.' : `${(result.changes || []).length} graph change(s)`}
           </Typography>
           {(result.changes || []).map((c, i) => (
-            <Typography key={i} sx={{ display: 'block', fontSize: 11 }}>
+            <Typography key={i} sx={{ display: 'block', fontSize: 12 }}>
               {c.kind} · {c.label}{c.setting ? ` · ${c.setting}` : ''}{c.before || c.after ? `: ${c.before ?? '—'} → ${c.after ?? '—'}` : ''}
             </Typography>
           ))}

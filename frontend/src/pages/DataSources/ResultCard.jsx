@@ -24,13 +24,13 @@ export default function ResultCard({ item, selected, onSelect, onImport, onOpen 
         </Box>
       </Box>
       <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{item.description}</Box>
-      <Box sx={{ display: 'flex', gap: '12px', fontSize: 11, color: 'text.secondary' }}>
+      <Box sx={{ display: 'flex', gap: '12px', fontSize: 12, color: 'text.secondary' }}>
         <span>↓ {compact(item.downloads)}</span>
         <span>{formatBytes(item.size_bytes, 'GB')}</span>
         {item.license && <span>{item.license}</span>}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Box component="span" sx={{ fontSize: 11, color: LEVEL_COLOR[item.assessment.level] }}>
+        <Box component="span" sx={{ fontSize: 12, color: LEVEL_COLOR[item.assessment.level] }}>
           {`${LEVEL_MARK[item.assessment.level]} ${item.assessment.text}`}
         </Box>
         <Box sx={{ flexGrow: 1 }} />

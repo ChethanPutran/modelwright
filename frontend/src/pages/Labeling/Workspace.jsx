@@ -102,7 +102,7 @@ export default function Workspace({ taskId }) {
                   border: on ? 2 : 1, borderColor: on ? 'primary.main' : 'divider', bgcolor: on ? 'background.tint' : 'background.paper',
                 }}
               >
-                <Box component="span" sx={{ width: 20, height: 20, boxSizing: 'content-box', borderRadius: '5px', border: 1, borderColor: 'line.control', bgcolor: 'background.paper', color: 'text.primary', fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Box component="span" sx={{ width: 20, height: 20, boxSizing: 'content-box', borderRadius: '5px', border: 1, borderColor: 'line.control', bgcolor: 'background.paper', color: 'text.primary', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                   {c.key}
                 </Box>
                 <Box component="span" sx={{ fontWeight: on ? 600 : 400 }}>{c.name}</Box>
@@ -111,7 +111,7 @@ export default function Workspace({ taskId }) {
           })}
         </Box>
         <Box sx={{ display: 'flex', gap: '6px', alignItems: 'center', overflowX: 'auto', p: '2px', m: '-2px' }}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', mr: '6px' }}>Queue</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', mr: '6px' }}>Queue</Box>
           {queueItems.map((q) => (
             <Tooltip key={q.item_id} title={`#${q.position.toLocaleString()} · ${QUEUE_STATE[q.state]}${q.model_confidence != null ? ` · model confidence ${q.model_confidence.toFixed(2)}` : ''}`}>
               <ButtonBase

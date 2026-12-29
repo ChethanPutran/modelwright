@@ -206,7 +206,7 @@ export default function RunsView({ onOpenInBuilder }) {
             value={kinds.some((o) => o.id === kind) ? kind : 'all'}
             onChange={(e) => setKind(e.target.value)}
             inputProps={{ 'aria-label': 'Kind of run' }}
-            sx={{ fontSize: 11, color: 'text.secondary', '& .MuiSelect-select': { py: 0 } }}
+            sx={{ fontSize: 12, color: 'text.secondary', '& .MuiSelect-select': { py: 0 } }}
           >
             {kinds.map((o) => <MenuItem key={o.id} value={o.id} sx={{ fontSize: 12 }}>{o.label}</MenuItem>)}
           </Select>

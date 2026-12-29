@@ -16,7 +16,7 @@ import {
 
 const MEDIA_SX = { width: '100%', borderRadius: '6px', display: 'block' };
 const GRID_SX = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 1 };
-const Caption = ({ children }) => children ? <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>{children}</Typography> : null;
+const Caption = ({ children }) => children ? <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>{children}</Typography> : null;
 
 function Files({ view, render }) {
   return (
@@ -53,7 +53,7 @@ function Chart({ view }) {
     <Box>
       <XYChart series={chartSeries(view)} height={200} look="card" ariaLabel={view.title} />
       {(view.x_label || view.y_label) && (
-        <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
           {[view.y_label, view.x_label].filter(Boolean).join(' by ')}
         </Typography>
       )}
@@ -109,7 +109,7 @@ function Points({ view }) {
       {colours.size > 1 && (
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', mt: 0.5 }}>
           {[...colours].map(([label, i]) => (
-            <Typography key={label} component="span" sx={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+            <Typography key={label} component="span" sx={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
               <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: seriesColor(theme, i) }} />{label}
             </Typography>
           ))}

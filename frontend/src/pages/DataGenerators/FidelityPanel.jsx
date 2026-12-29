@@ -34,7 +34,7 @@ export default function FidelityPanel({ metrics }) {
           </TableBody>
         </Table>
       )}
-      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
         {[
           'Distance: 0 is identical, 1 is disjoint (worst columns first).',
           closest && `Median distance to the closest real row: ${closest.synthetic_median} (real rows held out: ${closest.real_median}).`,

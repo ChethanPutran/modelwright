@@ -60,7 +60,7 @@ export default function RunsTab({ generatorId, refresh, onReport }) {
                 <TableCell sx={{ minWidth: 150 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><StatusDot status={r.status} size="small" />{r.status}</Box>
                   {ACTIVE.includes(r.status) && typeof r.progress === 'number' && <LinearProgress variant="determinate" value={r.progress} sx={{ mt: 0.5 }} />}
-                  {r.error && <Typography sx={{ fontSize: 11, color: 'error.main' }}>{r.error}</Typography>}
+                  {r.error && <Typography sx={{ fontSize: 12, color: 'error.main' }}>{r.error}</Typography>}
                 </TableCell>
                 <TableCell align="right">{r.revision ? `r${r.revision}` : '—'}</TableCell>
                 <TableCell align="right">{r.rows_kept != null ? `${r.rows_kept.toLocaleString()} of ${(r.rows_requested ?? r.rows_kept).toLocaleString()}` : (r.rows_requested?.toLocaleString() ?? '—')}</TableCell>

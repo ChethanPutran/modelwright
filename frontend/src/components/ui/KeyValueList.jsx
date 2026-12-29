@@ -12,9 +12,9 @@ export default function KeyValueList({ rows, labelWidth = 140, mono = false, sx,
       <Box sx={{ display: 'grid', gridTemplateColumns: `${labelWidth}px minmax(0, 1fr)`, gap: '7px 12px', fontSize: 12, lineHeight: 'normal', ...sx }}>
         {shown.map(([label, value, opts]) => (
           <Box key={label} sx={{ display: 'contents' }}>
-            <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Box>
+            <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Box>
             <Box component="span" title={typeof value === 'string' ? value : undefined}
-                 sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...((mono || opts?.mono) && { fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55 }) }}>
+                 sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...((mono || opts?.mono) && { fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55 }) }}>
               {value}
             </Box>
           </Box>

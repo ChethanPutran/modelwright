@@ -59,7 +59,7 @@ export default function CompareHome({ runs: known = null }) {
           <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {kinds.map((k) => (
               <ButtonBase key={k.id} onClick={() => navigate(comparePath(k.id))} sx={{ p: '8px 14px', border: 1, borderColor: 'divider', borderRadius: '8px', fontSize: 13, gap: '8px' }}>
-                {k.label}<Box component="span" sx={{ color: 'text.secondary', fontSize: 11 }}>{`${k.count} run${k.count === 1 ? '' : 's'}`}</Box>
+                {k.label}<Box component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>{`${k.count} run${k.count === 1 ? '' : 's'}`}</Box>
               </ButtonBase>
             ))}
           </Box>

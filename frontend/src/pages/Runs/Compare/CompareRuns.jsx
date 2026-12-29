@@ -206,7 +206,7 @@ export default function CompareRuns({ kind, from = null }) {
         )}
         <Panel variant="card" headerSx={cardHeadSx} title="Final metrics" sx={{ gap: '8px' }}>
           <ComparisonTable look="grid" ariaLabel="Final metrics" labelHeader="Metric" labelColor="text.primary" columns={columns} rows={finalRows} />
-          <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>▲ best in the row</Box>
+          <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>▲ best in the row</Box>
         </Panel>
       </Box>
 

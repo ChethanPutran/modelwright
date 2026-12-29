@@ -15,7 +15,7 @@ import MembersTable from './MembersTable';
 import { roleLabel } from './roles';
 import Can from '../../components/ui/Can.jsx';
 
-const small = { minWidth: 0, minHeight: 24, height: 24, py: 0, px: 1, fontSize: 11 };
+const small = { minWidth: 0, minHeight: 24, height: 24, py: 0, px: 1, fontSize: 12 };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default function Team() {
@@ -86,7 +86,7 @@ export default function Team() {
             <Box key={v.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12 }}>
               <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 12 }} noWrap>{v.email}</Typography>
-                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{roleLabel(roles, v.role)} · sent {formatSentDay(v.sent_at)}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{roleLabel(roles, v.role)} · sent {formatSentDay(v.sent_at)}</Typography>
               </Box>
               <Can action="admin" platform what="resend an invite"><Button size="small" variant="outlined" sx={small} onClick={() => act(() => resendInvite(v.id), (r) => inviteText(`New invite link for ${v.email}`, r))}>Resend</Button></Can>
               <Can action="admin" platform what="cancel an invite"><Button size="small" variant="outlined" sx={{ ...small, color: 'error.main' }} onClick={() => act(() => cancelInvite(v.id), `Invite to ${v.email} cancelled.`)}>Cancel</Button></Can>

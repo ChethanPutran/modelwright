@@ -6,14 +6,14 @@ import { DRAG_TYPE } from '../constants.js';
 import { DesignIcon } from '../../../components/ui';
 
 const SEARCH = { display: 'flex', alignItems: 'center', gap: '6px', height: 26, px: 1, bgcolor: 'background.track', borderRadius: '6px', mb: 1, flexShrink: 0 };
-const HEADER = { fontSize: 11, fontWeight: 600, color: 'text.secondary', p: '10px 8px 2px' };
+const HEADER = { fontSize: 12, fontWeight: 600, color: 'text.secondary', p: '10px 8px 2px' };
 const ROW = {
   display: 'flex', alignItems: 'center', gap: 1, height: 26, minHeight: 26, px: 1, borderRadius: '6px', fontSize: 12, cursor: 'grab',
   '&:hover': { bgcolor: 'action.hover' },
 };
 
 const GROUP_HEADER = {
-  display: 'flex', alignItems: 'center', gap: '6px', fontSize: 11, fontWeight: 700, color: 'text.primary', textTransform: 'uppercase',
+  display: 'flex', alignItems: 'center', gap: '6px', fontSize: 12, fontWeight: 700, color: 'text.primary', textTransform: 'uppercase',
   letterSpacing: 0.4, p: '8px 6px 4px', cursor: 'pointer', userSelect: 'none', background: 'none', border: 0, width: '100%', textAlign: 'left',
 };
 
@@ -64,7 +64,7 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
             <Box key={group.name} role="group" aria-label={group.name}
                  sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', p: '0 4px 4px', mb: '8px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
               <Box component="button" type="button" aria-expanded={open} onClick={() => toggleGroup(group.name)} sx={GROUP_HEADER}>
-                <Box component="span" aria-hidden sx={{ width: 10, fontSize: 11 }}>{open ? '▾' : '▸'}</Box>
+                <Box component="span" aria-hidden sx={{ width: 10, fontSize: 12 }}>{open ? '▾' : '▸'}</Box>
                 {group.name}
                 <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary', ml: 'auto' }}>{count}</Box>
               </Box>

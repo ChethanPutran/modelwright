@@ -29,7 +29,7 @@ export default function SourceListRow({ icon, label, active, onClick, current = 
       {count != null && (
         <Typography
           component="span"
-          sx={{ fontSize: 11, lineHeight: 'normal', color: active ? 'inherit' : 'text.secondary', ml: 1 }}
+          sx={{ fontSize: 12, lineHeight: 'normal', color: active ? 'inherit' : 'text.secondary', ml: 1 }}
         >
           {count}
         </Typography>

@@ -21,7 +21,7 @@ export default function EpisodeReplay({ steps, title, frameWidth = 420 }) {
         Step {at + 1} of {steps.length} · action {actionText(step.action)} · reward {Number(step.reward).toFixed(3)} · return so far {returns[at].toFixed(3)}
       </Typography>
       {step.observation?.length > 0 && (
-        <Typography sx={{ fontSize: 11, color: 'text.secondary', overflowWrap: 'anywhere' }}>Observation {actionText(step.observation)}</Typography>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>Observation {actionText(step.observation)}</Typography>
       )}
       {steps.length > 1 && (
         <XYChart series={[{ id: 'return', label: 'Return', points: returns.map((y, i) => ({ x: i + 1, y })) }]} height={120}

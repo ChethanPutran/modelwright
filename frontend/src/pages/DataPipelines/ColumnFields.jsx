@@ -67,7 +67,7 @@ export default function ColumnField({ field, value, onChange, columns, message }
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       <Typography sx={{ ...fieldLabelSx, lineHeight: 'normal' }}>{field.label}</Typography>
       {control}
-      {message && !columns.length && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{message}</Typography>}
+      {message && !columns.length && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{message}</Typography>}
     </Box>
   );
 }

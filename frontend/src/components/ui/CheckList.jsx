@@ -20,7 +20,7 @@ function DesignList({ items, onOpen, plain = false }) {
         <Box component="span" aria-hidden sx={{ color: TONE_COLOR[tone], width: 14, flexShrink: 0 }}>{MARK[tone]}</Box>
         <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
           <Box component="span" sx={{ fontWeight: plain ? 400 : 600 }}>{item.title}</Box>
-          {item.detail && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{item.detail}</Box>}
+          {item.detail && <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{item.detail}</Box>}
         </Box>
         <Box component="span" sx={{ color: TONE_COLOR[tone], whiteSpace: 'nowrap' }}>{item.result}</Box>
         {item.action && onOpen && (

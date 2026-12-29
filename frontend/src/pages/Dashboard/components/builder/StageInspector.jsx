@@ -77,7 +77,7 @@ function SuggestInput({ field, value, onChange, id, locked, choices }) {
               }}
             >
               <Box component="span" sx={{ fontFamily: 'monospace' }} title={c.value}>{c.value}</Box>
-              {c.label && <Box component="span" sx={{ color: 'text.secondary', fontSize: 11 }}>{c.label}</Box>}
+              {c.label && <Box component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>{c.label}</Box>}
             </Box>
           ))}
         </Box>
@@ -189,7 +189,7 @@ function WiredInputs({ wired, onSelect, inputChoices, onInputChange }) {
           {w.fromId && (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
               <ButtonBase disableRipple onClick={() => onSelect(w.fromId)} sx={{ color: 'info.main', fontSize: 12, fontFamily: 'inherit', lineHeight: 'normal' }}>{`${w.fromName} ›`}</ButtonBase>
-              {w.through && <Box component="span" sx={{ color: 'text.secondary', fontSize: 11 }}>dashed arrow: read through the steps between</Box>}
+              {w.through && <Box component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>dashed arrow: read through the steps between</Box>}
             </Box>
           )}
           {!w.fromId && w.literal && (

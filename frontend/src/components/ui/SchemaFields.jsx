@@ -30,7 +30,7 @@ const COMPACT_INPUT = {
 const NoIcon = () => null;
 
 const FieldLabel = ({ label, strong }) => (
-  <Typography sx={{ ...(strong ? fieldLabelSx : { fontSize: 11, color: 'text.secondary' }), lineHeight: 'normal' }}>{label}</Typography>
+  <Typography sx={{ ...(strong ? fieldLabelSx : { fontSize: 12, color: 'text.secondary' }), lineHeight: 'normal' }}>{label}</Typography>
 );
 
 function CompactField({ field, current, options, valueLabel, onChange, disabled, strongLabel = false }) {
@@ -71,7 +71,7 @@ function CompactField({ field, current, options, valueLabel, onChange, disabled,
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       <FieldLabel label={field.label} strong={strongLabel} />
       {control}
-      {caption && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{caption}</Typography>}
+      {caption && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{caption}</Typography>}
     </Box>
   );
 }

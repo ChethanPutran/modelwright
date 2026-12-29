@@ -18,7 +18,7 @@ import Can from '../../../components/ui/Can.jsx';
 // The button of each fix action (the contract's SuggestedFix.action values).
 const FIX_BUTTON = { rerun: 'Retry', edit_recipe: 'Edit Recipe', open_checkpoints: 'Open Checkpoints' };
 const LINE = { error: 'terminal.error', warning: 'terminal.warning' };
-const lab = { fontSize: 11, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
 const dot = (color) => ({ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', mr: '5px', verticalAlign: '1px', bgcolor: color });
 const grid = { display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.25fr) minmax(0, 1fr)' } };
 
@@ -95,7 +95,7 @@ export default function FailedRun() {
                   <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: 'error.main' }}>{f.title}</Box>
                 </Box>
                 {f.explanation && <Box component="span" sx={{ fontSize: 12, lineHeight: 1.5 }}><b>Likely cause:</b> {f.explanation}</Box>}
-                <Box component="pre" sx={{ m: 0, p: '10px 0', bgcolor: 'terminal.bg', color: 'terminal.text', borderRadius: '8px', fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, whiteSpace: 'pre', overflow: 'hidden' }}>
+                <Box component="pre" sx={{ m: 0, p: '10px 0', bgcolor: 'terminal.bg', color: 'terminal.text', borderRadius: '8px', fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre', overflow: 'hidden' }}>
                   {f.log_excerpt.map((l) => (
                     <Box key={l.line} sx={{ px: '10px', color: LINE[l.level] || 'terminal.text', bgcolor: l.level === 'error' ? 'terminal.errorRow' : 'transparent' }}>
                       <Box component="span" sx={{ color: 'terminal.lineNumber' }}>{`${l.line}  `}</Box>{l.message}
@@ -108,7 +108,7 @@ export default function FailedRun() {
                 headerSx={cardHeadSx}
                 title="GPU memory during the run"
                 actions={u && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: 11 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: 12 }}>
                     <span><Box component="span" sx={dot('primary.main')} />Allocated</span>
                     {limit != null && <Box component="span" sx={{ color: 'text.secondary' }}>{`- - ${limit} GB limit`}</Box>}
                   </Box>
