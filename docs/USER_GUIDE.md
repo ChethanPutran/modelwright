@@ -294,14 +294,15 @@ usual data; each step's description gives the exact rules.
 
 ## Plugins
 
-Some features are plugins you add when you need them. **Workspace settings > Plugins** lists those that ship with
-Modelwright under "Available to install". An admin clicks **Install** and confirms; when it is done the plugin is on and
-its stages, steps and guided projects are there, without a restart. The server may download packages, so it needs the
+Some features are plugins you add when you need them. **Workspace settings > Plugins** has two lists side by side:
+**Installed**, with a switch that turns each plugin on or off, and **Available to install**, with the others that ship with
+Modelwright. Click a plugin to see what it adds, what it needs and where it came from.
+
+An admin clicks **Install** and confirms; when it is done the plugin is on and its stages, steps and guided projects are there, without a restart. The server may download packages, so it needs the
 internet for plugins with extra ones (Polars, Spark, Web text). Spark also needs Java 17 or later on the server.
 
-If an installation fails, the reason is shown and nothing changes; you can try again. "Install it by hand" has the
-command for the operator, for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`). The
-switch beside an installed plugin turns it off and on.
+If an installation fails, the reason is shown and nothing changes; you can try again. The plugin's info has the
+command for the operator under "Install it by hand", for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`).
 
 Steps that run on another machine need the plugin there too: a worker that shares the server's runtime folder finds it
 by itself, any other needs it installed by hand.
