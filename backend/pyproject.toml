@@ -58,10 +58,6 @@ dependencies = [
 cpu = ["torch==2.14.0", "torchvision==0.29.2"]
 cu = ["torch==2.14.0", "torchvision==0.29.2"]
 gpu = ["torch==2.14.0", "torchvision==0.29.2"]
-boosting = [
-    "lightgbm>=4.7.0",
-    "xgboost>=3.4.1",
-]
 deepspeed = [
     "deepspeed>=0.20.3",
 ]
@@ -91,6 +87,7 @@ plugin-cloud = ["modelwright-cloud"]
 plugin-distributed = ["modelwright-distributed"]
 plugin-mlflow = ["modelwright-mlflow"]
 plugin-serving-pro = ["modelwright-serving-pro"]
+plugin-boosting = ["modelwright-boosting"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -155,6 +152,7 @@ modelwright-cloud = { path = "../plugins/modelwright-cloud", editable = true }
 modelwright-distributed = { path = "../plugins/modelwright-distributed", editable = true }
 modelwright-mlflow = { path = "../plugins/modelwright-mlflow", editable = true }
 modelwright-serving-pro = { path = "../plugins/modelwright-serving-pro", editable = true }
+modelwright-boosting = { path = "../plugins/modelwright-boosting", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

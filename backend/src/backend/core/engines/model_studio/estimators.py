@@ -13,14 +13,13 @@ kind of graph that shares the editor, the palette, the shape rules and the valid
 - ``Component.count`` is 0 (n/a) because the size of a fitted estimator depends on the data; ``fitted_size`` measures
   coefficients, tree nodes or stored samples after the fit.
 
-Estimators whose package is not installed (xgboost, lightgbm) stay in the palette as unavailable (``E-EST-004``).
+Plugins add estimators of other libraries with ``estimator_components`` (XGBoost and LightGBM: ``plugins/modelwright-boosting``).
 """
 
 from __future__ import annotations
 
 import ast
 import importlib
-import importlib.util
 import inspect
 import logging
 import time
@@ -53,7 +52,6 @@ from backend.core.engines.model_studio.estimator_config import (
     KMeansConfig,
     KNNConfig,
     LassoConfig,
-    LightGBMConfig,
     LinearRegressionConfig,
     LogisticRegressionConfig,
     MinMaxScalerConfig,
@@ -63,7 +61,6 @@ from backend.core.engines.model_studio.estimator_config import (
     SVCConfig,
     SVRConfig,
     TreeConfig,
-    XGBoostConfig,
 )
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.shapes import Fix, ShapeEnv, ShapeError, TensorType
@@ -107,28 +104,18 @@ class EstimatorDef:
     config: type[EstimatorConfig]
     module: str
     cls: str
-    package: str = ""  # importable name of an optional dependency ("" = scikit-learn, always there)
-    pip: str = ""
     fixed: dict[str, Any] = field(default_factory=dict)  # constructor arguments that are not parameters
     scale_sensitive: bool = False
 
-    @property
-    def available(self) -> bool:
-        return not self.package or importlib.util.find_spec(self.package) is not None
 
-    @property
-    def disabled_note(self) -> str:
-        return "" if self.available else f"Needs the optional package {self.pip or self.package} (not installed)"
-
-
-def _d(
+def define(
     id_: str, label: str, summary: str, role: Role, config: type[EstimatorConfig], module: str, cls: str, **extra: Any
 ) -> EstimatorDef:
     return EstimatorDef(f"estimator.{id_}", label, summary, role, config, module, cls, **extra)
 
 
 DEFINITIONS: list[EstimatorDef] = [
-    _d(
+    define(
         "prep.StandardScaler",
         "Standard scaler",
         "Centres and scales each feature column",
@@ -137,7 +124,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.preprocessing",
         "StandardScaler",
     ),
-    _d(
+    define(
         "prep.MinMaxScaler",
         "Min-max scaler",
         "Scales each feature column to [0, 1]",
@@ -146,7 +133,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.preprocessing",
         "MinMaxScaler",
     ),
-    _d(
+    define(
         "prep.PCA",
         "PCA",
         "Projects the features onto their principal components: [B, n_components]",
@@ -156,7 +143,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "PCA",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "linear.LinearRegression",
         "Linear regression",
         "Ordinary least squares",
@@ -165,7 +152,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.linear_model",
         "LinearRegression",
     ),
-    _d(
+    define(
         "linear.Ridge",
         "Ridge regression",
         "Least squares with an L2 penalty",
@@ -175,7 +162,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "Ridge",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "linear.Lasso",
         "Lasso regression",
         "Least squares with an L1 penalty (sparse coefficients)",
@@ -185,7 +172,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "Lasso",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "linear.ElasticNet",
         "Elastic net",
         "Least squares with mixed L1 and L2 penalties",
@@ -195,7 +182,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "ElasticNet",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "linear.LogisticRegression",
         "Logistic regression",
         "Linear classifier with class probabilities",
@@ -205,7 +192,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "LogisticRegression",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "tree.DecisionTreeClassifier",
         "Decision tree classifier",
         "A single classification tree",
@@ -214,7 +201,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.tree",
         "DecisionTreeClassifier",
     ),
-    _d(
+    define(
         "tree.DecisionTreeRegressor",
         "Decision tree regressor",
         "A single regression tree",
@@ -223,7 +210,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.tree",
         "DecisionTreeRegressor",
     ),
-    _d(
+    define(
         "ensemble.RandomForestClassifier",
         "Random forest classifier",
         "Bagged classification trees",
@@ -232,7 +219,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.ensemble",
         "RandomForestClassifier",
     ),
-    _d(
+    define(
         "ensemble.RandomForestRegressor",
         "Random forest regressor",
         "Bagged regression trees",
@@ -241,7 +228,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.ensemble",
         "RandomForestRegressor",
     ),
-    _d(
+    define(
         "ensemble.HistGradientBoostingClassifier",
         "Gradient boosting classifier",
         "Histogram-based gradient boosted trees (scikit-learn)",
@@ -250,7 +237,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.ensemble",
         "HistGradientBoostingClassifier",
     ),
-    _d(
+    define(
         "ensemble.HistGradientBoostingRegressor",
         "Gradient boosting regressor",
         "Histogram-based gradient boosted trees (scikit-learn)",
@@ -259,53 +246,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.ensemble",
         "HistGradientBoostingRegressor",
     ),
-    _d(
-        "boost.XGBClassifier",
-        "XGBoost classifier",
-        "Gradient boosted trees (optional xgboost package)",
-        "classifier",
-        XGBoostConfig,
-        "xgboost",
-        "XGBClassifier",
-        package="xgboost",
-        pip="xgboost",
-    ),
-    _d(
-        "boost.XGBRegressor",
-        "XGBoost regressor",
-        "Gradient boosted trees (optional xgboost package)",
-        "regressor",
-        XGBoostConfig,
-        "xgboost",
-        "XGBRegressor",
-        package="xgboost",
-        pip="xgboost",
-    ),
-    _d(
-        "boost.LGBMClassifier",
-        "LightGBM classifier",
-        "Gradient boosted trees (optional lightgbm package)",
-        "classifier",
-        LightGBMConfig,
-        "lightgbm",
-        "LGBMClassifier",
-        package="lightgbm",
-        pip="lightgbm",
-        fixed={"verbose": -1},
-    ),
-    _d(
-        "boost.LGBMRegressor",
-        "LightGBM regressor",
-        "Gradient boosted trees (optional lightgbm package)",
-        "regressor",
-        LightGBMConfig,
-        "lightgbm",
-        "LGBMRegressor",
-        package="lightgbm",
-        pip="lightgbm",
-        fixed={"verbose": -1},
-    ),
-    _d(
+    define(
         "svm.SVC",
         "Support vector classifier",
         "Kernel SVM with class probabilities",
@@ -315,7 +256,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "SVC",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "svm.SVR",
         "Support vector regressor",
         "Kernel support vector regression",
@@ -325,7 +266,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "SVR",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "neighbors.KNeighborsClassifier",
         "k-NN classifier",
         "Majority vote of the nearest training rows",
@@ -335,7 +276,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "KNeighborsClassifier",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "neighbors.KNeighborsRegressor",
         "k-NN regressor",
         "Average of the nearest training rows",
@@ -345,7 +286,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "KNeighborsRegressor",
         scale_sensitive=True,
     ),
-    _d(
+    define(
         "bayes.GaussianNB",
         "Gaussian naive Bayes",
         "Classifier assuming independent normal features",
@@ -354,7 +295,7 @@ DEFINITIONS: list[EstimatorDef] = [
         "sklearn.naive_bayes",
         "GaussianNB",
     ),
-    _d(
+    define(
         "cluster.KMeans",
         "k-means",
         "Clusters rows; outputs the cluster index and the distance to each centre",
@@ -365,7 +306,7 @@ DEFINITIONS: list[EstimatorDef] = [
         scale_sensitive=True,
     ),
 ]
-BY_ID = {d.id: d for d in DEFINITIONS}
+BY_ID: dict[str, EstimatorDef] = {}  # filled by estimator_components
 
 
 def is_estimator_op(op: str) -> bool:
@@ -413,9 +354,7 @@ def constructor_kwargs(d: EstimatorDef, p: Params) -> dict[str, Any]:
 
 
 def _library_defaults(d: EstimatorDef) -> dict[str, Any]:
-    """The library's own constructor defaults (empty when the package is not installed: every argument is shown)."""
-    if not d.available:
-        return {}
+    """The library's own constructor defaults."""
     signature = inspect.signature(getattr(importlib.import_module(d.module), d.cls).__init__)
     return {n: p.default for n, p in signature.parameters.items() if p.default is not inspect.Parameter.empty}
 
@@ -435,8 +374,6 @@ def constructor(d: EstimatorDef, p: Params) -> str:
 
 
 def instantiate(d: EstimatorDef, p: Params) -> Any:
-    if not d.available:
-        raise ImportError(d.disabled_note)
     return getattr(importlib.import_module(d.module), d.cls)(**constructor_kwargs(d, p))
 
 
@@ -507,16 +444,21 @@ def _component(d: EstimatorDef) -> Component:
         count=lambda p: 0,  # n/a: the size depends on the fitted data (fitted_size)
         member=_member(d),
         call=_call(d),
-        docs_url=f"https://scikit-learn.org/stable/modules/generated/{d.module}.{d.cls}.html" if not d.package else "",
+        docs_url=f"https://scikit-learn.org/stable/modules/generated/{d.module}.{d.cls}.html" if d.module.startswith("sklearn.") else "",
         color=COLOR,
         inline=[p.name for p in params if p.name != "random_state"][:2],
-        available=d.available,
-        disabled_note=d.disabled_note,
     )
 
 
+def estimator_components(definitions: list[EstimatorDef]) -> list[Component]:
+    """The components of these estimators, to register. Their definitions are kept for the trainer and the checks, which
+    look them up only for components that are registered."""
+    BY_ID.update({d.id: d for d in definitions})
+    return [_component(d) for d in definitions]
+
+
 def _register() -> None:
-    register([_component(d) for d in DEFINITIONS], ESTIMATOR_CATEGORIES)
+    register(estimator_components(DEFINITIONS), ESTIMATOR_CATEGORIES)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -640,14 +582,6 @@ def check(a: Analysis) -> None:
     if a.definition is not None and len(a.definition.inputs) != 1:
         a.add("E-EST-003", "An estimator graph has exactly one input: the feature table [B, F]")
     for n in est:
-        d = defs[n.id]
-        if not d.available:
-            a.add(
-                "E-EST-004",
-                f"{n.id}: {d.disabled_note}. Install it or pick another estimator.",
-                node=n.id,
-                title=f"{d.label} is not available",
-            )
         if "__" in n.id:
             a.add(
                 "E-EST-002", f"{n.id}: node ids of estimators cannot contain '__' (scikit-learn step names)", node=n.id

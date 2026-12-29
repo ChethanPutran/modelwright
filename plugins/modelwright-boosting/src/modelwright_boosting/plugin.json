@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-boosting",
+  "version": "0.1.0",
+  "description": "XGBoost and LightGBM classifiers and regressors for tables, in Model Studio.",
+  "kinds": [
+    "component"
+  ],
+  "plugin_api": "2.0"
+}

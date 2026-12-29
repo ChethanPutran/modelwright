@@ -145,6 +145,12 @@ def _versions() -> dict[str, str]:
     return {"torch": torch.__version__.split("+")[0], "transformers": transformers.__version__, "torchvision": vision}
 
 
+# The LightGBM wheel links the OpenMP runtime of the system, which the slim Python image does not have.
+LIGHTGBM_SYSTEM_PACKAGES = (
+    "RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*\n"
+)
+
+
 def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
     """Package versions of the estimator image: the training host's numpy, scikit-learn and skops, plus the boosting
     library when the model uses one."""
@@ -152,8 +158,14 @@ def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
 
     out = {name: metadata.version(pkg) for name, pkg in (("numpy", "numpy"), ("sklearn", "scikit-learn"), ("skops", "skops"))}
     final = str(spec.get("final_estimator", ""))
+    out["system_packages"] = LIGHTGBM_SYSTEM_PACKAGES if ".LGBM" in final else ""
     boosting = "xgboost" if ".XGB" in final else "lightgbm" if ".LGBM" in final else ""
-    out["extra_packages"] = f" {boosting}=={metadata.version(boosting)}" if boosting else ""
+    try:
+        out["extra_packages"] = f" {boosting}=={metadata.version(boosting)}" if boosting else ""
+    except metadata.PackageNotFoundError as exc:
+        raise DeploymentError(
+            f"Serving this model needs the package {boosting}: install or enable the Boosting plugin on the Plugins screen"
+        ) from exc
     return out
 
 

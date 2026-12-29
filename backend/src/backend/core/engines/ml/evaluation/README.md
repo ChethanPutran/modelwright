@@ -47,6 +47,7 @@ None.
 
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/boosting/test_boosting.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`

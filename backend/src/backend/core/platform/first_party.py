@@ -349,6 +349,20 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         needs="An NVIDIA GPU and the NVIDIA Container Toolkit. The first deployment downloads vLLM's image (about 12 GB).",
         provides={"serving_runtime": {"vllm": "vLLM (OpenAI-compatible API)"}},
     ),
+    FirstPartyPlugin(
+        "boosting",
+        "Boosting",
+        "component",
+        "XGBoost and LightGBM classifiers and regressors for tables, in Model Studio.",
+        provides={
+            "component": {
+                "estimator.boost.XGBClassifier": "XGBoost classifier",
+                "estimator.boost.XGBRegressor": "XGBoost regressor",
+                "estimator.boost.LGBMClassifier": "LightGBM classifier",
+                "estimator.boost.LGBMRegressor": "LightGBM regressor",
+            },
+        },
+    ),
 )
 
 

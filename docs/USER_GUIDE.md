@@ -379,6 +379,9 @@ In the Deployment step choose "vLLM (OpenAI-compatible API)" under *Serving*, tu
 model with a chat template. It takes text models only, not ones built in Model Studio, and runs on this machine or on
 Kubernetes. The first deployment downloads about 12 GB.
 
+**Boosting** adds XGBoost and LightGBM to the "Classical ML" components of Model Studio, for tables. Gradient boosting from
+scikit-learn is there without it.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

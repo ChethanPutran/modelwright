@@ -32,7 +32,7 @@ A part belongs in the core when most users need it on their first day, or when o
 | Kinds with a registry | `component`, `deployment_target`, `data_framework`, `data_step`, `processing_engine`, `data_verifier` (before 2.0); every D27 §5 kind since plugin API 2.0 |
 | First-party plugins | `plugins/modelwright-polars`, `modelwright-spark`, `modelwright-web-text`, installed with the backend's `plugin-<name>` extras and the image's `PLUGINS` build argument |
 | Registries in the core | data types (`ml/modalities`), tasks (`ml/tasks`), training backends (`ml/backends.py`), training programs (`ml/training/programs.py`, `PROGRAMS`), processing engines, cloud targets, compute providers |
-| Optional extras | `boosting`, `kubernetes`, `deepspeed`, `cloud-storage`, `diffusers`, `hubs`: installable, but invisible in the UI when missing |
+| Optional extras (`boosting` and `kubernetes` are plugins since) | `boosting`, `kubernetes`, `deepspeed`, `cloud-storage`, `diffusers`, `hubs`: installable, but invisible in the UI when missing |
 
 The registries are the reason the move is possible: most areas already register themselves by name. What is missing is
 a way for a plugin to fill them.
@@ -94,6 +94,7 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 | `onnx` | ONNX export and its runtime (onnx, onnxruntime, onnxscript) |
 | `mlflow` | A copy of every finished run in MLflow (done: `plugins/modelwright-mlflow`). The core depended on MLflow without using it; the run history stays the record |
 | `serving-pro` | vLLM for large language models (done: `plugins/modelwright-serving-pro`, D26 §6.5). TGI is not planned: vLLM covers the same models and API |
+| `boosting` | XGBoost and LightGBM as Model Studio estimators (done: `plugins/modelwright-boosting`); it replaces the extra `boosting` |
 
 ### 4.4 Teams and other features
 

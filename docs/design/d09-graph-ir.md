@@ -624,7 +624,7 @@ Notes:
 
 Status note (2026-12-21, `core/engines/model_studio/estimators.py`). The `estimator` category adds 24 components over
 scikit-learn: scalers and PCA (transforms), linear, ridge, lasso, elastic net, logistic regression, decision trees, random
-forests, histogram gradient boosting, SVC and SVR, k-NN, Gaussian naive Bayes, k-means, and optional xgboost and lightgbm
+forests, histogram gradient boosting, SVC and SVR, k-NN, Gaussian naive Bayes, k-means, and, with the plugin `plugins/modelwright-boosting`, xgboost and lightgbm
 classifiers and regressors. Parameters, defaults and limits come from the Pydantic models in `estimator_config.py`.
 Ports: input `x` (`float [B, F]`); a classifier outputs `pred` (`int64 [B]`) and `proba` (`[B, C]`), a regressor `pred`,
 k-means `labels` and `transform` (`[B, k]`), a transform `out`. Parameter count is n/a (0) statically; the trainer reports the
@@ -706,7 +706,7 @@ Compilation (`torch.compile` graph breaks) and JAX targets are not covered. Late
 | `E-EST-001` | error | A neural-network component in an estimator graph (estimators and gradient-trained layers cannot share a graph) | estimator graphs |
 | `E-EST-002` | error | Estimator graph is not one chain: more than one model, a model that is not last, a branch, or a `__` in a node id | estimator graphs |
 | `E-EST-003` | error | Estimator graph output not from the last step, or not exactly one input | estimator graphs |
-| `E-EST-004` | error | Estimator needs an optional package that is not installed (xgboost, lightgbm) | estimator graphs |
+| `E-EST-004` | error | No longer raised: xgboost and lightgbm come with a plugin (D27), so a graph that uses them without it gets `E-STRUCT-007` naming the plugin | estimator graphs |
 | `E-EST-005` | error | Classifier on a regression target (or the reverse), or several target columns; raised by the trainer | estimator graphs |
 | `E-EST-006` | error | Estimators train on tables, not image folders; raised by the trainer | estimator graphs |
 | `W-EST-101` | warning | Scale-sensitive estimator (SVM, k-NN, linear, k-means, PCA) with no scaler before it | estimator graphs |

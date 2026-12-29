@@ -90,15 +90,12 @@ def _train(package: ModelPackage, data: Path, out: Path, hooks: RunHooks | None 
 
 # ---- components ---------------------------------------------------------------------------------------------------
 
-AVAILABLE = [d for d in estimators.DEFINITIONS if d.available]
-
-
 def test_family_is_in_the_catalog_with_schemas_from_the_config_models() -> None:
     cat = catalog()
     category = {"id": "estimator", "label": "Classical ML (scikit-learn)", "icon": "decisionTree", "group": "Classical ML"}
     assert category in cat["categories"]
     manifests = {c["name"]: c for c in cat["components"] if c["category"] == "estimator"}
-    assert set(manifests) == {d.id for d in estimators.DEFINITIONS}
+    assert set(manifests) >= {d.id for d in estimators.DEFINITIONS}
     forest = manifests["estimator.ensemble.RandomForestClassifier"]["params_schema"]["properties"]
     assert forest["n_estimators"]["default"] == 100 and forest["n_estimators"]["minimum"] == 1
     assert forest["max_depth"]["x-kind"] == "optional_int" and forest["max_depth"]["default"] is None
@@ -108,22 +105,15 @@ def test_family_is_in_the_catalog_with_schemas_from_the_config_models() -> None:
         "poly",
         "sigmoid",
     ]
-    assert all(m["available"] == (m["name"] in {d.id for d in AVAILABLE}) for m in manifests.values())
+    assert all(m["available"] for m in manifests.values())
 
 
-def test_unavailable_optional_estimators_say_why_and_fail_validation() -> None:
-    missing = [d for d in estimators.DEFINITIONS if not d.available]
-    for d in missing:
-        comp = COMPONENTS[f"{d.id}@1"]
-        assert comp.available is False and d.pip in comp.disabled_note
-        a = analyze(_package([_node("m", d.id.removeprefix("estimator."))]))
-        assert "E-EST-004" in {x.code for x in a.errors}
-        with pytest.raises(ImportError):
-            estimators.instantiate(d, normalize_params(comp, {}))
-
-
-@pytest.mark.parametrize("d", AVAILABLE, ids=lambda d: d.id)
+@pytest.mark.parametrize("d", estimators.DEFINITIONS, ids=lambda d: d.id)
 def test_component_matches_scikit_learn(d: estimators.EstimatorDef) -> None:
+    check_component(d)
+
+
+def check_component(d: estimators.EstimatorDef) -> None:
     """Defaults build the scikit-learn class; the static output shapes equal what the fitted pipeline returns."""
     comp = COMPONENTS[f"{d.id}@1"]
     params = normalize_params(comp, {})
