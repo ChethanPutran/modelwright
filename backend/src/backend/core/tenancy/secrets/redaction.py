@@ -14,8 +14,7 @@ from collections.abc import Callable
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.core.platform.logging_config import MASK, maskable_parts
-from backend.core.platform.settings_catalog import mask_url_credentials
+from backend.core.platform.logging_config import MASK, mask_url_credentials, maskable_parts
 from backend.core.tenancy.secrets.crypto import SecretKeyError
 from backend.core.tenancy.secrets.store import SecretStore, get_secret_store
 

@@ -8,7 +8,6 @@ set or not set, never shown, and credentials inside URLs are masked. Settings th
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -17,6 +16,7 @@ from pydantic import BaseModel, Field
 from backend.core.platform import runtime_settings
 from backend.core.platform.backends import EXECUTION_BACKENDS, STORAGE_BACKENDS
 from backend.core.platform.config import Settings, settings
+from backend.core.platform.logging_config import mask_url_credentials
 from backend.core.platform.trackers import TRACKERS
 
 FieldType = Literal["text", "number", "boolean", "path", "list", "secret", "choice"]
@@ -55,14 +55,6 @@ ADVANCED_KEYS = frozenset(
         "DEPLOY_STACK",
     }
 )
-
-_URL_CREDENTIALS = re.compile(r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)[^/@\s]+@")
-
-
-def mask_url_credentials(value: str) -> str:
-    """Hide the user:password part of URLs (redis://:secret@host, postgresql://user:pw@host)."""
-    return _URL_CREDENTIALS.sub(r"\g<scheme>***@", value)
-
 
 def display_path(path: Path | str, cfg: Settings = settings) -> str:
     """A folder as the Settings screen shows it: relative to the application root (the repository, ``/app`` in Docker).

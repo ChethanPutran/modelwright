@@ -44,7 +44,7 @@ from backend.core.pipeline.execution.resource_manager import ResourceManager
 from backend.core.platform.config import settings
 from backend.core.platform.database.base import default_url as run_store_url
 from backend.core.platform.environment import capture_environment
-from backend.core.platform.settings_catalog import mask_url_credentials
+from backend.core.platform.logging_config import mask_url_credentials
 from backend.core.platform.storage.step_artifacts import PRODUCED_KEY
 from backend.core.platform.trackers import TRACKERS, masked
 from backend.core.tenancy.projects import DEFAULT_PROJECT, request_project
