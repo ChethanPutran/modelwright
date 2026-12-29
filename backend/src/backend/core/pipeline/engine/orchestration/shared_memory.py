@@ -17,6 +17,10 @@ from .models import OrchestrationEvent, OrchestrationTask, SharedMemoryRecord, T
 # XAUTOCLAIM replies [next_start_id, messages, ...]; the messages are the second item.
 _XAUTOCLAIM_MIN_PARTS = 2
 
+# How long a reply may take before the connection counts as lost. It must be longer than a worker's wait for its next
+# task (``read_tasks``); the default of redis-py 8 is that same 5 seconds, which ended every idle worker (ISS-0694).
+SOCKET_TIMEOUT_SECONDS = 30
+
 
 MACHINE_NAMES_KEY = "shared-memory:machine-names"
 
@@ -45,7 +49,7 @@ class SharedMemoryStore:
 
     def __init__(self, redis_url: str | None = None) -> None:
         self.redis_url = redis_url or settings.REDIS_URL
-        self.redis = Redis.from_url(self.redis_url, decode_responses=True)
+        self.redis = Redis.from_url(self.redis_url, decode_responses=True, socket_timeout=SOCKET_TIMEOUT_SECONDS)
         self._connected = False
 
     async def ping(self) -> None:
