@@ -15,7 +15,7 @@ from sqlalchemy import JSON, Boolean, DateTime, String, Text, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.core.platform.database.base import Base, create_engine
+from backend.core.platform.database.base import Base, changed_rows, create_engine
 
 ImportStatus = Literal["previewed", "applying", "applied", "failed", "expired"]
 PREVIEWED: ImportStatus = "previewed"
@@ -130,7 +130,7 @@ class ImportStore:
                 .where(BundleImportRow.id == import_id, BundleImportRow.status == PREVIEWED)
                 .values(status=APPLYING, job_id=job_id)
             )
-        return bool(result.rowcount)
+        return bool(changed_rows(result))
 
     async def set_status(self, import_id: str, status: ImportStatus) -> None:
         await self.ready()

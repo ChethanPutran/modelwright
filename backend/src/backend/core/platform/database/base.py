@@ -11,9 +11,9 @@ import asyncio
 import logging
 import weakref
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 
-from sqlalchemy import Connection, event, inspect
+from sqlalchemy import Connection, CursorResult, Result, event, inspect
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -48,6 +48,12 @@ def create_engine(url: str) -> AsyncEngine:
     engine = create_async_engine(url, future=True, connect_args={"timeout": SQLITE_BUSY_TIMEOUT_SECONDS})
     event.listen(engine.sync_engine, "connect", _sqlite_pragmas)
     return engine
+
+
+def changed_rows(result: Result[Any]) -> int:
+    """How many rows an UPDATE or DELETE run through a session changed. A session's result is typed as a general
+    ``Result``, but such a statement always answers with a ``CursorResult``."""
+    return cast(CursorResult[Any], result).rowcount
 
 
 def begin_schema_change(connection: Connection) -> None:
