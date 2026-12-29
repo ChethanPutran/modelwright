@@ -32,15 +32,19 @@ def hide_in_logs(values: Iterable[str]) -> None:
         _hidden.update(maskable_parts(value))
 
 
+def redact_known(text: str) -> str:
+    """Hide the secret values this process knows and the credentials of URLs in ``text``."""
+    for value in sorted(_hidden, key=len, reverse=True):
+        text = text.replace(value, MASK)
+    return mask_url_credentials(text)
+
+
 class RedactingFormatter(logging.Formatter):
     """Formats a record, then hides the known secret values and the credentials of URLs in the whole text, tracebacks
     included."""
 
     def format(self, record: logging.LogRecord) -> str:
-        text = super().format(record)
-        for value in sorted(_hidden, key=len, reverse=True):
-            text = text.replace(value, MASK)
-        return mask_url_credentials(text)
+        return redact_known(super().format(record))
 
 
 def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> logging.Logger:

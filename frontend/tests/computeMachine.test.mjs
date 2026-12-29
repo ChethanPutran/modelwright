@@ -59,3 +59,11 @@ test('the compute screen sums up each machine in one line', () => {
   assert.equal(m.machineSummary({ status: 'online', worker_count: 1, active_steps: 2 }, ago), '1 worker · 2 running');
   assert.equal(m.machineSummary({ status: 'lost', worker_count: 0, active_steps: 0 }, ago), '0 workers · 0 running · last heard 5 min ago');
 });
+
+test('the note under a worker log says how much is shown and who read it', () => {
+  const size = (n) => `${n / 1024} KB`;
+  const time = () => '18:42';
+  const tail = { text: 'a\nb', truncated: true, size_bytes: 2048, source: 'agent', read_at: 'x' };
+  assert.equal(m.logNote(tail, size, time), "last 2 lines of 2 KB · read 18:42 by the machine's agent · secrets hidden");
+  assert.equal(m.logNote({ ...tail, truncated: false, source: 'api' }, size, time), "2 lines, the whole log · read 18:42 from the API's own log · secrets hidden");
+});

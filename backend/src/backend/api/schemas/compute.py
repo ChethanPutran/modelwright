@@ -692,6 +692,7 @@ class MachineWorker(Contract):
         "active_steps": 1,
         "current_job_ids": ["5b0e6a52-7d6c-4c1e-9a43-0d7e2b8f1a10"],
         "actions": ["restart", "stop_now", "drain"],
+        "log": True,
     }
     worker_id: str = Field(description="'<machine>/<unit>' for a compute unit, else the pipeline-worker's id")
     unit: str | None = Field(None, description="Its unit's name when it is a planned compute unit")
@@ -708,6 +709,11 @@ class MachineWorker(Contract):
     current_job_ids: list[str] = Field(default_factory=list, description="Live steps placed on its unit")
     actions: list[Literal["restart", "stop_now", "drain", "start"]] = Field(
         default_factory=list, description="Unit actions it takes; empty when the machine is not a node"
+    )
+    log: bool = Field(
+        False,
+        description="its log can be read (GET .../workers/{unit}/log): a unit of a machine whose node agent reports, or "
+        "the API's worker in local mode",
     )
 
 
@@ -742,6 +748,29 @@ class MachineDetail(Contract):
         description="a project member's view (not a platform admin): only their projects' steps, no node, reachability "
         "checks or actions",
     )
+
+
+class WorkerLogTail(Contract):
+    """The end of a worker's log (D28 phase 3): redacted, at most 64 KB."""
+
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "unit_id": "lab-server-2/gpu0",
+        "available": True,
+        "text": "INFO worker lab-server-2/gpu0 took step train of run e7f1\nINFO epoch 3/10 loss 0.412",
+        "truncated": True,
+        "size_bytes": 1843200,
+        "detail": "",
+        "source": "agent",
+        "read_at": "2026-12-29T11:42:05Z",
+    }
+    unit_id: str
+    available: bool = Field(description="false when the machine keeps no log of it; detail says why")
+    text: str = Field(description="the last lines, secrets and URL credentials replaced with ***")
+    truncated: bool = Field(description="the log holds more than these lines")
+    size_bytes: int | None = Field(None, description="size of the whole log file, when it is a file")
+    detail: str = ""
+    source: Literal["agent", "api"] = Field(description="read by the machine's node agent, or the API's own log")
+    read_at: datetime
 
 
 class MachineStep(Contract):

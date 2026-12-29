@@ -17,6 +17,8 @@ export const removeMachine = (id) => apiService.request(`/compute/machines/${enc
 // One machine (D28): its workers, live steps and checks, and a page of the steps that ran on it.
 export const getMachine = (id) => apiService.request(`/compute/machines/${encodeURIComponent(id)}`);
 export const getMachineSteps = (id, params) => apiService.request(`/compute/machines/${encodeURIComponent(id)}/steps`, { params });
+// The end of a worker's log, read by its machine's agent (D28 phase 3); the server picks how many lines by default.
+export const getWorkerLog = (id, unit) => apiService.request(`/compute/machines/${encodeURIComponent(id)}/workers/${encodeURIComponent(unit)}/log`);
 // Cloud GPU machines the platform starts workers on (SSH target): GET/POST /compute/cloud/machines.
 export const getCloudTargets = () => apiService.request('/compute/cloud/targets');
 export const listCloudMachines = () => apiService.request('/compute/cloud/machines');
