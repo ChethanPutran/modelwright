@@ -47,3 +47,11 @@ test('a control that resets its styles keeps a position, which its larger touch 
   assert.ok(resets.length > 0);
   assert.deepEqual(resets.filter(([, style]) => !/position: '(relative|absolute)'/.test(style)), []);
 });
+
+test('a card as wide as the window includes its padding: no screen before sign-in scrolls sideways', () => {
+  for (const name of ['components/StageCatalogGate.jsx', 'pages/AcceptInvite.jsx']) {
+    const cards = read(name).match(/<Paper[^>]*sx=\{\{[^}]*\}\}/g) || [];
+    assert.ok(cards.length > 0, name);
+    assert.deepEqual(cards.filter((card) => !card.includes("boxSizing: 'border-box'")), []);
+  }
+});

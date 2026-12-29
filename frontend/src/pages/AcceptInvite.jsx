@@ -31,9 +31,9 @@ export default function AcceptInvite() {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 3 }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', boxSizing: 'border-box', p: 3 }}>
       {joined ? (
-        <Paper sx={{ p: 4, maxWidth: 520, width: '100%' }}>
+        <Paper sx={{ p: 4, boxSizing: 'border-box', maxWidth: 584, width: '100%' }}>
           <Typography variant="h6" component="h1" gutterBottom>Welcome, {joined.user.name}</Typography>
           <Typography
             sx={{
@@ -50,7 +50,7 @@ export default function AcceptInvite() {
           <Button variant="contained" onClick={() => window.location.assign('/')}>Open Modelwright</Button>
         </Paper>
       ) : (
-        <Paper component="form" onSubmit={join} sx={{ p: 4, maxWidth: 520, width: '100%' }}>
+        <Paper component="form" onSubmit={join} sx={{ p: 4, boxSizing: 'border-box', maxWidth: 584, width: '100%' }}>
           <Typography variant="h6" component="h1" gutterBottom>Join Modelwright</Typography>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           {token && (

@@ -71,7 +71,7 @@ export default function StageCatalogGate({ children }) {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 3 }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', boxSizing: 'border-box', p: 3 }}>
       {state.status === 'loading' ? (
         <Box sx={{ textAlign: 'center' }}>
           <CircularProgress />
@@ -84,7 +84,7 @@ export default function StageCatalogGate({ children }) {
           </Typography>
         </Box>
       ) : state.status === 'auth' ? (
-        <Paper component="form" onSubmit={submitToken} sx={{ p: 4, maxWidth: 520, width: '100%' }}>
+        <Paper component="form" onSubmit={submitToken} sx={{ p: 4, boxSizing: 'border-box', maxWidth: 584, width: '100%' }}>
           <Typography variant="h6" gutterBottom>Sign in</Typography>
           {state.error && (
             <Typography variant="body2" color="error" sx={{ mb: 2 }}>{state.error}</Typography>
@@ -118,7 +118,7 @@ export default function StageCatalogGate({ children }) {
           <Button type="submit" variant={sso ? 'outlined' : 'contained'} disabled={!draft.trim()}>Use token</Button>
         </Paper>
       ) : (
-        <Paper sx={{ p: 4, maxWidth: 520 }}>
+        <Paper sx={{ p: 4, boxSizing: 'border-box', maxWidth: 584, minWidth: 0 }}>
           <Typography variant="h6" gutterBottom>Backend unreachable</Typography>
           <Typography
             sx={{
@@ -128,7 +128,7 @@ export default function StageCatalogGate({ children }) {
             The pipeline stage catalog could not be loaded. Check that the
             backend is running, then retry.
           </Typography>
-          <Typography variant="body2" sx={{ mb: 3, fontFamily: 'monospace' }}>
+          <Typography variant="body2" sx={{ mb: 3, fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
             {typeof state.error === 'string' ? state.error : JSON.stringify(state.error)}
           </Typography>
           <Button variant="contained" onClick={retry}>Retry</Button>
