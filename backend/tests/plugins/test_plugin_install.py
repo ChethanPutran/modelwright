@@ -330,7 +330,7 @@ def test_a_plugin_carried_in_the_folder_of_an_uninstalled_one_goes_with_it(
 
 
 @pytest.fixture
-def sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Platform sources of the rl plugin that a test can change, and an uv that copies them, as the real one does."""
     root = tmp_path / "sources"
     package = root / "modelwright-rl" / "src" / "modelwright_rl"
@@ -358,10 +358,13 @@ def sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     monkeypatch.setattr(installing.subprocess, "run", run)
     monkeypatch.setattr(installing.shutil, "which", lambda name: f"/usr/bin/{name}")
-    kept = {n: m for n, m in sys.modules.items() if n.split(".")[0] == "modelwright_rl"}
-    for name in kept:
+    # An environment that has the real plugin (CI installs them all) would import it before the copy.
+    sys.path[:] = [p for p in sys.path if not (Path(p) / "modelwright_rl").is_dir()]
+    for name in [n for n in sys.modules if n.split(".")[0] == "modelwright_rl"]:
         monkeypatch.delitem(sys.modules, name)
-    return root
+    yield root
+    for name in [n for n in sys.modules if n.split(".")[0] == "modelwright_rl"]:
+        del sys.modules[name]  # the copy; monkeypatch then puts the real one back
 
 
 def _with_sources(tmp_path: Path, sources: Path) -> PluginRegistry:
