@@ -225,6 +225,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/robotics/test_robotics_content.py`
 - `backend/tests/robotics/test_robotics_imitation.py`
 - `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_smolvla.py`
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/sciml/test_sciml_equations.py`
 - `backend/tests/sciml/test_sciml_networks.py`
