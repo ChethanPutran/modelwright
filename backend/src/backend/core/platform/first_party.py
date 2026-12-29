@@ -364,6 +364,13 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         provides={"feature": {"classroom": "Classroom"}},
     ),
     FirstPartyPlugin(
+        "automations",
+        "Automations",
+        "feature",
+        "Start pipelines, promote models or notify on a schedule, a finished run, new data or drift.",
+        provides={"feature": {"automations": "Automations"}},
+    ),
+    FirstPartyPlugin(
         "assistant",
         "Assistant",
         "feature",

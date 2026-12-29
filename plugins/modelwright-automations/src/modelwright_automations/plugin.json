@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-automations",
+  "version": "0.1.0",
+  "description": "Rules that start pipelines, promote models or notify, on a schedule or an event.",
+  "kinds": [
+    "feature"
+  ],
+  "plugin_api": "2.5"
+}

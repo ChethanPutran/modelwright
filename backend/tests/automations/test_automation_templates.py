@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from modelwright_automations.catalog import spec
+from modelwright_automations.templates import templates
 
-from backend.core.features.automations.catalog import spec
-from backend.core.features.automations.templates import templates
 from backend.main import app
 
 

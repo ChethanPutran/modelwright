@@ -106,8 +106,15 @@ their store, and the settings with their limits stay in the core, so jobs are ke
 conversations, the settings and what it may read of the platform stay in the core. What it reads goes to an outside model
 unless a local one is set, so it is installed on purpose: Compose does not install it by default.
 
-`teams` (comments, sharing, automations, rollouts, alerts), and the new ideas listed in `TODO.md`
-(`explain`, `privacy`, `llmops`, `vector`, `bio`, `geo`).
+`automations` is done (`plugins/modelwright-automations`): triggers, conditions, actions and templates. The tables, the loop
+that calls the plugin once a minute and what automations need of the platform stay in the core.
+
+The rest of what was planned as `teams` stays in the core. Comments, mentions and notifications are read by Home, Model
+Studio, projects and bundles, and need no package. Monitoring and alerts belong to every deployment. A staged rollout
+splits live traffic and rolls back by itself when a guardrail fails: a plugin that is switched off in the middle would leave the split
+without its guard.
+
+The new ideas are listed in `TODO.md` (`explain`, `privacy`, `llmops`, `vector`, `bio`, `geo`).
 
 ## 5. Plugin kinds the core must add
 

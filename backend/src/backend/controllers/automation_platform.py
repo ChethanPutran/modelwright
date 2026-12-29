@@ -12,7 +12,6 @@ from backend.common.enums import JobPriority
 from backend.controllers.pipeline_controller import PipelineController
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.store import DatasetStore
-from backend.core.features.automations.catalog import LOWER_IS_BETTER
 from backend.core.features.evaluation.reports import EvaluationReports
 from backend.core.features.registry.service import ModelRegistry
 from backend.core.features.registry.store import RegistryError, get_registry_store
@@ -25,6 +24,7 @@ logger = logging.getLogger(__name__)
 RUNS_READ = 50
 MODEL_STEPS = ("training", "finetuning", "optimization")
 AUTOMATION_USER = "automation"
+LOWER_IS_BETTER = frozenset({"loss", "perplexity"})
 
 
 def _view(run: dict[str, Any]) -> dict[str, Any]:

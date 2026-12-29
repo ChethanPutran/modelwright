@@ -254,7 +254,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `federated`: `plugins/modelwright-federated`, the first of the team features. Branch `feat/plugin-federated`.
   - [x] Step 3, `classroom`: `plugins/modelwright-classroom`. Branch `feat/plugin-classroom`.
   - [x] Step 3, `assistant`: `plugins/modelwright-assistant`. Branch `feat/plugin-assistant`.
-  - [ ] Step 3: `boosting` and `teams`; one pull request each. The meta-package `modelwright`.
+  - [x] Step 3, `automations`: `plugins/modelwright-automations`; comments, rollouts and alerts stay in the core (D27 §4.4). Branch `feat/plugin-automations`.
+  - [ ] Step 3: `boosting`. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [x] MLflow tracking (`mlflow`): the run store already keeps runs.

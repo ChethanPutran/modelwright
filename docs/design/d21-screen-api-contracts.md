@@ -131,7 +131,7 @@ actors (ISS-0102, ISS-0103).
   the user makes; the UI looks it up in the project's lists and keeps it with the progress in the browser.
 - ImportModel `GET /model-studio/import-sources`, `POST /model-studio/imports/analyses`, `POST /model-studio/imports`
   (`core/engines/model_import/`, table `model_import_analyses`; ISS-0175, gaps in ISS-0181).
-- Automations: all ten routes (`core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
+- Automations: all ten routes (the plugin `plugins/modelwright-automations` over `core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
   lifespan; ISS-0176, disabled types in ISS-0180).
 - CodeView `POST /model-studio/code-sync` (`core/engines/model_studio/code_sync.py`, ISS-0178; `report` is the validator
   report, ISS-0183).

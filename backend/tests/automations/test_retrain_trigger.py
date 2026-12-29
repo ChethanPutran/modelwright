@@ -6,8 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-
-from backend.core.features.automations.engine import Engine
+from modelwright_automations.engine import Engine
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
