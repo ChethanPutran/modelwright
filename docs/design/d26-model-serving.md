@@ -36,7 +36,7 @@ Out (for now): autoscaling, multi-model servers, Triton or TorchServe, request t
 | Try it | `POST /deployments/{id}/predict`, `pages/Deployments/TryIt.jsx` | The backend calls the model with the deployment's key. Input: a chosen file (image) or pasted JSON |
 | Container logs | `deploy.py` `wait_healthy` | Only the last 30 lines, to explain a failed start. No endpoint, no streaming |
 | Actions | Deployments screen | Restart, Remove (stops and deletes the containers), Upgrade, Roll out. No Stop that keeps the deployment. Kubernetes deployments are removed with `kubectl` |
-| Cloud targets | `serving/cloud/` | SageMaker, Azure ML, Vertex AI, Hugging Face. They run our image (SageMaker, Vertex, Azure) or the provider's server (Hugging Face) |
+| Cloud targets | `serving/cloud/`, `plugins/modelwright-cloud` | SageMaker, Azure ML, Vertex AI, Hugging Face. They run our image (SageMaker, Vertex, Azure) or the provider's server (Hugging Face) |
 
 > As built (B6, ISS-0588): graph language and text models. A causal graph language model (`spec.kind
 > language_model`) serves `POST /generate` (`prompt`, `max_new_tokens` up to `MAX_NEW_TOKENS`, `temperature` with 0 =

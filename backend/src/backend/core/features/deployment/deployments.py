@@ -23,7 +23,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from backend.core.engines.ml.serving.cloud.base import CloudConfigError, EndpointStatus
-from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS, is_cloud_target
+from backend.core.engines.ml.serving.cloud.registry import is_cloud_target, target_labels
 from backend.core.engines.ml.serving.config import EDITABLE_POLICY_FIELDS, DeploymentConfig
 from backend.core.engines.ml.serving.deploy import DeploymentError, usage
 from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, HEARTBEAT_SECONDS, CloudLogFollower
@@ -58,7 +58,6 @@ API_KEY_SUFFIX = "api_key"
 TARGET_LABELS = {
     "docker": ("Docker", "Docker on this machine"),
     "kubernetes": ("Kubernetes manifest", "Kubernetes"),
-    **{target.id: (target.short_label, target.label) for target in CLOUD_TARGETS.values()},
 }
 # What a cloud endpoint's state means on the Deployments screen.
 CLOUD_STATUS = {
@@ -89,6 +88,11 @@ def _target(step: dict[str, Any]) -> str:
     if value == "kubernetes" or is_cloud_target(value):
         return value
     return "docker"
+
+
+def _labels(target: str) -> tuple[str, str]:
+    """(short label, label) of a deployment's target."""
+    return TARGET_LABELS.get(target) or target_labels(target)
 
 
 def _policy_settings(settings: dict[str, Any]) -> dict[str, Any]:
@@ -268,7 +272,7 @@ class Deployments:
             "model_uri": model_uri,
             "error": step.get("error") if status == "failed" else None,
             "target": target,
-            "target_short_label": TARGET_LABELS[target][0],
+            "target_short_label": _labels(target)[0],
             "status": status,
             "replicas_ready": ready,
             "replicas_desired": desired,
@@ -320,7 +324,7 @@ class Deployments:
         target = summary["target"]
         return {
             "summary": summary,
-            "target_label": TARGET_LABELS[target][1],
+            "target_label": _labels(target)[1],
             "runtime_label": facts.get("optimization"),
             "routes": routes,
             "api_key_required": with_key,
@@ -427,7 +431,7 @@ class Deployments:
         stop: threading.Event,
     ) -> AsyncGenerator[tuple[str, dict[str, Any]] | None, None]:
         """A cloud endpoint's server output, polled from the provider every ``CLOUD_LOG_POLL_SECONDS`` (ISS-0547)."""
-        label = TARGET_LABELS[_target(step)][1]
+        label = _labels(_target(step))[1]
         try:
             read = await self.cloud.log_reader(project_id, step)
         except (DeploymentError, CloudConfigError) as exc:

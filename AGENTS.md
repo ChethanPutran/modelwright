@@ -188,7 +188,7 @@ functions of `core/engines/ml` or handlers where practical, so the API starts fa
   - Never mutate job or node state directly to fake a stop.
 - **Artifacts** pass between steps by reference (`@stage:<id>:<name>`) or by auto-wiring from upstream
   `node.metadata["output"]`. Do not have handlers guess paths in `data/` or `models/`.
-- **Deployment targets:** Docker (`local`), `kubernetes` and the cloud targets in `core/engines/ml/serving/cloud/`
+- **Deployment targets:** Docker (`local`), `kubernetes` and the cloud targets of `plugins/modelwright-cloud`
   (one module per provider behind `CloudTarget`; SDKs imported lazily; credentials only as `secret://NAME`) are
   implemented. Planned targets live in `PLANNED_TARGETS` and must fail with a clear "planned, not implemented" error,
   not silently.

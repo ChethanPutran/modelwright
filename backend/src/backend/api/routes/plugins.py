@@ -60,6 +60,7 @@ KIND_LABELS = {
     "scraper": "Scrapers",
     "feature": "Features",
     "generator": "Data generators",
+    "compute_provider": "GPU rental",
 }
 PLUGINS_OFF = "Plugins are turned off on this server."
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")

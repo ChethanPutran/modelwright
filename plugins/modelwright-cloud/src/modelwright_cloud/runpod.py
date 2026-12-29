@@ -32,8 +32,8 @@ from backend.core.pipeline.compute.cloud.base import (
     JoinCommand,
     ProvisionSpec,
 )
-from backend.core.pipeline.compute.cloud.lambda_cloud import HTTP_TIMEOUT_SECONDS, http_error
 from backend.core.platform.config import settings
+from modelwright_cloud.lambda_cloud import HTTP_TIMEOUT_SECONDS, http_error
 
 logger = logging.getLogger(__name__)
 

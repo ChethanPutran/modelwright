@@ -303,6 +303,25 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "cloud",
+        "Clouds",
+        "deployment_target",
+        "Deploy to SageMaker, Azure ML, Vertex AI or Hugging Face, and rent GPU machines from Lambda Cloud or RunPod.",
+        needs="An account at the provider. Azure ML and Vertex AI also need the provider's Python packages.",
+        provides={
+            "deployment_target": {
+                "aws_sagemaker": "AWS SageMaker",
+                "azure_ml": "Azure Machine Learning",
+                "gcp_vertex_ai": "Google Cloud Vertex AI",
+                "hf_inference_endpoints": "Hugging Face Inference Endpoints",
+            },
+            "compute_provider": {
+                "lambda": "Lambda Cloud GPU instances",
+                "runpod": "RunPod pods",
+            },
+        },
+    ),
 )
 
 

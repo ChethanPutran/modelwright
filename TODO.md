@@ -247,12 +247,13 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `hubs`: `plugins/modelwright-hubs`. Branch `feat/plugin-hubs`.
   - [x] Step 3, `labeling`: `plugins/modelwright-labeling`. Branch `feat/plugin-labeling`.
   - [x] Step 3, `datagen`: `plugins/modelwright-datagen`, the last of data. Branch `feat/plugin-datagen`.
+  - [x] Step 3, `cloud`: `plugins/modelwright-cloud`, the first of compute. Branch `feat/plugin-cloud`.
   - [ ] Step 3: compute and team features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [ ] MLflow tracking: the run store already keeps runs.
-  - [ ] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face): plugins can already add deployment targets.
-  - [ ] GPU rental (RunPod, Lambda).
+  - [x] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face).
+  - [x] GPU rental (RunPod, Lambda).
   - [x] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
   - [ ] The assistant and generators that call an outside language model service, so sending data out is installed on purpose.
   - [ ] The optional extras (boosting, Kubernetes, DeepSpeed), so they show in the UI. Kaggle and OpenML are done (`hubs`), and diffusers (`datagen`).

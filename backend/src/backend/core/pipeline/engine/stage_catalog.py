@@ -1382,7 +1382,7 @@ def _deployment() -> dict[str, Any]:
     k8s = {"deployment_target": ["kubernetes"]}
     local = {"deployment_target": ["local"]}
     clouds = cloud_catalog()
-    # An unavailable cloud target (SDK not installed) is listed, disabled, with the reason as its note.
+    # An unavailable cloud target (plugin or SDK not installed) is listed, disabled, with the reason as its note.
     targets += [_opt(t["id"], t["label"], disabled=not t["available"], note=t["reason"] or None) for t in clouds]
     targets += [_opt(k, v, disabled=True) for k, v in PLANNED_TARGETS.items() if k != "cloud"]
     cloud = {"deployment_target": [t["id"] for t in clouds]}

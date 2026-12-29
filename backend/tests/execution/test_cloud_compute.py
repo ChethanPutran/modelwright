@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from first_party_plugins import without_plugin_entries
 
 from backend.core.pipeline.compute import costs
 from backend.core.pipeline.compute.cloud import registry, ssh_gpu
-from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeError, ProvisionSpec
+from backend.core.pipeline.compute.cloud.base import (
+    CloudComputeConfigError,
+    CloudComputeError,
+    CloudMachine,
+    ProvisionSpec,
+)
 from backend.core.pipeline.compute.cloud.provisioning import CloudMachineStore, provision_machine, terminate_machine
 from backend.core.platform.config import settings
 
@@ -118,12 +125,30 @@ def test_failures_are_clear(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert store.all() == []
 
 
-def test_catalog_lists_the_targets_with_their_state_and_fields(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def no_plugin() -> Iterator[None]:
+    with without_plugin_entries("compute_provider"):
+        yield
+
+
+def test_a_machine_of_a_provider_whose_plugin_is_gone_is_kept_and_names_the_plugin(
+    tmp_path: Path, no_plugin: None
+) -> None:
+    store = CloudMachineStore(tmp_path / "m.json")
+    store.add(CloudMachine(id="m1", provider="runpod", host="", machine_id="runpod-a", gpu_count=1, gpu_hour_rate=0.7))
+    with pytest.raises(CloudComputeConfigError, match="Clouds plugin"):
+        asyncio.run(terminate_machine("m1", store))
+    assert store.all()[0].status == "running"  # it still runs, and is billed, at the provider
+
+
+def test_catalog_lists_the_targets_with_their_state_and_fields(
+    monkeypatch: pytest.MonkeyPatch, no_plugin: None
+) -> None:
     rows = {r["id"]: r for r in registry.catalog()}
     assert set(rows) == {"ssh", "lambda", "runpod"} and rows["ssh"]["state"] in ("available", "unavailable")
+    assert rows["lambda"]["state"] == rows["runpod"]["state"] == "unavailable"  # their plugin is not there
+    assert "Clouds plugin" in rows["runpod"]["reason"] and rows["runpod"]["fields"] == []
     assert [f["key"] for f in rows["ssh"]["fields"]] == ["host", "user"]
-    assert [f["key"] for f in rows["lambda"]["fields"]] == ["instance_type", "region"]
-    assert rows["runpod"]["state"] == "available" and "COMPUTE_RUNPOD_API_KEY" in rows["runpod"]["required_settings"]
     monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
     assert {r["id"]: r for r in registry.catalog()}["ssh"]["state"] == "unavailable"
 
@@ -203,3 +228,32 @@ def test_an_ssh_machine_installs_the_worker_package_first_when_one_is_set(
     )
     start = ssh.commands[-1]
     assert start.index("pip install") < start.index("example.com/backend-1.0.0") < start.index("node-agent")
+
+
+def test_a_new_machines_host_key_is_pinned_and_a_reused_address_forgotten(tmp_path: Path) -> None:
+    from backend.core.pipeline.compute.cloud.ssh_gpu import forget_host, pin_host_key
+
+    known = tmp_path / "compute_known_hosts"
+    pin_host_key("198.51.100.7", "ssh-ed25519", "AAAAold", known)
+    pin_host_key("198.51.100.8", "ssh-ed25519", "AAAAother", known)
+    assert oct(known.stat().st_mode & 0o777) == "0o600"
+    forget_host("198.51.100.7", known)  # a new instance got the address of a deleted one
+    assert known.read_text(encoding="utf-8") == "198.51.100.8 ssh-ed25519 AAAAother\n"
+    forget_host("203.0.113.9", tmp_path / "missing")  # nothing pinned yet: no error
+
+
+def test_the_pinning_policy_checks_later_logins_against_the_pinned_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Through paramiko itself: a key seen first is pinned; a different key for that host is refused afterwards."""
+    paramiko = pytest.importorskip("paramiko")
+    from backend.core.pipeline.compute.cloud import ssh_gpu
+
+    monkeypatch.setattr(settings, "USER_CONFIG_PATH", str(tmp_path))
+    key = paramiko.RSAKey.generate(1024)
+    changed = paramiko.RSAKey.generate(1024)
+    ssh_gpu.pin_host_key("198.51.100.7", key.get_name(), key.get_base64())
+    client = paramiko.SSHClient()
+    client.load_host_keys(str(ssh_gpu.known_hosts_path()))
+    keys = client.get_host_keys()
+    assert keys.check("198.51.100.7", key) and not keys.check("198.51.100.7", changed)

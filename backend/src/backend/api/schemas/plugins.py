@@ -33,6 +33,7 @@ PluginKindId = Literal[
     "scraper",
     "feature",
     "generator",
+    "compute_provider",
 ]
 
 

@@ -89,6 +89,7 @@ plugin-scrapers = ["modelwright-scrapers"]
 plugin-hubs = ["modelwright-hubs"]
 plugin-labeling = ["modelwright-labeling"]
 plugin-datagen = ["modelwright-datagen"]
+plugin-cloud = ["modelwright-cloud"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -149,6 +150,7 @@ modelwright-scrapers = { path = "../plugins/modelwright-scrapers", editable = tr
 modelwright-hubs = { path = "../plugins/modelwright-hubs", editable = true }
 modelwright-labeling = { path = "../plugins/modelwright-labeling", editable = true }
 modelwright-datagen = { path = "../plugins/modelwright-datagen", editable = true }
+modelwright-cloud = { path = "../plugins/modelwright-cloud", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },
