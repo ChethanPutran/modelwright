@@ -531,9 +531,10 @@ dependencies = [
     { name = "boto3" },
     { name = "cryptography" },
     { name = "datasets" },
+    { name = "docker" },
     { name = "fastapi" },
     { name = "httpx" },
-    { name = "mlflow" },
+    { name = "matplotlib" },
     { name = "numpy" },
     { name = "nvidia-ml-py" },
     { name = "pandas" },
@@ -618,6 +619,9 @@ plugin-labeling = [
 plugin-llm = [
     { name = "modelwright-llm" },
 ]
+plugin-mlflow = [
+    { name = "modelwright-mlflow" },
+]
 plugin-onnx = [
     { name = "modelwright-onnx" },
 ]
@@ -677,11 +681,12 @@ requires-dist = [
     { name = "cryptography", specifier = ">=50.0.1" },
     { name = "datasets", specifier = "==5.2.0" },
     { name = "deepspeed", marker = "extra == 'deepspeed'", specifier = ">=0.20.3" },
+    { name = "docker", specifier = ">=7.1" },
     { name = "fastapi", specifier = "==0.168.2" },
     { name = "google-cloud-storage", marker = "extra == 'cloud-storage'", specifier = ">=3" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "lightgbm", marker = "extra == 'boosting'", specifier = ">=4.7.0" },
-    { name = "mlflow", specifier = ">=3.16.1" },
+    { name = "matplotlib", specifier = ">=3.10" },
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
     { name = "modelwright-cloud", marker = "extra == 'plugin-cloud'", editable = "../plugins/modelwright-cloud" },
@@ -692,6 +697,7 @@ requires-dist = [
     { name = "modelwright-hubs", marker = "extra == 'plugin-hubs'", editable = "../plugins/modelwright-hubs" },
     { name = "modelwright-labeling", marker = "extra == 'plugin-labeling'", editable = "../plugins/modelwright-labeling" },
     { name = "modelwright-llm", marker = "extra == 'plugin-llm'", editable = "../plugins/modelwright-llm" },
+    { name = "modelwright-mlflow", marker = "extra == 'plugin-mlflow'", editable = "../plugins/modelwright-mlflow" },
     { name = "modelwright-onnx", marker = "extra == 'plugin-onnx'", editable = "../plugins/modelwright-onnx" },
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
     { name = "modelwright-rl", marker = "extra == 'plugin-rl'", editable = "../plugins/modelwright-rl" },
@@ -737,7 +743,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "cloud-storage"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3532,6 +3538,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "bitsandbytes", specifier = ">=0.49" }]
+
+[[package]]
+name = "modelwright-mlflow"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-mlflow" }
+dependencies = [
+    { name = "mlflow" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mlflow", specifier = ">=3.16.1" }]
 
 [[package]]
 name = "modelwright-onnx"

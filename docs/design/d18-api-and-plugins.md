@@ -258,7 +258,8 @@ answer 501, and its jobs fail, naming the plugin while none provides it. Kind `g
 `compute_provider` (plugin API 2.7) registers a `CloudComputeTarget` (`register_compute_provider`, `pipeline/compute/cloud`): a
 provider the Compute screen can rent GPU machines from. Kind `compute_runtime` (plugin API 2.8) registers a `Launcher` class
 (`register_compute_runtime`, `pipeline/compute/agent/launchers`): how a node's agent runs its workers; the agent's machine
-needs the plugin too. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+needs the plugin too. Kind `tracker` (plugin API 2.9) registers a `Tracker` (`register_tracker`, `core/platform/trackers.py`):
+each finished run is handed to its `log_run` in a thread, with the project's secrets masked; what it raises is only logged. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

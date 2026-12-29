@@ -97,7 +97,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.backends`, `platform.config`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.logging_config`, `platform.settings_catalog`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.backends`, `platform.config`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.logging_config`, `platform.settings_catalog`, `platform.storage`, `platform.trackers`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
 
 ### Imported by
 
@@ -206,6 +206,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_step_compute.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
+- `backend/tests/pipeline_engine/test_trackers.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
 - `backend/tests/plugins/test_missing_plugin.py`

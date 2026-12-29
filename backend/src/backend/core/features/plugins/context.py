@@ -47,6 +47,7 @@ from backend.core.platform.backends import (
 )
 from backend.core.platform.features import Feature, add_feature
 from backend.core.platform.first_party import is_installed, provider
+from backend.core.platform.trackers import Tracker, add_tracker
 
 if TYPE_CHECKING:
     from backend.core.features.samples.catalog import Guide, Sample
@@ -271,6 +272,11 @@ class PluginContext:
         the functions of its jobs. The core names the features it has routes for (``core/platform/features.py``)."""
         self._require_kind("feature")
         self._add_undo(lambda: add_feature(feature), f"feature {feature.id!r}")
+
+    def register_tracker(self, tracker: Tracker) -> None:
+        """Copy finished runs to another tool (kind ``tracker``): the platform hands every run that ended to it."""
+        self._require_kind("tracker")
+        self._add_undo(lambda: add_tracker(tracker), f"tracker {tracker.id!r}")
 
     def register_metric(self, metric: Metric) -> None:
         """Add an evaluation metric (kind ``metric``): computed for the tasks it names, labelled in reports, and

@@ -317,7 +317,7 @@ class Settings(BaseSettings):
     # MLflow
     # ---------------------------------------------------------
 
-    # A plain relative path is resolved under RUNTIME_PATH; URIs are kept.
+    # Where the mlflow plugin copies finished runs. A plain relative path is resolved under RUNTIME_PATH; URIs are kept.
     MLFLOW_TRACKING_URI: str = "mlruns"
 
     # ---------------------------------------------------------
@@ -432,8 +432,6 @@ def ensure_directories() -> None:
         settings.TEMP_PATH,
         settings.LOG_PATH,
     ]
-    if "://" not in settings.MLFLOW_TRACKING_URI:
-        directories.append(Path(settings.MLFLOW_TRACKING_URI))
 
     for directory in directories:
         try:

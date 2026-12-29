@@ -62,6 +62,7 @@ KIND_LABELS = {
     "generator": "Data generators",
     "compute_provider": "GPU rental",
     "compute_runtime": "Worker runtimes",
+    "tracker": "Experiment trackers",
 }
 PLUGINS_OFF = "Plugins are turned off on this server."
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")

@@ -54,6 +54,7 @@ None.
 - `backend/tests/pipeline_engine/test_run_redaction.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
+- `backend/tests/pipeline_engine/test_trackers.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
