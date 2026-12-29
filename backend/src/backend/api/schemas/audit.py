@@ -32,6 +32,8 @@ class AuditActionOption(Contract):
         "plugin_installed",
         "plugin_enabled",
         "plugin_disabled",
+    "plugin_changed",
+    "plugin_uninstalled",
         "dataset_imported",
         "dataset_deleted",
         "run_started",
