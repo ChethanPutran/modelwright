@@ -40,7 +40,7 @@ export default function WorkersTable({ workers, onAction }) {
               <TableCell>{usesText(w)}</TableCell>
               <TableCell>
                 <StatusDot status={UNIT_TONE[w.state] || w.state} label={UNIT_LABEL[w.state] || w.state} variant="inline" />
-                {detail && <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{detail}</Typography>}
+                {detail && <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{detail}</Typography>}
               </TableCell>
               <TableCell align="right">{w.active_steps}</TableCell>
               <TableCell>{w.last_seen_at ? formatAgo(w.last_seen_at) : '—'}</TableCell>

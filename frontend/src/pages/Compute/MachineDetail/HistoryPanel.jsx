@@ -50,7 +50,7 @@ export default function HistoryPanel({ machineId, counts }) {
       title="History"
       actions={(
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {summary && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{`last 24 h: ${summary}`}</Typography>}
+          {summary && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{`last 24 h: ${summary}`}</Typography>}
           <SegmentedControl variant="pill" small value={status} onChange={(s) => choose(s, hours)} options={HISTORY_STATUSES} ariaLabel="Status" />
           <SegmentedControl variant="pill" small value={hours} onChange={(h) => choose(status, h)} options={HISTORY_WINDOWS} ariaLabel="Time window" />
         </Box>
@@ -80,7 +80,7 @@ export default function HistoryPanel({ machineId, counts }) {
                 <TableCell><StatusDot status={s.status} label={statusLabel(s.status)} variant="inline" /></TableCell>
                 <TableCell>
                   {s.label}
-                  {s.error && <Typography component="span" title={s.error} sx={{ display: 'block', fontSize: 11, color: 'error.main', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.error}</Typography>}
+                  {s.error && <Typography component="span" title={s.error} sx={{ display: 'block', fontSize: 12, color: 'error.main', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.error}</Typography>}
                 </TableCell>
                 <TableCell>{s.project_name}</TableCell>
                 <TableCell>{s.unit_id ? s.unit_id.split('/').slice(1).join('/') : '—'}</TableCell>

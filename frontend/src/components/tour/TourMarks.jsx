@@ -9,7 +9,7 @@ function NumberDisc({ n, sx }) {
       aria-hidden
       sx={{
         width: 20, height: 20, flex: '0 0 20px', borderRadius: '50%', bgcolor: 'primary.fill', color: 'primary.contrastText',
-        fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', ...sx,
+        fontSize: 12, fontWeight: 700, lineHeight: '20px', textAlign: 'center', ...sx,
       }}
     >
       {n}

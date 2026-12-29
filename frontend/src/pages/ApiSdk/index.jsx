@@ -45,9 +45,7 @@ export default function ApiSdk() {
       <Callout tone="info" sx={{ p: '9px 12px' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span>You need an API token to log in. Tokens are created and revoked in</span>
-          <Link component={RouterLink} to="/team" underline="always" sx={{
-            color: "primary.dark"
-          }}>Team › API tokens</Link>
+          <Link component={RouterLink} to="/team" underline="always" sx={{ color: 'primary.dark' }}>Team and access › API tokens</Link>
           <span>.</span>
           {!info.docs_url && <span>Interactive docs are off on this server; the schema is at</span>}
           {!info.docs_url && <Link href={info.openapi_url} target="_blank" rel="noreferrer">openapi.json</Link>}
@@ -74,7 +72,7 @@ export default function ApiSdk() {
           key={s.title}
           variant="card"
           title={s.title}
-          actions={<Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{versionLine(cli)}</Typography>}
+          actions={<Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{versionLine(cli)}</Typography>}
           sx={{ gap: '8px' }}
         >
           <CodeBlock look="design" code={s.code} />

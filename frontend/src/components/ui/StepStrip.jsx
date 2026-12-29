@@ -22,13 +22,13 @@ export default function StepStrip({ steps, look }) {
         const last = i === steps.length - 1;
         return (
           <Box key={s.key} role="listitem" sx={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 0', minWidth: 0 }}>
-            <Box component="span" aria-hidden sx={{ width: 20, height: 20, flex: '0 0 20px', borderRadius: '50%', bgcolor: design ? fill : TONE_COLOR[tone], color: 'background.paper', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box component="span" aria-hidden sx={{ width: 20, height: 20, flex: '0 0 20px', borderRadius: '50%', bgcolor: design ? fill : TONE_COLOR[tone], color: 'background.paper', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {MARK[tone]}
             </Box>
             {design ? (
               <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <Box component="span" sx={{ fontWeight: 600, color: nameColor }}>{s.name}</Box>
-                {s.sub && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{s.sub}</Box>}
+                {s.sub && <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{s.sub}</Box>}
               </Box>
             ) : (
               <Box sx={{ minWidth: 0 }}>

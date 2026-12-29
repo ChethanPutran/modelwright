@@ -38,7 +38,7 @@ export default function Bundles() {
         <Box sx={{ p: '16px 20px 12px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: 1, borderColor: 'divider' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
             <Typography id="bundle-title" sx={{ fontSize: 15, fontWeight: 700, lineHeight: 'normal' }}>Project bundle</Typography>
-            <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>
               {`Move "${data?.projectName || 'this project'}" to another machine or share it with a class`}
             </Typography>
           </Box>

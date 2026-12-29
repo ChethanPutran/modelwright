@@ -31,7 +31,7 @@ export default function VersionTable({ versions, selected, onSelect, metricLabel
   return (
     <>
       <Box role="table" aria-label="Versions" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
-        <Box role="row" sx={{ ...rowSx(cols), p: '8px 16px', fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
+        <Box role="row" sx={{ ...rowSx(cols), p: '8px 16px', fontSize: 12, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
           <span>Version</span><span>Stage</span><span>From</span>
           {metricKeys.map((k) => <span key={k}>{metricLabels[k] || keyLabel(k)}</span>)}
           <span>Size</span><span>Created</span>
@@ -55,7 +55,7 @@ export default function VersionTable({ versions, selected, onSelect, metricLabel
         ))}
       </Box>
       {provisional && (
-        <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary', mt: '-8px', lineHeight: 'normal' }}>
+        <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary', mt: '-8px', lineHeight: 'normal' }}>
           * validation accuracy so far; final metrics come from the Evaluate step.
         </Typography>
       )}

@@ -85,7 +85,7 @@ export default function MachineDetail() {
           <Box sx={{ flex: 1 }} />
           {m?.usage && METERS.map(([key, label]) => (
             <Box key={key} sx={{ width: 120 }}>
-              <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Typography>
               <UsageMeter percent={m.usage[key]} labelWidth={30} trackColor="background.track" tip={`${label} ${m.usage[key] === null || m.usage[key] === undefined ? 'not available' : `${Math.round(m.usage[key])}%`}`} />
             </Box>
           ))}
@@ -100,7 +100,7 @@ export default function MachineDetail() {
         variant="card"
         title="Workers"
         actions={!d.node && m?.editable && d.workers.length > 0 ? ( // editable: shared workers, where nodes exist
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Add it as a node under Compute › Nodes and workers to manage its workers</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Add it as a node under Compute › Nodes and workers to manage its workers</Typography>
         ) : null}
         sx={{ pb: '6px' }}
       >
@@ -110,7 +110,7 @@ export default function MachineDetail() {
       <Panel
         variant="card"
         title="Reachability"
-        actions={d.checks_at ? <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{`checked ${formatTime(d.checks_at)}, when its agent started`}</Typography> : null}
+        actions={d.checks_at ? <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{`checked ${formatTime(d.checks_at)}, when its agent started`}</Typography> : null}
       >
         {d.checks.length
           ? <Box><ReachabilityChecks checks={d.checks} /></Box>

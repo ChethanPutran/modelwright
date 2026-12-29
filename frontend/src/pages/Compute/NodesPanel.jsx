@@ -52,7 +52,7 @@ function UnitsTable({ node, onAction }) {
             <TableCell>
               <StatusDot status={UNIT_TONE[u.state] || u.state} label={UNIT_LABEL[u.state] || u.state} variant="inline" />
               {(u.message || u.restarts > 0) && (
-                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>
+                <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>
                   {[u.message, u.restarts ? `${u.restarts} restart${u.restarts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}
                 </Typography>
               )}
@@ -176,7 +176,7 @@ export default function NodesPanel({ onMessage, onRegister }) {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Link component={RouterLink} to={machinePath(node.id)} underline="hover" color="inherit" sx={{ fontWeight: 600 }}>{node.name}</Link>
             <StatusDot status={NODE_TONE[node.status] || node.status} label={NODE_LABEL[node.status] || node.status} variant="inline" />
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               {[
                 node.kind, `runtime ${node.runtime_resolved || node.runtime}`,
                 node.applied_version !== null && node.applied_version < node.plan_version ? 'applying the latest plan' : null,
@@ -200,7 +200,7 @@ export default function NodesPanel({ onMessage, onRegister }) {
             <Box key={d.id} sx={{ py: 0.5 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Link component={RouterLink} to={machinePath(d.id)} underline="hover" color="inherit" sx={{ fontSize: 13 }}>{d.id}</Link>
-              <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                 {`${d.gpus.length} GPU${d.gpus.length === 1 ? '' : 's'} · ${d.workers} worker${d.workers === 1 ? '' : 's'} · seen ${formatAgo(d.last_seen)}`}
               </Typography>
               <Can action="write" platform what="add a node">

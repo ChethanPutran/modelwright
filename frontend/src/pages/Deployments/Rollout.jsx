@@ -135,7 +135,7 @@ function RolloutDetail({ rolloutId }) {
                 bgcolor: current ? 'chart.orangeTint' : 'background.paper',
               }}>
                 <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{`${st.percent}%`}</Typography>
-                <Typography component="span" sx={{ fontSize: 11, lineHeight: 'normal', color: current ? 'warning.main' : 'text.secondary' }}>
+                <Typography component="span" sx={{ fontSize: 12, lineHeight: 'normal', color: current ? 'warning.main' : 'text.secondary' }}>
                   {stageText(st, i, data.stages)}
                 </Typography>
               </Box>
@@ -152,7 +152,7 @@ function RolloutDetail({ rolloutId }) {
                 <Box component="span" sx={{ fontWeight: 600, flexGrow: 1 }}>{g.label}</Box>
                 <Box component="span" sx={{ color: GUARD[g.status]?.color }}>{GUARD[g.status]?.text}</Box>
               </Box>
-              <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{g.detail}</Box>
+              <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{g.detail}</Box>
             </Box>
           ))}
           <Box sx={{ p: '8px 10px', borderRadius: '8px', bgcolor: 'graph.noteBg', color: 'graph.noteText', fontSize: 12, lineHeight: 1.45 }}>

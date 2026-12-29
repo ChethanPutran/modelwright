@@ -15,7 +15,7 @@ export default function UsageMeter({ percent, label, tip, warnAt = 75, dangerAt 
       </Box>
       <Typography
         component="span"
-        sx={{ fontSize: 11, width: labelWidth, flexShrink: 0, textAlign: 'right', color: !missing && value >= dangerAt ? 'error.main' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+        sx={{ fontSize: 12, width: labelWidth, flexShrink: 0, textAlign: 'right', color: !missing && value >= dangerAt ? 'error.main' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
       >
         {missing ? '—' : (label ?? `${Math.round(value)}%`)}
       </Typography>

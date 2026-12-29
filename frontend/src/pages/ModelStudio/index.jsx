@@ -910,7 +910,7 @@ function Studio({ graphId }) {
         {panel === 'problems' && (
           <Box
             sx={{
-              position: 'absolute', left: 16, bottom: 14, zIndex: 5, display: 'flex', gap: '12px', fontSize: 11, color: 'text.secondary',
+              position: 'absolute', left: 16, bottom: 14, zIndex: 5, display: 'flex', gap: '12px', fontSize: 12, color: 'text.secondary',
               bgcolor: 'background.paper', p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
             }}
           >

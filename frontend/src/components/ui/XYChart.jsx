@@ -72,7 +72,7 @@ export default function XYChart({
       {showLegend && (
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 0.5 }}>
           {series.map((s, i) => (
-            <Typography key={s.id} component="span" sx={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+            <Typography key={s.id} component="span" sx={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
               <Box component="span" sx={{ width: 10, height: 3, borderRadius: 1, bgcolor: color(s.color, i) }} />
               {s.label}
             </Typography>
@@ -98,12 +98,12 @@ export default function XYChart({
             <g key={g}>
               <line x1={pad.left} x2={W - pad.right} y1={sy(g)} y2={sy(g)} stroke={gridColor} strokeWidth="1" />
               <text x={yLabelAt ? yLabelAt.x : pad.left - 6} y={sy(g) + (yLabelAt?.dy ?? 3)} textAnchor={yLabelAt?.anchor || (yLabelAt ? 'start' : 'end')}
-                    fontSize="10" fill={text}>{yFormat(g)}</text>
+                    fontSize="12" fill={text}>{yFormat(g)}</text>
             </g>
           ))}
           {card && <line x1={pad.left} x2={W - pad.right} y1={H - pad.bottom} y2={H - pad.bottom} stroke={theme.palette.line.control} />}
           {bottomTicks.map((t, i) => (
-            <text key={`${t.value}-${t.label}`} x={sx(t.value)} y={H - (xLabelOffset ?? (card ? 8 : 6))} fontSize="10" fill={text}
+            <text key={`${t.value}-${t.label}`} x={sx(t.value)} y={H - (xLabelOffset ?? (card ? 8 : 6))} fontSize="12" fill={text}
                   textAnchor={t.anchor || (i === 0 && bottomTicks.length > 1 ? 'start' : i === bottomTicks.length - 1 && i > 0 ? 'end' : 'middle')}>
               {t.label}
             </text>
@@ -114,14 +114,14 @@ export default function XYChart({
                     strokeDasharray={m.dash || '2 3'} />
               <title>{m.label}</title>
               {(m.notes || []).map((n) => (
-                <text key={n.text} x={sx(m.x) + 7} y={n.y} fontSize="10" fill={theme.palette.text.primary}>{n.text}</text>
+                <text key={n.text} x={sx(m.x) + 7} y={n.y} fontSize="12" fill={theme.palette.text.primary}>{n.text}</text>
               ))}
             </g>
           ))}
           {refLines.map((r) => (
             <g key={`${r.y}-${r.label}`}>
               <line x1={pad.left} x2={W - pad.right} y1={sy(r.y)} y2={sy(r.y)} stroke={color(r.color || 'error', 0)} strokeWidth="1.5" strokeDasharray="5 4" />
-              {r.label && <text x={pad.left + 4} y={sy(r.y) - 5} fontSize="10" fill={theme.palette.text.primary}>{r.label}</text>}
+              {r.label && <text x={pad.left + 4} y={sy(r.y) - 5} fontSize="12" fill={theme.palette.text.primary}>{r.label}</text>}
             </g>
           ))}
           {series.map((s, i) => {
@@ -139,7 +139,7 @@ export default function XYChart({
                   const right = sx(last.x) + 6 + s.endLabel.length * 5.5 <= W - pad.right;
                   return (
                     <text x={sx(last.x) + (right ? 6 : -6)} y={sy(last.y) + (right ? -2 : 12)} textAnchor={right ? 'start' : 'end'}
-                          fontSize="10" fill={theme.palette.text.primary}>{s.endLabel}</text>
+                          fontSize="12" fill={theme.palette.text.primary}>{s.endLabel}</text>
                   );
                 })()}
                 {s.labelLast && pts.length > 0 && (() => {
@@ -147,7 +147,7 @@ export default function XYChart({
                   return (
                     <g>
                       <circle cx={sx(last.x)} cy={sy(last.y)} r={4} fill={c} stroke={theme.palette.background.paper} strokeWidth={2} />
-                      <text x={sx(last.x) + 8} y={sy(last.y) + 4} fontSize="11" fill={theme.palette.text.primary}>{(s.labelFormat || yFormat)(last.y)}</text>
+                      <text x={sx(last.x) + 8} y={sy(last.y) + 4} fontSize="12" fill={theme.palette.text.primary}>{(s.labelFormat || yFormat)(last.y)}</text>
                     </g>
                   );
                 })()}
@@ -161,7 +161,7 @@ export default function XYChart({
                   </circle>
                 ))}
                 {pts.filter((p) => p.label).map((p) => (
-                  <text key={`label-${p.x}`} x={sx(p.x)} y={sy(p.y) - 12} textAnchor="middle" fontSize="11" fontWeight="600" fill={theme.palette.text.primary}>{p.label}</text>
+                  <text key={`label-${p.x}`} x={sx(p.x)} y={sy(p.y) - 12} textAnchor="middle" fontSize="12" fontWeight="600" fill={theme.palette.text.primary}>{p.label}</text>
                 ))}
               </g>
             );

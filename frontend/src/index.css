@@ -1,7 +1,7 @@
 body {
   margin: 0;
   /* The designs' font stack (as FONT_STACK in components/Theme.jsx), for text outside MUI typography too. */
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif;
+  font-family: 'Inter Variable', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* The page colour comes from the MUI theme (light or dark appearance). */

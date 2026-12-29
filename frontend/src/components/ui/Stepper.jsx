@@ -16,7 +16,7 @@ export default function Stepper({ steps, active }) {
         const state = i < active ? 'done' : i === active ? 'current' : 'todo';
         return (
           <Box component="li" key={label} aria-current={i === active ? 'step' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flex: '1 1 0', minWidth: 0 }}>
-            <Box component="span" aria-hidden sx={{ width: 22, height: 22, flex: '0 0 22px', borderRadius: '50%', fontSize: 11, fontWeight: 700, lineHeight: 'normal', display: 'flex', alignItems: 'center', justifyContent: 'center', ...MARK[state] }}>
+            <Box component="span" aria-hidden sx={{ width: 22, height: 22, flex: '0 0 22px', borderRadius: '50%', fontSize: 12, fontWeight: 700, lineHeight: 'normal', display: 'flex', alignItems: 'center', justifyContent: 'center', ...MARK[state] }}>
               {state === 'done' ? '✓' : i + 1}
             </Box>
             <Typography noWrap sx={{ fontSize: 12, lineHeight: 'normal', fontWeight: i === active ? 700 : 400, color: i > active ? 'text.secondary' : 'text.primary' }}>{label}</Typography>

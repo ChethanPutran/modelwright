@@ -17,7 +17,7 @@ export default function StepTable({ steps, etaSeconds, now }) {
   const bars = timelineBars(steps, now, { until: etaSeconds ? now + etaSeconds * 1000 : undefined });
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }} role="table" aria-label="Steps">
-      <Box role="row" sx={{ ...grid, py: '8px', fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
+      <Box role="row" sx={{ ...grid, py: '8px', fontSize: 12, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
         <span>Step</span><span>Timeline</span><Box component="span" sx={{ textAlign: 'right' }}>Time</Box>
       </Box>
       {bars.map(({ step, left, width }) => {
@@ -30,7 +30,7 @@ export default function StepTable({ steps, etaSeconds, now }) {
               <Box component="span" sx={{ minWidth: 0 }}>
                 {step.name}
                 {step.ran_on && (
-                  <Box component="span" title={`Ran on ${step.ran_on}`} sx={{ display: 'block', fontSize: 11, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Box component="span" title={`Ran on ${step.ran_on}`} sx={{ display: 'block', fontSize: 12, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {admin
                       ? <Link component={RouterLink} to={machinePath(step.ran_on)} underline="hover" color="inherit">{step.ran_on}</Link>
                       : step.ran_on}

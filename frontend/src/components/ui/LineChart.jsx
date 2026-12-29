@@ -56,7 +56,7 @@ export default function LineChart({
       {legend && series.length > 1 && (
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'flex-end', mb: 0.5 }}>
           {series.map((s, i) => (
-            <Box key={s.key} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 11 }}>
+            <Box key={s.key} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 12 }}>
               <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: color(i) }} />
               {s.label}
             </Box>

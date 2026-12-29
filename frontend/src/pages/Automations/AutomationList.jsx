@@ -47,7 +47,7 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
         {templates.map((t) => (
           <MenuItem key={t.id} onClick={() => { setAnchor(null); onTemplate(t); }} sx={{ display: 'block', maxWidth: 360, whiteSpace: 'normal' }}>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography>
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{t.description}</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{t.description}</Typography>
           </MenuItem>
         ))}
       </Menu>

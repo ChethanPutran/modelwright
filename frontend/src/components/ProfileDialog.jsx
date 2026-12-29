@@ -1,5 +1,5 @@
 // Edit your own profile (display name and email): PATCH /auth/me. The sign-in identity and the role are not editable
-// here (an admin changes the role on the Access page).
+// here (an admin changes the role on the Team and access page).
 import { useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import { apiService } from '../services/api.jsx';

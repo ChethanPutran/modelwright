@@ -914,7 +914,7 @@ export const BuilderTab = ({
         <Box sx={{ flexGrow: 1, position: 'relative', minHeight: 520, display: 'flex' }}>
           <PipelineVisualizer nodes={canvasNodes} edges={[...edges, ...drafts.edges]} selectedId={null} origin={{ x: 0, y: 0 }} dots="graph.diffDot" />
           <Box sx={{
-            position: 'absolute', left: 20, bottom: 16, fontSize: 11, color: 'text.secondary', lineHeight: 'normal',
+            position: 'absolute', left: 20, bottom: 16, fontSize: 12, color: 'text.secondary', lineHeight: 'normal',
             bgcolor: (t) => alpha(t.palette.background.paper, 0.92), border: 1, borderColor: 'divider', borderRadius: '6px', p: '5px 10px',
           }}
           >
@@ -983,7 +983,7 @@ export const BuilderTab = ({
               onPaneClick={() => { setSelectedId(null); setDismissedRunId(runningId); }} />
             {!saved && (
               <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
-                <Typography sx={{ fontSize: 11, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>
                 <Can action="write" what="save a pipeline"><Button size="small" onClick={onSave} disabled={!pipeline.length}>Save to history</Button></Can>
                 <ActionButton icon={FileDownloadOutlined} label="Export" onClick={handleExport} disabled={!pipeline.length}/>
                 <Button size="small" onClick={handleImport}>Import</Button>

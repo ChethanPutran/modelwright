@@ -34,11 +34,11 @@ export default function CurrentJobsTable({ jobs, machineId, now }) {
             <TableRow key={j.job_id}>
               <TableCell>
                 <StatusDot status={TONE[j.state] || j.state} label={statusLabel(j.state)} variant="inline" />
-                {j.waiting_reason && <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{j.waiting_reason}</Typography>}
+                {j.waiting_reason && <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{j.waiting_reason}</Typography>}
               </TableCell>
               <TableCell>
                 {j.label}
-                {rank && <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{rank}</Typography>}
+                {rank && <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{rank}</Typography>}
               </TableCell>
               <TableCell>{j.project_name}</TableCell>
               <TableCell>{j.unit_id ? j.unit_id.split('/').slice(1).join('/') : '—'}</TableCell>

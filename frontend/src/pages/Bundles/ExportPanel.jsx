@@ -49,10 +49,10 @@ export default function ExportPanel({ preview, onCancel }) {
           </Box>
           <b>{`Total ${formatBytes(totalOf(preview, choice))}`}</b>
         </Box>
-        <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           One signed file with a SHA-256 hash for every item, so the importer can check nothing was changed.
         </Box>
-        <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           Import shows a preview first: which items are new, which already exist at another version, and which names
           clash. You choose keep, replace or rename for each.
         </Box>

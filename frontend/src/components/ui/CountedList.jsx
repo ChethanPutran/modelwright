@@ -11,7 +11,7 @@ function Row({ it, value, onChange }) {
       sx={{ height: 28, px: 1.25, borderRadius: '6px', mb: '1px', '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.fill', color: 'primary.contrastText' } }}
     >
       <Typography noWrap sx={{ fontSize: 13, flex: 1 }}>{it.label}</Typography>
-      {it.count != null && <Typography sx={{ fontSize: 11, opacity: 0.75 }}>{it.count}</Typography>}
+      {it.count != null && <Typography sx={{ fontSize: 12, opacity: 0.75 }}>{it.count}</Typography>}
     </ListItemButton>
   );
 }
@@ -29,7 +29,7 @@ export default function CountedList({ items, value, onChange, sx }) {
       {blocks.map((b, i) => (b.group ? (
         <Box key={`${b.group}-${i}`} role="group" aria-label={b.group}
              sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', p: '4px', mb: '8px', bgcolor: 'background.paper' }}>
-          <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', px: 0.75, pt: '2px', pb: '4px' }}>{b.group}</Typography>
+          <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', px: 0.75, pt: '2px', pb: '4px' }}>{b.group}</Typography>
           {b.items.map((it) => <Row key={it.id} it={it} value={value} onChange={onChange} />)}
         </Box>
       ) : b.items.map((it) => <Row key={it.id} it={it} value={value} onChange={onChange} />)))}

@@ -184,7 +184,7 @@ export default function Monitoring() {
                   {m.drift.map((d) => (
                     <TableRow key={d.input}>
                       <TableCell>{d.input}</TableCell>
-                      <TableCell sx={{ fontSize: 11, color: 'text.secondary' }}>{d.measure.toUpperCase()}</TableCell>
+                      <TableCell sx={{ fontSize: 12, color: 'text.secondary' }}>{d.measure.toUpperCase()}</TableCell>
                       <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{d.score}</TableCell>
                       <TableCell sx={{ color: STATUS[d.status]?.color }} title={d.since ? `since ${formatTime(d.since)}` : undefined}>
                         {statusText(d.status)}
@@ -205,7 +205,7 @@ export default function Monitoring() {
                     </Box>
                     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                       <span>{a.message}</span>
-                      <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{alertWhen(a)}</Box>
+                      <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{alertWhen(a)}</Box>
                     </Box>
                   </Box>
                 );

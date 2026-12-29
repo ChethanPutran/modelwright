@@ -8,7 +8,7 @@ import ToggleSwitch from '../../components/ui/ToggleSwitch';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import { compactNumber } from '../../utils/format';
 
-const hint = { fontSize: 11, color: 'text.secondary' };
+const hint = { fontSize: 12, color: 'text.secondary' };
 // The designs' .inp: 26 px plus its border, 8 px side padding.
 const fieldBox = {
   height: 28, border: 1, borderColor: 'line.frame', borderRadius: '5px', fontSize: 12, bgcolor: 'background.paper',
@@ -160,7 +160,7 @@ export default function RecipeForm({ sections, settings: saved, onChange, lrSche
       {sections.map((sec) => (
         <Box key={sec.title} component="section" aria-label={sec.title}
              sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: '9px', gridColumn: sec.full_width ? '1 / -1' : undefined }}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>{sec.title}</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>{sec.title}</Box>
           {sec.fields.map((f) => (f.control === 'cards' ? <Cards key={f.key} field={f} settings={settings} set={set} /> : (
             <Box key={f.key} sx={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 12 }}>
               <Box component="span" sx={{ flex: '0 0 118px', width: 118, color: 'text.secondary' }}>{f.label}</Box>

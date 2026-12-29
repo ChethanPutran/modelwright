@@ -14,7 +14,7 @@ export default function MentionMenu({ options, selected, open, onPick }) {
             bgcolor: i === selected ? 'action.selected' : 'transparent', '&:hover': { bgcolor: 'action.hover' } }}>
           <InitialsAvatar name={m.name} id={m.user_id} size={20} />
           <Typography sx={{ fontSize: 12, flex: 1 }}>{m.name}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{`@${m.handle} · ${m.role}`}</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{`@${m.handle} · ${m.role}`}</Typography>
         </Box>
       ))}
     </Paper>

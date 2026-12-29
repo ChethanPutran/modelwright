@@ -14,7 +14,7 @@ export const ASSISTANT_WIDTH = 340;
 const MARK = { done: ['✓', 'success.main'], problem: ['!', 'error.main'], open: ['○', 'text.tertiary'] };
 // The reply's buttons keep the message's line height, as the design's native buttons do.
 const REPLY_BUTTON_SX = { ...smallButtonSx, lineHeight: 'inherit' };
-const CHIP_SX = { fontSize: 11, p: '1px 6px', borderRadius: '4px', lineHeight: 'inherit', fontFamily: 'inherit' };
+const CHIP_SX = { fontSize: 12, p: '1px 6px', borderRadius: '4px', lineHeight: 'inherit', fontFamily: 'inherit' };
 
 function DraftSteps({ proposal, onAccept, onEdit }) {
   const accepted = new Set(proposal.applied_step_ids || []);
@@ -51,7 +51,7 @@ function AssistantReply({ message, onAccept, onEdit, onApplyFix, onShowFiles }) 
         </Box>
       ))}
       {evidence.filter((e) => !e.files?.length).map((e) => (
-        <Box key={e.label} component="span" sx={{ fontSize: 11, color: 'assistant.text', bgcolor: 'assistant.tint', p: '4px 8px', borderRadius: '6px' }}>{`Based on: ${e.label}`}</Box>
+        <Box key={e.label} component="span" sx={{ fontSize: 12, color: 'assistant.text', bgcolor: 'assistant.tint', p: '4px 8px', borderRadius: '6px' }}>{`Based on: ${e.label}`}</Box>
       ))}
       {(fixes.length > 0 || files.length > 0) && (
         <Box sx={{ display: 'flex', gap: '6px' }}>
@@ -81,7 +81,7 @@ export default function AssistantChat({ messages, busy, onSend, onAccept, onAppl
         <>
           <DesignIcon name="sparkle" size={16} color="assistant.mark" />
           <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal', flexGrow: 1 }}>Assistant</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>Proposals only, you approve</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>Proposals only, you approve</Typography>
         </>
       )}
       bodySx={{ p: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
@@ -99,7 +99,7 @@ export default function AssistantChat({ messages, busy, onSend, onAccept, onAppl
         {suggestions.length > 0 && (
           <Box sx={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {suggestions.map((s) => (
-              <ButtonBase key={s} onClick={() => send(s)} sx={{ fontSize: 11, p: '3px 8px', borderRadius: '10px', border: 1, borderColor: 'control', bgcolor: 'background.paper', fontFamily: 'inherit', lineHeight: 'normal' }}>{s}</ButtonBase>
+              <ButtonBase key={s} onClick={() => send(s)} sx={{ fontSize: 12, p: '3px 8px', borderRadius: '10px', border: 1, borderColor: 'control', bgcolor: 'background.paper', fontFamily: 'inherit', lineHeight: 'normal' }}>{s}</ButtonBase>
             ))}
           </Box>
         )}

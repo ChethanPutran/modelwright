@@ -1,29 +1,30 @@
-// API tokens: the table, the "New token" dialog and the dialog that shows a new token once. Used by Access and Team.
+// API tokens: the table, the "New token" dialog and the dialog that shows a new token once.
 import { useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, MenuItem, Stack, Table,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, MenuItem, Stack, Table,
   TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { ContentCopy, DeleteOutlineOutlined } from '@mui/icons-material';
+import { ContentCopy } from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import { errorText as errText } from '../../utils/plannedAction';
-import { formatLastSeen, formatShortDate, formatTime } from '../../utils/format';
+import { formatLastSeen, formatShortDate } from '../../utils/format';
 import useConfirm from '../../components/ui/useConfirm';
 import { compactTableSx } from '../../components/ui/compactStyles';
 import { MONO_STACK } from '../../components/Theme';
+import { roleLabel } from './roles';
 
-const fmtDate = (iso) => formatTime(iso) || '—';
-const STATE_COLOR = { active: 'success', expired: 'warning', revoked: 'default' };
-
-// The Team screen's short form: name and prefix, role, created, last used and a Revoke link.
-function CompactTokenTable({ tokens, onRevoke }) {
+// Name and prefix, owner (when `users` says who they are), role, dates and a Revoke link.
+function Rows({ tokens, users, roles, onRevoke }) {
+  const owner = (id) => users.find((u) => u.id === id)?.name || id;
   return (
     <Table size="small" sx={compactTableSx} aria-label="API tokens">
       <TableHead>
         <TableRow>
           <TableCell>Name</TableCell>
+          {users && <TableCell>Owner</TableCell>}
           <TableCell>Role</TableCell>
           <TableCell>Created</TableCell>
+          <TableCell>Expires</TableCell>
           <TableCell>Last used</TableCell>
           <TableCell />
         </TableRow>
@@ -33,11 +34,13 @@ function CompactTokenTable({ tokens, onRevoke }) {
           <TableRow key={t.id}>
             <TableCell>
               <Box component="span" sx={{ fontWeight: 600 }}>{t.name}</Box>{' '}
-              <Typography component="span" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: '1.55 !important', color: 'text.secondary' }}>{`${t.prefix}…`}</Typography>
+              <Typography component="span" sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: '1.55 !important', color: 'text.secondary' }}>{`${t.prefix}…`}</Typography>
             </TableCell>
-            <TableCell>{t.role}</TableCell>
-            <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatShortDate(t.created_at)}</TableCell>
-            <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatLastSeen(t.last_used_at) || 'never'}</TableCell>
+            {users && <TableCell>{owner(t.user_id)}</TableCell>}
+            <TableCell>{roleLabel(roles, t.role)}</TableCell>
+            <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{formatShortDate(t.created_at)}</TableCell>
+            <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{t.expires_at ? formatShortDate(t.expires_at) : 'never'}</TableCell>
+            <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{formatLastSeen(t.last_used_at) || 'never'}</TableCell>
             <TableCell>
               {t.state === 'active' ? (
                 <Link component="button" underline="none" color="error" sx={{ fontSize: 12 }} onClick={() => onRevoke(t)}>Revoke</Link>
@@ -51,7 +54,7 @@ function CompactTokenTable({ tokens, onRevoke }) {
 }
 
 /** The tokens and a Revoke action that asks first; `onRevoke(token)` runs once the user agreed. */
-export function TokenTable({ tokens, users, onRevoke, compact = false }) {
+export function TokenTable({ tokens, users, roles, onRevoke }) {
   const [confirm, confirmDialog] = useConfirm();
   const revoke = async (token) => {
     const ok = await confirm({
@@ -61,55 +64,8 @@ export function TokenTable({ tokens, users, onRevoke, compact = false }) {
     });
     if (ok) onRevoke(token);
   };
-  if (!tokens.length) return (
-    <Typography sx={{
-      color: "text.secondary"
-    }}>No tokens yet.</Typography>
-  );
-  const Rows = compact ? CompactTokenTable : FullTokenTable;
-  return <>{confirmDialog}<Rows tokens={tokens} users={users} onRevoke={revoke} /></>;
-}
-
-function FullTokenTable({ tokens, users, onRevoke }) {
-  const owner = (id) => users?.find((u) => u.id === id)?.name;
-  return (
-    <Table size="small">
-      <TableHead>
-        <TableRow>
-          <TableCell>Name</TableCell>
-          {users && <TableCell>Owner</TableCell>}
-          <TableCell>Starts with</TableCell>
-          <TableCell>Role</TableCell>
-          <TableCell>State</TableCell>
-          <TableCell>Expires</TableCell>
-          <TableCell>Last used</TableCell>
-          <TableCell />
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {tokens.map((t) => (
-          <TableRow key={t.id}>
-            <TableCell>{t.name}</TableCell>
-            {users && <TableCell>{owner(t.user_id) || t.user_id}</TableCell>}
-            <TableCell sx={{ fontFamily: 'monospace' }}>{t.prefix}…</TableCell>
-            <TableCell>{t.role}</TableCell>
-            <TableCell><Chip size="small" label={t.state} color={STATE_COLOR[t.state]} /></TableCell>
-            <TableCell>{t.expires_at ? fmtDate(t.expires_at) : 'never'}</TableCell>
-            <TableCell>{fmtDate(t.last_used_at)}</TableCell>
-            <TableCell align="right">
-              {t.state === 'active' && (
-                <Tooltip title="Revoke">
-                  <IconButton size="small" aria-label={`Revoke ${t.name}`} onClick={() => onRevoke(t)}>
-                    <DeleteOutlineOutlined fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
+  if (!tokens.length) return <Typography sx={{ color: 'text.secondary' }}>No tokens yet.</Typography>;
+  return <>{confirmDialog}<Rows tokens={tokens} users={users} roles={roles} onRevoke={revoke} /></>;
 }
 
 export function NewTokenDialog({ open, roles, roleHelp, maxRole, users, onClose, onCreated }) {

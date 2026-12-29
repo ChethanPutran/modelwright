@@ -8,8 +8,8 @@ import Can from '../../components/ui/Can.jsx';
 const RATING_TONE = { poor: 'error.main', fair: 'warning.main', good: 'success.main', excellent: 'success.main' };
 const AGREEMENT = { cohen_kappa: 'Agreement (Cohen’s κ)' };
 
-const lab = { fontSize: 11, color: 'text.secondary' };
-const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
+const sec = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 const stem = (name) => String(name || '').replace(/\.[^.]+$/, '');
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -51,7 +51,7 @@ export default function SidePanel({ task, item, onExport, onSave, onDisagreement
         <Section title="Labelers">
           {task.labelers.map((l, i) => (
             <Box key={l.user_id} sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Avatar sx={{ width: 22, height: 22, fontSize: 11, fontWeight: 700, color: '#FFFFFF', bgcolor: (t) => t.palette.avatars[i % t.palette.avatars.length] }}>{l.initials}</Avatar>
+              <Avatar sx={{ width: 22, height: 22, fontSize: 12, fontWeight: 700, color: '#FFFFFF', bgcolor: (t) => t.palette.avatars[i % t.palette.avatars.length] }}>{l.initials}</Avatar>
               <Box component="span" sx={{ flexGrow: 1 }}>{l.name}</Box>
               <Box component="span" sx={lab}>{`${l.labelled.toLocaleString()} labelled`}</Box>
             </Box>

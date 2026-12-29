@@ -12,9 +12,9 @@ export default function CopyField({ label, value, labelWidth = 80 }) {
   };
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, py: '9px', border: 1, borderColor: 'divider', borderRadius: 2, minWidth: 0 }}>
-      <Typography sx={{ fontSize: 11, color: 'text.secondary', width: labelWidth, flexShrink: 0 }}>{label}</Typography>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', width: labelWidth, flexShrink: 0 }}>{label}</Typography>
       <Typography sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: '1.55 !important', flexGrow: 1, minWidth: 0 }} noWrap title={value}>{value}</Typography>
-      <Button size="small" variant="outlined" onClick={copy} sx={{ minWidth: 0, height: 24, minHeight: 24, py: 0, px: 1.25, fontSize: 11 }}>
+      <Button size="small" variant="outlined" onClick={copy} sx={{ minWidth: 0, height: 24, minHeight: 24, py: 0, px: 1.25, fontSize: 12 }}>
         {copied ? 'Copied' : 'Copy'}
       </Button>
     </Box>

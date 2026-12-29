@@ -133,8 +133,8 @@ const ScraperRow = ({ scraper, onControl }) => {
         <Typography variant="subtitle2" sx={{ flexGrow: 1 }} noWrap>
           {scraper.name}
         </Typography>
-        <Chip label={scraper.kind_label || scraper.kind} size="small" variant="outlined" sx={{ height: 20, fontSize: 11 }} />
-        <Chip label={scraper.state_label || scraper.state} size="small" color={state} sx={{ height: 20, fontSize: 11 }} />
+        <Chip label={scraper.kind_label || scraper.kind} size="small" variant="outlined" sx={{ height: 20, fontSize: 12 }} />
+        <Chip label={scraper.state_label || scraper.state} size="small" color={state} sx={{ height: 20, fontSize: 12 }} />
         {onControl && !FINISHED.has(scraper.state) && (
           <ControlButtons
             what={scraper.name}

@@ -106,7 +106,7 @@ export default function Compute() {
         subtitle={[active?.label, `${online} ${online === 1 ? 'machine' : 'machines'} online`, lost ? `${lost} lost` : null].filter(Boolean).join(' · ')}
       >
         {planned.map((b) => (
-          <Typography key={b.id} sx={{ fontSize: 11, color: 'text.secondary' }} title={b.description} noWrap>
+          <Typography key={b.id} sx={{ fontSize: 12, color: 'text.secondary' }} title={b.description} noWrap>
             {`${b.label} backend · coming soon`}
           </Typography>
         ))}
@@ -126,7 +126,7 @@ export default function Compute() {
           variant="card"
           title="GPU utilisation, 24 h"
           actions={<Box sx={{ display: 'flex', gap: '12px', ml: '4px' }}>{utilization.map((s, i) => (
-            <Box key={s.machine_id} component="span" sx={{ fontSize: 11 }}>
+            <Box key={s.machine_id} component="span" sx={{ fontSize: 12 }}>
               <Box component="span" sx={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', mr: '5px', verticalAlign: '1px', bgcolor: seriesColor(theme, i, 'design') }} />
               {s.name}
             </Box>
@@ -148,7 +148,7 @@ export default function Compute() {
           variant="card"
           title="Cost this month by project"
           actions={(
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               {`${money(costs.total, costs.currency)}${costs.budget ? ` of ${money(costs.budget, costs.currency)}` : ''}`}
             </Typography>
           )}
@@ -165,7 +165,7 @@ export default function Compute() {
               tip: `${c.project_name}: ${money(c.amount, costs.currency)} · ${c.gpu_hours} GPU hours`,
             }))}
           />
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{costs.basis}</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{costs.basis}</Typography>
         </Panel>
       </Box>
 
@@ -180,7 +180,7 @@ export default function Compute() {
       <Panel
         variant="card"
         title="Job queue"
-        actions={<Typography sx={{ fontSize: 11, color: 'text.secondary' }}>reservations must fit free memory before a step starts</Typography>}
+        actions={<Typography sx={{ fontSize: 12, color: 'text.secondary' }}>reservations must fit free memory before a step starts</Typography>}
         sx={{ pb: '6px' }}
       >
         <QueueTable queue={queue} />

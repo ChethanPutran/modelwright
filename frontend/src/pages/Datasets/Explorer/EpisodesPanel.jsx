@@ -83,8 +83,8 @@ export default function EpisodesPanel({ datasetId, version }) {
           {shown?.steps.length > 0 && (
             <>
               <EpisodeReplay key={`${key}|${current}`} steps={shown.steps} title={`Episode ${current + 1}`} frameWidth={cameras.length > 1 ? 560 : 320} />
-              {cameras.length > 0 && <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 1 }}>{cameras.length > 1 ? `Cameras, left to right: ${cameras.join(', ')}` : `Camera: ${cameras[0]}`}</Typography>}
-              {shown.length > shown.steps.length && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>The first {shown.steps.length.toLocaleString()} of {shown.length.toLocaleString()} steps.</Typography>}
+              {cameras.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 1 }}>{cameras.length > 1 ? `Cameras, left to right: ${cameras.join(', ')}` : `Camera: ${cameras[0]}`}</Typography>}
+              {shown.length > shown.steps.length && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The first {shown.steps.length.toLocaleString()} of {shown.length.toLocaleString()} steps.</Typography>}
             </>
           )}
         </Panel>

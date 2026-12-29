@@ -29,7 +29,7 @@ export default function VersionsTab({ versions, selected, onSelect, diff, unit }
                 <TableCell align="right">{v.item_count.toLocaleString()}</TableCell>
                 <TableCell>{v.note}</TableCell>
                 <TableCell>{v.produced_by ? `${v.produced_by.pipeline_name}${v.produced_by.revision ? ` rev ${v.produced_by.revision}` : ''}` : 'upload'}</TableCell>
-                <TableCell sx={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11 }}>{v.sha256}</TableCell>
+                <TableCell sx={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 }}>{v.sha256}</TableCell>
               </TableRow>
             ))}
           </TableBody>

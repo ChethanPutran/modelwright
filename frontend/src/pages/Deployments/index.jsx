@@ -49,7 +49,7 @@ const Usage = ({ usage }) => {
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Call it from code</Typography>
+        <Typography component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Call it from code</Typography>
         {langs.length > 1 && (
           <SegmentedControl variant="pill" ariaLabel="Language" value={current} onChange={setLang}
                             options={langs.map((l) => ({ id: l, label: l }))} />
@@ -207,7 +207,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
         <Box component="span" sx={{ color: 'text.secondary' }}>Endpoint</Box>
         <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55 }}>{url || 'not running'}</Box>
         {url && (
-          <Button variant="outlined" sx={{ minHeight: 24, height: 24, px: '10px', borderRadius: '5px', fontSize: 11, minWidth: 0 }}
+          <Button variant="outlined" sx={{ minHeight: 24, height: 24, px: '10px', borderRadius: '5px', fontSize: 12, minWidth: 0 }}
                   onClick={() => navigator.clipboard?.writeText(url)}>
             Copy
           </Button>
