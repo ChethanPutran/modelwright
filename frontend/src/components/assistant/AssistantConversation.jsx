@@ -6,6 +6,7 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, Link, TextField, Tooltip, Typography } from '@mui/material';
 import { Send } from '@mui/icons-material';
 import Can from '../ui/Can.jsx';
+import ReplyText from './ReplyText.jsx';
 import { errorText } from '../../utils/plannedAction';
 import { plural } from '../../pages/ModelStudio/components/views/viewUtils.js';
 import { getConversation, patchProposal, startConversation, streamMessage } from '../../pages/ModelStudio/api.js';
@@ -58,7 +59,9 @@ function Message({ m, onStatus, onSuggest, onApply }) {
   return (
     <Box sx={{ alignSelf: user ? 'flex-end' : 'stretch', maxWidth: user ? '85%' : '100%', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
       <Box sx={{ px: 1.25, py: 0.75, borderRadius: '10px', bgcolor: user ? 'primary.main' : 'action.hover', color: user ? 'primary.contrastText' : 'text.primary' }}>
-        <Typography sx={{ fontSize: 12.5, whiteSpace: 'pre-wrap' }}>{m.text}</Typography>
+        {user
+          ? <Typography sx={{ fontSize: 12.5, whiteSpace: 'pre-wrap' }}>{m.text}</Typography>
+          : <ReplyText text={m.text} sx={{ fontSize: 12.5 }} />}
       </Box>
       {(m.proposals || []).map((p) => <Proposal key={p.id} p={p} onStatus={onStatus} onApply={onApply} />)}
       {(m.based_on || []).map((e, i) => (
