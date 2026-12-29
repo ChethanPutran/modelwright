@@ -2,15 +2,16 @@
 // JavaScript: each view names one of the core's viewers below and holds its data. Shows nothing for a run without
 // any. A new viewer is added here and in backend/src/backend/core/pipeline/engine/viewers.py.
 import { useRef, useState } from 'react';
-import { Box, Slider, Table, TableBody, TableCell, TableHead, TableRow, Typography, useTheme } from '@mui/material';
+import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography, useTheme } from '@mui/material';
 import ApiImage from '../../../components/ui/ApiImage';
 import { ApiAudio, ApiVideo } from '../../../components/ui/ApiMedia';
+import EpisodeReplay from '../../../components/ui/EpisodeReplay';
 import Panel from '../../../components/ui/Panel';
 import XYChart from '../../../components/ui/XYChart';
 import { COMPACT_TABLE_SX } from '../../../components/ui/tableStyles';
 import { seriesColor } from '../../../components/ui/seriesColor';
 import {
-  actionText, chartSeries, episodeReturns, isVideo, labelIndex, normalizePoints, projectPoints,
+  chartSeries, isVideo, labelIndex, normalizePoints, projectPoints,
 } from './runViews';
 
 const MEDIA_SX = { width: '100%', borderRadius: '6px', display: 'block' };
@@ -118,28 +119,7 @@ function Points({ view }) {
   );
 }
 
-function Episode({ view }) {
-  const [at, setAt] = useState(0);
-  const steps = view.steps;
-  const step = steps[Math.min(at, steps.length - 1)];
-  const returns = episodeReturns(steps);
-  // The newest frame at or before this step: an environment may draw only some steps.
-  const frame = steps.slice(0, at + 1).reverse().find((s) => s.frame_url)?.frame_url;
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      {frame && <ApiImage src={frame} alt={`Step ${at + 1}`} sx={{ ...MEDIA_SX, maxWidth: 420, mx: 'auto' }} />}
-      <Slider size="small" min={0} max={steps.length - 1} value={at} onChange={(_, v) => setAt(v)}
-              aria-label="Episode step" disabled={steps.length < 2} />
-      <Typography sx={{ fontSize: 12 }}>
-        Step {at + 1} of {steps.length} · action {actionText(step.action)} · reward {Number(step.reward).toFixed(3)} · return so far {returns[at].toFixed(3)}
-      </Typography>
-      {steps.length > 1 && (
-        <XYChart series={[{ id: 'return', label: 'Return', points: returns.map((y, i) => ({ x: i + 1, y })) }]} height={120}
-                 look="card" ariaLabel={`${view.title}: return by step`} markers={[{ x: at + 1 }]} />
-      )}
-    </Box>
-  );
-}
+const Episode = ({ view }) => <EpisodeReplay steps={view.steps} title={view.title} />;
 
 const VIEWER_COMPONENTS = {
   image_grid: ImageGrid, clips: Clips, sounds: Sounds, chart: Chart, table: DataTable, points: Points, episode: Episode,

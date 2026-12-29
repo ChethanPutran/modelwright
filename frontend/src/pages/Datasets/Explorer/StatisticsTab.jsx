@@ -16,10 +16,11 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
   if (!stats) return null;
   if (stats.state === 'computing') return <Alert severity="info">The statistics of this version are being computed.</Alert>;
   if (stats.state === 'failed') return <Alert severity="error">{stats.error || 'The statistics could not be computed.'}</Alert>;
+  const episodes = unit === 'episodes'; // no classes and no data pipeline: returns and lengths instead
   return (
     <>
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.2fr) minmax(0, 1fr)' } }}>
-        <Panel variant="card" headerSx={cardHeadSx} title="Class balance" actions={note(`${unit} per ${classNoun}`)}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: episodes ? 'minmax(0, 1fr)' : 'minmax(0, 1.2fr) minmax(0, 1fr)' } }}>
+        {!episodes && <Panel variant="card" headerSx={cardHeadSx} title="Class balance" actions={note(`${unit} per ${classNoun}`)}>
           {stats.classes.length ? (
             <DistributionBars
               look="design"
@@ -29,9 +30,10 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
             />
           ) : note('No labels: this data is unlabelled.')}
           {note([stats.imbalance_ratio ? `Imbalance ratio ${stats.imbalance_ratio} : 1` : null, stats.balance_note, ...stats.warnings].filter(Boolean).join(' · '))}
-        </Panel>
+        </Panel>}
         <Panel variant="card" headerSx={cardHeadSx} title="Quality checks">
           {quality?.length ? <CheckList look="design" items={checkRows(quality)} /> : note('No checks yet.')}
+          {episodes && stats.warnings.length > 0 && note(stats.warnings.join(' · '))}
         </Panel>
       </Box>
       {stats.histograms.length > 0 && (
@@ -59,9 +61,9 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
           variant="card"
           headerSx={cardHeadSx}
           title="Versions"
-          actions={<Link component={RouterLink} to="/dashboard?tab=builder" underline="none" sx={{ fontSize: 12, color: 'primary.dark' }}>Open data pipeline</Link>}
+          actions={!episodes && <Link component={RouterLink} to="/dashboard?tab=builder" underline="none" sx={{ fontSize: 12, color: 'primary.dark' }}>Open data pipeline</Link>}
         >
-          <VersionStrip versions={versions} selected={version} diff={diff} look="design" />
+          <VersionStrip versions={versions} selected={version} diff={diff} unit={episodes ? unit : 'rows'} look="design" />
         </Panel>
       )}
     </>

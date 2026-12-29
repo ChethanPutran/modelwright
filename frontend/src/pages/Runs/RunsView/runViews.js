@@ -1,19 +1,8 @@
-// The data behind the core's viewers (RunViews.jsx, D27 §6): chart series, episode returns and the 3D point view.
+// The data behind the core's viewers (RunViews.jsx, D27 §6): chart series and the 3D point view.
 
 /** A chart view's series in XYChart's shape. */
 export const chartSeries = (view) =>
   (view.series || []).map((s, i) => ({ id: `${i}`, label: s.name, points: s.points.map(([x, y]) => ({ x, y })) }));
-
-/** The return after each step of an episode (the running sum of rewards). */
-export function episodeReturns(steps) {
-  let total = 0;
-  return (steps || []).map((s) => { total += Number(s.reward) || 0; return total; });
-}
-
-/** An action as text: a choice, a number, or a list of numbers. */
-export const actionText = (action) => (Array.isArray(action)
-  ? `[${action.map((v) => (Number.isInteger(v) ? v : Number(v).toFixed(3))).join(', ')}]`
-  : String(action));
 
 /** The points centred and scaled into [-1, 1], so any cloud fills the view. */
 export function normalizePoints(points) {

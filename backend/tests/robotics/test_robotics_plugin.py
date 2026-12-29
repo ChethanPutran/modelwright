@@ -77,7 +77,7 @@ def test_the_pusher_follows_its_instruction_and_its_cameras_see_what_evaluation_
 
 
 def test_recorded_demonstrations_hold_every_step_with_its_pictures(tmp_path: Path) -> None:
-    from modelwright_robotics.demos import read_episode, read_meta
+    from backend.core.engines.datasets.demonstrations import read_episode, read_meta
 
     result = _run("record_demonstrations", tmp_path, {"episodes": 3, "image_size": 32, "lighting": 0.5})
     folder = Path(result["artifacts"]["demonstrations"])
@@ -194,7 +194,7 @@ def roots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.mark.parametrize(("make", "camera"), [("v21", "video"), ("v21", "image"), ("v30", "video")])
 def test_a_lerobot_dataset_imports_as_demonstrations(tmp_path: Path, roots: Path, make: str, camera: str) -> None:
-    from modelwright_robotics.demos import read_episode, read_meta
+    from backend.core.engines.datasets.demonstrations import read_episode, read_meta
 
     root = roots / f"{make}-{camera}"
     _lerobot_v21(root, camera) if make == "v21" else _lerobot_v30(root)

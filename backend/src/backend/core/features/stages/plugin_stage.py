@@ -39,13 +39,14 @@ class PluginStageHandler(BaseHandler[PluginStageJob]):
             project = job_project(job)
             out_dir = project_output_path(settings.DATA_STORAGE_PATH, f"stages/{c.stage}", project, str(job.job_id))
             out_dir = out_dir.resolve()
+            execution_id = str(job.execution_id) if job.execution_id else None
             out_dir.mkdir(parents=True, exist_ok=True)
             control = self._control_for(job)
             result: dict[str, Any] = await self._run_with_progress(
                 job,
                 lambda report: stage.run(
                     config,
-                    StageContext(out_dir, RunHooks(report=lambda p, m, x: report(p, m, x), control=control), project),
+                    StageContext(out_dir, RunHooks(report=lambda p, m, x: report(p, m, x), control=control), project, execution_id),
                 ),
             )
             artifacts = result.pop("artifacts", None)

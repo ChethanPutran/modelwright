@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  actionText, chartSeries, episodeReturns, isVideo, labelIndex, normalizePoints, projectPoints,
+  chartSeries, isVideo, labelIndex, normalizePoints, projectPoints,
 } from '../src/pages/Runs/RunsView/runViews.js';
+import { actionText, episodeReturns } from '../src/utils/episodes.js';
 
 test('a chart view becomes XYChart series', () => {
   const view = { series: [{ name: 'return', points: [[1, -2], [2, 0.5]] }] };

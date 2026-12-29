@@ -21,10 +21,11 @@ import numpy as np
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from backend.core.engines.datasets.demonstrations import KIND, DemoMeta, DemoWriter, read_episode
+from backend.core.engines.datasets.episode_sets import save_as_dataset
 from backend.core.engines.ml.runtime.hooks import TrainingStopped
 from backend.core.pipeline.engine.artifact_resolver import check_input_path
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext
-from modelwright_robotics.demos import KIND, DemoMeta, DemoWriter
 
 SUPPORTED = ("v2.0", "v2.1", "v3.0")
 STATE, ACTION, REWARD = "observation.state", "action", "next.reward"
@@ -41,6 +42,7 @@ class ImportLeRobotSettings(BaseModel):
     cameras: str = Field("", max_length=500, description="comma-separated camera keys; empty: all")
     image_size: int = Field(64, ge=16, le=256)
     every_nth: int = Field(1, ge=1, le=100)
+    save_as: str = Field("", max_length=100, description="keep the episodes as a dataset of this name; empty: no")
 
 
 @dataclass
@@ -244,6 +246,7 @@ def import_lerobot(config: ImportLeRobotSettings, context: StageContext) -> dict
                 "rows": [[e.episode + 1, e.instruction, e.length] for e in meta.episodes[:100]],
             },
         ],
+        **save_as_dataset(folder, config.save_as, context.project_id, context.execution_id, "Import LeRobot dataset"),
     }
 
 
@@ -258,8 +261,6 @@ def _names(feature: dict[str, Any]) -> list[str]:
 
 
 def _first_pictures(meta: DemoMeta, folder: Path, out_dir: Path, cameras: list[str]) -> list[str]:
-    from modelwright_robotics.demos import read_episode
-
     if not meta.episodes or not cameras:
         return []
     data = read_episode(folder, meta.episodes[0])
@@ -277,6 +278,8 @@ def stage() -> PluginStage:
         {"key": "path", "label": "Dataset folder", "type": "text", "required": True,
          "helperText": "The folder that holds meta/info.json (LeRobot format 2.0, 2.1 or 3.0)"},
         {"key": "max_episodes", "label": "Most episodes", "type": "number", "min": 1, "max": 10000, "default": 50},
+        {"key": "save_as", "label": "Save as dataset", "type": "text", "default": "",
+         "helperText": "A name keeps the episodes on the Datasets screen; empty keeps them with the run only"},
     ]  # fmt: skip
     advanced = [
         {"key": "cameras", "label": "Cameras", "type": "text", "default": "",

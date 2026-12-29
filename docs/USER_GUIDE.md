@@ -431,7 +431,8 @@ world it moves the start and the target and adds wind.
 
 The **Record episodes** stage (palette group "From plugins") runs a policy and saves its episodes as a dataset. The
 policy is the environment's scripted one, which knows the world, or random actions. On the Runs screen the step shows
-the return of each episode, a table of the episodes and a replay of the first one that you can step through.
+the return of each episode, a table of the episodes and a replay of the first one that you can step through. To keep the
+episodes for later runs, give them a name in **Save as dataset** (see [Episodes as datasets](#episodes-as-datasets)).
 
 **Train policy** learns a policy with PPO (discrete or continuous actions), DQN (discrete actions) or SAC (continuous
 actions) for a number of environment steps. The policy network is a Model Studio graph sized to the environment (an MLP; hidden units and
@@ -446,7 +447,7 @@ variation, with a chart, a table and a replay of an episode at the largest varia
 results per condition and the change against the policy evaluated before it in the same environment; it can be exported
 as a PDF.
 
-**Learn from episodes** learns a policy offline from the episodes of a Record episodes step, running no environment
+**Learn from episodes** learns a policy offline from the episodes of a Record episodes step or a dataset of episodes, running no environment
 while learning. Behaviour cloning copies the action taken in each observation. Conservative Q-learning (CQL, discrete
 actions) learns from the rewards instead, so it can do better than the episodes: from a random walker's episodes it
 finds the shortest way. Turn off "Only episodes that reached the end" for CQL, since the failed episodes teach it too. By default it keeps only the
@@ -481,7 +482,8 @@ server, such as one downloaded with `huggingface-cli download --repo-type datase
 folder must lie under the runtime folder or `INPUT_PATH_ROOTS`. Pictures may be videos or stored in the Parquet
 files; they are scaled to a small square (64 pixels by default), and you can keep only some cameras or every nth step.
 
-Both make **demonstrations**: the same format whether recorded or imported.
+Both make **demonstrations**: the same format whether recorded or imported. Give them a name in **Save as dataset** to
+keep them for later runs (see [Episodes as datasets](#episodes-as-datasets)).
 
 By default Record demonstrations adds a little noise to the actions the scripted robot carries out while keeping the
 scripted actions as the labels ("Noise on carried-out actions"). The demonstrations then show how to recover from
@@ -580,6 +582,19 @@ Open **Datasets**, pick a dataset and choose **Statistics**. What you see depend
 **Target column.** On a table or time series, pick the column a model should predict under *Target column* and press **Save** (it needs the developer role). Classification targets then show their class balance, with a warning when one class is five times larger than another; regression targets show their distribution. Either way you get a baseline score from a small random forest on held-out rows (the most recent rows for a time series), the features that matter most, and a warning for any column that predicts the target almost perfectly on its own, which usually means it is derived from the target. The setting belongs to that version of the dataset; **Clear** removes it.
 
 The profile reads at most the first 200,000 rows or 100,000 records and says so when it did.
+
+## Episodes as datasets
+
+What an agent or a robot did is a dataset of its own type on the **Datasets** screen: **Episodes** (observation, action,
+reward) or **Demonstrations** (the same with camera pictures and an instruction).
+
+- **Making one:** fill *Save as dataset* in a Record episodes, Record demonstrations or Import LeRobot dataset step. The
+  same name again makes the next version. A ZIP of such a folder can be uploaded too.
+- **Looking at it:** the preview lists the episodes with their return, length and whether they reached the end. Pick one
+  to step through its pictures, actions and rewards. **Statistics** charts returns and lengths, and **Quality** counts
+  unfinished, duplicate and empty episodes.
+- **Learning from it:** press **Use in Pipeline**, or choose the dataset in the *Episodes* or *Demonstrations* field of
+  the learning step. The step's plugin (**Reinforcement learning** or **Robotics**) must be switched on.
 
 ## Image-caption data and vision-language models
 

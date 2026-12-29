@@ -53,8 +53,9 @@ def test_behaviour_cloning_copies_the_scripted_expert(tmp_path: Path) -> None:
 
 
 def test_the_episodes_to_learn_from_can_be_the_best_ones(tmp_path: Path) -> None:
-    from modelwright_rl import episodes
     from modelwright_rl.offline import chosen_episodes
+
+    from backend.core.engines.datasets import episode_steps as episodes
 
     recorded = _run("record_episodes", tmp_path, {"environment": "gridworld", "policy": "random", "episodes": 20,
                                                   "max_steps": 30, "replay": False})  # fmt: skip
@@ -93,7 +94,7 @@ def test_disabling_the_plugin_removes_its_gallery_group(plugin: Any) -> None:
 
 
 def test_a_trained_policy_s_episodes_can_be_recorded(tmp_path: Path) -> None:
-    from modelwright_rl import episodes
+    from backend.core.engines.datasets import episode_steps as episodes
 
     trained = _run("train_policy", tmp_path / "train", {"environment": "gridworld", "algorithm": "ppo", "steps": 8000})
     recorded = _run("record_episodes", tmp_path / "record", {"environment": "rover", "policy": "trained",

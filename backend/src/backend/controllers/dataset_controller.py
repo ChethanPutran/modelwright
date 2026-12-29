@@ -9,7 +9,7 @@ from typing import Any, Protocol
 from starlette.concurrency import run_in_threadpool
 
 from backend.core.engines.datasets import eda as eda_charts
-from backend.core.engines.datasets import explorer
+from backend.core.engines.datasets import episode_sets, explorer
 from backend.core.engines.datasets import profile as profiler
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
 from backend.core.engines.datasets.variants import Variant
@@ -118,6 +118,41 @@ class DatasetController:
         synthetic or original rows)."""
         meta = await self._version(dataset_id, project_id, version)
         return await run_in_threadpool(profiler.table_rows, meta, limit, variant)
+
+    async def episodes(
+        self, dataset_id: str, project_id: str, version: str | None, start: int, limit: int
+    ) -> dict[str, Any]:
+        """A page of the episodes of a dataset of episodes; DatasetError for another kind."""
+        meta = await self._episode_set(dataset_id, project_id, version)
+
+        def work() -> dict[str, Any]:
+            found = episode_sets.overview(meta)
+            episodes = found.pop("episodes")
+            page = episode_sets.with_returns(meta, episodes[start : start + limit])
+            more = start + limit < len(episodes)
+            return {**found, "items": page, "next_cursor": str(start + limit) if more else None}
+
+        return await run_in_threadpool(work)
+
+    async def episode(self, dataset_id: str, project_id: str, version: str | None, number: int) -> dict[str, Any]:
+        meta = await self._episode_set(dataset_id, project_id, version)
+        found = await run_in_threadpool(episode_sets.replay, meta, number)
+        base = f"/api/v1/datasets/{meta['id']}/episodes/{number}/frames"
+        steps = [
+            {**{k: v for k, v in s.items() if k != "has_frame"}, "frame_url": f"{base}/{t}" if s["has_frame"] else None}
+            for t, s in enumerate(found["steps"])
+        ]
+        return {**found, "steps": steps}
+
+    async def episode_frame(self, dataset_id: str, project_id: str, number: int, t: int) -> bytes:
+        meta = await self._episode_set(dataset_id, project_id, None)
+        return await run_in_threadpool(episode_sets.frame, meta, number, t)
+
+    async def _episode_set(self, dataset_id: str, project_id: str, version: str | None) -> dict[str, Any]:
+        meta = await self._version(dataset_id, project_id, version)
+        if meta.get("kind") not in episode_sets.KINDS:
+            raise DatasetError(f"A {meta['kind']} dataset has no episodes")
+        return meta
 
     async def set_target(
         self, dataset_id: str, project_id: str, version: str | None, column: str | None, task: str

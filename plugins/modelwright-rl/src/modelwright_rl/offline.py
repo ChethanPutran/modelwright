@@ -1,6 +1,6 @@
 """The "Learn from episodes" stage: a policy learned offline from recorded episodes.
 
-It reads an ``episodes`` dataset (from "Record episodes") and keeps the episodes chosen (by default the ones that
+It reads an ``episodes`` dataset (from "Record episodes", or one kept on the Datasets screen) and keeps the episodes chosen (by default the ones that
 reached the end; optionally only the best part by return). Behaviour cloning trains the policy graph to take the
 recorded action in each observation; conservative Q-learning (CQL, discrete actions) learns the value of each action
 from the rewards, so it can do better than mixed or random episodes. No environment is run while learning. The result is a ``policy`` like the one
@@ -16,16 +16,17 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import BaseModel, Field
 
+from backend.core.engines.datasets import episode_steps as episodes
 from backend.core.engines.ml.environments import ENVIRONMENTS
 from backend.core.engines.ml.runtime.hooks import TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
-from modelwright_rl import algorithms, episodes, policy
+from modelwright_rl import algorithms, policy
 
 METHODS = {"behaviour_cloning": "Behaviour cloning", "cql": "Conservative Q-learning"}
 
 
 class LearnFromEpisodesSettings(BaseModel):
-    episodes_path: str = ""  # filled from the "Record episodes" step before it
+    episodes_path: str = ""  # empty: from the "Record episodes" step before it
     method: Literal["behaviour_cloning", "cql"] = "behaviour_cloning"
     only_finished: bool = True
     best_fraction: float = Field(1.0, gt=0.0, le=1.0, description="keep this share of the episodes, best return first")
@@ -48,7 +49,7 @@ def chosen_episodes(meta: episodes.EpisodesMeta, only_finished: bool, best_fract
 
 def learn(config: LearnFromEpisodesSettings, context: StageContext) -> dict[str, Any]:
     if not config.episodes_path:
-        raise ValueError("no episodes to learn from: connect a Record episodes step before this one")
+        raise ValueError("no episodes to learn from: connect a Record episodes step before this one, or choose a dataset")
     folder = Path(config.episodes_path)
     meta = episodes.read_meta(folder)
     keep = chosen_episodes(meta, config.only_finished, config.best_fraction)
@@ -130,6 +131,8 @@ def transitions(rows: list[dict[str, Any]]) -> dict[str, np.ndarray]:
 
 def stage() -> PluginStage:
     fields = [
+        {"key": "episodes_path", "label": "Episodes", "type": "artifact", "accept": [episodes.KIND],
+         "helperText": "Empty: from the step before it"},
         {"key": "method", "label": "Method", "type": "select", "default": "behaviour_cloning",
          "options": [{"value": "behaviour_cloning", "label": "Behaviour cloning (copy the episodes)"},
                      {"value": "cql", "label": "Conservative Q-learning (discrete actions; learns from rewards)"}]},

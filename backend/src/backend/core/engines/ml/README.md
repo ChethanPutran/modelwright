@@ -65,6 +65,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/deployment/test_gpu.py`

@@ -8,7 +8,7 @@ Reinforcement learning for Modelwright, as a plugin (D27). It adds:
   - `gymnasium`: any Gymnasium environment by id, when Gymnasium is installed (the plugin's `gymnasium` extra). Without it, it is listed as "coming soon".
 
   Each has a `render()` picture, random actions and a scripted policy that knows the world.
-- **The "Record episodes" stage** (kind `stage`): runs the scripted or a random policy and saves the episodes as a dataset (`episodes.json` and `steps.jsonl`, see `episodes.py`). The Runs screen shows the return per episode, a table and a replay of the first episode.
+- **The "Record episodes" stage** (kind `stage`): runs the scripted or a random policy and saves the episodes as a dataset (`episodes.json` and `steps.jsonl`, the core's `core/engines/datasets/episode_steps.py`), kept on the Datasets screen when *Save as dataset* names it. The Runs screen shows the return per episode, a table and a replay of the first episode.
 
 - **The "Train policy" stage:** PPO (discrete or continuous actions), DQN (discrete) or SAC (continuous), for a budget of environment steps (`algorithms.py`). The policy network is a Model Studio graph sized to the environment (`policy.py`), saved as a `policy` folder: `graph.json`, `model.py`, `weights.safetensors` and `spec.json`.
 - **The "Evaluate policy" stage:** the policy on unseen seeds (from 100000) at a list of variations, with the mean return, success rate and length per variation, a chart, a table and a replay.

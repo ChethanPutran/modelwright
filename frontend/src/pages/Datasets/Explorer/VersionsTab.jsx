@@ -36,7 +36,7 @@ export default function VersionsTab({ versions, selected, onSelect, diff, unit }
         </Table>
       </Panel>
       <Panel title={diff ? `Changes in ${diff.to_version}` : 'Changes'}>
-        {diff ? <DiffSummary diff={diff} /> : <Typography variant="body2" color="text.secondary">The first version has nothing to compare with.</Typography>}
+        {diff ? <DiffSummary diff={diff} unit={unit === 'episodes' ? unit : 'rows'} /> : <Typography variant="body2" color="text.secondary">The first version has nothing to compare with.</Typography>}
       </Panel>
     </Box>
   );

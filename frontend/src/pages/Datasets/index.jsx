@@ -15,6 +15,7 @@ import { apiService } from '../../services/api';
 import { setBuilderPrefill } from '../../utils/builderPrefill';
 import { formatBytes } from '../../utils/format';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
+import { STAGE_DEFINITIONS } from '../../constants/pipelineStages';
 import { builderTarget } from './builderTarget';
 import { producerInfo } from './producer';
 import DatasetStatistics from './DatasetStatistics';
@@ -32,7 +33,7 @@ const VIEWS = [
   { id: 'statistics', label: 'Statistics' },
   { id: 'versions', label: 'Versions' },
 ];
-const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows' };
+const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows', episodes: 'episodes' };
 const viewSx = { '& .MuiToggleButton-root': { px: '12px', '&.Mui-selected, &.Mui-selected:hover': { fontWeight: 400 } } };
 const errText = (err) => (typeof err?.detail === 'string' ? err.detail : err?.message || 'Request failed');
 const monthDay = (seconds) => new Date(seconds * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -130,8 +131,8 @@ export default function Datasets() {
     }
   };
 
+  const target = dataset ? builderTarget(dataset, STAGE_DEFINITIONS) : null;
   const useInPipeline = () => {
-    const target = builderTarget(dataset);
     setBuilderPrefill(target.stage, target.config);
     navigate('/dashboard?tab=builder');
   };
@@ -207,7 +208,7 @@ export default function Datasets() {
         >
           <SegmentedControl variant="pill" ariaLabel="Section" value={view} onChange={setView} options={VIEWS} sx={viewSx} />
           <Can action="write" what="delete a dataset version"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={removeVersion}/></Can>
-          <Button variant="contained" onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
+          <Button variant="contained" disabled={!target} onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
         </PageHeading>
       )}
       {(list.loading || progress !== null) && (

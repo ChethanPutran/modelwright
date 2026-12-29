@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from pydantic import TypeAdapter, ValidationError
 
 FORMAT, VERSION = "modelwright-demonstrations", 1
 META_FILE, EPISODES_DIR = "demonstrations.json", "episodes"
@@ -29,7 +30,7 @@ IMAGE_PREFIX = "image."
 
 
 class DemonstrationsError(ValueError):
-    """A folder that is not a demonstrations dataset this plugin reads, or an episode that does not fit it."""
+    """A folder that is not a demonstrations dataset the platform reads, or an episode that does not fit it."""
 
 
 @dataclass
@@ -93,17 +94,28 @@ def read_meta(folder: Path) -> DemoMeta:
     path = folder / META_FILE
     if not path.is_file():
         raise DemonstrationsError(f"{folder} holds no {META_FILE}: connect a step that makes demonstrations")
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if raw.get("format") != FORMAT or raw.get("version") != VERSION:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DemonstrationsError(f"{META_FILE} cannot be read: {exc}") from exc
+    if not isinstance(raw, dict) or raw.get("format") != FORMAT or raw.get("version") != VERSION:
         raise DemonstrationsError(f"{folder} is not a demonstrations dataset of version {VERSION}")
-    raw["episodes"] = [DemoEpisode(**e) for e in raw.get("episodes", [])]
-    return DemoMeta(**raw)
+    try:
+        return TypeAdapter(DemoMeta).validate_python(raw)
+    except ValidationError as exc:
+        problem = exc.errors()[0]
+        raise DemonstrationsError(f"{META_FILE} is not valid: {problem['msg']} at {problem['loc']}") from exc
+
+
+def episode_file(folder: Path, entry: DemoEpisode) -> Path:
+    path = (folder / entry.file).resolve()
+    if not path.is_relative_to(folder.resolve()):
+        raise DemonstrationsError(f"episode file {entry.file!r} lies outside the dataset")
+    return path
 
 
 def read_episode(folder: Path, entry: DemoEpisode) -> dict[str, np.ndarray]:
     """``state``, ``action``, ``reward`` and ``image.<camera>`` of one episode."""
-    path = (folder / entry.file).resolve()
-    if not path.is_relative_to(folder.resolve()):
-        raise DemonstrationsError(f"episode file {entry.file!r} lies outside the dataset")
+    path = episode_file(folder, entry)
     with np.load(path, allow_pickle=False) as data:
         return {k: data[k] for k in data.files}

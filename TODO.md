@@ -495,8 +495,8 @@ nothing for robots or scientific machine learning.
 **0. Core, which all three need**
 
 - [x] Plugins can register training programs and environments (new plugin kinds; plugin API 2.0).
-- [ ] A dataset type for episodes (observation, action, reward, done). For now the rl plugin's own format
-  (`modelwright_rl/episodes.py`: `episodes.json` and `steps.jsonl`), passed between its stages as the kind `episodes`.
+- [x] A dataset type for episodes (observation, action, reward, done): the kinds `episodes` and `demonstrations` of the
+  Datasets screen, with a replay (`core/engines/datasets/episode_sets.py`). Branch `feat/episodes-dataset`.
 - [x] An evaluation report for policies (average return, success rate and episode length per condition), listed on the
   Evaluation screen and compared with the policy before it in the same environment. Branch `feat/policy-reports`.
 

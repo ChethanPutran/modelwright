@@ -22,6 +22,11 @@ export const getVersionDiff = (id, version, against) =>
 /** A page of samples, optionally of one label. */
 export const getSamples = (id, { version, label, variant, cursor } = {}) =>
   apiService.request(`${ds(id)}/samples`, { params: { version, label: label || undefined, variant: variant || undefined, cursor, limit: 60 } });
+/** A page of the episodes of a dataset of episodes. */
+export const getEpisodes = (id, version, cursor) =>
+  apiService.request(`${ds(id)}/episodes`, { params: { version, cursor: cursor || undefined } });
+/** One episode with its steps (action, reward, observation, picture). */
+export const getEpisode = (id, version, episode) => apiService.request(`${ds(id)}/episodes/${episode}`, { params: { version } });
 /** Files and first records (existing endpoint). */
 export const getDetails = (id) => apiService.request(`${ds(id)}/details`);
 

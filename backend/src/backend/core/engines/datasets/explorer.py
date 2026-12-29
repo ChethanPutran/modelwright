@@ -24,8 +24,8 @@ from itertools import islice
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.datasets import episode_sets, variants
 from backend.core.engines.datasets import profile as profiler
-from backend.core.engines.datasets import variants
 from backend.core.engines.datasets.store import IMAGE_SUFFIXES, VIDEO_SUFFIXES, DatasetError, DatasetStore
 
 logger = logging.getLogger(__name__)
@@ -42,8 +42,9 @@ TABLE_RECORD_SUFFIXES = {".csv"}
 PREVIEW_FRAMES, PREVIEW_FRAME_MS = 8, 200  # a video's thumbnail is a short loop of these
 PREVIEW_DECODE_LIMIT = 240  # frames read of a video for its thumbnail: a long one shows its start
 FOLDER_SUFFIXES = {"image_folder": IMAGE_SUFFIXES, "video_folder": VIDEO_SUFFIXES}  # <class>/<file> uploads
-MODALITY = {"image_folder": "image", "video_folder": "video", "audio_folder": "audio", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "multimodal": "multimodal", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"}
+MODALITY = {"image_folder": "image", "video_folder": "video", "audio_folder": "audio", "image_text": "image_text", "video_text": "video_text", "audio_text": "audio_text", "multimodal": "multimodal", "image_annotation": "image_annotation", "text": "text", "table": "table", "time_series": "table"} | dict.fromkeys(episode_sets.KINDS, "episodes")
 DUPLICATES_CHECK = "exact_duplicates"
+EPISODE_SAMPLE_LIMIT = 2000  # episodes whose rewards or steps are read for the statistics and checks
 UNREADABLE_CHECK = "unreadable_files"
 SAMPLE_ID_CHARS = 12
 
@@ -247,6 +248,12 @@ def _pairs(meta: dict[str, Any]) -> list[dict[str, Any]]:
 
 def item_count(meta: dict[str, Any]) -> int | None:
     path = Path(meta["path"])
+    if meta.get("kind") in episode_sets.KINDS:
+        try:
+            return len(episode_sets.overview(meta)["episodes"])
+        except DatasetError as exc:  # the list must not fail for one damaged upload; its statistics say what is wrong
+            logger.warning("Dataset %s: %s", meta.get("id"), exc)
+            return None
     if meta.get("kind") in PAIRED_KINDS:
         return len(_pairs(meta))
     if meta.get("kind") in FOLDER_SUFFIXES:
@@ -406,10 +413,53 @@ def _profile_statistics(
     return target["classes"], target["imbalance_ratio"], list(target["warnings"]), hist
 
 
+def _episode_statistics(meta: dict[str, Any]) -> dict[str, Any]:
+    episodes = episode_sets.overview(meta)["episodes"]
+    sample = episode_sets.with_returns(meta, _spread(episodes, EPISODE_SAMPLE_LIMIT))
+    sampled = f" · {len(sample)} of {len(episodes)} episodes" if len(sample) < len(episodes) else ""
+    returns = [e["total_return"] for e in sample if e["total_return"] is not None]
+    lengths = [float(e["length"]) for e in episodes]
+    histograms = []
+    if returns:
+        lo, hi = min(returns), max(returns)
+        histograms.append(_histogram("return", "Return", "", f"sum of an episode's rewards{sampled}", returns, lo, hi))
+    if lengths:
+        histograms.append(_histogram("length", "Length", "steps", "steps per episode", lengths, 0, max(lengths)))
+    ended = [e["finished"] for e in episodes if e["finished"] is not None]
+    warnings = ["No episode reached the end or succeeded."] if ended and not any(ended) else []
+    return {
+        "version": meta.get("version") or "v1",
+        "state": "ready",
+        "error": None,
+        "classes": [],
+        "imbalance_ratio": None,
+        "balance_note": None,
+        "warnings": warnings,
+        "splits": None,
+        "image": None,
+        "histograms": histograms,
+    }
+
+
+def _episode_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
+    episodes = episode_sets.overview(meta)["episodes"]
+    numbers = [e["episode"] for e in _spread(episodes, EPISODE_SAMPLE_LIMIT)]
+    copies = len(numbers) - len(set(episode_sets.fingerprints(meta, numbers)))
+    unfinished = sum(1 for e in episodes if e["finished"] is False)
+    empty = sum(1 for e in episodes if e["length"] == 0)
+    return [
+        _check("unfinished_episodes", "Unfinished episodes", "cut by the step limit, or not successful", unfinished, "unfinished episodes", False),
+        _check("duplicate_episodes", "Duplicate episodes", "identical observations and actions", copies, "duplicates", False),
+        _check("empty_episodes", "Empty episodes", "no steps", empty, "empty episodes", False),
+    ]
+
+
 def dataset_statistics(meta: dict[str, Any]) -> dict[str, Any]:
     """``DatasetStatistics`` of one version: class balance of an image or video folder and image statistics; for a table with a
     target column the target's class balance or distribution, for text the record lengths (the full profile is
-    ``profiler.profile``)."""
+    ``profiler.profile``), for episodes their returns and lengths."""
+    if meta.get("kind") in episode_sets.KINDS:
+        return _episode_statistics(meta)
     images = _images(meta)
     files = _labelled_files(meta)
     counts = Counter(c for _, c in files if c)
@@ -497,6 +547,8 @@ def _check(cid: str, title: str, method: str, count: int, noun: str, has_items: 
 def quality_checks(meta: dict[str, Any]) -> list[dict[str, Any]]:
     """The checks that can be computed exactly for the dataset's kind; label noise needs a model and is not run (ISS-0095);
     train/test leakage of image folders with a split column is."""
+    if meta.get("kind") in episode_sets.KINDS:
+        return _episode_checks(meta)
     if meta.get("kind") == "image_folder":
         unlabelled = sum(1 for _, label in _images(meta) if label is None)
         return [
@@ -702,8 +754,11 @@ def thumbnail(file: Path, longest_side: int) -> tuple[bytes, str]:
 
 
 def _rows(meta: dict[str, Any]) -> tuple[Counter[str], dict[str, str]]:
-    """The version's rows: record lines of text/table data, else (relative path, file hash) of each file."""
+    """The version's rows: record lines of text/table data, episodes, else (relative path, file hash) of each file."""
     path = Path(meta["path"])
+    if meta.get("kind") in episode_sets.KINDS:
+        numbers = [e["episode"] for e in episode_sets.overview(meta)["episodes"]]
+        return Counter(episode_sets.fingerprints(meta, numbers)), {}
     records = _records(path)
     if records:
         return Counter(records), {}
