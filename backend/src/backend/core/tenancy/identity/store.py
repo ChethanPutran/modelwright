@@ -25,6 +25,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -296,6 +297,12 @@ class IdentityStore:
 
     async def upsert_user(self, subject: str, name: str, role: Role, email: str | None = None) -> dict[str, Any]:
         """Create the user or refresh name, email and role (OIDC: the identity provider is authoritative)."""
+        try:
+            return await self._write_user(subject, name, role, email)
+        except IntegrityError:  # another request created the user since we looked: it is there now
+            return await self._write_user(subject, name, role, email)
+
+    async def _write_user(self, subject: str, name: str, role: Role, email: str | None) -> dict[str, Any]:
         await self.ready()
         now = datetime.now(UTC)
         async with self._session() as session, session.begin():
@@ -315,7 +322,10 @@ class IdentityStore:
             raise IdentityError("A user needs a name")
         if await self.user_by_subject(subject) is not None:
             raise IdentityError(f"A user named {name!r} already exists")
-        return await self.upsert_user(subject, name.strip(), role, email)
+        try:
+            return await self._write_user(subject, name.strip(), role, email)
+        except IntegrityError as exc:
+            raise IdentityError(f"A user named {name!r} already exists") from exc
 
     async def user_by_subject(self, subject: str) -> dict[str, Any] | None:
         await self.ready()

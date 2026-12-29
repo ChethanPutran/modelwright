@@ -12,8 +12,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import JSON, DateTime, Integer, String, Text, select
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from backend.core.platform.database.base import create_engine
 
 
 class CommentNotFoundError(LookupError):
@@ -145,7 +147,7 @@ class CollaborationStore:
     def __init__(self, url: str, migrate: bool = True) -> None:
         """``migrate=False`` for a store made inside a job on its own event loop (the schema is already migrated)."""
         self.url = url
-        self._engine: AsyncEngine = create_async_engine(url, future=True)
+        self._engine: AsyncEngine = create_engine(url)
         self._session = async_sessionmaker(self._engine, expire_on_commit=False)
         self._ready = not migrate
         self._lock = asyncio.Lock()

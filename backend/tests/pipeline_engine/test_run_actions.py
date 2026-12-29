@@ -307,6 +307,18 @@ async def test_sqlite_engines_use_wal_and_a_busy_timeout(tmp_path: Path) -> None
         await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_the_comment_store_waits_for_a_busy_database_like_the_others(tmp_path: Path) -> None:
+    from backend.core.features.collaboration.store import CollaborationStore
+
+    store = CollaborationStore(f"sqlite+aiosqlite:///{tmp_path / 'x.db'}")  # ISS-0682
+    try:
+        async with store._engine.connect() as conn:
+            assert (await conn.execute(text("PRAGMA busy_timeout"))).scalar() == 30_000
+    finally:
+        await store.close()
+
+
 def test_a_busy_identity_store_answers_503_not_a_false_403(monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.core.tenancy.identity import auth
 

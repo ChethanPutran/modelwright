@@ -46,5 +46,6 @@ None.
 - `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_graph_comments.py`
 - `backend/tests/api/test_notification_settings_and_events.py`
+- `backend/tests/pipeline_engine/test_run_actions.py`
 
 <!-- module-facts:end -->
