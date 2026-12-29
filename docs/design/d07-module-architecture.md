@@ -450,7 +450,7 @@ Not a spec module, but the glue for data graphs and end-to-end workflows (for ex
 
 ## Frontend shell (`frontend/src/`)
 
-- **Stack:** React 19, MUI (v9 since 2026-12-29) and Vite are kept. `reactflow` v11 is upgraded to `@xyflow/react` v12. Added: ELK (`elkjs`, in a web worker), Monaco (`@monaco-editor/react`), TanStack Query for server state, and Zustand for editor state. Recharts is kept for small charts, with a canvas-based chart library for long metric series ([d08](d08-technology-choices.md)).
+- **Stack:** React 19, MUI (v9 since 2026-12-29) and Vite are kept. Every canvas uses `@xyflow/react` (`reactflow` v11 was removed on 2026-12-29). Added: ELK (`elkjs`, in a web worker), Monaco (`@monaco-editor/react`), TanStack Query for server state, and Zustand for editor state. Recharts is kept for small charts, with a canvas-based chart library for long metric series ([d08](d08-technology-choices.md)).
 - **Layout:** a project-scoped app with routes `/p/:project/{data,models,training,runs,experiments,models-registry,deployments,compute,settings}`. Today's `pages/Dashboard` (builder, runs, history, active jobs, logs) moves to `/p/:project/workflows` and `/runs`.
 - **Shared graph editor package** (`src/graph-editor/`): one canvas used for the model, data and workflow graph kinds. It provides:
   - node rendering from manifests (ports, parameter forms generated from JSON Schema plus UI hints, reusing the pattern of `StageConfig.jsx`);
