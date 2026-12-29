@@ -9,12 +9,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+from modelwright_datagen.fitted_table import PREVIEW_EPOCHS, PREVIEW_TRAIN_ROWS
+from modelwright_datagen.tabular_synthesis import plan_columns
 
 from backend.core.engines.data_generation import GENERATOR_KINDS, GenerationContext, default_document, generate, parse
 from backend.core.engines.data_generation.fidelity import compare
-from backend.core.engines.data_generation.kinds.fitted_table import PREVIEW_EPOCHS, PREVIEW_TRAIN_ROWS
 from backend.core.engines.data_generation.records import GeneratorError
-from backend.core.engines.data_generation.tabular_synthesis import plan_columns
 
 
 def _real(n: int = 2000, seed: int = 0) -> list[dict[str, Any]]:
@@ -162,7 +162,7 @@ def test_column_planning_skips_ids_and_text_and_treats_few_whole_numbers_as_cate
     frame = pd.DataFrame(_real())
     usable, skipped = plan_columns(frame, list(frame.columns))
     assert usable == ["x", "y", "age", "plan", "churn"] and set(skipped) == {"id", "note"}
-    from backend.core.engines.data_generation.tabular_synthesis import TableCodec
+    from modelwright_datagen.tabular_synthesis import TableCodec
 
     kinds = {p.name: p.kind for p in TableCodec.fit(frame, usable).plans}
     assert kinds == {"x": "numeric", "y": "numeric", "age": "numeric", "plan": "categorical", "churn": "categorical"}

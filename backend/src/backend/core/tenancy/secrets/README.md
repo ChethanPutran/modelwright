@@ -41,7 +41,7 @@ for running steps (``runtime``).
 - `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_secret_rotation_policy.py`
 - `backend/tests/api/test_secrets.py`
-- `backend/tests/data_pipelines/test_generator_llm_step.py`
+- `backend/tests/datagen/test_generator_llm_step.py`
 - `backend/tests/pipeline_engine/test_run_redaction.py`
 
 <!-- module-facts:end -->

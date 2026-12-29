@@ -27,7 +27,7 @@ The generator kinds and verifiers themselves are ``core/engines/data_generation`
 
 ### Depends on
 
-`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.tabular`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.workspace`, `platform.config`, `tenancy.projects`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.tabular`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.workspace`, `platform.config`, `platform.first_party`, `tenancy.projects`
 
 ### Imported by
 
@@ -41,5 +41,6 @@ None.
 
 - `backend/tests/api/test_data_generators.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
+- `backend/tests/datagen/test_datagen_api.py`
 
 <!-- module-facts:end -->

@@ -584,9 +584,6 @@ cu = [
 deepspeed = [
     { name = "deepspeed" },
 ]
-diffusion = [
-    { name = "diffusers" },
-]
 gpu = [
     { name = "torch", version = "2.14.0", source = { registry = "https://pypi.org/simple" } },
     { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" } },
@@ -599,6 +596,9 @@ plugin-3d = [
 ]
 plugin-audio = [
     { name = "modelwright-audio" },
+]
+plugin-datagen = [
+    { name = "modelwright-datagen" },
 ]
 plugin-generative = [
     { name = "modelwright-generative" },
@@ -674,7 +674,6 @@ requires-dist = [
     { name = "cryptography", specifier = ">=50.0.1" },
     { name = "datasets", specifier = "==5.2.0" },
     { name = "deepspeed", marker = "extra == 'deepspeed'", specifier = ">=0.20.3" },
-    { name = "diffusers", marker = "extra == 'diffusion'", specifier = ">=0.43" },
     { name = "fastapi", specifier = "==0.168.2" },
     { name = "google-cloud-storage", marker = "extra == 'cloud-storage'", specifier = ">=3" },
     { name = "httpx", specifier = "==0.28.1" },
@@ -683,6 +682,7 @@ requires-dist = [
     { name = "mlflow", specifier = ">=3.16.1" },
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
+    { name = "modelwright-datagen", marker = "extra == 'plugin-datagen'", editable = "../plugins/modelwright-datagen" },
     { name = "modelwright-generative", marker = "extra == 'plugin-generative'", editable = "../plugins/modelwright-generative" },
     { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
     { name = "modelwright-hubs", marker = "extra == 'plugin-hubs'", editable = "../plugins/modelwright-hubs" },
@@ -733,7 +733,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "cloud-storage", "diffusion"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3382,6 +3382,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "modelwright-generative", editable = "../plugins/modelwright-generative" }]
+
+[[package]]
+name = "modelwright-datagen"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-datagen" }
+dependencies = [
+    { name = "diffusers" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "diffusers", specifier = ">=0.43" }]
 
 [[package]]
 name = "modelwright-generative"

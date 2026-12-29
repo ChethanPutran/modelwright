@@ -8,14 +8,13 @@ from typing import Any
 
 import numpy as np
 import pytest
+from data_pipelines.test_engine import context, store  # noqa: F401  (fixture)
 
 from backend.core.engines.data_generation import DEFAULT_PREVIEW_ROWS, GENERATOR_KINDS, default_document
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines.generator_refs import calls_model
 from backend.core.features.data_pipelines.rows import RunContext, StepError
 from backend.core.features.data_pipelines.steps.generator import GeneratorStepSettings, generator_key, run_generator
-
-from .test_engine import context, store  # noqa: F401  (fixture)
 
 
 def _real_dataset(store: DatasetStore, rows: int = 600) -> str:

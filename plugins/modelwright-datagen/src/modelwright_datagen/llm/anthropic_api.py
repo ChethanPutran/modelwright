@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from backend.core.engines.data_generation.llm.base import Completion, LLMError
+from modelwright_datagen.llm.base import Completion, LLMError
 
 logger = logging.getLogger(__name__)
 

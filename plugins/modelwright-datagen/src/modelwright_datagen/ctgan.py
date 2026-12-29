@@ -26,7 +26,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from backend.core.engines.data_generation.tabular_synthesis import TableCodec, _python
+from modelwright_datagen.tabular_synthesis import TableCodec, _python
 
 logger = logging.getLogger(__name__)
 

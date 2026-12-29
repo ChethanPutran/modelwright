@@ -44,6 +44,8 @@ class GeneratorKind:
     # Fits a model on one of the project's tables before drawing rows: previews stay small and wait longer, as for kinds
     # that call a model, but there is no cost to cap.
     fits_model: bool = False
+    # For such a kind: the columns a run would produce, from its settings and (a sample of) the table's rows.
+    columns_of: Callable[[Any, list[dict[str, Any]]], list[str]] | None = None
 
     @property
     def available(self) -> bool:

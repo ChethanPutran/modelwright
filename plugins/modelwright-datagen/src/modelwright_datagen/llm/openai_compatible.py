@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from backend.core.engines.data_generation.llm.base import Completion, LLMError
+from modelwright_datagen.llm.base import Completion, LLMError
 
 logger = logging.getLogger(__name__)
 

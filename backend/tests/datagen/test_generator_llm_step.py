@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from data_pipelines.test_engine import context, store  # noqa: F401  (fixture)
+from modelwright_datagen.llm.base import Completion
 
 from backend.core.engines.data_generation import DEFAULT_PREVIEW_ROWS, GENERATOR_KINDS, default_document
-from backend.core.engines.data_generation.llm.base import Completion
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines import build as build_module
 from backend.core.features.data_pipelines.build import generation_cost
@@ -20,8 +21,6 @@ from backend.core.features.data_pipelines.generator_refs import calls_model, ref
 from backend.core.features.data_pipelines.rows import RunContext, StepError
 from backend.core.features.data_pipelines.steps.generator import GeneratorStepSettings, generator_key, run_generator
 from backend.core.tenancy.secrets import runtime
-
-from .test_engine import context, store  # noqa: F401  (fixture)
 
 COUNT = re.compile(r"Write (\d+) different")
 LABEL = re.compile(r"whose label is '([\w-]+)'")

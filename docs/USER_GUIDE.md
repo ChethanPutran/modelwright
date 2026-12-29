@@ -353,6 +353,9 @@ Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 
 **Labeling** is the tool behind the Labeling screen. Without it the screen says so; tasks and annotations you made are kept.
 
+**Data generation** adds the generators that use a model: rows learned from a real table, texts written by a language model,
+images from prompts and speech. The generators that follow rules, and the checks on generated data, need no plugin.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

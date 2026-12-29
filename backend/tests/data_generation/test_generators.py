@@ -27,8 +27,7 @@ from backend.core.engines.data_generation.verifiers.checks import (
     check_validity,
 )
 
-# Kinds that call a model are tested with a fake client in test_llm.py; kinds that learn from a table, with one in
-# test_fitted_table.py.
+# Kinds that call a model or learn from a table are a plugin's: tests/datagen.
 AVAILABLE = [
     kind for kind in GENERATOR_KINDS.values() if kind.available and not kind.calls_model and kind.reference is None
 ]
@@ -111,10 +110,10 @@ def test_bad_settings_name_the_field():
 
 def test_unavailable_kinds_and_misplaced_verifiers_are_refused(monkeypatch: pytest.MonkeyPatch):
     document = default_document(GENERATOR_KINDS["tabular.classification"])
-    unbuilt = replace(GENERATOR_KINDS["image.diffusion"], generate=None, disabled_note="needs diffusers")
-    monkeypatch.setitem(GENERATOR_KINDS, "image.diffusion", unbuilt)  # as without the diffusion extra
+    unbuilt = replace(GENERATOR_KINDS["image.shapes"], generate=None, disabled_note="not built")
+    monkeypatch.setitem(GENERATOR_KINDS, "image.shapes", unbuilt)
     with pytest.raises(GeneratorError, match="not available"):
-        parse({**document, "kind": "image.diffusion", "modality": "image"})
+        parse({**document, "kind": "image.shapes", "modality": "image"})
     with pytest.raises(GeneratorError) as caught:
         parse({**document, "verifiers": [{"id": "nope", "settings": {}}]})
     assert caught.value.field == "verifiers.0"

@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.data_generation.llm.base import Completion
+from modelwright_datagen.llm.base import Completion
 
 logger = logging.getLogger(__name__)
 

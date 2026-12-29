@@ -289,6 +289,20 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "Label images and tables: queues, boxes, agreement, model suggestions, export and new dataset versions.",
         provides={"feature": {"labeling": "Labeling"}},
     ),
+    FirstPartyPlugin(
+        "datagen",
+        "Data generation",
+        "generator",
+        "Generators that use a model: rows learned from a table, texts, images from prompts, speech.",
+        provides={
+            "generator": {
+                "tabular.fitted": "Learned from a real table",
+                "image.diffusion": "Images from prompts (diffusion)",
+                "audio.speech": "Speech from text (SpeechT5)",
+                "text.llm": "Written by a language model",
+            },
+        },
+    ),
 )
 
 

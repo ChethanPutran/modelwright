@@ -35,7 +35,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
+`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
 
 ### Imported by
 
@@ -51,9 +51,6 @@ None.
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_pipelines/test_code_view.py`
 - `backend/tests/data_pipelines/test_fused_build.py`
-- `backend/tests/data_pipelines/test_generator_fitted_step.py`
-- `backend/tests/data_pipelines/test_generator_llm_dataset_step.py`
-- `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_pandas_stop.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
@@ -61,6 +58,9 @@ None.
 - `backend/tests/data_pipelines/test_text_template.py`
 - `backend/tests/data_pipelines/test_url_filter.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
+- `backend/tests/datagen/test_generator_fitted_step.py`
+- `backend/tests/datagen/test_generator_llm_dataset_step.py`
+- `backend/tests/datagen/test_generator_llm_step.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/llm/test_preference_steps.py`
 

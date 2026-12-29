@@ -16,6 +16,7 @@ from types import ModuleType
 from unittest.mock import patch
 
 from backend.core.engines.data_collection.sources import SCRAPER_CLASSES
+from backend.core.engines.data_generation import GENERATOR_KINDS
 from backend.core.engines.ml.backends import BACKENDS
 from backend.core.engines.ml.modalities import MODALITIES
 from backend.core.engines.ml.modalities.text.adapters import STRATEGIES
@@ -81,7 +82,7 @@ def without_plugin_entries(kind: str) -> Iterator[None]:
     counts them as loaded, and the tests after this one would miss them."""
     entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
                "training_backend": BACKENDS._entries, "training_program": PROGRAMS._entries,
-               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS, "scraper": SCRAPER_CLASSES, "connector": PLUGIN_HUBS, "feature": FEATURES}[kind]  # fmt: skip
+               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS, "scraper": SCRAPER_CLASSES, "connector": PLUGIN_HUBS, "feature": FEATURES, "generator": GENERATOR_KINDS}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
     before = dict(entries)
     for key in before:

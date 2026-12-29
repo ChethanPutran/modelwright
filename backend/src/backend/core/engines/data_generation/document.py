@@ -16,6 +16,7 @@ from backend.core.engines.data_generation.config import DEFAULT_RUN_ROWS, MAX_EX
 from backend.core.engines.data_generation.kinds import GENERATOR_KINDS, GeneratorKind
 from backend.core.engines.data_generation.records import GeneratorError
 from backend.core.engines.data_generation.verifiers import VERIFIERS, Verifier
+from backend.core.platform.first_party import install_hint, provider
 
 Format = Literal["image_folder", "audio_folder", "audio_text", "csv", "jsonl", "parquet"]
 AUDIO_FORMATS = ("audio_folder", "audio_text")
@@ -77,6 +78,10 @@ def parse(document: dict[str, Any]) -> ParsedGenerator:
         raise _first_error(exc, "document") from exc
     kind = GENERATOR_KINDS.get(doc.kind)
     if kind is None:
+        plugin = provider("generator", doc.kind)
+        if plugin is not None:
+            name = plugin.provides["generator"][doc.kind]
+            raise GeneratorError(f"The generator kind {name!r} is not available: {install_hint(plugin)}", "kind")
         raise GeneratorError(f"Unknown generator kind {doc.kind!r}", "kind")
     if not kind.available:
         raise GeneratorError(f"{kind.name} is not available yet ({kind.disabled_note})", "kind")
