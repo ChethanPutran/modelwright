@@ -30,6 +30,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:  # ISS-0681: lift when eslint-plugin-react supports ESLint 10, and when the components react-hooks 7.1 reports are rewritten
+      - { dependency-name: eslint, versions: [">=10"] }
+      - { dependency-name: "@eslint/js", versions: [">=10"] }
+      - { dependency-name: eslint-plugin-react-hooks, versions: [">=7.1"] }
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions

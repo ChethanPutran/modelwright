@@ -121,10 +121,10 @@ function Graph({ nodes, edges, onNodeClick }) {
       nodesConnectable={false}
       edgesFocusable={false}
       fitView
-      fitViewOptions={{ padding: 0.15, minZoom: 0.6, maxZoom: 1 }}
+      fitViewOptions={{ padding: '7%', minZoom: 0.6, maxZoom: 1 }}
       minZoom={0.2}
       proOptions={{ hideAttribution: true }}
-      colorMode={theme.palette.mode}
+      forceColorMode={theme.palette.mode}
     >
       <Background gap={18} />
     </ReactFlow>
