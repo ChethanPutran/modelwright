@@ -41,7 +41,9 @@ def _steps(folder: Path, picture: bool = True) -> Path:
 
 def _demos(folder: Path) -> Path:
     cameras = {"top": [6, 6], "wrist": [4, 4]}
-    meta = demonstrations.DemoMeta("arm", "simulation:arm", 10.0, cameras, ["x", "y"], {"kind": "continuous", "size": 1})
+    meta = demonstrations.DemoMeta(
+        "arm", "simulation:arm", 10.0, cameras, ["x", "y"], {"kind": "continuous", "size": 1}
+    )
     writer = demonstrations.DemoWriter(folder, meta)
     for episode in range(2):
         images = {
@@ -108,7 +110,11 @@ def test_demonstrations_show_every_camera_side_by_side(client: TestClient, store
     assert [e["total_return"] for e in page["items"]] == [5.0, None], "no rewards is not a return of 0"
     assert client.get(f"{base}/episodes/1").json()["steps"][4]["action"] == [4.0]
     picture = Image.open(io.BytesIO(client.get(f"{base}/episodes/0/frames/3").content))
-    assert picture.size == (10, 6) and picture.getpixel((0, 0)) == (30, 30, 30) and picture.getpixel((7, 0)) == (31, 31, 31)
+    assert (
+        picture.size == (10, 6)
+        and picture.getpixel((0, 0)) == (30, 30, 30)
+        and picture.getpixel((7, 0)) == (31, 31, 31)
+    )
     assert client.get(f"{base}/episodes/0/frames/5").status_code == 404
 
 
@@ -162,7 +168,9 @@ def test_a_damaged_upload_is_an_answer_not_a_crash(client: TestClient, store: Da
 
 def test_pickled_or_oversized_arrays_are_refused(tmp_path: Path) -> None:
     file = tmp_path / "a.npz"
-    np.savez(file, state=np.array([{"a": 1}], dtype=object), wide=np.zeros((1, episode_sets.MAX_ROW_BYTES + 1), np.uint8))
+    np.savez(
+        file, state=np.array([{"a": 1}], dtype=object), wide=np.zeros((1, episode_sets.MAX_ROW_BYTES + 1), np.uint8)
+    )
     for name in ("state", "wide"):
         with pytest.raises(ValueError, match=r"plain array|too large"):
             episode_sets.read_rows(file, name, 0, 1)
@@ -185,7 +193,11 @@ def test_recorded_episodes_are_kept_as_versions_and_learned_from(
         assert (first["dataset_version"], second["dataset_version"]) == ("v1", "v2")
         kept = store.get(first["dataset_id"])
         assert kept["kind"] == "episodes"
-        assert kept["produced_by"] == {"execution_id": "run-1", "pipeline_name": "Record episodes", "kind": "pipeline_run"}
+        assert kept["produced_by"] == {
+            "execution_id": "run-1",
+            "pipeline_name": "Record episodes",
+            "kind": "pipeline_run",
+        }
         learned = _run("learn_from_episodes", tmp_path / "3", {"episodes_path": kept["path"], "epochs": 1})
         assert learned["metrics"]["episodes_used"] == 3
         assert "dataset_id" not in _run("record_episodes", tmp_path / "4", {"episodes": 1})
