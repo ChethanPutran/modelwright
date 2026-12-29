@@ -1,4 +1,4 @@
-"""Evaluation reports: the reports the evaluation stage wrote, indexed through the run store (d21 Evaluation).
+"""Evaluation reports: the reports the evaluation stage and plugins' policy evaluations wrote, indexed through the run store (d21 Evaluation).
 
 The evaluation handler writes ``<DATA_STORAGE_PATH>/evaluations/<job id>.json`` and, for classifiers, every wrong
 prediction in ``<job id>.mistakes.jsonl`` beside it. A report's id is its evaluation job id; the run store's step rows
@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.ml.evaluation import policy_report
 from backend.core.engines.ml.evaluation.metrics import (
     DEFAULT_DECIMALS,
     HEADLINE_METRICS,
@@ -26,6 +27,7 @@ from backend.core.engines.ml.evaluation.metrics import (
 )
 from backend.core.features.evaluation.text_outputs import text_outputs, text_sample_count
 from backend.core.features.registry.store import RegistryStore
+from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGE_NODE_TYPE
 from backend.core.pipeline.engine.run_store import RunStore, artifact_label
 
 logger = logging.getLogger(__name__)
@@ -77,14 +79,26 @@ def _read_mistakes(report_path: Path) -> list[dict[str, Any]]:
 
 
 def task_of(report: dict[str, Any]) -> str:
-    """classification | regression | language_model (graph reports carry ``task``; LM reports do not)."""
+    """classification | regression | policy | language_model (graph reports carry ``task``; LM reports do not)."""
     task = report.get("task")
-    return str(task) if task in ("classification", "regression") else "language_model"
+    return str(task) if task in ("classification", "regression", policy_report.TASK) else "language_model"
+
+
+def _label(metric: str) -> str:
+    return METRIC_LABELS.get(metric) or policy_report.METRIC_LABELS.get(metric, metric)
+
+
+def _report_file(step: dict[str, Any]) -> Path | None:
+    """Where the step's report is: an evaluation step names it, a plugin's stage gives it as an artifact."""
+    key = policy_report.REPORT_KIND if step.get("type") == PLUGIN_STAGE_NODE_TYPE else "report_path"
+    path = (step.get("outputs") or {}).get(key)
+    return Path(path) if isinstance(path, str) and path else None
 
 
 def headline(report: dict[str, Any]) -> dict[str, float]:
     metrics = report.get("metrics") or {}
-    names = HEADLINE_METRICS[task_of(report)]
+    task = task_of(report)
+    names = ("success_rate", "mean_return") if task == policy_report.TASK else HEADLINE_METRICS[task]
     return {name: float(metrics[name]) for name in names if isinstance(metrics.get(name), (int, float))}
 
 
@@ -92,6 +106,8 @@ def _samples(report: dict[str, Any]) -> tuple[int, str]:
     if task_of(report) == "language_model":
         return text_sample_count(report)
     metrics = report.get("metrics") or {}
+    if task_of(report) == policy_report.TASK:
+        return int(metrics.get("evaluated_samples") or 0), "episodes"
     # Evaluations from before the evaluator saved the unit: a folder held images.
     unit = report.get("sample_unit") or ("images" if Path(str(report.get("dataset_path") or "")).is_dir() else "rows")
     return int(metrics.get("evaluated_samples") or 0), unit
@@ -128,11 +144,16 @@ class EvaluationReports:
         self.registry = registry
 
     async def _steps(self, project_id: str, job_id: str | None = None) -> list[dict[str, Any]]:
-        steps = await self.run_store.steps([EVALUATION_STEP], project_id, job_id=job_id, limit=REPORT_SCAN_LIMIT)
-        return [s for s in steps if s.get("status") == "completed" and (s.get("outputs") or {}).get("report_path")]
+        types = [EVALUATION_STEP, PLUGIN_STAGE_NODE_TYPE]
+        steps = await self.run_store.steps(types, project_id, job_id=job_id, limit=REPORT_SCAN_LIMIT)
+        return [s for s in steps if s.get("status") == "completed" and _report_file(s)]
 
     async def _load(self, step: dict[str, Any]) -> dict[str, Any] | None:
-        return await asyncio.to_thread(_read_json, Path(step["outputs"]["report_path"]))
+        path = _report_file(step)
+        report = await asyncio.to_thread(_read_json, path) if path else None
+        if report is not None and step.get("type") == PLUGIN_STAGE_NODE_TYPE and task_of(report) != policy_report.TASK:
+            return None  # a report of the plugin's own, for its Runs view only
+        return report
 
     async def _summary(self, project_id: str, step: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
         model_uri = str(report.get("model_path") or "")
@@ -146,13 +167,13 @@ class EvaluationReports:
             "model_name": versions[0]["model_name"] if versions else None,
             "model_version": versions[0]["version"] if versions else None,
             "dataset_uri": dataset_uri,
-            "dataset_name": artifact_label(dataset_uri) if dataset_uri else "",
+            "dataset_name": artifact_label(dataset_uri) if dataset_uri else str(report.get("environment_label") or ""),
             "split": report.get("split") if report.get("split") in ("test", "validation") else "all",
             "samples": samples,
             "sample_unit": unit,
             "task": task_of(report),
             "headline": figures,
-            "headline_labels": {name: METRIC_LABELS.get(name, name) for name in figures},
+            "headline_labels": {name: _label(name) for name in figures},
             "execution_id": step["execution_id"],
             "node_id": step.get("node_id"),
             "run_number": step.get("run_number"),
@@ -195,6 +216,13 @@ class EvaluationReports:
         if compare_to != PREVIOUS_VERSION:
             step, report = await self._find(project_id, compare_to)
             return await self._summary(project_id, step, report), report
+        if summary["task"] == policy_report.TASK:  # the policy evaluated before it in the same environment
+            for other in await self.list_reports(project_id):
+                same = other["task"] == policy_report.TASK and other["dataset_name"] == summary["dataset_name"]
+                if same and (other["created_at"] or "") < (summary["created_at"] or ""):
+                    step, report = await self._find(project_id, other["report_id"])
+                    return other, report
+            return None
         name, version = summary["model_name"], summary["model_version"]
         if name is None or version is None:
             return None
@@ -214,7 +242,8 @@ class EvaluationReports:
         base_metrics = (baseline[1].get("metrics") or {}) if baseline else {}
         metrics = report.get("metrics") or {}
         tiles = []
-        for key in TILE_METRICS[summary["task"]]:
+        policy = summary["task"] == policy_report.TASK
+        for key in policy_report.METRIC_LABELS if policy else TILE_METRICS[summary["task"]]:
             value = metrics.get(key)
             if not isinstance(value, (int, float)):
                 continue
@@ -222,11 +251,11 @@ class EvaluationReports:
             tiles.append(
                 {
                     "key": key,
-                    "label": METRIC_LABELS[key],
+                    "label": _label(key),
                     "value": float(value),
                     "delta": round(float(value) - float(base), 6) if isinstance(base, (int, float)) else None,
-                    "higher_is_better": key in HIGHER_IS_BETTER,
-                    "decimals": METRIC_DECIMALS.get(key, DEFAULT_DECIMALS),
+                    "higher_is_better": key in HIGHER_IS_BETTER | policy_report.HIGHER_IS_BETTER,
+                    "decimals": (METRIC_DECIMALS | policy_report.METRIC_DECIMALS).get(key, DEFAULT_DECIMALS),
                 }
             )
         per_class = [
@@ -240,7 +269,8 @@ class EvaluationReports:
             for name, row in (report.get("per_class") or {}).items()
         ]
         matrix = report.get("confusion_matrix")
-        mistakes = await asyncio.to_thread(_read_mistakes, Path(step["outputs"]["report_path"]))
+        path = _report_file(step)
+        mistakes = await asyncio.to_thread(_read_mistakes, path) if path else []
         return {
             "summary": summary,
             "baseline": baseline[0] if baseline else None,
@@ -253,7 +283,7 @@ class EvaluationReports:
             "mistakes_preview": [self._mistake(report_id, m) for m in mistakes[:MISTAKES_PREVIEW]],
             "mistakes_total": int(report.get("mistakes_total", len(mistakes))),
             "leakage_check": report.get("leakage_check") or LEAKAGE_NOT_RUN,
-            "report_uri": str(step["outputs"]["report_path"]),
+            "report_uri": str(path or ""),
         }
 
     @staticmethod
@@ -279,7 +309,8 @@ class EvaluationReports:
     ) -> tuple[list[dict[str, Any]], int | None]:
         """One page of wrong predictions (most confident first) and the next offset, None on the last page."""
         step, _ = await self._find(project_id, report_id)
-        rows = await asyncio.to_thread(_read_mistakes, Path(step["outputs"]["report_path"]))
+        path = _report_file(step)
+        rows = await asyncio.to_thread(_read_mistakes, path) if path else []
         rows = [
             m
             for m in rows
@@ -293,7 +324,8 @@ class EvaluationReports:
     async def sample_image(self, project_id: str, report_id: str, sample_id: str, size: int) -> bytes:
         """A JPEG thumbnail of a listed mistake's image; only files inside the report's dataset folder."""
         step, report = await self._find(project_id, report_id)
-        rows = await asyncio.to_thread(_read_mistakes, Path(step["outputs"]["report_path"]))
+        path = _report_file(step)
+        rows = await asyncio.to_thread(_read_mistakes, path) if path else []
         mistake = next((m for m in rows if str(m["sample_id"]) == sample_id and m.get("file")), None)
         if mistake is None:
             raise ReportNotFoundError(f"Report {report_id} lists no image for sample {sample_id}")

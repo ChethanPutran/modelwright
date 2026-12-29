@@ -497,7 +497,8 @@ nothing for robots or scientific machine learning.
 - [x] Plugins can register training programs and environments (new plugin kinds; plugin API 2.0).
 - [x] A dataset type for episodes (observation, action, reward, done): the kinds `episodes` and `demonstrations` of the
   Datasets screen, with a replay (`core/engines/datasets/episode_sets.py`). Branch `feat/episodes-dataset`.
-- [ ] An evaluation report for policies (average return, success rate and episode length per environment).
+- [x] An evaluation report for policies (average return, success rate and episode length per condition), listed on the
+  Evaluation screen and compared with the policy before it in the same environment. Branch `feat/policy-reports`.
 
 **1. `modelwright-rl`**
 

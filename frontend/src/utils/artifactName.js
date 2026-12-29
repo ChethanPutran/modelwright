@@ -12,9 +12,10 @@ export const isUnnamed = (uri) => UUID.test(lastPart(uri));
 /** "house_prices.csv", or "edd419d1" for a folder named by an id. */
 export const shortUri = (uri) => (isUnnamed(uri) ? lastPart(uri).slice(0, 8) : lastPart(uri));
 
-/** The model an evaluation report is about: "house-prices v1", else what identifies the unregistered one. */
+/** The model an evaluation report is about: "house-prices v1", a policy by its environment, else what identifies the unregistered one. */
 export const reportTitle = (s) => (
-  s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : `Unregistered model ${shortUri(s.model_uri)}`
+  s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}`
+    : s.task === 'policy' ? `Policy for ${s.dataset_name}` : `Unregistered model ${shortUri(s.model_uri)}`
 );
 
 /**

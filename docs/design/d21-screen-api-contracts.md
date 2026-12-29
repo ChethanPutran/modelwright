@@ -1394,6 +1394,10 @@ Contract module: `api/planned/ship.py`.
   - *Views.* Guardrails over the current stage's candidate buckets; error tiles per version since the start (no
     agreement tile, ISS-0168); `GET /rollouts/{id}/metrics` gives per-version series of p95, p50 or error rate with
     at most 60 points.
+- Policy reports (2026-12-29): a plugin's stage that evaluates a policy writes its report with
+  `core/engines/ml/evaluation/policy_report.py`. `GET /evaluation/reports` lists it with `task: "policy"`: `dataset_name` is
+  the environment, `slices` are the conditions it was played in, and `compare_to=previous_version` takes the policy
+  evaluated before it in the same environment.
 - PDFs: `GET /evaluation/reports/{id}/pdf` and `GET /models/{name}/versions/{v}/card.pdf` render the screens' own
   views with `core/features/reports/` (a small flowing A4 layout on `matplotlib.backends.backend_pdf`, no pyplot, run in a
   worker thread); rendered on request, not stored (ISS-0174).
