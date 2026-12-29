@@ -878,9 +878,10 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   opens instead. Code: `frontend/src/components/assistant/`.
 - No streaming: one 201 response per message, as the contract says (ISS-0216).
 - Tools (all read-only, scoped to the caller's project): `list_stages`, `describe_stage`, `list_runs`, `explain_run`,
-  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`, `describe_screens` (the screens and how to use them, from the product tour's texts); and two that only shape the reply:
-  `propose_steps` (each step is checked against the stage catalog: unknown stage and out-of-range or unknown option values
-  are `error` problems, unknown config keys are dropped with a `warning`) and `suggest_followups`. Evidence
+  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`, `describe_screen` (how to use a screen, from the product tour's texts; the list of screens is in the system prompt); and two that only shape the reply:
+  `propose_steps` (each step is checked against the stage catalog: out-of-range or unknown option values
+  are `error` problems, unknown config keys are dropped with a `warning`; a draft with an unknown stage goes back to
+  the model with the valid ids) and `suggest_followups`. Evidence
   (`based_on`) records stage catalog, dataset and validation lookups.
 - Confirmation: the assistant never writes, runs or deploys. Proposals are data; the builder applies accepted steps
   client-side and records the decision with `PATCH .../proposals/{id}`; later replies see the decisions in their history.

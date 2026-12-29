@@ -228,13 +228,16 @@ def test_a_chat_from_any_screen_tells_the_model_which_screen_it_is(setup: dict[s
     context = {"kind": "page", "page": {"path": "/runs/run-a/failure", "title": "Failed run"}}
     conv = client.post(API, json={"context": context}).json()
     assert conv["context_kind"] == "page" and conv["title"] == "Workspace chat"
-    setup["claude"] = FakeClaude([answer(tool("t1", "describe_screens", {})), answer(text("Under Runs."))])
+    setup["claude"] = FakeClaude(
+        [answer(tool("t1", "describe_screen", {"screen": "Runs"})), answer(text("Under Runs."))]
+    )
     reply = client.post(f"{API}/{conv['id']}/messages", json={"text": "Where are my runs?", "context": context})
     assert reply.status_code == 201 and reply.json()["text"] == "Under Runs."
     asked, answered = setup["claude"].calls
     assert asked["messages"][-1]["content"].startswith(
         '<page>{"path": "/runs/run-a/failure", "title": "Failed run"}</page>'
     )
+    assert "- Automations (Build): " in asked["system"] and "- Runs (" in asked["system"]
     assert "every run of the project" in answered["messages"][-1]["content"][0]["content"].lower()
     too_long = {"kind": "page", "page": {"path": "/" * 1001, "title": ""}}
     assert client.post(API, json={"context": too_long}).status_code == 422
@@ -242,10 +245,21 @@ def test_a_chat_from_any_screen_tells_the_model_which_screen_it_is(setup: dict[s
 
 def test_a_screen_is_explained_step_by_step_and_an_unknown_one_is_an_error() -> None:
     toolbox = Toolbox(FakePlatform(), "default", {"kind": "page"})
-    runs, failed = asyncio.run(toolbox.run("describe_screens", {"screen": "runs"}))
+    runs, failed = asyncio.run(toolbox.run("describe_screen", {"screen": "runs"}))
     assert not failed and "pause, resume or stop" in runs
-    message, failed = asyncio.run(toolbox.run("describe_screens", {"screen": "nowhere"}))
-    assert failed and "gives the names" in message
+    message, failed = asyncio.run(toolbox.run("describe_screen", {"screen": "nowhere"}))
+    assert failed and "Automations" in message
+
+
+def test_a_draft_with_an_unknown_stage_goes_back_to_the_model_with_the_valid_ones() -> None:
+    toolbox = Toolbox(FakePlatform(), "default", {"kind": "page"})
+    step = {"id": "s", "name": "Tune", "type": "fine-tune", "config": {}, "depends_on": [], "action": "add"}
+    draft = {"kind": "draft_pipeline", "title": "Text", "steps": [step]}
+    message, failed = asyncio.run(toolbox.run("propose_steps", draft))
+    assert failed and "fine-tune" in message and "finetuning" in message and toolbox.proposals == []
+    draft["steps"] = [{**step, "type": "finetuning"}]
+    _, failed = asyncio.run(toolbox.run("propose_steps", draft))
+    assert not failed and len(toolbox.proposals) == 1
 
 
 @needs_anthropic
@@ -343,7 +357,6 @@ def test_proposal_checks_follow_the_stage_catalog() -> None:
                 "kind": "add_steps",
                 "title": "x",
                 "steps": [
-                    {"id": "a", "name": "A", "type": "no_such_stage", "config": {}, "depends_on": [], "action": "add"},
                     {
                         "id": "b",
                         "name": "B",
@@ -358,11 +371,6 @@ def test_proposal_checks_follow_the_stage_catalog() -> None:
     )
     assert not is_error
     problems = toolbox.proposals[0]["problems"]
-    assert {
-        "step_id": "a",
-        "message": "'no_such_stage' is not a stage of this platform",
-        "severity": "error",
-    } in problems
     assert any(p["step_id"] == "b" and "magic" in p["message"] and p["severity"] == "error" for p in problems)
     assert any(p["step_id"] == "b" and "ghost" in p["message"] and p["severity"] == "warning" for p in problems)
     assert not any("existing" in p["message"] for p in problems)

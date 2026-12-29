@@ -52,10 +52,12 @@ _STEP_SCHEMA = {
 
 TOOLS: list[dict[str, Any]] = [
     {
-        "name": "describe_screens",
-        "description": "The app's screens and what each is for; with a screen's name, also how to use it step by step. "
-        "Use it for questions about where something is or how to do it.",
-        "input_schema": _schema({"screen": {"type": "string", "description": "a screen's name from the full list"}}),
+        "name": "describe_screen",
+        "description": "How to use one screen of the app, step by step, with the names of its buttons. Call it before "
+        "telling the user how to do something.",
+        "input_schema": _schema(
+            {"screen": {"type": "string", "description": "a name from the list of screens"}}, ["screen"]
+        ),
     },
     {
         "name": "list_stages",
@@ -132,7 +134,7 @@ class ToolInputError(ValueError):
 
 
 class _ScreenInput(BaseModel):
-    screen: str | None = None
+    screen: str
 
 
 class _StageId(BaseModel):
@@ -182,6 +184,11 @@ def _screens() -> list[dict[str, Any]]:
     return [
         {**feature, "section": step["title"]} for step in TOUR_STEPS for feature in (step.get("features") or [step])
     ]
+
+
+def screen_list() -> str:
+    """One line per screen for the system prompt: a model that only had a tool for it guessed the screen instead."""
+    return "\n".join(f"- {s['title']} ({s['section']}): {s['text']}" for s in _screens())
 
 
 def _run_summary(run: dict[str, Any]) -> dict[str, Any]:
@@ -266,14 +273,12 @@ class Toolbox:
             return str(exc), True
         return _dump(result), False
 
-    async def _tool_describe_screens(self, raw: dict[str, Any]) -> Any:
+    async def _tool_describe_screen(self, raw: dict[str, Any]) -> Any:
         wanted = _ScreenInput.model_validate(raw).screen
         screens = _screens()
-        if not wanted:
-            return [{"name": s["title"], "section": s["section"], "for": s["text"]} for s in screens]
         found = next((s for s in screens if s["title"].lower() == wanted.lower()), None)
         if found is None:
-            raise LookupError(f"No screen {wanted!r}; describe_screens without a screen gives the names")
+            raise LookupError(f"No screen {wanted!r}; the screens are: {', '.join(s['title'] for s in screens)}")
         how = [step["text"] for step in found.get("how") or []]
         return {"name": found["title"], "section": found["section"], "for": found["text"], "how": how}
 
@@ -356,6 +361,12 @@ class Toolbox:
         if len(self.proposals) >= MAX_PROPOSALS:
             raise ToolInputError(f"At most {MAX_PROPOSALS} proposals per reply")
         body = _ProposalInput.model_validate(raw)
+        unknown = sorted({s.type for s in body.steps if s.action != "remove"} - set(self._catalog))
+        if unknown:  # nothing the user could accept: the model corrects it instead
+            raise ToolInputError(
+                f"no such stages: {', '.join(unknown)}. Nothing was attached. Propose again with these stage ids only: "
+                f"{', '.join(self._catalog)}"
+            )
         steps, problems = self._check_steps(body.steps)
         proposal = {
             "id": new_id(PROPOSAL_PREFIX),

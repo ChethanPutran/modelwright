@@ -348,3 +348,11 @@ def test_the_default_provider_is_still_claude(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(settings, "ASSISTANT_PROVIDER", "anthropic")
     monkeypatch.setattr(settings, "ASSISTANT_BASE_URL", BASE)  # ignored for Claude
     assert not dependency.get_assistant_service().local
+
+
+def test_running_out_of_rounds_with_a_draft_attached_presents_the_draft() -> None:
+    step = {"id": "s", "name": "Clean", "type": "preprocessing", "config": {}, "depends_on": [], "action": "add"}
+    draft = call("c0", "propose_steps", {"kind": "draft_pipeline", "title": "Text", "steps": [step]})
+    lookups = [completion(None, [call(f"c{i}", "list_stages", {})]) for i in range(1, llm.MAX_TOOL_ROUNDS)]
+    answer, _ = _ask(FakeLocal([completion(None, [draft]), *lookups]))
+    assert answer == llm.DRAFT_TEXT
