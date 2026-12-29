@@ -135,7 +135,7 @@ def test_units_in_plans_that_are_not_running_make_a_step_wait_not_fail() -> None
     planned = units_from_plans([(Node(id="far"), [ComputeUnit.make("far", "gpu0", gpus=[0], pools=["gpu"])])])
     decision = Placer().choose(step_requirements("model_training"), [CPU0], planned)
     assert decision.wait and "not running" in decision.reason
-    assert "start it on the Compute screen" in decision.reason  # nothing runs them: the reason says what to do
+    assert "far/gpu0" in decision.reason and "start the node agent" in decision.reason  # nothing runs them: the reason says what to do
 
 
 def test_best_fit_prefers_the_node_asked_for_and_the_fewest_spare_gpus() -> None:
