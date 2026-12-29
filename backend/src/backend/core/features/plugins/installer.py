@@ -49,6 +49,22 @@ def first_party(name: str) -> FirstPartyPlugin | None:
     return next((p for p in FIRST_PARTY if p.name == name), None)
 
 
+def _inode(folder: Path) -> int:
+    try:
+        return folder.stat().st_ino
+    except OSError:  # taken away this moment
+        return 0
+
+
+def _code(package: Path) -> dict[str, bytes]:
+    """A package's files by path, without what Python writes beside them."""
+    return {
+        str(f.relative_to(package)): f.read_bytes()
+        for f in package.rglob("*")
+        if f.is_file() and "__pycache__" not in f.parts
+    }
+
+
 class PluginInstaller:
     """One per process; ``run`` is injectable for tests."""
 
@@ -57,6 +73,7 @@ class PluginInstaller:
     ) -> None:
         self.packages, self.enabled, self.sources, self.project = packages, enabled, sources, project
         self._status: dict[str, InstallStatus] = {}
+        self._used: dict[Path, int] = {}  # the folders this process imports from, by inode: an update makes a new one
         self._lock = threading.Lock()
 
     # ---- what is there ---------------------------------------------------------------------------------------
@@ -70,6 +87,8 @@ class PluginInstaller:
     def use_installed(self) -> bool:
         """Make the installed plugins importable here and in Python processes started from here (Spark's workers).
         True when there was a new one."""
+        for folder in self.folders():
+            self._used.setdefault(folder, _inode(folder))
         new = [str(f) for f in self.folders() if str(f) not in sys.path]
         if not new:
             return False
@@ -77,6 +96,22 @@ class PluginInstaller:
         os.environ["PYTHONPATH"] = os.pathsep.join([p for p in (os.environ.get("PYTHONPATH"), *new) if p])
         importlib.invalidate_caches()
         return True
+
+    def replaced(self) -> list[Path]:
+        """The folders another process updated since this one began to import from them; each is named once."""
+        changed = [f for f in self.folders() if f in self._used and self._used[f] != _inode(f)]
+        self._used.update({f: _inode(f) for f in changed})
+        return changed
+
+    def outdated(self, folder: Path) -> bool:
+        """Whether the copy in a folder of ``folder_of`` differs from the platform's own sources: the plugin, or one it
+        requires and brought along. The files are compared, since a plugin's version rarely changes with its code.
+        Packages from the index are not looked at. False when the server has no sources to compare with."""
+        for package in folder.glob("modelwright_*"):
+            source = self.sources / package.name.replace("_", "-") / "src" / package.name
+            if package.is_dir() and source.is_dir() and _code(package) != _code(source):
+                return True
+        return False
 
     def status(self, name: str) -> InstallStatus:
         with self._lock:
@@ -106,6 +141,7 @@ class PluginInstaller:
         with tempfile.TemporaryDirectory(prefix=f".{folder.name}-", dir=self.packages) as scratch:
             folder.rename(Path(scratch) / "old")
         gone = {str(self.packages / folder.name), str(folder)}
+        self._used.pop(self.packages / folder.name, None)
         sys.path[:] = [p for p in sys.path if p not in gone]
         children = os.environ.get("PYTHONPATH", "").split(os.pathsep)
         os.environ["PYTHONPATH"] = os.pathsep.join(p for p in children if p and p not in gone)
@@ -148,6 +184,7 @@ class PluginInstaller:
             if folder.exists():
                 folder.rename(Path(scratch) / "old")
             target.rename(folder)
+        self._used[folder] = _inode(folder)
         logger.info("Installed the plugin %s in %s", plugin.name, folder)
         self.use_installed()
         importlib.invalidate_caches()

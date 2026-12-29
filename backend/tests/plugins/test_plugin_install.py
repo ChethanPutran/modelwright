@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Awaitable, Callable, Iterator
@@ -298,6 +299,7 @@ def test_changes_of_plugins_are_audited() -> None:
     assert action("POST", "/plugins/available/rl/install") == "plugin_installed"
     assert action("PATCH", "/plugins/modelwright-rl") == "plugin_changed"
     assert action("DELETE", "/plugins/modelwright-rl") == "plugin_uninstalled"
+    assert action("POST", "/plugins/modelwright-rl/update") == "plugin_changed"
 
 
 def test_a_plugin_carried_in_the_folder_of_an_uninstalled_one_goes_with_it(
@@ -325,3 +327,161 @@ def test_a_plugin_carried_in_the_folder_of_an_uninstalled_one_goes_with_it(
     assert client.delete("/plugins/modelwright-rl").status_code == 409  # audio needs it
     assert client.delete("/plugins/modelwright-audio").status_code == 204
     assert not audio.exists() and client.get("/plugins").json()["items"] == []
+
+
+@pytest.fixture
+def sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Platform sources of the rl plugin that a test can change, and an uv that copies them, as the real one does."""
+    root = tmp_path / "sources"
+    package = root / "modelwright-rl" / "src" / "modelwright_rl"
+    package.mkdir(parents=True)
+    (root / "modelwright-rl" / "pyproject.toml").write_text("", encoding="utf-8")
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "plugin.py").write_text(PLUGIN + "CODE = 'first'\n", encoding="utf-8")
+    manifest = {"name": "modelwright-rl", "version": "0.1.0", "kinds": ["stage"], "plugin_api": "2.0"}
+    (package / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        if command[1] == "export":
+            return subprocess.CompletedProcess(command, 0, "", "")
+        if (root / "offline").exists():
+            return subprocess.CompletedProcess(command, 1, "", "no route to the package index")
+        target = Path(command[command.index("--target") + 1])
+        shutil.copytree(package, target / "modelwright_rl", ignore=shutil.ignore_patterns("__pycache__"))
+        info = target / "modelwright_rl-0.1.0.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text(
+            "Metadata-Version: 2.1\nName: modelwright-rl\nVersion: 0.1.0\n", encoding="utf-8"
+        )
+        (info / "entry_points.txt").write_text("[modelwright.plugins]\nrl = modelwright_rl.plugin\n", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(installing.subprocess, "run", run)
+    monkeypatch.setattr(installing.shutil, "which", lambda name: f"/usr/bin/{name}")
+    kept = {n: m for n, m in sys.modules.items() if n.split(".")[0] == "modelwright_rl"}
+    for name in kept:
+        monkeypatch.delitem(sys.modules, name)
+    return root
+
+
+def _with_sources(tmp_path: Path, sources: Path) -> PluginRegistry:
+    registry = _registry(tmp_path)
+    assert registry.installer is not None
+    registry.installer.sources = sources
+    registry.startup()
+    return registry
+
+
+def _running_code() -> str:
+    return str(sys.modules["modelwright_rl.plugin"].CODE)
+
+
+def _platform_update(sources: Path, code: str = "second") -> None:
+    (sources / "modelwright-rl" / "src" / "modelwright_rl" / "plugin.py").write_text(
+        PLUGIN + f"CODE = {code!r}\n", encoding="utf-8"
+    )
+
+
+def test_a_copy_older_than_the_platform_is_told_and_updated(
+    tmp_path: Path, sources: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _with_sources(tmp_path, sources)
+    client = _client(registry, monkeypatch)
+    client.post("/plugins/available/rl/install")
+    [plugin] = client.get("/plugins").json()["items"]
+    assert plugin["status"] == "loaded" and plugin["update"] is None
+    assert client.post("/plugins/modelwright-rl/update").status_code == 409  # it is up to date
+
+    _platform_update(sources)
+    [plugin] = client.get("/plugins").json()["items"]
+    assert plugin["update"] == {"state": "idle", "message": "", "blocked_reason": ""}
+    editor = _client(registry, monkeypatch, role="editor")
+    assert editor.post("/plugins/modelwright-rl/update").status_code == 403
+    client = _client(registry, monkeypatch)
+    started = client.post("/plugins/modelwright-rl/update")
+    assert started.status_code == 202 and started.json()["update"]["state"] == "installing"
+    [plugin] = client.get("/plugins").json()["items"]
+    assert (plugin["status"], plugin["update"], _running_code()) == ("loaded", None, "second")
+    assert client.post("/plugins/unknown/update").status_code == 404
+
+
+def test_a_failed_update_keeps_the_old_copy_running(
+    tmp_path: Path, sources: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(_with_sources(tmp_path, sources), monkeypatch)
+    client.post("/plugins/available/rl/install")
+    _platform_update(sources)
+    (sources / "offline").touch()
+    assert client.post("/plugins/modelwright-rl/update").status_code == 202
+    [plugin] = client.get("/plugins").json()["items"]
+    assert (plugin["status"], _running_code()) == ("loaded", "first")
+    assert plugin["update"]["state"] == "failed" and "no route" in plugin["update"]["message"]
+    (sources / "offline").unlink()
+    client.post("/plugins/modelwright-rl/update")  # it can be tried again
+    assert client.get("/plugins").json()["items"][0]["update"] is None
+
+
+def test_an_update_leaves_a_plugin_that_was_switched_off_off(
+    tmp_path: Path, sources: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(_with_sources(tmp_path, sources), monkeypatch)
+    client.post("/plugins/available/rl/install")
+    client.patch("/plugins/modelwright-rl", json={"enabled": False})
+    _platform_update(sources)
+    client.post("/plugins/modelwright-rl/update")
+    [plugin] = client.get("/plugins").json()["items"]
+    assert (plugin["enabled"], plugin["status"], plugin["update"]) == (False, "disabled", None)
+
+
+def test_an_update_starts_a_plugin_whose_old_copy_no_longer_loads(
+    tmp_path: Path, sources: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _platform_update(sources, "old")
+    module = sources / "modelwright-rl" / "src" / "modelwright_rl" / "plugin.py"
+    module.write_text("from backend.moved_away import gone\n" + module.read_text(encoding="utf-8"), encoding="utf-8")
+    client = _client(_with_sources(tmp_path, sources), monkeypatch)
+    client.post("/plugins/available/rl/install")
+    assert client.get("/plugins").json()["items"][0]["status"] == "failed"
+    _platform_update(sources)
+    client.post("/plugins/modelwright-rl/update")
+    [plugin] = client.get("/plugins").json()["items"]
+    assert (plugin["status"], plugin["error"], _running_code()) == ("loaded", None, "second")
+
+
+def test_a_running_worker_takes_the_updated_copy(
+    tmp_path: Path, sources: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import backend.core.features.plugins as plugins
+
+    api = PluginInstaller(tmp_path / "plugin_packages", sources=sources)  # another process
+    rl = first_party("rl")
+    assert rl is not None
+    api.install(rl)
+    worker = _with_sources(tmp_path, sources)
+    monkeypatch.setattr(plugins, "_registry", worker)
+    plugins.ensure_known()
+    assert _running_code() == "first"
+    _platform_update(sources)
+    api.install(rl)
+    plugins.ensure_known()
+    assert _running_code() == "second" and [r.status for r, _ in worker.records()] == ["loaded"]
+
+
+def test_a_plugin_of_the_servers_image_is_not_updated_from_the_screen(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from importlib.metadata import distributions
+
+    image = tmp_path / "image"
+    uv(["uv", "pip", "--constraint", os.devnull, "--target", str(image)])
+    monkeypatch.syspath_prepend(str(image))
+    registry = PluginRegistry(
+        tmp_path / "plugins",
+        installer=PluginInstaller(tmp_path / "plugin_packages"),
+        entry_point_source=lambda: [e for d in distributions(path=[str(image)]) for e in d.entry_points],
+    )
+    registry.startup()
+    client = _client(registry, monkeypatch)
+    assert client.get("/plugins").json()["items"][0]["update"] is None
+    refused = client.post("/plugins/modelwright-rl/update")
+    assert refused.status_code == 409 and "updated with the server" in refused.json()["detail"]
