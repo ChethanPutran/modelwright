@@ -49,8 +49,7 @@ class SharedMemoryStore:
         self._connected = False
 
     async def ping(self) -> None:
-        # The client is async; its stubs also allow the sync (plain value) form.
-        await cast("Awaitable[bool]", self.redis.ping())
+        await self.redis.ping()
         self._connected = True
 
     async def ensure_consumer_group(self) -> None:
@@ -176,7 +175,7 @@ class SharedMemoryStore:
         now_ts = datetime.now(UTC).timestamp()
         task_ids = await self.redis.zrangebyscore(self.delayed_queue_name, min="-inf", max=now_ts, start=0, num=limit)
         released: list[OrchestrationTask] = []
-        for task_id in task_ids:
+        for task_id in map(str, task_ids):
             removed = await self.redis.zrem(self.delayed_queue_name, task_id)
             if not removed:
                 continue
@@ -223,15 +222,12 @@ class SharedMemoryStore:
     async def list_shared_keys(self, namespace: str) -> list[str]:
         pattern = f"{self.shared_memory_prefix}{namespace}:*"
         keys = await self.redis.keys(pattern)
-        return [key.split(":", 3)[-1] for key in keys]
+        return [str(key).split(":", 3)[-1] for key in keys]
 
     async def write_heartbeat(self, heartbeat: WorkerHeartbeat) -> None:
         redis_key = f"{self.worker_heartbeat_prefix}{heartbeat.worker_id}"
         await self.redis.setex(redis_key, heartbeat.capacity * 10, heartbeat.model_dump_json())
-        await cast(
-            "Awaitable[int]",
-            self.redis.hset("shared-memory:worker-heartbeats", heartbeat.worker_id, heartbeat.model_dump_json()),
-        )
+        await self.redis.hset("shared-memory:worker-heartbeats", heartbeat.worker_id, heartbeat.model_dump_json())
 
     async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
         values = await cast("Awaitable[list[Any]]", self.redis.hvals("shared-memory:worker-heartbeats"))
@@ -242,9 +238,9 @@ class SharedMemoryStore:
         A worker that is still running writes its heartbeat again, so callers refuse a machine that is online."""
         gone = [b.worker_id for b in await self.list_worker_heartbeats() if b.machine_id == machine_id]
         for worker_id in gone:
-            await cast("Awaitable[int]", self.redis.hdel("shared-memory:worker-heartbeats", worker_id))
+            await self.redis.hdel("shared-memory:worker-heartbeats", worker_id)
             await self.redis.delete(f"{self.worker_heartbeat_prefix}{worker_id}")
-        await cast("Awaitable[int]", self.redis.hdel(MACHINE_NAMES_KEY, machine_id))
+        await self.redis.hdel(MACHINE_NAMES_KEY, machine_id)
         return len(gone)
 
     async def machine_names(self) -> dict[str, str]:
@@ -255,9 +251,9 @@ class SharedMemoryStore:
     async def set_machine_name(self, machine_id: str, name: str | None) -> None:
         """Give a machine a display name; ``None`` or empty goes back to its machine_id."""
         if name:
-            await cast("Awaitable[int]", self.redis.hset(MACHINE_NAMES_KEY, machine_id, name))
+            await self.redis.hset(MACHINE_NAMES_KEY, machine_id, name)
         else:
-            await cast("Awaitable[int]", self.redis.hdel(MACHINE_NAMES_KEY, machine_id))
+            await self.redis.hdel(MACHINE_NAMES_KEY, machine_id)
 
     async def list_tasks(self) -> list[OrchestrationTask]:
         tasks: list[OrchestrationTask] = []

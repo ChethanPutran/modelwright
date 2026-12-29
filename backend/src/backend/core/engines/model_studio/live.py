@@ -127,7 +127,7 @@ class RedisBus:
     async def publish(self, message: dict[str, Any], sequenced: bool = False) -> None:
         body = json.dumps(message)
         if sequenced:
-            await self.redis.eval(_PUBLISH_SCRIPT, 1, VERSION_KEY + message["graph_id"], CHANNEL, body)  # type: ignore[misc]
+            await self.redis.eval(_PUBLISH_SCRIPT, 1, VERSION_KEY + message["graph_id"], CHANNEL, body)
         else:
             await self.redis.publish(CHANNEL, "|" + body)
 

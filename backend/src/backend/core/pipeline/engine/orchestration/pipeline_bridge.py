@@ -725,7 +725,7 @@ class SharedMemoryNodeDispatcher:
                 await asyncio.sleep(2)
             finally:
                 try:
-                    await pubsub.aclose()  # type: ignore[no-untyped-call]  # redis-py leaves PubSub.aclose unannotated
+                    await pubsub.aclose()
                 except Exception:
                     logger.debug("Could not close the progress subscription", exc_info=True)
 

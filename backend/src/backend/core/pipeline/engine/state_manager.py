@@ -3,9 +3,8 @@
 import json
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis as AsyncRedis
@@ -114,7 +113,7 @@ class RedisStateStorage(StateStorage):
     async def _ensure_connection(self) -> None:
         if not self._connected:
             try:
-                await cast("Awaitable[bool]", self.redis.ping())
+                await self.redis.ping()
                 self._connected = True
                 logger.info("Redis connection established")
             except Exception as e:
@@ -168,7 +167,7 @@ class RedisStateStorage(StateStorage):
         try:
             await self._ensure_connection()
             keys = await self.redis.keys(f"{self.prefix}{pattern}")
-            return [k.replace(self.prefix, "") for k in keys]
+            return [str(k).replace(self.prefix, "") for k in keys]
         except Exception as e:
             logger.error(f"Failed to list keys with pattern {pattern}: {e}", exc_info=True)
             return []

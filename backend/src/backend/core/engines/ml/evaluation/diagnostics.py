@@ -133,9 +133,11 @@ def training_table(
 
 
 def _free_text(frame: pd.DataFrame, skip: set[str]) -> list[str]:
+    from pandas.api.types import is_object_dtype, is_string_dtype
+
     columns = []
     for c in frame.columns:
-        if c in skip or frame[c].dtype != object:
+        if c in skip or not (is_object_dtype(frame[c]) or is_string_dtype(frame[c])):  # text is "str" from pandas 3 on
             continue
         values = [v for v in frame[c].tolist() if isinstance(v, str)]
         if values and sum(map(len, values)) / len(values) > FREE_TEXT_CHARS:

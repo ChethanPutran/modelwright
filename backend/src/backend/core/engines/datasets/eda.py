@@ -113,7 +113,9 @@ def _table_charts(frame: pd.DataFrame) -> list[dict[str, Any]]:
     names = [c["name"] for c in numeric]
     if len(names) >= MIN_PAIR_COLUMNS and rows >= MIN_CORRELATION_ROWS:
         corr = frame[names].apply(pd.to_numeric, errors="coerce").corr().abs()
-        np.fill_diagonal(corr.values, 0)
+        cells = corr.to_numpy(copy=True)  # pandas 3 hands out its own values read-only
+        np.fill_diagonal(cells, 0)
+        corr = pd.DataFrame(cells, index=corr.index, columns=corr.columns)
         stacked = corr.stack()
         if len(stacked) and float(stacked.max()) > 0:
             a, b = stacked.idxmax()
