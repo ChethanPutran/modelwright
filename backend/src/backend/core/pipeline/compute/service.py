@@ -35,26 +35,23 @@ BACKENDS: list[dict[str, str]] = [
         "description": "Several machines take steps from one Redis queue.",
     },
 ]
-RAY_BACKEND: dict[str, str] = {"id": "ray", "label": "Ray cluster", "description": "Run steps on a Ray cluster."}
 
 
 def backends() -> list[dict[str, str]]:
-    from backend.core.pipeline.compute.ray_backend import availability
+    from backend.core.platform.backends import EXECUTION_BACKENDS
+    from backend.core.platform.first_party import install_hint, provided
 
     active = settings.ORCHESTRATION_BACKEND
     rows = [{**b, "state": "active" if b["id"] == active else "available"} for b in BACKENDS]
-    usable, reason = availability()
-    if usable:
-        rows.append({**RAY_BACKEND, "state": "active" if active == "ray" else "available"})
-    else:  # installed nowhere: shown, with what to install
-        rows.append({**RAY_BACKEND, "state": "unavailable", "description": f"{RAY_BACKEND['description']} {reason}."})
-    from backend.core.platform.backends import EXECUTION_BACKENDS
-
     for backend in EXECUTION_BACKENDS.values():  # from plugins (D27 §5)
         ok, why = backend.availability()
         state = "active" if backend.id == active else "available" if ok else "unavailable"
         description = backend.description if ok else f"{backend.description} {why}."
         rows.append({"id": backend.id, "label": backend.label, "description": description, "state": state})
+    for backend_id, label, plugin in provided("execution_backend"):
+        if backend_id not in EXECUTION_BACKENDS:
+            rows.append({"id": backend_id, "label": label, "description": f"To use it, {install_hint(plugin)}.",
+                         "state": "unavailable"})
     return rows
 
 
@@ -138,11 +135,14 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
                 "active_steps": _running_steps(orchestrator),
             }
         ]
-    if settings.ORCHESTRATION_BACKEND == "ray":
-        from backend.core.pipeline.compute.ray_backend import cluster_machines
+    dispatcher = getattr(orchestrator, "node_dispatcher", None)
+    if settings.ORCHESTRATION_BACKEND != "shared_memory":  # a plugin's backend
+        from backend.core.platform.backends import EXECUTION_BACKENDS
 
-        client = getattr(getattr(orchestrator, "node_dispatcher", None), "client", None)
-        return await asyncio.to_thread(cluster_machines, client) if client is not None else []
+        backend = EXECUTION_BACKENDS.get(settings.ORCHESTRATION_BACKEND)
+        if backend is None or backend.machines is None or dispatcher is None:
+            return []
+        return await asyncio.to_thread(backend.machines, dispatcher)
     store = getattr(getattr(orchestrator, "node_dispatcher", None), "store", None)
     if store is None:
         return []

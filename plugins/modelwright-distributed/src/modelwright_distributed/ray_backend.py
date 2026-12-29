@@ -2,9 +2,9 @@
 
 ``RayNodeDispatcher`` has the interface the executor expects of a remote dispatcher (``dispatch(node_type, job)``, like
 the shared-memory one): it serialises the job, submits it as a Ray task asking for the step's CPUs, GPUs and memory,
-and applies the job state the task sends back. The task (``run_serialized_node``) rebuilds the job on the Ray worker
-and runs the same stage handler a shared-memory worker runs. ``ray`` is imported only when the first client is
-created; ``RayClient`` is injectable and faked in tests. Without the package the backend is listed as unavailable
+and applies the job state the task sends back. The task (``run_serialized_node``, in the core, so the cluster's machines
+need the backend and not this plugin) rebuilds the job on the Ray worker and runs the same stage handler a shared-memory
+worker runs. ``ray`` is imported only when the first client is created; ``RayClient`` is injectable and faked in tests. Without the package the backend is listed as unavailable
 (``availability``) and starting it fails with the package to install.
 """
 
@@ -16,14 +16,13 @@ import logging
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from backend.core.pipeline.engine.orchestration.models import OrchestrationTask
 from backend.core.pipeline.engine.orchestration.pipeline_bridge import (
-    NODE_TASK_NAME,
     RemoteNodeError,
-    _sync_job,
-    make_node_task_handler,
+    run_serialized_node,
     serialize_job,
+    sync_job,
 )
+from backend.core.platform.backends import ExecutionBackend
 from backend.core.platform.config import settings
 
 logger = logging.getLogger(__name__)
@@ -55,19 +54,6 @@ def availability() -> tuple[bool, str]:
     if importlib.util.find_spec(RAY_PACKAGE) is None:
         return False, "Install the ray package (uv add ray) on the API host and the Ray workers to use this backend"
     return True, ""
-
-
-def run_serialized_node(payload: dict[str, Any]) -> dict[str, Any]:
-    """Runs on a Ray worker: rebuild the job and run its stage handler (the shared-memory worker's code path)."""
-    from backend.core.pipeline.engine.handlers.registry import build_node_handlers
-
-    task = OrchestrationTask(name=NODE_TASK_NAME, payload=payload)
-    handler = make_node_task_handler(build_node_handlers())
-
-    async def run() -> dict[str, Any]:
-        return await handler(task)
-
-    return asyncio.run(run())
 
 
 class RealRayClient:
@@ -149,7 +135,9 @@ class RayNodeDispatcher:
             raise
         except Exception as exc:  # boundary: Ray raises its own error types (task failed, worker died, cancelled)
             raise RemoteNodeError(f"{node_type} node failed on the Ray cluster: {exc}") from exc
-        _sync_job(job, output.get("job"))
+        sync_job(job, output.get("job"))
+        if "error" in output:
+            raise RemoteNodeError(str(output["error"]))
         return output.get("result")
 
 
@@ -176,3 +164,18 @@ def cluster_machines(client: RayClient) -> list[dict[str, Any]]:
             }
         )
     return machines
+
+
+def dispatcher_machines(dispatcher: RayNodeDispatcher) -> list[dict[str, Any]]:
+    """The machines of a started dispatcher's cluster."""
+    return cluster_machines(dispatcher.client)
+
+
+RAY = ExecutionBackend(
+    id="ray",
+    label="Ray cluster",
+    description="Run steps on a Ray cluster.",
+    make=RayNodeDispatcher,
+    availability=lambda: availability(),  # looked up when called
+    machines=dispatcher_machines,
+)

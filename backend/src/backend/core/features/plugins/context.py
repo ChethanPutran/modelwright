@@ -33,6 +33,7 @@ from backend.core.features.data_pipelines.frameworks import DataFramework, regis
 from backend.core.features.data_pipelines.steps import StepDef, register_step
 from backend.core.features.data_sources.connectors import DatasetHub
 from backend.core.features.data_sources.providers import add_hub
+from backend.core.pipeline.compute.agent.launchers import Launcher, register_launcher
 from backend.core.pipeline.compute.cloud.base import CloudComputeTarget
 from backend.core.pipeline.compute.cloud.registry import register_provider
 from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
@@ -104,6 +105,12 @@ class PluginContext:
         creates and deletes machines through it."""
         self._require_kind("compute_provider")
         self._add_undo(lambda: register_provider(target), f"compute provider {target.id!r}")
+
+    def register_compute_runtime(self, launcher: type[Launcher]) -> None:
+        """Add a runtime a node can run its workers in (kind ``compute_runtime``). Its id must be a ``Runtime``; the node's
+        agent uses it, so the plugin is needed on that machine too."""
+        self._require_kind("compute_runtime")
+        self._add_undo(lambda: register_launcher(launcher), f"compute runtime {launcher.id!r}")
 
     def register_data_framework(self, framework: DataFramework) -> None:
         """Add a framework the data-pipeline table steps can run on (kind ``data_framework``)."""

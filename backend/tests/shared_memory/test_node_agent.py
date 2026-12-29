@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
+from first_party_plugins import without_plugin_entries
 
 from backend.core.pipeline.compute import service
 from backend.core.pipeline.compute.agent import agent as agent_module
@@ -258,7 +259,8 @@ def test_a_unit_whose_runtime_is_not_built_shows_why() -> None:
     assert report.state == "failed" and "planned" in report.message
     assert launcher_for(Runtime.AUTO).id == "process"
     assert launcher_for(Runtime.DOCKER).id == "docker"
-    assert launcher_for(Runtime.KUBERNETES).id == "kubernetes"
+    with without_plugin_entries("compute_runtime"), pytest.raises(LauncherUnavailableError, match="Distributed plugin"):
+        launcher_for(Runtime.KUBERNETES)
 
 
 def test_a_shared_gpu_unit_gets_its_memory_fraction() -> None:

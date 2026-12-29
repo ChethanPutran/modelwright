@@ -167,7 +167,7 @@ def _apply_stage_status(local_job: Any, status: dict[str, Any] | None, series: l
         meta[METRIC_SERIES_KEY] = series
 
 
-def _sync_job(local_job: Any, remote_payload: dict[str, Any] | None) -> None:
+def sync_job(local_job: Any, remote_payload: dict[str, Any] | None) -> None:
     """Copy status/progress/result from the worker's job onto the local job."""
     if not remote_payload:
         return
@@ -337,7 +337,7 @@ class SharedMemoryNodeDispatcher:
                 logger.warning("Refused the result of task %s from %s: %s", final.task_id, final.assigned_worker,
                                refused)
                 raise RemoteNodeError(f"{node_type} node's result was refused: {refused}")
-        _sync_job(job, output.get("job"))
+        sync_job(job, output.get("job"))
         if final.state == TaskState.SUCCEEDED:
             return output.get("result")
         if final.state == TaskState.CANCELLED:
@@ -915,3 +915,34 @@ def build_pipeline_worker(
     handler = make_node_task_handler(handlers, worker.machine_id, worker.worker_id, unit_id, lambda: worker.store)
     worker.register_handler(NODE_TASK_NAME, handler)
     return worker
+
+
+class _NoClients:
+    """Stands in for the WebSocket manager in a process that has no way to send live progress to the API."""
+
+    async def broadcast_to_all_clients(self, message: dict[str, Any]) -> None:
+        logger.debug("Not sent to the API from here: %s", message.get("type"))
+
+    async def notify_job_update(self, job_id: str, data: dict[str, Any]) -> None:
+        logger.debug("Not sent to the API from here: job %s %s", job_id, data.get("status"))
+
+
+def run_serialized_node(payload: dict[str, Any]) -> dict[str, Any]:
+    """Run one step from its payload (``node_type`` and ``serialize_job``) in this process, for an execution backend that
+    starts a process per step (Ray): rebuild the job and run its stage handler, as a shared-memory worker does.
+
+    Returns ``result`` and ``job``, or ``error`` and ``job`` for a step that failed: an exception would reach the API as
+    the backend's own wrapper around a traceback (ISS-0651)."""
+    from backend.core.pipeline.engine.handlers import base_handler
+    from backend.core.pipeline.engine.handlers.registry import build_node_handlers
+
+    base_handler.manager = _NoClients()
+    handler = make_node_task_handler(build_node_handlers())
+
+    async def run() -> dict[str, Any]:
+        return await handler(OrchestrationTask(name=NODE_TASK_NAME, payload=payload))
+
+    try:
+        return asyncio.run(run())
+    except NodeTaskError as exc:
+        return {"error": str(exc), **exc.partial_result}

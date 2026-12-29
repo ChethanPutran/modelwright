@@ -256,7 +256,9 @@ folder in `finish_dataset`. Kind `feature` (plugin API 2.5) registers a `Feature
 answer 501, and its jobs fail, naming the plugin while none provides it. Kind `generator` (plugin API 2.6) registers a `GeneratorKind`
 (`register_generator`, `engines/data_generation/kinds`): a kind of data generator with its settings model and `generate`. Kind
 `compute_provider` (plugin API 2.7) registers a `CloudComputeTarget` (`register_compute_provider`, `pipeline/compute/cloud`): a
-provider the Compute screen can rent GPU machines from. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+provider the Compute screen can rent GPU machines from. Kind `compute_runtime` (plugin API 2.8) registers a `Launcher` class
+(`register_compute_runtime`, `pipeline/compute/agent/launchers`): how a node's agent runs its workers; the agent's machine
+needs the plugin too. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

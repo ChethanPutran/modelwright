@@ -33,7 +33,6 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `node_store.py`: Compute nodes and their worker plans (D23 §4, §5.2; tables ``compute_nodes`` and ``compute_units``, migration 0033).
 - `nodes.py`: Compute nodes and their units (D23 §4): the machines that run workers and the worker plan of each.
 - `plan.py`: Delivering a node's worker plan to its agent (D23 §5.2), through Redis like the run controls.
-- `ray_backend.py`: Running pipeline steps on a Ray cluster (``ORCHESTRATION_BACKEND=ray``, d21 "Compute").
 - `reachability.py`: Reachability check (D23 §6.5, A7): can a node reach what a step needs before any step runs there?
 - `registration.py`: 'Register Machine…' (d21 "Compute"): a one-time join token and the command a new machine runs with it.
 - `registration_store.py`: Machine registration tokens (D22 §3.6, table ``machine_registrations``, migrations 0018 and 0019).
@@ -44,11 +43,11 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Used by other packages (its public interface)
 
-`agent.agent.detect_gpus`, `agent.agent.run_agent`, `agent.agent.stop_units`, `cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.CloudComputeTarget`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `cloud.registry.register_provider`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `environments.EnvironmentRule`, `environments.environment_of`, `environments.register_rule`, `hardware.machine_id`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `node_admin`, `node_store.NodeNotFoundError`, `node_store.get_node_store`, `nodes.BASE_ENVIRONMENT`, `nodes.ComputeUnit`, `nodes.GpuInfo`, `nodes.Node`, `nodes.PlanError`, `nodes.parse_gpus`, `nodes.parse_pools`, `plan.PlanPublisher`, `ray_backend.RayNodeDispatcher`, `reachability.check_artifact_store`, `reachability.check_redis`, `reachability.check_shared_data`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
+`agent.agent.detect_gpus`, `agent.agent.run_agent`, `agent.agent.stop_units`, `agent.launchers.Launcher`, `agent.launchers.register_launcher`, `cloud.base.CloudComputeConfigError`, `cloud.base.CloudComputeError`, `cloud.base.CloudComputeTarget`, `cloud.base.ProvisionSpec`, `cloud.provisioning.get_cloud_machine_store`, `cloud.provisioning.provision_machine`, `cloud.provisioning.terminate_machine`, `cloud.registry`, `cloud.registry.register_provider`, `costs.CostMonthError`, `costs.cost_report`, `costs.current_month`, `environments.EnvironmentRule`, `environments.environment_of`, `environments.register_rule`, `hardware.machine_id`, `hardware.snapshot`, `join.ATTESTATION_KEY`, `join.HEARTBEAT_KEY`, `join.JOIN_TOKEN_ENV`, `join.JoinRefusedError`, `join.REGISTRATION_KEY`, `join.run_redeemer`, `join.sign_result`, `join.token_hash`, `join.verify_result`, `join.wait_for_verdict`, `join.worker_key`, `metering.GPU_STEP_TYPES`, `metering.METERING_KEYS`, `metering.PEAK_KEY`, `metering.PLACEMENT_KEY`, `metering.with_metering`, `node_admin`, `node_store.NodeNotFoundError`, `node_store.get_node_store`, `nodes.BASE_ENVIRONMENT`, `nodes.ComputeUnit`, `nodes.GpuInfo`, `nodes.Node`, `nodes.PlanError`, `nodes.parse_gpus`, `nodes.parse_pools`, `plan.PlanPublisher`, `reachability.check_artifact_store`, `reachability.check_redis`, `reachability.check_shared_data`, `registration.RegistrationUnavailableError`, `registration.create_registration`, `registration_store.RegistrationStore`, `registration_store.get_registration_store`, `registration_store.reset_registration_store`, `samples.SampleStore`, `samples.get_sample_store`, `samples.reset_sample_store`, `samples.run_sampler`, `service`, `service.machines`
 
 ### Depends on
 
-`common`, `pipeline.engine`, `pipeline.engine.handlers`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.backends`, `platform.config`, `platform.database`, `platform.first_party`, `platform.settings_catalog`, `platform.storage`, `tenancy.secrets`
+`common`, `pipeline.engine`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.backends`, `platform.config`, `platform.database`, `platform.first_party`, `platform.settings_catalog`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 
@@ -56,7 +55,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Settings read
 
-`ARTIFACT_STORE`, `COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_ENVIRONMENT_IMAGES`, `COMPUTE_ENVIRONMENT_PYTHONS`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_KUBERNETES_CONTEXT`, `COMPUTE_KUBERNETES_DRAIN_SECONDS`, `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_KUBERNETES_PULL_SECRET`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_RAY_ADDRESS`, `COMPUTE_WORKER_IMAGE`, `COMPUTE_WORKER_PACKAGE`, `COMPUTE_WORKER_REDIS_URL`, `LOG_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `USER_CONFIG_PATH`
+`ARTIFACT_STORE`, `COMPUTE_CLOUD_SSH_KEY_PATH`, `COMPUTE_CLOUD_SSH_USER`, `COMPUTE_CURRENCY`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_ENVIRONMENT_IMAGES`, `COMPUTE_ENVIRONMENT_PYTHONS`, `COMPUTE_GPU_HOUR_RATE`, `COMPUTE_MACHINE_RATES`, `COMPUTE_MONTHLY_BUDGET`, `COMPUTE_WORKER_IMAGE`, `COMPUTE_WORKER_PACKAGE`, `COMPUTE_WORKER_REDIS_URL`, `LOG_PATH`, `ORCHESTRATION_BACKEND`, `REDIS_URL`, `RUNTIME_PATH`, `USER_CONFIG_PATH`
 
 ### Tests
 
@@ -66,9 +65,10 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/cloud/test_cloud_providers.py`
+- `backend/tests/distributed/test_kubernetes_launcher.py`
+- `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/execution/test_cloud_compute.py`
 - `backend/tests/execution/test_compute_metering.py`
-- `backend/tests/execution/test_ray_backend.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
@@ -76,7 +76,6 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/shared_memory/test_compute_nodes.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
-- `backend/tests/shared_memory/test_kubernetes_launcher.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`

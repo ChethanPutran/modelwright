@@ -1682,14 +1682,6 @@ class PipelineOrchestrator:
             self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
             self.pipeline_executor.set_preflight(self._check_model_input)  # workers have no run history to check
             logger.info("Pipeline nodes will run on shared-memory (Redis) workers")
-        elif settings.ORCHESTRATION_BACKEND == "ray":
-            from backend.core.pipeline.compute.ray_backend import RayNodeDispatcher
-
-            self.node_dispatcher = RayNodeDispatcher()
-            await self.node_dispatcher.start()
-            self.pipeline_executor.set_node_dispatcher(self.node_dispatcher)
-            self.pipeline_executor.set_preflight(self._check_model_input)
-            logger.info("Pipeline nodes will run on a Ray cluster")
         elif settings.ORCHESTRATION_BACKEND != "local":  # an execution backend an enabled plugin adds (D27 §5)
             from backend.core.platform.backends import execution_backend
 

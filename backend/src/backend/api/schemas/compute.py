@@ -652,7 +652,7 @@ class ComputeRuntime(Contract):
         "id": "kubernetes",
         "label": "Kubernetes pods",
         "available": True,
-        "reason": "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the kubernetes extra, "
+        "reason": "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the Distributed plugin on its machine, "
         "COMPUTE_WORKER_IMAGE, ARTIFACT_STORE=s3 and, for GPUs, the NVIDIA device plugin",
     }
     id: Literal["auto", "process", "docker", "kubernetes"]

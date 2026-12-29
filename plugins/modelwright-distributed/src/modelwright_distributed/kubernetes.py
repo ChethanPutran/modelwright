@@ -182,7 +182,7 @@ class KubernetesLauncher:
                 from kubernetes import client, config
             except ImportError as exc:
                 raise LauncherUnavailableError(
-                    "the kubernetes runtime needs the kubernetes client (uv sync --extra kubernetes)"
+                    "the kubernetes runtime needs the kubernetes client (uv sync --extra plugin-distributed)"
                 ) from exc
             try:
                 if settings.COMPUTE_KUBERNETES_CONTEXT:

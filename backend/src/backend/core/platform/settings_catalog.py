@@ -269,7 +269,6 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             [
                                 SettingOption(value="local", label="This machine (worker pool in the app)"),
                                 SettingOption(value="shared_memory", label="Shared workers (Redis queue)"),
-                                SettingOption(value="ray", label="Ray cluster (needs the ray package)"),
                                 *(  # from plugins (D27 §5)
                                     SettingOption(value=b.id, label=b.label) for b in EXECUTION_BACKENDS.values()
                                 ),
@@ -292,12 +291,18 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "A GPU unit with nothing to do may run a CPU step while no GPU step waits.",
                             when=shared,
                         ),
-                        f(
-                            "COMPUTE_RAY_ADDRESS",
-                            "Ray address",
-                            "text",
-                            "The Ray cluster steps run on.",
-                            when={"ORCHESTRATION_BACKEND": ["ray"]},
+                        *(  # the distributed plugin's backend
+                            [
+                                f(
+                                    "COMPUTE_RAY_ADDRESS",
+                                    "Ray address",
+                                    "text",
+                                    "The Ray cluster steps run on.",
+                                    when={"ORCHESTRATION_BACKEND": ["ray"]},
+                                )
+                            ]
+                            if "ray" in EXECUTION_BACKENDS
+                            else []
                         ),
                     ],
                 ),

@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-distributed",
+  "version": "0.1.0",
+  "description": "Run steps on a Ray cluster, and workers as pods of a Kubernetes cluster.",
+  "kinds": [
+    "execution_backend",
+    "compute_runtime"
+  ],
+  "plugin_api": "2.8"
+}

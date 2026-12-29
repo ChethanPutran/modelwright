@@ -39,7 +39,7 @@ Keep handlers small: if one grows, move the logic into the relevant package and 
 
 ### Imported by
 
-`features.stages`, `pipeline.compute`, `pipeline.engine`, `pipeline.engine.orchestration`
+`features.stages`, `pipeline.engine`, `pipeline.engine.orchestration`
 
 ### Settings read
 
@@ -52,6 +52,7 @@ None.
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
+- `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`

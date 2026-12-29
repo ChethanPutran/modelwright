@@ -18,6 +18,7 @@ from backend.core.engines.data_collection.sources import PoliteHttpClient
 from backend.core.pipeline.execution.async_executor import AsyncExecutor
 from backend.core.pipeline.execution.resource_manager import ResourceManager
 from backend.core.platform import runtime_settings
+from backend.core.platform.backends import EXECUTION_BACKENDS, ExecutionBackend
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import auth
@@ -231,7 +232,19 @@ def test_the_execution_backend_is_saved_now_and_applied_at_the_next_start(
     runtime_settings.apply_saved(settings)  # what the next start does
     assert settings.ORCHESTRATION_BACKEND == "shared_memory"
     assert _fields(client.get("/api/v1/settings/catalog").json())["ORCHESTRATION_BACKEND"]["pending"] is None
-    assert client.patch(URL, json={"ORCHESTRATION_BACKEND": "kubernetes"}).status_code == 422
+    refused = client.patch(URL, json={"ORCHESTRATION_BACKEND": "kubernetes"})  # the server would not start with it
+    assert refused.status_code == 422 and "no execution backend 'kubernetes'" in refused.json()["detail"]
+
+
+def test_a_plugins_execution_backend_can_be_chosen(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "local")
+    monkeypatch.setitem(EXECUTION_BACKENDS, "courier", ExecutionBackend("courier", "Courier", "By courier.", object))
+    response = client.patch(URL, json={"ORCHESTRATION_BACKEND": "courier"})
+    assert response.status_code == 200, response.text
+    assert _fields(response.json())["ORCHESTRATION_BACKEND"]["pending"] == "courier"
+    monkeypatch.delitem(EXECUTION_BACKENDS, "courier")
+    # The saved file is read before the plugins load, so the value is kept and the other settings are not lost.
+    assert runtime_settings.current_overrides(settings)["ORCHESTRATION_BACKEND"] == "courier"
 
 
 @pytest.mark.parametrize(

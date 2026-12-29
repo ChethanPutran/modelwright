@@ -21,6 +21,8 @@ from urllib.parse import urlsplit
 from annotated_types import Ge, Le
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from backend.core.platform.backends import BUILT_IN_EXECUTION, EXECUTION_BACKENDS
+
 logger = logging.getLogger(__name__)
 
 OVERRIDES_FILE_NAME = "runtime_settings.json"
@@ -46,8 +48,8 @@ class RuntimeSettingsUpdate(BaseModel):
     SCRAPER_MAX_REQUESTS_PER_SECOND: float | None = Field(
         None, ge=0.1, le=20, description="Ceiling on each scraper's request rate; applies from the next run"
     )
-    ORCHESTRATION_BACKEND: Literal["local", "shared_memory", "ray"] | None = Field(
-        None, description="Where pipeline steps run; applies after the API restarts (D23 §12.2)"
+    ORCHESTRATION_BACKEND: str | None = Field(
+        None, pattern=r"^[a-z][a-z0-9_-]{0,63}$", description="Where pipeline steps run; applies after the API restarts (D23 §12.2)"
     )
     COMPUTE_IDLE_GPU_TAKES_CPU: bool | None = Field(
         None, description="An idle GPU unit may take CPU steps while no GPU step waits (D23 §8.2); applies at once"
@@ -211,10 +213,22 @@ def apply_saved(cfg: SettingsHolder) -> dict[str, Any]:
     return saved
 
 
+class UnknownExecutionBackendError(ValueError):
+    """An execution backend this server does not have: it would not start again with it."""
+
+
+def _check_backend(backend: str | None) -> None:
+    """Checked when a value is saved, not in the model: the saved file is read before the plugins load."""
+    if backend is not None and backend not in (*BUILT_IN_EXECUTION, *EXECUTION_BACKENDS):
+        known = ", ".join((*BUILT_IN_EXECUTION, *EXECUTION_BACKENDS))
+        raise UnknownExecutionBackendError(f"ORCHESTRATION_BACKEND: no execution backend {backend!r} here ({known})")
+
+
 def save(cfg: SettingsHolder, update: RuntimeSettingsUpdate) -> dict[str, tuple[Any, Any]]:
     """Persist the update next to the earlier saved values, apply it to ``cfg`` and return the changes (before, after).
 
     The file is replaced atomically, so a crash never leaves half a file."""
+    _check_backend(update.ORCHESTRATION_BACKEND)
     path = overrides_path(cfg.USER_CONFIG_PATH)
     merged = {**load_overrides(path), **update.values()}
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -246,6 +260,7 @@ def replace_overrides(
     Raises ``pydantic.ValidationError`` when a value is outside its limits (nothing is written)."""
     wanted = {k: v for k, v in values.items() if k in EDITABLE_KEYS}
     checked = RuntimeSettingsUpdate.model_validate(wanted).values() if wanted else {}
+    _check_backend(checked.get("ORCHESTRATION_BACKEND"))
     path = overrides_path(cfg.USER_CONFIG_PATH)
     previous = load_overrides(path)
     if checked:

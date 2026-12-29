@@ -34,6 +34,7 @@ PluginKindId = Literal[
     "feature",
     "generator",
     "compute_provider",
+    "compute_runtime",
 ]
 
 

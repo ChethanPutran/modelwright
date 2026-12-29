@@ -528,10 +528,10 @@ def test_plugin_backends_are_chosen_by_the_settings_and_listed(
 
 
 def test_a_plugin_backend_cannot_take_a_built_in_id(tmp_path: Path, packages: Path) -> None:
-    source = BACKENDS.replace('ExecutionBackend("courier"', 'ExecutionBackend("ray"')
+    source = BACKENDS.replace('ExecutionBackend("courier"', 'ExecutionBackend("local"')
     registry = _registry(tmp_path, packages, {"fake_far_ray": source})
     registry.startup()
-    assert "execution backend 'ray' is already registered" in (registry.get("far-away").error or "")
+    assert "execution backend 'local' is already registered" in (registry.get("far-away").error or "")
 
 
 HUB_AND_METRIC = """

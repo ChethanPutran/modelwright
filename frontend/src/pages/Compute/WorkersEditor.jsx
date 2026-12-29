@@ -61,7 +61,7 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
             <InputLabel id="node-runtime">Runtime</InputLabel>
             <Select labelId="node-runtime" label="Runtime" value={runtime} onChange={(e) => setRuntime(e.target.value)}>
               {(runtimes || [{ id: 'auto', label: 'Automatic', available: true }]).map((r) => (
-                <MenuItem key={r.id} value={r.id} disabled={!r.available}>{r.available ? r.label : `${r.label} · coming soon`}</MenuItem>
+                <MenuItem key={r.id} value={r.id} disabled={!r.available} sx={{ whiteSpace: 'normal' }}>{r.available ? r.label : `${r.label} · ${r.reason}`}</MenuItem>
               ))}
             </Select>
           </FormControl>

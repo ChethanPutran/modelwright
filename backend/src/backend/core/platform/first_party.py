@@ -322,6 +322,17 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "distributed",
+        "Distributed",
+        "execution_backend",
+        "Run steps on a Ray cluster, and workers as pods of a Kubernetes cluster.",
+        needs="A Ray or Kubernetes cluster. The machine that runs a Kubernetes node's agent needs the plugin too.",
+        provides={
+            "execution_backend": {"ray": "Ray cluster"},
+            "compute_runtime": {"kubernetes": "Kubernetes pods"},
+        },
+    ),
 )
 
 
