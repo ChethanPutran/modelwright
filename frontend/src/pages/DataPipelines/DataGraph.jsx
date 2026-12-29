@@ -166,7 +166,7 @@ export default function DataGraph({ specs, readOnly = false, ...props }) {
       )}
       {categories.length > 0 && (
         <Box sx={{
-          position: 'absolute', left: 14, bottom: 12, display: 'flex', gap: '12px', fontSize: 12, lineHeight: 'normal', zIndex: 5,
+          position: 'absolute', left: { xs: 'auto', lg: 54 }, right: { xs: 14, lg: 'auto' }, bottom: 12, display: 'flex', gap: '12px', fontSize: 12, lineHeight: 'normal', zIndex: 5,
           bgcolor: (t) => alpha(t.palette.background.paper, 0.9), p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
         }}
         >

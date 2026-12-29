@@ -31,7 +31,7 @@ export default function VerifierChain({ chain, verifiers, modality, onChange, di
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
               <Typography sx={{ fontSize: 12, color: 'text.secondary', width: 16 }}>{i + 1}</Typography>
               <Box component="button" type="button" onClick={() => setOpen(expanded ? null : i)} aria-expanded={expanded}
-                sx={{ all: 'unset', cursor: 'pointer', flexGrow: 1, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                sx={{ all: 'unset', position: 'relative', cursor: 'pointer', flexGrow: 1, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 {spec?.name || step.id}{expanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
               </Box>
               <IconButton size="small" aria-label={`Move ${spec?.name} up`} disabled={disabled || i === 0} onClick={() => onChange(moveVerifier(chain, i, -1))}><ArrowUpward fontSize="inherit" /></IconButton>
