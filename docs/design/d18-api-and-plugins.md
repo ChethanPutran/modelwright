@@ -284,7 +284,8 @@ start before the orchestrator, so it can start on a plugin's backend; a process 
 loads the enabled plugins by name (`PLUGIN_LOADER`) and otherwise fails naming the setting.
 Kind `connector` adds a dataset hub to the Data sources screen (`DatasetHub`: id, name, badge, colour, whether it
 needs a project secret, and `make(credentials)` returning a `DatasetConnector` with `search`, `details` and `fetch`);
-search, details and import then go through it as for Kaggle and OpenML. Kind `metric` adds an evaluation metric
+search, details and import then go through it. Kaggle and OpenML are such hubs, in `plugins/modelwright-hubs`; while it is not installed they are
+listed with the status `plugin` and a note naming it. Kind `metric` adds an evaluation metric
 (`Metric`: id, label, the tasks it applies to, `compute(outputs, targets)`, its direction and decimals): graph
 evaluations compute it after the built-in ones, reports label and rank it, and one that raises is logged and left
 out rather than failing the run. Built-in hub and metric ids are refused.

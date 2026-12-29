@@ -1,8 +1,8 @@
 """The data-sources service: the provider catalog, the project's storage connections with their live status, and
 Hugging Face Hub search, details and import.
 
-Kaggle, OpenML and torchvision go through ``connectors`` (a blocking SDK client made by ``connector_factory``; Kaggle's
-credentials are a project secret named in ``token_secret``). Hub calls go through an HTTP client made by ``http_factory`` (``PoliteHttpClient`` by default: public addresses
+torchvision and the hubs of plugins (Kaggle, OpenML) go through ``connectors`` (a blocking SDK client made by
+``connector_factory``; credentials are a project secret named in ``token_secret``). Hub calls go through an HTTP client made by ``http_factory`` (``PoliteHttpClient`` by default: public addresses
 only, timeouts, rate limit). An import runs as a one-step orchestrator run (job type ``dataset_import``, ISS-0200:
 the Jobs screen stops it, it runs on shared-memory workers, a restart fails it) and is recorded in
 ``dataset_imports``. An import of a gated or private dataset names a project secret holding a Hugging Face token
@@ -177,7 +177,7 @@ class DataSourceService:
     async def _connector(
         self, provider_id: str, project_id: str, token_secret: str | None, reader: str
     ) -> connectors.DatasetConnector:
-        """The connector of a Kaggle, OpenML or torchvision request, with the credentials of ``token_secret``."""
+        """The connector of a request to a hub that has one, with the credentials of ``token_secret``."""
         credentials = None
         if token_secret:
             try:
@@ -212,7 +212,7 @@ class DataSourceService:
         if cursor is not None and not cursor.isdigit():
             raise DataSourceError("Invalid cursor")
         offset = int(cursor or 0)
-        if provider_id in providers.CONNECTOR_HUBS:
+        if providers.has_connector(provider_id):
             if result_type != "datasets":
                 raise DataSourceError(f"{provider_id} has datasets only")
             connector = await self._connector(provider_id, project_id, token_secret, f"{provider_id} search")
@@ -237,7 +237,7 @@ class DataSourceService:
         self, provider_id: str, ref: str, project_id: str = "default", token_secret: str | None = None
     ) -> dict[str, Any]:
         providers.hub(provider_id)
-        if provider_id in providers.CONNECTOR_HUBS:
+        if providers.has_connector(provider_id):
             connector = await self._connector(provider_id, project_id, token_secret, f"{provider_id} details of {ref}")
             return await asyncio.to_thread(connector.details, ref)
         async with self.http_factory() as http:
@@ -274,7 +274,7 @@ class DataSourceService:
     ) -> dict[str, Any]:
         """Start the import job of a Hub dataset; returns ``{job_id}``."""
         providers.hub(provider_id)
-        if provider_id in providers.CONNECTOR_HUBS:
+        if providers.has_connector(provider_id):
             ref = (await self._connector(provider_id, project_id, body.get("token_secret"), f"{provider_id} import")).check_ref(
                 str(body["ref"])
             )
@@ -419,7 +419,8 @@ async def run_import(
             "dataset_id": meta["id"],
             "dataset_version": meta.get("version") or "",
         }
-    if config.provider_id in providers.CONNECTOR_HUBS:
+    providers.hub(config.provider_id)  # a saved job may name a hub whose plugin is gone
+    if providers.has_connector(config.provider_id):
         connector = await asyncio.to_thread(connector_factory, config.provider_id, token)
         meta = await importer.import_with_connector(
             connector, datasets, config.provider_id, config.ref, config.name, config.project_id, progress

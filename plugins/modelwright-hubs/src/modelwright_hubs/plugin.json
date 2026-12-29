@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-hubs",
+  "version": "0.1.0",
+  "description": "Search and import datasets from Kaggle and OpenML.",
+  "kinds": [
+    "connector"
+  ],
+  "plugin_api": "2.4"
+}

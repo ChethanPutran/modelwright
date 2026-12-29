@@ -348,6 +348,9 @@ needs no plugin.
 with captions. The web crawler and the Hugging Face Hub need no plugin. A pipeline that names a source of this plugin says
 so when it runs without it.
 
+**Dataset hubs** adds Kaggle and OpenML to the Data sources screen. Without it they are listed there as a plugin to install.
+Kaggle needs a project secret with the value `USERNAME:API_KEY`.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

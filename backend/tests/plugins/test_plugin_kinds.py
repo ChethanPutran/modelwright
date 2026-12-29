@@ -581,11 +581,11 @@ def test_a_plugin_hub_is_listed_and_searched_through_its_connector(tmp_path: Pat
     assert registry.get("shelf").status == "loaded", registry.get("shelf").error
     listed = next(p for p in providers.providers() if p["id"] == "shelf")
     assert listed["kind"] == "hub" and listed["needs_secret"] and listed["result_types"] == ["datasets"]
-    assert providers.hub("shelf")["name"] == "The shelf" and "shelf" in providers.CONNECTOR_HUBS
+    assert providers.hub("shelf")["name"] == "The shelf" and providers.has_connector("shelf")
     connector = connectors.make_connector("shelf", "me:key")
     assert connector.search("birds", 5) == [{"ref": "shelf/birds", "credentials": "me:key"}]
     registry.update("shelf", False, None)
-    assert all(p["id"] != "shelf" for p in providers.providers()) and "shelf" not in providers.SECRET_HUBS
+    assert all(p["id"] != "shelf" for p in providers.providers()) and not providers.has_connector("shelf")
 
 
 def test_plugin_metrics_are_labelled_ranked_and_computed_for_their_task(tmp_path: Path, packages: Path) -> None:

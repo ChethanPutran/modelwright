@@ -83,7 +83,7 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 | `scrapers` | Wikipedia, arXiv, Gutenberg, Open Library and the image scraper (done: `plugins/modelwright-scrapers`). The polite HTTP client, the collector, the web crawler, the Hugging Face Hub source and the settings of the step stay in the core |
 | `datagen` | Synthetic data: CTGAN, language-model and diffusion generators, verifiers (`engines/data_generation`, `features/data_generators`) |
 | `labeling` | The labeling tool (`features/labeling`) |
-| `hubs` | Kaggle and OpenML (`data_sources/connectors.py`) |
+| `hubs` | Kaggle and OpenML (done: `plugins/modelwright-hubs`). The Hugging Face Hub, torchvision and connected storage stay in the core |
 
 ### 4.3 Compute and deployment
 
