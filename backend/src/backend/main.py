@@ -64,7 +64,7 @@ from backend.api.routes import workspace as workspace_routes
 from backend.api.websocket import router as websocket_router
 from backend.core.engines.model_import import reset_import_analysis_store
 from backend.core.features.assistant import reset_assistant_store
-from backend.core.features.automations import reset_automation_store, run_scheduler
+from backend.core.features.automations import get_automation_store, reset_automation_store, run_scheduler
 from backend.core.features.bundles.import_store import reset_import_store
 from backend.core.features.checkpoints.store import reset_project_settings_store
 from backend.core.features.classroom import reset_classroom_store
@@ -95,7 +95,7 @@ from backend.core.tenancy.preferences import reset_preference_store
 from backend.core.tenancy.secrets.store import reset_secret_store
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import build_collector
-from backend.dependencies.studio import get_automation_service
+from backend.dependencies.studio import make_automation_service
 from backend.dependencies.training import (
     get_experiment_service,
     get_sweep_service,
@@ -168,7 +168,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.MONITORING_INTERVAL_SECONDS > 0:
         app.state.metrics_collector = asyncio.create_task(run_collector(build_collector))
     # Automations: check triggers and finish runs whose pipeline run ended (core/features/automations/scheduler.py).
-    app.state.automation_scheduler = asyncio.create_task(run_scheduler(get_automation_service().engine))
+    app.state.automation_scheduler = asyncio.create_task(run_scheduler(get_automation_store, make_automation_service))
     # Demo data on first start (SEED_DEMO_ON_FIRST_START, off by default; backend/seed/startup.py).
     app.state.demo_seed = asyncio.create_task(seed_on_first_start(app))
 

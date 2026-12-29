@@ -144,7 +144,7 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 | Model and dataset versioning | Missing |
 | Project bundles (export and import) | Partial: signed `.mwbundle` export of graphs, dataset uploads and run records, and import with signature and hash checks, a preview against the project and keep / replace / rename per item (`core/features/bundles/`); only bundles signed by the same platform key import; no recipes, models or comments (ISS-0085, ISS-0187, ISS-0188) |
 | MLflow or similar tracker | Partial: with the plugin `plugins/modelwright-mlflow` every finished run is copied to MLflow (settings, metrics, curves; not files, and not while it runs) |
-| Automations (scheduled and event-driven runs) | Partial: schedule, finished-run and new-dataset-version triggers, run/promote/notify actions, a scheduler in the API lifespan (2026-12-19, `core/features/automations/`, ISS-0176); no metric or webhook triggers, in-app notifications only (ISS-0180) |
+| Automations (scheduled and event-driven runs) | Partial: schedule, finished-run and new-dataset-version triggers, run/promote/notify actions, a scheduler in the API lifespan (2026-12-19, the `automations` plugin `plugins/modelwright-automations` over the tables in `core/features/automations/`, ISS-0176); no metric or webhook triggers, in-app notifications only (ISS-0180) |
 
 ## Module H: Evaluation and deployment (about 40%)
 

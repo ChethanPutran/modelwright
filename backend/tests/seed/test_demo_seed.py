@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.core.features.automations import AUTOMATIONS
 from backend.core.features.labeling import LABELING
 from backend.core.features.training.recipes import validate_settings
 from backend.core.platform.features import FEATURES
@@ -79,8 +80,8 @@ def test_the_first_run_makes_every_area(seeded: runner.SeedReport) -> None:
         and created["registered_models"] == 4
         and created["graph_comments"] == 1
         and created["exports"] == 1
-        and created["automation_runs"] == 1
     )
+    assert created.get("automation_runs", 0) == (1 if AUTOMATIONS in FEATURES else 0)  # the same for automations
     for area in ("members", "invites", "tokens", "secrets", "custom_components", "data_pipelines", "bundle_exports"):
         assert created[area] > 0, area
 
@@ -103,7 +104,11 @@ def test_a_demo_missing_the_extra_rows_is_topped_up(seeded: runner.SeedReport) -
 
     asyncio.run(remove())
     topped = _seed()
-    assert topped.already_seeded and topped.created == {"automations": 1, "registered_models": 1, "model_versions": 1}
+    assert topped.already_seeded and topped.created == {
+        **({"automations": 1} if AUTOMATIONS in FEATURES else {}),
+        "registered_models": 1,
+        "model_versions": 1,
+    }
     assert not _seed().created  # and the next run is a no-op again
 
 
@@ -111,7 +116,8 @@ def test_runs_are_real_and_include_a_failed_and_a_stopped_one(api: Any) -> None:
     runs = _items(api("/pipelines/executions?limit=50"))
     statuses = [r["status"] for r in runs]
     assert statuses.count("failed") == 1 and statuses.count("cancelled") == 1
-    assert statuses.count("completed") >= 6  # 4 training runs, the automation's run, the export, the data build
+    assert statuses.count("completed") >= (6 if AUTOMATIONS in FEATURES else 5)
+    # 4 training runs, the export, the data build and, with the Automations plugin, the automation's run
     failed = next(r for r in runs if r["status"] == "failed")
     analysis = api(f"/pipelines/executions/{failed['execution_id']}/failure")
     assert "two class folders" in str(analysis)
@@ -140,12 +146,13 @@ def test_people_studio_and_data_areas(api: Any) -> None:
     # The Shapes sample brings its own data pipeline; the demo adds one that also augments, and builds it.
     assert {p["name"] for p in api("/data-pipelines")} == {"Shapes: clean", "Shapes: clean and split"}
     assert len(api("/datasets")) == 2
-    automations = api("/automations")
-    assert len(automations) == 3 and not any(a["enabled"] for a in automations)
-    automation = next(a for a in automations if a["name"].startswith("Nightly"))
-    assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
-    assert api(f"/automations/{automation['id']}")["run_as"] == "project automation account"  # not the user's id
-    assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
+    if AUTOMATIONS in FEATURES:
+        automations = api("/automations")
+        assert len(automations) == 3 and not any(a["enabled"] for a in automations)
+        automation = next(a for a in automations if a["name"].startswith("Nightly"))
+        assert automation["enabled"] is False  # run once by hand; the scheduler never fires it
+        assert api(f"/automations/{automation['id']}")["run_as"] == "project automation account"  # not the user's id
+        assert len(_items(api(f"/automations/{automation['id']}/runs"))) == 1
     (sweep,) = api("/sweeps")
     recipe = api(f"/recipes/{sweep['recipe_id']}")
     # Train Best runs the recipe with the best trial's settings, so they must be valid for it (ISS-0462)

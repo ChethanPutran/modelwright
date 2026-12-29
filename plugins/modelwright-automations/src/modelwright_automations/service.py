@@ -7,15 +7,17 @@ import binascii
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.core.features.automations import cron
-from backend.core.features.automations.catalog import catalog
-from backend.core.features.automations.engine import Engine, Firing
+from backend.core.features.automations import RUN_AS, AutomationError
 from backend.core.features.automations.platform import Platform
-from backend.core.features.automations.steps import AutomationError, clean, describe_trigger, render, trigger_cron
 from backend.core.features.automations.store import AutomationStore
 from backend.core.features.workspace.people import actor_ref
+from modelwright_automations import cron
+from modelwright_automations.catalog import catalog
+from modelwright_automations.engine import Engine, Firing
+from modelwright_automations.scheduler import tick
+from modelwright_automations.steps import clean, describe_trigger, render, trigger_cron
+from modelwright_automations.templates import templates
 
-RUN_AS = "project automation account"
 NEXT_CHECKS = 3
 MAX_NAME = 255
 STATUS_TEXT = {
@@ -51,6 +53,15 @@ class AutomationService:
     def catalog() -> dict[str, Any]:
         """Trigger, condition and action types with their fields."""
         return catalog()
+
+    @staticmethod
+    def templates() -> list[dict[str, Any]]:
+        """Starting points: drafts of common automations."""
+        return templates()
+
+    async def tick(self, now: datetime | None = None) -> int:
+        """One pass of the scheduler; returns how many automations fired."""
+        return await tick(self.engine, now)
 
     @staticmethod
     def _fields(body: dict[str, Any]) -> dict[str, Any]:
@@ -147,14 +158,18 @@ class AutomationService:
 
     async def create(self, project_id: str, body: dict[str, Any], actor: dict[str, Any] | None) -> dict[str, Any]:
         """Check and store a new automation; returns the Automation."""
-        return await self.view(await self.store.create(project_id, await self._checked(project_id, body), RUN_AS, actor))
+        return await self.view(
+            await self.store.create(project_id, await self._checked(project_id, body), RUN_AS, actor)
+        )
 
     async def save(self, project_id: str, automation_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """Replace an automation (``base_revision`` required); returns the Automation."""
         if body.get("base_revision") is None:
             raise AutomationError("base_revision is required: send the revision you edited")
         await self.store.get(project_id, automation_id)
-        saved = await self.store.update(project_id, automation_id, await self._checked(project_id, body), body["base_revision"])
+        saved = await self.store.update(
+            project_id, automation_id, await self._checked(project_id, body), body["base_revision"]
+        )
         return await self.view(saved)
 
     async def toggle(self, project_id: str, automation_id: str, enabled: bool) -> dict[str, Any]:

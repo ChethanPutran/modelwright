@@ -357,6 +357,9 @@ Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 
 **Classroom** is the course behind the Classroom screen. Without it the screen says so; courses and submissions are kept.
 
+**Automations** are the rules behind the Automations screen. Without it nothing fires: your automations are kept, and the
+server's log says how many are waiting.
+
 **Assistant** is the chat of the Pipeline Canvas and Model Studio. What it reads of your project is sent to the model you
 choose, so it is not installed by default, also not by Compose. Without it the chat says so; conversations are kept.
 

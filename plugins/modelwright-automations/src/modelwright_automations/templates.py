@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.automations.catalog import DEFAULT_CRON
+from modelwright_automations.catalog import DEFAULT_CRON
 
 
 def _step(type_id: str, **config: Any) -> dict[str, Any]:

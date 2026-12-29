@@ -11,7 +11,6 @@ from typing import Any
 DEFAULT_CRON = "0 1 * * *"
 OUTCOMES = ("completed", "failed", "any")
 METRICS = ("accuracy", "f1", "loss", "perplexity")
-LOWER_IS_BETTER = frozenset({"loss", "perplexity"})
 
 _PIPELINE = {"key": "pipeline_id", "label": "Pipeline", "type": "select", "required": True}
 _DATASET = {"key": "dataset_id", "label": "Dataset", "type": "select", "required": True}

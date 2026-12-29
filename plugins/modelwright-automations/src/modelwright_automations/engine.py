@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.core.features.automations import cron
 from backend.core.features.automations.platform import Platform
-from backend.core.features.automations.steps import trigger_cron
 from backend.core.features.automations.store import AutomationStore
+from modelwright_automations import cron
+from modelwright_automations.steps import trigger_cron
 
 logger = logging.getLogger(__name__)
 

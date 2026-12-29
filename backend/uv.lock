@@ -597,6 +597,9 @@ plugin-assistant = [
 plugin-audio = [
     { name = "modelwright-audio" },
 ]
+plugin-automations = [
+    { name = "modelwright-automations" },
+]
 plugin-classroom = [
     { name = "modelwright-classroom" },
 ]
@@ -700,6 +703,7 @@ requires-dist = [
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
     { name = "modelwright-assistant", marker = "extra == 'plugin-assistant'", editable = "../plugins/modelwright-assistant" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
+    { name = "modelwright-automations", marker = "extra == 'plugin-automations'", editable = "../plugins/modelwright-automations" },
     { name = "modelwright-classroom", marker = "extra == 'plugin-classroom'", editable = "../plugins/modelwright-classroom" },
     { name = "modelwright-cloud", marker = "extra == 'plugin-cloud'", editable = "../plugins/modelwright-cloud" },
     { name = "modelwright-datagen", marker = "extra == 'plugin-datagen'", editable = "../plugins/modelwright-datagen" },
@@ -757,7 +761,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "plugin-assistant", "cloud-storage"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "plugin-assistant", "plugin-automations", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3477,6 +3481,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "modelwright-generative", editable = "../plugins/modelwright-generative" }]
+
+[[package]]
+name = "modelwright-automations"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-automations" }
 
 [[package]]
 name = "modelwright-classroom"

@@ -36,7 +36,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.automations`, `features.bundles`, `features.collaboration`, `features.data_generators`, `features.data_pipelines`, `features.samples`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.bundles`, `features.collaboration`, `features.data_generators`, `features.data_pipelines`, `features.samples`, `dependencies`, `main`, `seed`
 
 ### Settings read
 

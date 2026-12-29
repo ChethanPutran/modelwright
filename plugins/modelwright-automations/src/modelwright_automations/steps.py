@@ -5,12 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.core.features.automations import cron
-from backend.core.features.automations.catalog import DEFAULT_CRON, OUTCOMES, spec
-
-
-class AutomationError(ValueError):
-    """The automation cannot be saved as written; the message says what to fix."""
+from backend.core.features.automations import AutomationError
+from modelwright_automations import cron
+from modelwright_automations.catalog import DEFAULT_CRON, OUTCOMES, spec
 
 
 def clean(kind: str, step: dict[str, Any]) -> dict[str, Any]:
