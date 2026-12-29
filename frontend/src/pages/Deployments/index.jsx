@@ -28,6 +28,7 @@ import Keys from './Keys';
 import Access from './Access';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
+import LineageStrip from '../../components/lineage/LineageStrip';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, SystemUpdateAltOutlined } from '@mui/icons-material';
@@ -199,6 +200,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
       <PageHeading title={deploymentTitle(s)} subtitle={deploymentLine(s, data.target_label)} />
       {s.status === 'failed' && s.error && <Alert severity="error">{`This deployment failed: ${s.error}`}</Alert>}
       {s.model_uri && <ArtifactStatus uri={s.model_uri} quiet />}
+      <LineageStrip deploymentId={deploymentId} />
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '10px 12px', border: 1, borderColor: 'divider', borderRadius: '8px', fontSize: 12, flexWrap: 'wrap' }}>

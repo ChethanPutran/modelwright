@@ -19,6 +19,7 @@ import QualityTab from './QualityTab';
 import SamplesTab from './SamplesTab';
 import StatisticsTab from './StatisticsTab';
 import VersionsTab from './VersionsTab';
+import LineageStrip from '../../../components/lineage/LineageStrip';
 
 const TABS = [
   { id: 'samples', label: 'Samples' },
@@ -66,6 +67,8 @@ export default function DatasetExplorer() {
   // The uploaded dataset as the list knows it; the planned summary adds counts and the current version.
   const listed = (list.data || []).find((d) => d.id === datasetId);
   const dataset = { ...(summary.data || {}), ...(listed || {}) };
+  // Each version is an upload of its own, with its own path.
+  const versionPath = (list.data || []).find((d) => d.name === listed?.name && d.version === version)?.path || listed?.path;
   const unit = UNIT[summary.data?.modality] || 'items';
   const producer = summary.data?.produced_by;
   const counts = [
@@ -112,6 +115,7 @@ export default function DatasetExplorer() {
       {(summary.loading || stats.loading) && <LinearProgress />}
       <Box sx={{ p: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
       {summary.error && <Alert severity="error">{summary.error}</Alert>}
+      <LineageStrip uri={versionPath} label={dataset.name} />
 
       {tab === 'statistics' && (
         <StatisticsTab stats={stats.data} quality={quality.data} profile={profile.data} profileLoading={profile.loading} profileError={profile.error} datasetId={datasetId} onTargetChange={targetChanged} versions={versionList} version={version} diff={diff.data} unit={unit}

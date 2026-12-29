@@ -594,6 +594,14 @@ Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **H
 
 Click a connected row to browse it: open folders, tick the files and folders you want (the ticks stay while you move between folders), and choose **Import…**. Folders are copied whole and keep their layout; one ticked file becomes a one-file dataset. Choose a new name, or add the picks as a new version of a dataset; a version holds exactly what you picked that time. The whole selection must fit the dataset size limit, which is checked before anything is downloaded, and the job can be stopped from Jobs. Browsing and importing need the write role, because they read through the connection's stored credentials. Google Cloud Storage and Azure Blob connections are browsed the same way; the server needs their SDKs (`uv sync --extra cloud-storage`), and says so when they are missing.
 
+## Where a dataset, model or deployment comes from
+
+The pages of a dataset, a run, a model and a deployment show what the object is connected to, always in the same order:
+data, model graph, run, model, deployment. The object you are on is highlighted; click another to open its page. A model
+that is not registered is named after the run that made it and opens on the Lineage screen, which has the full history.
+Each stage lists up to three objects; "and 4 more" opens the Lineage screen too. Nothing shows until a run has used the
+object.
+
 ## Dataset statistics
 
 Open **Datasets**, pick a dataset and choose **Statistics**. What you see depends on the kind of data:

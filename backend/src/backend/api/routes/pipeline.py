@@ -34,15 +34,18 @@ from backend.api.schemas.pipelines import (
     ArtifactEntry,
     ArtifactFilePreview,
     ArtifactOverview,
+    LineageStrip,
     PipelineCode,
     PipelineDefinition,
     PipelineDefinitionSummary,
     PipelineDefinitionWrite,
     PipelineDocument,
 )
-from backend.controllers import dependents
+from backend.controllers import dependents, lineage_strip
 from backend.controllers.pipeline_controller import PipelineController, problem_text
-from backend.core.engines.datasets.store import DatasetError
+from backend.core.engines.datasets.store import DatasetError, DatasetStore
+from backend.core.features.bundles.service import graph_store
+from backend.core.features.registry.store import RegistryStore
 from backend.core.features.workspace import definitions
 from backend.core.features.workspace.people import actor_of
 from backend.core.features.workspace.pipeline_page import build_overview
@@ -57,7 +60,8 @@ from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project, require
 from backend.core.tenancy.projects import project_of
 from backend.dependencies.controller import get_pipeline_controller
-from backend.dependencies.ship import get_run_store
+from backend.dependencies.data import get_dataset_store
+from backend.dependencies.ship import get_registry, get_run_store
 
 logger = logging.getLogger(__name__)
 
@@ -649,6 +653,29 @@ async def get_lineage(
 ) -> dict[str, Any]:
     """Lineage of an artifact in the current project: the steps and inputs that made it, and what was made from it."""
     return await controller.orchestrator.lineage(uri, current_project(http_request), direction, depth)
+
+
+@router.get("/lineage/strip", response_model=LineageStrip)
+async def get_lineage_strip(
+    http_request: HttpRequest,
+    uri: str | None = Query(None, min_length=1, max_length=4096, description="A dataset's or model's path"),
+    execution_id: str | None = Query(None, min_length=1, max_length=64, description="A run"),
+    deployment_id: str | None = Query(None, min_length=1, max_length=64, description="A deployment"),
+    run_store: RunStore = Depends(get_run_store),
+    registry: RegistryStore = Depends(get_registry),
+    datasets: DatasetStore = Depends(get_dataset_store),
+) -> LineageStrip:
+    """The data, model graph, runs, models and deployments connected to one object of the current project, in that
+    order, each with the name and id of its page. Name exactly one object."""
+    if sum(value is not None for value in (uri, execution_id, deployment_id)) != 1:
+        raise HTTPException(status_code=422, detail="Name exactly one of uri, execution_id and deployment_id")
+    try:
+        return await lineage_strip.lineage_strip(
+            current_project(http_request), run_store, registry, datasets, graph_store(),
+            uri=uri, execution_id=execution_id, deployment_id=deployment_id,
+        )
+    except lineage_strip.StripTargetNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 @router.get("/lineage/impact")

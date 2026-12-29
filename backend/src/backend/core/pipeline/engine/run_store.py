@@ -1007,8 +1007,10 @@ class RunStore:
                     rows = (await session.execute(base.where(near.in_(frontier)))).all()
                     frontier = set()
                     for edge, run, step in rows:
-                        kinds.setdefault(edge.src_uri, edge.src_kind)
-                        kinds.setdefault(edge.dst_uri, edge.dst_kind)
+                        for end, kind in ((edge.src_uri, edge.src_kind), (edge.dst_uri, edge.dst_kind)):
+                            # A text model's folder is its training step's data output as well; it is a model.
+                            if kind == "model" or end not in kinds:
+                                kinds[end] = kind
                         if step is not None and step.summary:
                             details.setdefault(edge.dst_uri, step.summary)
                         edges[edge.id] = {

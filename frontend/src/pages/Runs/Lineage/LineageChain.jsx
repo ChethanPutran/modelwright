@@ -10,6 +10,11 @@ const KIND = {
   dataset: ['Dataset', 'secondary.main'],
   pipeline: ['Data pipeline', 'text.secondary'],
   raw: ['Raw data', 'home.faint'],
+  graph: ['Model graph', 'text.secondary'],
+  model_graph: ['Model graph revision', 'text.secondary'],
+  tokenizer: ['Tokenizer', 'text.secondary'],
+  report: ['Evaluation report', 'text.secondary'],
+  predictions: ['Predictions', 'text.secondary'],
 };
 const lab = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
 const clip = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' };
