@@ -104,6 +104,33 @@ def test_pools_no_unit_has_fall_back_and_no_units_at_all_means_the_shared_stream
     assert placer.choose(step_requirements("model_training"), []).shared
 
 
+def test_a_machine_that_left_does_not_hold_a_deployment_that_can_run_here() -> None:
+    """ISS-0684: a laptop's unit took deployments, the laptop was switched off, and every deployment waited for it."""
+    now = datetime.now(UTC)
+
+    def beat(machine: str, unit: str, pools: list[str], silent_seconds: float) -> WorkerHeartbeat:
+        return WorkerHeartbeat(
+            worker_id=f"{machine}/{unit}",
+            machine_id=machine,
+            last_seen=now - timedelta(seconds=silent_seconds),
+            metadata={"unit_id": f"{machine}/{unit}", "pools": pools},
+        )
+
+    def choose(silent_seconds: float, planned: list[UnitView] | None = None) -> placement.Decision:
+        live, _ = units_from_heartbeats(
+            [beat("server", "cpu0", ["cpu"], 1), beat("laptop", "w0", ["gpu", "cpu", "deploy"], silent_seconds)],
+            now=now.timestamp(),
+        )
+        return Placer(idle_gpu_takes_cpu=False).choose(step_requirements("model_deployment"), live, planned)
+
+    assert choose(5).unit_id == "laptop/w0"
+    restarting = choose(120)
+    assert restarting.wait and "laptop/w0" in restarting.reason
+    assert choose(3 * 24 * 3600).unit_id == "server/cpu0"
+    plan = _unit("laptop/w0", ["gpu", "cpu", "deploy"], online=False, planned=True)
+    assert choose(3 * 24 * 3600, [plan]).wait  # still in a plan: its agent is expected back
+
+
 def test_units_in_plans_that_are_not_running_make_a_step_wait_not_fail() -> None:
     planned = units_from_plans([(Node(id="far"), [ComputeUnit.make("far", "gpu0", gpus=[0], pools=["gpu"])])])
     decision = Placer().choose(step_requirements("model_training"), [CPU0], planned)

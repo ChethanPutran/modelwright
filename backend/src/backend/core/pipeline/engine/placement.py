@@ -63,6 +63,8 @@ ENVIRONMENT_KEY = "compute_environment"
 NODES_KEY = "compute_nodes"
 # A unit not heard from for this long is not running (as the Compute screen's "lost").
 UNIT_HEARTBEAT_LOST_SECONDS = 60.0
+UNIT_GONE_SECONDS = 600.0  # longer than any restart: the machine has left
+MAX_NAMED_UNITS = 3  # units a waiting step names as not running
 DEFAULT_PRIORITY = 2  # JobPriority.NORMAL; lower numbers are more urgent (as in quotas.py)
 # A running step counts at least this long, so a project that just started a step goes after one that has none.
 MIN_RUNNING_SECONDS = 1.0
@@ -163,6 +165,8 @@ class UnitView:
     busy: bool = False
     project_ids: list[str] = field(default_factory=list)  # reserved for these projects; empty = any (§8.6)
     environment: str = BASE_ENVIRONMENT
+    planned: bool = False  # part of a stored plan, so its node agent is expected to run it
+    gone: bool = False  # silent for longer than a restart takes
 
 
 @dataclass
@@ -184,7 +188,8 @@ def units_from_heartbeats(heartbeats: list[Any], now: float | None = None) -> tu
     legacy = 0
     for beat in heartbeats:
         meta = beat.metadata or {}
-        online = now - beat.last_seen.timestamp() < UNIT_HEARTBEAT_LOST_SECONDS
+        silent = now - beat.last_seen.timestamp()
+        online = silent < UNIT_HEARTBEAT_LOST_SECONDS
         if not meta.get("unit_id"):
             legacy += int(online)
             continue
@@ -197,6 +202,7 @@ def units_from_heartbeats(heartbeats: list[Any], now: float | None = None) -> tu
                 pools=list(meta.get("pools") or [CPU_POOL]),
                 gpus=gpus,
                 online=online,
+                gone=silent >= UNIT_GONE_SECONDS,
                 busy=beat.active_tasks > 0,
             )
         )
@@ -215,6 +221,7 @@ def units_from_plans(plans: list[tuple[Any, list[Any]]]) -> list[UnitView]:
             online=False,
             project_ids=list(unit.project_ids),
             environment=unit.environment,
+            planned=True,
         )
         for node, units in plans
         for unit in units
@@ -294,6 +301,7 @@ class Placer:
                 unit.memory_gb = unit.memory_gb if unit.memory_gb is not None else plan.memory_gb
                 unit.project_ids = unit.project_ids or plan.project_ids
                 unit.environment = plan.environment
+                unit.planned = True
         return [*live, *by_id.values()]
 
     def _gang(self, req: StepRequirements, pool: str, units: list[UnitView]) -> list[UnitView]:
@@ -333,7 +341,10 @@ class Placer:
             running = [unit for unit in fitting if unit.online]
             state = "busy" if running else "not running"
             count = len(running or fitting)
-            hint = "; no node agent is running them, start it on the Compute screen" if not running else ""
+            hint = ""
+            if not running:
+                names = ", ".join(sorted(unit.unit_id for unit in fitting)[:MAX_NAMED_UNITS])
+                hint = f" ({names}); start the node agent of that machine, or remove the machine on the Compute screen"
             return Decision(
                 wait=True, reason=f"waiting for a unit ({req.describe()}): {count} matching {state}{hint}"
             )
@@ -439,7 +450,10 @@ class Placer:
             self.usage.setdefault(run.project_id or "", deque()).append((now, hours))
 
     def _pool(self, req: StepRequirements, known: list[UnitView]) -> str:
-        if req.pool_named or any(req.pool in unit.pools for unit in known):
+        # A unit that stopped reporting and is in no plan (a machine that left) must not keep the step from falling back:
+        # it would wait for that machine for ever (ISS-0684).
+        expected = [unit for unit in known if unit.planned or not unit.gone]
+        if req.pool_named or any(req.pool in unit.pools for unit in expected or known):
             return req.pool
         return POOL_FALLBACK.get(req.pool, req.pool)
 
