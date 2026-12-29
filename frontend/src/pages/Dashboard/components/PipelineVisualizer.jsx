@@ -13,7 +13,7 @@ import DesignIcon from '../../../components/ui/DesignIcon';
 import { getStageDefinition } from '../../../constants/pipelineStages';
 import AlignGuideLines from '../../../components/ui/AlignGuideLines';
 import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../../components/ui/CanvasZoomControls';
-import { snapChanges } from '../../../utils/alignGuides';
+import { droppedPosition, snapChanges } from '../../../utils/alignGuides';
 import { NODE_H, NODE_W, edgeActive, edgePath, edgeSides, impliedPath, runningDetail, statusLine } from './builder/canvasModel';
 
 export const DRAFT_W = 160;
@@ -142,6 +142,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   const handleEdgesChange = useCallback((changes) => onEdgesStateChange(new EdgeChangeset(changes.toArray().filter((c) => c.type !== 'remove'))), [onEdgesStateChange]);
   const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
   const [guides, setGuides] = useState([]);
+  const heldRef = useRef(null); // where the guides hold the dragged card
   const flowRef = useRef(null);
   const boxRef = useRef(null);
   // The owner asks where the middle of the visible canvas is (in flow coordinates) to put a new card there.
@@ -199,10 +200,10 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   // A dragged card keeps its place: the owner stores the position (with the places of the cards laid out automatically,
   // so they do not move when the layout is recomputed), and the layout below takes it from there.
   const handleNodeDragStop = useCallback((_e, node) => {
-    onNodeMove?.(node.id, node.position, Object.fromEntries(rfNodes.map((n) => [n.id, n.position])));
+    onNodeMove?.(node.id, droppedPosition(node, heldRef), Object.fromEntries(rfNodes.map((n) => [n.id, n.position])));
   }, [onNodeMove, rfNodes]);
   const handleNodesChange = useCallback(
-    (changes) => onNodesChange(new NodeChangeset(snapChanges(changes.toArray(), rfNodes, flowRef.current?.getZoom?.() ?? 1, setGuides))),
+    (changes) => onNodesChange(new NodeChangeset(snapChanges(changes.toArray(), rfNodes, flowRef.current?.getZoom?.() ?? 1, setGuides, heldRef))),
     [onNodesChange, rfNodes],
   );
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);

@@ -28,11 +28,26 @@ test('nothing near means no snap and no guides', () => {
 test('snapChanges moves a single dragged card and clears the guides when the drag ends', () => {
   const nodes = [{ id: 'a', position: { x: 100, y: 0 }, width: 100, height: 60 }, { id: 'b', position: { x: 300, y: 200 }, width: 100, height: 60 }];
   let shown = null;
-  const out = g.snapChanges([{ type: 'position', id: 'b', position: { x: 102, y: 200 }, dragging: true }], nodes, 1, (l) => { shown = l; });
+  const held = { current: null };
+  const out = g.snapChanges([{ type: 'position', id: 'b', position: { x: 102, y: 200 }, dragging: true }], nodes, 1, (l) => { shown = l; }, held);
   assert.deepEqual(out[0].position, { x: 100, y: 200 });
   assert.ok(shown.length > 0);
-  g.snapChanges([{ type: 'position', id: 'b', dragging: false }], nodes, 1, (l) => { shown = l; });
+  g.snapChanges([{ type: 'position', id: 'b', dragging: false }], nodes, 1, (l) => { shown = l; }, held);
   assert.deepEqual(shown, []);
+});
+
+test('a card is dropped where the guides held it, and an arrow-key move is not snapped (ISS-0696)', () => {
+  const nodes = [{ id: 'a', position: { x: 100, y: 0 }, width: 100, height: 60 }, { id: 'b', position: { x: 300, y: 200 }, width: 100, height: 60 }];
+  const held = { current: null };
+  const move = (position, dragging) => g.snapChanges([{ type: 'position', id: 'b', position, dragging }], nodes, 1, () => {}, held)[0].position;
+  move({ x: 102, y: 200 }, true);
+  assert.deepEqual(move({ x: 102, y: 200 }, false), { x: 100, y: 200 }); // React Flow ends the drag at the pointer
+  assert.deepEqual(g.droppedPosition({ id: 'b', position: { x: 102, y: 200 } }, held), { x: 100, y: 200 });
+  assert.deepEqual(move({ x: 105, y: 200 }, false), { x: 105, y: 200 }); // an arrow key: no drag before it
+  // Cards dragged as a group are dropped where they are.
+  move({ x: 102, y: 200 }, true);
+  g.snapChanges(['a', 'b'].map((id) => ({ type: 'position', id, position: { x: 1, y: 2 }, dragging: true })), nodes, 1, () => {}, held);
+  assert.deepEqual(g.droppedPosition({ id: 'b', position: { x: 1, y: 2 } }, held), { x: 1, y: 2 });
 });
 
 test('a new card is centred on the point and stepped aside from a card already there', () => {
