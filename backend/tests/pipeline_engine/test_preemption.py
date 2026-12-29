@@ -148,7 +148,7 @@ async def test_a_users_stop_during_the_grace_is_final(tmp_path: Path) -> None:
 
     assert summary["node_results"]["t"]["stopped"] is True and node.status == NodeStatus.CANCELLED
     assert trainer.resumed_from == [] and "preemptions" not in node.metadata
-    assert controls.get(node_key(execution_id, "t")) is None
+    assert controls.get(node_key(execution_id, "t")) == STOPPED
 
 
 # -- choosing the step to preempt (the Placer) ----------------------------------------------------------------------
