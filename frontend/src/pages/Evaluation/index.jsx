@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
-import { runLogsPath } from '../../navigation/objectRoutes';
+import { objectPath, runLogsPath } from '../../navigation/objectRoutes';
 import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
 import { COMPACT_TABLE_SX, LIST_TABLE_SX, LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 import PageHeading from '../../components/ui/PageHeading';
@@ -128,81 +128,14 @@ const LeakageNote = ({ check, unit }) => {
   );
 };
 
-function Report({ reportId }) {
-  const [compare, setCompare] = useState('previous_version');
+// What a model got right and wrong on its test data: classes, sample outputs, slices, mistakes and the leakage check.
+function ModelResults({ data, labels, unit }) {
   const [matrixMode, setMatrixMode] = useState('counts');
-  const [notice, setNotice] = useState(null);
   const navigate = useNavigate();
-  const loader = useCallback(() => getReport(reportId, compare || undefined), [reportId, compare]);
-  const { data, error } = useApiData(loader);
-
-  const exportPdf = async () => {
-    try {
-      saveBlob(await reportPdf(reportId), `evaluation-${reportId}.pdf`);
-    } catch (err) {
-      setNotice(err?.httpStatus === 501 ? { severity: 'info', text: PLANNED_ACTION_TEXT } : { severity: 'error', text: errorText(err) });
-    }
-  };
-  const share = () => {
-    navigator.clipboard?.writeText(window.location.href);
-    setNotice({ severity: 'success', text: 'Link to this report copied.' });
-  };
-
-  const toolbar = (
-    <ToolbarActions>
-      <SegmentedControl
-        variant="pill"
-        ariaLabel="Compare with"
-        value={compare}
-        onChange={setCompare}
-        options={[
-          { id: '', label: 'This model' },
-          { id: 'previous_version', label: data?.baseline?.model_version ? `vs v${data.baseline.model_version}` : 'vs previous' },
-        ]}
-      />
-      {data?.summary?.execution_id && (
-        <Button size="small" variant="outlined" title="The log of the run step that evaluated it" onClick={() => navigate(runLogsPath(data.summary.execution_id, data.summary.node_id))}>Logs</Button>
-      )}
-      <Button size="small" variant="outlined" onClick={exportPdf}>Export PDF</Button>
-      <ActionButton icon={ShareOutlined} label="Share…" onClick={share}/>
-    </ToolbarActions>
-  );
-  if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;
-  if (!data) return toolbar;
-  const s = data.summary;
-  const unit = s.sample_unit || 'samples';
-  const vs = data.baseline?.model_version ? `vs v${data.baseline.model_version}` : 'vs baseline';
-  const labels = Object.fromEntries((data.tiles || []).map((t) => [t.key, t.label]));
   const cm = data.confusion_matrix;
   const shortName = Object.fromEntries((cm?.labels || []).map((l, i) => [l, cm.short_labels?.[i] || l]));
-
   return (
-    // The design's content padding is 16 px at the top, 2 px less than the shell's.
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0, mt: '-2px', lineHeight: 'normal' }}>
-      {toolbar}
-      <PageHeading
-        title={`Evaluation report · ${reportTitle(s)}`}
-        subtitle={[`${keyLabel(s.split)} split of ${s.dataset_name}`, `${s.samples.toLocaleString()} ${unit}`,
-          s.run_number ? `run #${s.run_number}` : null, shortDate(s.created_at)].filter(Boolean).join(' · ')}
-      />
-      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
-
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-        {Object.entries(s.headline || {}).filter(([k]) => !labels[k]).map(([k, v]) => (
-          <StatTile key={k} sx={designTileSx} label={s.headline_labels?.[k] || keyLabel(k)} value={formatMetric(v)}
-                    hint={compare && typeof data.baseline?.headline?.[k] === 'number' ? `${formatDelta(v - data.baseline.headline[k])} ${vs}` : null} />
-        ))}
-        {data.tiles.map((t) => (
-          <StatTile
-            key={t.key}
-            sx={designTileSx}
-            label={t.context ? `${t.label}, ${t.context}` : t.label}
-            value={tileValue(t)}
-            hint={t.delta !== null && t.delta !== undefined && compare ? <TileDelta tile={t} vs={vs} /> : metricNote(t.key, t.value) || null}
-          />
-        ))}
-      </Box>
-
+    <>
       {data.text_outputs?.length ? (
         <Panel variant="card" title="Sample outputs" sx={{ pb: '8px' }}><TextOutputs outputs={data.text_outputs} /></Panel>
       ) : (
@@ -254,6 +187,89 @@ function Report({ reportId }) {
           {data.leakage_check && <LeakageNote check={data.leakage_check} unit={unit} />}
         </Panel>
       </Box>
+    </>
+  );
+}
+
+function Report({ reportId }) {
+  const [compare, setCompare] = useState('previous_version');
+  const [notice, setNotice] = useState(null);
+  const navigate = useNavigate();
+  const loader = useCallback(() => getReport(reportId, compare || undefined), [reportId, compare]);
+  const { data, error } = useApiData(loader);
+
+  const exportPdf = async () => {
+    try {
+      saveBlob(await reportPdf(reportId), `evaluation-${reportId}.pdf`);
+    } catch (err) {
+      setNotice(err?.httpStatus === 501 ? { severity: 'info', text: PLANNED_ACTION_TEXT } : { severity: 'error', text: errorText(err) });
+    }
+  };
+  const share = () => {
+    navigator.clipboard?.writeText(window.location.href);
+    setNotice({ severity: 'success', text: 'Link to this report copied.' });
+  };
+
+  const toolbar = (
+    <ToolbarActions>
+      <SegmentedControl
+        variant="pill"
+        ariaLabel="Compare with"
+        value={compare}
+        onChange={setCompare}
+        options={[
+          { id: '', label: 'This model' },
+          { id: 'previous_version', label: data?.baseline?.model_version ? `vs v${data.baseline.model_version}` : 'vs previous' },
+        ]}
+      />
+      {data?.summary?.execution_id && (
+        <Button size="small" variant="outlined" title="The log of the run step that evaluated it" onClick={() => navigate(runLogsPath(data.summary.execution_id, data.summary.node_id))}>Logs</Button>
+      )}
+      <Button size="small" variant="outlined" onClick={exportPdf}>Export PDF</Button>
+      <ActionButton icon={ShareOutlined} label="Share…" onClick={share}/>
+    </ToolbarActions>
+  );
+  if (error) return <>{toolbar}<Alert severity="error">{error}</Alert></>;
+  if (!data) return toolbar;
+  const s = data.summary;
+  const unit = s.sample_unit || 'samples';
+  const policy = s.task === 'policy'; // played in an environment: results per condition, no classes or mistakes
+  const vs = data.baseline?.model_version ? `vs v${data.baseline.model_version}` : policy ? 'vs previous' : 'vs baseline';
+  const labels = Object.fromEntries((data.tiles || []).map((t) => [t.key, t.label]));
+
+  return (
+    // The design's content padding is 16 px at the top, 2 px less than the shell's.
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0, mt: '-2px', lineHeight: 'normal' }}>
+      {toolbar}
+      <PageHeading
+        title={`Evaluation report · ${reportTitle(s)}`}
+        subtitle={[policy ? `Played in ${s.dataset_name}` : `${keyLabel(s.split)} split of ${s.dataset_name}`, `${s.samples.toLocaleString()} ${unit}`,
+          s.run_number ? `run #${s.run_number}` : null, shortDate(s.created_at)].filter(Boolean).join(' · ')}
+      />
+      {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
+
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+        {Object.entries(s.headline || {}).filter(([k]) => !labels[k]).map(([k, v]) => (
+          <StatTile key={k} sx={designTileSx} label={s.headline_labels?.[k] || keyLabel(k)} value={formatMetric(v)}
+                    hint={compare && typeof data.baseline?.headline?.[k] === 'number' ? `${formatDelta(v - data.baseline.headline[k])} ${vs}` : null} />
+        ))}
+        {data.tiles.map((t) => (
+          <StatTile
+            key={t.key}
+            sx={designTileSx}
+            label={t.context ? `${t.label}, ${t.context}` : t.label}
+            value={tileValue(t)}
+            hint={t.delta !== null && t.delta !== undefined && compare ? <TileDelta tile={t} vs={vs} /> : metricNote(t.key, t.value) || null}
+          />
+        ))}
+      </Box>
+
+      {policy ? (
+        <Panel variant="card" title="By condition" sx={{ pb: '8px' }}
+               actions={<Link component={RouterLink} to={objectPath({ kind: 'run', id: s.execution_id })} underline="none" sx={{ fontSize: 12, color: 'primary.dark' }}>Charts and replay in the run</Link>}>
+          <SliceTable slices={data.slices} labels={labels} sliceLabel="Condition" statusAs="delta" samplesLabel="Episodes" sx={COMPACT_TABLE_SX} />
+        </Panel>
+      ) : <ModelResults data={data} labels={labels} unit={unit} />}
     </Box>
   );
 }
@@ -268,7 +284,7 @@ function ReportList({ reports, more }) {
           <TableRow>
             <TableCell>Model</TableCell>
             <TableCell>Location</TableCell>
-            <TableCell>Dataset</TableCell>
+            <TableCell>Tested on</TableCell>
             <TableCell>Split</TableCell>
             <TableCell align="right">Samples</TableCell>
             <TableCell>Headline</TableCell>

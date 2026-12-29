@@ -8,7 +8,6 @@ with a replay of an episode at the largest variation.
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from typing import Any
@@ -18,13 +17,13 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from backend.core.engines.ml.environments import ENVIRONMENTS, make_environment
+from backend.core.engines.ml.evaluation.policy_report import REPORT_KIND, Condition, write_policy_report
 from backend.core.engines.ml.runtime.hooks import TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
 from modelwright_rl import policy
 
 FIRST_SEED = 100_000
 REPLAY_FRAMES = 200
-REPORT = "report"  # the artifact kind of the evaluation report
 MAX_VARIATIONS = 10
 
 
@@ -60,6 +59,7 @@ def evaluate(config: EvaluatePolicySettings, context: StageContext) -> dict[str,
     variations = config.variation_list()
     known = set(spec.options_model.model_fields) if spec.options_model else set()
     rows: list[dict[str, Any]] = []
+    conditions: list[Condition] = []
     replayed: list[dict[str, Any]] = []
     total_runs = len(variations) * config.episodes
     for vi, variation in enumerate(variations):
@@ -90,6 +90,7 @@ def evaluate(config: EvaluatePolicySettings, context: StageContext) -> dict[str,
             finished.append(done)
             run = vi * config.episodes + e + 1
             context.hooks.report(100 * run / total_runs, f"Variation {variation:g}: episode {e + 1}", {})
+        conditions.append(Condition(f"Variation {variation:g}", returns, lengths, finished))
         rows.append({
             "variation": variation,
             "mean_return": round(float(np.mean(returns)), 6),
@@ -97,8 +98,7 @@ def evaluate(config: EvaluatePolicySettings, context: StageContext) -> dict[str,
             "success_rate": round(sum(finished) / len(finished), 6),
             "mean_length": round(float(np.mean(lengths)), 3),
         })  # fmt: skip
-    report = {
-        "policy": config.policy_path,
+    details = {
         "algorithm": acting.spec.get("algorithm"),
         "environment": env_id,
         "trained_options": base,
@@ -106,18 +106,16 @@ def evaluate(config: EvaluatePolicySettings, context: StageContext) -> dict[str,
         "first_seed": FIRST_SEED,
         "results": rows,
     }
-    context.output_dir.mkdir(parents=True, exist_ok=True)
     path = context.output_dir / "evaluation.json"
-    path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    overall = write_policy_report(path, config.policy_path, spec.label, conditions, details)
     worst = min(rows, key=lambda r: r["mean_return"])
     metrics = {
-        "mean_return": round(float(np.mean([r["mean_return"] for r in rows])), 6),
-        "success_rate": round(float(np.mean([r["success_rate"] for r in rows])), 6),
+        **overall,
         "worst_variation": worst["variation"],
         "worst_mean_return": worst["mean_return"],
     }
     return {
-        "artifacts": {REPORT: str(path)},
+        "artifacts": {REPORT_KIND: str(path)},
         "summary": f"{spec.label}: mean return {metrics['mean_return']:.3f}, success {metrics['success_rate']:.0%} over "
         f"{len(rows)} variations x {config.episodes} episodes",
         "metrics": metrics,
@@ -173,7 +171,7 @@ def stage() -> PluginStage:
         fields=fields,
         advanced_fields=advanced,
         inputs=[StageInput("policy_path", policy.KIND, True)],
-        produces=[REPORT],
+        produces=[REPORT_KIND],
         color="#0f766e",
         icon="plugins",
     )

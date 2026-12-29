@@ -2,7 +2,7 @@
 // and, when a target is set, whether the slice meets it. Metric labels come from `labels` (key -> label).
 // `statusAs="delta"` shows the target status as the colour of the difference (below target: error) instead of a
 // column; `statusAs="text"` keeps the column but writes it as the designs' coloured "● Meets target" text;
-// `samplesLabel` names the sample column (e.g. "Images").
+// `sliceLabel` and `samplesLabel` name the first two columns (e.g. "Condition", "Images").
 import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import StatusDot from './StatusDot';
 import { stateTone } from './stateTone';
@@ -15,7 +15,7 @@ const statusDeltaColor = (slice, delta) => {
 };
 
 export default function SliceTable({
-  slices = [], labels = {}, metrics, showDelta = true, statusAs = 'column', samplesLabel = 'Samples', sx,
+  slices = [], labels = {}, metrics, showDelta = true, statusAs = 'column', sliceLabel = 'Slice', samplesLabel = 'Samples', sx,
 }) {
   if (!slices.length) {
     return <Typography variant="body2" color="text.secondary">No slices: the dataset has no metadata to slice by.</Typography>;
@@ -24,10 +24,10 @@ export default function SliceTable({
   const deltaKey = keys[0];
   const hasStatus = (statusAs === 'column' || statusAs === 'text') && slices.some((s) => s.status);
   return (
-    <Table size="small" aria-label="Metrics by slice" sx={sx}>
+    <Table size="small" aria-label={`Metrics by ${sliceLabel.toLowerCase()}`} sx={sx}>
       <TableHead>
         <TableRow>
-          <TableCell>Slice</TableCell>
+          <TableCell>{sliceLabel}</TableCell>
           <TableCell align="right">{samplesLabel}</TableCell>
           {keys.map((k) => <TableCell key={k} align="right">{labels[k] || keyLabel(k)}</TableCell>)}
           {showDelta && <TableCell align="right">vs overall</TableCell>}

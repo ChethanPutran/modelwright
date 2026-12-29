@@ -50,7 +50,11 @@ def test_dqn_and_ppo_learn_the_gridworld(tmp_path: Path, algorithm: str, steps: 
 
     report = _run("evaluate_policy", tmp_path / "eval", {"policy_path": str(folder), "variations": "0, 1",
                                                           "episodes": 5})  # fmt: skip
-    results = json.loads(Path(report["artifacts"]["report"]).read_text())["results"]
+    written = json.loads(Path(report["artifacts"]["report"]).read_text())
+    results = written["results"]
+    assert written["task"] == "policy" and [s["metrics"]["success_rate"] for s in written["slices"]] == [
+        r["success_rate"] for r in results
+    ]
     assert [r["variation"] for r in results] == [0.0, 1.0]
     assert results[0]["success_rate"] == 1.0 and results[0]["mean_return"] == pytest.approx(BEST_GRID_RETURN)
     assert results[1]["mean_return"] < results[0]["mean_return"], "walls and slipping it never saw cost it"
