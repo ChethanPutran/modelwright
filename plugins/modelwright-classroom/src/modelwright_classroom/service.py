@@ -35,7 +35,7 @@ class ClassroomService:
         """The course with its assignments (tabs) and the caller's role."""
         course = await self.store.classroom(project_id)
         if course is None:
-            raise ClassroomNotFoundError("This project has no classroom yet: set it up with PUT /classroom")
+            raise ClassroomNotFoundError("This project has no classroom yet")
         assignments = await self.store.assignments(project_id)
         return {
             **course,
@@ -55,7 +55,7 @@ class ClassroomService:
 
     async def _require_course(self, project_id: str) -> None:
         if await self.store.classroom(project_id) is None:
-            raise ClassroomNotFoundError("This project has no classroom yet: set it up with PUT /classroom")
+            raise ClassroomNotFoundError("This project has no classroom yet")
 
     # --- assignments -------------------------------------------------------------
 

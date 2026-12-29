@@ -27,7 +27,6 @@ import { createDefinition } from './components/builder/api';
 import { wireSavedEdges } from './components/builder/connect';
 
 import { useWebSocketContext } from '../../context/useWebSocketContext';
-import { useStatistics } from '../../hooks/useStatistics';
 import { usePipelineHistory } from '../../hooks/usePipelineHistory';
 import { useJobs } from '../../hooks/useJobs';
 import { usePipelineExecution } from '../../hooks/usePipelineExecution';
@@ -77,7 +76,6 @@ const Dashboard = () => {
   const runs = usePipelineRuns();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [jobDetailsDialog, setJobDetailsDialog] = useState(false);
-  const autoRefresh = true;
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: '',
@@ -93,7 +91,6 @@ const Dashboard = () => {
     []
   );
 
-  const { statistics } = useStatistics(autoRefresh);
   const { pipelineHistory, saveToHistory, deleteFromHistory } = usePipelineHistory();
   const jobs = useJobs();
 
@@ -398,7 +395,8 @@ const Dashboard = () => {
         <SectionBoundary name="Active jobs">
         <ActiveJobsTab
           activeJobs={jobs.activeJobs}
-          statistics={statistics}
+          runs={runs.runs}
+          jobs={jobs.allJobs}
           onCancel={handleCancelJob}
           onViewDetails={handleViewJobDetails}
           onControl={handleJobControl}

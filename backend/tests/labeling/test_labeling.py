@@ -270,7 +270,9 @@ def test_a_table_is_labelled_row_by_row(env: dict[str, Any]) -> None:
     dataset = _table_dataset(env)
     task = _create(env, dataset, classes=["positive", "negative"], tools=["class"]).json()
     assert task["total"] == 3 and {f["value"] for f in task["export_formats"]} == {"label_studio", "csv"}
-    first = env["client"].get(f"{URL}/{task['id']}/queue").json()["items"][0]["item_id"]
+    entry = env["client"].get(f"{URL}/{task['id']}/queue").json()["items"][0]
+    assert entry["thumbnail_url"] is None  # a row has no picture (ISS-0668)
+    first = entry["item_id"]
     item = env["client"].get(f"{URL}/{task['id']}/items/{first}").json()
     assert item["width"] is None and item["metadata"] == {"text": "great", "stars": "5"}
     row = env["client"].get(f"{URL}/{task['id']}/items/{first}/content")

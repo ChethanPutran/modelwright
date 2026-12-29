@@ -9,6 +9,7 @@ import MeterRow from '../../components/ui/MeterRow';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
+import { listDatasets } from '../Datasets/api';
 import { createTask, deleteTask, getTaskCreateForm, getTaskEditForm, listTasks, updateTask } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -18,6 +19,9 @@ import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 export default function TaskList() {
   const navigate = useNavigate();
   const tasks = useApiData(listTasks);
+  const datasets = useApiData(listDatasets);
+  // A dataset deleted since the task was made has no name any more: its id stands in.
+  const datasetName = (id) => (datasets.data || []).find((d) => d.id === id)?.name || id;
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const editInitial = useMemo(
@@ -67,7 +71,7 @@ export default function TaskList() {
               {(tasks.data || []).map((t) => (
                 <TableRow key={t.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(t.id)}>
                   <TableCell><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography variant="caption" color="text.secondary">{t.task_label}</Typography></TableCell>
-                  <TableCell>{t.dataset_id} · {t.dataset_version}</TableCell>
+                  <TableCell>{datasetName(t.dataset_id)} · {t.dataset_version}</TableCell>
                   <TableCell><MeterRow label={null} value={t.labelled / (t.total || 1)} text={`${t.labelled.toLocaleString()} / ${t.total.toLocaleString()}`} /></TableCell>
                   <TableCell>{t.labelers.map((l) => l.name).join(', ')}</TableCell>
                   <TableCell align="right">{t.agreement ? t.agreement.value.toFixed(2) : '—'}</TableCell>

@@ -221,7 +221,7 @@ class OverviewRun(Contract):
     run_number: int = Field(description="per-project sequence number shown as #N")
     execution_id: str
     pipeline_name: str
-    status: Literal["pending", "running", "paused", "completed", "failed", "cancelled"]
+    status: Literal["pending", "running", "paused", "completed", "failed", "cancelled", "interrupted"]
     metric_value: float | None = Field(None, description="the headline metric of the run, null when it has none")
     duration_seconds: float | None = Field(None, description="wall time so far (running) or in all (finished)")
 

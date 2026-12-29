@@ -57,3 +57,8 @@ export function niceMax(values) {
   const step = 10 ** Math.floor(Math.log10(max));
   return Math.ceil(max / step) * step;
 }
+
+/** What a value means where the number alone misleads: an R² below 0; '' otherwise. */
+export const metricNote = (key, value) => (
+  /^(val_)?r2$/.test(key) && typeof value === 'number' && value < 0 ? 'worse than guessing the mean' : ''
+);

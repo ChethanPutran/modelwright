@@ -139,6 +139,7 @@ class EvaluationReports:
         versions = await self.registry.versions_by_uri(project_id, model_uri) if model_uri else []
         samples, unit = _samples(report)
         dataset_uri = str(report.get("dataset_path") or "")
+        figures = headline(report)
         return {
             "report_id": str(step.get("job_id")),
             "model_uri": model_uri,
@@ -150,7 +151,8 @@ class EvaluationReports:
             "samples": samples,
             "sample_unit": unit,
             "task": task_of(report),
-            "headline": headline(report),
+            "headline": figures,
+            "headline_labels": {name: METRIC_LABELS.get(name, name) for name in figures},
             "execution_id": step["execution_id"],
             "node_id": step.get("node_id"),
             "run_number": step.get("run_number"),

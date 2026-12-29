@@ -1,5 +1,5 @@
 // The item being labelled on a dark stage, with its file name, size and metadata, the drawing tools and the boxes
-// already drawn. A table row (no width or height) is shown as its column values instead of an image.
+// already drawn. A table row (no width or height) is shown as its column values on the page's own background.
 import { Box } from '@mui/material';
 import ApiImage from '../../components/ui/ApiImage';
 
@@ -15,11 +15,11 @@ export default function ImageStage({ item, tools = [], toolKeys = {} }) {
   const sized = Boolean(item?.width && item?.height);
   const size = sized ? [`${item.width.toLocaleString()} × ${item.height.toLocaleString()}`] : [];
   return (
-    <Box sx={{ position: 'relative', bgcolor: '#1C1C1E', minHeight: 470, flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <Box sx={{ position: 'relative', bgcolor: item && !sized ? 'background.default' : '#1C1C1E', minHeight: 470, flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {item && !sized && (
-        <Box component="dl" sx={{ m: 0, p: 2, maxWidth: '80%', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', color: '#FFFFFF', fontSize: 14 }}>
+        <Box component="dl" sx={{ m: 0, p: 2, maxWidth: '80%', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', color: 'text.primary', fontSize: 14 }}>
           {Object.entries(item.metadata || {}).map(([k, v]) => [
-            <Box component="dt" key={`${k}-k`} sx={{ color: 'rgba(255,255,255,0.6)' }}>{k}</Box>,
+            <Box component="dt" key={`${k}-k`} sx={{ color: 'text.secondary' }}>{k}</Box>,
             <Box component="dd" key={`${k}-v`} sx={{ m: 0, wordBreak: 'break-word' }}>{v}</Box>,
           ])}
         </Box>
@@ -41,13 +41,13 @@ export default function ImageStage({ item, tools = [], toolKeys = {} }) {
           ))}
         </Box>
       )}
-      {item && (
+      {item && sized && (
         <Box sx={{ position: 'absolute', top: 12, left: 14, display: 'flex', gap: '6px' }}>
           <Tag>{item.file_name}</Tag>
-          {sized && <Tag>{[...size, ...Object.values(item.metadata || {})].join(' · ')}</Tag>}
+          <Tag>{[...size, ...Object.values(item.metadata || {})].join(' · ')}</Tag>
         </Box>
       )}
-      {item && (
+      {item && sized && (
         <Box sx={{ position: 'absolute', top: 12, right: 14, display: 'flex', gap: '6px' }}>
           {drawing.map((t) => <Tag key={t}>{`${TOOL_NAMES[t]}${toolKeys[t] ? ` ${toolKeys[t]}` : ''}`}</Tag>)}
           <Tag>Zoom 100%</Tag>

@@ -1,5 +1,5 @@
 // How the Sweeps screen writes a sweep's strategy, objective and parameter values.
-import { compactNumber } from '../../utils/format';
+import { compactNumber } from '../../utils/format.js';
 
 export const STRATEGY = { grid: 'Grid search', random: 'Random search', bayesian: 'Bayesian search' };
 export const DIRECTION = { maximize: 'maximise', minimize: 'minimise' };
@@ -10,6 +10,12 @@ export const paramValue = (v, digits = 0) => compactNumber(v, { digits });
 /** 'lr 3e-4 · batch 32 · r 16' with the search space's short labels. */
 export const paramSummary = (params, space) =>
   space.filter((p) => p.key in params).map((p) => `${p.short_label || p.label} ${paramValue(params[p.key])}`).join(' · ');
+
+/** Orders trials best first for the sweep's direction; trials without a score come last. */
+export const byObjective = (direction) => (a, b) => {
+  if (a.objective_value == null || b.objective_value == null) return (a.objective_value == null) - (b.objective_value == null);
+  return direction === 'minimize' ? a.objective_value - b.objective_value : b.objective_value - a.objective_value;
+};
 
 export const objectiveText = (v) => (v == null ? '—' : Number(v).toFixed(3));
 

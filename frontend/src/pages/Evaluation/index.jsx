@@ -17,20 +17,13 @@ import { usePagedList } from '../../hooks/usePagedList';
 import LoadMore from '../../components/ui/LoadMore';
 import { errorText, PLANNED_ACTION_TEXT } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
-import { formatDelta, formatMetric, keyLabel } from '../../utils/metricFormat';
+import { reportTitle } from '../../utils/artifactName';
+import { formatDelta, formatMetric, keyLabel, metricNote } from '../../utils/metricFormat';
 import { getReport, listReports, reportPdf } from './api';
 import SampleThumb from './SampleThumb';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { ShareOutlined } from '@mui/icons-material';
 
-// A model by name; one without a registered name by what it is and a short id ("training · c9b69005"), never by its path.
-const shortModel = (uri) => {
-  const parts = String(uri || '').replace(/\/+$/, '').split('/');
-  const last = parts.pop() || '';
-  const id = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(last) ? last.slice(0, 8) : last;
-  return parts.length && parts[parts.length - 1] !== 'models' ? `${parts[parts.length - 1]} · ${id}` : id;
-};
-const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : shortModel(s.model_uri));
 // Where the model is stored, in the Artifacts column view.
 const modelHref = (uri) => `/dashboard?${new URLSearchParams({ tab: 'artifacts', category: 'model', artifact: uri })}`;
 const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -196,7 +189,7 @@ function Report({ reportId }) {
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
         {Object.entries(s.headline || {}).filter(([k]) => !labels[k]).map(([k, v]) => (
-          <StatTile key={k} sx={designTileSx} label={keyLabel(k)} value={formatMetric(v)}
+          <StatTile key={k} sx={designTileSx} label={s.headline_labels?.[k] || keyLabel(k)} value={formatMetric(v)}
                     hint={compare && typeof data.baseline?.headline?.[k] === 'number' ? `${formatDelta(v - data.baseline.headline[k])} ${vs}` : null} />
         ))}
         {data.tiles.map((t) => (
@@ -205,7 +198,7 @@ function Report({ reportId }) {
             sx={designTileSx}
             label={t.context ? `${t.label}, ${t.context}` : t.label}
             value={tileValue(t)}
-            hint={t.delta !== null && t.delta !== undefined && compare ? <TileDelta tile={t} vs={vs} /> : null}
+            hint={t.delta !== null && t.delta !== undefined && compare ? <TileDelta tile={t} vs={vs} /> : metricNote(t.key, t.value) || null}
           />
         ))}
       </Box>
@@ -300,7 +293,7 @@ function ReportList({ reports, more }) {
               <TableCell>{r.split}</TableCell>
               <TableCell align="right">{r.samples.toLocaleString()}</TableCell>
               <TableCell>
-                {Object.entries(r.headline || {}).map(([k, v]) => `${keyLabel(k)} ${formatMetric(v, 3)}`).join(' · ')}
+                {Object.entries(r.headline || {}).map(([k, v]) => `${r.headline_labels?.[k] || keyLabel(k)} ${formatMetric(v, 3)}`).join(' · ')}
               </TableCell>
               <TableCell>{r.run_number ? `Run #${r.run_number}` : '—'}</TableCell>
               <TableCell>{shortDate(r.created_at)}</TableCell>

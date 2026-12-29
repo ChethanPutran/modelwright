@@ -11,13 +11,15 @@ import { getRecipe } from '../../../Recipes/api';
 import { fieldLabelSx } from '../../../../components/ui/compactStyles';
 import { applySuggestion, inspectorFields, inspectorStatus, resourcesText, settingText, suggestionMatches } from './canvasModel';
 
-export const BUILDER_INSPECTOR_WIDTH = 280;
+export const BUILDER_INSPECTOR_WIDTH = 320;
 
 const SECTIONS = [{ id: 'settings', label: 'Settings' }, { id: 'inputs', label: 'Inputs' }, { id: 'outputs', label: 'Outputs' }];
 const TONE = { success: 'success.main', info: 'info.main', warning: 'warning.main', error: 'error.main', secondary: 'text.secondary' };
 
-// The design's plain form controls: 24 px, 1 px frame line, 5 px corners, 12 px text.
+// The design's plain form controls: 24 px, 1 px frame line, 5 px corners, 12 px text. They shrink to their column: a
+// select is otherwise as wide as its longest option.
 const CONTROL_SX = {
+  minWidth: 0, maxWidth: '100%',
   height: 24, border: 1, borderColor: 'line.frame', borderRadius: '5px', fontSize: 12, fontFamily: 'inherit',
   bgcolor: 'background.paper', color: 'text.primary',
 };
@@ -105,7 +107,8 @@ function Control({ field, value, onChange, id, locked, columns = [], choices = [
   if ((field.type === 'select' || field.type === 'multiselect') && field.as !== 'input') {
     const options = dynamic ? (Array.isArray(loaded.data) ? loaded.data : []) : field.options || [];
     return (
-      <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}>
+      <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}
+        title={options.find((o) => String(o.value) === String(value ?? ''))?.label}>
         {dynamic && !options.some((o) => o.value === '') && (
           <option value="">{loaded.loading ? 'Loading…' : loaded.error ? 'Could not load' : options.length ? 'Choose…' : 'None available'}</option>
         )}
@@ -123,7 +126,7 @@ function Control({ field, value, onChange, id, locked, columns = [], choices = [
   }
   const numeric = field.type === 'number' || field.type === 'slider';
   return (
-    <Box component="input" id={id} disabled={locked} value={settingText(value)} sx={{ ...CONTROL_SX, p: '0 6px', boxSizing: 'content-box' }}
+    <Box component="input" id={id} disabled={locked} value={settingText(value)} sx={{ ...CONTROL_SX, p: '0 6px', height: 26, boxSizing: 'border-box', width: '100%' }}
       onChange={(e) => {
         const raw = e.target.value;
         onChange(numeric && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : raw);
@@ -220,8 +223,8 @@ export default function StageInspector({
       flex: `0 0 ${BUILDER_INSPECTOR_WIDTH}px`, borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector',
       p: '14px 16px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: 12,
       lineHeight: 'normal', overflowY: 'auto',
-      // As in the design, the pane widens to fit its form's controls (min-content), the canvas gives way.
-      minWidth: 'min-content',
+      // The pane keeps its width whatever its options say, so the canvas always has the rest (ISS-0666).
+      minWidth: 0,
     }}
     >
       {children || (!node ? (
@@ -250,7 +253,7 @@ export default function StageInspector({
             <>
               <WiredInputs wired={wired} onSelect={onSelect} inputChoices={inputChoices} onInputChange={(key, v) => set(key)(v)} />
               {controls.length > 0 && (
-                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 10px', alignItems: 'center' }}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px 10px', alignItems: 'center' }}>
                   <Box component="span" sx={{ ...fieldLabelSx, gridColumn: '1 / -1' }}>{title}</Box>
                   {controls.map((f) => (
                     <Box key={f.key} sx={{ display: 'contents' }}>
@@ -268,7 +271,7 @@ export default function StageInspector({
               {advanced.length > 0 && (
                 <Box component="details" sx={{ '& > summary': { cursor: 'pointer', ...fieldLabelSx } }}>
                   <Box component="summary">Advanced</Box>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 10px', alignItems: 'center', mt: '8px' }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px 10px', alignItems: 'center', mt: '8px' }}>
                     {advanced.map((f) => (f.as === 'toggle' ? (
                       <Box key={f.key} sx={{ gridColumn: '1 / -1' }}>
                         <Toggle id={`insp-${f.key}`} field={f} value={values[f.key]} onChange={set(f.key)} locked={owned.has(f.key)} />

@@ -15,7 +15,7 @@ export function recipeFacts(binding, current, missing = false) {
   return {
     name: current?.name || binding.id,
     used,
-    requested: pinned ? `revision ${binding.requested} pinned` : 'latest when it started',
+    requested: pinned ? (binding.requested === 'pinned' ? 'pinned' : `revision ${binding.requested} pinned`) : 'latest when it started',
     newer: Number.isFinite(now) && now > used ? now : null,
     missing: Boolean(missing),
   };

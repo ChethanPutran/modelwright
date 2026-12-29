@@ -20,7 +20,7 @@ RUN_STATUS = {
     "completed": "completed",
     "failed": "failed",
     "cancelled": "cancelled",
-    "interrupted": "cancelled",  # the server stopped while it ran; it cannot be resumed (d15)
+    "interrupted": "interrupted",  # the server stopped while it ran; it cannot be resumed (d15)
 }
 # Run status -> the canvas' run state (PipelineRunState status).
 CANVAS_RUN_STATUS = {

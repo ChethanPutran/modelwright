@@ -121,7 +121,9 @@ export default function Workspace({ taskId }) {
                   outline: q.item_id === itemId ? 2 : 0, outlineStyle: 'solid', outlineColor: 'primary.main', outlineOffset: 1,
                 }}
               >
-                <ApiImage src={q.thumbnail_url} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                {q.thumbnail_url
+                  ? <ApiImage src={q.thumbnail_url} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  : <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{q.position.toLocaleString()}</Box>}
               </ButtonBase>
             </Tooltip>
           ))}
