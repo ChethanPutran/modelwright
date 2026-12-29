@@ -265,3 +265,19 @@ def test_roles_from_claims_and_action_mapping() -> None:
     assert auth.action_for("POST", "/recipes/rc_1/run") == "write"
     assert auth.action_for("PUT", "/checkpoints/retention") == "deploy"
     assert auth.action_for("POST", "/sweeps") == "write"
+
+
+@pytest.mark.asyncio
+async def test_first_requests_at_the_same_moment_share_one_user(tmp_path: Path) -> None:
+    """ISS-0657: both looked, found nobody and created the user; the second answered 503."""
+    store = identity.IdentityStore(f"sqlite+aiosqlite:///{tmp_path / 'x.db'}")
+    try:
+        await store.ready()
+        users = await asyncio.gather(*(store.upsert_user("env:admin", "admin", "admin") for _ in range(8)))
+        assert len({u["id"] for u in users}) == 1
+        assert len(await store.list_users()) == 1
+        made = await asyncio.gather(*(store.create_user("bot", "viewer") for _ in range(4)), return_exceptions=True)
+        assert all(isinstance(m, dict | identity.IdentityError) for m in made)
+        assert len(await store.list_users()) == 2
+    finally:
+        await store.close()
