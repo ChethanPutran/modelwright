@@ -17,7 +17,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 
 ### Used by other packages (its public interface)
 
-`base.Base`, `base.create_engine`, `base.default_url`, `base.migrate_engine`
+`base.Base`, `base.changed_rows`, `base.create_engine`, `base.default_url`, `base.migrate_engine`
 
 ### Depends on
 
