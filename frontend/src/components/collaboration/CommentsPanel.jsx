@@ -10,6 +10,7 @@ import { formatFeedTime } from '../../utils/format';
 import { createComment, deleteComment, listComments, updateComment } from './api';
 import Can from '../../components/ui/Can.jsx';
 import MentionMenu from './MentionPicker';
+import { splitHandles } from './mentions';
 import { useMentionable, useMentionPicker } from './useMentions';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, EditOutlined } from '@mui/icons-material';
@@ -43,7 +44,7 @@ function Composer({ placeholder, submitLabel, initial = '', members, onSubmit, o
 // The text with the mentioned members' handles in bold.
 function Body({ comment }) {
   if (comment.deleted) return <Typography sx={{ fontSize: 12, fontStyle: 'italic', color: 'text.secondary' }}>This comment was deleted.</Typography>;
-  const parts = comment.text.split(/(@[A-Za-z0-9][A-Za-z0-9._-]*)/g);
+  const parts = splitHandles(comment.text);
   return (
     <Typography sx={{ fontSize: 12, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
       {parts.map((part, i) => (part.startsWith('@') && comment.mentions.length
