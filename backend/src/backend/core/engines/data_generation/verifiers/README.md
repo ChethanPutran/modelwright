@@ -39,8 +39,8 @@ None.
 
 - `backend/tests/data_generation/test_fidelity_utility.py`
 - `backend/tests/data_generation/test_generators.py`
-- `backend/tests/data_generation/test_llm_dataset.py`
 - `backend/tests/data_generation/test_text_verifiers.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
+- `backend/tests/datagen/test_llm_dataset.py`
 
 <!-- module-facts:end -->

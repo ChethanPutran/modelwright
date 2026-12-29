@@ -26,7 +26,7 @@ a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{
 
 The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps, reinforcement learning) are not in
 the default backend image. Name the ones you want in the `PLUGINS` build argument (space-separated: `polars`, `spark`,
-`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`) and pass the plugins folder as a second build context; `spark` also installs Java:
+`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`) and pass the plugins folder as a second build context; `spark` also installs Java:
 
 ```bash
 PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build      # Compose: the API and workers
@@ -34,7 +34,7 @@ docker build --build-arg PLUGINS="polars spark web-text" --build-context plugins
 ```
 
 The image installs them through the backend's `plugin-<name>` extras, so they are pinned by `uv.lock`. A plugin named
-without the build context stops the build with the reason. Compose installs `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs` and `labeling` unless you set `PLUGINS`;
+without the build context stops the build with the reason. Compose installs `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling` and `datagen` unless you set `PLUGINS`;
 when you set it, name them too if you want them. The plain `docker build` image has no plugins. The registry also has `ghcr.io/<owner>/modelwright-backend`
 with the suffix `-plugins` (for example `:main-plugins`), which has all of them.
 

@@ -13,9 +13,12 @@ from backend.core.engines.data_generation import (
     MAX_PREVIEW_ROWS,
     MAX_ROWS_PER_RUN,
     VERIFIERS,
+    GeneratorKind,
     default_document,
 )
+from backend.core.engines.data_generation.kinds import KindSettings
 from backend.core.features.data_pipelines.steps.base import field_specs
+from backend.core.platform.first_party import install_hint, provided
 
 LIMITS = {
     "max_rows": MAX_ROWS_PER_RUN,
@@ -25,9 +28,27 @@ LIMITS = {
 }
 
 
+def _missing_kinds() -> list[GeneratorKind]:
+    """The kinds of first-party plugins that are not installed: listed as unavailable, with the plugin to install.
+    An id starts with the modality of what the kind makes."""
+    return [
+        GeneratorKind(
+            id=kind_id,
+            name=name,
+            modality=kind_id.split(".", 1)[0],
+            description=plugin.description,
+            settings=KindSettings,
+            output="table",
+            disabled_note=install_hint(plugin),
+        )
+        for kind_id, name, plugin in provided("generator")
+        if kind_id not in GENERATOR_KINDS
+    ]
+
+
 def kind_catalog() -> list[dict[str, Any]]:
     out = []
-    for kind in GENERATOR_KINDS.values():
+    for kind in (*GENERATOR_KINDS.values(), *_missing_kinds()):
         specs = field_specs(kind.settings) if kind.available else []
         out.append(
             {

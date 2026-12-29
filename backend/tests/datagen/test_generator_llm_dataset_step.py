@@ -6,12 +6,12 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from data_pipelines.test_engine import context, store  # noqa: F401  (fixture)
 
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.data_pipelines.steps.generator import GeneratorStepSettings, run_generator
 
-from .test_engine import context, store  # noqa: F401  (fixture)
 from .test_generator_llm_step import FakeModel, _ctx, _entry
 
 LINES = ["text,label"] + [
@@ -42,7 +42,7 @@ class RewriteModel(FakeModel):
         import json
         import re
 
-        from backend.core.engines.data_generation.llm.base import Completion
+        from modelwright_datagen.llm.base import Completion
 
         if "Rewrite each numbered text" not in user:
             return super().complete(system, user, max_tokens, json_schema)

@@ -32,9 +32,9 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.core.engines.data_generation.kinds.base import GeneratorKind, KindSettings
-from backend.core.engines.data_generation.llm.base import Budget, Completion, LLMClient, LLMError, Pricing
-from backend.core.engines.data_generation.llm.cache import ResponseCache, request_key
 from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext, GeneratorError
+from modelwright_datagen.llm.base import Budget, Completion, LLMClient, LLMError, Pricing
+from modelwright_datagen.llm.cache import ResponseCache, request_key
 
 logger = logging.getLogger(__name__)
 
@@ -395,11 +395,11 @@ def make_client(s: LLMTextSettings, ctx: GenerationContext) -> LLMClient:
         raise GeneratorError("Give the server's OpenAI API root, e.g. https://api.example.com/v1", "settings.base_url")
     key = ctx.secret(s.api_key.removeprefix("secret://")) if s.api_key else ""
     if s.backend == "anthropic":
-        from backend.core.engines.data_generation.llm.anthropic_api import AnthropicClient
+        from modelwright_datagen.llm.anthropic_api import AnthropicClient
 
         return AnthropicClient(api_key=key, model=s.model, timeout=float(s.timeout_seconds))
-    from backend.core.engines.data_generation.llm.endpoint import check_base_url
-    from backend.core.engines.data_generation.llm.openai_compatible import OpenAICompatibleClient
+    from modelwright_datagen.llm.endpoint import check_base_url
+    from modelwright_datagen.llm.openai_compatible import OpenAICompatibleClient
 
     base_url = check_base_url(s.base_url, settings.DATA_GENERATION_LLM_URLS)
     return OpenAICompatibleClient(

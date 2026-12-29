@@ -8,6 +8,8 @@ import re
 from typing import Any
 
 import pytest
+from modelwright_datagen.llm.base import Completion
+from modelwright_datagen.llm_text import LLMTextSettings, estimate
 
 from backend.core.engines.data_generation import (
     GENERATOR_KINDS,
@@ -17,8 +19,6 @@ from backend.core.engines.data_generation import (
     generate,
     parse,
 )
-from backend.core.engines.data_generation.kinds.llm_text import LLMTextSettings, estimate
-from backend.core.engines.data_generation.llm.base import Completion
 from backend.core.engines.data_generation.records import GeneratorError
 from backend.core.engines.data_generation.verifiers.text_fidelity import TextFidelitySettings, check_text_fidelity
 

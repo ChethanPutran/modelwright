@@ -8,7 +8,6 @@ downloaded into the Hub cache on first use; it runs on the GPU in half precision
 
 from __future__ import annotations
 
-import importlib.util
 import logging
 import re
 from collections.abc import Iterator
@@ -27,7 +26,6 @@ LICENCE_WARNING = (
     "SD-Turbo and SDXL-Turbo are under the Stability AI Community Licence: free for research and for organisations "
     "with under US$1M annual revenue; check the licence of the model you choose before training a product on its images."
 )
-AVAILABLE = importlib.util.find_spec("diffusers") is not None
 
 
 class ClassPrompt(BaseModel):
@@ -172,8 +170,7 @@ KINDS = [
         settings=DiffusionSettings,
         output="image_folder",
         label_field="label_column",
-        generate=generate_diffusion if AVAILABLE else None,
-        disabled_note=None if AVAILABLE else "Needs the diffusers package: uv sync with --extra diffusion",
+        generate=generate_diffusion,
         warning=LICENCE_WARNING,
         calls_model=True,
     ),

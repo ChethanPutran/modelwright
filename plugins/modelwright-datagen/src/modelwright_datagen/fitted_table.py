@@ -14,11 +14,11 @@ from typing import Any, Literal
 import pandas as pd
 from pydantic import Field, JsonValue
 
-from backend.core.engines.data_generation.ctgan import Ctgan, CtganConfig
 from backend.core.engines.data_generation.kinds.base import GeneratorKind, KindSettings
-from backend.core.engines.data_generation.kinds.tabular import CHECK_EVERY, _cells_ok
+from backend.core.engines.data_generation.kinds.tabular import CHECK_EVERY, check_cells
 from backend.core.engines.data_generation.records import GeneratedRecord, GenerationContext, GeneratorError
-from backend.core.engines.data_generation.tabular_synthesis import (
+from modelwright_datagen.ctgan import Ctgan, CtganConfig
+from modelwright_datagen.tabular_synthesis import (
     GaussianCopula,
     TableCodec,
     Tvae,
@@ -152,7 +152,7 @@ def columns_of(s: FittedTableSettings, reference: list[dict[str, Any]]) -> list[
 
 def generate_fitted(s: FittedTableSettings, rows: int, ctx: GenerationContext) -> Iterator[GeneratedRecord]:
     frame, columns, skipped = _frame(s, ctx)
-    _cells_ok(rows, len(columns))
+    check_cells(rows, len(columns))
     codec = TableCodec.fit(frame, columns)
     epochs = min(s.epochs, PREVIEW_EPOCHS) if ctx.preview else s.epochs
     info: dict[str, Any] = {
@@ -202,6 +202,7 @@ KIND = GeneratorKind(
     generate=generate_fitted,
     reference="rows",
     fits_model=True,
+    columns_of=columns_of,
 )
 
 KINDS = [KIND]

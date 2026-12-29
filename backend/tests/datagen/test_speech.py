@@ -9,15 +9,15 @@ from typing import Any
 
 import numpy as np
 import pytest
-from pydantic import ValidationError
-
-from backend.core.engines.data_generation import GENERATOR_KINDS, GenerationContext, default_document, generate, parse
-from backend.core.engines.data_generation.kinds.speech import (
+from modelwright_datagen.speech import (
     SAMPLE_RATE,
     SpeechModel,
     SpeechSettings,
     load_speech_model,
 )
+from pydantic import ValidationError
+
+from backend.core.engines.data_generation import GENERATOR_KINDS, GenerationContext, default_document, generate, parse
 
 
 def fake_model() -> SpeechModel:

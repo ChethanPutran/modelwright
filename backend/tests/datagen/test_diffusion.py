@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from modelwright_datagen.diffusion import DiffusionSettings, load_pipeline
 from PIL import Image
 from pydantic import ValidationError
 
 from backend.core.engines.data_generation import GENERATOR_KINDS, GenerationContext, default_document, generate, parse
-from backend.core.engines.data_generation.kinds.diffusion import DiffusionSettings, load_pipeline
 
-needs_diffusers = pytest.mark.skipif(importlib.util.find_spec("diffusers") is None, reason="needs the diffusion extra")
+needs_diffusers = pytest.mark.skipif(importlib.util.find_spec("diffusers") is None, reason="needs diffusers")
 
 
 class FakePipeline:

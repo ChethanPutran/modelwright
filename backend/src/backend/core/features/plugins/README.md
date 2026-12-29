@@ -25,7 +25,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 ### Depends on
 
-`engines.data_collection`, `engines.data_generation.verifiers`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving.cloud`, `engines.ml.training`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.samples`, `pipeline.compute`, `pipeline.engine`, `platform.backends`, `platform.config`, `platform.features`, `platform.first_party`
+`engines.data_collection`, `engines.data_generation.kinds`, `engines.data_generation.verifiers`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving.cloud`, `engines.ml.training`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.samples`, `pipeline.compute`, `pipeline.engine`, `platform.backends`, `platform.config`, `platform.features`, `platform.first_party`
 
 ### Imported by
 

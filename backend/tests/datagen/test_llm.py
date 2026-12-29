@@ -13,13 +13,13 @@ from typing import Any
 
 import httpx
 import pytest
+from modelwright_datagen.llm import openai_compatible
+from modelwright_datagen.llm.base import Budget, Completion, LLMError, Pricing
+from modelwright_datagen.llm.endpoint import check_base_url
+from modelwright_datagen.llm.openai_compatible import OpenAICompatibleClient
+from modelwright_datagen.llm_text import LLMTextSettings, estimate, make_client, parse_rows
 
 from backend.core.engines.data_generation import GENERATOR_KINDS, GenerationContext, default_document, generate, parse
-from backend.core.engines.data_generation.kinds.llm_text import LLMTextSettings, estimate, make_client, parse_rows
-from backend.core.engines.data_generation.llm import openai_compatible
-from backend.core.engines.data_generation.llm.base import Budget, Completion, LLMError, Pricing
-from backend.core.engines.data_generation.llm.endpoint import check_base_url
-from backend.core.engines.data_generation.llm.openai_compatible import OpenAICompatibleClient
 from backend.core.engines.data_generation.records import GeneratorError
 
 COUNT = re.compile(r"Write (\d+) different")

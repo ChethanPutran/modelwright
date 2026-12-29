@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from backend.core.engines.data_collection.sources import SourceScraper, register_scraper
+from backend.core.engines.data_generation.kinds import GeneratorKind, register_kind
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
 from backend.core.engines.ml.backends import BACKENDS, Backend
 from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
@@ -137,6 +138,12 @@ class PluginContext:
         with the shared limits, pause and stop. It fetches through ``self.http``, the polite client."""
         self._require_kind("scraper")
         self._add_undo(lambda: register_scraper(scraper), f"scraper {scraper.id!r}")
+
+    def register_generator(self, kind: GeneratorKind) -> None:
+        """Add a kind of data generator (kind ``generator``): the Generators screen lists it with a form made from its
+        settings, and previews, runs and the Generator step of data pipelines call its ``generate``."""
+        self._require_kind("generator")
+        self._add_undo(lambda: register_kind(kind), f"generator kind {kind.id!r}")
 
     def register_data_verifier(self, verifier: Verifier) -> None:
         """Add a check over generated records (kind ``data_verifier``): generators of its modalities can add it to

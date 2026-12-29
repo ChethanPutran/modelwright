@@ -32,6 +32,7 @@ PluginKindId = Literal[
     "data_verifier",
     "scraper",
     "feature",
+    "generator",
 ]
 
 

@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 
 from backend.core.engines.data_collection.sources import is_public_address
-from backend.core.engines.data_generation.llm.base import LLMError
+from modelwright_datagen.llm.base import LLMError
 
 Resolve = Callable[[str], list[str]]
 

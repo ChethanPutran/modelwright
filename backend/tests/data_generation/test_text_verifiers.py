@@ -69,7 +69,7 @@ def test_decontamination_drops_rows_sharing_a_run_of_words_with_the_eval_set() -
 
 
 def test_new_text_generators_get_the_text_verifiers_but_not_decontamination() -> None:
-    chain = [step["id"] for step in default_document(GENERATOR_KINDS["text.llm"])["verifiers"]]
+    chain = [step["id"] for step in default_document(GENERATOR_KINDS["text.template"])["verifiers"]]
     assert chain == ["validity", "dedup", "balance", "refusal", "near_dedup"]
     tabular = [step["id"] for step in default_document(GENERATOR_KINDS["tabular.classification"])["verifiers"]]
     assert "refusal" not in tabular

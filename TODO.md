@@ -246,7 +246,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `scrapers`: `plugins/modelwright-scrapers`. Branch `feat/plugin-scrapers`.
   - [x] Step 3, `hubs`: `plugins/modelwright-hubs`. Branch `feat/plugin-hubs`.
   - [x] Step 3, `labeling`: `plugins/modelwright-labeling`. Branch `feat/plugin-labeling`.
-  - [ ] Step 3: the rest of data (datagen), compute and team features; one pull request each. The meta-package `modelwright`.
+  - [x] Step 3, `datagen`: `plugins/modelwright-datagen`, the last of data. Branch `feat/plugin-datagen`.
+  - [ ] Step 3: compute and team features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [ ] MLflow tracking: the run store already keeps runs.
@@ -254,7 +255,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [ ] GPU rental (RunPod, Lambda).
   - [x] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
   - [ ] The assistant and generators that call an outside language model service, so sending data out is installed on purpose.
-  - [ ] The optional extras (boosting, Kubernetes, DeepSpeed, diffusers), so they show in the UI. Kaggle and OpenML are done (`hubs`).
+  - [ ] The optional extras (boosting, Kubernetes, DeepSpeed), so they show in the UI. Kaggle and OpenML are done (`hubs`), and diffusers (`datagen`).
 - New plugins:
   - [ ] `modelwright-explain`: SHAP, integrated gradients, counterfactuals and attention maps for the models we train.
   - [ ] `modelwright-timeseries`: seasonal models, forecasting foundation models and backtests over rolling windows.

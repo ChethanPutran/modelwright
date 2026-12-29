@@ -46,7 +46,7 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`, `features.plugins`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.first_party`, `tenancy.projects`, `tenancy.secrets`
+`engines.data_generation`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`, `features.plugins`, `features.workspace`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.first_party`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -69,9 +69,6 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_pipelines/test_fused_build.py`
-- `backend/tests/data_pipelines/test_generator_fitted_step.py`
-- `backend/tests/data_pipelines/test_generator_llm_dataset_step.py`
-- `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_join.py`
 - `backend/tests/data_pipelines/test_modalities.py`
@@ -82,6 +79,10 @@ Data pipelines (d11 §5, d21 "DataPipeline"): graphs of data steps that turn a s
 - `backend/tests/data_pipelines/test_text_template.py`
 - `backend/tests/data_pipelines/test_url_filter.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
+- `backend/tests/datagen/test_datagen_api.py`
+- `backend/tests/datagen/test_generator_fitted_step.py`
+- `backend/tests/datagen/test_generator_llm_dataset_step.py`
+- `backend/tests/datagen/test_generator_llm_step.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/llm/test_preference_steps.py`

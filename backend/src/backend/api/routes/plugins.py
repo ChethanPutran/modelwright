@@ -59,6 +59,7 @@ KIND_LABELS = {
     "data_verifier": "Data-generation verifiers",
     "scraper": "Scrapers",
     "feature": "Features",
+    "generator": "Data generators",
 }
 PLUGINS_OFF = "Plugins are turned off on this server."
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")
