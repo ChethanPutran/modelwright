@@ -16,7 +16,7 @@ import Can from '../../../../components/ui/Can.jsx';
 
 const LAB = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
 const SEC = { fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
-const LINK = { all: 'unset', cursor: 'pointer', fontSize: 12, color: 'text.secondary', '&:hover': { textDecoration: 'underline' } };
+const LINK = { all: 'unset', position: 'relative', cursor: 'pointer', fontSize: 12, color: 'text.secondary', '&:hover': { textDecoration: 'underline' } };
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 
 /** A thread's number on a pin (rounded except the bottom-left corner, like a speech bubble). */

@@ -41,3 +41,9 @@ test('the page may be zoomed and is as wide as the window', () => {
   assert.match(viewport, /width=device-width/);
   assert.doesNotMatch(viewport, /user-scalable=no|maximum-scale/);
 });
+
+test('a control that resets its styles keeps a position, which its larger touch area is placed on', () => {
+  const resets = files.flatMap((f) => (read(f).match(/\{[^{}]*all: 'unset'[^{}]*/g) || []).map((style) => [f, style]));
+  assert.ok(resets.length > 0);
+  assert.deepEqual(resets.filter(([, style]) => !/position: '(relative|absolute)'/.test(style)), []);
+});
