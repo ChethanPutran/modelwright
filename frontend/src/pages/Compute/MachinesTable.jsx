@@ -55,6 +55,9 @@ export default function MachinesTable({ machines, onRename, onRemove }) {
                 label={m.status === 'lost' ? `Lost · last heartbeat ${formatAgo(m.last_heartbeat_at)}` : 'Online'}
                 variant="inline" sx={{ color: m.status === 'lost' ? 'error.main' : 'success.main' }}
               />
+              {m.local && (
+                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>this server</Typography>
+              )}
               {m.registered === false && (
                 <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'warning.main' }}>not registered</Typography>
               )}

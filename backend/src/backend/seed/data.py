@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 
 from backend.core.features.data_sources.store import get_data_source_store
-from backend.core.features.labeling.service import LabelingService
+from backend.core.features.labeling import LabelingService
 from backend.seed.context import SeedContext
 
 logger = logging.getLogger(__name__)

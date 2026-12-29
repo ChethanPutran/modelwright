@@ -68,6 +68,78 @@ def test_step_lineage_relations_and_skips() -> None:
     assert step_lineage(graph) == [("graph", "graph:abc", "model_graph", "/g/pkg", "derived_from")]
 
 
+def _sweep_trial() -> dict[str, Any]:
+    """A training step as a sweep trial stores it: its data and graph are named in the settings, nothing is wired."""
+    hashes = {"dataset_config.dataset_path": {"kind": "data", "path": "/d/houses", "sha256": "h1", "contract": {"columns": ["price"]}}}
+    step = _step("train", "model_training", {}, {"model_path": "/m/9", "checkpoint": "/m/9/ckpt", "model_graph": "mg_1"})
+    return {**step, "resolved_inputs": None, "input_hashes": hashes, "settings": {"model_graph": "mg_1", "graph_revision": "sha256:r1"}}
+
+
+def test_a_step_that_names_its_inputs_in_the_settings_has_lineage() -> None:
+    """ISS-0673: only inputs wired from an earlier step were recorded, so a sweep trial's model came from nowhere."""
+    trial = _sweep_trial()
+    assert step_lineage(trial) == [
+        ("data", "/d/houses", "model", "/m/9", "trained_on"),
+        ("model_graph", "mg_1@sha256:r1", "model", "/m/9", "derived_from"),  # and no edge into the graph it trained
+    ]
+    wired = {**trial, "resolved_inputs": {"config.graph_artifact": "mg_1@sha256:r1", "dataset_config.dataset_path": "/d/clean"}}
+    assert {src for _, src, *_ in step_lineage(wired)} == {"/d/clean", "mg_1@sha256:r1"}  # the wired input wins, each once
+    text_model = {**trial, "settings": {"model_graph": "", "graph_revision": ""}, "outputs": {"model_path": "/m/9"}}
+    assert [src for _, src, *_ in step_lineage(text_model)] == ["/d/houses"]
+
+
+def test_an_evaluation_does_not_make_the_model_it_hands_on() -> None:
+    """Its test data would count as the model's input, and changing that data would refuse the model's deployment."""
+    inputs = {"config.model_path": "/m/9", "config.dataset_path": "/d/test"}
+    step = _step("eval", "model_evaluation", inputs, {"model_path": "/m/9", "report_path": "/r/1"})
+    assert {(src, dst) for _, src, _, dst, _ in step_lineage(step)} == {("/m/9", "/r/1"), ("/d/test", "/r/1")}
+
+
+@pytest.mark.asyncio
+async def test_the_model_of_a_sweep_trial_leads_back_to_its_data(tmp_path: Path) -> None:
+    store = RunStore(_url(tmp_path / "runs.db"))
+    await store.start()
+    await store.save(_run("t", [_sweep_trial()]))
+    up = await store.lineage("/m/9", direction="up")
+    edge = next(e for e in up["edges"] if e["src"] == "/d/houses")
+    assert edge["src_sha256"] == "h1" and edge["src_contract"] == {"columns": ["price"]}
+    assert {n["uri"] for n in up["nodes"]} == {"/m/9", "/d/houses", "mg_1@sha256:r1"}
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_migration_adds_the_missing_edges_of_stored_runs_once(tmp_path: Path) -> None:
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+
+    from backend.core.platform.database.base import MIGRATIONS
+
+    db = tmp_path / "runs.db"
+    store = RunStore(_url(db))
+    await store.start()
+    await store.save(_run("a", TRAIN_RUN))
+    await store.save(_run("t", [_sweep_trial()]))
+    await store.close()
+    with sqlite3.connect(db) as conn:  # as stored before ISS-0673
+        conn.execute("delete from lineage_edges where execution_id = 't'")
+        columns = "execution_id, node_id, src_kind, src_uri, dst_kind, dst_uri, relation, created_at"
+        wrong = ("a", "eval", "data", "/d/test", "model", "/m/1", "evaluated_on", "2026-12-28 10:00:00")
+        conn.execute(f"insert into lineage_edges ({columns}) values (?, ?, ?, ?, ?, ?, ?, ?)", wrong)
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS))
+    engine = create_engine(f"sqlite:///{db}")
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0036")
+        command.upgrade(config, "head")
+    engine.dispose()
+    with sqlite3.connect(db) as conn:
+        rows = conn.execute("select execution_id, src_uri, src_sha256, src_contract from lineage_edges order by id").fetchall()
+    assert [r[0] for r in rows] == ["a", "a", "a", "t", "t"]
+    assert rows[3][1:3] == ("/d/houses", "h1") and "price" in rows[3][3]
+
+
 @pytest.mark.asyncio
 async def test_lineage_walks_up_and_down_across_runs(tmp_path: Path) -> None:
     store = RunStore(_url(tmp_path / "runs.db"))
@@ -190,4 +262,16 @@ async def test_lineage_nodes_have_labels_and_details_and_edges_carry_the_run(tmp
     runs = {e["execution_id"]: (e["run_number"], e["run_steps"], e["run_ended_at"]) for e in graph["edges"]}
     assert {e["execution_id"]: e["pipeline_kind"] for e in graph["edges"]} == {"r-data": "data", "r-train": "model"}
     assert runs == {"r-data": (4, 2, None), "r-train": (11, 1, "2026-12-18T11:12:00+00:00")}
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_a_text_models_folder_is_a_model_not_data(tmp_path: Path) -> None:
+    """Its training step returns the folder as ``output_path`` as well as ``model_path``."""
+    store = RunStore(_url(tmp_path / "runs.db"))
+    await store.start()
+    outputs = {"output_path": "/m/1", "model_path": "/m/1"}
+    await store.save(_run("a", [_step("train", "model_training", {"dataset_config.dataset_path": "/d/clean"}, outputs)]))
+    kinds = {n["uri"]: n["kind"] for n in (await store.lineage("/m/1"))["nodes"]}
+    assert kinds == {"/d/clean": "data", "/m/1": "model"}
     await store.close()

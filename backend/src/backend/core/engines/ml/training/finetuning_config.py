@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from backend.core.engines.ml.training.finetuning_methods import AlignmentSettings
 
 
 @dataclass
@@ -30,9 +32,9 @@ class FinetuningParameters:
         if self.lora_target_modules is None:
             self.lora_target_modules = ['q_proj', 'v_proj']
 
-class FinetuningConfig(BaseModel):
-    """Fine-tuning configuration model"""
-    strategy_type: str = Field(default="lora", description="Fine-tuning strategy (lora, prefix_tuning, adapter)")
+class FinetuningConfig(AlignmentSettings):
+    """Fine-tuning configuration model; ``method`` and what the preference methods need come from ``AlignmentSettings``"""
+    strategy_type: str = Field(default="lora", description="What trains: lora, full, qlora, prompt_tuning or prefix_tuning")
     task_type: str = Field(default="classification", description="Task type (classification, regression, generation)")
     max_length: int = Field(default=128, ge=16, le=4096, description="Tokens per training block")
     batch_size: int = Field(default=4, ge=1, le=128, description="Batch size for fine-tuning")
@@ -40,6 +42,15 @@ class FinetuningConfig(BaseModel):
     lora_r: int = Field(default=8, ge=1, le=256)
     lora_alpha: int = Field(default=16, ge=1, le=512)
     lora_dropout: float = Field(default=0.05, ge=0, le=0.9)
+    virtual_tokens: int = Field(
+        default=20, ge=1, le=512, description="Prompt and prefix tuning: learned positions put before every text"
+    )
+    unfreeze_every: int = Field(
+        default=0, ge=0, description="Full fine-tuning: start with the last block and open one more every N steps (0 = train all from the start)"
+    )
+    gradient_checkpointing: bool = Field(
+        default=False, description="Recompute activations in the backward pass: much less memory, about a third slower"
+    )
     lora_target_modules: list[str] = Field(default_factory=list, description="Empty = detect attention projections")
     sample_prompts: list[str] = Field(default_factory=list)
     seed: int = Field(default=42)

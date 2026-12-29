@@ -5,11 +5,12 @@ from typing import Any
 
 from backend.common.job_models import DataCollectionJob
 from backend.core.engines.data_collection.collector import MultiSourceCollector, save_documents
-from backend.core.engines.data_collection.images import write_manifest
+from backend.core.engines.data_collection.sources import SCRAPER_CLASSES
 from backend.core.pipeline.engine.control import controls, step_scope
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import job_project, project_output_path
+from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
 
 logger = logging.getLogger(__name__)
 
@@ -50,15 +51,16 @@ class DataCollectionHandler(BaseHandler[DataCollectionJob]):
                     return controls.node_state(scope_exec, scope_node)
                 return controls.scraper_state(scope_exec, scope_node, scraper_id)
 
-            images_run = config.resolved_sources() == ["images"]
+            first = SCRAPER_CLASSES[config.resolved_sources()[0]]  # one that writes a dataset runs on its own
             dataset_dir = (
-                project_output_path(settings.DATA_STORAGE_PATH, "raw", job_project(job), f"{job_id}_images").resolve()
-                if images_run
+                project_output_path(settings.DATA_STORAGE_PATH, "raw", job_project(job), f"{job_id}_{first.id}").resolve()
+                if first.writes_dataset
                 else None
             )
             if dataset_dir is not None:
                 dataset_dir.mkdir(parents=True, exist_ok=True)
-            collector = MultiSourceCollector(config, on_snapshot=publish, control=control, image_dir=dataset_dir)
+            token = step_secret(config.hub_token.removeprefix(REFERENCE_PREFIX)) if config.hub_token else ""
+            collector = MultiSourceCollector(config, on_snapshot=publish, control=control, image_dir=dataset_dir, hub_token=token)
             result = await collector.run()
 
             if not result.documents:
@@ -68,8 +70,7 @@ class DataCollectionHandler(BaseHandler[DataCollectionJob]):
                 raise RuntimeError(f"No documents collected for '{config.topic}' ({errors})")
 
             if dataset_dir is not None:
-                # An image run's output is the image_text dataset folder (images/ + manifest.jsonl).
-                write_manifest(result.documents, dataset_dir)
+                first.finish_dataset(result.documents, dataset_dir)
                 output_path = dataset_dir
             else:
                 output_path = project_output_path(

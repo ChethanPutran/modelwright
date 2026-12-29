@@ -16,10 +16,11 @@ Pure data (pydantic and enums, no engine logic), so `execution` and `engine` can
 
 - `__init__.py`: The run vocabulary shared by the engine and the packages around it: pipeline, node, edge and scheduling models.
 - `models.py`: Pydantic models of the pipeline graph: nodes, edges, the pipeline, scheduling context and UI layout.
+- `plugin_stage_config.py`: The job config of a step of a plugin's stage (D27 §5): which stage, its settings and which of them take upstream artifacts. The settings stay a plain dict here; the stage's own config model checks them when the job is built and again when it runs, so a job can travel to a pipeline worker without the plugin's classes.
 
 ### Used by other packages (its public interface)
 
-`models.NodeConfig`, `models.NodePosition`, `models.Pipeline`, `models.PipelineEdge`, `models.PipelineNode`, `models.ResourceAvailability`, `models.SchedulingContext`, `models.VisualEdge`, `models.VisualNode`
+`models.NodeConfig`, `models.NodePosition`, `models.Pipeline`, `models.PipelineEdge`, `models.PipelineNode`, `models.ResourceAvailability`, `models.SchedulingContext`, `models.VisualEdge`, `models.VisualNode`, `plugin_stage_config.PluginStageConfig`, `plugin_stage_config.PluginStageInput`
 
 ### Depends on
 
@@ -27,7 +28,7 @@ Pure data (pydantic and enums, no engine logic), so `execution` and `engine` can
 
 ### Imported by
 
-`controllers`, `pipeline.engine`, `pipeline.execution`
+`common`, `controllers`, `pipeline.engine`, `pipeline.execution`
 
 ### Settings read
 
@@ -36,6 +37,7 @@ None.
 ### Tests
 
 - `backend/tests/execution/test_compute_metering.py`
+- `backend/tests/generative/test_multimodal_generation.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/pipeline_engine/test_compute_quotas.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
@@ -49,8 +51,10 @@ None.
 - `backend/tests/pipeline_engine/test_run_fingerprints.py`
 - `backend/tests/pipeline_engine/test_run_if_gates.py`
 - `backend/tests/pipeline_engine/test_run_insights_step_types.py`
+- `backend/tests/pipeline_engine/test_run_redaction.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
+- `backend/tests/pipeline_engine/test_trackers.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`

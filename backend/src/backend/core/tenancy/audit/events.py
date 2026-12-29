@@ -14,7 +14,7 @@ from typing import Any
 from starlette.requests import Request
 
 # Action id -> the text of the action chip. Only actions the platform records today are listed (the filters offer
-# these); the contract's other actions (sign-in, plugins, model promotion) come with their features.
+# these); the contract's other actions (sign-in, model promotion) come with their features.
 ACTION_LABELS: dict[str, str] = {
     "token_created": "created token",
     "token_revoked": "revoked token",
@@ -47,6 +47,9 @@ ACTION_LABELS: dict[str, str] = {
     "machine_registered": "registered machine",
     "settings_changed": "changed settings",
     "machine_revoked": "revoked machine",
+    "plugin_installed": "installed plugin",
+    "plugin_changed": "changed plugin",
+    "plugin_uninstalled": "uninstalled plugin",
     "assistant_conversation_started": "started assistant conversation",
     "assistant_proposal_decided": "decided assistant proposal",
     "comment_added": "commented",
@@ -77,6 +80,7 @@ RESOURCE_TYPE_LABELS: dict[str, str] = {
     "bundle": "Bundles",
     "machine": "Machines",
     "setting": "Settings",
+    "plugin": "Plugins",
     "assistant": "Assistant",
     "recipe": "Recipes",
     "sweep": "Sweeps",
@@ -125,6 +129,11 @@ RULES: tuple[AuditRule, ...] = (
     _rule("DELETE", f"/auth/users/{_ID}", "user_deleted", "user"),
     _rule("PATCH", f"/labeling-tasks/{_ID}", "resource_updated", "labeling_task"),
     _rule("PATCH", f"/sweeps/{_ID}", "resource_renamed", "sweep"),
+    _rule("POST", "/plugins", "plugin_installed", "plugin"),
+    _rule("POST", f"/plugins/available/{_ID}/install", "plugin_installed", "plugin"),
+    _rule("PATCH", f"/plugins/{_ID}", "plugin_changed", "plugin"),
+    _rule("POST", f"/plugins/{_ID}/update", "plugin_changed", "plugin"),
+    _rule("DELETE", f"/plugins/{_ID}", "plugin_uninstalled", "plugin"),
     _rule("POST", "/secrets", "secret_created", "secret"),
     _rule("PATCH", f"/secrets/{_ID}", "secret_updated", "secret"),
     _rule("POST", f"/secrets/{_ID}/rotate", "secret_rotated", "secret"),

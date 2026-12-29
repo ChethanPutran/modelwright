@@ -14,6 +14,7 @@ import StageInspector from './builder/StageInspector';
 import BuilderDock from './builder/BuilderDock';
 import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
+import { usePageAssistant } from '../../../components/assistant/pageAssistant.js';
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply, withStreamedText } from '../../ModelStudio/assistantMessages.js';
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
@@ -23,12 +24,13 @@ import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { pipelineJsonOf, validationBody, validationProblems } from '../../../utils/pipelineValidation';
 import { planConnection } from './builder/connect';
-import { peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
+import { onBuilderPrefill, peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
 import useApiData from '../../../hooks/useApiData';
+import useClock from '../../../hooks/useClock';
 import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
 import { formatAgo } from '../../../utils/format';
 
@@ -38,7 +40,7 @@ import {
   describeMissing,
 } from '../../../utils/pipelineDependencies';
 import { findCycle, getPipelineEdges, getStageLevels } from '../../../utils/pipelineEdges';
-import { getAvailableArtifacts } from '../../../utils/artifacts';
+import { getAvailableArtifacts, parseArtifact } from '../../../utils/artifacts';
 import { DATA_INPUT_KEYS } from '../../../utils/dataInput';
 import { useInputColumns, useUploadedDatasets } from './builder/useInputData';
 import {
@@ -49,6 +51,8 @@ import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import { DeleteOutline, FileDownloadOutlined, ScienceOutlined } from '@mui/icons-material';
 import { createRecipeFromPipeline } from '../../Recipes/api';
+
+const NEXT_STAGE_GAP = 60; // between a stage and a new one that reads it
 
 /* ------------------------------------------------------------------ */
 /* Cascade helpers                                                    */
@@ -74,6 +78,9 @@ const getDownstreamClosure = (startStageId, pipeline) => {
   }
   return closure;
 };
+
+// The canvas as the assistant is told of it.
+const assistantCanvas = (name, steps, edges = []) => ({ name, nodes: steps.map(({ id, type, name: label, config }) => ({ id, type, name: label, config })), edges });
 
 const defOf = (type) => STAGE_DEFINITIONS.find((d) => d.id === type) || null;
 
@@ -108,6 +115,13 @@ export const BuilderTab = ({
   useEffect(() => {
     if (prefill) clearBuilderPrefill();
   }, [prefill]);
+  // The guided project leaves one while the builder is open.
+  useEffect(() => onBuilderPrefill(() => {
+    const next = peekBuilderPrefill();
+    if (!next || !defOf(next.type)) return;
+    setAdding({ type: next.type, config: next.config || null });
+    clearBuilderPrefill();
+  }), []);
 
   /* ---------------- Saved pipeline (?pipeline=) ---------------- */
 
@@ -186,6 +200,12 @@ export const BuilderTab = ({
     else next.delete('assistant');
     return next;
   }), [setSearchParams]);
+  // The floating assistant button opens this pane; a saved pipeline has none, so the floating chat is told its steps.
+  const startAssistant = useCallback(() => openAssistant(true), [openAssistant]);
+  const canvas = useMemo(() => (saved
+    ? assistantCanvas(definition.name, definition.document.nodes.map((n) => ({ ...n, config: n.settings || {} })), definition.document.edges)
+    : assistantCanvas('Pipeline Canvas', pipeline)), [saved, definition, pipeline]);
+  usePageAssistant({ shown: assistant, open: saved ? null : startAssistant, pipeline: canvas });
 
   // The latest drafted pipeline that is still open.
   const draft = useMemo(() => [...messages].reverse().flatMap((m) => m.proposals || [])
@@ -241,7 +261,7 @@ export const BuilderTab = ({
     try {
       const context = {
         kind: 'pipeline',
-        pipeline: { name: conversation.title, nodes: pipeline.map((st) => ({ id: st.id, type: st.type, name: st.name, config: st.config })), edges: [] },
+        pipeline: assistantCanvas(conversation.title, pipeline),
         graph_id: null,
         dataset_ids: null,
       };
@@ -260,14 +280,8 @@ export const BuilderTab = ({
     }
   }, [conversation, pipeline, notify]);
 
-  // A clock for the run's elapsed time.
-  const [now, setNow] = useState(() => Date.now());
   const runActive = saved ? definition.latest_run?.status === 'running' : isRunning || pipeline.some((s) => s.status === 'running');
-  useEffect(() => {
-    if (!runActive) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [runActive]);
+  const now = useClock(runActive); // for the run's elapsed time
 
   /* ---------------- Cascade queue state ---------------- */
 
@@ -411,7 +425,11 @@ export const BuilderTab = ({
   // A new step goes to the middle of what the canvas shows (stepped aside from a card already there).
   const centerRef = useRef(null);
   const handleAdd = useCallback((incoming) => {
-    const centre = centerRef.current?.();
+    // A stage that reads another one goes to its right, so the arrow between them shows.
+    const source = nodes.find((n) => Object.values(incoming.config || {}).some((v) => parseArtifact(v)?.stageId === n.id));
+    const centre = source
+      ? { x: source.position.x + 1.5 * NODE_W + NEXT_STAGE_GAP, y: source.position.y + NODE_H / 2 }
+      : centerRef.current?.();
     const node = centre && !incoming.position ? { ...incoming, position: centredPosition(centre, nodes, { w: NODE_W, h: NODE_H }) } : incoming;
     if (!saved) {
       setPipeline((prev) => [...prev, node]);

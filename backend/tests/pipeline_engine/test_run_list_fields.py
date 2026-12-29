@@ -95,3 +95,28 @@ def test_a_run_lists_the_kinds_of_work_its_steps_do_in_pipeline_order() -> None:
     ]
     assert run_kinds([{"type": "custom"}, {"type": "finetuning"}]) == ["train", "other"]
     assert run_kinds([]) == []
+
+
+@pytest.mark.asyncio
+async def test_the_run_list_is_read_a_page_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``offset`` skips the newest runs, so a screen can ask for the next page and get only runs it has not seen."""
+    from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+
+    store = RunStore(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
+    await store.start()
+    for day in range(1, 8):  # seven runs, run number 1 the oldest
+        await store.save(_run(f"r{day}", f"2026-12-{day:02d}T10:00:00+00:00", day))
+    orchestrator = PipelineOrchestrator.__new__(PipelineOrchestrator)
+    orchestrator.run_store = store
+    orchestrator.active_executions = {}
+    monkeypatch.setattr(orchestrator, "list_executions", lambda limit=20, project_id=None: [])
+
+    async def page(limit: int, offset: int) -> list[str]:
+        runs = await orchestrator.list_executions_with_history(limit, project_id="p1", offset=offset)
+        return [r["execution_id"] for r in runs]
+
+    assert await page(3, 0) == ["r7", "r6", "r5"]
+    assert await page(3, 3) == ["r4", "r3", "r2"]
+    assert await page(3, 6) == ["r1"]  # the last page is short: there is nothing further
+    assert await page(3, 9) == []
+    await store.close()

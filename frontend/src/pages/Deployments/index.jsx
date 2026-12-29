@@ -12,6 +12,8 @@ import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
 import { statusLabel } from '../../components/ui/status';
 import { MONO_STACK } from '../../components/Theme';
 import { useApiData } from '../../hooks/useApiData';
+import { usePagedList } from '../../hooks/usePagedList';
+import { offsetPage } from '../../utils/offsetPage';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { formatPercent, sinceText } from '../../utils/metricFormat';
 import {
@@ -26,6 +28,7 @@ import Keys from './Keys';
 import Access from './Access';
 import { codeSx } from './codeSx';
 import Can from '../../components/ui/Can.jsx';
+import LineageStrip from '../../components/lineage/LineageStrip';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, SystemUpdateAltOutlined } from '@mui/icons-material';
@@ -197,6 +200,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
       <PageHeading title={deploymentTitle(s)} subtitle={deploymentLine(s, data.target_label)} />
       {s.status === 'failed' && s.error && <Alert severity="error">{`This deployment failed: ${s.error}`}</Alert>}
       {s.model_uri && <ArtifactStatus uri={s.model_uri} quiet />}
+      <LineageStrip deploymentId={deploymentId} />
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '10px 12px', border: 1, borderColor: 'divider', borderRadius: '8px', fontSize: 12, flexWrap: 'wrap' }}>
@@ -237,10 +241,14 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   );
 }
 
+// Deployments are listed 30 at a time; more are read when the end of the list is reached.
+const loadDeploymentsPage = offsetPage(30, listDeployments);
+const idOfDeployment = (d) => d.deployment_id;
+
 export default function Deployments() {
   const navigate = useNavigate();
   const { deploymentId } = useParams();
-  const list = useApiData(listDeployments);
+  const list = usePagedList(loadDeploymentsPage, 'deployments|page', idOfDeployment);
   const catalog = useApiData(getStageCatalog);
   const deployments = list.data || [];
   const selected = deploymentId || deployments[0]?.deployment_id || null;
@@ -265,6 +273,7 @@ export default function Deployments() {
         selectedId={selected}
         onSelect={(id) => navigate(`/deployments/${encodeURIComponent(id)}`)}
         empty="No deployments yet. Deploy a model version from Models."
+        more={list.more}
         note={soon.length ? `Coming soon: ${soon.join(', ')}.` : null}
       />
       {list.error && <Alert severity="error">{list.error}</Alert>}

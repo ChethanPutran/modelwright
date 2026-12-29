@@ -68,10 +68,10 @@ export default function LogLines({ items, query, matches, currentLine, wrap, has
                 : l.level === 'error' ? alpha(t.palette.error.main, 0.08) : 'transparent'),
             }}
           >
-            <Box component="span" sx={{ minWidth: 30, flex: '0 0 auto', textAlign: 'right', color: 'home.faint' }}>{l.line}</Box>
+            <Box component="span" sx={{ minWidth: 30, flex: '0 0 auto', textAlign: 'right', color: 'text.tertiary' }}>{l.line}</Box>
             <Box component="span" sx={{ flex: '0 0 92px', color: 'text.secondary' }}>{time(l.timestamp)}</Box>
             <Box component="span" sx={{ flex: '0 0 52px' }}>
-              <Box component="span" sx={{ fontSize: 10, fontWeight: 600, px: '5px', borderRadius: '3px', textTransform: 'uppercase', bgcolor: chipBg, color: chipFg }}>
+              <Box component="span" sx={{ fontSize: 11, fontWeight: 600, px: '5px', borderRadius: '3px', textTransform: 'uppercase', bgcolor: chipBg, color: chipFg }}>
                 {l.level}
               </Box>
             </Box>

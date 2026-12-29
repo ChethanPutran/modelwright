@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, InputBase, Typography } from '@mui/material';
 import { DesignIcon, InspectorPane, smallButtonSx } from '../../../../components/ui';
 import { MONO_STACK } from '../../../../components/Theme';
+import ReplyText from '../../../../components/assistant/ReplyText.jsx';
 import { latestSuggestions } from '../../../ModelStudio/assistantMessages.js';
 
 export const ASSISTANT_WIDTH = 340;
@@ -13,7 +14,7 @@ export const ASSISTANT_WIDTH = 340;
 const MARK = { done: ['✓', 'success.main'], problem: ['!', 'error.main'], open: ['○', 'text.tertiary'] };
 // The reply's buttons keep the message's line height, as the design's native buttons do.
 const REPLY_BUTTON_SX = { ...smallButtonSx, lineHeight: 'inherit' };
-const CHIP_SX = { fontSize: 10, p: '1px 6px', borderRadius: '4px', lineHeight: 'inherit', fontFamily: 'inherit' };
+const CHIP_SX = { fontSize: 11, p: '1px 6px', borderRadius: '4px', lineHeight: 'inherit', fontFamily: 'inherit' };
 
 function DraftSteps({ proposal, onAccept, onEdit }) {
   const accepted = new Set(proposal.applied_step_ids || []);
@@ -42,7 +43,7 @@ function AssistantReply({ message, onAccept, onEdit, onApplyFix, onShowFiles }) 
   const fixes = (message.proposals || []).filter((p) => p.kind !== 'draft_pipeline' && p.status === 'pending');
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', p: '9px 11px', borderRadius: '12px 12px 12px 3px' }}>
-      <span>{message.text}</span>
+      <ReplyText text={message.text} />
       {(message.proposals || []).filter((p) => p.kind === 'draft_pipeline').map((p) => (
         <Box key={p.id} sx={{ display: 'contents' }}>
           <DraftSteps proposal={p} onAccept={onAccept} onEdit={onEdit} />
@@ -87,7 +88,7 @@ export default function AssistantChat({ messages, busy, onSend, onAccept, onAppl
     >
       <Box sx={{ flexGrow: 1, p: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', fontSize: 12, lineHeight: 1.45 }}>
         {messages.map((m) => (m.role === 'user' ? (
-          <Box key={m.id} sx={{ alignSelf: 'flex-end', maxWidth: '85%', boxSizing: 'content-box', bgcolor: 'primary.main', color: 'primary.contrastText', p: '8px 11px', borderRadius: '12px 12px 3px 12px' }}>{m.text}</Box>
+          <Box key={m.id} sx={{ alignSelf: 'flex-end', maxWidth: '85%', boxSizing: 'content-box', bgcolor: 'primary.fill', color: 'primary.contrastText', p: '8px 11px', borderRadius: '12px 12px 3px 12px' }}>{m.text}</Box>
         ) : (
           <AssistantReply key={m.id} message={m} onAccept={onAccept} onApplyFix={onApplyFix} onShowFiles={setFiles}
             onEdit={(step) => setText(`Change the ${step.name} step: `)} />

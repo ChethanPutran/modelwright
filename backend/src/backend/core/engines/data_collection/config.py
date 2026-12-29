@@ -5,6 +5,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from backend.core.engines.ml.hub import HubTokenMixin
+from backend.core.platform.first_party import install_hint, provider
+
 
 class BaseConfig(BaseModel):
     """Base configuration for scrapers"""
@@ -12,29 +15,27 @@ class BaseConfig(BaseModel):
     additional_params: dict[str, Any] | None = None
 
 
-# Scrapers that can run in one collection job (see sources.py).
-AVAILABLE_SOURCES = ("wikipedia", "arxiv", "web", "gutenberg", "openlibrary", "huggingface", "images")
-
-# What the legacy single `source` value expands to when `sources` is empty.
+# What the legacy single `source` value expands to when `sources` is empty. Those of a plugin that is not installed are
+# left out while at least one is here; "all" is every scraper but CHOSEN_BY_NAME.
 SOURCE_ALIASES = {
     "web": ["wikipedia", "web"],
     "book": ["gutenberg", "openlibrary"],
     "books": ["gutenberg", "openlibrary"],
     "academic": ["arxiv"],
-    "all": [s for s in AVAILABLE_SOURCES if s not in {"huggingface", "images"}],  # chosen explicitly
     "images": ["images"],
     "huggingface": ["huggingface"],
     "hf": ["huggingface"],
 }
+CHOSEN_BY_NAME = ("huggingface", "images")
 
 
-class DataCollectionConfig(BaseModel):
+class DataCollectionConfig(HubTokenMixin):
     """Data collection configuration model with built-in validation"""
     limit: int = Field(default=100, ge=1, le=10000)
     source: str = Field(default="web", description="Legacy single source; used when `sources` is empty")
     sources: list[str] = Field(
         default_factory=list,
-        description=f"Scrapers to run together. Any of: {', '.join(AVAILABLE_SOURCES)}",
+        description="Scrapers to run together: ids of GET /data-collection/sources",
     )
     topic: str = Field(default="", description="Topic or query")
     timeout: int = Field(default=15, ge=1, le=120, description="Per-request timeout (seconds)")
@@ -45,6 +46,11 @@ class DataCollectionConfig(BaseModel):
     hf_config: str = Field(default="", description="Dataset configuration (subset); empty = the first one")
     hf_split: str = Field(default="train", description="Split to import")
     hf_text_field: str = Field(default="", description="Column holding the text; empty = the longest text column")
+    hub_token: str = Field(
+        default="",
+        description="secret://NAME holding a Hugging Face token, for a gated or private dataset you may read. The "
+        "secret must be allowed for the Data collection stage",
+    )
     image_pages: list[str] = Field(
         default_factory=list,
         description="Images source: pages to read images and captions from (empty = search Wikimedia Commons)",
@@ -85,15 +91,28 @@ class DataCollectionConfig(BaseModel):
             raise ValueError(f"Image pages must be http(s) URLs: {', '.join(bad)}")
         return pages
 
+    def _expanded(self, here: list[str]) -> list[str]:
+        """The scrapers the legacy `source` stands for."""
+        name = self.source.lower()
+        if name == "all":
+            return [s for s in here if s not in CHOSEN_BY_NAME]
+        wanted = SOURCE_ALIASES.get(name, [name])
+        return [s for s in wanted if s in here] or wanted
+
     def resolved_sources(self) -> list[str]:
         """Scrapers to run: `sources` if given, else expanded from `source`."""
-        requested = self.sources or SOURCE_ALIASES.get(self.source.lower(), [self.source.lower()])
-        unknown = [s for s in requested if s not in AVAILABLE_SOURCES]
-        if unknown:
-            raise ValueError(
-                f"Unknown data source(s): {', '.join(unknown)}. Available: {', '.join(AVAILABLE_SOURCES)}"
-            )
+        from .sources import SCRAPER_CLASSES  # loads the HTTP packages, which a config does not need
+
+        requested = self.sources or self._expanded(list(SCRAPER_CLASSES))
+        missing = [s for s in requested if s not in SCRAPER_CLASSES]
+        for name in missing:
+            plugin = provider("scraper", name)
+            if plugin is not None:
+                raise ValueError(f"To collect from {plugin.provides['scraper'][name]}, {install_hint(plugin)}")
+        if missing:
+            raise ValueError(f"Unknown data source(s): {', '.join(missing)}. Available: {', '.join(SCRAPER_CLASSES)}")
         sources = list(dict.fromkeys(requested))
-        if "images" in sources and len(sources) > 1:
-            raise ValueError("The images source writes an image dataset and runs on its own, without other sources")
+        alone = next((s for s in sources if SCRAPER_CLASSES[s].writes_dataset), None)
+        if alone and len(sources) > 1:
+            raise ValueError(f"The {alone} source writes a dataset and runs on its own, without other sources")
         return sources

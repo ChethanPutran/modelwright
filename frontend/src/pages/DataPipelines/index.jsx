@@ -4,13 +4,15 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { Panel, ToolbarActions, useConfirm } from '../../components/ui';
+import RowName from '../../components/ui/RowName';
+import { DesignIcon, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import { errorText, runAction, runGuardedDelete } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipelines, saveDataPipeline } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function DataPipelines() {
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ export default function DataPipelines() {
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {state.error && <Alert severity="error">{state.error}</Alert>}
-      <Panel title="Data pipelines" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Data pipelines" bodySx={LIST_PANEL_BODY_SX}>
         {state.loading && <LinearProgress />}
         {!state.loading && state.items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
@@ -79,7 +81,9 @@ export default function DataPipelines() {
             <TableBody>
               {state.items.map((p) => (
                 <TableRow key={p.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/data-pipelines/${encodeURIComponent(p.id)}`)}>
-                  <TableCell sx={{ fontWeight: 600 }}>{p.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><DesignIcon name="datapipe" size={15} color="primary.main" /><RowName to={`/data-pipelines/${encodeURIComponent(p.id)}`}>{p.name}</RowName></Box>
+                  </TableCell>
                   <TableCell>{p.output_dataset_name}</TableCell>
                   <TableCell align="right">{p.revision}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime(p.updated_at)}</TableCell>

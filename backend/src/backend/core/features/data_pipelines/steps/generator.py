@@ -24,7 +24,6 @@ from backend.core.engines.data_generation import (
     generate,
     parse,
 )
-from backend.core.engines.data_generation.kinds.fitted_table import columns_of as fitted_columns
 from backend.core.features.data_pipelines.rows import ImageRef, Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt
 from backend.core.features.data_pipelines.steps.sources import (
@@ -123,9 +122,11 @@ def _references(
             loaded[dataset_id] = _latest_dataset(node_id, entry, source)
         return loaded[dataset_id]
 
-    wants = [(parsed.kind.reference, parsed.settings)] + [(v.reference, s) for v, s in parsed.verifiers]
-    for reference, settings in wants:
-        dataset_id = getattr(settings, "dataset_id", "")
+    wants = [(parsed.kind.reference, parsed.settings, parsed.kind.reference_field)] + [
+        (v.reference, s, "dataset_id") for v, s in parsed.verifiers
+    ]
+    for reference, settings, field_name in wants:
+        dataset_id = getattr(settings, field_name, "")
         if not dataset_id or reference is None:
             continue
         if reference == "rows":
@@ -145,9 +146,9 @@ def _references(
 def _columns_row(node_id: str, parsed: ParsedGenerator, ctx: RunContext) -> StepResult:
     """One empty row with the kind's columns: what a column lookup needs, without paying for a model call or fitting
     one. A kind that learns from a table takes the columns from (a sample of) that table."""
-    if parsed.kind.fits_model:
+    if parsed.kind.columns_of is not None:
         _, tables = _references(node_id, parsed, ctx, whole=False)
-        columns = fitted_columns(parsed.settings, tables.get(parsed.settings.dataset_id, []))
+        columns = parsed.kind.columns_of(parsed.settings, tables.get(parsed.settings.dataset_id, []))
     else:
         columns = parsed.settings.columns() if hasattr(parsed.settings, "columns") else []
     mark = parsed.document.output.mark_column
@@ -249,6 +250,7 @@ STEPS = [
         id=STEP_ID,
         name="Generator",
         category="source",
+        icon="generators",
         description="Rows from one of the project's data generators: newly generated and verified, or its newest dataset.",
         settings=GeneratorStepSettings,
         run=run_generator,

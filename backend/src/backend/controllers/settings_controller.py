@@ -13,7 +13,8 @@ from backend.core.pipeline.engine.connections import manager
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.platform import runtime_settings
 from backend.core.platform.config import settings
-from backend.core.platform.settings_catalog import mask_url_credentials, storage_locations
+from backend.core.platform.logging_config import mask_url_credentials
+from backend.core.platform.settings_catalog import storage_locations
 
 logger = logging.getLogger(__name__)
 

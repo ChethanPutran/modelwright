@@ -10,6 +10,6 @@ export const VIEWS = [
   { key: 'package', label: 'Package overview', View: PackageOverview },
   { key: 'components', label: 'Component library', View: ComponentLibrary },
   { key: 'inspect', label: 'Tensor inspector', View: TensorInspector, needsGraph: true },
-  { key: 'diff', label: 'Compare revisions', View: GraphDiff, needsGraph: true },
+  { key: 'diff', label: 'Compare revisions or graphs', View: GraphDiff, needsGraph: true },
   { key: 'assistant', label: 'Assistant', View: AssistantPanel },
 ];

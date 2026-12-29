@@ -28,7 +28,7 @@ function Row({ item, active, onHover, onOpen }) {
       onClick={onOpen}
       sx={{
         display: 'flex', alignItems: 'center', gap: 1.25, height: 34, px: 1.25, borderRadius: '7px', cursor: 'pointer',
-        fontSize: 13, bgcolor: active ? 'primary.main' : 'transparent', color: active ? 'primary.contrastText' : 'text.primary',
+        fontSize: 13, bgcolor: active ? 'primary.fill' : 'transparent', color: active ? 'primary.contrastText' : 'text.primary',
       }}
     >
       {item.kind === 'person'

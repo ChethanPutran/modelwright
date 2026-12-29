@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import SelectBox from '../../components/ui/SelectBox';
 import ActionNotice from '../../components/ui/ActionNotice';
 import PageHeading from '../../components/ui/PageHeading';
 import SegmentedControl from '../../components/ui/SegmentedControl';
@@ -14,7 +15,7 @@ import { estimateRecipe, getDatasetColumns, getRecipe, getRecipeForm, runRecipe,
 import EstimatePanel from './EstimatePanel';
 import UsedByPipelines from './UsedByPipelines';
 import RecipeCheckPanel from './RecipeCheckPanel';
-import RecipeStagesPanel from './RecipeStagesPanel';
+import RecipeStagesPanel, { StageCard } from './RecipeStagesPanel';
 import RecipeForm from './RecipeForm';
 import Can from '../../components/ui/Can.jsx';
 import { isPastRevision, restoreBody, revisionChoices } from './recipeRevision';
@@ -76,14 +77,36 @@ export default function RecipeEditor({ recipeId, revision = '' }) {
     r.edits_since_last_run ? `${r.edits_since_last_run} edit${r.edits_since_last_run === 1 ? '' : 's'} since last run` : null,
   ].filter(Boolean).join(' · ');
 
+  // Training is a stage like the others: a titled card that is always the first of the list.
+  const training = (
+    <StageCard title="Training" note="how the model learns">
+        {view === 'form' ? (
+          <>
+            {form.error && <Alert severity="warning">{form.error}</Alert>}
+            {form.data && (
+              <RecipeForm sections={form.data} settings={settings} onChange={setEdits} lrSchedule={estimate.data?.lr_schedule} columns={columns} />
+            )}
+          </>
+        ) : (
+          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px' }}>
+            <InputBase
+              multiline fullWidth minRows={18} value={yamlEdit ?? r.yaml} onChange={(e) => setYamlEdit(e.target.value)}
+              inputProps={{ 'aria-label': 'Recipe YAML', spellCheck: false }}
+              sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55 }}
+            />
+            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
+          </Box>
+        )}
+    </StageCard>
+  );
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: '-4px', mx: '-2px', lineHeight: 'normal' }}>
       <PageHeading title={`Recipe: ${r.name}`} subtitle={subtitle}>
         {revisionChoices(r).length > 1 && (
-          <Box component="select" aria-label="Revision" value={String(r.revision)} onChange={(e) => openRevision(e.target.value)}
-               sx={{ height: 30, fontSize: 12, borderRadius: '6px', px: '6px' }}>
+          <SelectBox aria-label="Revision" value={String(r.revision)} onChange={(e) => openRevision(e.target.value)}>
             {revisionChoices(r).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </Box>
+          </SelectBox>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={view} onChange={setView} options={VIEWS} />
         {past ? (
@@ -104,24 +127,7 @@ export default function RecipeEditor({ recipeId, revision = '' }) {
       <ActionNotice notice={action.notice} onClose={action.clear} />
 
       <Box component="fieldset" disabled={past} sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      {view === 'form' ? (
-        <>
-          {form.error && <Alert severity="warning">{form.error}</Alert>}
-          {form.data && (
-            <RecipeForm sections={form.data} settings={settings} onChange={setEdits} lrSchedule={estimate.data?.lr_schedule} columns={columns} />
-          )}
-        </>
-      ) : (
-        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px' }}>
-          <InputBase
-            multiline fullWidth minRows={18} value={yamlEdit ?? r.yaml} onChange={(e) => setYamlEdit(e.target.value)}
-            inputProps={{ 'aria-label': 'Recipe YAML', spellCheck: false }}
-            sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55 }}
-          />
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
-        </Box>
-      )}
-      <RecipeStagesPanel stages={stages} onChange={setStageEdits} columns={columns} unused={unusedStages} />
+      <RecipeStagesPanel stages={stages} onChange={setStageEdits} columns={columns} unused={unusedStages} lead={training} />
       </Box>
       {!past && <RecipeCheckPanel recipeId={recipeId} onChanged={recipe.reload} onReport={setUnusedStages} />}
       <EstimatePanel

@@ -49,7 +49,7 @@ export default function NewGeneratorDialog({ kinds, existingNames, onCreated, on
           <Box role="radiogroup" aria-label="Modality" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {modalities.map((m) => (
               <ChoiceCard key={m.id} title={m.label} selected={modality === m.id} disabled={!m.available}
-                description={m.kinds.map((k) => k.name).join(' · ')} tag={m.available ? null : 'Coming soon'}
+                description={m.kinds.map((k) => k.name).join(' · ')} tag={m.available ? null : m.kinds[0]?.disabled_note || 'Coming soon'}
                 onSelect={() => setModality(m.id)} />
             ))}
           </Box>

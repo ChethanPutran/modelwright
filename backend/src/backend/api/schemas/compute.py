@@ -58,8 +58,11 @@ class Machine(Contract):
     worker_count: int = Field(description="workers on this machine (1 in local mode)")
     active_steps: int
     registered: bool | None = Field(
-        None, description="joined with a registration token that is not revoked; None in local mode"
+        None,
+        description="joined with a registration token that is not revoked; None when it needs none: in local mode, and "
+        "for the server's own machine unless every machine must register",
     )
+    local: bool = Field(False, description="the server's own machine, added as This machine (shared workers only)")
     editable: bool = Field(False, description="its display name can be changed (shared workers only)")
     removable: bool = Field(False, description="it stopped reporting and can be removed")
 
@@ -652,7 +655,7 @@ class ComputeRuntime(Contract):
         "id": "kubernetes",
         "label": "Kubernetes pods",
         "available": True,
-        "reason": "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the kubernetes extra, "
+        "reason": "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the Distributed plugin on its machine, "
         "COMPUTE_WORKER_IMAGE, ARTIFACT_STORE=s3 and, for GPUs, the NVIDIA device plugin",
     }
     id: Literal["auto", "process", "docker", "kubernetes"]

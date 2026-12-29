@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import gc
+import sqlite3
 from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import event
 
 from backend.core.pipeline.engine.run_store import INTERRUPTED, RunStore
 
@@ -65,3 +70,43 @@ async def test_orchestrator_merges_memory_and_history(tmp_path: Path, monkeypatc
     assert [r["execution_id"] for r in runs] == ["live", "old"]
     assert runs[0] is live and runs[1]["stored"] is True
     await store.close()
+
+
+@pytest.mark.asyncio
+async def test_a_save_that_is_cancelled_does_not_keep_the_database_locked(tmp_path: Path) -> None:
+    """Stopping a run cancels the save under way. Cancelled inside a bulk insert, it kept its lock until Python's next
+    garbage collection, and the run stayed "running" because its last save could not be written (ISS-0647)."""
+    db = tmp_path / "runs.db"
+    store = RunStore(f"sqlite+aiosqlite:///{db}")
+    await store.start()
+    other = sqlite3.connect(db, timeout=0.5, isolation_level=None)
+    series = [{"step": n, "loss": 1.0} for n in range(2000)]
+    step = {"node_id": "n1", "status": "running", "metric_series": series}
+    inserting = asyncio.Event()
+    engine = store._engine.sync_engine
+
+    def on_statement(_conn: Any, _cursor: Any, statement: str, *_rest: Any) -> None:
+        if statement.startswith("INSERT INTO step_metrics"):
+            inserting.set()
+
+    event.listen(engine, "before_cursor_execute", on_statement)
+    gc.disable()  # a collection would hide the leak
+    try:
+        for attempt in range(12):  # at a different point of the insert each time
+            inserting.clear()
+            save = asyncio.create_task(store.save({"execution_id": "r1", "status": "running", "steps": [step]}))
+            await inserting.wait()
+            await asyncio.sleep(attempt * 0.0005)
+            save.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await save
+            await asyncio.sleep(0.05)
+            other.execute("begin immediate")  # "database is locked" while the cancelled save holds it
+            other.execute("rollback")
+        await store.save({"execution_id": "r1", "status": "completed", "steps": []})
+        saved = await store.get("r1")
+        assert saved is not None and saved["status"] == "completed"
+    finally:
+        gc.enable()
+        other.close()
+        await store.close()

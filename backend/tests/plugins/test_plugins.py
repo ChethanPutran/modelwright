@@ -155,9 +155,13 @@ def test_manifest_is_validated_and_checked_for_compatibility() -> None:
     ):
         with pytest.raises(ValueError):
             PluginManifest.model_validate(bad)
-    assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": "2.0"})) or "")
-    assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": "1.9"})) or "")
-    assert "no registry" in (compatibility(ok.model_copy(update={"kinds": ["connector"]})) or "")
+    # API 2.0 only added kinds: a plugin written for any 1.x still loads (D27 §7).
+    for loads in ("1.0", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10"):
+        assert compatibility(ok.model_copy(update={"plugin_api": loads})) is None
+    for refused in ("0.9", "2.11", "3.0"):
+        assert "plugin API" in (compatibility(ok.model_copy(update={"plugin_api": refused})) or "")
+    # Every kind the manifest names now has a registry; a kind from a newer platform still has none here.
+    assert "no registry" in (compatibility(ok.model_copy(update={"kinds": ["viewer"]})) or "")
 
 
 def test_plugin_components_load_validate_and_generate_code_then_unload(tmp_path: Path, packages: Path) -> None:
@@ -188,7 +192,13 @@ def test_plugin_components_load_validate_and_generate_code_then_unload(tmp_path:
     assert get_component("plugin.acme.Scale@1") is None
 
 
-def test_broken_plugins_are_isolated_and_rolled_back(tmp_path: Path, packages: Path) -> None:
+def test_broken_plugins_are_isolated_and_rolled_back(
+    tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.features.plugins import manifest
+
+    # As on a platform version without the connector registry (every declared kind has one now).
+    monkeypatch.setattr(manifest, "SUPPORTED_KINDS", manifest.SUPPORTED_KINDS - {"connector"})
     points = [
         _package(packages, "fake_half", HALF_BROKEN),
         _package(packages, "fake_bad_manifest", BAD_MANIFEST),
@@ -339,9 +349,10 @@ def client(tmp_path: Path, packages: Path, monkeypatch: pytest.MonkeyPatch) -> I
 
 def test_list_register_and_update_routes(client: TestClient) -> None:
     catalog = client.get("/api/v1/plugins").json()
-    assert catalog["plugin_api_version"] == "1.0"
+    assert catalog["plugin_api_version"] == "2.10"
     assert [p["id"] for p in catalog["items"]] == ["acme-layers", "net-plugin"]
     acme = catalog["items"][0]
+    assert [a["label"] for a in acme["adds"]] == ["Components"] and all(a["items"] for a in acme["adds"])
     assert acme["status"] == "loaded" and acme["source"] == {"type": "pip", "ref": "fake_acme"}
     net = client.patch("/api/v1/plugins/net-plugin", json={"enabled": True})
     assert net.status_code == 422 and "Approve" in net.json()["detail"]
@@ -350,11 +361,11 @@ def test_list_register_and_update_routes(client: TestClient) -> None:
     assert done.json()["permissions"] == [{"id": "network", "detail": "Fetch records", "approved": True}]
     assert client.patch("/api/v1/plugins/nope", json={"enabled": False}).status_code == 404
     off = client.patch("/api/v1/plugins/acme-layers", json={"enabled": False}).json()
-    assert off["status"] == "disabled" and off["enabled"] is False
+    assert off["status"] == "disabled" and off["enabled"] is False and off["adds"] == []
     assert client.post("/api/v1/plugins", json={"source": "fake_acme"}).json()["id"] == "acme-layers"
     assert client.post("/api/v1/plugins", json={"source": "missing"}).status_code == 404
     remote = client.post("/api/v1/plugins", json={"source": "git+https://example.com/x.git"})
-    assert remote.status_code == 422 and "does not download" in remote.json()["detail"]
+    assert remote.status_code == 422 and "only installs the plugins that ship" in remote.json()["detail"]
 
 
 def test_only_admins_change_plugins(client: TestClient) -> None:

@@ -39,7 +39,7 @@ Keep handlers small: if one grows, move the logic into the relevant package and 
 
 ### Imported by
 
-`features.stages`, `pipeline.compute`, `pipeline.engine`, `pipeline.engine.orchestration`
+`features.stages`, `pipeline.engine`, `pipeline.engine.orchestration`
 
 ### Settings read
 
@@ -48,16 +48,23 @@ None.
 ### Tests
 
 - `backend/tests/api/test_data_jobs.py`
+- `backend/tests/api/test_samples_run.py`
+- `backend/tests/audio/test_audio.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
-- `backend/tests/ml/test_audio.py`
+- `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/ml/test_image_featurize.py`
-- `backend/tests/ml/test_timeseries.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/robotics/test_robotics_content.py`
+- `backend/tests/sciml/test_sciml_content.py`
+- `backend/tests/scrapers/test_image_scraper.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
+- `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_video.py`
 
 <!-- module-facts:end -->

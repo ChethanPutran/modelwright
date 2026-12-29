@@ -1,0 +1,11 @@
+{
+  "name": "modelwright-graph",
+  "version": "0.1.0",
+  "description": "Graph data (nodes and edges): descriptors of whole graphs, graph network components (attention, GIN, graph Transformer, readout), templates, a sample and the guided project Lights out.",
+  "kinds": [
+    "modality",
+    "component",
+    "content"
+  ],
+  "plugin_api": "2.0"
+}

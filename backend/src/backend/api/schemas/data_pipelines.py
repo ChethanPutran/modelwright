@@ -446,6 +446,7 @@ class DataStepSpec(Contract):
         "id": "augment",
         "name": "Augment",
         "category": "transform",
+        "icon": "automations",
         "description": "Random flips, rotations and colour jitter; adds copies.",
         "fields": [
             {
@@ -478,6 +479,7 @@ class DataStepSpec(Contract):
     id: str
     name: str
     category: Literal["source", "transform", "split", "output"]
+    icon: str = Field("datapipe", description="name of the icon the UI draws for the step")
     description: str
     fields_: list[dict[str, Any]] = Field(
         description="stage-catalog field schema; besides its types, 'probability' is a 0..1 chance drawn as a switch"

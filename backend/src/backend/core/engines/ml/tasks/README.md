@@ -33,7 +33,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.model_studio`, `features.stages`, `pipeline.engine`
+`controllers`, `engines.ml.evaluation`, `engines.model_studio`, `features.experiments`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -42,12 +42,12 @@ None.
 ### Tests
 
 - `backend/tests/api/test_ship_routes.py`
-- `backend/tests/ml/test_audio.py`
+- `backend/tests/audio/test_audio.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
-- `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
-- `backend/tests/ml/test_video.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

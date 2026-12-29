@@ -406,7 +406,8 @@ POST /runs {kind: eval|batch_infer, ...}
 - `core/engines/ml/optimization/optimize.py` (int8 dynamic quantisation, pruning, bf16) becomes `optimize` stages/runs.
 - `core/engines/ml/serving/deploy.py` is generalised into `deploy/docker`.
 - `core/features/deployment/onnx.py` is replaced.
-- Cloud targets are implemented in `core/engines/ml/serving/cloud/` (2026-12-19): `base.CloudTarget` is the interface
+- Cloud targets (2026-12-19; since D27 step 3 in `plugins/modelwright-cloud`, the interface and registry stay in
+  `core/engines/ml/serving/cloud/`): `base.CloudTarget` is the interface
   (`push_artifact`, `create_or_update`, `status`, `invoke`, `delete`, `availability`), `ContainerTarget` builds and
   pushes the model server image for SageMaker (`sagemaker.py`, with a `/ping`/`/invocations` shim), Azure ML
   (`azure_ml.py`) and Vertex AI (`vertex_ai.py`); Hugging Face Inference Endpoints (`huggingface.py`) uploads the model

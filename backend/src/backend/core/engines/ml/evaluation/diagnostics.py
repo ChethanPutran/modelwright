@@ -108,7 +108,7 @@ def training_table(
     table itself is scored (its other rows trained the model); otherwise the training table's training split is read
     again, or the evaluated table itself when it is the training table scored whole. None when the table is gone,
     unreadable or refused by ``may_read``."""
-    from backend.core.engines.ml.modalities.data import DataError, split_indices
+    from backend.core.engines.ml.modalities.data import DataError, recorded_split_seed, split_indices
     from backend.core.engines.ml.modalities.tabular.data import read_table
 
     if held_out is not None:
@@ -127,7 +127,7 @@ def training_table(
         logger.warning("Leakage check skipped: cannot read the training table %s: %s", path, exc)
         return None
     if trained.get("dataset_rows") == len(train):
-        _, train_idx = split_indices(len(train), float(trained.get("validation_split", 0)), int(trained.get("seed", 0)))
+        _, train_idx = split_indices(len(train), float(trained.get("validation_split", 0)), recorded_split_seed(trained))
         train = train.iloc[train_idx]
     return train
 

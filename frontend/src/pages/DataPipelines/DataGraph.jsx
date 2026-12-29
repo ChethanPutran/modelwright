@@ -3,15 +3,16 @@
 // Each card shows the backend's one-line summary and the rows it produced in the last preview or build (node_stats).
 // The document is owned by the screen: this component reports edits through the on* props.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Background, BackgroundVariant, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, useViewport } from '@xyflow/react';
+import { Background, BackgroundVariant, Handle, NodeChangeset, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import DesignIcon from '../../components/ui/DesignIcon.jsx';
 import LegendItem from '../../components/ui/LegendItem.jsx';
 import AlignGuideLines from '../../components/ui/AlignGuideLines.jsx';
 import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../components/ui/CanvasZoomControls.jsx';
 
-const FIT_VIEW = { maxZoom: 1, padding: 0.3 };
+const FIT_VIEW = { maxZoom: 1, padding: '12%' };
 import { snapChanges } from '../../utils/alignGuides';
 import { categoryColor, CATEGORY_COLOR } from './categories';
 import { STEP_DRAG_TYPE } from './StepPalette.jsx';
@@ -41,7 +42,7 @@ function StepCard({ data, selected }) {
     >
       {spec?.category !== 'source' && <Handle type="target" position={Position.Left} style={{ width: 8, height: 8 }} aria-label="Input" />}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', p: '7px 10px', borderBottom: 1, borderColor: 'graph.softLine' }}>
-        <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: categoryColor(spec?.category), flexShrink: 0 }} />
+        <DesignIcon name={spec?.icon || 'datapipe'} size={13} color={categoryColor(spec?.category)} />
         <Box component="span" sx={{ fontWeight: 600 }}>{node.title}</Box>
       </Box>
       <Box sx={{ p: '6px 10px', color: 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{node.summary || spec?.name || node.step}</Box>
@@ -59,7 +60,7 @@ function StepCard({ data, selected }) {
 }
 
 const nodeTypes = { step: StepCard };
-const EDGE_LABEL_STYLE = { fontSize: 10, fontWeight: 600 };
+const EDGE_LABEL_STYLE = { fontSize: 11, fontWeight: 600 };
 
 // The alignment lines of a drag, over the canvas.
 function GuidesLayer({ guides }) {
@@ -104,8 +105,8 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
 
   // Position changes of a drag snap onto the other cards' edges (guides shown); removals go through the owner instead.
   const onNodesChange = (changes) => {
-    const snapped = snapChanges(changes.filter((c) => c.type !== 'remove'), nodes, flow.getZoom(), setGuides);
-    setNodes((cur) => applyNodeChanges(snapped, cur));
+    const snapped = snapChanges(changes.toArray().filter((c) => c.type !== 'remove'), nodes, flow.getZoom(), setGuides);
+    setNodes((cur) => new NodeChangeset(snapped).applyTo(cur));
   };
 
   const onDrop = (e) => {
@@ -135,6 +136,7 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
       fitView
       fitViewOptions={FIT_VIEW}
       minZoom={0.2}
+      forceColorMode="light" // the cards and the canvas take their colours from the app theme; "dark" would paint over them
       proOptions={{ hideAttribution: true }}
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} />

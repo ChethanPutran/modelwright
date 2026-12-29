@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.routes import settings as settings_routes
 from backend.core.platform.config import settings
-from backend.core.platform.settings_catalog import settings_catalog
+from backend.core.platform.settings_catalog import display_path, settings_catalog
 from backend.core.tenancy.identity.store import Principal
 
 
@@ -33,9 +33,20 @@ def test_catalog_reports_effective_values_and_hides_secrets() -> None:
     assert fields["PIPELINE_WORKERS"].value == 7
     assert fields["REDIS_URL"].value == "redis://***@redis:6379/0"
     assert fields["S3_SECRET_ACCESS_KEY"].value is True and fields["DEPLOY_RUNNER_TOKEN"].value is False
-    assert fields["RUNTIME_PATH"].value == str(cfg.RUNTIME_PATH)
+    assert fields["RUNTIME_PATH"].value == display_path(cfg.RUNTIME_PATH, cfg)
     dumped = json.dumps([s.model_dump() for s in sections])
     assert "hunter2" not in dumped and "very-secret-key" not in dumped
+
+
+def test_folders_are_shown_relative_to_the_application_root(tmp_path) -> None:
+    root = settings.REPO_ROOT
+    cfg = settings.model_copy(
+        update={"DATA_STORAGE_PATH": root / "var" / "data", "MODEL_STORAGE_PATH": tmp_path / "models"}
+    )
+    fields = _fields(settings_catalog(cfg))
+    assert fields["DATA_STORAGE_PATH"].value == "var/data"
+    assert fields["MODEL_STORAGE_PATH"].value == str(tmp_path / "models")  # outside the root: absolute
+    assert display_path(root) == "."
 
 
 def test_catalog_needs_the_admin_role() -> None:

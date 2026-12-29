@@ -10,8 +10,8 @@ export const createConnection = (body) => apiService.request('/data-sources/conn
 export const updateConnection = (id, body) => apiService.request(`/data-sources/connections/${encodeURIComponent(id)}`, { method: 'PATCH', data: body });
 export const deleteConnection = (id) => apiService.request(`/data-sources/connections/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const getFilters = (providerId, { q, type }) => apiService.request(`${src(providerId)}/filters`, { params: { q: q || undefined, type } });
-export const searchHub = (providerId, { q, type, sort, filters, cursor }) => apiService.request(`${src(providerId)}/search`, {
-  params: { q: q || undefined, type, sort, filters: filters.length ? filters.join(',') : undefined, cursor, limit: 20 },
+export const searchHub = (providerId, { q, type, sort, filters, cursor, tokenSecret }) => apiService.request(`${src(providerId)}/search`, {
+  params: { q: q || undefined, type, sort, filters: filters.length ? filters.join(',') : undefined, cursor, limit: 20, token_secret: tokenSecret || undefined },
 });
 export const getHubDetails = (providerId, ref) => apiService.request(`${src(providerId)}/details`, { params: { ref } });
 /** Start an import (202 with a job id). */

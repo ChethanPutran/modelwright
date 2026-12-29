@@ -1,27 +1,57 @@
 // Plugins (d21 "Plugins"): installed plugin packages, what they provide, compatibility, their load state and errors,
-// packages that could not be read, and enable / disable. Packages are installed by the operator, then registered here.
+// packages that could not be read, and enable / disable; beside them the ones to install. Plugins that ship with the platform
+// are installed here with a button; other packages by the operator, then registered here.
 // Kinds (the filter tabs) and the platform plugin API version come from GET /plugins.
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
-import { Callout, PageHeading, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
+import { Callout, PageHeading, Toast, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
-import SegmentedControl from '../../components/ui/SegmentedControl';
 import { useApiData } from '../../hooks/useApiData';
+import { loadStageDefinitions } from '../../constants/pipelineStages';
 import { runAction } from '../../utils/plannedAction';
-import { getPlugins, installPlugin, updatePlugin } from './api';
-import PluginCard from './PluginCard';
+import { getPlugins, installPlugin, uninstallPlugin, updatePlugin, updatePluginCopy } from './api';
+import { justFailedUpdate, justUpdated, updating } from './availability';
+import AvailablePlugins from './AvailablePlugins';
+import InstalledPlugins from './InstalledPlugins';
+
+const POLL_MS = 2000;
 
 export default function Plugins() {
-  const { data: catalog, error, loading, reload } = useApiData(getPlugins);
-  const [kind, setKind] = useState('all');
+  const { data: catalog, error, loading, refreshing, reload } = useApiData(getPlugins);
   const [source, setSource] = useState('');
   const [message, setMessage] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
 
+  // The builder's stages are loaded once, when the app starts; a plugin that comes or goes changes them.
+  const pluginsChanged = useCallback(() => {
+    reload();
+    loadStageDefinitions({ force: true }).catch((err) => setMessage({
+      severity: 'warning', text: `Refresh the page to see the new stages in the builder (${err.message}).`,
+    }));
+  }, [reload]);
+
+  // Ask again while a copy is being updated, and say when it is done.
+  const before = useRef(null);
+  useEffect(() => {
+    if (!catalog) return;
+    const done = justUpdated(before.current, catalog.items);
+    const failed = justFailedUpdate(before.current, catalog.items);
+    before.current = catalog.items;
+    if (failed.length) setMessage({ severity: 'error', text: failed.map((p) => `Could not update ${p.label}: ${p.update.message}`).join('\n') });
+    if (!done.length) return;
+    if (!failed.length) setMessage({ severity: 'success', text: `${done.map((p) => p.label).join(' and ')} updated.` });
+    pluginsChanged();
+  }, [catalog, pluginsChanged]);
+  useEffect(() => {
+    if (refreshing || !updating(catalog?.items || before.current).length) return undefined;
+    const timer = setTimeout(reload, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [catalog, refreshing, reload]);
+
   const act = async (action, doneText) => {
     const result = await runAction(action, doneText);
     setMessage(result);
-    if (result.severity === 'success') reload();
+    if (result.severity === 'success') pluginsChanged();
     return result.severity === 'success';
   };
 
@@ -34,23 +64,43 @@ export default function Plugins() {
     const body = { enabled };
     if (enabled && pending.length) {
       const list = pending.map((p) => `• ${p.id}: ${p.detail}`).join('\n');
-      const ok = await confirm({ title: `Enable ${plugin.name}?`, message: `It asks for:\n${list}`, confirmLabel: 'Approve and Enable' });
+      const ok = await confirm({ title: `Enable ${plugin.label}?`, message: `It asks for:\n${list}`, confirmLabel: 'Approve and Enable' });
       if (!ok) return;
       body.approve_permissions = pending.map((p) => p.id);
     }
-    act(() => updatePlugin(plugin.id, body), `${plugin.name} ${enabled ? 'enabled' : 'disabled'}.`);
+    act(() => updatePlugin(plugin.id, body), `${plugin.label} ${enabled ? 'enabled' : 'disabled'}.`);
   };
 
-  if (loading) return <><WorkspaceSettingsPane active="plugins" /><LinearProgress /></>;
-  if (error) return <><WorkspaceSettingsPane active="plugins" /><Alert severity="error">Could not load plugins: {error}</Alert></>;
+  const uninstall = async (plugin) => {
+    const ok = await confirm({
+      title: `Uninstall ${plugin.label}?`,
+      message: 'What it adds disappears for every project, and pipelines that use it fail until it is installed again. What it already made is kept.',
+      confirmLabel: 'Uninstall', destructive: true,
+    });
+    if (ok) act(() => uninstallPlugin(plugin.id), `${plugin.label} uninstalled.`);
+  };
 
-  const shown = kind === 'all' ? catalog.items : catalog.items.filter((p) => p.kinds.includes(kind));
+  const update = async (plugin) => {
+    const ok = await confirm({
+      title: `Update ${plugin.label}?`,
+      message: 'Its copy is replaced with the one that comes with this version of Modelwright. The server may download packages it needs. Steps that use it should not be running.',
+      confirmLabel: 'Update',
+    });
+    if (!ok) return;
+    const result = await runAction(() => updatePluginCopy(plugin.id));
+    if (result.severity !== 'success') setMessage(result);
+    reload();
+  };
+
+  if (loading && !catalog) return <><WorkspaceSettingsPane active="plugins" /><LinearProgress /></>;
+  if (error) return <><WorkspaceSettingsPane active="plugins" /><Alert severity="error">Could not load plugins: {error}</Alert></>;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0, ...designPageSx(14, 18) }}>
       <WorkspaceSettingsPane active="plugins" />
       {confirmDialog}
-      <PageHeading title="Plugins" subtitle={`Platform plugin API ${catalog.plugin_api_version} · ${catalog.items.length} installed`}>
+      <Toast message={message} onClose={() => setMessage(null)} />
+      <PageHeading title="Plugins" subtitle={`Platform plugin API ${catalog.plugin_api_version}`}>
         <TextField
           size="small" placeholder="Installed package or plugin name" value={source} sx={{ width: 240, ...compactInputSx }}
           slotProps={{ htmlInput: { 'aria-label': 'Installed package or plugin name' } }}
@@ -61,13 +111,6 @@ export default function Plugins() {
                 onClick={() => (source.trim() ? register() : null)}>Find installed plugin</Button>
       </PageHeading>
 
-      {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
-
-      <SegmentedControl
-        variant="pill" ariaLabel="Plugin kind" value={kind} onChange={setKind} sx={{ alignSelf: 'flex-start' }}
-        options={[{ id: 'all', label: 'All' }, ...catalog.kinds]}
-      />
-
       {(catalog.unreadable || []).length > 0 && (
         <Alert severity="warning">
           <Typography variant="body2" sx={{ fontWeight: 600 }}>Plugin packages that could not be read</Typography>
@@ -77,20 +120,17 @@ export default function Plugins() {
         </Alert>
       )}
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {shown.length === 0 && (
-          <Typography variant="body2" color="text.secondary">
-            {catalog.items.length ? 'No plugin of this kind.' : 'No plugins installed. Install a plugin package on the server, then find it here by name.'}
-          </Typography>
-        )}
-        {shown.map((p) => <PluginCard key={p.id} plugin={p} onToggle={toggle} />)}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: '12px', alignItems: 'start' }}>
+        <InstalledPlugins catalog={catalog} onToggle={toggle} onUninstall={uninstall} onUpdate={update} />
+        <AvailablePlugins onInstalled={pluginsChanged} onMessage={setMessage} installedCount={catalog.items.length} />
       </Box>
 
       <Callout tone="info" sx={{ lineHeight: 1.45 }}>
         Plugin code runs inside the platform's own processes, with the platform's access, so install only packages you
-        trust: an operator adds them on the server (or to the image), then they appear here. A plugin that asks for
+        trust. The ones under Available to install ship with the platform; an operator adds any other on the server (or to
+        the image), then finds it here by name. A plugin that asks for
         permissions starts disabled until an owner approves them. What an enabled plugin provides appears where it
-        belongs (the component palette, the deployment targets, the data-pipeline steps and frameworks).
+        belongs, such as the builder's stages, the component palette or the data-pipeline steps.
       </Callout>
     </Box>
   );

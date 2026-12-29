@@ -23,11 +23,11 @@ import { JobDetailsDialog } from './components/JobDetailsDialog';
 import { rehydrateJobs } from '../../utils/rehydrateJobs';
 import { getPipelineEdges } from '../../utils/pipelineEdges';
 import { documentFromStages } from './components/builder/canvasModel';
-import { createDefinition } from './components/builder/api';
+import { createDefinition, getDefinition, saveDefinition } from './components/builder/api';
+import { copiedFrom, saveCanvas } from './components/builder/savedCanvas';
 import { wireSavedEdges } from './components/builder/connect';
 
 import { useWebSocketContext } from '../../context/useWebSocketContext';
-import { useStatistics } from '../../hooks/useStatistics';
 import { usePipelineHistory } from '../../hooks/usePipelineHistory';
 import { useJobs } from '../../hooks/useJobs';
 import { usePipelineExecution } from '../../hooks/usePipelineExecution';
@@ -35,6 +35,7 @@ import { useCollectionProgress } from '../../hooks/useCollectionProgress';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import { usePipelineRuns } from '../../hooks/usePipelineRuns';
 import { apiService } from '../../services/api';
+import { errorText } from '../../utils/plannedAction';
 import { STAGE_DEFINITIONS } from '../../constants/pipelineStages';
 import { DASHBOARD_TABS, tabFromSearch, withTab } from '../../navigation/sections';
 import { StatusDot, ToolbarActions } from '../../components/ui';
@@ -74,10 +75,11 @@ const Dashboard = () => {
   const [pipeline, setPipeline] = usePersistentState('builder.pipeline', [], isStageList);
   // Builder stages of each run, to reopen a run in the builder.
   const [runStages, setRunStages] = usePersistentState('runs.stages', {}, isPlainObject);
+  // The saved pipeline the canvas was last kept as (builder/savedCanvas.js).
+  const [savedLink, setSavedLink] = usePersistentState('builder.saved', null, (v) => v === null || isPlainObject(v));
   const runs = usePipelineRuns();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [jobDetailsDialog, setJobDetailsDialog] = useState(false);
-  const autoRefresh = true;
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: '',
@@ -93,7 +95,6 @@ const Dashboard = () => {
     []
   );
 
-  const { statistics } = useStatistics(autoRefresh);
   const { pipelineHistory, saveToHistory, deleteFromHistory } = usePipelineHistory();
   const jobs = useJobs();
 
@@ -121,6 +122,8 @@ const Dashboard = () => {
     const offExec = subscribe('execution_update', (data) => {
       console.log('Execution update received:', data);
       execution.updatePipelineStatus(data);
+      // No run is polled for while none is live, so a run that starts elsewhere (CLI, an automation) shows up here.
+      if (!runs.liveCount) runs.refresh();
     });
 
     const offJob = subscribe('job_update', (data) => {
@@ -133,16 +136,33 @@ const Dashboard = () => {
       offJob();
       // No wsService.disconnect() here — the provider owns the socket lifecycle.
     };
-  }, [subscribe, execution.updatePipelineStatus, jobs.updateFromSocket]);
+  }, [subscribe, execution.updatePipelineStatus, jobs.updateFromSocket, runs.liveCount, runs.refresh]);
 
   // -------------------- Handlers --------------------
+  // Keep the canvas as a saved pipeline of the project; resolves to it.
+  const keepCanvas = useCallback(async (name = null) => {
+    const document = documentFromStages(pipeline, getPipelineEdges(pipeline));
+    const link = await saveCanvas({ stages: pipeline, document, link: savedLink, name, api: { createDefinition, getDefinition, saveDefinition } });
+    const kept = new Set(pipeline.map((s) => s.id));
+    setSavedLink(link);
+    setPipeline((prev) => prev.map((s) => (kept.has(s.id) ? { ...s, savedAs: link.id } : s)));
+    return link;
+  }, [pipeline, savedLink, setSavedLink, setPipeline]);
+
   const handleRun = useCallback(async () => {
-    const result = await execution.run();
+    let pipelineId = copiedFrom(pipeline);
+    let unsaved = null; // why the pipeline could not be saved: it runs all the same
+    if (pipeline.length && !pipelineId) {
+      try {
+        pipelineId = (await keepCanvas()).id;
+      } catch (err) {
+        unsaved = errorText(err);
+      }
+    }
+    const result = await execution.run(pipelineId);
     if (result.ok) {
-      notify(
-        result.executionId ? 'Pipeline started. Showing its live log.' : 'Pipeline execution started successfully!',
-        'success',
-      );
+      if (unsaved) notify(`Pipeline started, but it was not saved to the project's pipelines: ${unsaved}`, 'warning');
+      else notify('Pipeline started. It is under Pipeline Canvas.', 'success');
       if (result.executionId) {
         setRunStages((prev) => {
           // keep the 30 most recent runs
@@ -159,20 +179,20 @@ const Dashboard = () => {
       notify('Please add stages to the pipeline first', 'warning');
     else notify(`Pipeline execution failed: ${result.reason || 'no reason given'}`, 'error');
     return result;
-  }, [execution, notify, pipeline, runs, setRunStages, setCurrentTab, navigate]);
+  }, [execution, keepCanvas, notify, pipeline, runs, setRunStages, setCurrentTab, navigate]);
 
   // Saved twice: in this browser's history, and as a saved pipeline of the project (POST /pipelines/definitions).
   const handleSave = useCallback(
     async (name) => {
       saveToHistory(pipeline, name);
       try {
-        const saved = await createDefinition(name, documentFromStages(pipeline, getPipelineEdges(pipeline)));
+        const saved = await keepCanvas(name);
         notify(`Saved "${saved.name}" to the project's pipelines`, 'success');
       } catch (err) {
-        notify(`Saved to history only; the project's copy failed: ${err.message}`, 'warning');
+        notify(`Saved to history only; the project's copy failed: ${errorText(err)}`, 'warning');
       }
     },
-    [pipeline, saveToHistory, notify]
+    [pipeline, keepCanvas, saveToHistory, notify]
   );
 
   const handleViewJobDetails = useCallback(
@@ -258,14 +278,16 @@ const Dashboard = () => {
       const stages = Array.isArray(saved) && saved.length
         ? saved
         : (run.steps || []).map((step) => {
-            const type = NODE_TO_STAGE[step.type] || step.type;
+            // A plugin's stage runs as the plugin_stage node; its job config names the stage (D27 §5).
+            const plugin = step.type === 'plugin_stage' && step.settings?.stage;
+            const type = plugin ? step.settings.stage : NODE_TO_STAGE[step.type] || step.type;
             const def = STAGE_DEFINITIONS.find((d) => d.id === type);
             return {
               id: step.node_id,
               type,
               name: step.name || def?.name || type,
               description: `${def?.name || type} stage`,
-              config: step.settings || {},
+              config: (plugin ? step.settings.settings : step.settings) || {},
               color: def?.color,
             };
           });
@@ -394,7 +416,8 @@ const Dashboard = () => {
         <SectionBoundary name="Active jobs">
         <ActiveJobsTab
           activeJobs={jobs.activeJobs}
-          statistics={statistics}
+          runs={runs.runs}
+          jobs={jobs.allJobs}
           onCancel={handleCancelJob}
           onViewDetails={handleViewJobDetails}
           onControl={handleJobControl}

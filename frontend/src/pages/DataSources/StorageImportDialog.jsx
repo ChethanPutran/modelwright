@@ -28,7 +28,7 @@ export default function StorageImportDialog({ connection, picks, onClose }) {
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontSize: 15 }}>Import from {connection.uri}</DialogTitle>
+      <DialogTitle sx={{ fontSize: 15 }}>Import from {connection.display_uri ?? connection.uri}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box>
           <Typography variant="caption" color="text.secondary">

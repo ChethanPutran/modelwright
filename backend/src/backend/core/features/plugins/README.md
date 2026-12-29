@@ -13,17 +13,19 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 ### Files
 
 - `__init__.py`: Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest.
-- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, and data-generation verifiers.
+- `content.py`: Content a plugin adds (D27 §5, kind ``content``): pipeline templates, Model Studio graph templates, samples and guided projects, appended to the built-in lists the galleries read, and the template gallery's groups (modalities) its templates need, such as "Agents" for reinforcement learning.
+- `context.py`: What a plugin's ``register(context)`` may do: add Model Studio components, cloud deployment targets, data-pipeline frameworks and steps, processing engines of the Preprocessing and Featurize stages, data-generation verifiers, and (plugin API 2.0, D27 §5) modalities, training programs, optimization methods, evaluators, content, pipeline stages, environments, execution and storage backends, dataset hubs and metrics.
+- `installer.py`: Installs the plugins that ship with the platform, when an admin asks for one on the Plugins screen.
 - `manifest.py`: The versioned plugin manifest and its validation (d18 §6).
 - `registry.py`: The plugin registry: discovers plugins, keeps their enabled state, loads and unloads them with failure isolation.
 
 ### Used by other packages (its public interface)
 
-`ensure_plugins_loaded`, `get_plugin_registry`, `manifest.PLUGIN_API_VERSION`, `registry.PluginNotFoundError`, `registry.PluginRecord`, `registry.PluginStateError`
+`ensure_known`, `ensure_plugins_loaded`, `get_plugin_registry`, `installer.InstallStatus`, `installer.PluginInstallError`, `installer.PluginInstaller`, `installer.first_party`, `manifest.PLUGIN_API_VERSION`, `registry.PluginNotFoundError`, `registry.PluginRecord`, `registry.PluginRegistry`, `registry.PluginStateError`
 
 ### Depends on
 
-`engines.data_generation.verifiers`, `engines.ml`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `pipeline.compute`, `platform.config`
+`engines.data_collection`, `engines.data_generation.kinds`, `engines.data_generation.verifiers`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.training`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.samples`, `pipeline.compute`, `pipeline.compute.agent.launchers`, `pipeline.compute.cloud`, `pipeline.engine`, `platform.backends`, `platform.config`, `platform.features`, `platform.first_party`, `platform.trackers`
 
 ### Imported by
 
@@ -31,13 +33,18 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 ### Settings read
 
-`PLUGINS_ALLOW_DIRECTORY`, `PLUGINS_ENABLED`, `RUNTIME_PATH`
+`PLUGINS_ALLOW_DIRECTORY`, `PLUGINS_ENABLED`, `PLUGINS_INSTALL`, `RUNTIME_PATH`
 
 ### Tests
 
 - `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
 - `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/plugins/test_plugin_install.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_plugins.py`
+- `backend/tests/rl/test_rl_offline_content.py`
 
 <!-- module-facts:end -->

@@ -8,6 +8,7 @@ import {
 import { Settings } from '@mui/icons-material';
 import { ArtifactSelect } from './ArtifactSelect';
 import { sanitizeOutputName } from '../../../utils/artifacts';
+import { datasetsFor } from '../../../utils/episodes';
 import { isFieldVisible, stepOnly } from '../../../utils/stageConfig';
 
 /* ------------------------------------------------------------------ */
@@ -284,7 +285,7 @@ const currentOutputName = (kind) =>
             disabled={isDisabled}
             accept={field.accept || []}
             artifacts={artifacts}
-            datasets={datasets}
+            datasets={datasetsFor(field.accept, datasets)}
             helperText={helperText}
             error={!!fieldError}
             required={field.required}
@@ -327,7 +328,7 @@ const currentOutputName = (kind) =>
                   <MenuItem key={String(opt.value)} value={opt.value} disabled={opt.disabled}>
                     {opt.label}
                     {opt.note && (
-                      <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 10 }} />
+                      <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 11 }} />
                     )}
                   </MenuItem>
                 ))}
@@ -363,8 +364,12 @@ const currentOutputName = (kind) =>
               )}
             >
               {normalizedOptions.map((opt) => (
-                <MenuItem key={String(opt.value)} value={opt.value}>
+                // A chosen one that is not available any more can still be taken out.
+                <MenuItem key={String(opt.value)} value={opt.value} disabled={opt.disabled && !selected.includes(opt.value)}>
                   {opt.label}
+                  {opt.note && (
+                    <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 11 }} />
+                  )}
                 </MenuItem>
               ))}
             </Select>

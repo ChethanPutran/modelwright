@@ -54,6 +54,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `base.py`: Abstract strategies shared by the pipeline engine: retry delays and scheduling order.
 - `builder.py`: Pipeline builder: step-by-step construction of a pipeline graph with visual layout and templates.
 - `code_generator.py`: Code generation: a standalone Python script that runs a pipeline through the engine.
+- `compare_metrics.py`: What the Compare screen compares for each kind of stage: the kind of run it belongs to and the metrics to line up.
 - `config.py`: Pipeline execution configuration sent with an execute request.
 - `connections.py`: WebSocket connection manager: live execution and job updates pushed to the browser.
 - `control.py`: Pause / resume / stop requests for running pipelines, steps and scrapers.
@@ -71,6 +72,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `optimizer.py`: Pipeline optimizer: removes redundant edges and plans which nodes can run in parallel.
 - `orchestrator.py`: Pipeline orchestrator: turns pipeline requests into executions, tracks jobs and runs, and streams progress.
 - `placement.py`: Placing pipeline steps on compute units (D23 §8): what a step needs, and which unit runs it.
+- `plugin_stages.py`: Pipeline stages that plugins add (D27 §5, kind ``stage``).
 - `plugins.py`: Plug-ins the engine loads by name, so it does not import the packages that implement them.
 - `quotas.py`: Per-project compute quotas, enforced where the executor admits a step (d21 "Compute").
 - `rerun.py`: Re-run a recorded run: the pipeline document a retry, a resume or a deterministic re-run starts (ISS-0256).
@@ -82,21 +84,24 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `scheduler.py`: Scheduling of ready pipeline nodes: ordering strategies and memory-aware admission.
 - `stage_catalog.py`: The pipeline stages the UI can build, with their settings forms.
 - `state_manager.py`: Pipeline state persistence: Redis-backed state storage, checkpoints and run logs.
+- `template_defs.py`: What a pipeline template is: its steps, and the inputs the user gives (the gallery's texts included).
 - `templates.py`: Pipeline templates: ready-made stage sequences for the Templates gallery (d21 "Templates", ISS-0059).
+- `templates_library.py`: Pipeline templates for Model Studio graphs on text pairs. The samples (``core/features/samples``) fill them with generated data.
+- `viewers.py`: The fixed set of viewers a plugin's results are shown with (D27 §6).
 - `handlers/`: Stage handler base class and the by-name handler registry.
 - `orchestration/`: Shared-memory orchestration package.
 
 ### Used by other packages (its public interface)
 
-`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_resolver.check_input_project`, `artifact_resolver.is_private_runtime_path`, `artifact_views`, `config.PipelineConfig`, `connections.manager`, `control.ACTIONS`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `handlers.registry.build_node_handlers`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.StepSettingsError`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestration.models.OrchestrationTask`, `orchestration.pipeline_bridge.NODE_TASK_NAME`, `orchestration.pipeline_bridge.RemoteNodeError`, `orchestration.pipeline_bridge.make_node_task_handler`, `orchestration.pipeline_bridge.serialize_job`, `orchestration.runner.DetachError`, `orchestration.runner.detach`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `placement.ENVIRONMENT_KEY`, `placement.NODES_KEY`, `placement.compute_settings`, `placement.step_requirements`, `quotas.ProjectQuota`, `quotas.get_quota_gate`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.TRAINING_STEP_TYPES`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.step_status`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `templates`
+`artifact_files.ArtifactTooLarge`, `artifact_files.describe`, `artifact_files.zip_artifact`, `artifact_resolver.ArtifactResolutionError`, `artifact_resolver.KIND_ALIASES`, `artifact_resolver.NODE_OUTPUTS`, `artifact_resolver.allowed_input_roots`, `artifact_resolver.check_input_path`, `artifact_resolver.check_input_project`, `artifact_resolver.is_private_runtime_path`, `artifact_views`, `compare_metrics.better`, `compare_metrics.primary_kind`, `config.PipelineConfig`, `connections.manager`, `control.PAUSED`, `control.controls`, `control.step_scope`, `handlers.base_handler.BaseHandler`, `input_wiring.StepInput`, `input_wiring.explain_inputs`, `job_builder.BUILDERS`, `job_builder.StepSettingsError`, `job_builder.build_job`, `metric_series.HEADLINE_METRICS`, `metric_series.METRIC_SERIES_KEY`, `metric_series.headline_metric`, `orchestration.runner.DetachError`, `orchestration.runner.detach`, `orchestrator.PipelineOrchestrator`, `orchestrator.RunNotActiveError`, `orchestrator.RunStillActiveError`, `placement.ENVIRONMENT_KEY`, `placement.NODES_KEY`, `placement.compute_settings`, `placement.step_requirements`, `plugin_stages.PLUGIN_STAGES`, `plugin_stages.PLUGIN_STAGE_NODE_TYPE`, `plugin_stages.PluginStage`, `plugin_stages.StageContext`, `plugin_stages.check_stage`, `plugin_stages.node_type_for`, `quotas.ProjectQuota`, `quotas.get_quota_gate`, `rerun`, `rerun.REUSED_KEY`, `rerun.STAGE_NODE_TYPES`, `resource_estimate.GB`, `resource_estimate.ModelShape`, `resource_estimate.RUNTIME_GB`, `resource_estimate.activations_gb`, `resource_estimate.lm_parameters`, `resource_estimate.shape_from_config`, `resource_estimate.shape_of_dir`, `run_diff`, `run_insights`, `run_insights.GRAPH_CHECKPOINT_FILE`, `run_insights.LOWER_IS_BETTER`, `run_insights.METRIC_LABELS`, `run_insights.TRAINING_STEP_TYPES`, `run_insights.run_environment`, `run_insights.run_status`, `run_insights.scan_checkpoints`, `run_insights.step_status`, `run_insights.training_step`, `run_store.LOG_LEVELS`, `run_store.RunStore`, `run_store.artifact_label`, `run_store.run_kinds`, `run_store.step_input_contracts`, `run_store.step_input_hashes`, `run_store.step_lineage`, `scheduler.node_requirements`, `stage_catalog.stage_catalog`, `stage_catalog.stage_palette`, `template_defs.TemplateDef`, `templates`, `templates.MODALITY_LABELS`, `templates.TEMPLATES`, `templates.TemplateNotFound`, `templates.check_templates`, `templates.missing_reason`, `viewers.MEDIA_TYPES`, `viewers.VIEWERS`, `viewers.ViewerError`, `viewers.check_views`, `viewers.resolve_file`, `viewers.view_files`
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.config`, `platform.database`, `platform.environment`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.backends`, `platform.config`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.logging_config`, `platform.storage`, `platform.trackers`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
 
 ### Imported by
 
-`api.models`, `api.routes`, `api.websocket`, `config`, `controllers`, `features.assistant`, `features.bundles`, `features.checkpoints`, `features.classroom`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.federated`, `features.inference`, `features.labeling`, `features.registry`, `features.samples`, `features.stages`, `features.sweeps`, `features.training`, `features.workspace`, `pipeline.compute`, `pipeline.step_resources`, `platform.database`, `dependencies`, `main`
+`api.models`, `api.routes`, `api.websocket`, `config`, `controllers`, `features.bundles`, `features.checkpoints`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.experiments`, `features.inference`, `features.plugins`, `features.registry`, `features.samples`, `features.stages`, `features.sweeps`, `features.training`, `features.workspace`, `pipeline.compute`, `pipeline.step_resources`, `platform.database`, `dependencies`, `main`
 
 ### Settings read
 
@@ -107,6 +112,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/data_jobs_harness.py`
 - `backend/tests/api/studio_app.py`
 - `backend/tests/api/test_bundle_imports.py`
+- `backend/tests/api/test_catalog_icons.py`
 - `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
@@ -114,39 +120,50 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/api/test_pipeline_validate.py`
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_run_screens.py`
+- `backend/tests/api/test_samples_run.py`
+- `backend/tests/api/test_saved_comparisons.py`
 - `backend/tests/api/test_ship_monitoring.py`
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/audio/test_joint_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/cloud/test_cloud_targets.py`
+- `backend/tests/data_collection/test_hub_token.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/deployment/test_deployment_policy.py`
+- `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/execution/test_compute_metering.py`
-- `backend/tests/execution/test_ray_backend.py`
-- `backend/tests/ml/test_audio.py`
-- `backend/tests/ml/test_forecasting.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/generative/test_guided_galaxies.py`
+- `backend/tests/generative/test_multimodal_generation.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text_spark.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
-- `backend/tests/ml/test_timeseries.py`
-- `backend/tests/ml/test_video.py`
-- `backend/tests/ml/test_vlm_distributed.py`
-- `backend/tests/ml/test_vlm_trainer.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
+- `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_artifact_contracts.py`
 - `backend/tests/pipeline_engine/test_artifacts_tab.py`
-- `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_cloud_registry.py`
 - `backend/tests/pipeline_engine/test_compute_quotas.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
@@ -183,6 +200,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_run_insights_step_types.py`
 - `backend/tests/pipeline_engine/test_run_list_fields.py`
 - `backend/tests/pipeline_engine/test_run_logs.py`
+- `backend/tests/pipeline_engine/test_run_redaction.py`
 - `backend/tests/pipeline_engine/test_run_store.py`
 - `backend/tests/pipeline_engine/test_run_store_tables.py`
 - `backend/tests/pipeline_engine/test_stage_palette.py`
@@ -190,9 +208,32 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_step_compute.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
+- `backend/tests/pipeline_engine/test_trackers.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/plugins/test_missing_plugin.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/plugins/test_viewers.py`
+- `backend/tests/point_cloud/test_point_cloud_plugin.py`
+- `backend/tests/registry/test_policy_reports.py`
+- `backend/tests/registry/test_text_reports.py`
+- `backend/tests/rl/test_rl_cql.py`
+- `backend/tests/rl/test_rl_guided_project.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/rl/test_rl_policies.py`
+- `backend/tests/robotics/test_robotics_content.py`
+- `backend/tests/robotics/test_robotics_imitation.py`
+- `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_smolvla.py`
+- `backend/tests/robotics/test_robotics_world_model.py`
+- `backend/tests/sciml/test_sciml_content.py`
+- `backend/tests/sciml/test_sciml_equations.py`
+- `backend/tests/sciml/test_sciml_networks.py`
+- `backend/tests/scrapers/test_image_scraper.py`
+- `backend/tests/scrapers/test_scrapers_plugin.py`
 - `backend/tests/security/test_projects.py`
+- `backend/tests/serving_pro/test_vllm_runtime.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_gang.py`
@@ -202,5 +243,14 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/shared_memory/test_runner.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/timeseries/test_timeseries_plugin.py`
+- `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_guided_projects.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

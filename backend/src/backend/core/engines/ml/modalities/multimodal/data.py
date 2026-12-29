@@ -18,7 +18,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.modalities.audio_text.data import AUDIO_SUFFIXES
+from backend.core.engines.ml.modalities.audio.files import AUDIO_SUFFIXES
 from backend.core.engines.ml.modalities.image_text.data import DEFAULT_SPLIT, PairError, image_file, read_rows
 
 MULTIMODAL = "multimodal.jsonl"

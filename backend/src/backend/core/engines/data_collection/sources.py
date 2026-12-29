@@ -4,12 +4,11 @@ Source scrapers that run together in one data collection job.
 Each scraper searches its source for the topic, fetches items, and reports
 live status through the shared ``CollectionTracker``:
 
-    wikipedia    encyclopedia  Wikipedia API search + plain-text article extracts
-    arxiv        academic      arXiv API: paper titles + abstracts
     web          web           sources cited by Wikipedia on the topic, then related links (max_depth)
-    gutenberg    book          Gutendex/catalog search + full book text from a mirror
-    openlibrary  book          Open Library search + work descriptions
-    images       images        image-caption pairs: Wikimedia Commons, or the pages listed in ``image_pages`` (D24 §4)
+    huggingface  dataset       rows of a Hugging Face Hub dataset
+
+Plugins add scrapers (``register_scraper``): Wikipedia, arXiv, Project Gutenberg, Open Library and images with captions are
+in ``modelwright-scrapers``.
 
 Crawling is polite: per-scraper rate limit and concurrency cap, retries with
 backoff on 429/5xx, robots.txt checks for general web pages, and a
@@ -19,7 +18,6 @@ descriptive User-Agent.
 from __future__ import annotations
 
 import asyncio
-import csv
 import hashlib
 import ipaddress
 import logging
@@ -32,9 +30,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from urllib import robotparser
-from urllib.parse import quote, urljoin, urlparse
+from urllib.parse import urljoin, urlparse
 
 import aiohttp
 import yarl
@@ -42,20 +40,6 @@ from aiohttp.abc import AbstractResolver, ResolveResult
 from bs4 import BeautifulSoup
 
 from .base import Document
-from .images import (
-    MAX_PAGE_BYTES,
-    UNLICENSED,
-    CommonsApiError,
-    ImageRejected,
-    NearDuplicates,
-    check_commons_answer,
-    check_image,
-    commons_images,
-    get_filter,
-    opted_out,
-    page_images,
-    page_license,
-)
 from .progress import CANCELLED, DONE, FAILED, FETCHING, PAUSED, SEARCHING, STOPPED, WAITING, CollectionTracker
 
 logger = logging.getLogger(__name__)
@@ -73,8 +57,7 @@ _TRIM_WORD_LEN = 6
 # than MIN_MAIN_TEXT_CHARS falls back to all of its text.
 _MIN_BLOCK_CHARS = 30
 _MIN_MAIN_TEXT_CHARS = 300
-# Open Library: a work whose description is shorter than this is rejected.
-_MIN_DESCRIPTION_CHARS = 150
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 
 EXCLUDED_DOMAINS = (
     "facebook.com",
@@ -413,11 +396,14 @@ async def _read_raw(resp: aiohttp.ClientResponse, max_bytes: int | None) -> RawR
 class CollectionContext:
     """State shared by all scrapers of one job: limits, dedup, documents."""
 
-    def __init__(self, topic: str, limit: int, tracker: CollectionTracker, settings: dict[str, Any]) -> None:
+    def __init__(
+        self, topic: str, limit: int, tracker: CollectionTracker, settings: dict[str, Any], hub_token: str = ""
+    ) -> None:
         self.topic = topic
         self.limit = limit
         self.tracker = tracker
         self.settings = settings
+        self.hub_token = hub_token  # kept out of settings, which are shown and stored
         self.documents: list[Document] = []
         self._seen_ids: set[str] = set()
         self._seen_content: set[str] = set()
@@ -472,7 +458,10 @@ class SourceScraper(ABC):
     id: str = ""
     name: str = ""
     kind: str = ""
+    description: str = ""
     min_chars: int = 300
+    # Writes a dataset folder (``image_dir``) instead of texts, so it runs on its own; see ``finish_dataset``.
+    writes_dataset: ClassVar[bool] = False
 
     def __init__(self, ctx: CollectionContext, quota: int) -> None:
         self.ctx = ctx
@@ -484,6 +473,7 @@ class SourceScraper(ABC):
             requests_per_second=s.get("requests_per_second", 2.0),
             max_concurrency=s.get("max_concurrency", 3),
             gate=self.checkpoint,
+            headers=self.request_headers(),
         )
         self._paused_from: tuple[str, str] | None = None
         self.stopped_by_user = False
@@ -492,6 +482,15 @@ class SourceScraper(ABC):
         self.finished = False
         self.status = ctx.tracker.add_scraper(self.id, self.name, self.kind, quota)
         ctx.scrapers.append(self)
+
+    def request_headers(self) -> dict[str, str]:
+        """Extra headers of the scraper's requests; a scraper that signs in to its one site overrides this."""
+        return {}
+
+    @classmethod
+    def finish_dataset(cls, documents: list[Document], folder: Path) -> None:
+        """Complete the dataset folder of a run that ``writes_dataset``, e.g. write its manifest."""
+        raise NotImplementedError(f"{cls.__name__} writes a dataset but does not say how it is completed")
 
     # --- reporting helpers -------------------------------------------------
 
@@ -672,105 +671,6 @@ class SourceScraper(ABC):
 
 
 # ---------------------------------------------------------------------------
-# Wikipedia
-# ---------------------------------------------------------------------------
-
-
-class WikipediaScraper(SourceScraper):
-    id, name, kind = "wikipedia", "Wikipedia", "encyclopedia"
-    min_chars = 500
-    API = "https://en.wikipedia.org/w/api.php"
-
-    async def collect(self) -> None:
-        await self.report(activity=f'Searching Wikipedia for "{self.ctx.topic}"')
-        data, _ = await self.http.request(
-            self.API,
-            as_json=True,
-            params={
-                "action": "query",
-                "list": "search",
-                "srsearch": self.ctx.topic,
-                "srlimit": min(50, self.quota * 2),
-                "format": "json",
-            },
-        )
-        titles = [hit["title"] for hit in data.get("query", {}).get("search", [])]
-        await self.report(f"Found {len(titles)} matching articles", found=len(titles), state=FETCHING)
-
-        async def fetch(title: str) -> None:
-            url = f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}"
-            await self.report(activity=f"Reading article: {title}", current_url=url)
-            page, _ = await self.http.request(
-                self.API,
-                as_json=True,
-                params={
-                    "action": "query",
-                    "prop": "extracts",
-                    "explaintext": 1,
-                    "redirects": 1,
-                    "titles": title,
-                    "format": "json",
-                },
-            )
-            await self.report(inc_attempted=1)
-            for p in page.get("query", {}).get("pages", {}).values():
-                await self.add_document(p.get("extract", ""), {"title": p.get("title", title), "url": url}, url)
-
-        await self.fetch_each(titles, fetch)
-
-
-# ---------------------------------------------------------------------------
-# arXiv
-# ---------------------------------------------------------------------------
-
-
-class ArxivScraper(SourceScraper):
-    id, name, kind = "arxiv", "arXiv", "academic"
-    min_chars = 200
-    API = "https://export.arxiv.org/api/query"
-    NS: ClassVar[dict[str, str]] = {"a": "http://www.w3.org/2005/Atom"}
-
-    async def collect(self) -> None:
-        import xml.etree.ElementTree as ET
-
-        await self.report(activity=f'Querying arXiv for papers on "{self.ctx.topic}"')
-        text, _ = await self.http.request(
-            self.API,
-            params={
-                "search_query": f'all:"{self.ctx.topic}"',
-                "start": 0,
-                "max_results": min(100, self.quota * 3),
-                "sortBy": "relevance",
-            },
-        )
-        entries = ET.fromstring(text).findall("a:entry", self.NS)
-        await self.report(f"Found {len(entries)} papers", found=len(entries), state=FETCHING)
-
-        def field(entry: ET.Element, name: str) -> str:
-            node = entry.find(f"a:{name}", self.NS)
-            return " ".join((node.text or "").split()) if node is not None else ""
-
-        for entry in entries:
-            if not await self.has_capacity():
-                break
-            title, url = field(entry, "title"), field(entry, "id")
-            await self.report(activity=f"Reading abstract: {title[:90]}", current_url=url, inc_attempted=1)
-            authors = [
-                " ".join((a.findtext("a:name", "", self.NS)).split()) for a in entry.findall("a:author", self.NS)
-            ]
-            await self.add_document(
-                f"{title}\n\n{field(entry, 'summary')}",
-                {
-                    "title": title,
-                    "url": url,
-                    "author": ", ".join(authors),
-                    "published_date": field(entry, "published") or None,
-                },
-                url or title,
-            )
-
-
-# ---------------------------------------------------------------------------
 # General web (search + crawl)
 # ---------------------------------------------------------------------------
 
@@ -821,6 +721,7 @@ class WebScraper(SourceScraper):
     """Crawls the web sources Wikipedia cites on the topic, then related links (max_depth)."""
 
     id, name, kind = "web", "Web crawler", "web"
+    description = "Web pages cited by Wikipedia on the topic, crawled up to max_depth"
     min_chars = 800
 
     def __init__(self, ctx: CollectionContext, quota: int) -> None:
@@ -853,7 +754,7 @@ class WebScraper(SourceScraper):
         """
         await self.report(activity=f'Finding sources cited by Wikipedia articles on "{self.ctx.topic}"')
         data, _ = await self.http.request(
-            WikipediaScraper.API,
+            WIKIPEDIA_API,
             as_json=True,
             params={
                 "action": "query",
@@ -868,7 +769,7 @@ class WebScraper(SourceScraper):
         for title in titles:
             await self.report(activity=f"Reading the references of: {title}")
             page, _ = await self.http.request(
-                WikipediaScraper.API,
+                WIKIPEDIA_API,
                 as_json=True,
                 params={
                     "action": "query",
@@ -947,186 +848,6 @@ class WebScraper(SourceScraper):
 
 
 # ---------------------------------------------------------------------------
-# Project Gutenberg (books)
-# ---------------------------------------------------------------------------
-
-
-def _gutenberg_mirror_urls(book_id: int) -> list[str]:
-    digits = str(book_id)
-    path = "0" if len(digits) == 1 else "/".join(digits[:-1])
-    base = f"https://gutenberg.pglaf.org/{path}/{book_id}"
-    return [f"{base}/{book_id}-0.txt", f"{base}/{book_id}.txt"]
-
-
-def _strip_gutenberg_boilerplate(text: str) -> str:
-    """Drop the Project Gutenberg license header and footer."""
-    start = re.search(r"\*\*\*\s*START OF (THE|THIS) PROJECT GUTENBERG EBOOK[^\n]*\n", text, re.I)
-    if start:
-        text = text[start.end() :]
-    end = re.search(r"\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG EBOOK", text, re.I)
-    if end:
-        text = text[: end.start()]
-    return text.strip()
-
-
-class GutenbergScraper(SourceScraper):
-    """
-    Searches with Gutendex (falls back to the official catalog feed) and
-    downloads plain text from a Project Gutenberg mirror, as Gutenberg asks
-    automated clients to do instead of crawling gutenberg.org.
-    """
-
-    id, name, kind = "gutenberg", "Project Gutenberg", "book"
-    min_chars = 2000
-    CATALOG_URL = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv"
-    CATALOG_MAX_AGE = 7 * 24 * 3600
-
-    async def _search_gutendex(self) -> list[dict[str, Any]]:
-        data, _ = await self.http.request(
-            "https://gutendex.com/books/",
-            as_json=True,
-            timeout=20,
-            retries=1,
-            params={"search": self.ctx.topic, "languages": "en"},
-        )
-        return [
-            {
-                "id": b["id"],
-                "title": b.get("title", ""),
-                "author": ", ".join(a.get("name", "") for a in b.get("authors", [])),
-            }
-            for b in data.get("results", [])
-        ]
-
-    async def _search_catalog(self) -> list[dict[str, Any]]:
-        from backend.core.platform.config import settings
-
-        cache = Path(settings.DATA_STORAGE_PATH) / "cache" / "pg_catalog.csv"
-        if not cache.exists() or time.time() - cache.stat().st_mtime > self.CATALOG_MAX_AGE:
-
-            async def progress(done: int, total: int | None) -> None:
-                size = f" of {total / 1e6:.1f} MB" if total else ""
-                await self.report(activity=f"Downloading Gutenberg catalog: {done / 1e6:.1f} MB{size}")
-
-            await self.report(
-                "Downloading the Gutenberg catalog (one-time, ~20 MB)",
-                activity="Downloading Gutenberg catalog",
-                current_url=self.CATALOG_URL,
-            )
-            await self.http.download(self.CATALOG_URL, cache, progress)
-
-        await self.report(activity="Searching the Gutenberg catalog")
-        return await asyncio.to_thread(self._scan_catalog, cache, self.ctx.topic)
-
-    @staticmethod
-    def _scan_catalog(path: Path, topic: str) -> list[dict[str, Any]]:
-        keywords = [w for w in re.findall(r"[a-z0-9]+", topic.lower()) if len(w) > _MAX_IGNORED_WORD_LEN]
-        results = []
-        with path.open(encoding="utf-8") as f:
-            for row in csv.DictReader(f):
-                if row.get("Type") != "Text" or row.get("Language") != "en":
-                    continue
-                haystack = " ".join(row.get(k, "") for k in ("Title", "Subjects", "Bookshelves")).lower()
-                if keywords and all(k in haystack for k in keywords):
-                    results.append(
-                        {"id": int(row["Text#"]), "title": row.get("Title", ""), "author": row.get("Authors", "")}
-                    )
-        return results
-
-    async def collect(self) -> None:
-        await self.report(activity=f'Searching Project Gutenberg for books on "{self.ctx.topic}"')
-        try:
-            books = await self._search_gutendex()
-        except Exception as exc:
-            logger.debug("Gutendex search failed", exc_info=True)
-            await self.report(
-                f"Gutendex unavailable ({describe_error(exc)}); using the Gutenberg catalog", level="warning"
-            )
-            books = await self._search_catalog()
-        await self.report(f"Found {len(books)} books", found=len(books), state=FETCHING)
-
-        async def fetch(book: dict[str, Any]) -> None:
-            await self.report(activity=f"Downloading book: {book['title'][:80]}")
-            text = None
-            for url in _gutenberg_mirror_urls(book["id"]):
-                await self.report(current_url=url)
-                try:
-                    text, _ = await self.http.request(url, timeout=120)
-                    break
-                except HttpError as exc:
-                    if exc.status != HTTPStatus.NOT_FOUND:
-                        raise
-            await self.report(inc_attempted=1)
-            if text is None:
-                await self.report(f"No plain-text edition for book {book['id']}", inc_rejected=1)
-                return
-            await self.add_document(
-                _strip_gutenberg_boilerplate(text),
-                {
-                    "title": book["title"],
-                    "author": book.get("author", ""),
-                    "url": f"https://www.gutenberg.org/ebooks/{book['id']}",
-                    "gutenberg_id": book["id"],
-                },
-                str(book["id"]),
-            )
-
-        await self.fetch_each(books[: self.quota * 2], fetch)
-
-
-# ---------------------------------------------------------------------------
-# Open Library (book descriptions)
-# ---------------------------------------------------------------------------
-
-
-class OpenLibraryScraper(SourceScraper):
-    id, name, kind = "openlibrary", "Open Library", "book"
-    min_chars = 250
-
-    async def collect(self) -> None:
-        await self.report(activity=f'Searching Open Library for "{self.ctx.topic}"')
-        data, _ = await self.http.request(
-            "https://openlibrary.org/search.json",
-            as_json=True,
-            params={
-                "q": self.ctx.topic,
-                "limit": min(100, self.quota * 4),
-                "fields": "key,title,author_name,first_publish_year,subject",
-            },
-        )
-        works = data.get("docs", [])
-        await self.report(f"Found {len(works)} books", found=len(works), state=FETCHING)
-
-        async def fetch(work: dict[str, Any]) -> None:
-            title = work.get("title", "")
-            url = f"https://openlibrary.org{work['key']}"
-            await self.report(activity=f"Reading book record: {title[:80]}", current_url=url)
-            details, _ = await self.http.request(f"{url}.json", as_json=True)
-            await self.report(inc_attempted=1)
-            description = details.get("description", "")
-            if isinstance(description, dict):
-                description = description.get("value", "")
-            authors = work.get("author_name", [])
-            subjects = (details.get("subjects") or work.get("subject") or [])[:15]
-            content = f"Title: {title}\nAuthors: {', '.join(authors)}\nSubjects: {', '.join(subjects)}\n\n{description}"
-            if len(description) < _MIN_DESCRIPTION_CHARS:
-                await self.report(inc_rejected=1)
-                return
-            await self.add_document(
-                content,
-                {
-                    "title": title,
-                    "author": ", ".join(authors),
-                    "url": url,
-                    "published_date": work.get("first_publish_year"),
-                },
-                work["key"],
-            )
-
-        await self.fetch_each(works, fetch)
-
-
-# ---------------------------------------------------------------------------
 # Hugging Face Hub (dataset viewer API: no download of whole datasets)
 # ---------------------------------------------------------------------------
 
@@ -1139,13 +860,18 @@ class HuggingFaceScraper(SourceScraper):
 
     Settings: ``hf_dataset`` (empty = the most downloaded dataset matching the topic), ``hf_config`` (empty = the
     first), ``hf_split`` (default train) and ``hf_text_field`` (empty = the string column with the longest text).
-    Only datasets the viewer supports (public, Parquet-converted) can be imported.
+    Only datasets the viewer supports (Parquet-converted) can be imported; a gated or private one needs a token
+    (``hub_token``), sent to Hugging Face only.
     """
 
     id, name, kind = "huggingface", "Hugging Face Hub", "dataset"
+    description = "Rows of a Hugging Face Hub dataset"
     min_chars = 50
     HUB = "https://huggingface.co/api/datasets"
     VIEWER = "https://datasets-server.huggingface.co"
+
+    def request_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.ctx.hub_token}"} if self.ctx.hub_token else {}
 
     async def _find_dataset(self) -> str:
         wanted = str(self.ctx.settings.get("hf_dataset") or "").strip()
@@ -1162,7 +888,13 @@ class HuggingFaceScraper(SourceScraper):
         raise ValueError(f'No public Hugging Face dataset matches "{self.ctx.topic}"; set hf_dataset')
 
     async def _config_and_split(self, dataset: str) -> tuple[str, str]:
-        data, _ = await self.http.request(f"{self.VIEWER}/splits", as_json=True, params={"dataset": dataset})
+        try:
+            data, _ = await self.http.request(f"{self.VIEWER}/splits", as_json=True, params={"dataset": dataset})
+        except HttpError as exc:
+            if exc.status not in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+                raise
+            hint = "check that its token may read it" if self.ctx.hub_token else "it needs a Hub token"
+            raise ValueError(f"Hugging Face refused access to {dataset}: {hint}") from exc
         splits = [(s["config"], s["split"]) for s in data.get("splits", [])]
         if not splits:
             raise ValueError(f"{dataset}: {data.get('error') or 'the dataset viewer has no splits for it'}")
@@ -1221,226 +953,16 @@ class HuggingFaceScraper(SourceScraper):
                 break
 
 
-# ---------------------------------------------------------------------------
-# Images with captions (D24 §4)
-# ---------------------------------------------------------------------------
+SCRAPER_CLASSES: dict[str, type[SourceScraper]] = {cls.id: cls for cls in (WebScraper, HuggingFaceScraper)}
 
 
-@dataclass(frozen=True)
-class ImageCandidate:
-    url: str
-    caption: str
-    license: str
-    page: str
-    author: str = ""
-    title: str = ""
-    check_robots: bool = False  # general web pages: robots.txt decides; Commons is read through its API
+def register_scraper(scraper: type[SourceScraper]) -> Callable[[], None]:
+    """Add a scraper (a plugin's); returns the undo. A taken id is refused."""
+    if scraper.id in SCRAPER_CLASSES:
+        raise ValueError(f"scraper {scraper.id!r} is already registered")
+    SCRAPER_CLASSES[scraper.id] = scraper
 
+    def undo() -> None:
+        SCRAPER_CLASSES.pop(scraper.id, None)
 
-class ImageScraper(SourceScraper):
-    """
-    Collects (image, caption) pairs into ``<image_dir>/images`` for an ``image_text`` dataset. Without
-    ``image_pages`` it searches Wikimedia Commons, whose API states each file's licence; with it, it reads those
-    pages (``<img>`` with a ``<figcaption>`` or ``alt`` text). Pages are fetched only where ``robots.txt`` allows and
-    skipped when they or their images say ``noai`` / ``noimageai``. Items with no stated licence are dropped unless the
-    run sets ``allow_unlicensed``. Every image must be a decodable jpeg, png or webp within the byte and dimension
-    limits, pass the configured ``ImageFilter`` (a filter that cannot load stops the run), and not repeat an earlier
-    one by content hash or perceptual hash.
-    """
-
-    id, name, kind = "images", "Image-caption pairs", "images"
-    min_chars = 8
-    COMMONS_API = "https://commons.wikimedia.org/w/api.php"
-    MAX_CANDIDATES = 500
-    COMMONS_BUSY_RETRIES = 3
-    COMMONS_BUSY_WAIT_SECONDS = 10.0  # the search backend says "too busy" in bursts; waiting a little clears it
-
-    def __init__(self, ctx: CollectionContext, quota: int) -> None:
-        super().__init__(ctx, quota)
-        s = ctx.settings
-        if not s.get("image_dir"):
-            raise ValueError("The image scraper needs an output folder (image_dir)")
-        self.images_dir = Path(str(s["image_dir"])) / "images"
-        self.pages = [str(u) for u in s.get("image_pages") or []]
-        self.allow_unlicensed = bool(s.get("allow_unlicensed", False))
-        self.min_side = int(s.get("min_image_side", 128))
-        self.max_side = int(s.get("max_image_side", 8000))
-        self.max_bytes = int(s.get("max_image_bytes", 5_000_000))
-        self.filter = get_filter(str(s.get("image_filter", "default")))  # raises when it cannot be used
-        self._near = NearDuplicates(int(s.get("near_duplicate_distance", 3)))
-        self._robots: dict[str, robotparser.RobotFileParser | None] = {}
-        self._warned_unlicensed = False
-
-    async def _robots_allow(self, url: str) -> bool:
-        parts = urlparse(url)
-        base = f"{parts.scheme}://{parts.netloc}"
-        if base not in self._robots:
-            parser = robotparser.RobotFileParser()
-            try:
-                text, _ = await self.http.request(f"{base}/robots.txt", max_bytes=200_000, timeout=6, retries=0)
-                parser.parse(text.splitlines())
-                self._robots[base] = parser
-            except (HttpError, aiohttp.ClientError, TimeoutError):
-                logger.debug("No readable robots.txt at %s", base, exc_info=True)
-                self._robots[base] = None  # no readable robots.txt: allowed
-        robots = self._robots[base]
-        return robots is None or robots.can_fetch(USER_AGENT, url)
-
-    async def _skip(self, what: str, reason: str) -> None:
-        await self.report(f"Skipped {what}: {reason}", inc_rejected=1)
-
-    async def _page_candidates(self, page_url: str) -> list[ImageCandidate]:
-        if not await self._robots_allow(page_url):
-            await self._skip(page_url, "robots.txt disallows it")
-            return []
-        response, final_url = await self.http.request(page_url, as_bytes=True, max_bytes=MAX_PAGE_BYTES)
-        html = BeautifulSoup(response.body.decode("utf-8", errors="replace"), "html.parser")
-        if opted_out(response.headers.get("x-robots-tag"), html):
-            await self._skip(page_url, "the page opts out of AI use (noai)")
-            return []
-        license_id = page_license(html)
-        return [
-            ImageCandidate(img.url, img.caption, license_id, final_url, check_robots=True)
-            for img in page_images(html, final_url)
-        ]
-
-    async def _commons_answer(self, params: dict[str, Any]) -> dict[str, Any]:
-        for attempt in range(self.COMMONS_BUSY_RETRIES + 1):
-            await self.checkpoint()
-            data, _ = await self.http.request(self.COMMONS_API, as_json=True, params=params)
-            try:
-                check_commons_answer(data)
-                return cast("dict[str, Any]", data)
-            except CommonsApiError as exc:
-                if "busy" not in exc.code or attempt == self.COMMONS_BUSY_RETRIES:
-                    raise
-                await self.report(f"{exc}; retrying", level="warning")
-                await asyncio.sleep(self.COMMONS_BUSY_WAIT_SECONDS * (attempt + 1))
-        raise AssertionError("unreachable")  # pragma: no cover
-
-    async def _commons_candidates(self) -> list[ImageCandidate]:
-        want = min(self.MAX_CANDIDATES, max(20, self.quota * 3))
-        params: dict[str, Any] = {
-            "action": "query",
-            "generator": "search",
-            "gsrnamespace": 6,
-            "gsrsearch": f"{self.ctx.topic} filetype:bitmap",
-            "gsrlimit": min(50, want),
-            "prop": "imageinfo",
-            "iiprop": "url|size|mime|extmetadata",
-            "iiurlwidth": 1024,
-            "format": "json",
-        }
-        found: list[ImageCandidate] = []
-        while len(found) < want:
-            data = await self._commons_answer(params)
-            found += [
-                ImageCandidate(c.url, c.caption, c.license, c.page, c.author, c.title)
-                for c in commons_images(data)
-            ]
-            more = data.get("continue")
-            if not more:
-                break
-            params = {**params, **more}
-        return found[:want]
-
-    async def collect(self) -> None:
-        if self.pages:
-            await self.report(activity=f"Reading {len(self.pages)} listed pages", state=SEARCHING)
-            candidates: list[ImageCandidate] = []
-            for page in self.pages:
-                await self.checkpoint()
-                try:
-                    candidates += await self._page_candidates(page)
-                except (HttpError, ResponseTooLarge, aiohttp.ClientError, TimeoutError) as exc:
-                    await self.report(f"Could not read {page}: {describe_error(exc)}", level="warning", inc_errors=1)
-        else:
-            await self.report(activity=f'Searching Wikimedia Commons for "{self.ctx.topic}"', state=SEARCHING)
-            candidates = await self._commons_candidates()
-        await self.report(f"Found {len(candidates)} images", found=len(candidates), state=FETCHING)
-        await self.fetch_each(candidates, self._fetch_image)
-
-    async def _fetch_image(self, item: ImageCandidate) -> None:
-        await self.report(activity=f"Downloading image: {item.title or item.caption[:60]}", current_url=item.url)
-        await self.report(inc_attempted=1)
-        if item.license == UNLICENSED:
-            if not self.allow_unlicensed:
-                await self._skip(item.url, "no licence is stated (allow_unlicensed is off)")
-                return
-            if not self._warned_unlicensed:
-                self._warned_unlicensed = True
-                await self.report(
-                    "Keeping images with no stated licence (allow_unlicensed): you are responsible for the rights",
-                    level="warning",
-                )
-        if item.check_robots and not await self._robots_allow(item.url):
-            await self._skip(item.url, "robots.txt disallows it")
-            return
-        try:
-            response, _ = await self.http.request(item.url, as_bytes=True, max_bytes=self.max_bytes)
-        except ResponseTooLarge as exc:
-            await self._skip(item.url, str(exc))
-            return
-        if opted_out(response.headers.get("x-robots-tag")):
-            await self._skip(item.url, "the image opts out of AI use (noai)")
-            return
-        try:
-            image = await asyncio.to_thread(
-                check_image,
-                response.body,
-                response.content_type,
-                min_side=self.min_side,
-                max_side=self.max_side,
-                filter_=self.filter,
-            )
-        except ImageRejected as exc:
-            await self._skip(item.url, str(exc))
-            return
-        digest = hashlib.sha256(image.data).hexdigest()
-        if self._near.add(image.dhash):
-            await self._skip(item.url, "it repeats an earlier image")
-            return
-        if self.should_stop():
-            return
-        file_name = f"{digest[:32]}{image.suffix}"
-        doc = Document(
-            id=hashlib.md5(f"{self.id}:{digest}".encode()).hexdigest(),
-            content=item.caption,
-            metadata={
-                "title": item.title or item.caption[:80],
-                "url": item.page or item.url,
-                "image": f"images/{file_name}",
-                "image_url": item.url,
-                "license": item.license,
-                "author": item.author,
-                "width": image.width,
-                "height": image.height,
-                "topic": self.ctx.topic,
-                "scraper": self.id,
-                "kind": self.kind,
-            },
-            source=self.id,
-            timestamp=datetime.now(UTC),
-        )
-        accepted, _reason = await self.ctx.accept(doc, fingerprint=digest)
-        if not accepted:
-            await self.report(inc_rejected=1)
-            return
-        self.images_dir.mkdir(parents=True, exist_ok=True)
-        (self.images_dir / file_name).write_bytes(image.data)
-        self.collected += 1
-        await self.report(inc_collected=1, inc_characters=len(item.caption), quota=self.ctx.effective_quota(self))
-
-
-SCRAPER_CLASSES = {
-    cls.id: cls
-    for cls in (
-        WikipediaScraper,
-        ArxivScraper,
-        WebScraper,
-        GutenbergScraper,
-        OpenLibraryScraper,
-        HuggingFaceScraper,
-        ImageScraper,
-    )
-}
+    return undo

@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-datagen",
+  "version": "0.1.0",
+  "description": "Data generators that use a model: learned tables, language-model texts, images from prompts, speech.",
+  "kinds": [
+    "generator"
+  ],
+  "plugin_api": "2.6"
+}

@@ -187,7 +187,9 @@ def _wait(env: dict[str, Any], job_id: str) -> dict[str, Any]:
 def test_providers_say_what_is_built(env: dict[str, Any]) -> None:
     providers = {p["id"]: p for p in env["client"].get(f"{URL}/providers").json()}
     assert providers["huggingface"]["status"] == "available" and providers["huggingface"]["sort_options"]
-    assert all(providers[p]["status"] == "available" for p in ("kaggle", "openml", "torchvision", "gcs", "azure", "hf_bucket"))
+    assert all(providers[p]["status"] == "available" for p in ("torchvision", "gcs", "azure", "hf_bucket"))
+    # Hubs with their own connector have one sort choice, so the screen searches; Kaggle also needs a credentials secret.
+    assert providers["torchvision"]["sort_options"]
     assert providers["s3"]["kind"] == "storage" and providers["zenodo"]["status"] == "coming_soon"
     assert env["client"].get(f"{URL}/zenodo/search", params={"q": "x"}).status_code == 501
     assert env["client"].get(f"{URL}/nope/filters").status_code == 404
@@ -480,6 +482,17 @@ def test_connections_are_checked_live(env: dict[str, Any]) -> None:
     assert env["client"].get(f"{URL}/connections", headers={"X-Project-Id": "other"}).json() == []
 
 
+def test_a_local_folder_connection_shows_its_path_relative_to_the_application_root() -> None:
+    from backend.core.features.data_sources.connections import view
+    from backend.core.features.data_sources.models import StorageConnectionRow
+    from backend.core.platform.config import settings
+
+    row = StorageConnectionRow(id="sc_1", project_id="default", provider_id="local", uri=str(settings.REPO_ROOT / "var" / "data" / "raw"), access="read_only")
+    assert view(row, ("connected", None, None))["display_uri"] == "var/data/raw"
+    s3 = StorageConnectionRow(id="sc_2", project_id="default", provider_id="s3", uri="s3://bucket/x", access="read_only")
+    assert view(s3, ("connected", None, None))["display_uri"] == "s3://bucket/x"
+
+
 def test_connections_can_be_added_edited_and_removed(env: dict[str, Any]) -> None:
     client, folder = env["client"], env["tmp"] / "raw"
     folder.mkdir()
@@ -489,6 +502,8 @@ def test_connections_can_be_added_edited_and_removed(env: dict[str, Any]) -> Non
     assert made.status_code == 201, made.text
     assert made.json()["status"] == "connected" and made.json()["secret_name"] is None
     cid = made.json()["id"]
+    # The screen shows a folder under the application root relative to it; one outside the root keeps its path.
+    assert made.json()["uri"] == str(folder) and made.json()["display_uri"] == str(folder)
 
     s3 = client.post(
         f"{URL}/connections", json={"provider_id": "s3", "uri": "s3://retina-raw/fundus/", "secret_name": "S3_KEYS"}
@@ -564,99 +579,6 @@ def test_s3_check_uses_head_bucket_and_reports_refusals() -> None:
     assert check_s3(row, None, FakeS3(True))[1] == "S3 refused the check (403)"
     bad = StorageConnectionRow(id="sc_2", project_id="default", provider_id="s3", uri="http://x", access="read_only")
     assert check_s3(bad, None, FakeS3(False))[0] == "error"
-
-
-class FakeKaggleApi:
-    """The slice of ``KaggleApi`` the connector uses."""
-
-    def __init__(self) -> None:
-        self.downloads: list[str] = []
-
-    def dataset_list(self, search: str | None = None, page: int = 1) -> list[Any]:
-        item = SimpleNamespace(ref="zynicide/wine-reviews", title="Wine", subtitle="130k reviews", download_count=7, total_bytes=51, license_name="CC BY-NC-SA 4.0")
-        return [item] if not search or search in "wine" else []
-
-    def dataset_list_files(self, ref: str) -> Any:
-        return SimpleNamespace(files=[SimpleNamespace(name="reviews.csv", total_bytes=51)])
-
-    def dataset_download_files(self, ref: str, path: str, unzip: bool, quiet: bool) -> None:
-        self.downloads.append(ref)
-        (Path(path) / "reviews.csv").write_text("id,points\n1,90\n2,88\n")
-
-
-def test_kaggle_search_details_and_import_use_the_secret(env: dict[str, Any]) -> None:
-    from backend.core.features.data_sources.connectors import KaggleConnector
-
-    api = FakeKaggleApi()
-    env["connectors"]["kaggle"] = KaggleConnector(api)
-    env["secrets"]["KAGGLE_LOGIN"] = "asha:key123"
-    client = env["client"]
-
-    page = client.get(f"{URL}/kaggle/search", params={"q": "wine", "token_secret": "KAGGLE_LOGIN"}).json()
-    assert page["items"][0]["ref"] == "zynicide/wine-reviews" and page["items"][0]["assessment"]["level"] == "warning"
-    assert env["made"][0] == ("kaggle", "asha:key123")
-    assert client.get(f"{URL}/kaggle/search", params={"q": "wine", "token_secret": "MISSING"}).status_code == 422
-    assert client.get(f"{URL}/kaggle/filters").json() == []
-    details = client.get(f"{URL}/kaggle/details", params={"ref": "zynicide/wine-reviews", "token_secret": "KAGGLE_LOGIN"})
-    assert details.json()["columns"] == [{"name": "reviews.csv", "type": "file"}]
-    assert client.get(f"{URL}/kaggle/details", params={"ref": "no spaces", "token_secret": "KAGGLE_LOGIN"}).status_code == 422
-
-    accepted = client.post(
-        f"{URL}/kaggle/imports",
-        json={"ref": "zynicide/wine-reviews", "splits": [], "name": "wine", "token_secret": "KAGGLE_LOGIN"},
-    )
-    assert accepted.status_code == 202, accepted.text
-    record = _wait(env, accepted.json()["job_id"])
-    assert record["status"] == "completed", record
-    meta = env["datasets"].get(record["metrics"]["dataset_id"])
-    assert meta["imported_from"]["provider"] == "kaggle" and api.downloads == ["zynicide/wine-reviews"]
-    assert (Path(meta["path"]) / "reviews.csv").is_file()
-    hit = client.get(f"{URL}/kaggle/search", params={"q": "wine", "token_secret": "KAGGLE_LOGIN"}).json()["items"][0]
-    assert hit["imported"]["dataset_id"] == meta["id"]
-
-
-def test_a_connector_import_over_the_size_cap_fails_and_cleans_up(env: dict[str, Any]) -> None:
-    from backend.core.features.data_sources.connectors import KaggleConnector
-
-    api = FakeKaggleApi()
-    api.dataset_list_files = lambda ref: SimpleNamespace(files=[SimpleNamespace(name="big", total_bytes=2**30)])  # type: ignore[method-assign]
-    env["connectors"]["kaggle"] = KaggleConnector(api)
-    accepted = env["client"].post(f"{URL}/kaggle/imports", json={"ref": "a/b", "splits": [], "name": "big"})
-    record = _wait(env, accepted.json()["job_id"])
-    assert record["status"] == "failed" and "limit" in record["error"] and api.downloads == []
-    assert not any((env["datasets"].root / ".imports").glob("*/*"))
-
-
-def test_openml_search_and_import_write_one_parquet_table(env: dict[str, Any]) -> None:
-    import pandas as pd
-
-    from backend.core.features.data_sources.connectors import OpenMLConnector
-
-    frame = pd.DataFrame({"x": [1.0, 2.0, 3.0], "class": ["a", "b", "a"]})
-
-    class Dataset:
-        name, default_target_attribute, licence, features = "iris", "class", "Public", {}
-
-        def get_data(self, dataset_format: str, target: str | None) -> tuple[Any, ...]:
-            return frame, None, None, None
-
-    listing = pd.DataFrame({"did": [61, 62], "name": ["iris", "wine"], "NumberOfInstances": [150, 178], "NumberOfFeatures": [5, 14]})
-    api = SimpleNamespace(
-        datasets=SimpleNamespace(
-            list_datasets=lambda **kw: listing, get_dataset=lambda did, download_data=True: Dataset()
-        )
-    )
-    env["connectors"]["openml"] = OpenMLConnector(api)
-    client = env["client"]
-    items = client.get(f"{URL}/openml/search", params={"q": "IRI"}).json()["items"]
-    assert [i["ref"] for i in items] == ["61"] and "150 rows" in items[0]["description"]
-    assert client.post(f"{URL}/openml/imports", json={"ref": "iris", "splits": []}).status_code == 422
-    accepted = client.post(f"{URL}/openml/imports", json={"ref": "61", "splits": [], "name": "iris"})
-    record = _wait(env, accepted.json()["job_id"])
-    assert record["status"] == "completed", record
-    meta = env["datasets"].get(record["metrics"]["dataset_id"])
-    assert meta["kind"] == "table" and meta["imported_from"]["target"] == "class"
-    assert len(pq.read_table(next(Path(meta["path"]).rglob("*.parquet")))) == 3
 
 
 def test_torchvision_dataset_becomes_an_image_folder(env: dict[str, Any]) -> None:

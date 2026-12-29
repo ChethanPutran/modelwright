@@ -170,15 +170,15 @@ def test_the_training_stage_refuses_custom_code_the_policy_does_not_allow(
     monkeypatch.setattr(auth, "auth_enabled", lambda: False)
     monkeypatch.setattr(settings, "CUSTOM_CODE_ISOLATION", "process")
     monkeypatch.setattr(settings, "CUSTOM_CODE_EXECUTION", "auto")
-    assert [c.ref for c in training_stage._custom_library(_graph(), "default")] == [REF]
-    assert training_stage._custom_library(_graph("core.act.ReLU@1", {}), "default") == []  # no custom code
+    assert [c.ref for c in training_stage.custom_library(_graph(), "default")] == [REF]
+    assert training_stage.custom_library(_graph("core.act.ReLU@1", {}), "default") == []  # no custom code
     monkeypatch.setattr(settings, "CUSTOM_CODE_EXECUTION", "off")
     with pytest.raises(CustomCodeDisabledError, match="off"):
-        training_stage._custom_library(_graph(), "default")
+        training_stage.custom_library(_graph(), "default")
     monkeypatch.setattr(settings, "CUSTOM_CODE_EXECUTION", "auto")
     monkeypatch.setattr(auth, "auth_enabled", lambda: True)
     with pytest.raises(CustomCodeDisabledError):
-        training_stage._custom_library(_graph(), "default")
+        training_stage.custom_library(_graph(), "default")
 
 
 @pytest.fixture

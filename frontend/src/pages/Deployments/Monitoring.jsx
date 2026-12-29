@@ -12,14 +12,17 @@ import LineChart from '../../components/ui/LineChart';
 import BarChart from '../../components/ui/BarChart';
 import ChartLegend from '../../components/ui/ChartLegend';
 import { useApiData } from '../../hooks/useApiData';
+import usePolling from '../../hooks/usePolling';
 import { formatTime } from '../../utils/format';
 import { chartPoints, formatPercent, keyLabel, shortDeploymentId } from '../../utils/metricFormat';
-import { getDeployment, getMonitoring, listAlerts } from './api';
+import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
+import { getDeployment, getMonitoring, listAlerts, listDeployments } from './api';
 import { deploymentTitle, replicaLine } from './format';
 import AlertRulesDialog from './AlertRulesDialog';
 
 // The `window` values of GET .../metrics (its query parameter in the contract).
 const WINDOWS = ['1h', '24h', '7d', '30d'];
+const LOOK_AGAIN_MS = 5000; // traffic, drift and alerts change while the screen is open
 const spanLabel = (w) => w.replace(/(\d+)/, '$1 ');
 
 const STATUS = {
@@ -90,8 +93,12 @@ export default function Monitoring() {
   const metricsLoader = useCallback(() => getMonitoring(deploymentId, span), [deploymentId, span]);
   const alertsLoader = useCallback(() => listAlerts(deploymentId), [deploymentId]);
   const dep = useApiData(depLoader);
+  // The sidebar opens "latest"; with no deployment yet there is nothing to monitor, which is not an error.
+  const deployments = useApiData(listDeployments, deploymentId === 'latest' ? 'monitoring|deployments' : null);
   const metrics = useApiData(metricsLoader);
   const alerts = useApiData(alertsLoader);
+  const refresh = () => { metrics.reload(); alerts.reload(); };
+  usePolling(refresh, { busy: false, fastMs: LOOK_AGAIN_MS, idleMs: LOOK_AGAIN_MS });
   const m = metrics.data;
   const s = dep.data?.summary;
   const p50 = chartPoints(m?.latency_p50);
@@ -110,6 +117,10 @@ export default function Monitoring() {
     { key: 'p95', label: 'p95', points: p95, color: 'orange.main' },
   ];
   const link = m?.banner_link;
+
+  if (deploymentId === 'latest' && Array.isArray(deployments.data) && deployments.data.length === 0) {
+    return <ProjectEmptyScreen area="deployments" title="Monitoring" />;
+  }
 
   return (
     // The design's content padding is 16 px at the top, 2 px less than the shell's.

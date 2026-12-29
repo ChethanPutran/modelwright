@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.core.pipeline.compute import join
+from backend.core.pipeline.compute.nodes import Node, NodeKind
 from backend.core.pipeline.compute.registration_store import (
     RegistrationStore,
     get_registration_store,
@@ -25,6 +26,7 @@ from backend.core.pipeline.engine.orchestration.worker import SharedMemoryWorker
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import store as identity
+from backend.dependencies.admin import get_node_publisher
 from backend.main import app
 
 TOKEN = re.compile(r"MW_JOIN_TOKEN=(mwj_\S+)")
@@ -310,10 +312,21 @@ def test_machines_say_whether_they_are_registered(client: TestClient, monkeypatc
             "worker_count": 1,
             "active_steps": 0,
         }
-        return [{**base, "id": m, "name": m} for m in ("lab-12", "stranger")]
+        return [{**base, "id": m, "name": m} for m in ("lab-12", "stranger", "server")]
 
     from backend.core.pipeline.compute import service
 
+    async def nodes() -> list[Node]:
+        return [Node(id="server", kind=NodeKind.LOCAL), Node(id="lab-12")]
+
     monkeypatch.setattr(service, "machines", machines)
-    found = {m["id"]: m["registered"] for m in client.get("/api/v1/compute/machines").json()}
-    assert found == {"lab-12": True, "stranger": False}
+    monkeypatch.setattr(get_node_publisher().store, "nodes", nodes)
+
+    def found() -> dict[str, tuple[bool | None, bool]]:
+        listed = client.get("/api/v1/compute/machines").json()
+        return {m["id"]: (m["registered"], m["local"]) for m in listed}
+
+    # The server's own machine needs no token (ISS-0676), unless every machine must register.
+    assert found() == {"lab-12": (True, False), "stranger": (False, False), "server": (None, True)}
+    monkeypatch.setattr(settings, "COMPUTE_REQUIRE_REGISTRATION", True)
+    assert found()["server"] == (False, True)

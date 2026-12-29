@@ -97,3 +97,12 @@ test('the editor says how many rows are excluded', () => {
   assert.equal(doc.exclusionText(1), '1 row excluded');
   assert.equal(doc.exclusionText(1200), '1,200 rows excluded');
 });
+
+test('text fidelity notes use the held-out real texts as the yardstick', () => {
+  const metrics = { generated: { median: 0.8, near_copies: 0.3 }, lengths: { generated: { mean_words: 12 }, real: { mean_words: 14 } } };
+  const notes = doc.textFidelityNotes(metrics, { median: 0.5, near_copies: 0.02 });
+  assert.match(notes[0], /0\.50 similar.*2% near copies.*0\.80 \(30%\)/);
+  assert.match(notes[1], /closer to the real ones/);
+  assert.match(notes[2], /12 words on average \(real 14\)/);
+  assert.deepEqual(doc.textFidelityNotes(null, null), []);
+});

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Link } from '@mui/material';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import SelectBox from '../../../components/ui/SelectBox';
 import { fullBleedSx } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import DiscussionButton from '../../../components/collaboration/DiscussionButton';
@@ -10,20 +11,24 @@ import SegmentedControl from '../../../components/ui/SegmentedControl';
 import useApiData from '../../../hooks/useApiData';
 import { setBuilderPrefill } from '../../../utils/builderPrefill';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions, listDatasets } from '../api';
+import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
 import { builderTarget } from '../builderTarget';
 import { producerInfo } from '../producer';
+import EdaTab from './EdaTab';
 import QualityTab from './QualityTab';
 import SamplesTab from './SamplesTab';
 import StatisticsTab from './StatisticsTab';
 import VersionsTab from './VersionsTab';
+import LineageStrip from '../../../components/lineage/LineageStrip';
 
 const TABS = [
   { id: 'samples', label: 'Samples' },
   { id: 'statistics', label: 'Statistics' },
+  { id: 'eda', label: 'Explore' },
   { id: 'quality', label: 'Quality' },
   { id: 'versions', label: 'Versions' },
 ];
-const UNIT = { image: 'images', text: 'records', table: 'rows' };
+const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows', episodes: 'episodes' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export default function DatasetExplorer() {
@@ -62,6 +67,8 @@ export default function DatasetExplorer() {
   // The uploaded dataset as the list knows it; the planned summary adds counts and the current version.
   const listed = (list.data || []).find((d) => d.id === datasetId);
   const dataset = { ...(summary.data || {}), ...(listed || {}) };
+  // Each version is an upload of its own, with its own path.
+  const versionPath = (list.data || []).find((d) => d.name === listed?.name && d.version === version)?.path || listed?.path;
   const unit = UNIT[summary.data?.modality] || 'items';
   const producer = summary.data?.produced_by;
   const counts = [
@@ -82,8 +89,8 @@ export default function DatasetExplorer() {
     </>
   ), [counts, producerName, producerVerb, producerTo, syntheticNote]);
 
+  const target = builderTarget(dataset, STAGE_DEFINITIONS);
   const useInPipeline = () => {
-    const target = builderTarget(dataset);
     setBuilderPrefill(target.stage, target.config);
     navigate('/dashboard?tab=builder');
   };
@@ -97,27 +104,28 @@ export default function DatasetExplorer() {
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading back={{ to: '/datasets', label: 'Datasets' }} title={dataset.name || datasetId} subtitle={subtitle}>
         {versionList.length > 0 && (
-          <Box component="select" aria-label="Version" value={version} onChange={(e) => setPicked(e.target.value)}
-               sx={{ height: 26, border: 1, borderColor: 'line.frame', borderRadius: '6px', font: 'inherit', fontSize: 12, color: 'text.primary', bgcolor: 'background.paper' }}>
+          <SelectBox aria-label="Version" value={version} onChange={(e) => setPicked(e.target.value)}>
             {versionList.map((v) => <option key={v.version} value={v.version}>{v.is_current ? `${v.version} · ${day(v.created_at)}` : v.version}</option>)}
-          </Box>
+          </SelectBox>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={tab} onChange={setTab} options={TABS} />
         <DiscussionButton target={{ kind: 'dataset', id: datasetId }} label={`Dataset ${dataset.name || datasetId}`} />
-        <Button variant="outlined" disabled={!dataset.path} onClick={useInPipeline}>Use in Pipeline</Button>
+        <Button variant="outlined" disabled={!dataset.path || !target} onClick={useInPipeline}>Use in Pipeline</Button>
       </PageHeading>
       {(summary.loading || stats.loading) && <LinearProgress />}
       <Box sx={{ p: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
       {summary.error && <Alert severity="error">{summary.error}</Alert>}
+      <LineageStrip uri={versionPath} label={dataset.name} />
 
       {tab === 'statistics' && (
         <StatisticsTab stats={stats.data} quality={quality.data} profile={profile.data} profileLoading={profile.loading} profileError={profile.error} datasetId={datasetId} onTargetChange={targetChanged} versions={versionList} version={version} diff={diff.data} unit={unit}
                        classNoun={(summary.data?.class_noun || 'classes').replace(/sses$/, 'ss').replace(/s$/, '')} />
       )}
       {tab === 'samples' && (
-        <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isImage={summary.data?.modality === 'image'} modality={summary.data?.modality}
+        <SamplesTab datasetId={datasetId} version={version} classes={stats.data?.classes || []} isMedia={['image', 'video'].includes(summary.data?.modality)} modality={summary.data?.modality}
           hasSynthetic={(producer?.synthetic_rows || 0) > 0} />
       )}
+      {tab === 'eda' && <EdaTab datasetId={datasetId} version={version} />}
       {tab === 'quality' && <QualityTab datasetId={datasetId} version={version} quality={quality.data} />}
       {tab === 'versions' && (
         <VersionsTab versions={versionList} selected={version} onSelect={setPicked} diff={diff.data} unit={unit} />

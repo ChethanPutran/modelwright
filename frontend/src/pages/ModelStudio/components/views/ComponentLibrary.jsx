@@ -2,6 +2,7 @@
 // components and their editor. Data: GET /model-studio/components and /model-studio/custom-components.
 import { useState } from 'react';
 import { Alert, Box, Button, CircularProgress, InputBase } from '@mui/material';
+import DesignIcon from '../../../../components/ui/DesignIcon';
 import InspectorPane from '../../../../components/ui/InspectorPane';
 import ViewFrame from '../../../../components/ui/ViewFrame';
 import CountedList from '../../../../components/ui/CountedList';
@@ -42,9 +43,10 @@ function ComponentCard({ c, badge, draft, selected, onClick, note }) {
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <DesignIcon name={c.ui?.icon || 'components'} size={15} color="primary.main" />
         <Box component="span" sx={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label || c.name}</Box>
         <Box sx={{ flex: 1 }} />
-        {badge && <Box component="span" sx={{ fontSize: 10, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
+        {badge && <Box component="span" sx={{ fontSize: 11, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
       </Box>
       <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, color: 'text.secondary' }}>{signatureOf(c)}</Box>
       {(note || c.summary) && <Box component="span" sx={{ ...LAB, lineHeight: 1.4 }}>{note || c.summary}</Box>}
@@ -72,13 +74,17 @@ export default function ComponentLibrary({ onClose }) {
   const shown = current === CUSTOM ? [] : components.filter((c) => c.category === current && matches(c));
   const shownCustom = customList.filter((c) => (current === CUSTOM || c.category === current) && matches(c));
   const currentLabel = current === CUSTOM ? 'Custom' : categories.find((c) => c.id === current)?.label;
+  // The backend names the groups and their order and puts each category in one; categories it does not place go last.
+  const groupOrder = [...new Set([...(catalog.data?.groups || []), 'Other'])];
+  const groupRank = (c) => { const i = groupOrder.indexOf(c.group || 'Other'); return i < 0 ? groupOrder.length : i; };
   const rows = [
-    ...categories.map((c) => ({
+    ...[...categories].sort((a, b) => groupRank(a) - groupRank(b)).map((c) => ({
       id: c.id,
       label: c.label,
+      group: c.group || 'Other',
       count: components.filter((x) => x.category === c.id).length + customList.filter((x) => x.category === c.id).length,
     })),
-    ...(categories.length ? [{ id: CUSTOM, label: 'Custom', count: customList.length }] : []),
+    ...(categories.length ? [{ id: CUSTOM, label: 'Custom', group: 'My components', count: customList.length }] : []),
   ];
 
   const open = (component) => {
@@ -109,7 +115,7 @@ export default function ComponentLibrary({ onClose }) {
         </>
       }
     >
-      <ListPane title="Components" width={180}>
+      <ListPane title="Components" width={260}>
         {catalog.loading && <CircularProgress size={16} sx={{ m: 1 }} />}
         <CountedList items={rows} value={current} onChange={setCategory} />
       </ListPane>

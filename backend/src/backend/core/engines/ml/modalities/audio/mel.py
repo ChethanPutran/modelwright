@@ -8,6 +8,7 @@ trained on with the code the featurize stage used.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from math import gcd
 from pathlib import Path
 from typing import BinaryIO
@@ -17,6 +18,8 @@ import numpy as np
 WINDOW_SECONDS = 0.025  # 25 ms analysis window, the usual speech/keyword setting
 HOP_SECONDS = 0.010  # 10 ms between frames
 TOP_DB = 80.0  # dynamic range kept below the loudest bin of a clip
+SOUND_RATE = 8000  # samples per second of a recording as a model input or output (``sound_array``)
+MEL_AXES, WAVE_AXES = 3, 2  # [1, mels, frames], [1, length]
 _POWER_FLOOR = 1e-10  # keeps log10 finite on silent bins
 _INT_SCALES = {np.dtype(np.int16): 32768.0, np.dtype(np.int32): 2147483648.0}
 _UINT8_CENTER = 128.0
@@ -113,3 +116,19 @@ def clip_image(source: Path | BinaryIO, sample_rate: int, clip_seconds: float, n
     rate, samples = read_wav(source, name)
     audio = fit_length(resample(samples, rate, sample_rate), max(1, round(clip_seconds * sample_rate)))
     return spectrogram_image(log_mel_spectrogram(audio, sample_rate, n_mels))
+
+
+def sound_hop() -> int:
+    return round(SOUND_RATE * HOP_SECONDS)
+
+
+def sound_array(rate: int, audio: np.ndarray, shape: Sequence[int]) -> np.ndarray:
+    """A recording as the sample of ``shape`` a model reads: resampled, and trimmed or padded with silence."""
+    audio = resample(audio, rate, SOUND_RATE)
+    if len(shape) == WAVE_AXES:
+        wave: np.ndarray = np.clip(fit_length(audio, int(shape[1])), -1, 1).astype(np.float32)[None]
+        return wave
+    mels, frames = int(shape[1]), int(shape[2])
+    db = log_mel_spectrogram(fit_length(audio, (frames - 1) * sound_hop()), SOUND_RATE, mels)
+    out: np.ndarray = (db[:, :frames] / TOP_DB * 2 + 1).astype(np.float32)[None]
+    return out

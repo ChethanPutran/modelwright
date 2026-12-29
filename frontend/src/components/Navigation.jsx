@@ -20,8 +20,12 @@ import ProjectsHomeSidebar, { HOME_SIDEBAR_WIDTH } from './ProjectsHomeSidebar.j
 import NotificationsButton from './notifications/NotificationsButton.jsx';
 import CommandPalette from './commandPalette/CommandPalette.jsx';
 import SidebarFooter from './SidebarFooter.jsx';
+import FloatingAssistant from './assistant/FloatingAssistant.jsx';
+import GuidedProject from './guide/GuidedProject.jsx';
+import ProductTour from './tour/ProductTour.jsx';
+import { currentStep, pointsIntoSidebar, useTourStore } from './tour/tourStore.js';
 import { isProjectChosen } from '../services/project.js';
-import { SECTIONS, activeItemId, itemHref, pageTitle, backLink } from '../navigation/sections.js';
+import { SECTIONS, activeItemId, itemHref, pageTitle, backLink, visibleRows } from '../navigation/sections.js';
 import { PageChromeContext, SourceListRow, ToolbarSlotContext } from './ui';
 import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
@@ -37,7 +41,11 @@ const TONE_DOT = { success: 'home.statusDot', warning: 'warning.main', error: 'e
 const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   // The desktop sidebar can be hidden; the choice is kept in this browser.
-  const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSED_KEY) === '1');
+  const [hidden, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSED_KEY) === '1');
+  // The tour's steps point into the project sidebar, so it is shown while they run, also when it is hidden.
+  const touring = useTourStore((s) => Boolean(currentStep(s)));
+  const tourInSidebar = useTourStore(pointsIntoSidebar);
+  const collapsed = hidden && !touring;
   const setSidebarCollapsed = (value) => {
     setCollapsed(value);
     window.localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
@@ -68,10 +76,11 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
     [listSlot, besideSlot, inspectorSlot],
   );
   const location = useLocation();
-  const chosen = isProjectChosen();
+  // The tour shows every page, also before a project is opened.
+  const chosen = touring || isProjectChosen();
   // The projects home has its own sidebar (projects, Platform rows); until a project is opened every route shows the
   // projects page (ISS-0057), so it has that sidebar too.
-  const home = !chosen || location.pathname === '/projects';
+  const home = !touring && (!chosen || location.pathname === '/projects');
   const sidebarWidth = collapsed ? 0 : home ? HOME_SIDEBAR_WIDTH : SIDEBAR_WIDTH;
   // As in the designs, the list pane's width (250 px) excludes its 1 px right border.
   const paneWidth = listWidth ? listWidth + 1 : 0;
@@ -117,6 +126,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
         <ButtonBase
           onClick={goTo('/projects')}
           aria-label="All projects"
+          data-tour="access"
           sx={{ flex: 1, justifyContent: 'flex-start', gap: '6px', height: 28, px: '8px', borderRadius: '6px', fontFamily: 'inherit', fontSize: 12, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <AllProjectsIcon sx={{ fontSize: 16 }} />
@@ -131,7 +141,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       <ProjectSwitcher onNavigate={() => isMobile && setMobileOpen(false)} />
       {SECTIONS.map((section) => (
           <List
-            key={section.label || 'project'}
+            key={section.id}
+            data-tour={section.id}
             dense
             disablePadding
             component="nav"
@@ -145,9 +156,11 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
                 {section.label}
               </Typography>
             )}
-            {section.items.map((item) => (
+            {visibleRows(section, activeId).map((item) => (
               <SourceListRow
                 key={item.id}
+                tourTarget={item.id}
+                nested={item.nested}
                 icon={item.icon}
                 label={item.label}
                 count={counts[item.id]}
@@ -168,6 +181,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
     <>
       <AppBar
         ref={setAppBar}
+        data-tour-page
         position="fixed"
         sx={{
           width: { sm: contentWidth },
@@ -176,7 +190,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           zIndex: theme.zIndex.drawer + 1,
         }}
       >
-        <Toolbar variant="dense" disableGutters sx={{ minHeight: `${TOOLBAR_HEIGHT - 1}px !important`, px: home ? '20px' : '16px', py: '8px', gap: home ? '12px' : '10px', flexWrap: wrap ? 'wrap' : 'nowrap' }}>
+        <Toolbar variant="dense" disableGutters sx={{ minHeight: `${TOOLBAR_HEIGHT - 1}px !important`, px: home ? '20px' : '16px', py: '8px', gap: home ? '12px' : '10px', flexWrap: { xs: 'wrap', sm: wrap ? 'wrap' : 'nowrap' } }}>
           <IconButton
             color="inherit"
             aria-label="open sidebar"
@@ -203,7 +217,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
             <Typography component="h1" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal', display: 'flex', alignItems: 'center', gap: 1 }} noWrap>
               {heading?.title || title}
               {heading?.tag && (
-                <Box component="span" sx={{ fontSize: 10, fontWeight: 700, color: 'secondary.main', bgcolor: 'background.secondaryTint', px: '6px', py: '1px', borderRadius: '4px' }}>
+                <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: 'secondary.main', bgcolor: 'background.secondaryTint', px: '6px', py: '1px', borderRadius: '4px' }}>
                   {heading.tag}
                 </Box>
               )}
@@ -214,8 +228,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           </Box>
           <Box ref={setBesideSlot} sx={{ display: 'flex', alignItems: 'center', '&:empty': { display: 'none' } }} />
           <Box sx={{ flexGrow: 1 }} />
-          {/* Wrapping, each action is an item of the toolbar row itself, so only the ones that do not fit move down. */}
-          <Box ref={setToolbarSlot} sx={{ display: wrap ? 'contents' : 'flex', alignItems: 'center', gap: '10px' }} />
+          {/* Wrapping (always on a phone), each action is an item of the toolbar row itself, so only the ones that do not fit move down. */}
+          <Box ref={setToolbarSlot} sx={{ display: { xs: 'contents', sm: wrap ? 'contents' : 'flex' }, alignItems: 'center', gap: '10px' }} />
           {onToggleTheme && (
             <Tooltip title={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'}>
               <IconButton size="small" aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'} onClick={onToggleTheme} sx={{ color: 'text.secondary' }}>
@@ -229,15 +243,26 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       </AppBar>
 
       <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 } }} aria-label="Sidebar">
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          ModalProps={{ keepMounted: true }}
-          sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': drawerPaper }}
-        >
-          {sidebar}
-        </Drawer>
+        {touring ? (
+          // Not a modal while the tour runs: the tour is one itself and holds the focus.
+          <Drawer
+            variant="persistent"
+            open={tourInSidebar}
+            sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': { ...drawerPaper, zIndex: theme.zIndex.drawer + 2 } }}
+          >
+            {sidebar}
+          </Drawer>
+        ) : (
+          <Drawer
+            variant="temporary"
+            open={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            ModalProps={{ keepMounted: true }}
+            sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': drawerPaper }}
+          >
+            {sidebar}
+          </Drawer>
+        )}
         <Drawer
           variant="permanent"
           open
@@ -251,6 +276,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       <Box
         ref={setListSlot}
         aria-label="List"
+        data-tour-page
         sx={{
           display: listWidth ? 'block' : 'none',
           position: { xs: 'static', sm: 'fixed' },
@@ -258,8 +284,10 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           bottom: 0,
           left: { sm: sidebarWidth },
           width: { xs: '100%', sm: paneWidth },
-          mt: { xs: `${TOOLBAR_HEIGHT}px`, sm: 0 },
+          mt: { xs: `${toolbarHeight}px`, sm: 0 },
+          // On a phone the panes stack above the content; a long list scrolls inside its box.
           maxHeight: { xs: 320, sm: 'none' },
+          overflowY: { xs: 'auto', sm: 'visible' },
           bgcolor: 'background.listPane',
           borderRight: 1,
           borderColor: 'divider',
@@ -271,6 +299,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
       <Box
         ref={setInspectorSlot}
         aria-label="Inspector"
+        data-tour-page
         sx={{
           display: inspectorWidth ? 'block' : 'none',
           position: { xs: 'static', sm: 'fixed' },
@@ -278,6 +307,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           bottom: 0,
           right: 0,
           width: { xs: '100%', sm: inspectorOuter },
+          mt: { xs: listWidth ? 0 : `${toolbarHeight}px`, sm: 0 },
           bgcolor: 'background.inspector',
           borderLeft: 1,
           borderColor: 'divider',
@@ -288,6 +318,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
 
       <Box
         component="main"
+        data-tour-page
         sx={{
           flexGrow: 1,
           px: '20px',
@@ -299,13 +330,16 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           bgcolor: 'background.paper',
           width: { sm: contentWidth },
           ml: { sm: `${contentLeft}px` },
-          mt: { xs: listWidth ? 0 : `${toolbarHeight}px`, sm: `${toolbarHeight}px` },
+          mt: { xs: listWidth || inspectorWidth ? 0 : `${toolbarHeight}px`, sm: `${toolbarHeight}px` },
         }}
       >
         <PageChromeContext.Provider value={chrome}>
           <ToolbarSlotContext.Provider value={toolbarSlot}>{children}</ToolbarSlotContext.Provider>
         </PageChromeContext.Provider>
       </Box>
+      {!touring && <FloatingAssistant title={heading?.title || title} right={inspectorOuter} />}
+      <ProductTour sidebarWidth={isMobile ? 0 : sidebarWidth} />
+      <GuidedProject sidebarWidth={isMobile ? 0 : sidebarWidth} />
     </>
   );
 };

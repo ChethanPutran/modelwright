@@ -17,15 +17,15 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 - `__init__.py`: Modality- and task-neutral ML runtime, serving and (next) the modality/task/backend registries.
 - `backends.py`: The backend registry: how a model is built and trained.
+- `environments.py`: Environments for policies (D27 §5, kind ``environment``): what a reinforcement-learning or robotics plugin trains and evaluates its policies in.
 - `hub.py`: The Hugging Face Hub as a place to store and to read models and datasets (D22, D24).
 - `hub_config.py`: Publish-dataset stage settings: upload a dataset to a Hugging Face Hub dataset repository (D24 §6.1).
 - `processing_engines.py`: Engines the Preprocessing and Featurize stages can run on besides the built-in one (D23 §10.1), as a registry.
 - `registry.py`: A small named registry shared by the modality, task and backend axes (docs/architecture/modality-generalization.md).
 - `evaluation/`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
-- `federated/`: Federated learning engine: a server and simulated sites in one process (plain torch), plus an optional Flower backend.
 - `inference/`: Batch inference: a stored model over a dataset, written to predictions.jsonl.
 - `modalities/`: Per-modality adapters and the modality registry.
-- `optimization/`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs (also ONNX).
+- `optimization/`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs. ONNX export is a plugin (``plugins/modelwright-onnx``).
 - `runtime/`: Runtime pieces every trainer and evaluator shares: run hooks, record readers, the graph-model loader.
 - `serving/`: Docker serving of stored models: image build and deploy, rollout candidates, server metrics, server templates.
 - `tasks/`: The task registry: what is predicted, independent of the data type.
@@ -33,15 +33,15 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Used by other packages (its public interface)
 
-`backends.BACKENDS`, `backends.Backend`, `evaluation.config.EvaluationConfig`, `evaluation.criteria.check_criteria`, `evaluation.criteria.describe_failures`, `evaluation.diagnostics`, `evaluation.graph_model.evaluate_graph_model`, `evaluation.graph_model.headline`, `evaluation.leakage`, `evaluation.metrics.DEFAULT_DECIMALS`, `evaluation.metrics.HEADLINE_METRICS`, `evaluation.metrics.HIGHER_IS_BETTER`, `evaluation.metrics.METRIC_DECIMALS`, `evaluation.metrics.METRIC_LABELS`, `evaluation.metrics.TILE_METRICS`, `evaluation.vlm_model.evaluate_vlm`, `federated.config.AGGREGATION_OPTIONS`, `federated.config.FederatedConfig`, `federated.config.LIMITS`, `federated.config.MAX_ROUNDS`, `federated.config.MAX_SAMPLES_PER_SITE`, `federated.config.MAX_SITES`, `federated.config.MIN_SAMPLES_PER_SITE`, `federated.config.MIN_SITES`, `federated.config.PRIVACY_TOGGLES`, `federated.config.SiteSpec`, `federated.flower_backend`, `federated.flower_backend.FlowerUnavailableError`, `federated.simulator.FederatedSimulation`, `federated.simulator.MODEL_LABEL`, `federated.simulator.RoundResult`, `federated.simulator.make_sites`, `hub.HubError`, `hub.HubTokenMixin`, `hub.Pulled`, `hub.parse_ref`, `hub.pull_model`, `hub.push_folder`, `hub_config.DatasetPublishConfig`, `inference.batch.PREDICTIONS_FILE`, `inference.batch.run_batch_inference`, `inference.config.BatchInferenceConfig`, `modalities.MODALITIES`, `modalities.data.DataError`, `modalities.data.DataSpec`, `modalities.data.MIN_ROWS`, `modalities.data.load_dataset`, `modalities.data.split_indices`, `modalities.featurize_config.FeaturizeConfig`, `modalities.get_modality`, `modalities.image.data.IMAGE_SUFFIXES`, `modalities.image.data.image_files`, `modalities.image.loader_transform`, `modalities.image.transforms.augment`, `modalities.image.transforms.center_crop`, `modalities.image.transforms.random_augment_op`, `modalities.image.transforms.seeded`, `modalities.image.transforms.square_resize`, `modalities.image_text.trainer.VLMTrainingParams`, `modalities.image_text.trainer.train_vlm`, `modalities.tabular.data.TABULAR_SUFFIXES`, `modalities.tabular.data.read_table`, `modalities.tabular.featurize.read_normalization`, `modalities.text.evaluate.evaluate_language_model`, `modalities.text.preprocess.NearDuplicateFilter`, `modalities.text.preprocess.PreprocessOptions`, `modalities.text.preprocess.chunk_words`, `modalities.text.preprocess.clean_text`, `modalities.text.preprocess.looks_like_language`, `modalities.text.preprocess.preprocess`, `modalities.text.preprocessing_config.PreprocessingConfig`, `modalities.text.tokenization_config.TokenizationConfig`, `modalities.text.tokenizer.SUPPORTED`, `modalities.text.tokenizer.train_tokenizer`, `modalities.text.trainer.DEFAULT_CAUSAL_MODEL`, `modalities.text.trainer.LMTrainingParams`, `modalities.text.trainer.objective_for`, `modalities.text.trainer.train_language_model`, `modalities.timeseries.windows.LAG_FEATURE`, `modalities.timeseries.windows.TARGET`, `optimization.config.OptimizationConfig`, `optimization.graph_model.optimize_graph_model`, `optimization.graph_model.quality_change`, `optimization.optimize.SUPPORTED`, `optimization.optimize.optimize_model`, `processing_engines`, `processing_engines.DEFAULT_ENGINE`, `processing_engines.DEFAULT_LABEL`, `processing_engines.ProcessingEngine`, `processing_engines.featurize_engines`, `processing_engines.preprocessing_engines`, `processing_engines.register_engine`, `runtime.estimator_runtime`, `runtime.graph_runtime`, `runtime.graph_runtime.is_graph_model`, `runtime.hooks.RunHooks`, `runtime.hooks.TrainingStopped`, `runtime.input_stats`, `runtime.vlm_runtime`, `runtime.vlm_runtime.is_vlm_model`, `serving.candidates.candidate_name`, `serving.candidates.start_candidate`, `serving.candidates.stop_candidate`, `serving.cloud.base.CloudConfigError`, `serving.cloud.base.CloudCredentialsError`, `serving.cloud.base.CloudTarget`, `serving.cloud.base.EndpointState`, `serving.cloud.base.EndpointStatus`, `serving.cloud.base.deploy_to_cloud`, `serving.cloud.registry.CLOUD_TARGETS`, `serving.cloud.registry.catalog`, `serving.cloud.registry.get_target`, `serving.cloud.registry.is_cloud_target`, `serving.config.DeploymentConfig`, `serving.config.EDITABLE_POLICY_FIELDS`, `serving.config.PLANNED_TARGETS`, `serving.config.POLICY_FIELDS`, `serving.config.serving_policy`, `serving.deploy.CONTAINER_PORT`, `serving.deploy.DeploymentError`, `serving.deploy.build_image`, `serving.deploy.deploy_model`, `serving.deploy.image_tag`, `serving.deploy.list_deployments`, `serving.deploy.push_image`, `serving.deploy.restart`, `serving.deploy.start_containers`, `serving.deploy.stop_containers`, `serving.deploy.undeploy`, `serving.deploy.upgrade_replicas`, `serving.deploy.usage`, `serving.logs.CloudLogFollower`, `serving.logs.DEFAULT_TAIL`, `serving.logs.HEARTBEAT_SECONDS`, `serving.logs.LogLine`, `serving.logs.MAX_TAIL`, `serving.logs.docker_logs`, `serving.logs.line`, `serving.logs.merge_lines`, `serving.metrics.INPUTS_PATH`, `serving.metrics.LATENCY_BUCKETS_MS`, `serving.metrics.METRICS_PATH`, `serving.metrics.POLICY_PATH`, `serving.metrics.ROUTING_PATH`, `serving.metrics.ROUTING_TOKEN_HEADER`, `serving.release_config.ReleaseConfig`, `tasks.TASKS`, `tasks.check_task`, `tasks.metrics.classification_scores`, `training.config.TrainingConfig`, `training.distributed`, `training.finetuning_config.FinetuningConfig`, `training.optim.Amp`, `training.optim.build_optimizer`, `training.optim.determinism`, `training.optim.make_ema`, `training.options.DistributedConfig`, `training.options.OptimExtras`, `training.programs.PROGRAMS`, `training.programs.ProgramContext`, `training.programs.ProgramParams`, `training.programs.ProgramSetup`, `training.programs.parse_options`, `training.programs.run_program`, `training.retention.DEFAULT_POLICY`, `training.retention.RetentionPolicy`, `training.retention.delete_checkpoints`, `training.retention.prune`, `training.retention.read_ledger`, `training.targets.stop_reason`, `training.targets.target_met`
+`backends.BACKENDS`, `backends.Backend`, `backends.load_trainer`, `environments.ENVIRONMENTS`, `environments.EnvironmentSpec`, `evaluation.config.EvaluationConfig`, `evaluation.criteria.check_criteria`, `evaluation.criteria.describe_failures`, `evaluation.diagnostics`, `evaluation.evaluators.EVALUATORS`, `evaluation.evaluators.Evaluator`, `evaluation.evaluators.evaluator_for`, `evaluation.evaluators.run_evaluator`, `evaluation.graph_model.evaluate_graph_model`, `evaluation.graph_model.headline`, `evaluation.leakage`, `evaluation.metrics.DEFAULT_DECIMALS`, `evaluation.metrics.HEADLINE_METRICS`, `evaluation.metrics.HIGHER_IS_BETTER`, `evaluation.metrics.METRIC_DECIMALS`, `evaluation.metrics.METRIC_LABELS`, `evaluation.metrics.Metric`, `evaluation.metrics.TILE_METRICS`, `evaluation.metrics.add_metric`, `evaluation.policy_report`, `evaluation.seq2seq.ctc_loss`, `evaluation.seq2seq.score_pairs`, `evaluation.vlm_model.evaluate_vlm`, `hub.HubError`, `hub.HubTokenMixin`, `hub.Pulled`, `hub.parse_ref`, `hub.pull_model`, `hub.push_folder`, `hub_config.DatasetPublishConfig`, `inference.batch.PREDICTIONS_FILE`, `inference.batch.model_kind`, `inference.batch.run_batch_inference`, `inference.config.BatchInferenceConfig`, `modalities.MODALITIES`, `modalities.Modality`, `modalities.audio.files.WAV_SUFFIX`, `modalities.data.DataError`, `modalities.data.DataSpec`, `modalities.data.MIN_ROWS`, `modalities.data.labelled_records`, `modalities.data.load_dataset`, `modalities.data.split_indices`, `modalities.data.split_seed`, `modalities.featurize_config.FeaturizeConfig`, `modalities.get_modality`, `modalities.icons.modality_icon`, `modalities.image.data.IMAGE_SUFFIXES`, `modalities.image.data.image_files`, `modalities.image.loader_transform`, `modalities.image.transforms.augment`, `modalities.image.transforms.center_crop`, `modalities.image.transforms.random_augment_op`, `modalities.image.transforms.seeded`, `modalities.image.transforms.square_resize`, `modalities.image_text.vlm.VLMTrainingParams`, `modalities.tabular.data.LAG_FEATURE`, `modalities.tabular.data.STEP_TARGET`, `modalities.tabular.data.TABULAR_SUFFIXES`, `modalities.tabular.data.TARGET`, `modalities.tabular.data.read_table`, `modalities.tabular.featurize.read_normalization`, `modalities.text.adapters.PROMPTS`, `modalities.text.adapters.STRATEGIES`, `modalities.text.adapters.Strategy`, `modalities.text.adapters.get_strategy`, `modalities.text.classification.TEXT_KIND`, `modalities.text.classification.load_text_table`, `modalities.text.codec.CodecError`, `modalities.text.codec.TokenCodec`, `modalities.text.codec.load_codec`, `modalities.text.codec.save_codec`, `modalities.text.corpus.load_texts`, `modalities.text.evaluate.evaluate_language_model`, `modalities.text.preprocess.NearDuplicateFilter`, `modalities.text.preprocess.PreprocessOptions`, `modalities.text.preprocess.chunk_words`, `modalities.text.preprocess.clean_text`, `modalities.text.preprocess.looks_like_language`, `modalities.text.preprocess.preprocess`, `modalities.text.preprocessing_config.PreprocessingConfig`, `modalities.text.tokenization_config.TokenizationConfig`, `modalities.text.tokenizer.SUPPORTED`, `modalities.text.tokenizer.train_tokenizer`, `modalities.text.trainer.DEFAULT_CAUSAL_MODEL`, `modalities.text.trainer.LMTrainingParams`, `modalities.text.trainer.objective_for`, `modalities.text.trainer.train_language_model`, `modalities.text.windows.MASK_RATE`, `modalities.text.windows.inputs_and_labels`, `modalities.text.windows.score_windows`, `modalities.text.windows.split_windows`, `modalities.text.windows.token_scores`, `modalities.text.windows.token_windows`, `optimization.config.OptimizationConfig`, `optimization.graph_model.optimize_graph_model`, `optimization.graph_model.quality_change`, `optimization.methods.OPTIMIZATIONS`, `optimization.methods.OptimizationMethod`, `optimization.methods.run_method`, `optimization.optimize.SUPPORTED`, `optimization.optimize.optimize_model`, `processing_engines`, `processing_engines.DEFAULT_ENGINE`, `processing_engines.DEFAULT_LABEL`, `processing_engines.ProcessingEngine`, `processing_engines.featurize_engines`, `processing_engines.preprocessing_engines`, `processing_engines.register_engine`, `registry.Registry`, `registry.UnknownEntryError`, `runtime.estimator_runtime`, `runtime.graph_runtime`, `runtime.graph_runtime.CLIP`, `runtime.graph_runtime.EDGES`, `runtime.graph_runtime.GraphInputError`, `runtime.graph_runtime.IGNORE_LABEL`, `runtime.graph_runtime.IMAGE`, `runtime.graph_runtime.NODES`, `runtime.graph_runtime.NODE_LEVEL`, `runtime.graph_runtime.NODE_MASK`, `runtime.graph_runtime.RECORDS_KIND`, `runtime.graph_runtime.SEQ2SEQ_KIND`, `runtime.graph_runtime.SOUND`, `runtime.graph_runtime.TEXT`, `runtime.graph_runtime.VALUES`, `runtime.graph_runtime.first_output`, `runtime.graph_runtime.is_graph_model`, `runtime.hooks.RunHooks`, `runtime.input_stats`, `runtime.made_by.made_by_plugin`, `runtime.pictures.list_pictures`, `runtime.pictures.list_sounds`, `runtime.prompt_runtime.BASE_DIR`, `runtime.prompt_runtime.is_prompt_model`, `runtime.records.CorpusError`, `runtime.records.image_opener`, `runtime.records.load_records`, `runtime.vlm_runtime`, `runtime.vlm_runtime.is_vlm_model`, `serving.candidates.candidate_name`, `serving.candidates.start_candidate`, `serving.candidates.stop_candidate`, `serving.cloud.base.CloudConfigError`, `serving.cloud.base.CloudCredentialsError`, `serving.cloud.base.CloudTarget`, `serving.cloud.base.EndpointState`, `serving.cloud.base.EndpointStatus`, `serving.cloud.base.deploy_to_cloud`, `serving.cloud.registry.catalog`, `serving.cloud.registry.get_target`, `serving.cloud.registry.is_cloud_target`, `serving.cloud.registry.register_target`, `serving.cloud.registry.target_labels`, `serving.config.DeploymentConfig`, `serving.config.EDITABLE_POLICY_FIELDS`, `serving.config.PLANNED_TARGETS`, `serving.config.POLICY_FIELDS`, `serving.config.serving_policy`, `serving.deploy.CONTAINER_PORT`, `serving.deploy.DeploymentError`, `serving.deploy.build_image`, `serving.deploy.deploy_model`, `serving.deploy.find_runtime`, `serving.deploy.image_tag`, `serving.deploy.list_deployments`, `serving.deploy.push_image`, `serving.deploy.restart`, `serving.deploy.start_containers`, `serving.deploy.stop_containers`, `serving.deploy.undeploy`, `serving.deploy.upgrade_replicas`, `serving.deploy.usage`, `serving.logs.CloudLogFollower`, `serving.logs.DEFAULT_TAIL`, `serving.logs.HEARTBEAT_SECONDS`, `serving.logs.LogLine`, `serving.logs.MAX_TAIL`, `serving.logs.docker_logs`, `serving.logs.line`, `serving.logs.merge_lines`, `serving.metrics.INPUTS_PATH`, `serving.metrics.LATENCY_BUCKETS_MS`, `serving.metrics.METRICS_PATH`, `serving.metrics.POLICY_PATH`, `serving.metrics.ROUTING_PATH`, `serving.metrics.ROUTING_TOKEN_HEADER`, `serving.release_config.ReleaseConfig`, `serving.runtimes.BUILT_IN`, `serving.runtimes.RuntimeSettingsError`, `serving.runtimes.SERVING_RUNTIMES`, `serving.runtimes.ServingRuntime`, `serving.runtimes.register_runtime`, `serving.runtimes.runtime_arguments`, `tasks.TASKS`, `tasks.check_task`, `tasks.metrics.classification_scores`, `training.config.TrainingConfig`, `training.distributed`, `training.distributed.PROCESS_SETUP`, `training.finetuning_config.FinetuningConfig`, `training.finetuning_methods.AlignmentParams`, `training.finetuning_methods.AlignmentSettings`, `training.finetuning_methods.FinetuningMethod`, `training.finetuning_methods.METHODS`, `training.finetuning_methods.REWARD_SOURCES`, `training.finetuning_methods.SFT`, `training.finetuning_methods.get_method`, `training.finetuning_methods.methods_of`, `training.finetuning_methods.train_with_method`, `training.optim.Amp`, `training.optim.build_optimizer`, `training.optim.determinism`, `training.optim.make_ema`, `training.options.DistributedConfig`, `training.options.OptimExtras`, `training.programs.LATENT_PROGRAMS`, `training.programs.MULTIMODAL_PROGRAMS`, `training.programs.PROGRAMS`, `training.programs.ProgramContext`, `training.programs.ProgramParams`, `training.programs.ProgramSetup`, `training.programs.ProgramSpec`, `training.programs.TOKEN_PROGRAMS`, `training.programs.get_program`, `training.programs.parse_options`, `training.programs.run_program`, `training.retention.DEFAULT_POLICY`, `training.retention.RetentionPolicy`, `training.retention.delete_checkpoints`, `training.retention.prune`, `training.retention.read_ledger`, `training.targets.stop_reason`, `training.targets.target_met`
 
 ### Depends on
 
-`platform.config`
+`platform.backends`, `platform.config`, `platform.first_party`
 
 ### Imported by
 
-`api.models`, `api.routes`, `api.schemas`, `common`, `config`, `controllers`, `engines.datasets`, `engines.model_studio`, `features.checkpoints`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.federated`, `features.inference`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `controllers`, `engines.data_collection`, `engines.datasets`, `engines.model_studio`, `features.checkpoints`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.deployment`, `features.evaluation`, `features.experiments`, `features.inference`, `features.monitoring`, `features.plugins`, `features.registry`, `features.rollouts`, `features.samples`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -49,14 +49,23 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 
 ### Tests
 
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/api/test_studio_capabilities.py`
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/boosting/test_boosting.py`
+- `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/deployment/test_gpu.py`
@@ -64,36 +73,54 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/deployment/test_stop_start.py`
 - `backend/tests/deployment/test_stored_inputs.py`
 - `backend/tests/federated/test_federated.py`
-- `backend/tests/ml/test_audio.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_distributed.py`
+- `backend/tests/generative/test_gan.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/generative/test_multimodal_generation.py`
+- `backend/tests/generative/test_training_pictures.py`
+- `backend/tests/generative/test_training_programs.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/llm/test_alignment.py`
+- `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/llm/test_qlora.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
-- `backend/tests/ml/test_forecasting.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_multimodal.py`
+- `backend/tests/ml/test_muon.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
-- `backend/tests/ml/test_timeseries.py`
-- `backend/tests/ml/test_video.py`
-- `backend/tests/ml/test_vlm_distributed.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/model_studio/test_data_seed.py`
+- `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
-- `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
+- `backend/tests/model_studio/test_language_programs.py`
+- `backend/tests/model_studio/test_language_templates.py`
+- `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
+- `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
-- `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/model_studio/test_training_options.py`
+- `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
-- `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_cloud_registry.py`
 - `backend/tests/pipeline_engine/test_deploy_network.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
@@ -107,6 +134,35 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/plugins/test_missing_plugin.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/point_cloud/test_point_cloud_plugin.py`
+- `backend/tests/registry/test_policy_reports.py`
+- `backend/tests/rl/test_rl_cql.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/rl/test_rl_policies.py`
+- `backend/tests/robotics/test_robotics_imitation.py`
+- `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_smolvla.py`
+- `backend/tests/robotics/test_robotics_world_model.py`
+- `backend/tests/sciml/test_sciml_content.py`
+- `backend/tests/sciml/test_sciml_equations.py`
+- `backend/tests/sciml/test_sciml_networks.py`
+- `backend/tests/scrapers/test_image_scraper.py`
+- `backend/tests/serving_pro/test_vllm_runtime.py`
 - `backend/tests/shared_memory/test_gang.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/timeseries/test_timeseries_plugin.py`
+- `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_conditions.py`
+- `backend/tests/video/test_guided_projects.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

@@ -107,16 +107,9 @@ async def get_available_sources() -> ListResourcesResponse:
     """Scrapers that can run together in one data collection job."""
     from backend.core.engines.data_collection.sources import SCRAPER_CLASSES
 
-    descriptions = {
-        "wikipedia": "Wikipedia articles (plain text)",
-        "arxiv": "arXiv paper titles and abstracts",
-        "web": "Web pages cited by Wikipedia on the topic, crawled up to max_depth",
-        "gutenberg": "Full public-domain books from Project Gutenberg",
-        "openlibrary": "Book descriptions from Open Library",
-    }
     return ListResourcesResponse(
         items=[
-            {"name": name, "kind": cls.kind, "label": cls.name, "description": descriptions.get(name, "")}
+            {"name": name, "kind": cls.kind, "label": cls.name, "description": cls.description}
             for name, cls in SCRAPER_CLASSES.items()
         ],
         user_id=None,

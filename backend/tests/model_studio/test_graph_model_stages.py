@@ -243,6 +243,18 @@ def _server(ctx: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(module.app)
 
 
+def test_a_body_that_is_not_json_is_refused_and_not_counted_as_an_error(
+    classifier: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ISS-0464: an image uploaded as a form made the server answer 500, which opened error-rate alerts."""
+    from backend.core.engines.ml.serving.deploy import build_context
+
+    client = _server(build_context(str(classifier[0]), tmp_path / "ctx"), monkeypatch)
+    upload = client.post("/predict", files={"file": ("a.png", b"\x89PNG\xff\xfe")})
+    assert upload.status_code == 422 and upload.json()["detail"][0]["loc"][0] == "body"
+    assert client.get("/metrics").json()["errors"] == 0
+
+
 def test_graph_server_predicts_table_rows(
     classifier: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -429,14 +441,27 @@ def test_a_training_step_supplies_its_dataset_downstream() -> None:
     assert _output_of(Node(), "data") == "/d.csv" and _output_of(Node(), "model") == "/m"
 
 
+def _export_onnx(model: Path, output: Path, data: Path | None = None) -> dict[str, Any]:
+    from first_party_plugins import registered
+
+    from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, run_method
+
+    pytest.importorskip("onnxruntime")
+    pytest.importorskip("onnxscript")
+    with registered("modelwright-onnx"):
+        method = OPTIMIZATIONS.get("onnx")
+        return run_method(method, str(model), output, 0.5, str(data) if data else None, lambda p, m: None)
+
+
 def test_onnx_export_runs_evaluates_and_deploys(
     classifier: tuple[Path, Path], image_model: tuple[Path, Path], tmp_path: Path
 ) -> None:
-    """ISS-0006: ONNX export is an optimization of graph models, checked with onnxruntime."""
+    """ISS-0006: ONNX export (the onnx plugin) is an optimization of graph models, checked with onnxruntime."""
     from backend.core.engines.ml.serving.deploy import DeploymentError, build_context
 
     model_dir, data = classifier
-    result = optimize_graph_model(str(model_dir), tmp_path / "onnx", "onnx", dataset_path=str(data))
+    result = _export_onnx(model_dir, tmp_path / "onnx", data)
+    assert result["optimization_type"] == "onnx"  # the id it had in the core: saved pipelines keep working
     assert result["format"] == "onnx"
     assert result["metrics"]["onnx_max_abs_diff"] < 1e-3
     assert result["metrics"]["accuracy_after"] == pytest.approx(result["metrics"]["accuracy_before"], abs=0.01)
@@ -453,12 +478,10 @@ def test_onnx_export_runs_evaluates_and_deploys(
     with pytest.raises(DeploymentError, match="exported to ONNX serves on the CPU"):  # CPU provider only
         build_context(str(tmp_path / "onnx"), tmp_path / "gpu-ctx", gpu=True)
 
-    images = optimize_graph_model(str(image_model[0]), tmp_path / "img-onnx", "onnx")
+    images = _export_onnx(image_model[0], tmp_path / "img-onnx")
     assert images["metrics"]["onnx_max_abs_diff"] < 1e-3
 
 
 def test_onnx_export_is_refused_for_language_models(tmp_path: Path) -> None:
-    from backend.core.engines.ml.optimization.optimize import optimize_model
-
     with pytest.raises(ValueError, match="Model Studio graph"):
-        optimize_model(str(tmp_path), tmp_path / "out", "onnx")
+        _export_onnx(tmp_path, tmp_path / "out")

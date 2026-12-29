@@ -2,7 +2,7 @@
 # (nginx.conf), so the app uses relative URLs and .env is not needed (it is excluded by .dockerignore).
 
 # Stage 1: build (Vite 8 needs Node 20.19+)
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Dev dependencies are needed: Vite and its plugins are build tools.

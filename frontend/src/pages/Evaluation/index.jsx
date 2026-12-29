@@ -5,23 +5,27 @@ import {
   Alert, Box, Button, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useNavigate, useParams } from 'react-router-dom';
-import { runLogsPath } from '../../navigation/objectRoutes';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { objectPath, runLogsPath } from '../../navigation/objectRoutes';
 import { Panel, SegmentedControl, StatTile, ToolbarActions, designTileSx } from '../../components/ui';
-import { COMPACT_TABLE_SX } from '../../components/ui/tableStyles';
+import { COMPACT_TABLE_SX, LIST_TABLE_SX, LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 import PageHeading from '../../components/ui/PageHeading';
 import ConfusionMatrix from '../../components/ui/ConfusionMatrix';
 import SliceTable from '../../components/ui/SliceTable';
 import { useApiData } from '../../hooks/useApiData';
+import { usePagedList } from '../../hooks/usePagedList';
+import LoadMore from '../../components/ui/LoadMore';
 import { errorText, PLANNED_ACTION_TEXT } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
-import { formatDelta, formatMetric, keyLabel } from '../../utils/metricFormat';
+import { reportTitle } from '../../utils/artifactName';
+import { formatDelta, formatMetric, keyLabel, metricNote } from '../../utils/metricFormat';
 import { getReport, listReports, reportPdf } from './api';
 import SampleThumb from './SampleThumb';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { ShareOutlined } from '@mui/icons-material';
 
-const reportTitle = (s) => (s.model_name ? `${s.model_name}${s.model_version ? ` v${s.model_version}` : ''}` : s.model_uri);
+// Where the model is stored, in the Artifacts column view.
+const modelHref = (uri) => `/dashboard?${new URLSearchParams({ tab: 'artifacts', category: 'model', artifact: uri })}`;
 const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const singular = (unit) => String(unit || 'samples').replace(/s$/, '');
 
@@ -80,6 +84,32 @@ const PerClass = ({ rows, insights }) => (
   </>
 );
 
+// What a text model answered, beside the right answer where there is one.
+const TextOutputs = ({ outputs }) => (
+  <Table size="small" aria-label="Sample outputs" sx={COMPACT_TABLE_SX}>
+    <TableHead>
+      <TableRow>
+        <TableCell sx={{ width: '34%' }}>Input</TableCell>
+        <TableCell>Expected</TableCell>
+        <TableCell>Output</TableCell>
+        <TableCell align="right">Exact</TableCell>
+      </TableRow>
+    </TableHead>
+    <TableBody>
+      {outputs.map((o, i) => (
+        <TableRow key={`${i}-${o.input}`} sx={{ '& td': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }}>
+          <TableCell>{o.input}</TableCell>
+          <TableCell>{o.expected.join('\n') || '—'}</TableCell>
+          <TableCell>{o.output}</TableCell>
+          <TableCell align="right" sx={{ color: o.correct === false ? 'warning.main' : 'text.secondary' }}>
+            {o.correct === null || o.correct === undefined ? '—' : (o.correct ? 'Yes' : 'No')}
+          </TableCell>
+        </TableRow>
+      ))}
+    </TableBody>
+  </Table>
+);
+
 const LeakageNote = ({ check, unit }) => {
   const one = singular(unit);
   const text = {
@@ -98,9 +128,71 @@ const LeakageNote = ({ check, unit }) => {
   );
 };
 
+// What a model got right and wrong on its test data: classes, sample outputs, slices, mistakes and the leakage check.
+function ModelResults({ data, labels, unit }) {
+  const [matrixMode, setMatrixMode] = useState('counts');
+  const navigate = useNavigate();
+  const cm = data.confusion_matrix;
+  const shortName = Object.fromEntries((cm?.labels || []).map((l, i) => [l, cm.short_labels?.[i] || l]));
+  return (
+    <>
+      {data.text_outputs?.length ? (
+        <Panel variant="card" title="Sample outputs" sx={{ pb: '8px' }}><TextOutputs outputs={data.text_outputs} /></Panel>
+      ) : (
+        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.15fr) minmax(0, 1fr)' } }}>
+          <Panel variant="card" title="Per class" sx={{ pb: '8px' }}>
+            {data.per_class.length
+              ? <PerClass rows={data.per_class} insights={data.insights} />
+              : <Typography variant="body2" color="text.secondary">Per-class metrics apply to classifiers only.</Typography>}
+          </Panel>
+          <Panel variant="card"
+            title="Confusion matrix"
+            actions={cm && (
+              <SegmentedControl variant="pill" ariaLabel="Matrix values" value={matrixMode} onChange={setMatrixMode}
+                                options={[{ id: 'counts', label: 'Counts' }, { id: 'rows', label: 'Row %' }]} />
+            )}
+          >
+            {cm
+              ? <ConfusionMatrix labels={cm.labels} matrix={cm.matrix} shortLabels={cm.short_labels} showToggle={false}
+                                 mode={matrixMode} onModeChange={setMatrixMode} scale="steps" cellHeight={34} labelWidth={70}
+                                 caption="Rows: true class · columns: predicted" />
+              : <Typography variant="body2" color="text.secondary">No confusion matrix for this task.</Typography>}
+          </Panel>
+        </Box>
+      )}
+
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
+        <Panel variant="card" title="Slices" sx={{ pb: '8px' }}>
+          <SliceTable slices={data.slices} labels={labels} metrics={Object.keys(data.slices[0]?.metrics || {}).slice(0, 1)}
+                      statusAs="delta" samplesLabel={keyLabel(unit)} sx={COMPACT_TABLE_SX} />
+        </Panel>
+        <Panel variant="card"
+          title="Hardest mistakes"
+          actions={data.mistakes_total > 0 && (
+            <Link component="button" sx={{ fontSize: 12, color: 'primary.dark', lineHeight: 'normal' }} underline="none" onClick={() => navigate(artifactsHref(data.report_uri))}>{`All ${data.mistakes_total}`}</Link>
+          )}
+        >
+          <Box sx={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {data.mistakes_preview.map((m) => {
+              const pair = `${shortName[m.true_class] || m.true_class} → ${shortName[m.predicted_class] || m.predicted_class}`;
+              return (
+                <Box key={m.sample_id} sx={{ display: 'flex', flexDirection: 'column', gap: '3px', width: 92 }}>
+                  <SampleThumb url={m.image_url} alt={m.file || m.sample_id} size={92} />
+                  <Typography sx={{ fontSize: 11, lineHeight: 'normal' }} title={`${m.true_class} → ${m.predicted_class}`}>{pair}</Typography>
+                  <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{`p = ${m.confidence.toFixed(2)}`}</Typography>
+                </Box>
+              );
+            })}
+          </Box>
+          {data.leakage_check && <LeakageNote check={data.leakage_check} unit={unit} />}
+        </Panel>
+      </Box>
+    </>
+  );
+}
+
 function Report({ reportId }) {
   const [compare, setCompare] = useState('previous_version');
-  const [matrixMode, setMatrixMode] = useState('counts');
   const [notice, setNotice] = useState(null);
   const navigate = useNavigate();
   const loader = useCallback(() => getReport(reportId, compare || undefined), [reportId, compare]);
@@ -141,10 +233,9 @@ function Report({ reportId }) {
   if (!data) return toolbar;
   const s = data.summary;
   const unit = s.sample_unit || 'samples';
-  const vs = data.baseline?.model_version ? `vs v${data.baseline.model_version}` : 'vs baseline';
+  const policy = s.task === 'policy'; // played in an environment: results per condition, no classes or mistakes
+  const vs = data.baseline?.model_version ? `vs v${data.baseline.model_version}` : policy ? 'vs previous' : 'vs baseline';
   const labels = Object.fromEntries((data.tiles || []).map((t) => [t.key, t.label]));
-  const cm = data.confusion_matrix;
-  const shortName = Object.fromEntries((cm?.labels || []).map((l, i) => [l, cm.short_labels?.[i] || l]));
 
   return (
     // The design's content padding is 16 px at the top, 2 px less than the shell's.
@@ -152,14 +243,14 @@ function Report({ reportId }) {
       {toolbar}
       <PageHeading
         title={`Evaluation report · ${reportTitle(s)}`}
-        subtitle={[`${keyLabel(s.split)} split of ${s.dataset_name}`, `${s.samples.toLocaleString()} ${unit}`,
+        subtitle={[policy ? `Played in ${s.dataset_name}` : `${keyLabel(s.split)} split of ${s.dataset_name}`, `${s.samples.toLocaleString()} ${unit}`,
           s.run_number ? `run #${s.run_number}` : null, shortDate(s.created_at)].filter(Boolean).join(' · ')}
       />
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
         {Object.entries(s.headline || {}).filter(([k]) => !labels[k]).map(([k, v]) => (
-          <StatTile key={k} sx={designTileSx} label={keyLabel(k)} value={formatMetric(v)}
+          <StatTile key={k} sx={designTileSx} label={s.headline_labels?.[k] || keyLabel(k)} value={formatMetric(v)}
                     hint={compare && typeof data.baseline?.headline?.[k] === 'number' ? `${formatDelta(v - data.baseline.headline[k])} ${vs}` : null} />
         ))}
         {data.tiles.map((t) => (
@@ -168,79 +259,90 @@ function Report({ reportId }) {
             sx={designTileSx}
             label={t.context ? `${t.label}, ${t.context}` : t.label}
             value={tileValue(t)}
-            hint={t.delta !== null && t.delta !== undefined && compare ? <TileDelta tile={t} vs={vs} /> : null}
+            hint={t.delta !== null && t.delta !== undefined && compare ? <TileDelta tile={t} vs={vs} /> : metricNote(t.key, t.value) || null}
           />
         ))}
       </Box>
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.15fr) minmax(0, 1fr)' } }}>
-        <Panel variant="card" title="Per class" sx={{ pb: '8px' }}>
-          {data.per_class.length
-            ? <PerClass rows={data.per_class} insights={data.insights} />
-            : <Typography variant="body2" color="text.secondary">Per-class metrics apply to classifiers only.</Typography>}
+      {policy ? (
+        <Panel variant="card" title="By condition" sx={{ pb: '8px' }}
+               actions={<Link component={RouterLink} to={objectPath({ kind: 'run', id: s.execution_id })} underline="none" sx={{ fontSize: 12, color: 'primary.dark' }}>Charts and replay in the run</Link>}>
+          <SliceTable slices={data.slices} labels={labels} sliceLabel="Condition" statusAs="delta" samplesLabel="Episodes" sx={COMPACT_TABLE_SX} />
         </Panel>
-        <Panel variant="card"
-          title="Confusion matrix"
-          actions={cm && (
-            <SegmentedControl variant="pill" ariaLabel="Matrix values" value={matrixMode} onChange={setMatrixMode}
-                              options={[{ id: 'counts', label: 'Counts' }, { id: 'rows', label: 'Row %' }]} />
-          )}
-        >
-          {cm
-            ? <ConfusionMatrix labels={cm.labels} matrix={cm.matrix} shortLabels={cm.short_labels} showToggle={false}
-                               mode={matrixMode} onModeChange={setMatrixMode} scale="steps" cellHeight={34} labelWidth={70}
-                               caption="Rows: true class · columns: predicted" />
-            : <Typography variant="body2" color="text.secondary">No confusion matrix for this task.</Typography>}
-        </Panel>
-      </Box>
-
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-        <Panel variant="card" title="Slices" sx={{ pb: '8px' }}>
-          <SliceTable slices={data.slices} labels={labels} metrics={Object.keys(data.slices[0]?.metrics || {}).slice(0, 1)}
-                      statusAs="delta" samplesLabel={keyLabel(unit)} sx={COMPACT_TABLE_SX} />
-        </Panel>
-        <Panel variant="card"
-          title="Hardest mistakes"
-          actions={data.mistakes_total > 0 && (
-            <Link component="button" sx={{ fontSize: 12, color: 'primary.dark', lineHeight: 'normal' }} underline="none" onClick={() => navigate(artifactsHref(data.report_uri))}>{`All ${data.mistakes_total}`}</Link>
-          )}
-        >
-          <Box sx={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            {data.mistakes_preview.map((m) => {
-              const pair = `${shortName[m.true_class] || m.true_class} → ${shortName[m.predicted_class] || m.predicted_class}`;
-              return (
-                <Box key={m.sample_id} sx={{ display: 'flex', flexDirection: 'column', gap: '3px', width: 92 }}>
-                  <SampleThumb url={m.image_url} alt={m.file || m.sample_id} size={92} />
-                  <Typography sx={{ fontSize: 11, lineHeight: 'normal' }} title={`${m.true_class} → ${m.predicted_class}`}>{pair}</Typography>
-                  <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{`p = ${m.confidence.toFixed(2)}`}</Typography>
-                </Box>
-              );
-            })}
-          </Box>
-          {data.leakage_check && <LeakageNote check={data.leakage_check} unit={unit} />}
-        </Panel>
-      </Box>
+      ) : <ModelResults data={data} labels={labels} unit={unit} />}
     </Box>
   );
 }
 
-// The design shows one report without a list pane: the one named in the URL (links from Models and Runs), else the
-// newest.
+// The list of reports (newest first): one row per evaluation, with the headline metrics; a row opens its report.
+function ReportList({ reports, more }) {
+  const navigate = useNavigate();
+  return (
+    <Panel title="Evaluations" bodySx={LIST_PANEL_BODY_SX}>
+      <Table size="small" aria-label="Evaluations" sx={LIST_TABLE_SX}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Model</TableCell>
+            <TableCell>Location</TableCell>
+            <TableCell>Tested on</TableCell>
+            <TableCell>Split</TableCell>
+            <TableCell align="right">Samples</TableCell>
+            <TableCell>Headline</TableCell>
+            <TableCell>Run</TableCell>
+            <TableCell>Date</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {reports.map((r) => (
+            <TableRow
+              key={r.report_id} hover tabIndex={0} role="link" aria-label={`Open the evaluation of ${reportTitle(r)}`}
+              onClick={() => navigate(`/evaluation/${encodeURIComponent(r.report_id)}`)}
+              onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/evaluation/${encodeURIComponent(r.report_id)}`); }}
+              sx={{ cursor: 'pointer' }}
+            >
+              <TableCell title={r.model_uri}>{reportTitle(r)}</TableCell>
+              <TableCell>
+                <Link component={RouterLink} to={modelHref(r.model_uri)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+                      title={`Open ${r.model_uri} in Artifacts`} aria-label={`Open the model of ${reportTitle(r)} in Artifacts`}>Open</Link>
+              </TableCell>
+              <TableCell>{r.dataset_name}</TableCell>
+              <TableCell>{r.split}</TableCell>
+              <TableCell align="right">{r.samples.toLocaleString()}</TableCell>
+              <TableCell>
+                {Object.entries(r.headline || {}).map(([k, v]) => `${r.headline_labels?.[k] || keyLabel(k)} ${formatMetric(v, 3)}`).join(' · ')}
+              </TableCell>
+              <TableCell>{r.run_number ? `Run #${r.run_number}` : '—'}</TableCell>
+              <TableCell>{shortDate(r.created_at)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {more && <LoadMore onMore={more.onMore} busy={more.busy} />}
+    </Panel>
+  );
+}
+
+// Evaluations are listed 50 at a time; the page's cursor is what the backend gave for the next one.
+const loadReportsPage = (cursor) => listReports(cursor ? { cursor } : {}).then((page) => ({ items: page.items, next: page.next_cursor }));
+const idOfReport = (r) => r.report_id;
+
+// /evaluation lists the evaluations; /evaluation/:reportId opens one (links from Models and Runs come here).
 export default function Evaluation() {
   const { reportId } = useParams();
-  const list = useApiData(listReports);
-  const reports = list.data?.items || [];
-  const selected = reportId || reports[0]?.report_id || null;
+  const list = usePagedList(loadReportsPage, 'evaluation|reports', idOfReport);
+  const reports = list.data || [];
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      {list.error && <Alert severity="error">{list.error}</Alert>}
-      {!selected && !list.loading && !list.error && (
+      {list.error && !reportId && <Alert severity="error">{list.error}</Alert>}
+      {reportId && <Report key={reportId} reportId={reportId} />}
+      {!reportId && list.loading && <Typography variant="body2" color="text.secondary">Loading evaluations…</Typography>}
+      {!reportId && !list.loading && !list.error && !reports.length && (
         <Typography variant="body2" color="text.secondary">
           No evaluation reports yet. Add an Evaluate step to a pipeline to create one.
         </Typography>
       )}
-      {selected && <Report key={selected} reportId={selected} />}
+      {!reportId && reports.length > 0 && <ReportList reports={reports} more={list.more} />}
     </Box>
   );
 }

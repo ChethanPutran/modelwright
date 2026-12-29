@@ -9,24 +9,14 @@ import PageHeading from '../../components/ui/PageHeading';
 import XYChart from '../../components/ui/XYChart';
 import useApiData from '../../hooks/useApiData';
 import usePlannedAction from '../../hooks/usePlannedAction';
-import { DIRECTION, STRATEGY, decadeTicks, etaText, halfDecadeDomain, objectiveText, paramSummary, paramValue } from './format';
+import { objectiveAxis } from '../../utils/chartAxis';
+import { DIRECTION, STRATEGY, byObjective, decadeTicks, etaText, halfDecadeDomain, objectiveText, paramSummary, paramValue } from './format';
 import { controlSweep, getSweep, getTrials, trainBest } from './api';
 import UsedByPipelines from '../Recipes/UsedByPipelines';
 import Can from '../../components/ui/Can.jsx';
 
 const LIVE = new Set(['running', 'paused', 'pending']);
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** The objective axis: from the 0.05 step below the lowest value to a little above the highest, gridded every 0.05. */
-function objectiveAxis(values) {
-  if (!values.length) return {};
-  const lo = Math.floor(Math.min(...values) * 20) / 20;
-  const max = Math.max(...values);
-  const hi = max + (max - lo) * 0.08;
-  const ticks = [];
-  for (let v = lo + 0.05; v <= hi + 1e-9; v += 0.05) ticks.push(Number(v.toFixed(2)));
-  return { yDomain: [lo, hi], yTicks: ticks, yFormat: (v) => v.toFixed(2) };
-}
 
 export default function SweepDetail({ sweepId }) {
   const navigate = useNavigate();
@@ -39,11 +29,11 @@ export default function SweepDetail({ sweepId }) {
   if (!s) return <LinearProgress />;
 
   const list = [...(trials.data || [])].sort((a, b) => a.number - b.number);
-  // The table lists the sweep's chosen trials in its order, or every trial by objective.
+  // The table lists the sweep's chosen trials in its order, or every trial, best first.
   const byNumber = new Map(list.map((t) => [t.number, t]));
   const tableRows = s.table_trials
     ? s.table_trials.map((n) => byNumber.get(n)).filter(Boolean)
-    : [...list].sort((a, b) => (b.objective_value ?? -Infinity) - (a.objective_value ?? -Infinity));
+    : [...list].sort(byObjective(s.objective.direction));
   const started = s.trials_completed + s.trials_running + s.trials_pruned + s.trials_failed;
   const space = s.search_space;
   const objective = s.objective;
@@ -107,7 +97,7 @@ export default function SweepDetail({ sweepId }) {
         <StatTile sx={designTileSx} label="Compute used" value={`${s.compute_hours} h`} hint={etaText(s.eta_seconds)} />
       </Box>
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <Panel variant="card" headerSx={cardHeadSx} title={`${xParam?.label || 'Parameter'} vs ${objective.label}`}
                actions={sizeParam && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{`dot size = ${sizeParam.label.toLowerCase()}`}</Box>}>
           <XYChart

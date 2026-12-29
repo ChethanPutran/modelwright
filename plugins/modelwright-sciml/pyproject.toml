@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-sciml"
+version = "0.1.0"
+description = "Modelwright plugin: scientific machine learning (physics-informed networks, neural operators, learned dynamics, small solvers)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`, numpy, scipy, torch and Pillow from it).
+dependencies = []
+
+[project.entry-points."modelwright.plugins"]
+sciml = "modelwright_sciml.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_sciml"

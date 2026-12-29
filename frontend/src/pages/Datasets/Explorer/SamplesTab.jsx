@@ -5,6 +5,7 @@ import { Box, Button, Chip, LinearProgress, ToggleButton, ToggleButtonGroup, Typ
 import { FileDetails, Panel } from '../../../components/ui';
 import useApiData from '../../../hooks/useApiData';
 import { getDetails, getSamples } from '../api';
+import EpisodesPanel from './EpisodesPanel';
 import SampleGrid from './SampleGrid';
 import SampleList from './SampleList';
 import RecordCards from './RecordCards';
@@ -14,7 +15,13 @@ import { FORMATS } from './formats';
 
 const VARIANTS = [['', 'All'], ['original', 'Original'], ['synthetic', 'Synthetic']];
 
-export default function SamplesTab({ datasetId, version, classes, isImage, modality, hasSynthetic = false }) {
+export default function SamplesTab(props) {
+  return props.modality === 'episodes'
+    ? <EpisodesPanel datasetId={props.datasetId} version={props.version} />
+    : <FileSamples {...props} />;
+}
+
+function FileSamples({ datasetId, version, classes, isMedia, modality, hasSynthetic = false }) {
   const formats = FORMATS[modality] || [];
   const [chosen, setChosen] = useState(null);
   const format = formats.some(([id]) => id === chosen) ? chosen : formats[0]?.[0] || 'raw';
@@ -25,7 +32,7 @@ export default function SamplesTab({ datasetId, version, classes, isImage, modal
   const key = `${version}|${label}|${variant}`;
   const loadSamples = useCallback(() => getSamples(datasetId, { version, label, variant }), [datasetId, version, label, variant]);
   const samples = useApiData(loadSamples);
-  const loadDetails = useCallback(() => (isImage ? Promise.resolve(null) : getDetails(datasetId)), [datasetId, isImage]);
+  const loadDetails = useCallback(() => (isMedia ? Promise.resolve(null) : getDetails(datasetId)), [datasetId, isMedia]);
   const details = useApiData(loadDetails);
   const extra = more.key === key ? more : { items: [], cursor: null };
   const items = [...(samples.data?.items || []), ...extra.items];
@@ -57,7 +64,7 @@ export default function SamplesTab({ datasetId, version, classes, isImage, modal
           {formats.map(([id, name]) => <ToggleButton key={id} value={id} sx={{ px: 1.5, textTransform: 'none' }}>{name}</ToggleButton>)}
         </ToggleButtonGroup>
       )}
-      {isImage ? (
+      {isMedia ? (
         <Panel title="Samples">
           {samples.loading && <LinearProgress />}
           {samples.error && <Typography color="error" variant="body2">{samples.error}</Typography>}

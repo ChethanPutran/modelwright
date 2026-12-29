@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-onnx"
+version = "0.1.0"
+description = "Modelwright plugin: ONNX export of Model Studio models, and ONNX Runtime to run exported ones"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend` and uses its PyTorch).
+dependencies = ["onnx>=1.23.0", "onnxruntime>=1.30.0", "onnxscript>=0.7.2"]
+
+[project.entry-points."modelwright.plugins"]
+onnx = "modelwright_onnx.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_onnx"

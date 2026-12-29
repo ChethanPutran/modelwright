@@ -19,19 +19,29 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `__init__.py`: Sample projects (d21 "Onboarding", ISS-0107): a project with a small generated dataset, a Model Studio graph where the sample needs one, and a saved pipeline ready to run. Everything is generated locally; nothing is downloaded.
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
-- `service.py`: Create a sample project: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
+- `data_language.py`: Generated language data for the samples: pairs of texts. Deterministic; the texts are made up. Same contract as ``data``.
+- `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
+- `data_media.py`: Parts of the generated picture and clip datasets, here and in the plugins: colours, the archive and its manifest.
+- `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.
+- `guided_logbooks.py`: The guided project "Ship's log": an encoder-decoder Transformer reads old logbook entries and writes the weather in them as clean records. The platform prepares the entries and the model graph; training and judging it are the user's.
+- `guided_wells.py`: The guided project "Safe wells": one problem taken through the whole platform. The user imports a messy survey, cleans it in a data pipeline, trains, tunes and compares models, and evaluates, registers, deploys and monitors the best one.
+- `guides.py`: The guided projects a user can build step by step, in the order the UI offers them.
+- `library.py`: The sample projects, in the order the UI offers them: every kind of data, each with a pipeline that runs on it.
+- `mp4.py`: Drawn frames as a small MP4 file, for the sample datasets of clips.
+- `service.py`: Create a sample project, or a new project from a pipeline template: the project, its generated dataset, a sized Model Studio graph and a saved pipeline.
+- `starters.py`: What a new project made from a pipeline template starts with (ISS-0495): the template's own steps, all of them, on a small generated dataset and with a Model Studio graph sized for it, so the project runs before the user brings data.
 
 ### Used by other packages (its public interface)
 
-`SampleNotFoundError`, `SampleProjects`, `catalog.sample`, `sample_projects`
+`DEFAULT_GUIDE_ID`, `SampleNotFoundError`, `SampleProjects`, `catalog.Guide`, `catalog.Sample`, `catalog.sample`, `guide`, `guided_projects`, `guides.GUIDES`, `library.SAMPLES`, `sample_projects`
 
 ### Depends on
 
-`engines.datasets`, `engines.model_studio`, `pipeline.engine`, `tenancy.identity`
+`engines.datasets`, `engines.ml.modalities`, `engines.model_studio`, `features.workspace`, `pipeline.engine`, `tenancy.identity`, `utils`
 
 ### Imported by
 
-`api.routes`, `dependencies`, `seed`
+`api.routes`, `features.plugins`, `dependencies`, `seed`
 
 ### Settings read
 
@@ -39,6 +49,20 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_project_from_template.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
+- `backend/tests/audio/test_joint_generation.py`
+- `backend/tests/generative/test_training_pictures.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/rl/test_rl_guided_project.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/robotics/test_robotics_content.py`
+- `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/sciml/test_sciml_content.py`
+- `backend/tests/video/test_conditions.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
 
 <!-- module-facts:end -->

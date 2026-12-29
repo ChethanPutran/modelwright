@@ -13,7 +13,7 @@ resume, DDP/FSDP, and the run record. A program implements ``TrainingProgram``:
 
 Register one with ``PROGRAMS.register(name, ProgramSpec(...))``; ``entry`` is ``"package.module:attr"``, imported when a
 run starts. ``kind="loop"`` entries are program classes run by the loop; ``kind="runner"`` entries are functions
-``(ProgramParams, RunHooks) -> dict`` for programs that own their loop (the built-in supervised and GAN trainers).
+``(ProgramParams, RunHooks) -> dict`` for programs that own their loop (the supervised and GAN trainers).
 """
 
 from __future__ import annotations
@@ -26,16 +26,20 @@ import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 
 import torch
 from torch import nn
 
+from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.pictures import PreviewClock
+from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
 from backend.core.engines.ml.training import distributed
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
+from backend.core.platform.first_party import install_hint, provider
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +68,8 @@ class ProgramParams:
     optimizer: str = "adamw"
     scheduler: str = "constant"
     grad_clip: float = 1.0
-    seed: int = 42
+    seed: int = 42  # initialisation, shuffling, noise and dropout
+    data_seed: int | None = None  # the validation split (None = seed)
     device: str = "auto"
     mixed_precision: str = "no"
     gradient_accumulation_steps: int = 1
@@ -106,6 +111,13 @@ class TrainingProgram(Protocol):
     ) -> dict[str, Any]: ...
 
 
+@runtime_checkable
+class MakesPictures(Protocol):
+    """A program whose model generates samples the loop saves as pictures while it trains (runtime/pictures.py)."""
+
+    def preview(self, model: nn.Module, ctx: ProgramContext) -> torch.Tensor | None: ...
+
+
 @dataclass(frozen=True)
 class ProgramSpec:
     name: str
@@ -127,43 +139,66 @@ PROGRAMS.register(
         kind="runner",
     ),
 )
+
 PROGRAMS.register(
-    "gan",
+    "language_modeling",
     ProgramSpec(
-        "gan",
-        "GAN",
-        "Generator against a discriminator submodel",
-        "backend.core.engines.model_studio.programs:run_gan",
-        kind="runner",
+        "language_modeling",
+        "Language modeling",
+        "Next-token cross-entropy on windows of a text corpus (GPT-style)",
+        "backend.core.engines.model_studio.language:LanguageModelingProgram",
     ),
 )
 PROGRAMS.register(
-    "vae",
+    "masked_language_modeling",
     ProgramSpec(
-        "vae",
-        "VAE",
-        "Reconstruction plus a KL term on the latent",
-        "backend.core.engines.model_studio.generative:VaeProgram",
+        "masked_language_modeling",
+        "Masked language modeling",
+        "BERT-style: predict 15 % masked tokens (80/10/10 rule)",
+        "backend.core.engines.model_studio.language:MaskedLanguageModelingProgram",
     ),
 )
 PROGRAMS.register(
-    "diffusion",
+    "records",
     ProgramSpec(
-        "diffusion",
-        "Diffusion (DDPM)",
-        "Noise prediction with a DDPM schedule and ancestral sampler",
-        "backend.core.engines.model_studio.generative:DiffusionProgram",
+        "records",
+        "Records with several inputs",
+        "Classification or regression on JSONL/CSV records; each graph input reads a field (numbers, text, images or the links of a network)",
+        "backend.core.engines.model_studio.records_program:RecordsProgram",
     ),
 )
 PROGRAMS.register(
-    "flow_matching",
+    "seq2seq",
     ProgramSpec(
-        "flow_matching",
-        "Flow matching",
-        "Velocity regression along straight paths from noise, Euler sampler",
-        "backend.core.engines.model_studio.generative:FlowMatchingProgram",
+        "seq2seq",
+        "Sequence to sequence",
+        "Encoder-decoder from a text or a picture (or both) to a text: teacher forcing, BLEU and exact match",
+        "backend.core.engines.model_studio.seq2seq_program:Seq2SeqProgram",
     ),
 )
+PROGRAMS.register(
+    "ctc",
+    ProgramSpec(
+        "ctc",
+        "Speech to text without a decoder (CTC)",
+        "Guesses a token or a blank for every moment of a recording; word and character error rate",
+        "backend.core.engines.model_studio.seq2seq_program:CtcProgram",
+    ),
+)
+
+
+# Programs of the modelwright-generative plugin that the training step has settings for.
+MULTIMODAL_PROGRAMS = ("multimodal_autoregressive", "multimodal_masked")  # tokens of a text and of one or two tokenizers
+TOKEN_PROGRAMS = ("token_autoregressive", "token_masked", *MULTIMODAL_PROGRAMS)  # those that need a tokenizer
+LATENT_PROGRAMS = ("diffusion", "flow_matching", *TOKEN_PROGRAMS)  # those that can work on an autoencoder's codes
+
+
+def get_program(name: str) -> ProgramSpec:
+    """The program; ProgramError naming the first-party plugin that brings it when it is not here."""
+    plugin = provider("training_program", name) if name not in PROGRAMS else None
+    if plugin is not None:
+        raise ProgramError(f"To train {plugin.provides['training_program'][name]!r}, {install_hint(plugin)}")
+    return PROGRAMS.get(name)
 
 
 def parse_options(spec: str) -> dict[str, Any]:
@@ -194,7 +229,7 @@ def _load_entry(entry: str) -> Any:
 def run_program(params: ProgramParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Run the named program (spawning ranks when ``params.distributed`` asks for it); returns the run record."""
     hooks = hooks or RunHooks()
-    spec = PROGRAMS.get(params.program)
+    spec = get_program(params.program)
     if not spec.available:
         raise ProgramError(f"The {spec.label} program is not built yet")
     if spec.kind == "runner":
@@ -345,6 +380,20 @@ def _loop(
         finally:
             model.train()
 
+    def save_preview() -> None:
+        """Pictures of the model as it is now (its average, with EMA), when the program makes any."""
+        if not is_main or not isinstance(program, MakesPictures):
+            return
+        model.eval()
+        try:
+            with torch.no_grad(), ema.applied(model) if ema else contextlib.nullcontext():
+                samples = program.preview(model, ctx)
+        finally:
+            model.train()
+        if samples is not None:
+            write_preview(samples, out_dir, step, sound=bool(getattr(program, "makes_sound", False)))
+
+    previews = PreviewClock(total_steps, start=step)
     model.train()
     hooks.report(
         5, f"Training {n_params:,} parameters ({device.type}{f', {dctx.world_size} processes' if dctx else ''})", {}
@@ -406,6 +455,8 @@ def _loop(
             {k: round(v, 5) if isinstance(v, float) else v for k, v in record.items()},
         )
         save_checkpoint(epoch)
+        if previews.due(step):
+            save_preview()
         if step >= total_steps:
             break
 
@@ -415,6 +466,7 @@ def _loop(
         distributed.load_full_state_dict(model, averaged, dctx)
     final = evaluate_after_ema(program, model, setup, ctx, amp)
     full = distributed.full_state_dict(model, dctx)
+    save_preview()
     if not is_main:
         return {"rank": dctx.rank if dctx else 0}
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -440,6 +492,8 @@ def _loop(
         "seconds": round(time.time() - started - paused_seconds, 2),
         "device": device.type,
         "optimizer": params.optimizer,
+        "seed": params.seed,
+        "data_seed": split_seed(params.data_seed, params.seed),
         "precision": amp.mode,
         "gradient_accumulation_steps": accumulation,
         "ema_decay": params.extras.ema_decay,

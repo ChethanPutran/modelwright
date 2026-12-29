@@ -1,20 +1,23 @@
 """Studio and home routes against real stores in a temporary runtime folder: template sizing, code sync, model
-import sources, sample projects, automations (with a fake platform and the scheduler's tick) and the onboarding
-dismissal."""
+import sources, sample projects and the onboarding dismissal."""
 
 from __future__ import annotations
 
 import asyncio
+import io
+import json
+import random
+import re
+import zipfile
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from statistics import mean
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.api.routes import automations as automation_routes
 from backend.api.routes import datasets as dataset_routes
 from backend.api.routes import model_import as import_routes
 from backend.api.routes import model_studio as studio_routes
@@ -29,13 +32,18 @@ from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.engines.model_studio.templates import get_template
 from backend.core.engines.model_studio.validator import analyze
-from backend.core.features.automations import AutomationService, get_automation_store, reset_automation_store, tick
-from backend.core.features.samples import SampleProjects
+from backend.core.features.samples import (
+    SampleProjects,
+    data,
+    data_logbooks,
+)
+from backend.core.features.workspace import empty_states
 from backend.core.features.workspace import store as workspace_store
+from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity import store as identity
-from backend.core.tenancy.preferences import reset_preference_store
+from backend.core.tenancy.preferences import get_preference_store, reset_preference_store
 from backend.dependencies import studio as studio_deps
 
 from .test_workspace import ORCHESTRATOR
@@ -43,56 +51,11 @@ from .test_workspace import ORCHESTRATOR
 API = "/api/v1"
 
 
-class FakePlatform:
-    """Runs and pipelines in memory; records started pipelines and promotions."""
-
-    def __init__(self) -> None:
-        self.run_list: list[dict[str, Any]] = []
-        self.started: list[str] = []
-        self.promoted: list[tuple[str, str]] = []
-
-    async def runs(self, project_id: str) -> list[dict[str, Any]]:
-        return list(self.run_list)
-
-    async def run(self, execution_id: str) -> dict[str, Any] | None:
-        return next((r for r in self.run_list if r["execution_id"] == execution_id), None)
-
-    async def pipelines(self, project_id: str) -> dict[str, str]:
-        return {"pl_1": "nightly"}
-
-    async def datasets(self, project_id: str) -> list[dict[str, Any]]:
-        return []
-
-    async def item_count(self, meta: dict[str, Any]) -> int | None:
-        return None
-
-    async def quality_problems(self, meta: dict[str, Any]) -> list[str]:
-        return []
-
-    async def start_pipeline(self, project_id: str, pipeline_id: str, run_as: str) -> str:
-        execution_id = f"e{len(self.started) + 1}"
-        self.started.append(pipeline_id)
-        self.run_list.insert(
-            0, {"execution_id": execution_id, "pipeline_id": pipeline_id, "status": "running", "run_number": 7}
-        )
-        return execution_id
-
-    async def promote_if_better(
-        self, project_id: str, execution_id: str, model_name: str, metric: str
-    ) -> tuple[str, str]:
-        self.promoted.append((execution_id, model_name))
-        return "promoted", "Promoted v2"
-
-
-PLATFORM = FakePlatform()
-
-
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     for reset in (
         identity.reset_identity_store,
         workspace_store.reset_workspace_store,
-        reset_automation_store,
         reset_preference_store,
     ):
         asyncio.run(reset())
@@ -100,7 +63,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(settings, "API_TOKENS", "")
     monkeypatch.setattr(settings, "OIDC_ISSUER", "")
     graphs = ModelGraphStore(tmp_path / "graphs")
-    datasets = DatasetStore(tmp_path / "uploads", 2**22)
+    datasets = DatasetStore(tmp_path / "uploads", 2**23)
     monkeypatch.setattr(studio_routes._controller, "store", graphs)
     monkeypatch.setattr(studio_routes._controller, "dataset_store", datasets)
     monkeypatch.setattr(dataset_routes, "_controller", DatasetController(datasets))
@@ -111,7 +74,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     store = RunStore(settings.RUN_STORE_URL)
     asyncio.run(store.start())
     ORCHESTRATOR.run_store = store
-    PLATFORM.__init__()
     app = FastAPI()
     app.add_middleware(auth.TokenAuthMiddleware, prefix=API)
     for router in (
@@ -122,12 +84,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
         authoring_routes.router,
         import_routes.router,
         sample_routes.router,
-        automation_routes.router,
     ):
         app.include_router(router, prefix=API)
-    app.dependency_overrides[studio_deps.get_automation_service] = lambda: AutomationService(
-        get_automation_store(), PLATFORM
-    )
     app.dependency_overrides[studio_deps.get_sample_projects] = lambda: SampleProjects(
         identity.get_identity_store(), datasets, graphs, workspace_store.get_workspace_store()
     )
@@ -137,7 +95,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     for reset in (
         identity.reset_identity_store,
         workspace_store.reset_workspace_store,
-        reset_automation_store,
         reset_preference_store,
     ):
         asyncio.run(reset())
@@ -215,7 +172,7 @@ def test_import_sources_route_lists_python_files_as_disabled(client: TestClient)
 
 def test_sample_project_creates_project_dataset_graph_and_pipeline(client: TestClient) -> None:
     samples = {s["id"]: s for s in client.get(f"{API}/sample-projects").json()}
-    assert set(samples) == {"shapes", "house_prices", "tiny_stories"} and all(s["available"] for s in samples.values())
+    assert {"shapes", "house_prices", "tiny_stories"} <= set(samples) and all(s["available"] for s in samples.values())
     response = client.post(f"{API}/sample-projects/house_prices/instantiate")
     assert response.status_code == 202, response.text
     created = response.json()
@@ -243,116 +200,189 @@ def test_onboarding_dismissal_is_remembered(client: TestClient) -> None:
     assert client.get(f"{API}/onboarding").json()["dismissed"] is True
 
 
-# --- automations ----------------------------------------------------------------------------------------------------
-
-WRITE = {
-    "name": "Nightly",
-    "enabled": True,
-    "trigger": {"type": "schedule", "config": {"cron": "0 2 * * *"}},
-    "conditions": [{"type": "no_active_run", "config": {"pipeline_id": "pl_1"}}],
-    "actions": [
-        {"type": "run_pipeline", "config": {"pipeline_id": "pl_1"}},
-        {"type": "promote_if_better", "config": {"model_name": "retina"}},
-        {"type": "notify", "config": {}},
-    ],
-}
+def test_tour_completion_is_remembered_apart_from_the_dismissal(client: TestClient) -> None:
+    first = client.get(f"{API}/onboarding").json()
+    assert first["tour_completed"] is False and first["tour_completed_at"] is None
+    done = client.post(f"{API}/onboarding/tour/complete").json()
+    assert done["tour_completed"] is True and done["tour_completed_at"]
+    assert done["dismissed"] is False
+    again = client.post(f"{API}/onboarding/tour/complete").json()
+    assert again["tour_completed_at"] == done["tour_completed_at"]
 
 
-def test_automation_crud_with_revisions_and_project_isolation(client: TestClient) -> None:
-    catalog = client.get(f"{API}/automations/catalog").json()
-    assert {t["id"] for t in catalog["triggers"] if not t["disabled"]} == {
-        "schedule",
-        "run_completed",
-        "dataset_change",
-        "target_not_met",
-        "drift",
-        "dependency_changed",
+def test_tour_completion_and_notification_choices_keep_each_other(client: TestClient) -> None:
+    async def both_orders() -> None:
+        store = get_preference_store()
+        await store.complete_tour("ada")
+        await store.set_disabled_notification_kinds("ada", ["run_failed"])
+        assert await store.tour_completed_at("ada") is not None
+        await store.set_disabled_notification_kinds("grace", ["run_failed"])
+        await store.complete_tour("grace")
+        assert await store.disabled_notification_kinds("grace") == ["run_failed"]
+        assert await store.tour_completed_at("someone-else") is None
+
+    asyncio.run(both_orders())
+
+
+FRONTEND = Path(__file__).parents[3] / "frontend" / "src"
+
+
+def _tour_steps(client: TestClient) -> list[dict[str, Any]]:
+    tour = client.get(f"{API}/onboarding/tour").json()
+    assert all(tour[k]["title"] and tour[k]["text"] for k in ("welcome", "finish", "finish_without_project"))
+    return [step for section in tour["steps"] for step in (section, *section["features"])]
+
+
+def test_tour_explains_how_to_use_every_sidebar_row(client: TestClient) -> None:
+    sidebar = (FRONTEND / "navigation" / "sections.js").read_text(encoding="utf-8")
+    sidebar = sidebar.split("export const SECTIONS")[1].split("];")[0]
+    expected = {
+        block.split("'")[0]: re.findall(r"\{ id: '([^']+)', label: '([^']+)'", block)
+        for block in sidebar.split("\n    id: '")[1:]
     }
-    created = client.post(f"{API}/automations", json=WRITE)
-    assert created.status_code == 201, created.text
-    automation = created.json()
-    assert automation["trigger"]["config_labels"]["cron"].startswith("day at 02:00")
-    assert len(automation["next_checks"]) == 3 and automation["actions"][0]["summary"] == "Run pipeline nightly"
-    path = f"{API}/automations/{automation['id']}"
-    saved = client.put(path, json={**WRITE, "name": "Nightly 2", "base_revision": 1})
-    assert saved.status_code == 200 and saved.json()["revision"] == 2
-    assert client.put(path, json={**WRITE, "base_revision": 1}).status_code == 409
-    paused = client.patch(path, json={"enabled": False}).json()
-    assert paused["status"] == "paused"
-    elsewhere = {"X-Project-Id": _other_project(client)}
-    assert client.get(path, headers=elsewhere).status_code == 404
-    assert client.get(f"{API}/automations", headers=elsewhere).json() == []
-    bad = {**WRITE, "trigger": {"type": "webhook", "config": {}}}
-    assert client.post(f"{API}/automations", json=bad).status_code == 400
-    bad_cron = {**WRITE, "trigger": {"type": "schedule", "config": {"cron": "every day"}}}
-    assert client.post(f"{API}/automations", json=bad_cron).status_code == 400
-    assert client.delete(path).status_code == 204
-    assert client.get(path).status_code == 404
+    steps = {s["target"]: s["features"] for s in client.get(f"{API}/onboarding/tour").json()["steps"]}
+    rows = {k: [(f["target"], f["title"]) for f in steps[k] if f["page"] == f["target"]] for k in expected}
+    assert expected and rows == expected
+    assert all(f["how"] for k in expected for f in steps[k])
 
 
-def test_an_automation_must_name_a_pipeline_and_dataset_that_exist(client: TestClient) -> None:
-    """ISS-0271: the references are looked up in the project when the automation is saved, not when it fires."""
-    ghost = {**WRITE, "actions": [{"type": "run_pipeline", "config": {"pipeline_id": "pl_nope"}}]}
-    refused = client.post(f"{API}/automations", json=ghost)
-    assert refused.status_code == 400 and "pipeline that does not exist" in refused.json()["detail"]
-    assert "pl_nope" in refused.json()["detail"] and client.get(f"{API}/automations").json() == []
-    condition = {**WRITE, "conditions": [{"type": "no_active_run", "config": {"pipeline_id": "pl_gone"}}]}
-    assert "condition" in client.post(f"{API}/automations", json=condition).json()["detail"]
-    trigger = {**WRITE, "trigger": {"type": "dataset_change", "config": {"dataset_id": "ds_nope", "min_new_rows": 5}}}
-    assert "dataset that does not exist" in client.post(f"{API}/automations", json=trigger).json()["detail"]
-
-    created = client.post(f"{API}/automations", json=WRITE).json()  # the known pipeline is accepted
-    path = f"{API}/automations/{created['id']}"
-    stale = client.put(path, json={**ghost, "base_revision": 1})
-    assert stale.status_code == 400 and "pl_nope" in stale.json()["detail"]
-    assert client.get(path).json()["revision"] == 1
-
-
-def test_run_now_starts_the_pipeline_and_finishes_after_it(client: TestClient) -> None:
-    automation = client.post(f"{API}/automations", json=WRITE).json()
-    runs_path = f"{API}/automations/{automation['id']}/runs"
-    run = client.post(runs_path)
-    assert run.status_code == 202, run.text
-    assert run.json()["result"] == "running" and run.json()["execution_id"] == "e1" and run.json()["run_number"] == 7
-    skipped = client.post(runs_path).json()  # the first run is still active
-    assert skipped["result"] == "skipped"
-    engine = AutomationService(get_automation_store(), PLATFORM).engine
-    PLATFORM.run_list[0].update(status="completed", ended_at=datetime.now(UTC).isoformat())
-    asyncio.run(tick(engine))
-    history = client.get(runs_path).json()["items"]
-    assert [r["result"] for r in history] == ["skipped", "promoted"]
-    assert PLATFORM.promoted == [("e1", "retina")]
-    notes = client.get(f"{API}/notifications").json()
-    [note] = [n for n in notes["items"] if n["kind"] == "automation_finished"]
-    assert note["text"] == "Promoted v2" and note["target"] == {"kind": "run", "id": "e1", "label": "Nightly"}
+def test_tour_opens_known_pages_and_names_controls_that_exist(client: TestClient) -> None:
+    pages = set(re.findall(r"\{ id: '([^']+)'", (FRONTEND / "navigation" / "sections.js").read_text(encoding="utf-8")))
+    steps = _tour_steps(client)
+    assert {s["page"] for s in steps if s["page"]} <= pages
+    # Buttons of empty screens are named by the backend.
+    texts = [f.read_text(encoding="utf-8") for f in FRONTEND.rglob("*") if f.suffix in {".js", ".jsx"}]
+    texts.append(json.dumps(empty_states.__dict__, default=str))
+    source = "\n".join(texts)
+    for guide in client.get(f"{API}/onboarding/tour").json()["guided_projects"]:
+        assert {s["page"] for s in guide["steps"]} <= pages
+        steps += guide["steps"]
+    # Named by the backend, or put together from a number.
+    elsewhere = {"Search Hugging Face Hub", "Epochs", "Preview 200 rows", "Promote v1"}
+    controls = {c for s in steps for h in s["how"] for c in h["controls"]} - elsewhere
+    assert controls and [c for c in sorted(controls) if c not in source] == []
 
 
-def test_scheduler_fires_due_schedules_and_finished_runs(client: TestClient) -> None:
-    schedule = {**WRITE, "conditions": [], "actions": [{"type": "notify", "config": {}}]}
-    automation = client.post(f"{API}/automations", json=schedule).json()
-    on_run = {
-        **schedule,
-        "name": "After a run",
-        "trigger": {"type": "run_completed", "config": {"pipeline_id": "pl_1", "outcome": "failed"}},
-    }
-    second = client.post(f"{API}/automations", json=on_run).json()
-    engine = AutomationService(get_automation_store(), PLATFORM).engine
-    now = datetime.now(UTC)
-    assert asyncio.run(tick(engine, now)) == 0  # nothing due yet
-    PLATFORM.run_list.append(
-        {
-            "execution_id": "e9",
-            "pipeline_id": "pl_1",
-            "status": "failed",
-            "run_number": 9,
-            "ended_at": (now + timedelta(minutes=1)).isoformat(),
-        }
+def test_guided_project_prepares_data_and_model_but_no_pipeline(client: TestClient) -> None:
+    guide = client.get(f"{API}/onboarding/tour").json()["guided_project"]
+    response = client.post(f"{API}/sample-projects/guided/start")
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    [dataset] = client.get(f"{API}/datasets", headers=headers).json()
+    [graph] = client.get(f"{API}/model-graphs", headers=headers).json()
+    assert graph["id"] == started["graph_id"]
+    training = started["stages"]["training"]
+    assert (training["model_graph"], training["dataset_path"]) == (graph["id"], dataset["path"])
+    # Every stage a step offers has its settings, and the user has to add it before going on.
+    offered = {s["stage"]: s["done_when"] for s in guide["steps"] if s["stage"]}
+    assert offered == {stage: f"{stage}_added" for stage in started["stages"]}
+    again = client.post(f"{API}/sample-projects/guided/start").json()
+    assert again["project_id"] != started["project_id"]
+
+
+def test_a_guided_project_that_cannot_be_filled_is_removed(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = {p["id"] for p in client.get(f"{API}/projects").json()}
+
+    def fail(*_: Any) -> None:
+        raise ValueError("no graph")
+
+    monkeypatch.setattr(SampleProjects, "_graph", fail)
+    assert client.post(f"{API}/sample-projects/guided/start").status_code == 400
+    assert {p["id"] for p in client.get(f"{API}/projects").json()} == before
+
+
+def test_guided_wells_leaves_the_import_to_the_user_and_sizes_the_model_for_it(client: TestClient) -> None:
+    [guide] = [g for g in client.get(f"{API}/onboarding/tour").json()["guided_projects"] if g["id"] == "safe_wells"]
+    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "safe_wells"})
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    assert client.get(f"{API}/datasets", headers=headers).json() == []
+    graph = client.get(f"{API}/model-graphs/{started['graph_id']}", headers=headers).json()
+    [definition] = graph["package"]["definitions"].values()
+    assert definition["inputs"][0]["type"]["shape"] == ["B", len(data.WELL_READINGS)]
+    # What the user makes later is named in braces for the UI to fill in; every step's button has its material.
+    assert started["stages"]["training"] | {"recipe": "{recipe}", "dataset_path": "{clean_dataset}"} == (
+        started["stages"]["training"]
     )
-    assert asyncio.run(tick(engine, now + timedelta(days=1, minutes=1))) == 2
-    first_runs = client.get(f"{API}/automations/{automation['id']}/runs").json()["items"]
-    assert first_runs[0]["result"] == "succeeded" and first_runs[0]["trigger_summary"].startswith("Scheduled")
-    second_runs = client.get(f"{API}/automations/{second['id']}/runs").json()["items"]
-    assert second_runs[0]["trigger_summary"] == "Run #9 failed"
+    assert all(started["materials"].values())
+    assert len(started["materials"]["request"]["inputs"]) >= 50, "monitoring measures no drift on fewer inputs"
+    assert {s["stage"] for s in guide["steps"] if s["stage"]} == set(started["stages"])
+    file = client.get(f"{API}/sample-projects/guided/safe_wells/data")
+    assert file.content == data.wells_csv()[1] and 'filename="wells.csv"' in file.headers["content-disposition"]
+
+
+def test_an_unknown_guide_and_one_without_a_file_are_not_found(client: TestClient) -> None:
+    assert client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "nope"}).status_code == 404
+    assert client.get(f"{API}/sample-projects/guided/nope/data").status_code == 404
+    assert client.get(f"{API}/sample-projects/guided/hidden_planets/data").status_code == 404
+
+
+def test_well_data_is_deterministic_and_as_messy_as_the_guide_says() -> None:
+    _, content = data.wells_csv()
+    assert content == data.wells_csv()[1]
+    header, *rows = content.decode().splitlines()
+    assert header.split(",") == ["village", *data.WELL_READINGS, "water"]
+    assert len(set(rows)) < len(rows), "some wells are entered twice"
+    assert any("" in row.split(",") for row in rows), "some readings are missing"
+    unsafe = mean(row.endswith(",unsafe") for row in rows)
+    assert 0.4 < unsafe < 0.6, "the guide says about half"
+
+
+def test_starlight_data_is_deterministic_and_only_planets_dip() -> None:
+    def pictures() -> dict[str, bytes]:
+        archive = zipfile.ZipFile(io.BytesIO(data.starlight_zip()[1]))
+        return {name: archive.read(name) for name in archive.namelist()}
+
+    assert pictures() == pictures() and len(pictures()) == len(data.STAR_CLASSES) * data.STARS_PER_CLASS
+
+    def deepest_dip(planet: bool, seed: int) -> float:
+        return -min(data._brightness(random.Random(seed), planet))
+
+    dips = [mean(deepest_dip(planet, seed) for seed in range(50)) for planet in (True, False)]
+    assert dips[0] > 2 * dips[1]
+
+
+def test_guided_logbooks_start_with_forms_within_the_stages_limits(client: TestClient) -> None:
+    response = client.post(f"{API}/sample-projects/guided/start", params={"guide_id": "ships_log"})
+    assert response.status_code == 201, response.text
+    started = response.json()
+    headers = {"X-Project-Id": started["project_id"]}
+    [dataset] = client.get(f"{API}/datasets", headers=headers).json()
+    assert dataset["name"] == "ships_log.jsonl"
+    training = started["stages"]["training"]
+    assert training["graph_task"] == "seq2seq" and training["model_graph"] == started["graph_id"]
+    build_job("training", training, "Training")
+    assert started["stages"]["evaluation"]["dataset_path"] == training["dataset_path"]
+
+
+def test_logbook_entries_fit_the_model_and_agree_with_their_records() -> None:
+    name, content = data_logbooks.logbook_jsonl()
+    assert (name, content) == data_logbooks.logbook_jsonl()
+    rows = [json.loads(line) for line in content.decode().splitlines()]
+    assert len(rows) == data_logbooks.LOG_ENTRIES
+    for row in rows:
+        assert max(len(row["source"].encode()), len(row["target"].encode())) < 64  # the template's length, end mark included
+        day, wind, force, bar, sky = (part.split("=")[-1] for part in row["target"].split(" "))
+        entry = row["source"].lower()
+        assert day[:4] in entry and bar in entry and sky in entry
+        assert data_logbooks.WINDS[int(force)] in entry and (wind == "-") == (force == "0")
+
+
+def test_a_viewer_may_record_their_own_tour() -> None:
+    assert auth.action_for("POST", "/onboarding/tour/complete") == "read"
+
+
+def test_sample_zips_do_not_carry_the_time_they_were_made() -> None:
+    import io
+    import zipfile
+
+    from backend.core.features.samples import data
+
+    for make_zip in (data.shapes_zip, data.starlight_zip):
+        with zipfile.ZipFile(io.BytesIO(make_zip()[1])) as archive:
+            assert {entry.date_time for entry in archive.infolist()} == {(1980, 1, 1, 0, 0, 0)}
 
 
 @pytest.mark.parametrize("sample_id", ["shapes", "house_prices", "tiny_stories"])

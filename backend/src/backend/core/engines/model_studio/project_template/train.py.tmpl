@@ -44,7 +44,8 @@ def train(cfg: dict) -> dict:
     torch.manual_seed(cfg["seed"])
     device = torch.device("cuda" if cfg["device"] != "cpu" and torch.cuda.is_available() else "cpu")
     x, y, spec = load_dataset(cfg["data"], cfg["target_column"], cfg["task"], cfg["input_shape"])
-    val_idx, train_idx = split_indices(len(x), cfg["validation_split"], cfg["seed"])
+    split_seed = cfg["seed"] if cfg.get("data_seed") is None else cfg["data_seed"]
+    val_idx, train_idx = split_indices(len(x), cfg["validation_split"], split_seed)
     if spec.kind == "tabular":
         mean, std = x[train_idx].mean(axis=0), x[train_idx].std(axis=0)
         std[std == 0] = 1.0

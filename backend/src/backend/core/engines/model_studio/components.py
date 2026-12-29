@@ -38,7 +38,7 @@ Rule = Callable[[ShapeEnv, Params, Inputs], dict[str, TensorType]]
 @dataclass
 class Param:
     name: str
-    kind: str  # int | float | bool | enum | int_or_pair | padding | int_list | optional_int
+    kind: str  # int | float | bool | enum | int_or_pair | padding | int_list | optional_int | text | json
     default: Any = REQUIRED
     minimum: float | None = None
     maximum: float | None = None
@@ -80,6 +80,10 @@ class Param:
             }
         elif self.kind == "int_list":
             base = {"type": "array", "items": {"type": "integer"}}
+        elif self.kind == "text":
+            base = {"type": "string"}
+        elif self.kind == "json":
+            base = {"type": "object"}
         else:
             raise ValueError(f"Unknown param kind {self.kind}")
         if self.minimum is not None:
@@ -102,6 +106,7 @@ class PortSpec:
     name: str
     dtype: str = "floating"  # floating | integral | any
     rank: str = ""  # human description such as "[B, C, H, W]"
+    optional: bool = False  # may stay unconnected: the shape rule does not get it and the lowering is passed None
 
 
 @dataclass
@@ -121,9 +126,12 @@ class Component:
     checks: list[tuple[Callable[[Params], bool], str, str]] = field(default_factory=list)
     docs_url: str = ""
     color: str = "#64748b"
+    icon: str = ""  # a drawing of the UI's designIcons; empty: its category's
     inline: list[str] = field(default_factory=list)
     helpers: tuple[str, ...] = ()  # helper modules from component_packs.HELPERS that the lowering uses
+    optional_helpers: dict[str, Callable[[Params], bool]] = field(default_factory=dict)  # helpers some params need
     helper_sources: dict[str, str] = field(default_factory=dict)  # helpers of its own (a custom component's class)
+    weight_shape: Callable[[Params], tuple[int, ...]] | None = None  # the ``weight`` another node may share
     available: bool = True  # False: an optional dependency is missing; shown in the palette as unavailable
     disabled_note: str = ""  # why it is unavailable
 
@@ -141,7 +149,10 @@ class Component:
             "label": self.label,
             "summary": self.summary,
             "docs_url": self.docs_url,
-            "inputs": [{"name": p.name, "dtype": p.dtype, "shape": p.rank} for p in self.inputs],
+            "inputs": [
+                {"name": p.name, "dtype": p.dtype, "shape": p.rank, **({"optional": True} if p.optional else {})}
+                for p in self.inputs
+            ],
             "outputs": [{"name": n} for n in self.outputs],
             "params_schema": {
                 "type": "object",
@@ -150,7 +161,7 @@ class Component:
                 "x-order": [p.name for p in self.params],
             },
             "rules": [{"message": message} for _, message, _ in self.checks],
-            "ui": {"color": self.color, "inline_params": self.inline},
+            "ui": {"color": self.color, "inline_params": self.inline, "icon": self.icon or icon_of(self.category)},
             "available": self.available,
             "disabled_note": self.disabled_note,
         }
@@ -231,6 +242,14 @@ def _coerce(p: Param, value: Any) -> Any:
         if not isinstance(value, list | tuple):
             raise ParamError(p.name, f"{p.name} must be a list of integers, got {value!r}")
         return [_as_int(p.name, v) for v in value]
+    if p.kind == "text":
+        if not isinstance(value, str):
+            raise ParamError(p.name, f"{p.name} must be text, got {value!r}")
+        return value
+    if p.kind == "json":
+        if not isinstance(value, dict):
+            raise ParamError(p.name, f"{p.name} must be an object, got {value!r}")
+        return value
     raise ParamError(p.name, f"Unsupported parameter kind {p.kind}")
 
 
@@ -437,6 +456,15 @@ def _conv_transpose2d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorTy
     k, s, pad, op = p["kernel_size"], p["stride"], p["padding"], p["output_padding"]
     spatial = [(x.shape[2 + a] - 1) * s[a] - 2 * pad[a] + (k[a] - 1) + op[a] + 1 for a in range(2)]
     return {"out": x.with_shape([x.shape[0], sp.Integer(p["out_channels"]), *spatial])}
+
+
+def _conv_transpose1d(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    expect_floating(x, "x", "ConvTranspose1d")
+    expect_rank(x, (3,), "x", "[B, C, L]")
+    expect_dim(env, x, 1, p["in_channels"], "in_channels", "x", "ConvTranspose1d")
+    length = (x.shape[2] - 1) * p["stride"] - 2 * p["padding"] + p["kernel_size"] + p["output_padding"]
+    return {"out": x.with_shape([x.shape[0], sp.Integer(p["out_channels"]), length])}
 
 
 def _pool2d(label: str) -> Rule:
@@ -724,6 +752,17 @@ def _select(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
     return {"out": x.with_shape([d for k, d in enumerate(x.shape) if k != axis])}
 
 
+def _narrow(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
+    x = i["x"]
+    axis = _norm_axis(p["dim"], x.rank, "dim")
+    size = env.concrete(x.shape[axis])
+    if size is not None and p["start"] + p["length"] > size:
+        raise ShapeError(
+            "E-SHAPE-002", f"narrow takes {p['start']} to {p['start'] + p['length']}, but the size is {size}", port="x"
+        )
+    return {"out": x.with_shape([sp.Integer(p["length"]) if k == axis else d for k, d in enumerate(x.shape)])}
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # Parameter counts
 # --------------------------------------------------------------------------------------------------------------------
@@ -744,6 +783,35 @@ def _rnn_count(gates: int) -> Callable[[Params], int]:
 
 def _mha_count(e: int, bias: bool) -> int:
     return 4 * e * e + (4 * e if bias else 0)
+
+
+def _kv_heads(p: Params) -> int:
+    return int(p["num_kv_heads"] or p["num_heads"])
+
+
+def _attention_helper(p: Params) -> bool:
+    """Grouped-query heads or rotary positions need ``MgirAttention``; otherwise ``MgirMultiheadAttention`` is used."""
+    return bool(p["rope"]) or _kv_heads(p) != p["num_heads"]
+
+
+def _attention_count(p: Params) -> int:
+    e, bias = int(p["embed_dim"]), bool(p["bias"])
+    if not _attention_helper(p):
+        return _mha_count(e, bias)
+    kv = _kv_heads(p) * (e // int(p["num_heads"]))
+    return 2 * e * e + 2 * e * kv + ((2 * e + 2 * kv) if bias else 0)
+
+
+def _attention_member(p: Params) -> str:
+    if _attention_helper(p):
+        return (
+            f"MgirAttention({p['embed_dim']}, {p['num_heads']}, {_kv_heads(p)}, causal={p['causal']!r}, "
+            f"rope={p['rope']!r}, rope_base={p['rope_base']!r}, dropout={p['dropout']!r}, bias={p['bias']!r})"
+        )
+    return (
+        f"MgirMultiheadAttention({p['embed_dim']}, {p['num_heads']}"
+        f"{_kwargs(p, {'causal': False, 'dropout': 0.0, 'bias': True})})"
+    )
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -929,6 +997,7 @@ def _build() -> list[Component]:
             ],
             rule=_linear,
             count=lambda p: p["in_features"] * p["out_features"] + (p["out_features"] if p["bias"] else 0),
+            weight_shape=lambda p: (p["out_features"], p["in_features"]),
             member=lambda p: f"nn.Linear({p['in_features']}, {p['out_features']}{_kwargs(p, {'bias': True})})",
             call=_call_self,
             docs_url=TORCH_DOCS.format("Linear"),
@@ -971,6 +1040,43 @@ def _build() -> list[Component]:
             docs_url=TORCH_DOCS.format("Conv2d"),
             color="#7c3aed",
             inline=["out_channels", "kernel_size", "stride"],
+        ),
+        Component(
+            id="core.nn.ConvTranspose1d",
+            version=1,
+            category="cnn",
+            label="ConvTranspose1d",
+            summary="Transposed 1D convolution (upsampling) over [B, C, L]",
+            inputs=[PortSpec("x", rank="[B, C, L]")],
+            outputs=["out"],
+            params=[
+                Param("in_channels", "int", minimum=1, description="Input channels", infer_from="x:1"),
+                Param("out_channels", "int", minimum=1, description="Output channels", suggested=32),
+                Param("kernel_size", "int", default=4, minimum=1, description="Kernel size"),
+                Param("stride", "int", default=2, minimum=1, description="Stride"),
+                Param("padding", "int", default=0, minimum=0, description="Padding"),
+                Param("output_padding", "int", default=0, minimum=0, description="Extra output size"),
+                Param("bias", "bool", default=True, description="Learn an additive bias"),
+            ],
+            rule=_conv_transpose1d,
+            count=lambda p: (
+                p["in_channels"] * p["out_channels"] * p["kernel_size"] + (p["out_channels"] if p["bias"] else 0)
+            ),
+            member=lambda p: (
+                f"nn.ConvTranspose1d({p['in_channels']}, {p['out_channels']}, kernel_size={p['kernel_size']}"
+                f"{_kwargs(p, {'stride': 1, 'padding': 0, 'output_padding': 0, 'bias': True})})"
+            ),
+            call=_call_self,
+            checks=[
+                (
+                    lambda p: p["output_padding"] < p["stride"],
+                    "output_padding must be smaller than stride",
+                    "output_padding",
+                )
+            ],
+            docs_url=TORCH_DOCS.format("ConvTranspose1d"),
+            color="#7c3aed",
+            inline=["out_channels", "stride"],
         ),
         Component(
             id="core.nn.ConvTranspose2d",
@@ -1294,6 +1400,7 @@ def _build() -> list[Component]:
             ],
             rule=_embedding,
             count=lambda p: p["num_embeddings"] * p["embedding_dim"],
+            weight_shape=lambda p: (p["num_embeddings"], p["embedding_dim"]),
             member=lambda p: f"nn.Embedding({p['num_embeddings']}, {p['embedding_dim']})",
             call=_call_self,
             docs_url=TORCH_DOCS.format("Embedding"),
@@ -1366,21 +1473,43 @@ def _build() -> list[Component]:
                 Param("num_heads", "int", default=8, minimum=1, description="Attention heads"),
                 Param("dropout", "float", default=0.0, minimum=0.0, maximum=1.0, description="Attention dropout"),
                 Param("bias", "bool", default=True, description="Bias in the projections"),
+                Param("causal", "bool", default=False, description="Each position sees only itself and earlier ones"),
+                Param(
+                    "num_kv_heads",
+                    "optional_int",
+                    default=None,
+                    minimum=1,
+                    description="Key/value heads for grouped-query attention (empty = num_heads)",
+                ),
+                Param("rope", "bool", default=False, description="Rotary position embedding on queries and keys"),
+                Param("rope_base", "float", default=10000.0, minimum=1.0, description="Rotary frequency base"),
             ],
             rule=_self_attention("embed_dim", "Self-attention"),
-            count=lambda p: _mha_count(p["embed_dim"], p["bias"]),
-            member=lambda p: (
-                f"nn.MultiheadAttention({p['embed_dim']}, {p['num_heads']}, batch_first=True"
-                f"{_kwargs(p, {'dropout': 0.0, 'bias': True})})"
-            ),
-            call=lambda p, ins, ref: f"{ref}({ins['x']}, {ins['x']}, {ins['x']}, need_weights=False)[0]",
+            count=_attention_count,
+            member=_attention_member,
+            call=_call_self,
             checks=[
                 (
                     lambda p: p["embed_dim"] % p["num_heads"] == 0,
                     "embed_dim must be divisible by num_heads",
                     "num_heads",
-                )
+                ),
+                (
+                    lambda p: p["num_heads"] % _kv_heads(p) == 0,
+                    "num_heads must be a multiple of num_kv_heads",
+                    "num_kv_heads",
+                ),
+                (
+                    lambda p: not p["rope"] or (p["embed_dim"] // p["num_heads"]) % 2 == 0,
+                    "rotary positions need an even head width (embed_dim / num_heads)",
+                    "rope",
+                ),
             ],
+            helpers=("MgirAttention", "MgirMultiheadAttention"),
+            optional_helpers={
+                "MgirAttention": _attention_helper,
+                "MgirMultiheadAttention": lambda p: not _attention_helper(p),
+            },
             docs_url=TORCH_DOCS.format("MultiheadAttention"),
             color="#dc2626",
             inline=["num_heads"],
@@ -1410,18 +1539,33 @@ def _build() -> list[Component]:
                 + 4 * p["d_model"]
             ),
             member=lambda p: (
-                f"nn.TransformerEncoderLayer({p['d_model']}, {p['nhead']}, batch_first=True"
+                f"MgirTransformerLayer({p['d_model']}, {p['nhead']}"
                 f"{_kwargs(p, {'dim_feedforward': 2048, 'dropout': 0.1, 'activation': 'relu', 'norm_first': False})})"
             ),
             call=_call_self,
             checks=[(lambda p: p["d_model"] % p["nhead"] == 0, "d_model must be divisible by nhead", "nhead")],
+            helpers=("MgirMultiheadAttention", "MgirTransformerLayer"),
             docs_url=TORCH_DOCS.format("TransformerEncoderLayer"),
             color="#dc2626",
             inline=["nhead"],
         ),
         # ---- Activations ---------------------------------------------------------------------------------------
         _act("ReLU", "ReLU", "max(0, x)"),
-        _act("GELU", "GELU", "Gaussian error linear unit"),
+        _act(
+            "GELU",
+            "GELU",
+            "Gaussian error linear unit",
+            [
+                Param(
+                    "approximate",
+                    "enum",
+                    default="none",
+                    options=["none", "tanh"],
+                    description="Exact, or the tanh approximation (GPT-2)",
+                )
+            ],
+            lambda p: "nn.GELU()" if p["approximate"] == "none" else f"nn.GELU(approximate={p['approximate']!r})",
+        ),
         _act("SiLU", "SiLU", "x · sigmoid(x) (swish)"),
         _act("Tanh", "Tanh", "Hyperbolic tangent"),
         _act("Sigmoid", "Sigmoid", "Logistic sigmoid"),
@@ -1535,6 +1679,24 @@ def _build() -> list[Component]:
             color="#475569",
             inline=["dim", "index"],
         ),
+        Component(
+            id="core.tensor.narrow",
+            version=1,
+            category="tensor",
+            label="Narrow",
+            summary="Keeps a stretch of one dim (e.g. the picture's tokens of a row that also holds a text: dim 1, start, length)",
+            inputs=[PortSpec("x", dtype="any")],
+            outputs=["out"],
+            params=[
+                Param("dim", "int", default=1, description="Dimension"),
+                Param("start", "int", default=0, minimum=0, description="First index kept"),
+                Param("length", "int", default=1, minimum=1, description="How many are kept"),
+            ],
+            rule=_narrow,
+            call=unary_fn("{x}.narrow({dim}, {start}, {length})"),
+            color="#475569",
+            inline=["start", "length"],
+        ),
         # ---- Math ----------------------------------------------------------------------------------------------
         Component(
             id="core.math.add",
@@ -1561,6 +1723,20 @@ def _build() -> list[Component]:
             rule=_binary("mul"),
             call=unary_fn("{a} * {b}"),
             color="#ca8a04",
+        ),
+        Component(
+            id="core.math.scale",
+            version=1,
+            category="math",
+            label="Scale",
+            summary="Multiplies every element by a fixed number",
+            inputs=[PortSpec("x")],
+            outputs=["out"],
+            params=[Param("factor", "float", default=1.0, description="The number")],
+            rule=_same_floating("Scale"),
+            call=lambda p, ins, ref: f"{ins['x']} * {p['factor']!r}",
+            color="#475569",
+            inline=["factor"],
         ),
         Component(
             id="core.math.matmul",
@@ -1675,18 +1851,43 @@ def _build() -> list[Component]:
 
 
 CATEGORIES = [
-    {"id": "mlp", "label": "MLP"},
-    {"id": "cnn", "label": "Convolution"},
-    {"id": "rnn", "label": "Recurrent"},
-    {"id": "attention", "label": "Attention"},
-    {"id": "embedding", "label": "Embedding"},
-    {"id": "norm", "label": "Normalisation"},
-    {"id": "activation", "label": "Activations"},
-    {"id": "regularization", "label": "Regularisation"},
-    {"id": "tensor", "label": "Tensor ops"},
-    {"id": "math", "label": "Math"},
-    {"id": "loss", "label": "Losses (objective graphs)"},
+    {"id": "mlp", "label": "MLP", "icon": "dense"},
+    {"id": "cnn", "label": "Convolution", "icon": "convolution"},
+    {"id": "rnn", "label": "Recurrent", "icon": "recurrent"},
+    {"id": "attention", "label": "Attention", "icon": "attention"},
+    {"id": "embedding", "label": "Embedding", "icon": "embedding"},
+    {"id": "norm", "label": "Normalisation", "icon": "normalise"},
+    {"id": "activation", "label": "Activations", "icon": "activation"},
+    {"id": "regularization", "label": "Regularisation", "icon": "dropout"},
+    {"id": "tensor", "label": "Tensor ops", "icon": "reshape"},
+    {"id": "math", "label": "Math", "icon": "math"},
+    {"id": "loss", "label": "Losses (objective graphs)", "icon": "target"},
 ]
+
+# The palette groups categories by their role in a model, in this order. A category (also a pack's or a plugin's) not
+# listed here falls into "Other", so a new category needs no change in the screen.
+GROUPS: list[tuple[str, tuple[str, ...]]] = [
+    ("Layers", ("mlp", "cnn", "rnn", "attention", "embedding", "ssm", "graph", "vision")),
+    ("Normalisation & regularisation", ("norm", "regularization")),
+    ("Activations", ("activation",)),
+    ("Tensor & math", ("tensor", "math")),
+    ("Losses & metrics", ("loss", "metric")),
+    ("Generative & specialised", ("generative", "flow", "pointcloud")),
+    ("Classical ML", ("estimator",)),
+    ("External & custom", ("external",)),
+]
+OTHER_GROUP = "Other"
+DEFAULT_ICON = "components"
+
+
+def group_of(category: str) -> str:
+    return next((name for name, ids in GROUPS if category in ids), OTHER_GROUP)
+
+
+def icon_of(category: str) -> str:
+    """The icon of a category's components; a general one for a category without its own (a project's custom ones)."""
+    return next((c["icon"] for c in CATEGORIES if c["id"] == category and c.get("icon")), DEFAULT_ICON)
+
 
 COMPONENTS: dict[str, Component] = {c.ref: c for c in _build()}
 
@@ -1730,7 +1931,8 @@ def get_component(op: str) -> Component | None:
 def catalog() -> dict[str, Any]:
     return {
         "library": "mgir-core",
-        "categories": CATEGORIES,
+        "groups": [name for name, _ in GROUPS] + [OTHER_GROUP],
+        "categories": [{**c, "group": group_of(c["id"])} for c in CATEGORIES],
         "components": [c.manifest() for c in COMPONENTS.values()],
         "dtypes": sorted(FLOATING | INTEGRAL | {"bool"}),
     }

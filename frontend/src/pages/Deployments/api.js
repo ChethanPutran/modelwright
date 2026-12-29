@@ -7,7 +7,7 @@ import { apiService } from '../../services/api';
 const enc = encodeURIComponent;
 const dep = (id) => `/deployment/deployments/${enc(id)}`;
 
-export const listDeployments = () => apiService.request('/deployment/deployments');
+export const listDeployments = (params) => apiService.request('/deployment/deployments', { params });
 export const getDeployment = (id) => apiService.request(dep(id));
 export const restartDeployment = (id) => apiService.request(`${dep(id)}/restart`, { method: 'POST' });
 export const tryDeployment = (id, data) => apiService.request(`${dep(id)}/predict`, { method: 'POST', data });

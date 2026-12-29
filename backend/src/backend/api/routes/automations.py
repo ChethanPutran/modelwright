@@ -1,5 +1,6 @@
 """Automations (d21 "Automations", ISS-0109): the catalog, CRUD, Run Now and the run history. HTTP only; the logic
-is in ``core/features/automations`` and the scheduler runs in the lifespan."""
+is in the plugin ``plugins/modelwright-automations``, without which every route answers 501 naming it. The scheduler runs in
+the lifespan."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from backend.api.schemas.automations import (
     AutomationCatalog,
     AutomationRun,
     AutomationSummary,
+    AutomationTemplate,
     AutomationToggle,
     AutomationWrite,
 )
@@ -43,6 +45,12 @@ ERRORS = (AutomationNotFoundError, AutomationConflictError, AutomationError)
 async def get_catalog(service: AutomationService = Depends(get_automation_service)) -> AutomationCatalog:
     """Trigger, condition and action types with their form fields."""
     return AutomationCatalog.model_validate(service.catalog())
+
+
+@router.get("/templates", response_model=list[AutomationTemplate])
+async def get_templates(service: AutomationService = Depends(get_automation_service)) -> list[AutomationTemplate]:
+    """Starting points: common automations with their trigger, conditions and actions filled in."""
+    return [AutomationTemplate.model_validate(t) for t in service.templates()]
 
 
 @router.get("", response_model=list[AutomationSummary])

@@ -150,6 +150,15 @@ What MGIR expresses statically:
 | Train/eval differences (dropout, BatchNorm) | Implicit module mode, as in PyTorch | `self.training` |
 | Weight sharing | `shares: "<node id>"` (same component, same params) | Re-use the same member module |
 | Weight tying across components | `ties: [{"dst": "head.weight", "src": "tok_emb.weight"}]` with a shape check | `self.head.weight = self.tok_emb.weight` |
+
+> As implemented (B2, ISS-0585): `shares: "<node id>"` ties the node's `weight` to that node's `weight`, which is the
+> tying row above written on the node (there is no separate `ties` field). A component offers a weight through
+> `Component.weight_shape` (`Linear` `[out, in]`, `Embedding` `[num, dim]`), the shapes must be equal and ties do not
+> chain (E-STRUCT-011). Other parameters, such as the Linear's bias, stay the node's own. The shared tensor is counted
+> once, on the source. Generated code calls `mgir_tie_weights(self, {"head.weight": "embed.weight"})`, which ties the
+> tensors and adds state-dict hooks: the tied name is left out of `state_dict()` and filled back on load, so weight
+> files (safetensors refuses shared tensors) hold one copy and every save and load site works unchanged. Reusing a
+> whole member module stays unimplemented. `enabled_if` is still refused (E-STRUCT-008).
 | KV cache / incremental decoding state | Explicit `Optional` state ports on attention components; caching policy is a lowering option | Component-specific code |
 
 What MGIR **does not** express, by design: data-dependent branching (`if x.sum() > 0`), loops with data-dependent trip counts, early exit, dynamic routing that changes graph structure (mixture-of-experts token dispatch is offered as a library component whose internals are code, not as graph control flow), Python side effects. These must be **custom-code nodes** (section 8). This is the same boundary `torch.export` draws (it needs `torch.cond` for data-dependent branches), so importers and the IR agree on what is "graph".
@@ -241,7 +250,8 @@ Conventions shown here:
 - Port references are `node:port`; `$in:` and `$out:` refer to the definition's own ports.
 - Output port types are inferred. For `BasicBlock` with `stride=2` the validator derives `y: float32 [B, out_ch, floor((H-1)/2)+1, floor((W-1)/2)+1]` and shows `8×128×16×16` with example bindings.
 - Nodes may carry a display `label` ("Classifier head") and a short `note` shown in place of the parameter summary; graph ports may carry a `label` ("Image input") and a `note`. They are display text only.
-- `layout` is outside the semantic content. `layout["$view"][<definition>] = {"nodes": "card"}` draws that definition's nodes as cards (a title row and a caption, left-to-right edges) instead of single-line nodes. The **content hash** (sha256 of canonical JSON with sorted keys, `layout`, `doc` and the display `label`/`note` removed) identifies a revision for caching, reproducibility records ([d16](d16-storage-and-experiments.md)) and codegen.
+- **Provenance.** `x-paper` on the package (`{source, doc_id, title, arxiv_id, doi, role: "baseline" | "variant", idea}`) names the paper a graph was built from; `x-source` on a node (`{page, quote, stated}`) gives the place that describes it, with `stated: false` when the paper does not say it. Doc Explainer writes both. They are kept through save, revisions, code sync and bundles, and do not count as a change: a graph saved again with only its provenance edited updates the working copy and keeps its revision, as with labels.
+- `layout` is outside the semantic content. `layout["$view"][<definition>] = {"nodes": "card"}` draws that definition's nodes as cards (a title row and a caption, left-to-right edges) instead of single-line nodes. The **content hash** (sha256 of canonical JSON with sorted keys, `layout`, `doc`, the display `label`/`note` and the provenance `x-paper`/`x-source` removed) identifies a revision for caching, reproducibility records ([d16](d16-storage-and-experiments.md)) and codegen.
 
 ### 5.2 Transformer block and TinyGPT (repeat, tying, integer inputs)
 
@@ -519,6 +529,34 @@ The validator never executes user code in the API process. Declarative and expre
 
 ## 9. Component library specification
 
+> As implemented (B2, ISS-0585): `component_packs_language.py` adds the language-model layers:
+> `core.attn.CrossAttention` (`kdim`, optional bool `key_padding_mask`, True = padding),
+> `core.attn.TransformerDecoderLayer` (`causal`, `norm_first`, `cross_attention` with an optional `memory`
+> input), `core.nn.PositionalEmbedding` (learned, checks the
+> sequence symbol's `max` against `max_len`), `core.nn.SinusoidalPositionalEncoding`, `core.nn.GatedMLP` (SwiGLU or
+> GeGLU), `pack.ssm.MambaBlock` (the selective-scan mixer in plain PyTorch, a sequential scan) and
+> `pack.moe.MixtureOfExperts` (top-k routing, capacity factor, second output `aux_loss`, the Switch load-balancing
+> loss). `core.attn.MultiheadSelfAttention` gains `causal`, `num_kv_heads` (grouped-query) and `rope` / `rope_base`;
+> with GQA or RoPE it lowers to the `MgirAttention` helper (`q_proj`, `k_proj`, `v_proj`, `out_proj`, scaled dot-product
+> attention), otherwise to `MgirMultiheadAttention` (next note). A port may be `optional` (`PortSpec.optional`, shown in the
+> catalog): it may stay unconnected, the shape rule does not see it and the lowering receives `None`. Symbols keep
+> their declared `max` in `ShapeEnv.maxima` (`upper_bound`).
+
+> As implemented (`feat/own-transformers`, 2026-12-27): no component lowers to torch's attention or Transformer classes.
+> `component_packs_transformer.py` holds two helpers behind every `core.attn.*` component: `MgirMultiheadAttention`
+> (self- or cross-attention, causal and padding masks) and `MgirTransformerLayer` (encoder or decoder layer, pre- or
+> post-norm). They keep the parameter names, order and starting values of `nn.MultiheadAttention`,
+> `nn.TransformerEncoderLayer` and `nn.TransformerDecoderLayer`, so earlier checkpoints, optimizer states and model
+> imports load unchanged; `test_transformer_helpers.py` compares starting values, results and gradients with torch's.
+> The tensor inspector sets `keep_weights` on the attention module to read its map.
+
+> As implemented (`feat/starter-library`, 2026-12-27): `component_packs_modern.py` adds newer Transformer layers, written
+> on PyTorch as helper classes: `pack.loop.LoopedTransformer` (one set of blocks applied several times),
+> `pack.attn.LatentAttention` (multi-head latent attention: keys and values from a small shared latent),
+> `pack.attn.DifferentialAttention` (the difference of two attention maps), `pack.diffusion.DiTBlock` (adaLN-Zero
+> conditioning) and `pack.vision.Unpatchify` (patch tokens back to an image). Since 2026-12-29 the `pack.diffusion.*`, `pack.vae.*`,
+> `pack.quant.*` and `pack.flow.*` components are in the `modelwright-generative` plugin, under the same ids.
+
 > As implemented (`feat/component-packs`): besides `mgir-core` (`components.py`), `component_packs.py` registers
 > layers that have no single `torch.nn` class: `pack.ssm.DiagonalSSM` (S4D-style diagonal state space, FFT
 > convolution), `pack.diffusion.TimestepEmbedding` (sinusoidal plus MLP), `pack.vae.Reparameterize`,
@@ -586,7 +624,7 @@ Notes:
 
 Status note (2026-12-21, `core/engines/model_studio/estimators.py`). The `estimator` category adds 24 components over
 scikit-learn: scalers and PCA (transforms), linear, ridge, lasso, elastic net, logistic regression, decision trees, random
-forests, histogram gradient boosting, SVC and SVR, k-NN, Gaussian naive Bayes, k-means, and optional xgboost and lightgbm
+forests, histogram gradient boosting, SVC and SVR, k-NN, Gaussian naive Bayes, k-means, and, with the plugin `plugins/modelwright-boosting`, xgboost and lightgbm
 classifiers and regressors. Parameters, defaults and limits come from the Pydantic models in `estimator_config.py`.
 Ports: input `x` (`float [B, F]`); a classifier outputs `pred` (`int64 [B]`) and `proba` (`[B, C]`), a regressor `pred`,
 k-means `labels` and `transform` (`[B, k]`), a transform `out`. Parameter count is n/a (0) statically; the trainer reports the
@@ -663,11 +701,12 @@ Compilation (`torch.compile` graph breaks) and JAX targets are not covered. Late
 | `E-DEVICE-002` | error | Precision policy unsupported by target hardware (bf16 on pre-Ampere GPU) | device compatibility |
 | `W-MEM-101` | warning | Estimated peak memory > 90% of smallest device in run spec | memory problems |
 | `E-MEM-001` | error | Parameters + optimizer state alone exceed device memory with chosen strategy | memory problems |
+| `W-TRAIN-101` | warning | External node: it has no PyTorch code, so a run of the graph would stop at it | |
 | `W-CUSTOM-101` | info | Custom node without shape function; shapes unchecked until dry-run | custom operations |
 | `E-EST-001` | error | A neural-network component in an estimator graph (estimators and gradient-trained layers cannot share a graph) | estimator graphs |
 | `E-EST-002` | error | Estimator graph is not one chain: more than one model, a model that is not last, a branch, or a `__` in a node id | estimator graphs |
 | `E-EST-003` | error | Estimator graph output not from the last step, or not exactly one input | estimator graphs |
-| `E-EST-004` | error | Estimator needs an optional package that is not installed (xgboost, lightgbm) | estimator graphs |
+| `E-EST-004` | error | No longer raised: xgboost and lightgbm come with a plugin (D27), so a graph that uses them without it gets `E-STRUCT-007` naming the plugin | estimator graphs |
 | `E-EST-005` | error | Classifier on a regression target (or the reverse), or several target columns; raised by the trainer | estimator graphs |
 | `E-EST-006` | error | Estimators train on tables, not image folders; raised by the trainer | estimator graphs |
 | `W-EST-101` | warning | Scale-sensitive estimator (SVM, k-NN, linear, k-means, PCA) with no scaler before it | estimator graphs |

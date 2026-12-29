@@ -68,6 +68,8 @@ class DeployRequest(BaseModel):
     gpu: bool = False
     gpu_count: int = Field(default=1, ge=1, le=8)
     gpu_device_ids: str = Field(default="", pattern=r"^(\d+(,\d+)*)?$")
+    runtime: str = Field(default="", pattern=r"^[a-z0-9_-]{0,64}$")  # a plugin's server (serving/runtimes.py)
+    runtime_options: dict[str, Any] = Field(default_factory=dict)
 
 
 class CandidateRequest(BaseModel):
@@ -194,6 +196,8 @@ async def deploy(req: DeployRequest) -> StreamingResponse:
                 gpu=req.gpu,
                 gpu_count=req.gpu_count,
                 gpu_device_ids=req.gpu_device_ids,
+                runtime=req.runtime,
+                runtime_options=req.runtime_options,
             )
         ),
         media_type="application/x-ndjson",
@@ -406,6 +410,8 @@ async def kubernetes(req: KubernetesRequest) -> StreamingResponse:
                 policy=req.policy or None,
                 gpu=req.gpu,
                 gpu_count=req.gpu_count,
+                runtime=req.runtime,
+                runtime_options=req.runtime_options,
                 report=report,
             )
         ),

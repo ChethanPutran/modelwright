@@ -74,6 +74,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/deployment/test_deployment_keys.py`
 - `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/deployment/test_deployment_policy.py`
@@ -83,12 +84,13 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/deployment/test_stop_start.py`
 - `backend/tests/deployment/test_stored_inputs.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
-- `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_cloud_registry.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
 - `backend/tests/seed/test_demo_traffic.py`
+- `backend/tests/serving_pro/test_vllm_runtime.py`
 
 <!-- module-facts:end -->

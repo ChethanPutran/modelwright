@@ -11,6 +11,7 @@ import { saveBlob } from '../../utils/download';
 import { errorText, runAction } from '../../utils/plannedAction';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, FileDownloadOutlined } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const listBackups = () => settingsAPI.getBackups();
 const sizeText = (bytes) => (bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`);
@@ -74,7 +75,7 @@ export default function BackupPanel() {
     <Panel
       title="Backup and restore"
       sx={{ maxWidth: 900, mx: 'auto', mt: 2, borderRadius: '12px', borderColor: 'line.frame' }}
-      bodySx={{ px: 0, pb: 0.5 }}
+      bodySx={LIST_PANEL_BODY_SX}
       actions={(
         <Box sx={{ display: 'flex', gap: 0.75 }}>
           <ActionButton icon={FileDownloadOutlined} label="Export…" onClick={exportFile}/>

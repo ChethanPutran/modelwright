@@ -35,6 +35,10 @@ The current implementation is intentionally lightweight in places. When adding p
 - `__init__.py`: (no module docstring)
 - `config.py`: Dataset loading configuration.
 - `data_job_configs.py`: Configs of the data jobs started from the data screens (ISS-0200): a Hub or storage-connection import, scoring a labeling task's items with its suggestion model, and saving a labeling task's labels as a new dataset version.
+- `demonstrations.py`: Demonstrations as a dataset: what a robot saw, felt and did, episode by episode, with the task in words.
+- `eda.py`: Exploratory data analysis of a dataset version: the charts worth looking at first, chosen by what the data is.
+- `episode_sets.py`: One view of the datasets of recorded episodes, whatever their layout: ``episodes`` (``episode_steps.py``, one line per step) and ``demonstrations`` (``demonstrations.py``, arrays with camera pictures and an instruction).
+- `episode_steps.py`: Episodes as a dataset (kind ``episodes``): the folder an episodes-making stage writes and later stages read.
 - `explorer.py`: What the Datasets and Dataset Explorer screens show of an uploaded dataset (d21 "Datasets", "DatasetExplorer").
 - `pipeline_build_config.py`: Config of a data-pipeline build job: one saved revision of a data pipeline, in its project (stage config).
 - `profile.py`: Statistics of an uploaded dataset that need no model and no task: what a table, a time series or a text corpus holds.
@@ -43,7 +47,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Used by other packages (its public interface)
 
-`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
+`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `eda`, `episode_sets`, `explorer`, `explorer.SampleNotFoundError`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
 
 ### Depends on
 
@@ -51,7 +55,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `controllers`, `features.bundles`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.labeling`, `features.samples`, `features.stages`, `pipeline.engine`, `dependencies`
+`api.models`, `api.routes`, `common`, `config`, `controllers`, `features.bundles`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.samples`, `features.stages`, `pipeline.engine`, `dependencies`
 
 ### Settings read
 
@@ -68,9 +72,10 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/api/test_dataset_explorer.py`
 - `backend/tests/api/test_dataset_profile_routes.py`
 - `backend/tests/api/test_dataset_synthetic_filter.py`
-- `backend/tests/api/test_labeling.py`
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_pipelines/test_caption.py`
@@ -79,19 +84,33 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/data_pipelines/test_engine.py`
 - `backend/tests/data_pipelines/test_frameworks.py`
 - `backend/tests/data_pipelines/test_fused_build.py`
-- `backend/tests/data_pipelines/test_generator_fitted_step.py`
-- `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_preview_worker.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
+- `backend/tests/data_pipelines/test_text_template.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_dataset_eda.py`
 - `backend/tests/data_uploads/test_dataset_profile.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/data_uploads/test_parquet_item_count.py`
+- `backend/tests/datagen/test_generator_fitted_step.py`
+- `backend/tests/datagen/test_generator_llm_dataset_step.py`
+- `backend/tests/datagen/test_generator_llm_step.py`
+- `backend/tests/experiments/test_experiments.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/hubs/test_hubs.py`
+- `backend/tests/labeling/test_labeling.py`
+- `backend/tests/labeling/test_labeling_plugin.py`
+- `backend/tests/llm/test_preference_steps.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_world_model.py`
 - `backend/tests/security/test_projects.py`
 
 <!-- module-facts:end -->

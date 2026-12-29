@@ -54,7 +54,8 @@ class Settings(BaseSettings):
     #   "local"         - in the API process (default)
     #   "shared_memory" - on Redis-backed workers started with
     #                     `python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker`
-    ORCHESTRATION_BACKEND: Literal["local", "shared_memory", "ray"] = "local"
+    #   or the id of an execution backend an enabled plugin adds (D27 §5, core/platform/backends.py)
+    ORCHESTRATION_BACKEND: str = Field(default="local", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     # Max seconds the API waits for one remote node; 0 = no limit.
     SHARED_MEMORY_NODE_TIMEOUT_SECONDS: int = 0
     # A worker that stops renewing its lease this long is presumed dead and
@@ -169,6 +170,16 @@ class Settings(BaseSettings):
     # Role for a signed-in user whose token names none; empty = such users are refused.
     OIDC_DEFAULT_ROLE: str = "viewer"
 
+    # Email for team invites (core/platform/mail.py): the SMTP server turns it on; empty = the admin copies the link.
+    # SMTP_SECURITY: starttls (port 587), tls (port 465) or none (a relay on a trusted network).
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = Field(default=587, ge=1, le=65535)
+    SMTP_SECURITY: Literal["starttls", "tls", "none"] = "starttls"
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
+    # The sender, e.g. "Modelwright <ml@lab.example>"; empty = the user name.
+    MAIL_FROM: str = ""
+
     # Run history (ISS-0004): SQLAlchemy async URL; empty = SQLite at RUNTIME_PATH/runs.db.
     # Postgres: postgresql+asyncpg://user:password@host:5432/modelwright
     RUN_STORE_URL: str = ""
@@ -211,6 +222,8 @@ class Settings(BaseSettings):
 
     # Plugins (d18 §6): installed Python packages that declare the `modelwright.plugins` entry point load at startup
     # (they are trusted like any dependency the operator installed). PLUGINS_ENABLED=false loads none.
+    # Admins may install the plugins that ship with the platform from the Plugins screen (never any other package).
+    PLUGINS_INSTALL: bool = True
     # Plugins found as folders in RUNTIME_PATH/plugins run operator-placed code in the API process, so they load only
     # when PLUGINS_ALLOW_DIRECTORY=true and an admin has enabled them.
     PLUGINS_ENABLED: bool = True
@@ -259,12 +272,20 @@ class Settings(BaseSettings):
 
     # Artifact store (d16 §4): "local" keeps step outputs as files under RUNTIME_PATH (workers share the folder);
     # "s3" also uploads them to S3-compatible storage (MinIO locally) so workers without the folder can fetch inputs.
-    ARTIFACT_STORE: Literal["local", "s3"] = "local"
+    # Or the id of a storage backend an enabled plugin adds (D27 §5, core/platform/backends.py).
+    ARTIFACT_STORE: str = Field(default="local", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     S3_ENDPOINT_URL: str = ""  # e.g. http://minio:9000; empty = AWS S3
     S3_BUCKET: str = "modelwright"
     S3_REGION: str = "us-east-1"
     S3_ACCESS_KEY_ID: str = ""
     S3_SECRET_ACCESS_KEY: str = ""
+    # ARTIFACT_STORE=gcs: the bucket must exist; empty file = Application Default Credentials.
+    GCS_BUCKET: str = "modelwright"
+    GCS_SERVICE_ACCOUNT_FILE: str = ""
+    # ARTIFACT_STORE=azure: a connection string, or an account URL with DefaultAzureCredential; the container is created.
+    AZURE_STORAGE_CONTAINER: str = "modelwright"
+    AZURE_STORAGE_CONNECTION_STRING: str = ""
+    AZURE_STORAGE_ACCOUNT_URL: str = ""
 
     # ---------------------------------------------------------
     # Configuration paths
@@ -306,7 +327,7 @@ class Settings(BaseSettings):
     # MLflow
     # ---------------------------------------------------------
 
-    # A plain relative path is resolved under RUNTIME_PATH; URIs are kept.
+    # Where the mlflow plugin copies finished runs. A plain relative path is resolved under RUNTIME_PATH; URIs are kept.
     MLFLOW_TRACKING_URI: str = "mlruns"
 
     # ---------------------------------------------------------
@@ -421,8 +442,6 @@ def ensure_directories() -> None:
         settings.TEMP_PATH,
         settings.LOG_PATH,
     ]
-    if "://" not in settings.MLFLOW_TRACKING_URI:
-        directories.append(Path(settings.MLFLOW_TRACKING_URI))
 
     for directory in directories:
         try:

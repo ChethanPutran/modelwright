@@ -86,18 +86,26 @@ class OnboardingChecklist(Contract):
         "tour_url": "https://modelwright.dev/docs/tour",
         "dismissed": False,
         "dismissed_at": None,
+        "tour_completed": False,
+        "tour_completed_at": None,
     }
     steps: list[OnboardingStep]
     done: int
     total: int
     tour_url: str | None = Field(
-        None, description="the two-minute product tour ('New here?' card); null hides the button"
+        None, description="an external product tour ('New here?' card); null: the UI starts its own tour"
     )
     dismissed: bool = Field(
         False,
         description="the caller skipped the first-run page (POST /onboarding/dismiss); it no longer opens by itself",
     )
     dismissed_at: datetime | None = Field(None, description="when the caller skipped it")
+    tour_completed: bool = Field(
+        False,
+        description="the caller finished or skipped the product tour (POST /onboarding/tour/complete); "
+        "it no longer starts by itself",
+    )
+    tour_completed_at: datetime | None = Field(None, description="when the caller first finished or skipped the tour")
 
 
 class OnboardingStep(Contract):
@@ -117,6 +125,216 @@ class OnboardingStep(Contract):
     cta_label: str
     target: Literal["new_project", "data_sources", "templates"] = Field(description="page key the UI maps to a route")
     done: bool
+
+
+class TourScreen(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"title": "Welcome", "text": "A short look around."}
+    title: str
+    text: str
+
+
+class TourInstruction(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"text": "Click Upload…", "controls": ["Upload"]}
+    text: str
+    controls: list[str] = Field(
+        [], description="names of the buttons or fields it is about; the first one on screen is marked with its number"
+    )
+
+
+class TourFeature(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "target": "datasets",
+        "page": "datasets",
+        "title": "Datasets",
+        "text": "Your data.",
+        "how": [TourInstruction.EXAMPLE],
+    }
+    target: str = Field(description="key of the element the UI highlights; for a sidebar row, the row's id")
+    page: str | None = Field(None, description="id of the page the UI opens for it; null stays on the current page")
+    title: str
+    text: str
+    how: list[TourInstruction] = Field([], description="how to create or use it, in order")
+
+
+class TourStep(TourFeature):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "target": "data",
+        "page": "datasets",
+        "title": "Data",
+        "text": "Upload and prepare your datasets.",
+        "how": [],
+        "features": [TourFeature.EXAMPLE],
+    }
+    features: list[TourFeature] = Field(
+        [], description="a section's features, each a step after it; the section can be skipped as a whole"
+    )
+
+
+StoryDrawing = Literal[
+    "night_sky",
+    "transit",
+    "many_stars",
+    "wells",
+    "survey",
+    "galaxies",
+    "noise_to_galaxy",
+    "jellyfish",
+    "noise_to_film",
+    "ship_at_sea",
+    "logbook",
+    "street",
+    "picture_to_words",
+    "storm_radar",
+    "clip_to_cubes",
+    "power_grid",
+    "messages",
+    "forest_camera",
+    "clip_and_question",
+    "rover_target",
+    "trial_and_error",
+    "arm_and_block",
+    "show_and_copy",
+    "hot_plate",
+    "network_and_law",
+]
+
+
+class StoryPage(TourScreen):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"title": "The clue", "text": "A star that blinks.", "picture": "transit"}
+    picture: StoryDrawing | None = Field(None, description="the drawing the UI shows")
+
+
+class GuidedStep(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "chapter": None,
+        "title": "Add training",
+        "text": "Teach the model.",
+        "how": [TourInstruction.EXAMPLE],
+        "page": "scratch-canvas",
+        "object": None,
+        "stage": "training",
+        "stage_label": "Open the form",
+        "action": None,
+        "action_label": None,
+        "snippet": None,
+        "done_when": "training_added",
+        "if_failed": None,
+        "optional": False,
+    }
+    chapter: str | None = Field(None, description="the part of the project the step belongs to")
+    title: str
+    text: str
+    how: list[TourInstruction]
+    page: str = Field(description="id of the page the UI opens for the step")
+    object: Literal["graph", "data_pipeline", "recipe", "pipeline", "sweep", "deployment"] | None = Field(
+        None, description="what to open on that page: the project's graph, or what the user made in an earlier step"
+    )
+    stage: str | None = Field(None, description="the stage whose form the step's button opens, filled in")
+    stage_label: str | None = Field(None, description="that button's label")
+    action: Literal["download_data", "fill_data_pipeline", "open_sweep_form", "send_request"] | None = Field(
+        None, description="what the step's button does, with the project's `materials`"
+    )
+    action_label: str | None = Field(None, description="that button's label")
+    snippet: str | None = Field(None, description="text the user copies into the page")
+    done_when: (
+        Literal[
+            "featurize_added",
+            "training_added",
+            "evaluation_added",
+            "stage_added",
+            "run_started",
+            "run_finished",
+            "dataset_imported",
+            "data_pipeline_created",
+            "data_pipeline_ready",
+            "dataset_built",
+            "recipe_created",
+            "recipe_set_up",
+            "pipeline_created",
+            "sweep_started",
+            "sweep_finished",
+            "recipe_improved",
+            "rerun_finished",
+            "comparison_saved",
+            "model_registered",
+            "model_promoted",
+            "batch_finished",
+            "deployment_healthy",
+            "request_answered",
+            "drift_measured",
+            "automation_saved",
+        ]
+        | None
+    ) = Field(
+        None,
+        description="what the user has to do before the next step; null: nothing. stage_added: put the step's "
+        "`stage` on the pipeline (any stage, such as one a plugin adds)",
+    )
+    if_failed: str | None = Field(None, description="what to do when the step's work failed; null: the UI's text")
+    optional: bool = Field(False, description="the user may skip from here to the next chapter")
+
+
+class GuidedProject(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "hidden_planets",
+        "title": "Hidden planets",
+        "description": "Find planets in starlight.",
+        "estimate": "about 5 minutes",
+        "picture": "transit",
+        "story": [StoryPage.EXAMPLE],
+        "steps": [GuidedStep.EXAMPLE],
+        "finish": {"title": "Done", "text": "You built it."},
+    }
+    id: str
+    title: str
+    description: str
+    estimate: str
+    picture: StoryDrawing = Field(description="the drawing that stands for the project")
+    story: list[StoryPage] = Field(description="the problem, told before anything is created")
+    steps: list[GuidedStep]
+    finish: TourScreen
+
+
+class GuidedMaterials(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"data_pipeline": None, "sweep": {"max_trials": 8}, "request": None}
+    data_pipeline: dict[str, Any] | None = Field(None, description="a finished data pipeline document")
+    sweep: dict[str, Any] | None = Field(None, description="values of the New Sweep form")
+    request: dict[str, Any] | None = Field(None, description="body of a request to the deployed model")
+
+
+class GuidedProjectStarted(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "guide_id": "hidden_planets",
+        "project_id": "p_77ab",
+        "graph_id": "mg_12",
+        "stages": {"training": {"model_type": "graph", "model_graph": "mg_12"}},
+        "materials": GuidedMaterials.EXAMPLE,
+    }
+    guide_id: str
+    project_id: str
+    graph_id: str | None = Field(description="the model graph the project starts with; null when it has none")
+    stages: dict[str, dict[str, Any]] = Field(description="settings of the stages the user adds, by stage id")
+    materials: GuidedMaterials = Field(
+        description="what the steps' buttons fill in or send; names in braces such as {recipe}, here and in `stages`, "
+        "stand for what the user has made by then"
+    )
+
+
+class ProductTour(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "welcome": TourScreen.EXAMPLE,
+        "steps": [TourStep.EXAMPLE],
+        "finish": {"title": "Done", "text": "Start it again from Help."},
+        "finish_without_project": {"title": "Done", "text": "Create a project to begin."},
+        "guided_project": GuidedProject.EXAMPLE,
+        "guided_projects": [GuidedProject.EXAMPLE],
+    }
+    welcome: TourScreen
+    steps: list[TourStep]
+    finish: TourScreen
+    finish_without_project: TourScreen = Field(description="the completion screen while no project is open")
+    guided_project: GuidedProject = Field(description="the first of `guided_projects`, kept for older clients")
+    guided_projects: list[GuidedProject] = Field(description="the projects the user can build step by step instead")
 
 
 class SearchAction(Contract):

@@ -4,19 +4,25 @@ import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { FormDialog, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import MeterRow from '../../components/ui/MeterRow';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
 import { runAction } from '../../utils/plannedAction';
+import { listDatasets } from '../Datasets/api';
 import { createTask, deleteTask, getTaskCreateForm, getTaskEditForm, listTasks, updateTask } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, EditOutlined } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function TaskList() {
   const navigate = useNavigate();
   const tasks = useApiData(listTasks);
+  const datasets = useApiData(listDatasets);
+  // A dataset deleted since the task was made has no name any more: its id stands in.
+  const datasetName = (id) => (datasets.data || []).find((d) => d.id === id)?.name || id;
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const editInitial = useMemo(
@@ -25,7 +31,8 @@ export default function TaskList() {
   );
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
-  const open = (id) => navigate(`/labeling/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/labeling/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
   const remove = async (e, t) => {
     e.stopPropagation();
     const ok = await confirm({
@@ -45,7 +52,7 @@ export default function TaskList() {
       {tasks.loading && <LinearProgress />}
       {tasks.error && <Alert severity="error">{tasks.error}</Alert>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
-      <Panel title="Labeling tasks" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Labeling tasks" bodySx={LIST_PANEL_BODY_SX}>
         {tasks.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No labeling tasks in this project.</Typography>
         ) : (
@@ -65,8 +72,8 @@ export default function TaskList() {
             <TableBody>
               {(tasks.data || []).map((t) => (
                 <TableRow key={t.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(t.id)}>
-                  <TableCell><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography variant="caption" color="text.secondary">{t.task_label}</Typography></TableCell>
-                  <TableCell>{t.dataset_id} · {t.dataset_version}</TableCell>
+                  <TableCell><Typography sx={{ fontSize: 13, fontWeight: 600 }}><RowName to={pathOf(t.id)}>{t.name}</RowName></Typography><Typography variant="caption" color="text.secondary">{t.task_label}</Typography></TableCell>
+                  <TableCell>{datasetName(t.dataset_id)} · {t.dataset_version}</TableCell>
                   <TableCell><MeterRow label={null} value={t.labelled / (t.total || 1)} text={`${t.labelled.toLocaleString()} / ${t.total.toLocaleString()}`} /></TableCell>
                   <TableCell>{t.labelers.map((l) => l.name).join(', ')}</TableCell>
                   <TableCell align="right">{t.agreement ? t.agreement.value.toFixed(2) : '—'}</TableCell>

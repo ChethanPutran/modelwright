@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.runtime import graph_runtime, vlm_runtime
+from backend.core.engines.ml.runtime.prompt_runtime import BASE_DIR, is_prompt_model
 from backend.core.platform.storage.sizes import folder_size
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
     """What the registry, deployments and export screens show about a model folder.
 
     Keys: ``exists``, ``kind`` (graph | language_model | vlm), ``input_kind`` (image_folder | tabular | text | image_text), ``task``,
-    ``classes``, ``parameters``, ``input_spec``, ``size_bytes``, ``optimization``, ``architecture``, ``seed``,
+    ``classes``, ``parameters``, ``input_spec``, ``size_bytes``, ``optimization``, ``architecture``, ``seed``, ``data_seed``,
     ``device``, ``torch_version``, ``dataset_path``, ``dataset_rows``, ``validation_split``, ``graph_name``.
     Unknown values are None.
     """
@@ -78,6 +79,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
         "optimization": None,
         "architecture": None,
         "seed": None,
+        "data_seed": None,
         "device": None,
         "torch_version": None,
         "dataset_path": None,
@@ -113,6 +115,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
                 "architecture": _json(path / "graph.json").get("name"),
                 "graph_name": _json(path / "graph.json").get("name"),
                 "seed": trained.get("seed"),
+                "data_seed": trained.get("data_seed", trained.get("seed")),
                 "device": trained.get("device"),
                 "dataset_path": trained.get("dataset_path"),
                 "dataset_rows": trained.get("dataset_rows"),
@@ -120,7 +123,8 @@ def describe_model(model_path: str) -> dict[str, Any]:
             }
         )
         return facts
-    config = _json(path / "config.json")
+    weights = path / BASE_DIR if is_prompt_model(path) else path  # a learned prompt keeps its model in base/
+    config = _json(weights / "config.json")
     if config and vlm_runtime.is_vlm_model(path):
         architectures = config.get("architectures") or []
         facts.update(
@@ -141,7 +145,7 @@ def describe_model(model_path: str) -> dict[str, Any]:
                 "kind": "language_model",
                 "input_kind": "text",
                 "task": "language_model",
-                "parameters": _safetensors_parameters(path / LM_WEIGHTS),
+                "parameters": _safetensors_parameters(weights / LM_WEIGHTS),
                 "input_spec": "token ids int64 [B, T]",
                 "architecture": architectures[0] if architectures else config.get("model_type"),
             }

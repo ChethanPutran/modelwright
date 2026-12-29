@@ -16,23 +16,26 @@ Training: the stage config models (backends and registries follow, docs/architec
 - `config.py`: Training stage config: the single source of its defaults and limits.
 - `distributed.py`: Multi-process training (DDP, FSDP) driven through ``RunHooks``.
 - `finetuning_config.py`: Fine-tuning stage config: the single source of its defaults and limits.
+- `finetuning_methods.py`: The Fine-tuning stage's methods: how a language model learns from the dataset.
+- `muon.py`: Muon for the weight matrices of a model and AdamW for everything else, as one optimizer.
 - `optim.py`: Optimizer building blocks shared by the graph, GAN, program and language-model trainers.
 - `options.py`: Optimisation and distribution options shared by every trainer (single source of their defaults and limits).
 - `programs.py`: Training programs: the plugin API of the training stage, and the generic loop that runs them.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
 - `targets.py`: A training target: stop once an evaluation metric reaches a threshold (D22 §4.6).
+- `unfreeze.py`: Step-by-step unfreezing (Howard and Ruder, 2018): training starts with the last block and what follows it, and works its way down, so the general layers near the input move last and least.
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `distributed`, `finetuning_config.FinetuningConfig`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`
+`config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
-`engines.ml.runtime`
+`engines.ml.modalities`, `engines.ml.runtime`, `platform.first_party`
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.experiments`, `features.plugins`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 
@@ -40,16 +43,44 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_studio_capabilities.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_distributed.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/generative/test_multimodal_generation.py`
+- `backend/tests/generative/test_training_pictures.py`
+- `backend/tests/generative/test_training_programs.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/llm/test_alignment.py`
+- `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
-- `backend/tests/ml/test_vlm_distributed.py`
+- `backend/tests/ml/test_muon.py`
+- `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
+- `backend/tests/model_studio/test_language_programs.py`
+- `backend/tests/model_studio/test_language_templates.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
-- `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_training_options.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/sciml/test_sciml_networks.py`
 - `backend/tests/shared_memory/test_gang.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
 
 <!-- module-facts:end -->

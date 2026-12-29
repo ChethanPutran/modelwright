@@ -19,7 +19,7 @@ Tabular modality: numeric feature columns and one target column (CSV, Parquet, J
 
 ### Used by other packages (its public interface)
 
-`data.TABULAR_SUFFIXES`, `data.read_table`, `featurize.read_normalization`
+`data.LAG_FEATURE`, `data.MAX_AUTO_CLASSES`, `data.STEP_TARGET`, `data.TABULAR_SUFFIXES`, `data.TARGET`, `data.is_window_table`, `data.read_table`, `featurize.read_normalization`
 
 ### Depends on
 
@@ -27,7 +27,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.timeseries`, `engines.model_studio`, `features.data_generators`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.text`, `engines.model_studio`, `features.data_generators`
 
 ### Settings read
 
@@ -35,6 +35,6 @@ None.
 
 ### Tests
 
-No test imports it directly.
+- `backend/tests/timeseries/test_forecasting.py`
 
 <!-- module-facts:end -->

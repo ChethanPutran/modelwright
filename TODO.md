@@ -22,6 +22,9 @@ Rules:
   trigger. Leave `npm-audit` and `pip-audit` advisory. The first pull request with `gate` merged must be checked for
   the name `gate` before the rule is saved.
 - [ ] Each clone: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.
+- [ ] Once the job summaries of a few backend pull requests show that pytest-testmon's choice holds every test that
+  failed, set the repository variable `TESTMON_SELECT` to `on` (Settings → Secrets and variables → Actions →
+  Variables), so pull requests run only those tests (ISS-0638).
 
 ## Verify recent changes
 - [x] Browser-tested 2026-12-21 on a throwaway stack (own backend and Redis, demo project, real Docker): Sweeps (create,
@@ -50,7 +53,7 @@ Rules:
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
   image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
-- [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
+- [ ] Run the new compute paths for real: a Ray cluster of several machines (one machine is done, ISS-0452), a worker killed mid-training with
   Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
   with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
 - [x] Pause-to-checkpoint as a gentler preemption (ISS-0450), also when a more urgent step waits for a unit; branch `feat/preempt-to-checkpoint`. The Compute screen's quotas and cloud machines and the
@@ -77,6 +80,9 @@ Rules:
 - [x] Versioning and connections (D22, ISS-0359): phases 1 to 7 and per-stage recipes built 2026-12-20 (see D22 "Build status"). Nothing left (recipe entries per step and the `dependency_changed` trigger were built last).
 
 ## CI/CD
+- [ ] Turn the real-cluster Kubernetes tests back on in CI (disabled 2026-12-26, ISS-0600): start a kind cluster in a job
+  of its own, set `KUBERNETES_TEST_CONTEXT` and run `tests/shared_memory/test_kubernetes_launcher.py`.
+  They were already being skipped: `kind load docker-image python:3.12-slim` failed on the runner; fix that first.
 - [x] Decide on CD: publish the backend image to GitHub Container Registry on pushes to `main` and on tags. The
   `docker` workflow only builds today; publishing needs `packages: write` and a tagging scheme. `publish.yml`
   (backend and frontend images; `main`, `sha-…`, semver tags). Branch `chore/frontend-hygiene`.
@@ -93,6 +99,8 @@ Rules:
   (`core/engines/ml/*`: missing annotations and docstrings). Branch `refactor/lint-burn-down` (both baselines empty).
 
 ## Training (d13)
+- [ ] Share the CPU cores between steps that train at the same time: up to `PIPELINE_WORKERS` steps run together and
+  PyTorch starts a thread per core in each, so they slow each other down (`torch.set_num_threads` per step).
 - [x] Shared optimisation options (AMP, accumulation, EMA, param groups, more optimizers, determinism), training-program plugin API with VAE and diffusion programs, DDP/FSDP on one node (tested on CPU). Branch `worktree-agent-af48e6b4e25c75787`.
 - [x] Distributed: NCCL/GPU DDP and FSDP verified on two GPUs (graphs, programs, language models); FSDP optimizer-state checkpoints; distributed language-model training (ISS-0472, ISS-0564).
 - [ ] Distributed: a multi-machine run on hardware; GAN and custom-component graphs across processes; EMA under FSDP; distribution fields on the finetuning stage.
@@ -151,6 +159,7 @@ Rules:
   Still to do: one live deployment per provider (ISS-0197) and builds through the deploy runner (ISS-0198).
 - [x] Assistant on the Pipeline Canvas and in Model Studio (d21 "Assistant", un-deferred 2026-12-20): Claude with
   read-only tools, conversations per project, proposals the user applies. Branch `feat/assistant`. Streaming replies done 2026-12-21 (ISS-0216).
+- [x] Assistant on every screen: a floating button with a chat that knows the open screen. Branch `feat/assistant-everywhere`.
   Still to do: a live check (ISS-0217).
 
 - [x] Classroom (`/classroom`), federated learning simulator (`/federated-jobs`), `modelwright-sdk` and the `mw`
@@ -207,6 +216,71 @@ Rules:
   Problems panel. Branch `feat/validation-p4-p5`.
 - [x] Standalone project export (model, training script, requirements) (d12 §9): "Export" in Model Studio. Branch
   `feat/project-export`.
+
+## Plugins: what could move out of the core, and new ones (ideas, 2026-12-28, not scheduled)
+
+The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`) are under the starter library below.
+
+- [x] Remove packages nothing imports: celery, faiss-cpu, plotly and sentence-transformers (ISS-0634).
+- Core and plugins ([D27](docs/design/d27-core-and-plugins.md)), after M01-M04, in this order:
+  - [x] Step 1: the plugin kinds of D27 §5 and the viewers of §6, each with a test plugin; plugin API 2.0. One pull
+    request each:
+    - [x] Plugin API 2.0 (1.x plugins still load), `modality` and `training_program`. Branch `feat/plugin-api-2`.
+    - [x] `optimization` and `evaluator`, and `made_by_plugin.json` naming the plugin that made a model. Branch
+      `feat/plugin-optimizations-evaluators`.
+    - [x] `content` (pipeline and graph templates, samples, guided projects). Branch `feat/plugin-content`.
+    - [x] `stage` (config model, run, resolver inputs and outputs, catalog entry, palette group). Branch
+      `feat/plugin-stages`.
+    - [x] `environment` (for `modelwright-rl` and `modelwright-robotics`): spec, registry, options, rollout. Branch
+      `feat/plugin-environments`.
+    - [x] `execution_backend` and `storage_backend`. Branch `feat/plugin-backends`.
+    - [x] Registries for `connector` and `metric` (ISS-0460). Branch `feat/plugin-connectors-metrics`.
+    - [x] The viewers of §6: picture grid, looping clips, sound players, charts, table, 3D points, episode replay.
+      Branch `feat/plugin-viewers`.
+  - [x] Install first-party plugins from the Plugins screen (ISS-0643). Branch `feat/plugin-install`.
+  - [x] Step 2: a pilot move: ONNX export is `plugins/modelwright-onnx`, with the "install this plugin" state for a
+    missing plugin (`core/platform/first_party.py`, `provides`). Branch `feat/plugin-onnx`.
+  - [x] Step 3, `graph`: `plugins/modelwright-graph`. Branch `feat/plugin-graph`.
+  - [x] Step 3, `3d`: `plugins/modelwright-3d`. Branch `feat/plugin-3d`.
+  - [x] Step 3, `timeseries`: `plugins/modelwright-timeseries`. Branch `feat/plugin-timeseries`.
+  - [x] Step 3, `audio`: `plugins/modelwright-audio`. Branch `feat/plugin-audio`.
+  - [x] Step 3, `video`: `plugins/modelwright-video`. Branch `feat/plugin-video`.
+  - [x] Step 3, `vision`: `plugins/modelwright-vision`. Branch `feat/plugin-vision`.
+  - [x] Step 3, `generative`: `plugins/modelwright-generative`, which `audio` and `video` require. Branch `feat/plugin-generative`.
+  - [x] Step 3, `llm`: `plugins/modelwright-llm`, the last domain. Branch `feat/plugin-llm`.
+  - [x] Step 3, `scrapers`: `plugins/modelwright-scrapers`. Branch `feat/plugin-scrapers`.
+  - [x] Step 3, `hubs`: `plugins/modelwright-hubs`. Branch `feat/plugin-hubs`.
+  - [x] Step 3, `labeling`: `plugins/modelwright-labeling`. Branch `feat/plugin-labeling`.
+  - [x] Step 3, `datagen`: `plugins/modelwright-datagen`, the last of data. Branch `feat/plugin-datagen`.
+  - [x] Step 3, `cloud`: `plugins/modelwright-cloud`, the first of compute. Branch `feat/plugin-cloud`.
+  - [x] Step 3, `distributed`: `plugins/modelwright-distributed` (Ray, Kubernetes pods). Branch `feat/plugin-distributed`.
+  - [x] Step 3, `mlflow`: `plugins/modelwright-mlflow` (kind `tracker`). Branch `feat/plugin-mlflow`.
+  - [x] Step 3, `serving-pro`: `plugins/modelwright-serving-pro` (vLLM, kind `serving_runtime`). Branch `feat/plugin-serving-pro`.
+  - [x] Step 3, `boosting`: `plugins/modelwright-boosting` (XGBoost, LightGBM), the last of compute. Branch `feat/plugin-boosting`.
+  - [x] Step 3, `federated`: `plugins/modelwright-federated`, the first of the team features. Branch `feat/plugin-federated`.
+  - [x] Step 3, `classroom`: `plugins/modelwright-classroom`. Branch `feat/plugin-classroom`.
+  - [x] Step 3, `assistant`: `plugins/modelwright-assistant`. Branch `feat/plugin-assistant`.
+  - [x] Step 3, `automations`: `plugins/modelwright-automations`; comments, rollouts and alerts stay in the core (D27 §4.4). Branch `feat/plugin-automations`.
+  - [x] One install for most people: the extra `common` in place of a meta-package (D27 §7). Branch `feat/common-plugins`.
+- Move out of the core:
+  - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
+  - [x] MLflow tracking (`mlflow`): the run store already keeps runs.
+  - [x] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face).
+  - [x] GPU rental (RunPod, Lambda).
+  - [x] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
+  - [x] The assistant (`assistant`) and generators (`datagen`) that call an outside language model service, so sending data out is installed on purpose.
+  - [x] The optional extra `boosting` (`plugins/modelwright-boosting`), so it shows in the UI. Kaggle and OpenML are done (`hubs`), diffusers (`datagen`) and Kubernetes (`distributed`); DeepSpeed stays an environment.
+- New plugins:
+  - [ ] `modelwright-explain`: SHAP, integrated gradients, counterfactuals and attention maps for the models we train.
+  - [ ] `modelwright-timeseries`: seasonal models, forecasting foundation models and backtests over rolling windows.
+  - [ ] `modelwright-tabular`: AutoML over boosted trees and CatBoost, and feature selection.
+  - [ ] `modelwright-privacy`: differentially private training, anonymisation and membership-inference checks.
+  - [ ] `modelwright-llmops`: prompt versions, evaluation suites, judges, tracing and red-teaming.
+  - [ ] `modelwright-vector`: retrieval and RAG with a vector store.
+  - [x] `modelwright-serving-pro`: fast serving of large language models (vLLM). To do: rollouts, managed clouds.
+  - [ ] `modelwright-audio-pro`: speech models such as Whisper, speaker identification and diarisation.
+  - [ ] `modelwright-bio`: proteins, molecules and sequence data.
+  - [ ] `modelwright-geo`: satellite pictures, map tiles and map labels.
 
 ## Frontend
 - [x] UI redesign phase 1: macOS-style app shell (sidebar sections Data / Build / Train / Ship, project button, 52 px
@@ -325,10 +399,12 @@ multi-node, PySpark).
 - [x] Phase 1 UI leftovers: the dataset header and list say "generated by <generator>" with a link back and the synthetic share, an unsaved-changes guard in the generator editor, and Generators in the command palette (it was already in the "Go to" pages). (`feat/data-generator-ui-leftovers`)
 - [x] A synthetic filter in the dataset explorer: the build records synthetic rows in `.synthetic.json`, and the Samples tab filters rows and images by Original / Synthetic (ISS-0563).
 - [x] Phase 2: LLM text generation (OpenAI-compatible, Anthropic), cost cap and estimate, response cache, text verifiers, decontamination (`feat/data-generation-llm`).
-- [ ] Phase 2 leftovers: platform-model backend (a stored or deployed Modelwright model), few-shot examples sampled from a project dataset, `text.paraphrase` kind.
+- [x] Phase 2: few-shot examples sampled from a project dataset and a paraphrase task (rewrites of a dataset's texts) of `text.llm`. (`feat/data-generation-text-leftovers`)
+- [ ] Phase 2 leftovers: platform-model backend (a stored or deployed Modelwright model).
 - [x] Language verifier for generated text: `language`, kind `data_verifier` of the `modelwright-web-text` plugin.
 - [x] Phase 3: fidelity verifier, TSTR utility evaluation, spot-check grid and exclusion list (`feat/data-generation-reports`).
-- [ ] Phase 3 leftovers: fidelity for text generators (embedding distance), utility for image and text-only datasets beyond TF-IDF.
+- [x] Phase 3 text fidelity: verifier `text_fidelity` (TF-IDF nearest real text, held-out real texts as the yardstick, length and vocabulary, copies dropped). (`feat/data-generation-text-leftovers`)
+- [ ] Phase 3 leftovers: fidelity for text with embeddings instead of TF-IDF, utility for image and text-only datasets beyond TF-IDF.
 - [x] Phase 3 UI leftovers: utility of two runs side by side in the Runs tab, an excluded-rows count with "Clear" in the editor.
 - [x] Phase 4a: tables learned from a real table: Gaussian copula and TVAE (`feat/data-generation-heavy`).
 - [x] Phase 4b: images from prompts (`image.diffusion`, SD-Turbo by default, the `diffusion` extra).
@@ -336,3 +412,164 @@ multi-node, PySpark).
 - [x] CTGAN for the fitted-table generator, written on PyTorch and scikit-learn (the `ctgan` package is BUSL-1.1).
 - [x] TTS: kind `audio.speech` with SpeechT5 and audio datasets (D25 §8.17).
 - [ ] Phase 4b leftovers: diffusion on a GPU compute unit (D23) and from a local model folder; an ASR round-trip check for speech.
+
+## Starter library and generative model templates (gap check 2026-12-27)
+
+What the platform has on `main` against a proposed library of 39 generative templates and separate training strategies.
+
+| Area | On `main` (2026-12-27) | Missing |
+|---|---|---|
+| Text | GPT, Llama-style, MoE, Mamba, encoder-decoder | Titans/test-time training, RWKV/xLSTM, diffusion LM, speculative decoding |
+| Image | GAN, VAE, diffusion and flow-matching training | Latent diffusion, MeanFlow/consistency, VQ tokenizer models, text conditioning |
+| Video | Classification only | All 8 generation templates |
+| Audio | Keyword classification; synthetic speech data | All 8 templates, including speech recognition |
+| Multimodal | Image captioning, image + question | All 4 generation templates |
+| Fine-tuning | Full, LoRA, QLoRA, prefix and prompt tuning, step-by-step unfreezing | QLoRA for preference training and vision-language models |
+| RL and preferences | DPO, IPO, SimPO, ORPO, KTO, reward model, PPO, GRPO, Dr. GRPO, GSPO, RLOO; RLAIF data steps | Preference tuning of image and video models |
+| Distillation | Logits, features and self, for graphs that classify or predict numbers | Language models, sequence-level, multi-teacher |
+| Efficiency | Gradient checkpointing (language models), mixed precision, accumulation, EMA, DDP, FSDP, Muon | Tensor/pipeline parallelism |
+| Generation metrics | Perplexity, BLEU, CIDEr | FID, CLIP score, FVD, FAD |
+
+Roadmap, in order. Every template says what hardware it needs (CPU, small GPU, large GPU).
+
+1. Current plan:
+   - [x] Looped Transformer, latent attention + MoE, differential Transformer, Mamba hybrid and DiT templates. Branch
+     `feat/starter-library`.
+   - [x] Preference and reinforcement learning on the fine-tuning stage: DPO and its variants, reward model, PPO, GRPO;
+     RLAIF as a data-pipeline step in which a model judges pairs of answers.
+   - [x] Starter library: a sample project for each type of data (text, text pairs, preferences, image, image-text,
+     video, video-text, graph, audio, series, table) with generated data, a model and a pipeline; a data pipeline for
+     the types its steps read (text, table, image).
+   - [ ] Data-pipeline sources for clips, captioned media, audio folders and graphs, so those samples get one too.
+2. - [x] Distillation (logits, features, self-distillation) for graphs that classify or predict numbers.
+   - [ ] Distillation of language models, encoder-decoders and image generators (their training programs have no teacher).
+   - [x] The Muon optimizer, for every trainer with an optimizer choice.
+   - [x] Lighter fine-tuning of language models: QLoRA, prefix and prompt tuning, step-by-step unfreezing, gradient
+     checkpointing.
+   - [ ] QLoRA on a GPU (tested on the CPU so far), and for preference training and vision-language models.
+3. - [ ] Elastic looped DiT (ELT, arXiv 2604.09168) and MeanFlow (with representation autoencoders: arXiv 2511.13019);
+     looped language-model training recipes (arXiv 2610.00673, 2610.23036).
+   - [ ] Text-conditioned pictures: a VQ or VAE tokenizer, then latent diffusion on its codes with a caption as input.
+4. - [x] Graph networks: the `records` program reads graphs (JSONL records or a folder of graph files), with GAT, GIN and a
+     graph Transformer, and answers per node or per graph.
+   - [ ] FID, precision/recall and CLIP score for generated images. Link prediction; numbers on links; large graphs (the
+     layers use a full N x N matrix).
+5. - [x] A tiny video DiT with flow matching (`video_dit`).
+   - [ ] FVD for generated clips; a neural audio codec with an autoregressive Transformer (FAD).
+6. - [ ] Later: Titans and test-time training, RWKV and xLSTM, a diffusion language model, speculative decoding. Tensor,
+     pipeline and expert parallelism wait for hardware to test them on.
+
+The 20 generation templates of the proposal (requested 2026-12-27), after the guided projects, distillation and Muon. Each is
+a small model with generated data that runs on a CPU, or says that it needs a GPU. Grouped by the code they share:
+
+- [x] V02 video diffusion Transformer: the template `video_dit` and the guided project "Deep-sea film".
+- [x] V01 video latent diffusion: the templates `video_vae` and `latent_video_dit`, and the pipeline `video_generation`.
+- [x] V08 looped video generator: the template `looped_video_dit` (`pack.diffusion.LoopedDiT@1`).
+- [x] V06 video enhancement: the template `video_enhancer`, the pipeline `video_enhancement` and the sample "Sharp jellyfish".
+- [x] V07 conditional video editing: the template `video_editor`, the pipeline `video_editing` and the sample "Jellyfish edits".
+- [x] V03 autoregressive video: the templates `video_tokenizer` and `video_token_writer`, and the pipeline `autoregressive_video`.
+- [x] V04 masked video generation: the template and pipeline `masked_video_generator` / `masked_video_generation`.
+- [x] V05 video world model: the template and pipeline `video_world_model`, on generated clips of a rover and its actions.
+- [x] A03 audio diffusion / flow matching: the template `audio_dit` and the pipeline `audio_generation`.
+- [x] A08 sound effects from a text: the template and pipeline `sound_effects`.
+- [x] A05 text to music: the template `music_writer` and the pipeline `text_to_music`.
+- [x] A01 neural codec with an autoregressive Transformer: the templates `neural_codec` and `sound_token_writer`, and the
+  pipeline `autoregressive_sound`.
+- [x] A02 text to speech: the template `speech_writer` and the pipeline `text_to_speech`.
+- [x] A07 speech to speech: the template `speech_translator` and the pipeline `speech_to_speech`.
+- [ ] Early stopping and the best weights for the training programs (generators, language models): the setting is only read
+  for supervised graphs today, so a small dataset is learnt by heart when the epochs are too many.
+- [x] A04 symbolic music: the template `score_writer` and the pipeline `symbolic_music`.
+  - [ ] Play the tunes it writes (notes to sound), and read MIDI files.
+- [x] A06 speech recognition: the templates `speech_recognizer` (encoder-decoder) and `speech_ctc`, each with a pipeline.
+- [x] M01 unified autoregressive: the templates `picture_tokenizer` and `unified_writer`, and the pipeline
+  `unified_autoregressive`.
+- [x] M02 unified diffusion: the template `unified_flow` (MMDiT-style joint attention) and the pipeline
+  `unified_diffusion`.
+- [x] M03 joint audio and video: the template `joint_av_writer` and the pipeline `joint_audio_video`, with two tokenizers.
+- [x] M04 multimodal masked generator: the template `multimodal_filler` and the pipeline `multimodal_masked`.
+  - [ ] Serve the multimodal token models (a caption, a picture or a clip with its sound from the server), and use a
+    key/value cache when they write.
+
+### Three plugins after M01-M04, in this order: `modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`
+
+Today reinforcement learning exists for language models only (PPO, GRPO and others in the Fine-tuning stage). There is
+nothing for robots or scientific machine learning.
+
+**0. Core, which all three need**
+
+- [x] Plugins can register training programs and environments (new plugin kinds; plugin API 2.0).
+- [x] A dataset type for episodes (observation, action, reward, done): the kinds `episodes` and `demonstrations` of the
+  Datasets screen, with a replay (`core/engines/datasets/episode_sets.py`). Branch `feat/episodes-dataset`.
+- [x] An evaluation report for policies (average return, success rate and episode length per condition), listed on the
+  Evaluation screen and compared with the policy before it in the same environment. Branch `feat/policy-reports`.
+
+**1. `modelwright-rl`**
+
+- [x] Environments: Gymnasium, and small built-in ones (a gridworld, the rover world) with settings that vary them.
+  Branch `feat/rl-environments` (`plugins/modelwright-rl`).
+- [x] Data generation: run a random, scripted or trained policy and save its episodes as a dataset (the "Record
+  episodes" stage). Branches `feat/rl-environments` and `feat/rl-sac-offline`.
+- [x] Algorithms: DQN, PPO and SAC, then offline ones on saved episodes (behaviour cloning, CQL or IQL). Policies are
+  Model Studio graphs. DQN, PPO and SAC ("Train policy"), behaviour cloning and CQL for discrete actions ("Learn from
+  episodes"). Branches `feat/rl-policies`, `feat/rl-sac-offline` and `feat/rl-cql`.
+- [x] Evaluation of one policy across environments and seeds, with variations it never trained on, and replay videos:
+  the "Evaluate policy" stage (unseen seeds, a list of variations, a replay of an episode). Branch `feat/rl-policies`.
+- [x] Pipelines, ready samples and a guided project. Three pipelines with samples in the gallery's "Agents" group
+  (Rover driver, Grid escape, Copy the expert; branch `feat/rl-sac-offline`) and the guided project Rover rescue
+  (branch `feat/rl-guided-project`).
+
+**2. `modelwright-robotics`** (robot learning in general, on the environments, episodes and evaluation of `modelwright-rl`)
+
+- [x] Demonstrations as data: several cameras, joint states, actions and an instruction; import of the LeRobot format.
+  The block pusher arm (two cameras, instructions), "Record demonstrations" and "Import LeRobot dataset" (formats 2.0,
+  2.1, 3.0). Branch `feat/robotics-demonstrations` (`plugins/modelwright-robotics`).
+- [x] Imitation learning: behaviour cloning, action chunking (ACT), Diffusion Policy and a flow-matching policy.
+  "Learn from demonstrations" (our own networks, `networks.py`; ACT without its CVAE). Branch
+  `feat/robotics-imitation`.
+- [x] Vision-language-action (VLA): a small model of our own (method "Small VLA" of Learn from demonstrations).
+  Branch `feat/robotics-vla`.
+- [x] Fine-tuning of open VLAs: SmolVLA, in our own code with the published weights ("Fine-tune SmolVLA", for a GPU).
+  Branch `feat/robotics-smolvla`.
+- [x] World models: predict and plan. "Learn world model" (a small recurrent model of our own that imagines states,
+  rewards and pictures, and plans with the cross-entropy method). It is not built on the video world model (V05): that
+  one writes picture tokens one by one, far too slow to try hundreds of futures at every step. Branch
+  `feat/robotics-world-model`.
+- [x] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
+  "Evaluate robot policy" (conditions seen, positions, lighting, phrasings). Branch `feat/robotics-imitation`.
+- [x] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project. The "Robots"
+  gallery group (Push the block, Action chunks, Diffusion Policy, Vision language action) and the guided project
+  "Robot apprentice". Branch `feat/robotics-content`.
+- Not planned: control of real robots, which needs safety work of its own.
+
+**3. `modelwright-sciml`**
+
+- [x] A training program whose loss uses derivatives of the model's output, and a safe way to type in an equation:
+  `physics_informed` (`pinn.py`; any Model Studio graph) and `expressions.py`. Branch `feat/sciml-plugin`, as the rest.
+- [x] Physics-informed networks: solve an equation, or find its unknown coefficients from data ("Solve an equation").
+- [x] Neural operators: FNO and DeepONet ("Learn a simulator").
+- [x] Learned dynamics: neural ODEs, Hamiltonian networks and SINDy ("Learn the laws of motion").
+- [x] Data from small built-in solvers: heat, waves, Burgers and pendulums ("Simulate physics").
+- [x] Evaluation: error against the solver, how well the equation holds, long-run stability and speed-up ("Evaluate
+  physics model", and the evaluator the Evaluation step uses).
+- [x] Pipelines, ready samples (first: heat flow in a plate) and a guided project. The "Physics" gallery group and
+  "Mystery metal".
+- [ ] Later: systems of several unknowns in typed equations, shapes other than boxes, and learning from measured data
+  that was not simulated here.
+
+Guided projects after "Hidden planets" and "Safe wells", one PR each, with attention and Transformer blocks written by us
+instead of torch's. They include engine work the roadmap needs:
+
+- [x] Diffusion and flow matching: the guided project "Galaxy painter". Training saves the generated pictures and the run page shows them.
+- [x] Decoder-only, encoder-decoder and mixture-of-experts Transformers: our own attention instead of the layers that wrapped
+  `nn.MultiheadAttention` and `nn.Transformer*`.
+- [x] The guided project "Ship's log" uses them: an encoder-decoder turns logbook entries into weather records.
+- [x] Image captioning: the guided project "Street eyes". The seq2seq program reads pictures, or several sources, as well
+  as text.
+- [x] Video classification: the guided project "Storm watch", with a small video Transformer template.
+- [x] Graph neural network: the guided project "Lights out" (roadmap item 4).
+- [x] Video generation: the guided project "Deep-sea film", with a small video diffusion Transformer (template V02).
+- [x] Live video question answering: the guided project "Forest camera". The seq2seq program reads clips and answers; the
+  deployed model takes the last frames of a camera with a question.
+- [x] Icons for Model Studio components and templates, pipeline stages and templates, and data-pipeline steps, named by the
+  backend catalogs.

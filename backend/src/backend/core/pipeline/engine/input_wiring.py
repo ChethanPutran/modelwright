@@ -12,7 +12,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from backend.core.pipeline.engine.artifact_resolver import INPUT_FIELDS, KIND_ALIASES, NODE_OUTPUTS
+from backend.core.pipeline.engine.artifact_resolver import FORM_NAMES, INPUT_FIELDS, KIND_ALIASES, NODE_OUTPUTS
+from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES
 from backend.core.pipeline.engine.rerun import STAGE_NODE_TYPES
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 from backend.utils.artifact_refs import parse_artifact_ref
@@ -35,9 +36,15 @@ class StepInput(BaseModel):
     direct: bool = False  # an arrow already joins the supplier to this step
 
 
-def _kinds_of(stage: str) -> set[str]:
-    outputs = NODE_OUTPUTS.get(STAGE_NODE_TYPES.get(stage, ""), {})
-    return {KIND_ALIASES.get(k, k) for k in outputs}
+def _kinds_of(node: dict[str, Any]) -> set[str]:
+    """The kinds of artifact a step makes; Fine-tuning makes a reward model or a language model, by its method."""
+    stage = str(node.get("type"))
+    kinds = {KIND_ALIASES.get(k, k) for k in NODE_OUTPUTS.get(STAGE_NODE_TYPES.get(stage, ""), {})}
+    if stage in PLUGIN_STAGES:  # a plugin's stage (D27 §5) makes the kinds it declares
+        kinds |= {KIND_ALIASES.get(k, k) for k in PLUGIN_STAGES.get(stage).produces}
+    if stage == "finetuning":
+        kinds &= {"reward_model" if (node.get("settings") or {}).get("method") == "reward_model" else "model"}
+    return kinds
 
 
 def _ancestors_nearest_first(target: str, parents: dict[str, list[str]]) -> list[str]:
@@ -75,9 +82,10 @@ def explain_inputs(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> 
         direct = set(parents.get(node_id, []))
         items: list[StepInput] = []
         for path, kind, required in INPUT_FIELDS.get(_JOB_TYPE_OF_STAGE.get(stage, stage), []):
-            key = path.rsplit(".", 1)[-1]
+            job_name = path.rsplit(".", 1)[-1]
+            key = next((form for form, job in FORM_NAMES.get(stage, {}).items() if job == job_name), job_name)
             label = labels.get(stage, {}).get(key) or key.replace("_", " ").capitalize()
-            current = settings.get(key)
+            current = settings.get(key) or settings.get(job_name)
             ref = parse_artifact_ref(current)
             source = ref.stage_id if ref and ref.stage_id in by_id and ref.stage_id != node_id else None
             if source is None and not ref and current:
@@ -89,7 +97,7 @@ def explain_inputs(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> 
                 continue
             if source is None:
                 source = next(
-                    (a for a in ancestors if a in by_id and kind in _kinds_of(str(by_id[a].get("type")))), None
+                    (a for a in ancestors if a in by_id and kind in _kinds_of(by_id[a])), None
                 )
                 # Whether an optional artifact exists (a tokenizer of Featurize, say) is known only at run time, so it
                 # is claimed only when an arrow joins the two steps.

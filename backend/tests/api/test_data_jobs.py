@@ -1,12 +1,11 @@
 """The data jobs (Hub import, labeling suggestions, saving labels) run as orchestrator job types (ISS-0200): one-step
 runs listed on the Jobs screen, stopped and paused through the run controls, failed cleanly by a restart, and run on
-shared-memory workers. Suggestions and saving labels also run through the orchestrator in ``test_labeling.py``."""
+shared-memory workers. Suggestions and saving labels run through it in ``tests/labeling``."""
 
 from __future__ import annotations
 
 import asyncio
 import os
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -25,7 +24,6 @@ from backend.common.job_models import DatasetImportJob
 from backend.core.engines.datasets.data_job_configs import HubImportConfig
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_sources import DataSourceService, get_data_source_store, reset_data_source_store
-from backend.core.features.labeling import jobs as labeling_jobs
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.stages import data_jobs
 from backend.core.pipeline.engine.handlers.registry import build_node_handlers
@@ -38,10 +36,8 @@ from backend.dependencies.data import get_data_jobs, get_data_source_service, ge
 
 from .data_jobs_harness import local_orchestrator
 from .test_data_sources import REF, FakeHub
-from .test_labeling import _create, _images_dataset, _label
 
 IMPORTS = "/api/v1/data-sources/huggingface/imports"
-TASKS = "/api/v1/labeling-tasks"
 DATA_JOB_TYPES = ("dataset_import", "labeling_suggestions", "labeling_dataset_version")
 
 
@@ -123,54 +119,6 @@ def test_an_import_refuses_pause_and_stops_through_the_jobs_route(env: dict[str,
     assert record["status"] == "cancelled"
     assert not any((env["store"].root / ".imports").glob("*/*"))
     assert [r.status for r in harness.call(get_data_source_store().imports, "default")] == ["cancelled"]
-
-
-def _slow_build(steps: int, reached: list[int]) -> Callable[..., dict[str, Any]]:
-    """Stands in for versions.build_version: reports after every step from its worker thread."""
-
-    def build(store: Any, meta: Any, chosen: Any, stored: Any, boxes: Any, provenance: Any, report: Any) -> Any:
-        for step in range(steps):
-            report(100 * step / steps, f"step {step}")
-            reached.append(step)
-            time.sleep(0.01)
-        return {"id": "ds_new", "name": meta["name"], "version": "v2"}
-
-    return build
-
-
-def _labelled_task(env: dict[str, Any]) -> str:
-    task = _create(env, _images_dataset(env)).json()
-    item = env["client"].get(f"{TASKS}/{task['id']}/queue").json()["items"][0]["item_id"]
-    assert _label(env, task["id"], item, "cat", "asha").status_code in (200, 201)
-    return str(task["id"])
-
-
-def test_saving_labels_pauses_resumes_and_stops_through_the_run_controls(
-    env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    client, harness = env["client"], env["harness"]
-    reached: list[int] = []
-    monkeypatch.setattr(labeling_jobs.versions, "build_version", _slow_build(80, reached))
-    task_id = _labelled_task(env)
-    job_id = client.post(f"{TASKS}/{task_id}/dataset-versions", json={"note": "", "resolve_disagreements": "exclude"})
-    job_id = job_id.json()["job_id"]
-    harness.until(lambda: len(reached) > 2)
-    assert client.post(f"/api/v1/jobs/{job_id}/pause").status_code == 200
-    time.sleep(0.5)
-    held = len(reached)
-    time.sleep(0.5)
-    assert len(reached) == held < 80  # no step while paused
-    assert client.post(f"/api/v1/jobs/{job_id}/resume").status_code == 200
-    record = harness.wait(job_id)
-    assert record["status"] == "completed" and len(reached) == 80 and record["metrics"]["items"] == 1
-
-    reached.clear()
-    second = client.post(f"{TASKS}/{task_id}/dataset-versions", json={"note": "", "resolve_disagreements": "first"})
-    second_id = second.json()["job_id"]
-    harness.until(lambda: len(reached) > 2)
-    assert client.post(f"/api/v1/jobs/{second_id}/pause").status_code == 200
-    assert client.post(f"/api/v1/jobs/{second_id}/stop").status_code == 200  # a paused job still stops
-    assert harness.wait(second_id)["status"] == "cancelled" and len(reached) < 80
 
 
 def test_a_restart_marks_a_running_import_interrupted_and_fails_its_import_row(env: dict[str, Any]) -> None:

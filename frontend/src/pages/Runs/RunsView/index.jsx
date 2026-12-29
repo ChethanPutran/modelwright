@@ -5,7 +5,7 @@
 // from GET /pipelines/executions/{id} (RunDetail, d21), the chart from the run's stored metrics. A project without runs
 // shows the Runs empty state (EmptyStates design) instead. A failed run links to its FailedRun screen. A run that a
 // recipe configured names it under the heading (RunRecipe), with a re-run that keeps the same recipe revision.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, MenuItem, Select } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { runLogsPath } from '../../../navigation/objectRoutes';
@@ -16,16 +16,22 @@ import DiscussionButton from '../../../components/collaboration/DiscussionButton
 import { jobDisplayStatus } from '../../../components/ui/status';
 import useApiData from '../../../hooks/useApiData';
 import { LIVE_RUN_STATES } from '../../../hooks/usePipelineRuns';
+import useClock from '../../../hooks/useClock';
 import { apiService } from '../../../services/api';
-import { deleteRun, getMetrics, getRun, listRuns, rerun } from '../api';
+import { deleteRun, getMetrics, getPictures, getRun, getViews, listRuns, rerun } from '../api';
 import { utcDate } from '../time';
 import RunChart from './RunChart';
+import RunSummaryTiles from './RunSummaryTiles';
 import StepTable from './StepTable';
+import { runScore, scoreHint } from './runScore';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
+import RunPictures from './RunPictures.jsx';
+import RunViews from './RunViews.jsx';
 import RunRecipe from './RunRecipe';
 import { hasKind, kindOptions } from './runKinds';
 import { RERUN_SAME_RECIPE } from './runRecipe';
+import LineageStrip from '../../../components/lineage/LineageStrip';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import { DeleteOutline } from '@mui/icons-material';
@@ -49,16 +55,35 @@ const RUN_POLL_MS = 2000;
 const fixed3 = (v) => (typeof v === 'number' ? v.toFixed(3) : '—');
 const last = (points) => (points?.length ? points[points.length - 1][1] : null);
 
+// Runs are listed 50 at a time.
+const RUNS_PAGE = 50;
+const withDisplayStatus = (all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }));
+
 export default function RunsView({ onOpenInBuilder }) {
-  // The moment the screen opened: step times and the running timer are measured to it.
-  const [now] = useState(() => Date.now());
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
   // A paused run keeps status 'running' with control 'paused' (ISS-0254): show it as paused.
-  const runs = useApiData(
-    () => listRuns(50).then((all) => all.map((r) => ({ ...r, status: jobDisplayStatus(r) }))),
-    'runs',
-  );
+  // The list is fetched a page at a time: the newest RUNS_PAGE runs (refreshed as before), and the next page of older
+  // ones each time the end of the list is reached. A run is listed once, whichever page brought it.
+  const page = useApiData(() => listRuns(RUNS_PAGE).then(withDisplayStatus), 'runs');
+  const [older, setOlder] = useState([]);
+  const [exhausted, setExhausted] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const listed = page.data ? [...page.data, ...older.filter((o) => !page.data.some((r) => r.execution_id === o.execution_id))] : null;
+  const runs = { ...page, data: listed };
+  const listedCount = listed?.length ?? 0;
+  const loadMoreRuns = useCallback(async () => {
+    if (loadingMore || !listedCount) return;
+    setLoadingMore(true);
+    try {
+      const next = withDisplayStatus(await listRuns(RUNS_PAGE, listedCount));
+      setOlder((prev) => [...prev, ...next.filter((n) => !prev.some((p) => p.execution_id === n.execution_id))]);
+      if (next.length < RUNS_PAGE) setExhausted(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, listedCount]);
+  const moreRuns = listed && listed.length >= RUNS_PAGE && !exhausted ? { onMore: loadMoreRuns, busy: loadingMore } : null;
   const kind = params.get('kind') || 'all';
   const kinds = kindOptions(runs.data);
   const setKind = (next) => setParams((p) => {
@@ -72,6 +97,8 @@ export default function RunsView({ onOpenInBuilder }) {
   const run = (runs.data || []).find((r) => r.execution_id === chosenId) || null;
   const detail = useApiData(() => chosenId && getRun(chosenId), `run|${chosenId}`);
   const metrics = useApiData(() => chosenId && getMetrics(chosenId), `metrics|${chosenId}`);
+  const pictures = useApiData(() => chosenId && getPictures(chosenId), `pictures|${chosenId}`);
+  const views = useApiData(() => chosenId && getViews(chosenId), `views|${chosenId}`);
   const me = useApiData(() => apiService.getMe(), 'me');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -82,26 +109,32 @@ export default function RunsView({ onOpenInBuilder }) {
   // refreshed data arrives, so nothing flickers.
   const runsLoaded = runs.data != null;
   const anyLive = (runs.data || []).some((r) => LIVE_RUN_STATES.has(r.status) || r.status === 'queued' || r.status === 'paused');
+  const now = useClock(anyLive); // step times and the running timer are measured to it
   const waitingForRun = runsLoaded && Boolean(params.get('run')) && !run;
   const keepFresh = anyLive || waitingForRun;
   const { reload: reloadRuns } = runs;
   const { reload: reloadDetail } = detail;
   const { reload: reloadMetrics } = metrics;
+  const { reload: reloadPictures } = pictures;
+  const { reload: reloadViews } = views;
   useEffect(() => {
     if (!keepFresh) return undefined;
-    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); }, RUN_POLL_MS);
+    const timer = setInterval(() => { reloadRuns(); reloadDetail(); reloadMetrics(); reloadPictures(); reloadViews(); }, RUN_POLL_MS);
     return () => clearInterval(timer);
-  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics]);
+  }, [keepFresh, reloadRuns, reloadDetail, reloadMetrics, reloadPictures, reloadViews]);
 
   const d = detail.data;
+  // Loss, accuracy and the learning rate belong to a run that trains; the other kinds show what their steps did.
+  const trains = (run?.run_kinds || []).includes('train');
   const step = trainingStep(run?.steps);
   const series = metrics.data?.metrics?.[step?.node_id] || {};
   const detailStep = (d?.steps || []).find((s) => s.node_id === step?.node_id) || d?.steps?.[0];
   const previous = (runs.data || []).find((r) => r.run_number === d?.previous_number);
-  const acc = last(series.val_accuracy);
+  const score = runScore(series);
+  const scoreValue = score && last(series[score.key]);
   const loss = last(series.val_loss);
   const bestLoss = series.val_loss?.length ? Math.min(...series.val_loss.map((p) => p[1])) : null;
-  const gain = acc !== null && previous?.headline_metric?.name === 'val_accuracy' ? acc - previous.headline_metric.value : null;
+  const hint = score && scoreHint(score, scoreValue, previous);
   const started = d?.started_at ? utcDate(d.started_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null;
   const control = (action) => {
     setBusy(true);
@@ -191,6 +224,7 @@ export default function RunsView({ onOpenInBuilder }) {
         selectedId={chosenId}
         onSelect={(id) => setParams((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true })}
         loading={runs.loading && !runs.data}
+        more={moreRuns}
         empty="No runs yet. Build a pipeline and press Run."
         footer={<Button variant="outlined" component={RouterLink} to="/compare" fullWidth sx={{ fontSize: 12 }}>Compare selected runs…</Button>}
         footerSx={{ borderTop: 0, p: 0, m: 'auto 12px 14px' }}
@@ -225,6 +259,7 @@ export default function RunsView({ onOpenInBuilder }) {
           )}
         </PageHeading>
       )}
+      {run && <LineageStrip executionId={run.execution_id} version={run.status} />}
       {run && d?.recipe_binding && (
         <RunRecipe binding={d.recipe_binding} canRerun={!ACTIVE.has(run.status)} busy={busy} onRerun={rerunSameRecipe} />
       )}
@@ -234,10 +269,13 @@ export default function RunsView({ onOpenInBuilder }) {
       {confirmDialog}
       {run && (
         <>
+          {trains ? (
+          <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Validation accuracy" value={fixed3(acc)}
-                      hint={gain !== null ? `${gain >= 0 ? '+' : '−'}${Math.abs(gain).toFixed(3)} vs run #${d.previous_number}` : ' '}
-                      hintColor={gain !== null && gain < 0 ? 'error.main' : 'success.main'} />
+            {score && (
+              <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label={score.label} value={fixed3(scoreValue)}
+                        hint={hint?.text || ' '} hintColor={hint?.good === false ? 'error.main' : 'success.main'} />
+            )}
             <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Validation loss" value={fixed3(loss)}
                       hint={loss !== null && loss === bestLoss ? 'best so far' : ' '} />
             <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Epoch"
@@ -248,6 +286,10 @@ export default function RunsView({ onOpenInBuilder }) {
                       hint={detailStep?.memory_reserved_gb != null ? `of ${detailStep.memory_reserved_gb} GB reserved` : ' '} />
           </Box>
           <RunChart series={series} epochs={detailStep?.epochs_total} epoch={detailStep?.epoch} />
+          </>
+          ) : <RunSummaryTiles run={run} now={now} />}
+          <RunPictures key={chosenId} pictures={pictures.data?.pictures} />
+          <RunViews key={`views-${chosenId}`} data={views.data} />
           <StepTable now={now} steps={run.steps || []} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
         </>
       )}

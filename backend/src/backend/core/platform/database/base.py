@@ -11,9 +11,9 @@ import asyncio
 import logging
 import weakref
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 
-from sqlalchemy import Connection, event, inspect
+from sqlalchemy import Connection, CursorResult, Result, event, inspect
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -50,14 +50,35 @@ def create_engine(url: str) -> AsyncEngine:
     return engine
 
 
+def changed_rows(result: Result[Any]) -> int:
+    """How many rows an UPDATE or DELETE run through a session changed. A session's result is typed as a general
+    ``Result``, but such a statement always answers with a ``CursorResult``."""
+    return cast(CursorResult[Any], result).rowcount
+
+
+def begin_schema_change(connection: Connection) -> None:
+    """Make the schema changes that follow on ``connection`` one transaction, also on SQLite.
+
+    Python's SQLite driver opens no transaction for ``CREATE TABLE``, so every statement would be kept at once: a server
+    stopped during its first migration left tables without a revision, and each later start failed with "table ...
+    already exists" (ISS-0627).
+    """
+    if connection.dialect.name != "sqlite":
+        return
+    driver: Any = connection.connection.driver_connection
+    if not driver.in_transaction:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
 def migrate(connection: Connection) -> None:
-    """Bring the schema to the latest revision (sync; run through ``AsyncConnection.run_sync``)."""
+    """Bring the schema to the latest revision, or leave it as it was (sync; run through ``AsyncConnection.run_sync``)."""
     from alembic import command
     from alembic.config import Config
 
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS))
     config.attributes["connection"] = connection
+    begin_schema_change(connection)
     tables = set(inspect(connection).get_table_names())
     if "pipeline_runs" in tables and "alembic_version" not in tables:
         logger.info("Run store predates migrations; stamping it at revision %s", LEGACY_REVISION)

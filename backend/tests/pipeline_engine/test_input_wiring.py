@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from backend.core.pipeline.engine.input_wiring import explain_inputs
 
 
@@ -56,3 +58,23 @@ def test_a_stage_reference_wins_and_a_missing_required_input_is_reported() -> No
     )
     assert by_field(steps["t"])["dataset_path"].source_id == "a"
     assert by_field(steps["lone"])["model_path"].status == "missing"
+
+
+@pytest.mark.parametrize(
+    ("stage", "form"),
+    [("tokenization", "corpus_path"), ("finetuning", "dataset"), ("finetuning", "base_model"), ("optimization", "input_model")],
+)
+def test_an_input_is_shown_and_set_under_its_form_name(stage: str, form: str) -> None:
+    """The canvas writes a chosen input to ``field``, which must be the name the form and the job builder read (ISS-0619)."""
+    nodes = [{"id": "a", "type": stage, "name": "A", "settings": {form: "/data/chosen"}}]
+    found = next(i for i in explain_inputs(nodes, [])["a"] if i.field == form)
+    assert (found.status, found.literal) == ("literal", "/data/chosen")
+
+
+def test_a_reward_model_step_supplies_the_reward_and_not_the_base_model() -> None:
+    nodes = [
+        {"id": "reward", "type": "finetuning", "name": "Reward", "settings": {"method": "reward_model"}},
+        {"id": "ppo", "type": "finetuning", "name": "PPO", "settings": {"method": "ppo"}},
+    ]
+    found = {i.field: i.source_id for i in explain_inputs(nodes, [{"source": "reward", "target": "ppo"}])["ppo"]}
+    assert found == {"base_model": None, "reward_model": "reward", "dataset": None}

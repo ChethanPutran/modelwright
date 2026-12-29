@@ -24,7 +24,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.platform.config import settings
 from backend.core.platform.database.base import create_engine
-from backend.core.tenancy.secrets.crypto import Sealed, seal, unseal
+from backend.core.platform.logging_config import hide_in_logs
+from backend.core.tenancy.secrets.crypto import Sealed, SecretKeyError, seal, unseal
 
 logger = logging.getLogger(__name__)
 
@@ -336,8 +337,27 @@ class SecretStore:
             await self._record_use(project_id, name, "denied", execution_id, stage, f"Denied to {reader}: {reason}")
             raise SecretAccessError(f"Secret {name} cannot be read by this step: {reason}")
         value = unseal(project_id, name, Sealed(value=row.value, data_key=row.data_key, key_id=row.key_id))
+        hide_in_logs([value])  # before any code of the step can log it
         await self._record_use(project_id, name, "read", execution_id, stage, f"Read by {reader}")
         return value
+
+    async def values(self, project_id: str) -> list[str]:
+        """Every readable value of the project, for hiding them in logs (``redaction``); not a use of the secrets, so
+        nothing is recorded. A value sealed with another platform key is left out: no step can read it either."""
+        await self.ready()
+        async with self._session() as session:
+            rows = (await session.execute(select(SecretRow).where(SecretRow.project_id == project_id))).scalars().all()
+        found = []
+        for row in rows:
+            try:
+                found.append(
+                    unseal(project_id, row.name, Sealed(value=row.value, data_key=row.data_key, key_id=row.key_id))
+                )
+            except SecretKeyError:
+                logger.warning("Secret %s of project %s cannot be decrypted, so logs are not checked for it",
+                               row.name, project_id)
+        hide_in_logs(found)
+        return found
 
     async def _record_use(
         self, project_id: str, name: str, outcome: Outcome, execution_id: str | None, stage: str, description: str
@@ -357,6 +377,20 @@ class SecretStore:
 
 
 _store: SecretStore | None = None
+
+
+async def resolve_once(project_id: str, name: str, stage: str, execution_id: str | None, reader: str) -> str:
+    """``SecretStore.resolve`` through a store of its own: a shared-memory worker runs each step in a new event loop,
+    where the process's cached store (engine bound to another loop) cannot be used (ISS-0215). The worker needs the
+    same database (``RUN_STORE_URL`` or the shared ``var/``) and key (``SECRETS_KEY`` or ``var/keys/secrets.key``) as
+    the API."""
+    from backend.core.platform.database.base import default_url
+
+    store = SecretStore(default_url(), migrate=False)
+    try:
+        return await store.resolve(project_id, name, stage, execution_id, reader)
+    finally:
+        await store.close()
 
 
 def get_secret_store() -> SecretStore:

@@ -11,7 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from backend.core.features.data_sources.models import DatasetImportRow, DataSourceError, StorageConnectionRow
-from backend.core.platform.database.base import create_engine
+from backend.core.platform.database.base import changed_rows, create_engine
 
 CONNECTION_PREFIX, IMPORT_PREFIX = "sc_", "di_"
 RUNNING, FAILED = "running", "failed"
@@ -108,7 +108,7 @@ class DataSourceStore:
                     StorageConnectionRow.id == connection_id, StorageConnectionRow.project_id == project_id
                 )
             )
-        return bool(result.rowcount)
+        return bool(changed_rows(result))
 
     # ---------------------------------------------------------------- imports
 
@@ -155,7 +155,7 @@ class DataSourceStore:
             result = await session.execute(
                 update(DatasetImportRow).where(DatasetImportRow.status == RUNNING).values(status=FAILED)
             )
-        return int(result.rowcount or 0)
+        return int(changed_rows(result) or 0)
 
     async def imported(self, project_id: str, provider_id: str, refs: Sequence[str]) -> dict[str, DatasetImportRow]:
         """ref -> the project's latest completed import of it."""

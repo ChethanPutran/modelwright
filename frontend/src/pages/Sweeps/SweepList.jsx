@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { FormDialog, Panel, StatusDot, ToolbarActions, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
@@ -13,18 +14,24 @@ import { STRATEGY, objectiveText, sweepBody } from './format';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const ENDED = ['completed', 'stopped', 'failed'];
 
 export default function SweepList() {
   const navigate = useNavigate();
   const sweeps = useApiData(listSweeps);
-  const [creating, setCreating] = useState(false);
+  const [opened, setCreating] = useState(false);
+  // The guided project opens the New sweep form filled in: its values come with the navigation.
+  const prefill = useLocation().state?.create;
+  const creating = opened || Boolean(prefill);
+  const closeForm = () => { setCreating(false); if (prefill) navigate('/sweeps', { replace: true }); };
   const [renaming, setRenaming] = useState(null);
   const renameInitial = useMemo(() => (renaming ? { name: renaming.name } : undefined), [renaming]);
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
-  const open = (id) => navigate(`/sweeps/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/sweeps/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
   const remove = async (e, s) => {
     e.stopPropagation();
     const ok = await confirm({
@@ -44,7 +51,7 @@ export default function SweepList() {
       {sweeps.loading && <LinearProgress />}
       {sweeps.error && <Alert severity="error">{sweeps.error}</Alert>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
-      <Panel title="Sweeps" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Sweeps" bodySx={LIST_PANEL_BODY_SX}>
         {sweeps.data?.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No sweeps yet.</Typography>
         ) : (
@@ -63,7 +70,7 @@ export default function SweepList() {
             <TableBody>
               {(sweeps.data || []).map((s) => (
                 <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(s.id)}>
-                  <TableCell sx={{ fontWeight: 600 }}>{s.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}><RowName to={pathOf(s.id)}>{s.name}</RowName></TableCell>
                   <TableCell><StatusDot status={s.status} /></TableCell>
                   <TableCell>{STRATEGY[s.strategy] || s.strategy}</TableCell>
                   <TableCell align="right">{s.trials_completed + s.trials_pruned + s.trials_failed} / {s.max_trials}</TableCell>
@@ -84,8 +91,8 @@ export default function SweepList() {
         )}
       </Panel>
       {creating && (
-        <FormDialog title="New sweep" submitLabel="Start Sweep" loadForm={getSweepCreateForm} onSubmit={createSweep} prepare={sweepBody}
-          onClose={() => setCreating(false)} onDone={(created) => { setCreating(false); open(created.id); }} />
+        <FormDialog title="New sweep" submitLabel="Start Sweep" loadForm={getSweepCreateForm} onSubmit={createSweep} prepare={sweepBody} initial={prefill}
+          onClose={closeForm} onDone={(created) => { setCreating(false); open(created.id); }} />
       )}
       {renaming && (
         <FormDialog title={`Rename ${renaming.name}`} submitLabel="Rename" loadForm={getSweepRenameForm} initial={renameInitial}

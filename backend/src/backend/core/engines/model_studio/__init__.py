@@ -4,9 +4,11 @@
 from backend.core.engines.ml.backends import BACKENDS, Backend
 from backend.core.engines.model_studio import (
     component_packs,
-    component_packs_flow_pointcloud,
+    component_packs_language,
+    component_packs_modern,
     estimators,
     external,
+    library_nodes,
 )
 
 # The graph backend registers from above: core.ml cannot import this package.
@@ -16,10 +18,30 @@ if "torch-graph" not in BACKENDS:
         Backend(
             "torch-graph",
             "Model Studio graph (PyTorch)",
-            modalities=("tabular", "image", "timeseries", "audio", "video"),
-            tasks=("classification", "regression", "forecasting", "gan", "vae", "diffusion", "flow_matching"),  # programs: ml/training/programs.py
+            modalities=("tabular", "image", "timeseries", "audio", "video", "image_text", "video_text", "graph"),
+            tasks=(
+                "classification",
+                "regression",
+                "forecasting",
+                "gan",
+                "vae",
+                "diffusion",
+                "flow_matching",
+                "tokenizer",
+                "token_autoregressive",
+                "token_masked",
+                "language_modeling",
+                "masked_language_modeling",
+            ),  # programs: ml/training/programs.py
             trainer="backend.core.engines.model_studio.trainer:train_graph",
         ),
     )
 
-__all__ = ["component_packs", "component_packs_flow_pointcloud", "estimators", "external"]
+__all__ = [
+    "component_packs",
+    "component_packs_language",
+    "component_packs_modern",
+    "estimators",
+    "external",
+    "library_nodes",
+]

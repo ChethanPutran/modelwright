@@ -94,7 +94,7 @@ export default function Lineage() {
       )}
 
       {rec && (
-        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', alignItems: 'start' }}>
+        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.3fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
           <Panel
             variant="card"
             headerSx={cardHeadSx}

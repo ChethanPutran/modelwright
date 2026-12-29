@@ -272,3 +272,21 @@ def test_unreadable_and_unsafe_uploads_are_refused_and_not_kept(client: TestClie
     bad = _upload(client, _rewrite(bundle, {"manifest.json": json.dumps(manifest).encode()}))
     assert bad.status_code == 422 and "outside its folder" in bad.json()["detail"]
     assert not any((imports.imports_root()).iterdir())
+
+
+def test_the_paper_a_graph_came_from_survives_export_and_import(client: TestClient) -> None:
+    graphs = service.graph_store()
+    [graph] = graphs.list("default")
+    paper = {"source": "doc-explainer", "doc_id": "d1", "title": "A paper", "role": "variant", "idea": "wider head"}
+    source = {"page": 4, "quote": "a hidden size of 64", "stated": True}
+    data = _package().model_dump(mode="json")
+    data["x-paper"] = paper
+    data["definitions"]["Model"]["nodes"][0]["x-source"] = source
+    graphs.save(graph["id"], ModelPackage.model_validate(data))
+    other = _project(client, "Annotated")
+    preview = _upload(client, _export(client), other).json()
+    _apply(client, preview["import_id"], {"resolutions": {}}, other)
+    [imported] = graphs.list(other["X-Project-Id"])
+    package = graphs.get(imported["id"])["package"]
+    assert package["x-paper"] == paper
+    assert package["definitions"]["Model"]["nodes"][0]["x-source"] == source

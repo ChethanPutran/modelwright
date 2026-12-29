@@ -22,7 +22,7 @@
 #
 #   S3_ACCESS_KEY_ID=platform S3_SECRET_ACCESS_KEY=$(openssl rand -hex 24) DEPLOY_RUNNER_TOKEN=... docker compose up
 #
-# Optional first-party plugins (plugins/: Polars and Spark data-pipeline frameworks, web-text steps) go into the API
+# Optional first-party plugins (plugins/: Polars and Spark data-pipeline frameworks, web-text steps, reinforcement learning) go into the API
 # and worker images when named in PLUGINS (spark also installs Java):
 #
 #   PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build
@@ -80,7 +80,7 @@ services:
         plugins: ./plugins  # the first-party plugins PLUGINS names
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
-        PLUGINS: ${PLUGINS:-}  # first-party plugins to install: polars, spark, web-text (space-separated)
+        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud federated classroom automations}  # first-party plugins to install: onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, federated, classroom, automations, polars, spark, web-text, rl, robotics, sciml, mlflow, serving-pro, boosting, assistant (space-separated)
     # Runs pipeline nodes. Scale with --scale worker=N.
     command: ["python", "-m", "backend.core.pipeline.engine.orchestration.runner", "pipeline-worker"]
     # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
@@ -90,7 +90,9 @@ services:
       DEPLOY_RUNNER_URL: http://deploy-runner:8100
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       ARTIFACT_STORE: s3
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-mlruns}  # where the mlflow plugin, when installed, copies finished runs
       PLUGINS_ALLOW_DIRECTORY: ${PLUGINS_ALLOW_DIRECTORY:-false}  # folder plugins under var/plugins run in this process
+      PLUGINS_INSTALL: ${PLUGINS_INSTALL:-true}  # admins may install the first-party plugins on the Plugins screen
       S3_ENDPOINT_URL: http://object-store:8333
       S3_BUCKET: ${S3_BUCKET:-modelwright}  # stacks from before the rename keep theirs with S3_BUCKET=llm-platform
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (see the top of this file)}
@@ -146,7 +148,7 @@ services:
         plugins: ./plugins  # the first-party plugins PLUGINS names
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
-        PLUGINS: ${PLUGINS:-}  # first-party plugins to install: polars, spark, web-text (space-separated)
+        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud federated classroom automations}  # first-party plugins to install: onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, federated, classroom, automations, polars, spark, web-text, rl, robotics, sciml, mlflow, serving-pro, boosting, assistant (space-separated)
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
     # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
     hostname: ${MACHINE_NAME:-modelwright-server}
@@ -159,11 +161,18 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_ROLE_CLAIM: ${OIDC_ROLE_CLAIM:-roles}
+      SMTP_HOST: ${SMTP_HOST:-}  # emails team invites; empty = the admin copies the link (docs/DEPLOYMENT.md, "Email")
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       CUSTOM_CODE_ISOLATION: ${CUSTOM_CODE_ISOLATION:-process}  # container = tests run via the deploy runner (d17 §4.4)
       DEPLOY_RUNNER_URL: http://deploy-runner:8100
       DEPLOY_RUNNER_TOKEN: ${DEPLOY_RUNNER_TOKEN:?set DEPLOY_RUNNER_TOKEN (see the top of this file)}
       ARTIFACT_STORE: s3
       PLUGINS_ALLOW_DIRECTORY: ${PLUGINS_ALLOW_DIRECTORY:-false}  # folder plugins under var/plugins run in this process
+      PLUGINS_INSTALL: ${PLUGINS_INSTALL:-true}  # admins may install the first-party plugins on the Plugins screen
       S3_ENDPOINT_URL: http://object-store:8333
       S3_BUCKET: ${S3_BUCKET:-modelwright}  # stacks from before the rename keep theirs with S3_BUCKET=llm-platform
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (see the top of this file)}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { Add as AddIcon, ContentCopy, DeleteOutline } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { Panel, StatusDot, ToolbarActions, useConfirm } from '../../components/ui';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -12,6 +13,7 @@ import { formatAgo } from '../../utils/format';
 import { createGenerator, deleteGenerator, getGenerator, listGenerators, listKinds } from './api';
 import { MODALITY_LABELS } from './generatorDocument';
 import NewGeneratorDialog from './NewGeneratorDialog.jsx';
+import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const ACTIVE = ['running', 'queued', 'pending', 'paused'];
 const POLL_MS = 5000;
@@ -63,7 +65,8 @@ export default function DataGenerators() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [version]);
 
-  const open = (id) => navigate(`/data-generators/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/data-generators/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
   const kindName = (id) => kinds.find((k) => k.id === id)?.name || id;
   const duplicate = async (g) => {
     const name = await confirm({ title: `Duplicate ${g.name}`, input: { label: 'Name', value: `${g.name} copy` }, confirmLabel: 'Duplicate' });
@@ -102,7 +105,7 @@ export default function DataGenerators() {
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {state.error && <Alert severity="error">{state.error}</Alert>}
-      <Panel title="Data generators" bodySx={{ px: 0, pb: 0.5 }}>
+      <Panel title="Data generators" bodySx={LIST_PANEL_BODY_SX}>
         {state.loading && <LinearProgress />}
         {!state.loading && state.items.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
@@ -124,7 +127,7 @@ export default function DataGenerators() {
             <TableBody>
               {shown.map((g) => (
                 <TableRow key={g.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(g.id)}>
-                  <TableCell sx={{ fontWeight: 600 }}>{g.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}><RowName to={pathOf(g.id)}>{g.name}</RowName></TableCell>
                   <TableCell>{MODALITY_LABELS[g.modality] || g.modality}</TableCell>
                   <TableCell>{kindName(g.kind)}</TableCell>
                   <TableCell align="right">{`r${g.revision}`}</TableCell>

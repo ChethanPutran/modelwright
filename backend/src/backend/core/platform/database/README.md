@@ -17,7 +17,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 
 ### Used by other packages (its public interface)
 
-`base.Base`, `base.create_engine`, `base.default_url`, `base.migrate_engine`
+`base.Base`, `base.changed_rows`, `base.create_engine`, `base.default_url`, `base.migrate_engine`
 
 ### Depends on
 
@@ -25,7 +25,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 
 ### Imported by
 
-`features.bundles`, `features.checkpoints`, `features.classroom`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `features.sweeps`, `features.workspace`, `pipeline.compute`, `pipeline.engine`, `pipeline.step_resources`, `platform.db`, `platform.sql_store`, `tenancy.audit`, `tenancy.identity`, `tenancy.secrets`
+`features.bundles`, `features.checkpoints`, `features.classroom`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.experiments`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.rollouts`, `features.stages`, `features.sweeps`, `features.workspace`, `pipeline.compute`, `pipeline.engine`, `pipeline.step_resources`, `platform.db`, `platform.sql_store`, `tenancy.audit`, `tenancy.identity`, `tenancy.secrets`
 
 ### Settings read
 
@@ -37,5 +37,6 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 - `backend/tests/pipeline_engine/test_lineage.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`
 - `backend/tests/pipeline_engine/test_run_store_tables.py`
+- `backend/tests/storage/test_migration_lock.py`
 
 <!-- module-facts:end -->

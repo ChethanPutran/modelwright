@@ -22,11 +22,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from backend.core.engines.datasets import demonstrations, episode_steps
 from backend.core.tenancy.projects import DEFAULT_PROJECT, project_of
 
 ALLOWED_SUFFIXES = {".jsonl", ".json", ".csv", ".parquet", ".txt", ".zip"}
 TABLE_SUFFIXES = {".csv", ".parquet"}
 TEXT_SUFFIXES = {".jsonl", ".json", ".txt"}
+VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".webm"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
 META_FILE = "meta.json"
 MAX_ZIP_MEMBERS = 200_000
@@ -59,6 +61,9 @@ KIND_LABELS = {
     "multimodal": "Multimodal examples",
     "image_annotation": "Annotated images",
     "audio_folder": "Audio folder",
+    "video_folder": "Video folder",
+    "episodes": "Episodes",
+    "demonstrations": "Demonstrations",
     "folder": "Folder",
     "file": "File",
 }
@@ -84,6 +89,10 @@ def _kind(path: Path) -> str:
         if suffix == ".csv" and _first_column(path) in TIME_COLUMNS:
             return "time_series"
         return "table" if suffix in TABLE_SUFFIXES else "text" if suffix in TEXT_SUFFIXES else "file"
+    if (path / episode_steps.META_FILE).is_file() and (path / episode_steps.STEPS_FILE).is_file():
+        return episode_steps.KIND
+    if (path / demonstrations.META_FILE).is_file() and (path / demonstrations.EPISODES_DIR).is_dir():
+        return demonstrations.KIND
     if (path / "multimodal.jsonl").is_file():
         return "multimodal"
     if (path / "manifest.jsonl").is_file() and (path / "images").is_dir():
@@ -99,6 +108,8 @@ def _kind(path: Path) -> str:
         return "image_folder"
     if subdirs and all(any(f.suffix.lower() == ".wav" for f in d.rglob("*")) for d in subdirs):
         return "audio_folder"  # <class>/<clip>.wav: what the audio modality reads
+    if subdirs and all(any(f.suffix.lower() in VIDEO_SUFFIXES for f in d.rglob("*")) for d in subdirs):
+        return "video_folder"  # <class>/<clip>.mp4: what the video modality reads
     suffixes = {f.suffix.lower() for f in path.rglob("*") if f.is_file()}
     if suffixes and suffixes <= TABLE_SUFFIXES:
         return "table"

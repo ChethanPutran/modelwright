@@ -6,8 +6,9 @@ import { saveBlob } from '../../utils/download';
 const run = (id) => `/pipelines/executions/${encodeURIComponent(id)}`;
 
 /** Recent runs with their steps (existing endpoint). */
-export const listRuns = (limit = 50) =>
-  apiService.request('/pipelines/executions', { params: { limit } }).then((d) => d?.executions || []);
+/** The runs of the project, newest first: `limit` of them after the first `offset` (a page of the list). */
+export const listRuns = (limit = 50, offset = 0) =>
+  apiService.request('/pipelines/executions', { params: offset ? { limit, offset } : { limit } }).then((d) => d?.executions || []);
 
 /** Per step: lines, warnings and errors. */
 export const getLogSummary = (id) => apiService.request(`${run(id)}/log-summary`);
@@ -41,6 +42,12 @@ export const getRunDiff = (id, other) => apiService.request(`${run(id)}/diff`, {
 export const getRun = (id) => apiService.request(run(id));
 /** Chart points: { metrics: { node_id: { metric: [[step, value], ...] } } }. */
 export const getMetrics = (id, nodeId) => apiService.request(`${run(id)}/metrics`, { params: { node_id: nodeId || undefined } });
+
+/** Grids of pictures the run's generative models made while they trained: { pictures: [{ node_id, step, content_url }] }. */
+export const getPictures = (id) => apiService.request(`${run(id)}/pictures`);
+
+/** What the run's plugin steps returned to be shown, with the core's viewers (D27 §6). */
+export const getViews = (id) => apiService.request(`${run(id)}/views`);
 
 /** Every checkpoint of the run's training step, kept and pruned, with the retention summary. */
 export const getCheckpoints = (id, nodeId) => apiService.request(`${run(id)}/checkpoints`, { params: { node_id: nodeId || undefined } });
@@ -84,3 +91,15 @@ export async function downloadAuditBundle(id) {
 export const getLineage = (uri, direction = 'both') => apiService.request('/pipelines/lineage', { params: { uri, direction } });
 /** Stored run artifacts, optionally of one kind (model_path, checkpoint, ...). */
 export const listArtifacts = (kind) => apiService.request('/pipelines/artifacts', { params: { kind } });
+
+/** Saved comparisons of the project (newest first), optionally of one run kind. */
+export const listComparisons = (kind) => apiService.request('/comparisons', { params: { kind: kind || undefined } });
+export const createComparison = (body) => apiService.request('/comparisons', { method: 'POST', data: body });
+export const deleteComparison = (id) => apiService.request(`/comparisons/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+/** A page of the project's experiments, newest first: { items, next_cursor }. */
+export const listExperiments = (limit = 50, cursor) => apiService.request('/experiments', { params: { limit, cursor: cursor || undefined } });
+/** One experiment with its runs, each arm's means and intervals, and the differences to the baseline. */
+export const getExperiment = (id) => apiService.request(`/experiments/${encodeURIComponent(id)}`);
+/** Pause, resume or stop the whole experiment. */
+export const controlExperiment = (id, action) => apiService.request(`/experiments/${encodeURIComponent(id)}/${action}`, { method: 'POST' });

@@ -19,7 +19,7 @@ function CheckBox({ checked, disabled, label, onChange, children }) {
       onClick={() => onChange?.(!checked)}
       sx={{
         font: 'inherit', width: 17, height: 17, p: 0, flexShrink: 0, borderRadius: '4px', border: 1, boxSizing: 'border-box',
-        borderColor: checked ? 'primary.main' : 'line.frame', bgcolor: checked ? 'primary.main' : 'background.paper',
+        borderColor: checked ? 'primary.main' : 'line.frame', bgcolor: checked ? 'primary.fill' : 'background.paper',
         color: 'common.white', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center',
         cursor: disabled ? 'default' : 'pointer', lineHeight: 'normal',
       }}

@@ -15,13 +15,16 @@ from typing import Any
 from backend.core.pipeline.compute.join import JOIN_TOKEN_ENV
 from backend.core.pipeline.compute.nodes import parse_gpus, parse_pools
 from backend.core.platform.config import settings
+from backend.core.platform.logging_config import RedactingFormatter
 
 from .coordinator import DistributedOrchestrationCoordinator
 from .models import OrchestrationTask, TaskPriority
 from .shared_memory import SharedMemoryStore
 from .worker import SharedMemoryWorker, default_worker_id
 
-logging.basicConfig(level=logging.INFO)
+_handler = logging.StreamHandler()
+_handler.setFormatter(RedactingFormatter(logging.BASIC_FORMAT))  # steps run here: hide the secrets they read
+logging.basicConfig(level=logging.INFO, handlers=[_handler])
 
 RUNNER_MODULE = "backend.core.pipeline.engine.orchestration.runner"
 DETACHABLE_MODES = ("coordinator", "worker", "pipeline-worker", "node-agent")

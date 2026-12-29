@@ -224,46 +224,6 @@ def _video_rows(root: Path) -> Path:
     )
 
 
-def test_video_text_is_registered_featurizable_and_left_alone_by_the_other_readers(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.image.data import accepts as image_accepts
-    from backend.core.engines.ml.modalities.video_text.data import accepts as video_accepts
-
-    modality = get_modality("video_text")
-    assert modality.available and not modality.trainable and modality.featurize is not None
-    root = _video_rows(tmp_path / "raw")
-    assert video_accepts(root) and not accepts(root)  # not an image-text dataset
-    assert not image_accepts(root)  # the image folder reader leaves any manifest.jsonl folder alone
-
-
-def test_video_text_featurize_drops_bad_rows_and_copies_clips_once(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.video_text.data import read_pairs as read_video_pairs
-
-    root = _video_rows(tmp_path / "raw")
-    config = FeaturizeConfig(modality="video_text", max_video_seconds=5, validation_split=0.0)
-    result = get_modality("video_text").require("featurize")(str(root), tmp_path / "clean", config)
-    stats = result["stats"]
-    assert stats["pairs"] == 3 and stats["videos"] == 2
-    assert stats["dropped"] == {
-        "duplicate": 1,
-        "too_long": 1,
-        "undecodable_video": 2,
-        "missing_video": 1,
-        "empty_caption": 1,
-    }
-    pairs = read_video_pairs(tmp_path / "clean")
-    assert [(p.caption, p.split) for p in pairs] == [
-        ("a red clip", "train"),
-        ("again red", "train"),
-        ("a blue clip", "test"),
-    ]
-    assert pairs[0].video == pairs[1].video and pairs[0].video.suffix == ".mp4"
-    assert pairs[0].extra["source"] == "x" and 0.5 < pairs[0].extra["duration"] < 2
-    assert len(list((tmp_path / "clean" / "videos").iterdir())) == 2
-    assert [p.caption for p in read_video_pairs(tmp_path / "clean", "test")] == ["a blue clip"]
-    with pytest.raises(PairError, match="is missing, outside the dataset or not a video"):
-        read_video_pairs(root)
-
-
 def test_the_explorer_lists_video_text_pairs(tmp_path: Path) -> None:
     import shutil
 
@@ -316,37 +276,6 @@ def _audio_rows(root: Path) -> Path:
     )
 
 
-def test_audio_text_is_cleaned_and_read(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.audio_text.data import accepts as audio_accepts
-    from backend.core.engines.ml.modalities.audio_text.data import read_pairs as read_audio_pairs
-
-    modality = get_modality("audio_text")
-    assert modality.available and not modality.trainable
-    root = _audio_rows(tmp_path / "raw")
-    assert audio_accepts(root) and not accepts(root)
-    result = modality.require("featurize")(
-        str(root), tmp_path / "clean", FeaturizeConfig(modality="audio_text", max_audio_seconds=5, validation_split=0.0)
-    )
-    assert result["stats"]["pairs"] == 3 and result["stats"]["audios"] == 2
-    assert result["stats"]["dropped"] == {
-        "duplicate": 1,
-        "too_long": 1,
-        "undecodable_audio": 1,
-        "missing_audio": 1,
-        "empty_transcript": 1,
-    }
-    pairs = read_audio_pairs(tmp_path / "clean")
-    assert [(p.transcript, p.split) for p in pairs] == [
-        ("hello world", "train"),
-        ("second take", "train"),
-        ("goodbye", "test"),
-    ]
-    assert pairs[0].extra["language"] == "en" and pairs[0].extra["sample_rate"] == 8000
-    assert 0.9 < pairs[0].extra["duration"] < 1.1 and pairs[0].audio == pairs[1].audio
-    with pytest.raises(PairError, match="missing, outside the dataset or not audio"):
-        read_audio_pairs(root)
-
-
 def _annotated(root: Path) -> Path:
     _image(root / "images" / "a.png", (200, 0, 0), size=(200, 100))
     _image(root / "images" / "b.png", (0, 0, 200), size=(100, 100))
@@ -374,64 +303,6 @@ def _annotated(root: Path) -> Path:
     ]
     (root / "annotations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     return root
-
-
-def test_image_annotation_clips_boxes_scales_them_with_the_image_and_counts_drops(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.image_annotation.data import accepts as ann_accepts
-    from backend.core.engines.ml.modalities.image_annotation.data import read_images
-
-    modality = get_modality("image_annotation")
-    assert modality.available and not modality.trainable
-    root = _annotated(tmp_path / "raw")
-    assert ann_accepts(root) and not accepts(root)
-    result = modality.require("featurize")(
-        str(root),
-        tmp_path / "clean",
-        FeaturizeConfig(modality="image_annotation", max_image_side=100, validation_split=0.0),
-    )
-    stats = result["stats"]
-    assert stats["images"] == 3 and stats["boxes"] == 3 and stats["negatives"] == 1
-    assert stats["classes"] == {"cat": 1, "dog": 2}
-    assert stats["dropped"] == {
-        "invalid_box": 3,
-        "box_outside_image": 1,
-        "duplicate_image": 1,
-        "undecodable_image": 1,
-        "missing_image": 1,
-    }
-    images = read_images(tmp_path / "clean")
-    first = images[0]
-    assert Image.open(first.image).size == (100, 50)  # 200x100 scaled by 0.5, the boxes with it
-    assert [(b.label, b.x, b.y, b.width, b.height) for b in first.boxes] == [
-        ("cat", 5.0, 5.0, 25.0, 20.0),
-        ("dog", 75.0, 30.0, 25.0, 20.0),
-    ]
-    assert [(i.split, len(i.boxes)) for i in images] == [("train", 2), ("test", 1), ("train", 0)]
-    assert [len(i.boxes) for i in read_images(tmp_path / "clean", "test")] == [1]
-
-
-def test_read_images_refuses_malformed_rows(tmp_path: Path) -> None:
-    from backend.core.engines.ml.modalities.image_annotation.data import read_images
-
-    root = tmp_path / "d"
-    _image(root / "images" / "a.png", (1, 2, 3))
-    for row, message in (
-        ({"image": "images/x.png", "annotations": []}, "missing or outside"),
-        ({"image": "images/a.png", "annotations": "cat"}, "must be a list"),
-        ({"image": "images/a.png", "annotations": [{"label": "c", "bbox": [0, 0, -1, 2]}]}, "needs a label and a bbox"),
-        (
-            {
-                "image": "images/a.png",
-                "width": 10,
-                "height": 10,
-                "annotations": [{"label": "c", "bbox": [5, 5, 10, 10]}],
-            },
-            "outside the 10x10 image",
-        ),
-    ):
-        (root / "annotations.jsonl").write_text(json.dumps(row) + "\n")
-        with pytest.raises(PairError, match=message):
-            read_images(root)
 
 
 def test_the_explorer_lists_audio_and_annotation_datasets(tmp_path: Path) -> None:

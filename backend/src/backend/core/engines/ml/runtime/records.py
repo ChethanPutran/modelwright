@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import csv
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -138,3 +138,42 @@ def write_jsonl(records: Iterable[dict[str, Any]], path: Path) -> int:
             f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
             n += 1
     return n
+
+
+def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
+    """Opens an image file a record names, that many frames of a video file, or a WAV file as a sample of the shape
+    ``sound``, relative to the dataset's folder and
+    never outside it (records models)."""
+    from PIL import Image, UnidentifiedImageError
+
+    path = Path(dataset_path)
+    root = (path if path.is_dir() else path.parent).resolve()
+
+    def open_image(name: Any, frames: int = 0, sound: Sequence[int] | None = None) -> Any:
+        found = (root / str(name)).resolve()
+        if not found.is_relative_to(root) or not found.is_file():
+            kind = "Recording" if sound else "Video" if frames else "Image"
+            raise CorpusError(f"{kind} {name!r} is not a file under the dataset folder")
+        if sound:
+            from backend.core.engines.ml.modalities.audio.mel import AudioError, read_wav, sound_array
+
+            try:
+                return sound_array(*read_wav(found), sound)
+            except AudioError as exc:
+                raise CorpusError(str(exc)) from exc
+        if frames:
+            from backend.core.engines.ml.modalities.data import DataError
+            from backend.core.engines.ml.modalities.video.frames import read_frames
+
+            try:
+                return read_frames(found, frames)
+            except DataError as exc:
+                raise CorpusError(str(exc)) from exc
+        try:
+            with Image.open(found) as img:
+                img.load()
+                return img.copy()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise CorpusError(f"Image {name!r} cannot be read: {exc}") from exc
+
+    return open_image

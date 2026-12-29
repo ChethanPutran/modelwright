@@ -18,9 +18,12 @@ some earlier stage of the pipeline must produce before the builder lets this sta
 
 from __future__ import annotations
 
+from collections.abc import Container
 from typing import Any, get_args
 
 from pydantic import BaseModel
+
+from backend.core.pipeline.engine.compare_metrics import compare_for
 
 UPSTREAM_DATA = "Empty = output of the previous data step"
 UPSTREAM_MODEL = "Empty = output of the previous model step"
@@ -71,6 +74,17 @@ TRAINING_METRICS = {
 # ----------------------------------------------------------------- stages
 
 
+def _missing(kind: str, here: Container[str]) -> list[dict[str, Any]]:
+    """The entries of a kind from first-party plugins that are not installed: listed, disabled, with the plugin to install."""
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided(kind)
+        if name not in here
+    ]
+
+
 def _data_collection() -> dict[str, Any]:
     from backend.core.engines.data_collection.config import DataCollectionConfig
     from backend.core.engines.data_collection.sources import SCRAPER_CLASSES
@@ -84,6 +98,7 @@ def _data_collection() -> dict[str, Any]:
         "images": "images with captions",
     }
     sources = [_opt(sid, f"{cls.name} ({kind_label.get(cls.kind, cls.kind)})") for sid, cls in SCRAPER_CLASSES.items()]
+    sources += _missing("scraper", SCRAPER_CLASSES)
     default_sources = [s for s in ("wikipedia", "arxiv", "web") if s in SCRAPER_CLASSES]
     C = DataCollectionConfig
     return {
@@ -149,6 +164,7 @@ def _data_collection() -> dict[str, Any]:
                     ("hf_config", "Dataset configuration", "first one"),
                     ("hf_split", "Split", "train"),
                     ("hf_text_field", "Text column", "longest text column"),
+                    ("hub_token", "Hub token (secret://NAME)", "secret://HF_TOKEN"),
                 )
             ],
         ],
@@ -314,6 +330,39 @@ LM_FAMILIES = ["gpt", "bert"]
 GRAPH_FAMILY = "graph"
 
 
+def _missing_modalities() -> list[dict[str, Any]]:
+    """The data types of first-party plugins that are not installed: listed, disabled, with the plugin to install."""
+    from backend.core.engines.ml.modalities import MODALITIES
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided("modality")
+        if name not in MODALITIES
+    ]
+
+
+def _missing_programs() -> list[dict[str, Any]]:
+    """The training programs of first-party plugins that are not installed, disabled, with the plugin to install."""
+    from backend.core.engines.ml.training.programs import PROGRAMS
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided("training_program")
+        if name not in PROGRAMS
+    ]
+
+
+def _missing_backend(name: str) -> dict[str, Any]:
+    """Marks an option as disabled, with the plugin to install, when its training backend is not here."""
+    from backend.core.engines.ml.backends import BACKENDS
+    from backend.core.platform.first_party import install_hint, provider
+
+    plugin = provider("training_backend", name)
+    return {"disabled": True, "note": install_hint(plugin)} if plugin is not None and name not in BACKENDS else {}
+
+
 def _featurize() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
     from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig as C
@@ -353,8 +402,9 @@ def _featurize() -> dict[str, Any]:
                 "modality",
                 "Data type",
                 "select",
-                default=_default(C, "modality"),
-                options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities],
+                # the config's default, unless its plugin is not installed; the form always sends the value it shows
+                default=_default(C, "modality") if _default(C, "modality") in MODALITIES else "tabular",
+                options=[_opt(m.name, m.label, disabled=m.featurize is None) for m in modalities] + _missing_modalities(),
                 helperText="Text fits a tokenizer on the train split, like the Tokenization step",
             ),
             _field("dataset_path", "Input Data", "artifact", accept=["raw_data", "clean_data"], helperText=UPSTREAM_DATA),
@@ -512,7 +562,7 @@ def _training() -> dict[str, Any]:
     from backend.core.engines.ml.modalities import MODALITIES
     from backend.core.engines.ml.tasks import TASKS
     from backend.core.engines.ml.training.config import TrainingConfig as C
-    from backend.core.engines.ml.training.programs import PROGRAMS
+    from backend.core.engines.ml.training.programs import LATENT_PROGRAMS, MULTIMODAL_PROGRAMS, PROGRAMS
     from backend.core.pipeline.engine.run_insights import METRIC_LABELS as RETENTION_METRICS
 
     lm = {"model_type": LM_FAMILIES}
@@ -540,7 +590,8 @@ def _training() -> dict[str, Any]:
                 "Data type",
                 "select",
                 default=_default(C, "modality"),
-                options=[_opt(m.name, m.label, disabled=not (m.available and m.trainable)) for m in modalities],
+                options=[_opt(m.name, m.label, disabled=not (m.available and m.trainable)) for m in modalities]
+                + _missing_modalities(),
                 helperText="What the data is; the other options appear as each data type is built",
             ),
             _field(
@@ -564,7 +615,7 @@ def _training() -> dict[str, Any]:
                     _opt(GRAPH_FAMILY, "Custom graph (Model Studio)"),
                     _opt("t5", "T5 / BART (encoder-decoder)", disabled=True),
                     _opt("vit", "Vision Transformer", disabled=True),
-                    _opt("vlm", "Vision-language model (LoRA fine-tune; image and caption data)"),
+                    _opt("vlm", "Vision-language model (LoRA fine-tune; image and caption data)", **_missing_backend("hf-vlm")),
                 ],
             ),
             _field(
@@ -604,10 +655,24 @@ def _training() -> dict[str, Any]:
                     _opt("auto", "Auto (from the target column)"),
                     _opt("classification", "Classification (cross-entropy)"),
                     _opt("regression", "Regression (MSE)"),
-                    _opt("gan", "GAN (this graph generates; needs a 'discriminator' submodel)"),
                     *[_opt(p.name, f"{p.label}: {p.summary}", disabled=not p.available)
-                      for p in map(PROGRAMS.get, PROGRAMS) if p.name not in ("supervised", "gan")],
+                      for p in map(PROGRAMS.get, PROGRAMS) if p.name != "supervised"],
+                    *_missing_programs(),
                 ],
+            ),
+            _field(
+                "latent_space", "Generate in a latent space", "boolean", default=_default(C, "latent_space"),
+                showWhen={**graph, "graph_task": list(LATENT_PROGRAMS)}, helperText=C.model_fields["latent_space"].description,
+            ),
+            _field(
+                "autoencoder", "Autoencoder", "artifact", accept=["model"],
+                showWhen={**graph, "graph_task": list(LATENT_PROGRAMS), "latent_space": [True]},
+                helperText=C.model_fields["autoencoder"].description,
+            ),
+            _field(
+                "second_autoencoder", "Second tokenizer", "artifact", accept=["model"],
+                showWhen={**graph, "graph_task": list(MULTIMODAL_PROGRAMS), "latent_space": [True]},
+                helperText=C.model_fields["second_autoencoder"].description,
             ),
             _field(
                 "program_options", "Program settings", "text", default=_default(C, "program_options"), showWhen=graph,
@@ -684,7 +749,8 @@ def _training() -> dict[str, Any]:
         ],
         "advancedFields": [
             _field("max_steps", "Max steps (0 = use epochs)", "number", min=0, default=_default(C, "max_steps")),
-            _field("num_epochs", "Epochs", "number", min=1, max=100, default=_default(C, "num_epochs")),
+            _field("num_epochs", "Epochs", "number", min=1, default=_default(C, "num_epochs"),
+                   max=next(m.le for m in C.model_fields["num_epochs"].metadata if type(m).__name__ == "Le")),
             _field(
                 "batch_size",
                 "Batch Size",
@@ -707,6 +773,7 @@ def _training() -> dict[str, Any]:
                     _opt("adamax", "Adamax"),
                     _opt("nadam", "NAdam"),
                     _opt("radam", "RAdam"),
+                    _opt("muon", "Muon (AdamW for all but matrices)"),
                     _opt("adafactor", "Adafactor (language models)"),
                 ],
             ),
@@ -759,6 +826,10 @@ def _training() -> dict[str, Any]:
             _field(
                 "gradient_accumulation_steps", "Gradient accumulation (batches per update)", "number", min=1, max=128,
                 default=_default(C, "gradient_accumulation_steps"),
+            ),
+            _field(
+                "gradient_checkpointing", "Save memory (gradient checkpointing)", "boolean", showWhen=lm,
+                default=_default(C, "gradient_checkpointing"), helperText=C.model_fields["gradient_checkpointing"].description,
             ),
             _field(
                 "ema_decay", "EMA decay (0 = off)", "number", min=0, max=0.99999, step=0.001,
@@ -848,6 +919,41 @@ def _training() -> dict[str, Any]:
                 showWhen=own_retention, helperText=C.model_fields["keep_last"].description,
             ),
             _field(
+                "distillation", "Learn from a teacher", "select", default=_default(C, "distillation"), showWhen=graph,
+                options=[
+                    _opt("off", "Off"),
+                    _opt("logits", "Match a trained model's answers"),
+                    _opt("features", "Match a trained model's layer"),
+                    _opt("self", "Match an average of itself"),
+                ],
+                helperText=C.model_fields["distillation"].description,
+            ),
+            _field(
+                "teacher_model", "Teacher model", "artifact", accept=["model"],
+                showWhen={**graph, "distillation": ["logits", "features"]},
+                helperText=C.model_fields["teacher_model"].description,
+            ),
+            _field(
+                "distill_features", "Layers to match", "text", default=_default(C, "distill_features"),
+                showWhen={**graph, "distillation": ["features"]},
+                helperText=C.model_fields["distill_features"].description,
+            ),
+            _field(
+                "distill_alpha", "Weight of the teacher", "number", min=0.05, max=1, step=0.05,
+                default=_default(C, "distill_alpha"), showWhen={**graph, "distillation": ["logits", "features", "self"]},
+                helperText=C.model_fields["distill_alpha"].description,
+            ),
+            _field(
+                "distill_temperature", "Temperature", "number", min=0.5, max=100, step=0.5,
+                default=_default(C, "distill_temperature"), showWhen={**graph, "distillation": ["logits", "self"]},
+                helperText=C.model_fields["distill_temperature"].description,
+            ),
+            _field(
+                "distill_decay", "Teacher's averaging", "number", min=0.5, max=0.9999, step=0.01,
+                default=_default(C, "distill_decay"), showWhen={**graph, "distillation": ["self"]},
+                helperText=C.model_fields["distill_decay"].description,
+            ),
+            _field(
                 "cv_folds", "Cross-validation folds (estimator graphs, 0 = off)", "number", min=0, max=20,
                 default=_default(C, "cv_folds"), showWhen=graph,
                 helperText=C.model_fields["cv_folds"].description,
@@ -860,6 +966,14 @@ def _training() -> dict[str, Any]:
             _field(
                 "validation_split", "Validation split", "number", min=0, max=0.5, step=0.05,
                 default=_default(C, "validation_split"), showWhen=graph,
+            ),
+            _field(
+                "seed", "Seed", "number", min=0, default=_default(C, "seed"),
+                helperText=C.model_fields["seed"].description,
+            ),
+            _field(
+                "data_seed", "Data split seed", "number", min=0, default=None, showWhen=graph,
+                helperText=C.model_fields["data_seed"].description,
             ),
             _field(
                 "max_length", "Tokens per block", "number", min=16, max=2048,
@@ -877,13 +991,25 @@ def _training() -> dict[str, Any]:
 
 
 def _finetuning() -> dict[str, Any]:
+    from backend.core.engines.ml.modalities.text.adapters import PROMPTS, STRATEGIES
     from backend.core.engines.ml.training.finetuning_config import FinetuningConfig as C
+    from backend.core.engines.ml.training.finetuning_methods import METHODS, REWARD_SOURCES, methods_of
+
+    sampled = {"method": methods_of("rollout")}
+    low_rank = {"strategy_type": [k for k in STRATEGIES if STRATEGIES.get(k).low_rank]}
+
+    def setting(key: str, label: str, type_: str = "number", **extra: Any) -> dict[str, Any]:
+        help_text = C.model_fields[key].description
+        return _field(key, label, type_, **{"default": _default(C, key), "helperText": help_text, **extra})
 
     return {
         "id": "finetuning",
         "name": "Fine-tuning",
         "color": "#db2777",
-        "produces": [{"kind": "finetuned_model", "key": "model_path", "label": "Fine-tuned Model"}],
+        "produces": [
+            {"kind": "finetuned_model", "key": "model_path", "label": "Fine-tuned Model"},
+            {"kind": "reward_model", "key": "reward_model_path", "label": "Reward Model"},
+        ],
         "requires": ["model"],
         "fields": [
             _field(
@@ -894,19 +1020,32 @@ def _finetuning() -> dict[str, Any]:
                 helperText="Empty = previous model step, or the model name below",
             ),
             _field("model_name", "…or Hugging Face model", "text", placeholder="e.g., distilgpt2"),
+            setting(
+                "method", "Method", "select",
+                options=[_opt(k, METHODS.get(k).label) for k in METHODS] + _missing("finetuning_method", METHODS),
+            ),
             _field(
                 "strategy_type",
                 "Strategy",
                 "select",
                 default="lora",
-                options=[
-                    _opt("lora", "LoRA (small adapters, merged on save)"),
-                    _opt("full", "Full fine-tune"),
-                    _opt("qlora", "QLoRA (4-bit, needs GPU)", disabled=True),
-                    _opt("prefix_tuning", "Prefix tuning", disabled=True),
-                ],
+                options=[_opt(k, STRATEGIES.get(k).label) for k in STRATEGIES]
+                + _missing("finetuning_strategy", STRATEGIES),
+                helperText="Preference and reinforcement learning train with LoRA or the full model",
             ),
             _field("dataset", "Dataset", "artifact", accept=["clean_data", "raw_data"], helperText=UPSTREAM_DATA),
+            setting(
+                "reward_source", "Reward", "select", showWhen=sampled,
+                options=[_opt(k, label) for k, label in REWARD_SOURCES.items()],
+            ),
+            setting(
+                "reward_model", "Reward model", "artifact", accept=["reward_model"],
+                showWhen={**sampled, "reward_source": ["reward_model"]},
+            ),
+            setting("judge_model", "Judge", "text", showWhen={**sampled, "reward_source": ["ai_judge"]}),
+            setting(
+                "judge_criteria", "The judge looks for", "text", showWhen={**sampled, "reward_source": ["ai_judge"]}
+            ),
         ],
         "advancedFields": [
             _field("max_steps", "Max steps (0 = use epochs)", "number", min=0, default=_default(C, "max_steps")),
@@ -919,16 +1058,47 @@ def _finetuning() -> dict[str, Any]:
                 default=str(_default(C, "batch_size")),
                 options=[_opt(str(n), str(n)) for n in (2, 4, 8, 16)],
             ),
+            setting(
+                "method_beta", "Preference strength", min=0, max=10, step=0.01,
+                showWhen={"method": [m for m in METHODS if m not in ("sft", "reward_model")]},
+            ),
+            setting("simpo_margin", "Margin", min=0, max=20, step=0.1, showWhen={"method": ["simpo"]}),
+            setting("num_generations", "Answers per prompt", min=1, max=64, showWhen=sampled),
+            setting("max_new_tokens", "Longest answer (tokens)", min=1, max=2048, showWhen=sampled),
+            setting("temperature", "Sampling temperature", min=0.1, max=5, step=0.1, showWhen=sampled),
+            setting(
+                "update_epochs", "Passes over each batch", min=1, max=16,
+                showWhen={"method": [m for m in sampled["method"] if m != "rloo"]},
+            ),
+            setting(
+                "clip_range", "Clip range", min=0.01, max=1, step=0.01,
+                showWhen={"method": [m for m in sampled["method"] if m != "rloo"]},
+            ),
+            setting("value_coef", "Value loss weight", min=0, max=10, step=0.1, showWhen={"method": ["ppo"]}),
             _field(
                 "checkpoint_steps", "Checkpoint every N steps (0 = on stop only)", "number", min=0,
-                default=_default(C, "checkpoint_steps"), helperText=C.model_fields["checkpoint_steps"].description,
+                default=_default(C, "checkpoint_steps"), helperText=C.model_fields["checkpoint_steps"].description, showWhen={"method": ["sft"]},
             ),
             _field(
                 "save_total_limit", "Checkpoints kept while training", "number", min=1, max=50,
-                default=_default(C, "save_total_limit"), helperText=C.model_fields["save_total_limit"].description,
+                default=_default(C, "save_total_limit"), helperText=C.model_fields["save_total_limit"].description, showWhen={"method": ["sft"]},
             ),
-            _field("lora_r", "LoRA rank", "number", min=1, max=128, default=_default(C, "lora_r")),
-            _field("lora_alpha", "LoRA alpha", "number", min=1, max=256, default=_default(C, "lora_alpha")),
+            _field("lora_r", "LoRA rank", "number", min=1, max=128, default=_default(C, "lora_r"), showWhen=low_rank),
+            _field(
+                "lora_alpha", "LoRA alpha", "number", min=1, max=256, default=_default(C, "lora_alpha"), showWhen=low_rank
+            ),
+            setting(
+                "virtual_tokens", "Learned tokens", min=1, max=512,
+                showWhen={"method": ["sft"], "strategy_type": list(PROMPTS)},
+            ),
+            setting(
+                "unfreeze_every", "Open a block every N steps", min=0,
+                showWhen={"method": ["sft"], "strategy_type": ["full"]},
+            ),
+            setting(
+                "gradient_checkpointing", "Save memory (gradient checkpointing)", "boolean",
+                showWhen={"method": ["sft"], "strategy_type": [k for k in STRATEGIES if k != "prefix_tuning"]},
+            ),
         ],
     }
 
@@ -1115,6 +1285,10 @@ def _batch_inference() -> dict[str, Any]:
         return _field(key, label, "number", default=_default(C, key), helperText=info.description,
                       min=getattr(low, "ge", None), max=getattr(high, "le", None), **extra)
 
+    inputs = (
+        "Table rows or an image folder for graph models, texts for language models, images (a folder, or an "
+        "image-caption dataset) for vision-language models"
+    )
     return {
         "id": "batch_inference",
         "name": "Batch Inference",
@@ -1128,25 +1302,27 @@ def _batch_inference() -> dict[str, Any]:
                 "artifact",
                 accept=["model", "finetuned_model", "optimized_model"],
                 helperText=UPSTREAM_MODEL,
+                jobHelperText="A trained, fine-tuned or optimized model",
             ),
             _field(
                 "dataset_path",
                 "Inputs",
                 "artifact",
                 accept=["clean_data", "raw_data"],
-                helperText="Table rows or an image folder for graph models, texts for language models, images (a folder, or an image-caption dataset) for vision-language models; "
-                + UPSTREAM_DATA[0].lower() + UPSTREAM_DATA[1:],
+                helperText=f"{inputs}; {UPSTREAM_DATA[0].lower()}{UPSTREAM_DATA[1:]}",
+                jobHelperText=inputs,
             ),
             num("max_rows", "Rows to process (0 = all)"),
         ],
         "advancedFields": [
             num("batch_size", "Batch size"),
-            num("top_k", "Top classes per prediction"),
-            num("prompt_words", "Prompt words (language models)"),
-            num("max_new_tokens", "New tokens (language models)"),
-            num("temperature", "Temperature (0 = greedy)", step=0.1),
-            _field("text_field", "Text field", "text", default="", helperText=C.model_fields["text_field"].description),
-            _field("prompt", "Prompt (vision-language models)", "text", default="", columns="one", helperText=C.model_fields["prompt"].description),
+            num("top_k", "Top classes per prediction", modelKinds=["graph"]),
+            num("prompt_words", "Prompt words (language models)", modelKinds=["language_model"]),
+            num("max_new_tokens", "New tokens (language models)", modelKinds=["language_model", "vlm"]),
+            num("temperature", "Temperature (0 = greedy)", step=0.1, modelKinds=["language_model"]),
+            _field("text_field", "Text field", "text", default="", helperText=C.model_fields["text_field"].description,
+                   modelKinds=["language_model"]),
+            _field("prompt", "Prompt (vision-language models)", "text", default="", columns="one", modelKinds=["vlm"], helperText=C.model_fields["prompt"].description),
         ],
     }
 
@@ -1159,9 +1335,17 @@ def _optimization() -> dict[str, Any]:
         "quantization": "Int8 dynamic quantization (smaller, faster on CPU)",
         "pruning": "Magnitude pruning",
         "half_precision": "Half precision (bfloat16, half the size)",
-        "onnx": "ONNX export (Model Studio graph models)",
     }
+    from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+    from backend.core.platform.first_party import install_hint, provided
+
     options = [_opt(t, labels.get(t, t)) for t in SUPPORTED]
+    options += [_opt(m.id, m.label) for m in map(OPTIMIZATIONS.get, OPTIMIZATIONS)]  # from plugins (D27 §5)
+    options += [
+        _opt(entry, label, disabled=True, note=install_hint(plugin))
+        for entry, label, plugin in provided("optimization")
+        if entry not in OPTIMIZATIONS
+    ]
     options += [
         _opt("distillation", "Knowledge distillation", disabled=True),
     ]
@@ -1199,12 +1383,13 @@ def _deployment() -> dict[str, Any]:
     from backend.core.engines.ml.serving.cloud.registry import catalog as cloud_catalog
     from backend.core.engines.ml.serving.config import PLANNED_TARGETS
     from backend.core.engines.ml.serving.config import DeploymentConfig as C
+    from backend.core.engines.ml.serving.runtimes import SERVING_RUNTIMES
 
     targets = [_opt("local", "This machine (Docker)"), _opt("kubernetes", "Kubernetes (manifests, optional kubectl apply)")]
     k8s = {"deployment_target": ["kubernetes"]}
     local = {"deployment_target": ["local"]}
     clouds = cloud_catalog()
-    # An unavailable cloud target (SDK not installed) is listed, disabled, with the reason as its note.
+    # An unavailable cloud target (plugin or SDK not installed) is listed, disabled, with the reason as its note.
     targets += [_opt(t["id"], t["label"], disabled=not t["available"], note=t["reason"] or None) for t in clouds]
     targets += [_opt(k, v, disabled=True) for k, v in PLANNED_TARGETS.items() if k != "cloud"]
     cloud = {"deployment_target": [t["id"] for t in clouds]}
@@ -1241,12 +1426,14 @@ def _deployment() -> dict[str, Any]:
                     _opt("docker", "FastAPI model server in Docker (/generate)"),
                     _opt("torchserve", "TorchServe", disabled=True),
                     _opt("triton", "NVIDIA Triton Inference Server", disabled=True),
-                    _opt("vllm", "vLLM (OpenAI-compatible API)", disabled=True),
+                    *[_opt(r.id, r.label) for r in SERVING_RUNTIMES.values()],
+                    *_missing("serving_runtime", SERVING_RUNTIMES),
                     _opt("onnxruntime", "ONNX Runtime server", disabled=True),
                 ],
             ),
         ],
         "advancedFields": [
+            *({**f, "showWhen": {"serving_framework": [r.id]}} for r in SERVING_RUNTIMES.values() for f in r.fields),
             _field("k8s_namespace", "Namespace", "text", default=_default(C, "k8s_namespace"), showWhen=k8s),
             _field(
                 "k8s_service_type",
@@ -1394,23 +1581,56 @@ def _hub_token_field() -> dict[str, Any]:
     )
 
 
+# The icon of each stage in the palette and on the pipeline canvas: names of the UI's designIcons drawings.
+STAGE_ICONS: dict[str, str] = {
+    "data_collection": "globe",
+    "data_pipeline": "datapipe",
+    "preprocessing": "filterLines",
+    "featurize": "tableGrid",
+    "tokenization": "tokens",
+    "model_graph": "studio",
+    "training": "lossCurve",
+    "finetuning": "sliders",
+    "evaluation": "evaluation",
+    "optimization": "bolt",
+    "batch_inference": "batch",
+    "release": "labeling",
+    "dataset_publish": "upload",
+    "deployment": "deployments",
+}
+
+
 def stage_catalog() -> list[dict[str, Any]]:
     stages = [build() for build in BUILDERS]
     training = next((s for s in stages if s["id"] == "training"), None)
     recipe_fields = [  # any stage can take its settings from a recipe's entry for that stage (D22 §4.1)
-        dict(f) for f in (training or {}).get("fields", []) if f["key"] in ("recipe", "recipe_revision")
+        {**f, "pipelineOnly": True}
+        for f in (training or {}).get("fields", [])
+        if f["key"] in ("recipe", "recipe_revision")
     ]
+    # Settings of a step in a pipeline: a form that starts the stage as a job of its own leaves them out (ISS-0677).
+    step_fields = [{**f, "pipelineOnly": True} for f in (RUN_IF_FIELD, *COMPUTE_FIELDS)]
+    for stage in stages:
+        stage["icon"] = STAGE_ICONS[stage["id"]]
+        stage["compare"] = compare_for(stage["id"])  # the kind of run it makes and the metrics Compare lines up
     for stage in stages:  # every stage can be gated (D22 §4.7)
         extra = recipe_fields if stage["id"] != "training" else []
         if stage["id"] in HUB_TOKEN_STAGES:
             extra = [*extra, _hub_token_field()]
         stage["advancedFields"] = [
-            *stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD), *(dict(f) for f in COMPUTE_FIELDS)
+            *stage.get("advancedFields", []), *extra, *(dict(f) for f in step_fields)
         ]
         if stage.pop("settingsFromRecipe", False):
             # The keys the builder shows on the step; the other settings come from the recipe it names.
             stage["stepFields"] = [f["key"] for f in stage["fields"]] + [RUN_IF_FIELD["key"]]
             stage["stepFields"] += [f["key"] for f in COMPUTE_FIELDS]
+    from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES, catalog_entry
+
+    for plugin_stage in map(PLUGIN_STAGES.get, PLUGIN_STAGES):  # D27 §5: listed after the built-in stages
+        entry = catalog_entry(plugin_stage)
+        entry["compare"] = compare_for(entry["id"])
+        entry["advancedFields"] = [*entry["advancedFields"], *(dict(f) for f in step_fields)]
+        stages.append(entry)
     return stages
 
 
@@ -1420,12 +1640,12 @@ PALETTE: list[dict[str, Any]] = [
         "id": "data",
         "label": "Data",
         "items": [
-            {"label": "Dataset", "stage": None, "note": COMING_SOON},
+            {"label": "Dataset", "stage": None, "note": COMING_SOON, "icon": "datasets"},
             {"label": "Data pipeline", "stage": "data_pipeline"},
             {"label": "Collect from web", "stage": "data_collection"},
             {"label": "Preprocess", "stage": "preprocessing"},
             {"label": "Featurize", "stage": "featurize"},
-            {"label": "Augment", "stage": None, "note": COMING_SOON},
+            {"label": "Augment", "stage": None, "note": COMING_SOON, "icon": "automations"},
         ],
     },
     {
@@ -1454,4 +1674,11 @@ PALETTE: list[dict[str, Any]] = [
 
 
 def stage_palette() -> list[dict[str, Any]]:
-    return [{**group, "items": [dict(item) for item in group["items"]]} for group in PALETTE]
+    """The palette's groups; a row of a stage takes the stage's icon, a planned row names its own."""
+    from backend.core.pipeline.engine.plugin_stages import palette_group
+
+    plugins = palette_group()
+    return [
+        {**group, "items": [{"icon": STAGE_ICONS.get(item["stage"] or ""), **item} for item in group["items"]]}
+        for group in PALETTE
+    ] + ([plugins] if plugins else [])

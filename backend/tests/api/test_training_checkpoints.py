@@ -434,3 +434,85 @@ def test_a_step_ending_over_the_quota_prunes_the_oldest_checkpoints(
     assert [p.name for p in (out_dir / "checkpoints").glob("checkpoint-*")] == ["checkpoint-30"]
     client.portal.call(enforce_project_quota, "p_other")  # another project, no quota: a no-op
     client.portal.call(reset_project_settings_store)
+
+
+def test_a_run_lists_and_serves_the_pictures_its_model_made(
+    client: TestClient, out_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import torch
+
+    from backend.core.engines.ml.runtime.pictures import save_pictures
+
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir.parent])
+    url = f"/api/v1/pipelines/executions/{RUN}/pictures"
+    assert client.get(url).json() == {"pictures": []}
+    for step in (600, 1200):
+        save_pictures(torch.zeros(4, 3, 8, 8), out_dir, step)
+    found = client.get(url).json()["pictures"]
+    assert [(p["node_id"], p["step_name"], p["step"]) for p in found] == [("train", "Train", 600), ("train", "Train", 1200)]
+    picture = client.get(found[0]["content_url"])
+    assert picture.status_code == 200 and picture.content.startswith(b"\x89PNG")
+    assert picture.headers["content-type"] == "image/png"
+
+    assert client.get(f"{url}/train/601").status_code == 404
+    assert client.get(f"{url}/other/600").status_code == 404
+    assert client.get(url, headers=OTHER).status_code == 404
+    assert client.get(found[0]["content_url"], headers=OTHER).status_code == 404
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir / "elsewhere"])
+    assert client.get(url).json() == {"pictures": []}
+    assert client.get(found[0]["content_url"]).status_code == 404
+
+
+def test_a_run_lists_and_serves_the_sounds_its_model_made(
+    client: TestClient, out_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import torch
+
+    from backend.core.engines.ml.runtime.pictures import save_preview
+
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [out_dir.parent])
+    save_preview(torch.zeros(2, 1, 16, 20), out_dir, 600, sound=True)
+    save_preview(torch.zeros(2, 1, 16, 20), out_dir, 1200)
+    found = client.get(f"/api/v1/pipelines/executions/{RUN}/pictures").json()["pictures"]
+    assert [bool(p["sound_url"]) for p in found] == [True, False]
+    assert client.get(found[0]["content_url"]).content.startswith(b"\x89PNG")
+    sound = client.get(found[0]["sound_url"])
+    assert sound.status_code == 200 and sound.content.startswith(b"RIFF") and sound.headers["content-type"] == "audio/wav"
+    assert client.get(found[0]["sound_url"], headers=OTHER).status_code == 404
+    assert client.get(found[0]["sound_url"].replace("600", "1200")).status_code == 404
+
+
+def test_a_run_lists_and_serves_what_its_plugin_steps_show(
+    client: TestClient, tmp_path: Path, stores: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "stages" / "rollout"
+    (folder / "frames").mkdir(parents=True)
+    (folder / "frames" / "0.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (folder / "notes.png").write_bytes(b"\x89PNG\r\n\x1a\n")  # written, but no view shows it
+    (tmp_path / "stages" / "other.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    views = [
+        {"viewer": "chart", "title": "Return", "series": [{"name": "return", "points": [[1, 0.5]]}]},
+        {"viewer": "episode", "title": "Last", "steps": [{"frame": "frames/0.png", "action": "right", "reward": 1.0}]},
+    ]
+    run = "00000000-0000-0000-0000-0000000000d2"
+    step = {"node_id": "rollout", "name": "Roll out", "type": "plugin_stage", "status": "completed",
+            "views": views, "views_dir": str(folder)}  # fmt: skip
+    snapshot = {"execution_id": run, "pipeline_name": "corridor", "project_id": "default", "run_number": 2,
+                "status": "completed", "started_at": "2026-12-28T10:00:00+00:00", "steps": [step]}  # fmt: skip
+    client.portal.call(stores["runs"].save, snapshot)
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [tmp_path])
+    url = f"/api/v1/pipelines/executions/{run}/views"
+    found = client.get(url).json()
+    assert found["viewers"]["episode"] == "Episode replay"
+    [shown] = found["steps"]
+    assert shown["node_id"] == "rollout" and [v["viewer"] for v in shown["views"]] == ["chart", "episode"]
+    frame_url = shown["views"][1]["steps"][0]["frame_url"]
+    frame = client.get(frame_url)
+    assert frame.status_code == 200 and frame.headers["content-type"] == "image/png"
+    assert client.get(f"{url}/rollout/files/notes.png").status_code == 404  # only files its views name
+    assert client.get(f"{url}/rollout/files/..%2Fother.png").status_code == 404
+    assert client.get(f"{url}/other/files/frames/0.png").status_code == 404
+    assert client.get(frame_url, headers=OTHER).status_code == 404
+    assert client.get(f"/api/v1/pipelines/executions/{RUN}/views").json()["steps"] == []
+    monkeypatch.setattr(run_routes, "allowed_input_roots", lambda: [tmp_path / "elsewhere"])
+    assert client.get(frame_url).status_code == 404

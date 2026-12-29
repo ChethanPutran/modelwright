@@ -26,8 +26,10 @@ from backend.api.schemas.graph_comments import (
 )
 from backend.api.schemas.inspections import AttentionMap, Inspection, InspectionRequest
 from backend.api.schemas.model_studio import GraphDiff, GraphRun, ModalityTasks
+from backend.api.schemas.studio_capabilities import StudioCapabilities
 from backend.controllers import dependents
 from backend.controllers.model_studio_controller import WORKING_COPY, ModelStudioController
+from backend.controllers.studio_capabilities import studio_capabilities
 from backend.core.engines.model_studio.codegen import CodegenError
 from backend.core.engines.model_studio.config import GraphTarget
 from backend.core.engines.model_studio.custom_components import (
@@ -82,8 +84,11 @@ def _author(request: Request) -> dict[str, str]:
 async def _graph_in_project(request: Request) -> None:
     """Routes that name a graph answer 404 for a graph of another project (ISS-0045), as for an unknown one."""
     graph_id = request.path_params.get("graph_id")
-    if not graph_id:
-        return
+    if graph_id:
+        await _check_graph_project(graph_id, request)
+
+
+async def _check_graph_project(graph_id: str, request: Request) -> None:
     try:
         project_id = await _controller.graph_project(graph_id)
     except GraphNotFoundError:
@@ -127,6 +132,12 @@ class ValidateRequest(PackageRequest):
         description="Node ids the client edited; only used to report `incremental.downstream_of_changed` (the cache "
         "decides what to re-check, so a wrong hint cannot change the result)",
     )
+
+
+@studio_router.get("/capabilities", response_model=StudioCapabilities)
+def get_capabilities() -> dict[str, Any]:
+    """What this server can train: programs, tasks, the component catalog's hash, custom code and devices."""
+    return studio_capabilities()
 
 
 @studio_router.get("/components")
@@ -373,13 +384,28 @@ async def get_revision(
 @graphs_router.get("/{graph_id}/diff", response_model=GraphDiff)
 async def diff_revisions(
     graph_id: str,
-    base: str = Query(..., description="revision hash"),
+    request: Request,
+    base: str | None = Query(
+        None, description="revision hash of this graph, or 'working'; needed unless other_graph is given"
+    ),
     head: str = Query(WORKING_COPY, description="revision hash, or 'working' for the working copy"),
+    other_graph: str | None = Query(
+        None, description="another graph of the project: head is then one of its revisions, and base defaults to working"
+    ),
     controller: ModelStudioController = Depends(get_model_studio_controller),
 ) -> dict[str, Any]:
-    """Structural diff between two revisions (nodes by uid, settings, edges, size deltas); the GraphDiff screen."""
+    """Structural diff between two revisions (nodes by uid, settings, edges, size deltas); the GraphDiff screen.
+
+    With ``other_graph``, from this graph (base) to that one (head): a copy keeps its nodes' uids, so its unchanged
+    nodes match."""
+    if other_graph is not None:
+        await _check_graph_project(other_graph, request)
+    elif base is None:
+        raise HTTPException(
+            status_code=422, detail="Name a revision in 'base', or another graph to compare with in 'other_graph'"
+        )
     try:
-        return await controller.diff(graph_id, base, head)
+        return await controller.diff(graph_id, base or WORKING_COPY, head, other_graph)
     except GraphNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

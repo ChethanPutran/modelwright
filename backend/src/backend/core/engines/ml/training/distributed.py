@@ -78,6 +78,10 @@ def _backend_name(cfg: DistributedConfig) -> str:
     return "nccl" if torch.cuda.is_available() else "gloo"
 
 
+# Module-level functions every training process calls first; the plugins' loader is one (features/plugins).
+PROCESS_SETUP: list[Callable[[], None]] = []
+
+
 def _worker_main(
     local_rank: int,
     cfg: DistributedConfig,
@@ -86,6 +90,7 @@ def _worker_main(
     params: Any,
     messages: Any,
     signal: Any,
+    setup: tuple[Callable[[], None], ...] = (),
 ) -> None:
     global _CONTEXT
     rank = cfg.node_rank * cfg.num_processes + local_rank
@@ -94,6 +99,8 @@ def _worker_main(
         torch.cuda.set_device(local_rank)
     device = torch.device("cuda", local_rank) if use_cuda else torch.device("cpu")
     try:
+        for prepare in setup:
+            prepare()
         addr = cfg.master_addr if cfg.num_nodes > 1 else "127.0.0.1"
         # The variables torchrun sets: libraries that join an existing process group (accelerate, under the Hugging
         # Face Trainer; DeepSpeed) read the rank layout from them.
@@ -147,7 +154,7 @@ def launch(
     signal = mp.Value("i", 0)
     port = cfg.master_port if cfg.num_nodes > 1 else _free_port()
     processes = [
-        mp.Process(target=_worker_main, args=(i, cfg, port, target, params, messages, signal), daemon=True)
+        mp.Process(target=_worker_main, args=(i, cfg, port, target, params, messages, signal, tuple(PROCESS_SETUP)), daemon=True)
         for i in range(cfg.num_processes)
     ]
     for p in processes:

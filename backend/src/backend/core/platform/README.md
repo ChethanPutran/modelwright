@@ -15,14 +15,19 @@ L0 platform: shared kernel (settings, database, storage); imports no other core 
 
 Single-file modules:
 
+- `backends.py`: Execution and storage backends that plugins add (D27 §5, kinds ``execution_backend`` and ``storage_backend``).
 - `config.py`: Platform settings (pydantic-settings) read from backend/.env, with paths resolved under RUNTIME_PATH.
 - `db.py`: Shared plumbing of the stores that keep their rows in the run-store database (``RUN_STORE_URL``).
 - `environment.py`: The software and hardware a run executes on, captured once per run for its reproducibility record (ISS-0093).
 - `exceptions.py`: Platform exceptions with an error code, turned into JSON responses by main.py.
+- `features.py`: Features that plugins provide (D27 §5, kind ``feature``): the work behind a screen whose routes, tables and contracts are in the core, such as labeling.
+- `first_party.py`: The plugins that ship in the repository's ``plugins/`` folder, for the Plugins screen's "Available" list and for naming the plugin when something it provides is used without it (D27 §7).
 - `job_progress.py`: Progress, pause and stop for the work of a data job (a Hub import, labeling suggestions, saving labels).
 - `logging_config.py`: Root logging set-up: console and optional file handler.
+- `mail.py`: Plain-text email over SMTP, for the platform's own messages (team invites).
 - `runtime_settings.py`: Settings an admin may change from the Settings screen while the platform runs (TODO.md "Editable runtime settings").
 - `settings_catalog.py`: The Settings screen's content (``GET /settings/catalog``): the platform configuration that takes effect.
 - `sql_store.py`: Shared base of the async SQL stores that live in the run-store database (``RUN_STORE_URL``).
+- `trackers.py`: Experiment trackers that plugins add (D27 §5, kind ``tracker``): each finished run is handed to all of them.
 
 <!-- module-facts:end -->

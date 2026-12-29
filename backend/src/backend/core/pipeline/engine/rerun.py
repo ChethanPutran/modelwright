@@ -14,6 +14,7 @@ from typing import Any
 
 from backend.common.enums import NodeType
 from backend.core.pipeline.engine.artifact_resolver import OUTPUT_FIELDS
+from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGE_NODE_TYPE
 from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, HF_CHECKPOINT_RE, training_step
 
 REUSED_KEY = "reused"  # node.metadata key: {"execution_id": ..., "outputs": {...}, "summary": ...}
@@ -49,7 +50,10 @@ class RerunError(ValueError):
     """The request cannot be applied to this run (unknown step, step without checkpoints, ...)."""
 
 
-def stage_of(node_type: str) -> str:
+def stage_of(node_type: str, settings: dict[str, Any] | None = None) -> str:
+    """The stage id of a stored step: a plugin stage's step keeps it in its job config (``config.stage``)."""
+    if node_type == PLUGIN_STAGE_NODE_TYPE and settings and settings.get("stage"):
+        return str(settings["stage"])
     return _STAGE_BY_NODE_TYPE.get(node_type, node_type)
 
 
@@ -87,6 +91,8 @@ def recorded_seed(snapshot: dict[str, Any]) -> int:
 def _settings(step: dict[str, Any], defined: Mapping[str, Any] | None) -> dict[str, Any]:
     """The step's settings: what the run recorded for it, under what the submitted document said."""
     recorded = {k: v for k, v in (step.get("settings") or {}).items() if k not in _RECORDED_ONLY}
+    if step.get("type") == PLUGIN_STAGE_NODE_TYPE:  # its job config wraps the stage's own settings (D27 §5)
+        recorded = dict(recorded.get("settings") or {})
     return {**recorded, **((defined or {}).get("config") or {})}
 
 
@@ -145,7 +151,7 @@ def rerun_document(
     nodes: list[dict[str, Any]] = []
     for step in steps:
         node_id = str(step["node_id"])
-        stage = stage_of(str(step.get("type") or ""))
+        stage = stage_of(str(step.get("type") or ""), step.get("settings"))
         node: dict[str, Any] = {"id": node_id, "name": step.get("name") or node_id, "type": stage}
         settings = _settings(step, defined.get(node_id))
         if node_id in again:

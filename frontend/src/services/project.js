@@ -1,5 +1,7 @@
 // The project the UI works in (ISS-0045, ISS-0057). Sent as X-Project-Id on every API call; kept in this browser.
 // Everything the UI keeps in the browser (builder pipeline, saved pipelines, Model Studio draft) is kept per project.
+import { objectPath } from '../navigation/objectRoutes.js';
+
 const KEY = 'modelwright.project';
 const CHOSEN_KEY = 'modelwright.projectChosen';
 export const DEFAULT_PROJECT = 'default';
@@ -31,6 +33,27 @@ export const setProjectId = (projectId) => {
   }
 };
 
+// A link may name its project (?project=<id>), as Doc Explainer's "Open in Studio" does (ISS-0680). Graphs, runs and datasets
+// belong to a project, so a link opened in whatever project this browser had open showed "not found". The link's project
+// becomes this browser's choice before the app starts, and the parameter leaves the address so a reload does not repeat it.
+export const PROJECT_PARAM = 'project';
+
+export const linkedProject = (search) => {
+  const projectId = new URLSearchParams(search).get(PROJECT_PARAM)?.trim();
+  return projectId || null;
+};
+
+export const followProjectLink = (location = window.location, history = window.history) => {
+  const projectId = linkedProject(location.search);
+  if (!projectId) return false;
+  setProjectId(projectId);
+  const params = new URLSearchParams(location.search);
+  params.delete(PROJECT_PARAM);
+  const rest = params.toString();
+  history.replaceState(history.state, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  return true;
+};
+
 // A project was created, renamed or deleted on this page: lists of projects elsewhere on it (the projects home's
 // sidebar) load again.
 const PROJECTS_CHANGED_EVENT = 'modelwright.projectsChanged';
@@ -45,6 +68,13 @@ export const openProject = (projectId, path = '/overview') => {
   setProjectId(projectId);
   window.location.assign(path);
 };
+
+// The New Project sheet with a pipeline template of the Templates gallery chosen.
+export const newProjectPath = (pipelineTemplateId) => `/projects?new=1&pipeline_template=${encodeURIComponent(pipelineTemplateId)}`;
+
+// Where a project just created opens: on the pipeline its template made, else where the starting point says.
+export const newProjectStart = (project, template) =>
+  (project.pipeline_id ? objectPath({ kind: 'pipeline', id: project.pipeline_id }) : template?.path);
 
 // A browser-storage key within the current project. The default project keeps the unprefixed keys, so what was
 // stored before projects existed stays in Default.

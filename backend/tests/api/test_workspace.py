@@ -25,6 +25,7 @@ from backend.controllers.recipe_controller import RecipeController
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.engines.model_studio.store import ModelGraphStore
 from backend.core.features.training.recipes import RecipeStore
+from backend.core.features.workspace import overview
 from backend.core.features.workspace import store as workspace_store
 from backend.core.pipeline.engine.metric_series import headline_metric
 from backend.core.pipeline.engine.run_store import RunStore
@@ -218,6 +219,7 @@ def test_the_pipeline_page_lists_revisions_and_its_nodes(client: TestClient) -> 
     body = page.json()
     assert (body["id"], body["revision"], [n["id"] for n in body["nodes"]]) == (saved["id"], 2, ["prep"])
     assert [r["revision"] for r in body["revisions"]] == [2, 1]
+    assert all(datetime.fromisoformat(r["saved_at"]).tzinfo for r in body["revisions"])  # ISS-0672
     assert body["recipes"] == [] and body["automations"] == [] and body["artifacts"] == []
     assert client.get("/api/v1/pipelines/definitions/pl_missing/overview").status_code == 404
 
@@ -340,6 +342,11 @@ def test_overview_reports_runs_best_metric_and_recent_runs(client: TestClient) -
     assert data["gpu_hours_month"] is None
     # The registry is read (ISS-0223): no models yet, so zero counts and no production card.
     assert (data["models"], data["production_model"]) == ({"registered": 0, "in_production": 0}, None)
+
+
+def test_the_best_metric_keeps_the_spelling_of_its_name() -> None:
+    best = overview.best_metric([{"run_number": 1, "execution_id": "x", "value": 0.4}], "val_r2")
+    assert best is not None and best["label"] == "Best validation R²"  # ISS-0671
 
 
 def test_project_detail_and_overview_need_access_to_the_project(client: TestClient) -> None:
@@ -468,17 +475,22 @@ def test_onboarding_checklist_ticks_what_the_project_has(client: TestClient) -> 
     assert [s["done"] for s in client.get("/api/v1/onboarding").json()["steps"]] == [True, True, True]
 
 
-def test_task_wizard_lists_the_tasks_a_template_exists_for(client: TestClient) -> None:
+def test_task_wizard_lists_the_tasks_a_template_exists_for(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.engines.model_studio import templates, wizard
+
+    # Only the built-in templates: an earlier test of this process may have started the app with plugins.
+    monkeypatch.setattr(wizard, "TEMPLATES", templates._gallery())
     app = FastAPI()
     app.include_router(studio_routes.studio_router, prefix="/api/v1")
     modalities = TestClient(app).get("/api/v1/model-studio/tasks").json()
     by_id = {m["modality"]: [t["id"] for t in m["tasks"]] for m in modalities}
     assert by_id == {
         "vision": ["classification"],
-        "video": ["classification"],
-        "text": ["classification"],
-        "tabular": ["regression"],
-        "time_series": ["classification", "forecasting"],
+        "text": ["classification", "language_modeling", "masked_language_modeling", "seq2seq"],
+        "tabular": ["regression", "classification"],
+        "time_series": ["classification"],
     }
 
 

@@ -1,8 +1,6 @@
 // Sample thumbnails (or file names when there is no picture) with their label and note.
 import { Box, Typography } from '@mui/material';
-import { apiUrl } from '../../../utils/apiUrl';
-
-const thumb = (url, size) => apiUrl(url, { thumb: size });
+import ApiImage from '../../../components/ui/ApiImage';
 
 export default function SampleGrid({ items, size = 160 }) {
   return (
@@ -10,14 +8,8 @@ export default function SampleGrid({ items, size = 160 }) {
       {items.map((s) => (
         <Box key={s.sample_id} sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', overflow: 'hidden' }}>
           <Box sx={{ aspectRatio: '4 / 3', bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Box
-              component="img"
-              src={thumb(s.content_url, size)}
-              alt={s.path}
-              loading="lazy"
-              onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-              sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
+            {/* Loaded through the API client: a plain <img src> sends no project or auth header (ISS-0222). */}
+            <ApiImage src={s.content_url} params={{ thumb: size }} alt={s.path} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </Box>
           <Box sx={{ p: 0.75 }}>
             <Typography sx={{ fontSize: 11, fontFamily: 'ui-monospace, Menlo, monospace' }} noWrap title={s.path}>{s.path}</Typography>

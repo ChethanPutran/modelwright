@@ -1,11 +1,11 @@
 """Training stage config: the single source of its defaults and limits."""
 
-from dataclasses import dataclass, field  # ← added `field`
+from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import torch
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 
@@ -19,6 +19,7 @@ class OptimizerType(StrEnum):
     ADAMAX = "adamax"
     NADAM = "nadam"
     RADAM = "radam"
+    MUON = "muon"
     ADAFACTOR = "adafactor"
 
 
@@ -97,13 +98,6 @@ class TrainingParameters:
     early_stopping_patience: int = 3
     early_stopping_threshold: float = 0.01
 
-    # MLflow tracking
-    use_mlflow: bool = True
-    mlflow_experiment: str = "llm_finetuning"
-    mlflow_uri: str = "./mlruns"
-    # ↓ dataclasses.field, NOT pydantic.Field
-    mlflow_params: dict[str, Any] = field(default_factory=dict)
-
     def to_dict(self) -> dict[str, Any]:
         """Convert config to dictionary"""
         return {
@@ -137,15 +131,19 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default="", description="Id of a training recipe; its settings, model and dataset are applied at run start"
     )
     recipe_revision: str = Field(default="latest", description="'latest', or the recipe revision number to pin")
-    optimizer: Literal["adamw", "adam", "sgd", "rmsprop", "adagrad", "adamax", "nadam", "radam", "adafactor"] = Field(
-        default="adamw", description="Torch optimizers (sgd uses momentum 0.9); adafactor is for language models only"
+    optimizer: Literal[
+        "adamw", "adam", "sgd", "rmsprop", "adagrad", "adamax", "nadam", "radam", "muon", "adafactor"
+    ] = Field(
+        default="adamw",
+        description="Torch optimizers (sgd uses momentum 0.9). muon steps the weight matrices with Muon and the rest with "
+        "adamw, at the learning rate of adamw; adafactor is for language models only",
     )
     batch_size: int = Field(default=8, ge=1, le=128, description="Batch size for training")
     learning_rate: float = Field(
         default=5e-5, ge=1e-6, le=1.0, description="Learning rate for training"
     )
     num_epochs: int = Field(
-        default=3, ge=1, le=100, description="Number of epochs for training"
+        default=3, ge=1, le=1000, description="Number of epochs for training (small datasets need hundreds)"
     )
     max_length: int = Field(
         default=128, ge=16, le=4096, description="Tokens per training block"
@@ -156,12 +154,20 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     tokenizer_path: str = Field(default="", description="Tokenizer directory (e.g. from the tokenization step)")
     max_steps: int = Field(default=200, ge=0, description="Cap on optimisation steps (0 = epochs decide)")
     gradient_accumulation_steps: int = Field(default=1, ge=1, le=128)
+    gradient_checkpointing: bool = Field(
+        default=False,
+        description="Language models: recompute activations in the backward pass: much less memory, about a third slower",
+    )
     n_layer: int = Field(default=2, ge=1, le=48, description="Layers (scratch models)")
     n_head: int = Field(default=4, ge=1, le=64, description="Attention heads (scratch models)")
     n_embd: int = Field(default=128, ge=16, le=8192, description="Hidden size (scratch models)")
     validation_split: float = Field(default=0.1, ge=0, le=0.5)
     sample_prompts: list[str] = Field(default_factory=list, description="Prompts for sample generations after training")
-    seed: int = Field(default=42)
+    seed: int = Field(default=42, ge=0, lt=2**32, description="Initialisation, shuffling, augmentation and dropout")
+    data_seed: int | None = Field(
+        default=None, ge=0, lt=2**32,
+        description="Which rows are held out for validation (empty = the seed). Runs with the same data seed are evaluated on the same rows, so they can be compared across seeds",
+    )
     # Vision-language model (modality "image_text", model family "vlm"): LoRA on the language side (D24 §5).
     vlm_prompt: str = Field(
         default="Describe this image briefly.", max_length=500, description="The question each image is asked; its caption is the answer"
@@ -179,9 +185,38 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     normalization_path: str = Field(
         default="", description="Fitted feature statistics from a Featurize step (tabular graphs); empty = fitted on the train split here"
     )
-    graph_task: str = Field(default="auto", description="auto | classification | regression | a training program: gan | vae | diffusion (ml.training.programs)")
+    graph_task: str = Field(default="auto", description="auto | classification | regression | a training program: gan | vae | diffusion | language_modeling | masked_language_modeling | records (several named inputs) | seq2seq (ml.training.programs)")
+    latent_space: bool = Field(
+        default=False,
+        description="Generate the codes of a trained autoencoder or tokenizer instead of pixels, which is several times "
+        "faster. Token generation always needs it",
+    )
+    autoencoder: str = Field(
+        default="", description="Folder of a model trained with the VAE program, or the tokenizer program for token generation; from an earlier training step when empty"
+    )
+    second_autoencoder: str = Field(
+        default="", description="For multimodal tokens with two kinds of files (a clip and its sound): the tokenizer of the second; from an earlier training step when empty"
+    )
     program_options: str = Field(
-        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN)"
+        default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN), keep and temperature (token generation), parts and order (multimodal tokens)"
+    )
+    distillation: Literal["off", "logits", "features", "self"] = Field(
+        default="off",
+        description="Graphs that classify or predict numbers: learn from a teacher as well as from the labels. logits: match "
+        "a trained model's softened outputs; features: match its values at one layer; self: match a moving average of the model itself",
+    )
+    teacher_model: str = Field(
+        default="", description="Folder of the trained graph model that teaches (logits, features); from an earlier training step when empty"
+    )
+    distill_alpha: float = Field(default=0.5, gt=0, le=1, description="Weight of the teacher; the labels get the rest")
+    distill_temperature: float = Field(
+        default=2.0, gt=0, le=100, description="Softens the outputs of both models, so the teacher's second choices count too"
+    )
+    distill_features: str = Field(
+        default="", description="Layers to match, as 'student_node:teacher_node' (node ids in Model Studio)"
+    )
+    distill_decay: float = Field(
+        default=0.99, gt=0, lt=1, description="Self-distillation: how slowly the averaged teacher follows the model"
     )
     target_column: str = Field(default="", description="Label column for CSV/Parquet data (empty = last column)")
     cv_folds: int = Field(default=0, ge=0, le=20, description="Estimator graphs (scikit-learn): k-fold cross-validation on the training split (0 = off)")
@@ -214,3 +249,17 @@ class TrainingConfig(OptimExtras, DistributedConfig):
         default_factory=lambda: TrainingTaskConfig(task_name="text_classification"),
         description="Configuration for the training task",
     )
+
+    @model_validator(mode="after")
+    def _muon_needs_whole_matrices(self) -> Self:
+        if self.optimizer == "muon" and self.is_distributed and self.distributed_strategy != "ddp":
+            raise ValueError(
+                f"muon needs whole weight matrices and {self.distributed_strategy} splits them; use ddp or adamw"
+            )
+        return self
+
+    @field_validator("data_seed", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: Any) -> Any:
+        """The form sends an emptied number field as an empty string."""
+        return None if value == "" else value

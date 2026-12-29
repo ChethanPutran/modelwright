@@ -2,9 +2,9 @@
 
 The module is the platform-generated code of the graph (core components only, as the dry-run and trainer build it;
 custom components cannot be in a graph yet, ISS-0123). A forward hook on each node's module records the statistics of
-its output and of its parameters. ``nn.MultiheadAttention`` members are called with ``need_weights=True`` (per head)
-through a pre-hook so their attention weights are kept; that includes the attention inside a
-``TransformerEncoderLayer``, whose fused inference path is avoided by running with gradients enabled (nothing is
+its output and of its parameters. Our own attention modules (``component_packs_transformer``) are asked to keep their
+attention weights. ``nn.MultiheadAttention`` inside a library node is called with ``need_weights=True`` (per head)
+through a pre-hook, and torch's fused inference path is avoided by running with gradients enabled (nothing is
 backpropagated). Nodes lowered inline (additions, reshapes) have no module and are not recorded.
 
 Data: one batch of a dataset's table (numeric feature columns, standardised; the last column, the target, is dropped)
@@ -185,7 +185,10 @@ def run_inspection(
             continue
         heads = None
         for inner_name, inner in child.named_modules():
-            if isinstance(inner, torch.nn.MultiheadAttention):
+            if hasattr(inner, "keep_weights"):
+                heads, inner.keep_weights = inner.num_heads, True
+                hooks.append(inner.register_forward_hook(_store_weights(attention, name, inner_name)))
+            elif isinstance(inner, torch.nn.MultiheadAttention):
                 heads = inner.num_heads
                 hooks.append(inner.register_forward_pre_hook(_keep_weights, with_kwargs=True))
                 hooks.append(inner.register_forward_hook(_store_weights(attention, name, inner_name)))
@@ -268,8 +271,8 @@ def _keep_weights(_module: Any, args: Any, kwargs: dict[str, Any]) -> tuple[Any,
 
 
 def _store_weights(attention: dict[str, Any], node: str, inner: str) -> Any:
-    def hook(_module: Any, _args: Any, output: Any) -> None:
-        weights = output[1] if isinstance(output, tuple) and len(output) > 1 else None
+    def hook(module: Any, _args: Any, output: Any) -> None:
+        weights = output[1] if isinstance(output, tuple) and len(output) > 1 else getattr(module, "attention", None)
         if weights is not None and node not in attention:  # the first attention module of the node
             attention[node] = weights.detach().float().cpu()
         elif weights is not None:

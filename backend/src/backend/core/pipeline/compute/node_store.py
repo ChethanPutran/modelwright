@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node, auto_layout, validate_plan
-from backend.core.platform.database.base import Base, create_engine
+from backend.core.platform.database.base import Base, changed_rows, create_engine
 
 
 class ComputeNodeRow(Base):
@@ -157,7 +157,7 @@ class NodeStore:
         async with self._session() as session, session.begin():
             await session.execute(delete(ComputeUnitRow).where(ComputeUnitRow.node_id == node_id))
             result = await session.execute(delete(ComputeNodeRow).where(ComputeNodeRow.id == node_id))
-            return bool(result.rowcount)
+            return bool(changed_rows(result))
 
     @staticmethod
     async def _units(session: AsyncSession, node_id: str) -> list[ComputeUnit]:

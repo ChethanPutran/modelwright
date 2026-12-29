@@ -351,7 +351,8 @@ written while steps run, wasted vs productive cost, per-GPU-model, CPU and RAM r
 Automations start runs without a person (d21 "Automations", ISS-0176). They are rules, not a job scheduler: a fired
 action submits an ordinary run through the orchestrator, which then schedules it like any other.
 
-- **Package** `core/features/automations/`: `catalog` (types and form fields), `cron` (five-field UTC cron, next times, words),
+- **Package** `plugins/modelwright-automations` (the tables, the platform protocol and the loop are in
+  `core/features/automations/`): `catalog` (types and form fields), `cron` (five-field UTC cron, next times, words),
   `steps` (checking a step against the catalog, summaries), `store` (tables `automations`, `automation_runs`, Alembic
   0017), `platform` (the protocol over runs, saved pipelines, datasets and the registry;
   `controllers/automation_platform.py` implements it), `engine`, `service`, `scheduler`.

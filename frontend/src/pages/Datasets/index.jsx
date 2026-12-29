@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import SelectBox from '../../components/ui/SelectBox';
 import { MasterList, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
@@ -14,12 +15,14 @@ import { apiService } from '../../services/api';
 import { setBuilderPrefill } from '../../utils/builderPrefill';
 import { formatBytes } from '../../utils/format';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions } from './api';
+import { STAGE_DEFINITIONS } from '../../constants/pipelineStages';
 import { builderTarget } from './builderTarget';
 import { producerInfo } from './producer';
 import DatasetStatistics from './DatasetStatistics';
 import ProfilePanels from './ProfilePanels';
 import VersionsTab from './Explorer/VersionsTab';
 import SamplesTab from './Explorer/SamplesTab';
+import LineageStrip from '../../components/lineage/LineageStrip';
 import DependantsNote from '../Runs/Lineage/DependantsNote';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -31,7 +34,7 @@ const VIEWS = [
   { id: 'statistics', label: 'Statistics' },
   { id: 'versions', label: 'Versions' },
 ];
-const UNIT = { image: 'images', text: 'records', table: 'rows' };
+const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows', episodes: 'episodes' };
 const viewSx = { '& .MuiToggleButton-root': { px: '12px', '&.Mui-selected, &.Mui-selected:hover': { fontWeight: 400 } } };
 const errText = (err) => (typeof err?.detail === 'string' ? err.detail : err?.message || 'Request failed');
 const monthDay = (seconds) => new Date(seconds * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -72,6 +75,8 @@ export default function Datasets() {
   const parent = selectedVersion?.parent_version;
   const diff = useApiData(() => id && version && parent && view === 'versions' && getVersionDiff(id, version, parent), `diff|${id}|${version}|${view}`);
 
+  // Each version is an upload of its own, with its own path.
+  const versionPath = (list.data || []).find((d) => d.name === dataset?.name && d.version === version)?.path || dataset?.path;
   const s = summary.data;
   const unit = UNIT[s?.modality] || 'items';
   const made = producerInfo(s?.produced_by, s?.item_count);
@@ -129,8 +134,8 @@ export default function Datasets() {
     }
   };
 
+  const target = dataset ? builderTarget(dataset, STAGE_DEFINITIONS) : null;
   const useInPipeline = () => {
-    const target = builderTarget(dataset);
     setBuilderPrefill(target.stage, target.config);
     navigate('/dashboard?tab=builder');
   };
@@ -198,21 +203,21 @@ export default function Datasets() {
           beside={versionList.length > 0 && (
             <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 12, ml: '10px' }}>
               Version
-              <Box component="select" value={version} onChange={(e) => setPicked({ id, version: e.target.value })}
-                   sx={{ height: 24, border: 1, borderColor: 'line.frame', borderRadius: '5px', font: 'inherit', fontSize: 12, color: 'text.primary', bgcolor: 'background.paper' }}>
+              <SelectBox dense value={version} onChange={(e) => setPicked({ id, version: e.target.value })}>
                 {versionList.map((v) => <option key={v.version} value={v.version}>{v.is_current ? `${v.version} (current)` : v.version}</option>)}
-              </Box>
+              </SelectBox>
             </Box>
           )}
         >
           <SegmentedControl variant="pill" ariaLabel="Section" value={view} onChange={setView} options={VIEWS} sx={viewSx} />
           <Can action="write" what="delete a dataset version"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={removeVersion}/></Can>
-          <Button variant="contained" onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
+          <Button variant="contained" disabled={!target} onClick={useInPipeline} sx={{ height: 28, px: '14px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>Use in Pipeline</Button>
         </PageHeading>
       )}
       {(list.loading || progress !== null) && (
         <LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={Math.round((progress || 0) * 100)} />
       )}
+      <LineageStrip uri={versionPath} label={dataset?.title || dataset?.name} />
       {dataset?.path && <DependantsNote uri={dataset.path} />}
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
       {list.error && <Alert severity="error">{`Could not list datasets: ${list.error}`}</Alert>}
@@ -224,7 +229,7 @@ export default function Datasets() {
         </Box>
       )}
       {dataset && view === 'preview' && s && (
-        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isImage={s.modality === 'image'} modality={s.modality}
+        <SamplesTab key={`${id}|${version}`} datasetId={id} version={version} classes={stats.data?.classes || []} isMedia={['image', 'video'].includes(s.modality)} modality={s.modality}
           hasSynthetic={(s?.produced_by?.synthetic_rows || 0) > 0} />
       )}
       {dataset && view === 'versions' && (

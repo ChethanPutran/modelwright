@@ -15,7 +15,7 @@ from backend.core.pipeline.compute.cloud.base import JoinCommand
 from backend.core.pipeline.compute.join import JOIN_TOKEN_ENV, seal_worker_key, token_hash, worker_key
 from backend.core.pipeline.compute.registration_store import RegistrationStore
 from backend.core.platform.config import settings
-from backend.core.platform.settings_catalog import mask_url_credentials
+from backend.core.platform.logging_config import mask_url_credentials
 from backend.core.tenancy.secrets.crypto import SecretKeyError
 
 TOKEN_PREFIX = "mwj_"

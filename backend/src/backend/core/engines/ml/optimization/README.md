@@ -39,23 +39,23 @@ Optimizers should validate input artifact paths and return clear errors. Metrics
 
 ### Files
 
-- `__init__.py`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs (also ONNX).
+- `__init__.py`: Post-training optimization of stored models: int8 dynamic quantization, pruning, half precision; ``graph_model`` optimizes models trained from Model Studio graphs. ONNX export is a plugin (``plugins/modelwright-onnx``).
 - `config.py`: Optimization stage config: the single source of its defaults and limits.
-- `estimator_model.py`: Optimisation of a scikit-learn estimator model (Model Studio estimator graph).
 - `graph_model.py`: Optimize a model trained from a Model Studio graph: the same three methods as for language models.
+- `methods.py`: Optimization methods that plugins add (D27 §5, kind ``optimization``).
 - `optimize.py`: Make a trained model smaller / faster for serving:
 
 ### Used by other packages (its public interface)
 
-`config.OptimizationConfig`, `graph_model.optimize_graph_model`, `graph_model.quality_change`, `optimize.SUPPORTED`, `optimize.optimize_model`
+`config.OptimizationConfig`, `graph_model.optimize_graph_model`, `graph_model.quality_change`, `methods.OPTIMIZATIONS`, `methods.OptimizationMethod`, `methods.run_method`, `optimize.SUPPORTED`, `optimize.optimize_model`
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.runtime`
+`engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.runtime`, `platform.first_party`
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -63,8 +63,16 @@ None.
 
 ### Tests
 
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/model_studio/test_estimators.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
+- `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/plugins/test_missing_plugin.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 
 <!-- module-facts:end -->

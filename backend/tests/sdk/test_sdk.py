@@ -116,10 +116,53 @@ def test_runs_projects_and_lists_go_through_the_api(client: Client, http: TestCl
     assert client.datasets.list() == [] and client.models.list() == [] and client.deployments.list() == []
     with pytest.raises(ModelwrightError):
         client.runs.get("00000000-0000-4000-8000-000000000000")
+    with pytest.raises(ModelwrightError) as missing:  # ISS-0483
+        client.runs.logs("00000000-0000-4000-8000-000000000000")
+    assert missing.value.status_code == 404
     project = http.post("/api/v1/projects", json={"name": "Other"}).json()
     other = Client(base_url="http://testserver/api/v1", project_id=project["id"], http=http)
     client.pipelines.save(_pipeline())
     assert other.pipelines.list() == []
+
+
+def test_runs_detail_failure_metrics_and_logs_of_a_stored_run(client: Client, http: TestClient) -> None:
+    definition = {
+        "name": "demo",
+        "nodes": [
+            {"id": "prep", "type": "preprocessing", "name": "Prepare", "config": {}},
+            {"id": "tok", "type": "tokenization", "name": "Tokenize", "config": {}},
+        ],
+    }
+    assert http.portal is not None
+    refuse = controller.get_orchestrator().record_refused_run  # a failed run without starting anything
+    run_id = str(http.portal.call(refuse, definition, "Prepare has no dataset_path", "default"))
+    status = client.runs.wait(run_id, timeout=5)  # not in the server's memory: read from the run history (ISS-0603)
+    assert status["status"] == "failed" and status["progress"] == 0
+    detail = client.runs.detail(run_id)
+    assert detail["status"] == "failed" and [s["status"] for s in detail["steps"]] == ["failed", "pending"]
+    assert "no dataset_path" in client.runs.failure(run_id)["message"]
+    assert client.runs.metrics(run_id) == {}
+    assert len(client.runs.logs(run_id)["logs"]) == 1
+    assert client.runs.logs(run_id, node_id="tok")["logs"] == []  # it logged nothing: not a server error
+
+
+def test_pipelines_matches_returns_every_pipeline_of_a_name(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = client.pipelines.save(_pipeline()), client.pipelines.save(_pipeline())
+    assert {p["id"] for p in client.pipelines.matches("demo")} == {first["id"], second["id"]}
+    assert [p["id"] for p in client.pipelines.matches(first["id"])] == [first["id"]]
+    sent: list[tuple[str, str, Any]] = []
+
+    def record(method: str, path: str, **kwargs: Any) -> dict[str, str]:
+        sent.append((method, path, kwargs.get("json")))
+        return {"execution_id": "e1"}
+
+    monkeypatch.setattr(client, "request", record)
+    assert client.pipelines.run_saved(first["id"]) == {"execution_id": "e1"}
+    client.models.get("a/b")
+    assert sent == [
+        ("POST", "/pipelines/execute", {"config": {}, "pipeline_id": first["id"]}),
+        ("GET", "/models/a%2Fb", None),
+    ]
 
 
 def test_mw_cli_lists_status_and_reports_errors(client: Client, capsys: pytest.CaptureFixture[str]) -> None:

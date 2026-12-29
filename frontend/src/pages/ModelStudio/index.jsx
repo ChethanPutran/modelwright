@@ -12,11 +12,13 @@ import { useTheme } from '@mui/material/styles';
 
 import { apiService } from '../../services/api.jsx';
 import { STORAGE_PREFIX, usePersistentState } from '../../hooks/usePersistentState.js';
+import useClock from '../../hooks/useClock.js';
 import { setBuilderPrefill } from '../../utils/builderPrefill.js';
 import Palette from './components/Palette.jsx';
 import Inspector from './components/Inspector.jsx';
 import BottomPanel from './components/BottomPanel.jsx';
 import GraphDialog from './components/GraphDialog.jsx';
+import { usePageAssistant } from '../../components/assistant/pageAssistant.js';
 import { VIEWS } from './components/studioViews.js';
 import CodeView from './components/views/CodeView.jsx';
 import ValidationPanel from './components/views/ValidationPanel.jsx';
@@ -70,13 +72,14 @@ import { runGuardedDelete } from '../../utils/plannedAction';
 import { firstView } from './firstView.js';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
+import { blankTemplate } from './blankTemplate';
 import { ShareOutlined, FileDownloadOutlined } from '@mui/icons-material';
 
 // The unsaved draft belongs to the current project (switching projects reloads the app).
 const DOC_KEY = STORAGE_PREFIX + projectStorageKey('modelStudio.doc');
 // Readable zoom: tall graphs are scrolled rather than shrunk to illegible size.
 const COLLAPSED_HEIGHT = 80; // approximate height of a closed instance node
-const FIT_VIEW = { padding: 0.05, minZoom: 0.5, maxZoom: 1 };
+const FIT_VIEW = { padding: '2.5%', minZoom: 0.5, maxZoom: 1 };
 const edgeTypes = { shape: ShapeEdge };
 const nodeTypes = {
   component: ComponentNode,
@@ -116,7 +119,8 @@ function Studio({ graphId }) {
   const params = useParams();
   // The graph in the URL (/studio/models/:graphId), or the one a sheet over the studio names (?graph=).
   // /studio/models/new is the working copy that is not saved yet; /studio/models is the list of graphs.
-  const routeGraphId = (graphId ?? params.graphId) === 'new' ? undefined : graphId ?? params.graphId;
+  const isNewCopy = (graphId ?? params.graphId) === 'new';
+  const routeGraphId = isNewCopy ? undefined : graphId ?? params.graphId;
   const flow = useReactFlow();
   const canvasRef = useRef(null);
   // The first view of a graph (firstView.js): 100 % when it fits, else fitted, but not below a readable zoom.
@@ -172,6 +176,9 @@ function Studio({ graphId }) {
   const fullView = searchParams.get('view');
   const setFullView = (key) => setSearchParams(key ? { view: key } : {});
   const FullView = VIEWS.find((v) => v.key === fullView)?.View;
+  // The floating assistant button opens the studio's own Assistant view.
+  const openAssistant = useCallback(() => setSearchParams({ view: 'assistant' }), [setSearchParams]);
+  usePageAssistant({ shown: fullView === 'assistant', open: openAssistant });
   const [menu, setMenu] = useState(null);
   const [revisions, setRevisions] = useState(null);
   // The revision the working copy was loaded or last saved at, sent with a save so a newer save by someone else is a 409.
@@ -215,12 +222,7 @@ function Studio({ graphId }) {
     return () => clearTimeout(t);
   }, [mode, reviewingPanel, showGraph]);
   // Reviewing problems, the subtitle says how long ago the server validated the working copy; a 1 s clock drives it.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (panel !== 'problems') return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [panel]);
+  const now = useClock(panel === 'problems');
   const [dialog, setDialog] = useState(null);
   const [saved, setSaved] = useState({ items: [], loading: false, error: null });
   const [saving, setSaving] = useState(false);
@@ -241,8 +243,8 @@ function Studio({ graphId }) {
         setCatalog({ ...components, byId });
         setTemplates(tmpl);
         setLoadError(null);
-        // A new working copy starts from the first starter graph (the list may also hold ranked choices without one).
-        const starter = tmpl.filter((t) => t.package)[1] || tmpl.find((t) => t.package);
+        // A new working copy starts from the blank graph (the list may also hold ranked choices without a package).
+        const starter = blankTemplate(tmpl);
         if (!useStudioStore.getState().doc && starter) {
           load({ graphId: null, pkg: structuredClone(starter.package), dirty: true });
         }
@@ -252,6 +254,15 @@ function Studio({ graphId }) {
       alive = false;
     };
   }, [reloadTick]);
+
+  // /studio/models/new is a new, unsaved model: when the studio still holds a saved graph (kept across visits), start
+  // over from the blank graph instead of showing that model under the "unsaved" name.
+  useEffect(() => {
+    if (!isNewCopy || !templates.length || !useStudioStore.getState().doc?.graphId) return;
+    const blank = blankTemplate(templates);
+    if (blank) load({ graphId: null, pkg: structuredClone(blank.package), dirty: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNewCopy, templates]);
 
   // Open the graph named in the URL (/studio/models/:graphId).
   useEffect(() => {
@@ -517,7 +528,7 @@ function Studio({ graphId }) {
   const onNodesChange = useCallback(
     (raw) => {
       // A dragged card snaps onto the edges and centres of the others (guide lines shown while it does).
-      const changes = snapChanges(raw, nodes, flow.getZoom(), setGuides);
+      const changes = snapChanges(raw.toArray(), nodes, flow.getZoom(), setGuides);
       const dims = {};
       changes.forEach((c) => {
         if (c.type === 'dimensions' && c.dimensions) dims[c.id] = c.dimensions;
@@ -893,13 +904,14 @@ function Studio({ graphId }) {
         onMouseMove={(e) => sendCursor(flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }))}
         onMouseLeave={() => sendCursor(null)}
         minZoom={0.1}
+        forceColorMode="light" // the cards and the canvas take their colours from the app theme; "dark" would paint over them
         proOptions={{ hideAttribution: true }}
       >
         {panel === 'problems' && (
           <Box
             sx={{
               position: 'absolute', left: 16, bottom: 14, zIndex: 5, display: 'flex', gap: '12px', fontSize: 11, color: 'text.secondary',
-              bgcolor: 'rgba(255,255,255,0.92)', p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
+              bgcolor: 'background.paper', p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
             }}
           >
             <span><Box component="b" sx={{ color: 'error.main' }}>✕</Box> Error</span>
@@ -934,7 +946,7 @@ function Studio({ graphId }) {
   }
 
   return (
-    <Box sx={{ m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', display: 'flex', minHeight: 480, bgcolor: 'background.paper' }}>
+    <Box sx={{ m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, minHeight: 480, bgcolor: 'background.paper' }}>
       <PageHeading
         title={pkg.name}
         subtitle={subtitle}
@@ -991,7 +1003,7 @@ function Studio({ graphId }) {
                 variant="contained"
                 onClick={train}
                 disabled={saving || !isMain || !report?.valid}
-                sx={{ px: '14px', '&.Mui-disabled': { bgcolor: 'primary.main', color: 'primary.contrastText', opacity: 0.45 } }}
+                sx={{ px: '14px', '&.Mui-disabled': { bgcolor: 'primary.fill', color: 'primary.contrastText', opacity: 0.45 } }}
               >
                 {errorCount > 0 ? 'Train' : 'Use in Pipeline'}
               </Button></Can>
@@ -1028,7 +1040,7 @@ function Studio({ graphId }) {
       </Menu>
 
       {mode === 'graph' && !reviewing && (
-        <Box sx={{ flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minHeight: 0 }}>
+        <Box sx={{ display: { xs: 'none', sm: 'block' }, flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minWidth: 0, minHeight: 0 }}>
           <Palette
             catalog={studioCatalog}
             onAdd={(id) => addAt(id, centerPosition())}
@@ -1070,7 +1082,7 @@ function Studio({ graphId }) {
         <Box
           sx={{
             // 287 px: the Studio design's 280 px panel as its 188 px fields lay it out.
-            flex: '0 0 287px', borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector',
+            flex: { xs: '0 0 45%', sm: '0 0 287px' }, borderStyle: 'solid', borderWidth: { xs: '1px 0 0', sm: '0 0 0 1px' }, borderColor: 'divider', bgcolor: 'background.inspector',
             minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
           }}
         >

@@ -1,0 +1,18 @@
+[project]
+name = "modelwright-classroom"
+version = "0.1.0"
+description = "Modelwright plugin: courses with assignments and submissions"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`) and needs nothing more.
+dependencies = []
+
+[project.entry-points."modelwright.plugins"]
+classroom = "modelwright_classroom.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_classroom"

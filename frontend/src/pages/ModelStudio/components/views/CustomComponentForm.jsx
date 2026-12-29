@@ -8,6 +8,7 @@ import { errorText, shapeText } from './viewUtils.js';
 import {
   createCustomComponent, deleteCustomComponent, registerCustomComponent, testCustomComponent, updateCustomComponent,
 } from '../../api.js';
+import SelectBox from '../../../../components/ui/SelectBox';
 import Can from '../../../../components/ui/Can.jsx';
 
 const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
@@ -93,15 +94,13 @@ export default function CustomComponentForm({ component, categories, defaultCate
         <InputBase value={form.name} onChange={(e) => set({ name: e.target.value })} inputProps={{ 'aria-label': 'Name' }} sx={INP} />
       </Field>
       <Field label="Category">
-        <Box
-          component="select"
+        <SelectBox
           aria-label="Category"
           value={categories.some((c) => c.id === form.category) ? form.category : ''}
           onChange={(e) => set({ category: e.target.value })}
-          sx={{ ...INP, height: 26, font: 'inherit', fontSize: 12, color: 'text.primary' }}
         >
           {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </Box>
+        </SelectBox>
       </Field>
 
       <Field
@@ -115,7 +114,7 @@ export default function CustomComponentForm({ component, categories, defaultCate
       >
         {form.ports.map((p, i) => (
           <Box key={i} sx={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            <Box component="span" sx={{ fontSize: 10, width: 26, fontWeight: 600, color: p.direction === 'in' ? 'info.main' : 'success.main' }}>{p.direction}</Box>
+            <Box component="span" sx={{ fontSize: 11, width: 26, fontWeight: 600, color: p.direction === 'in' ? 'info.main' : 'success.main' }}>{p.direction}</Box>
             <InputBase
               value={p.name}
               placeholder="name"

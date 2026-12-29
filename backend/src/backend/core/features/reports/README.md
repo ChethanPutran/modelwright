@@ -38,6 +38,7 @@ None.
 
 ### Tests
 
-No test imports it directly.
+- `backend/tests/registry/test_policy_reports.py`
+- `backend/tests/registry/test_text_reports.py`
 
 <!-- module-facts:end -->

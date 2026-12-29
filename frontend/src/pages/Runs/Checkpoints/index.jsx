@@ -81,7 +81,7 @@ export default function Checkpoints() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px', mt: '-2px', lineHeight: 'normal' }}>
-      <PageHeading back={{ to: '/dashboard?tab=runs', label: `Run #${c.run_number}` }} title="Checkpoints" subtitle={c.summary}>
+      <PageHeading back={{ to: '/checkpoints', label: 'Checkpoints' }} title="Checkpoints" subtitle={c.summary}>
         <Box component="span" sx={{ ...lab, lineHeight: 'normal' }}>{`Storage used ${size(c.storage_used_bytes)}`}</Box>
         <Can action="deploy" what="change the retention policy"><Button variant="outlined" onClick={() => setDialog({ kind: 'retention' })}>Retention…</Button></Can>
       </PageHeading>
@@ -125,7 +125,7 @@ export default function Checkpoints() {
         />
       </Panel>
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1fr) 260px', alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) 260px' }, alignItems: 'start' }}>
         <Panel variant="card" headerSx={cardHeadSx} title="Checkpoints" sx={{ pb: '6px' }}>
           <Table aria-label="Checkpoints" sx={cardTableSx}>
             <TableHead>

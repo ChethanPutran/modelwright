@@ -21,31 +21,26 @@ built are listed with `available=False` so the catalog can show them as "coming 
 - `captioned.py`: Cleaning of a media-plus-text dataset (``<dir>/<file>`` plus ``manifest.jsonl``), shared by the video-text and audio-text featurizers (D24): drop rows whose file is missing, outside the folder, of another type, undecodable or longer than ``max_seconds`` and rows with no text; normalise and truncate the text; remove exact duplicates; copy each file once under its content hash (not re-encoded); give rows without a split one by file, from ``validation_split`` and ``seed``. The output has the same layout.
 - `data.py`: What every supervised dataset reader shares: its error, the spec saved with a model, and the train/validation split.
 - `featurize_config.py`: Settings of the featurize stage: turn raw data of a modality into what a trainer reads.
+- `icons.py`: The icon each kind of data is drawn with: names of the drawings in ``frontend/src/components/ui/designIcons``.
 - `audio/`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
-- `audio_text/`: Audio-text modality: (audio clip, transcript) pairs for speech and audio-language models (D24).
-- `graph/`: The graph modality: ``root/<class>/<graph>`` files featurized into a table of graph-level descriptors.
 - `image/`: Image modality: an image folder with one sub-folder per class.
-- `image_annotation/`: Image-annotation modality: images with labelled boxes, for detection and segmentation models (D24 sibling).
 - `image_text/`: Image-text modality: (image, caption) pairs for vision-language models (D24).
 - `multimodal/`: Multimodal modality: examples of typed parts (image, audio, text) and a target (D24 §3.2).
-- `point_cloud/`: The point-cloud modality: ``root/<class>/<cloud>`` files featurized into a table of shape descriptors.
 - `tabular/`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `text/`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
-- `timeseries/`: Time-series modality: a table ordered in time, turned into supervised windows that the tabular reader and a graph model train on.
 - `video/`: Video modality: a folder of clips per class, featurized into an image folder of sampled frames that a graph trains on.
-- `video_text/`: Video-text modality: (video clip, caption) pairs for video-language models (D24).
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `audio.mel`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.load_dataset`, `data.split_indices`, `featurize_config.FeaturizeConfig`, `get_modality`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.trainer.PairBatcher`, `image_text.trainer.VLMTrainingParams`, `image_text.trainer.train_vlm`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `timeseries.windows.LAG_FEATURE`, `timeseries.windows.TARGET`, `timeseries.windows.is_window_table`
+`MODALITIES`, `Modality`, `audio.files.WAV_SUFFIX`, `audio.mel`, `audio.mel.AudioError`, `audio.mel.read_wav`, `audio.mel.sound_array`, `audio.sound.save_sounds`, `audio.sound.spectrograms`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.labelled_records`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `icons.modality_icon`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.vlm.PairBatcher`, `image_text.vlm.VLMTrainingParams`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.LAG_FEATURE`, `tabular.data.STEP_TARGET`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.TARGET`, `tabular.data.is_window_table`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.adapters.PROMPTS`, `text.adapters.STRATEGIES`, `text.adapters.Strategy`, `text.adapters.get_strategy`, `text.classification.TEXT_KIND`, `text.classification.load_text_table`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.codec_of_model`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `text.windows.MASK_RATE`, `text.windows.MAX_LOG_LOSS`, `text.windows.inputs_and_labels`, `text.windows.score_windows`, `text.windows.split_windows`, `text.windows.token_scores`, `text.windows.token_windows`, `video.frames.read_frames`
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`
+`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`, `platform.first_party`
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.optimization`, `engines.ml.serving`, `engines.model_studio`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `common`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.plugins`, `features.samples`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -53,31 +48,56 @@ None.
 
 ### Tests
 
-- `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/api/test_project_from_template.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/data_uploads/test_data_stages.py`
-- `backend/tests/ml/test_audio.py`
-- `backend/tests/ml/test_forecasting.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_multimodal_generation.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/llm/test_qlora.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
-- `backend/tests/ml/test_timeseries.py`
-- `backend/tests/ml/test_video.py`
-- `backend/tests/ml/test_vlm_distributed.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/model_studio/test_data_seed.py`
+- `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_estimators.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
+- `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_loader_transform.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`
 - `backend/tests/pipeline_engine/test_training_target.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/point_cloud/test_point_cloud_plugin.py`
+- `backend/tests/scrapers/test_image_scraper.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/timeseries/test_timeseries_plugin.py`
+- `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_conditions.py`
+- `backend/tests/video/test_guided_projects.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

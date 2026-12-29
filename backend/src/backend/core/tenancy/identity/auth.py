@@ -70,6 +70,7 @@ OPEN_PATHS = ("/health", "/auth/config", "/auth/invites/accept")  # accept: the 
 # POST routes that only compute an answer from the request body: viewers may call them.
 READ_ONLY_POSTS = (
     "/data-pipelines/code",
+    "/experiments/estimate",
     "/model-studio/validate",
     "/model-studio/codegen",
     "/model-studio/code-sync",
@@ -179,7 +180,7 @@ def action_for(method: str, path: str) -> Action:
     if (
         path.startswith("/notifications")
         or path.startswith("/notification-settings")
-        or path.rstrip("/") == "/onboarding/dismiss"
+        or path.rstrip("/") in ("/onboarding/dismiss", "/onboarding/tour/complete")
     ):
         return "read"  # one's own read marks and first-run choice change nothing anyone else sees
     if path.startswith("/settings") or path.startswith("/plugins"):

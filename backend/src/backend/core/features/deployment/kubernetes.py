@@ -35,9 +35,16 @@ from typing import Any
 
 import yaml
 
-from backend.core.engines.ml.serving.deploy import CONTAINER_PORT, DeploymentError, build_image, push_image
+from backend.core.engines.ml.serving.deploy import (
+    CONTAINER_PORT,
+    DeploymentError,
+    build_image,
+    find_runtime,
+    push_image,
+)
 from backend.core.engines.ml.serving.logs import DEFAULT_TAIL, MAX_TAIL, LogLine, merge_lines
 from backend.core.engines.ml.serving.logs import line as log_line
+from backend.core.engines.ml.serving.runtimes import ServingRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +107,8 @@ def render_manifests(
     version: int | None = None,
     policy: dict[str, Any] | None = None,
     gpu: int = 0,
+    runtime: ServingRuntime | None = None,
+    runtime_options: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """The objects to apply: Secret (with an API key or a routing token), Deployment and Service.
 
@@ -113,6 +122,9 @@ def render_manifests(
     meta = {"name": name, "namespace": namespace, "labels": labels}
     memory = k8s_memory(memory_limit)
     env: list[dict[str, Any]] = [{"name": "NUM_THREADS", "value": str(max(1, int(cpus)))}]
+    if runtime_options:
+        env.append({"name": "RUNTIME_OPTIONS", "value": json.dumps(runtime_options)})
+    shared_memory = runtime.shm_size if runtime else None
     docs: list[dict[str, Any]] = []
     secrets = {
         k: v
@@ -157,15 +169,21 @@ def render_manifests(
                                     "requests": {"cpu": str(min(cpus, 1.0)), "memory": memory},
                                     "limits": {"cpu": str(cpus), "memory": memory, **({GPU_RESOURCE: str(gpu)} if gpu else {})},
                                 },
-                                "startupProbe": {**probe, "failureThreshold": 30},
+                                "startupProbe": {**probe, "failureThreshold": max(30, (runtime.start_seconds if runtime else 0) // 10)},
                                 "readinessProbe": probe,
                                 "livenessProbe": {**probe, "failureThreshold": 3},
                                 "securityContext": {
                                     "allowPrivilegeEscalation": False,
                                     "capabilities": {"drop": ["ALL"]},
                                 },
+                                **({"volumeMounts": [{"name": "shm", "mountPath": "/dev/shm"}]} if shared_memory else {}),
                             }
                         ],
+                        **(
+                            {"volumes": [{"name": "shm", "emptyDir": {"medium": "Memory", "sizeLimit": k8s_memory(shared_memory)}}]}
+                            if shared_memory
+                            else {}
+                        ),
                     },
                 },
             },
@@ -421,9 +439,12 @@ def deploy_kubernetes(
     policy: dict[str, Any] | None = None,
     gpu: bool = False,
     gpu_count: int = 1,
+    runtime: str = "",
+    runtime_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build (and push) the image, write the manifests, and apply them when asked."""
-    build = builder or (partial(build_image, gpu=True) if gpu else build_image)  # CPU builds keep the old call
+    options: dict[str, Any] = {**({"gpu": True} if gpu else {}), **({"runtime": runtime} if runtime else {})}
+    build = builder or partial(build_image, **options)  # a plain CPU build keeps the old call
     tag, image, ctx = build(model_path, deployment_id, context_root, report, should_stop)
     reference = _push(image, tag, registry, report) if registry else tag
     docs = render_manifests(
@@ -439,6 +460,8 @@ def deploy_kubernetes(
         routing_token=routing_token,
         policy=policy,
         gpu=gpu_count if gpu else 0,
+        runtime=find_runtime(runtime),
+        runtime_options=runtime_options,
     )
     manifest = write_manifests(docs, context_root / f"{deployment_id}.k8s.yaml")
     report(85, f"Wrote {manifest}")

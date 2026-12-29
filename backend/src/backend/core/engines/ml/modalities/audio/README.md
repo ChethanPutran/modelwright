@@ -13,12 +13,13 @@ Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into 
 ### Files
 
 - `__init__.py`: Audio modality: a folder of WAV clips (``root/<class>/<clip>.wav``) turned into log-mel spectrogram images that the image reader and a graph model train on.
+- `files.py`: Audio files as other data types and the training programs see them: which suffixes count, and what a clip holds.
 - `mel.py`: Signal processing for audio clips with numpy and scipy only: read a WAV file, mix to mono, resample, and compute a log-mel spectrogram (the mel filterbank is built here; torchaudio and librosa are not dependencies).
-- `modality.py`: The audio modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
+- `sound.py`: Sound as something a model can make, and back to sound.
 
 ### Used by other packages (its public interface)
 
-`mel`
+`files.AUDIO_DIR`, `files.AUDIO_SUFFIXES`, `files.WAV_SUFFIX`, `files.probe`, `mel`, `mel.AudioError`, `mel.read_wav`, `mel.sound_array`, `sound.save_sounds`, `sound.spectrograms`
 
 ### Depends on
 
@@ -26,7 +27,7 @@ No other backend package.
 
 ### Imported by
 
-`engines.ml.serving`
+`engines.ml.modalities.multimodal`, `engines.ml.runtime`, `engines.ml.serving`, `engines.model_studio`
 
 ### Settings read
 
@@ -34,6 +35,7 @@ None.
 
 ### Tests
 
-- `backend/tests/ml/test_audio.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_sound_generation.py`
 
 <!-- module-facts:end -->

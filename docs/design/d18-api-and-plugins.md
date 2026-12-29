@@ -153,6 +153,22 @@ The SDK also provides local-first helpers that do not need a server: `ps.mgir.lo
 
 **CLI** (`platform`, built with Typer on the SDK): `login` (OIDC device flow), `project`, `data push/pull/ls/diff`, `graph validate/codegen/import`, `run submit/logs/watch/cancel`, `model ls/promote`, `deploy`, `plugin init/build/validate/publish`. Every CLI command has `--output json` for scripting. **Straightforward**.
 
+### 5.1 MCP server (built 2026-12-26, ISS-0601)
+
+`mcp-server/` (`modelwright-mcp`) offers the platform to assistants outside it over the Model Context Protocol.
+
+- **A client, not a layer.** Each tool calls `/api/v1` through the SDK and never imports `backend`, so roles, projects and
+  audit apply as for any other client. A missing call is added to the SDK.
+- **Small surface.** Ten read tools, `start_pipeline` (saved pipelines only) and `control_run`. No delete, deploy, user,
+  token, secret, settings, file or code tools: logs an assistant reads may try to instruct it, and it can then do no more
+  than these tools allow.
+- **Two tokens.** Clients send `MW_MCP_TOKEN`; the server holds `MW_TOKEN` for Modelwright and never forwards the caller's.
+- **Stateless** Streamable HTTP on `127.0.0.1` with the library's `Host` check on. Calls run in threads with deadlines
+  below the client's 30 seconds. A start that is not confirmed in time says to check `list_runs` before trying again.
+- **Bounded answers** under 50 KB, typed, without server paths or step settings.
+- **The built-in assistant does not use it** (`plugins/modelwright-assistant`). It runs in the API process with the signed-in
+  user's project and role and sees the open draft; MCP would add a hop and replace the user by a service token.
+
 ## 6. Plugin architecture
 
 ### 6.1 Plugin kinds
@@ -167,8 +183,8 @@ The SDK also provides local-first helpers that do not need a server: `ps.mgir.lo
 | `metric` | Metric computation with declared inputs | Jobs | mAP, BLEU, custom KPI |
 | `loss` | Loss component (also a model component) | Jobs | Focal loss |
 | `exporter` | Model export target | Jobs | ONNX, TorchScript, ExecuTorch |
-| `deployment_target` | Deploy/undeploy/status for a target | Deployer service | Docker (today), Kubernetes, cloud endpoints |
-| `compute_provider` | Discover and provision compute | Scheduler plugin host | Local, SSH host, KubeRay, cloud VMs |
+| `deployment_target` | Deploy/undeploy/status for a target | Deployer service | Docker and Kubernetes (built in), cloud endpoints (`plugins/modelwright-cloud`) |
+| `compute_provider` | Rent and give back GPU machines that join as workers | API process | Lambda Cloud, RunPod (`plugins/modelwright-cloud`); SSH hosts are built in |
 | `visualizer` | Frontend widget for an artifact/sample type (later; JS bundle) | Browser (sandboxed iframe) | 3D point-cloud viewer |
 
 ### 6.2 Packaging, discovery and registration
@@ -190,15 +206,21 @@ Recommendation: **Python packages with entry points plus a declarative manifest*
 
 **Implemented (2026-12-21, `core/features/plugins`).** The entry-point group is `modelwright.plugins` (this supersedes the
 `platform.plugins` name above). The entry point names a module with `register(context)`; its manifest (validated by
-`PluginManifest`: name, semver version, kinds, `plugin_api`, permissions) is a `plugin.json` beside the module, which
+`PluginManifest`: name, semver version, kinds, `plugin_api`, permissions, `requires`) is a `plugin.json` beside the module, which
 discovery finds with `importlib.machinery.PathFinder` and reads without importing anything, so a disabled plugin's code
 never runs; the module is imported when the plugin is enabled (ISS-0460). An older package with a `MANIFEST` dict in the
 module and no `plugin.json` is still imported to read it. Folder plugins (`RUNTIME_PATH/plugins/<name>/plugin.json`)
 load only with `PLUGINS_ALLOW_DIRECTORY=true` and after an admin enables them. State (enabled, approved permissions) is
 `plugins/state.json`. Registered components and cloud targets are tracked and removed on disable or on a failed
 `register`; a plugin that fails to import, validate or register is recorded as `failed` and never stops startup. The
-registry runs plugin code in the API process, so there is no sandbox and no remote install: the build service and OCI
-paths below remain future work (ISS-0086). Plugin component ids must start with `plugin.`. Kind `data_framework`
+registry runs plugin code in the API process, so there is no sandbox, and packages from elsewhere are not installed
+remotely: the build service and OCI paths below remain future work (ISS-0086). The first-party plugins are the
+exception (2026-12-29, `installer.py`, ISS-0643): `POST /plugins/available/{name}/install` (admin, audited like other
+writes) accepts only a name in `first_party.FIRST_PARTY`, takes the code from the platform's own `plugins/` folder and
+its dependencies at the lock file's versions, and puts them in `RUNTIME_PATH/plugin_packages/<name>`. Those folders are
+last on `sys.path`, so they cannot replace a package of the platform. `GET /plugins/available` reports the state while
+it runs; the plugin is then discovered and, when it asks for no permission, enabled without a restart. Other processes
+find it in `ensure_plugins_loaded`. `PLUGINS_INSTALL=false` turns it off. Plugin component ids must start with `plugin.`. Kind `data_framework`
 (2026-12-23, ISS-0554) registers a `DataFramework` for data pipelines (`PluginContext.register_data_framework`); the
 first-party plugins `plugins/modelwright-polars` and `plugins/modelwright-spark` use it, and their READMEs say how to install them: the backend's opt-in `plugin-<name>` extras locally, the image's `PLUGINS` build argument in Docker (ISS-0560).
 A framework's optional `code` (`codegen.writer.CodeWriter`: a prelude and one code function per step) gives the data-pipeline
@@ -218,6 +240,73 @@ of a disabled plugin is refused with a message that says so. `modelwright-web-te
 way. Other processes that run pipeline code (a data-pipeline preview's child process, a pipeline worker running the
 data-pipeline stage) load the enabled plugins with `ensure_plugins_loaded()`, which reads the state file but never
 writes it; only the API process writes plugin state.
+Plugin API 2.0 ([d27](d27-core-and-plugins.md) §5) adds kinds one registry at a time; a kind without its registry yet
+is valid in a manifest and marks the plugin incompatible. Kind `modality` registers a `Modality`
+(`PluginContext.register_modality`) and kind `training_program` a `ProgramSpec` (`register_training_program`), in the
+shared registries the training, featurize and optimization stages read; a name in use, a built-in one included, is
+refused. Kind `training_backend` (plugin API 2.1) registers a `Backend` (`register_training_backend`, `ml/backends.py`),
+whose `trainer` the training step imports when it trains one of its tasks on one of its data types. The manifest's `requires` (plugin API 2.2) names
+plugins this one builds on: they load first, and it does not load without them (d27 §9). Kind `finetuning` (plugin API 2.3) registers a
+`FinetuningMethod` (`register_finetuning_method`, `ml/training/finetuning_methods.py`) or a `Strategy`
+(`register_finetuning_strategy`, `ml/modalities/text/adapters.py`) of the Fine-tuning step. Kind `scraper` (plugin API 2.4)
+registers a `SourceScraper` class (`register_scraper`, `engines/data_collection/sources.py`): a source of the Data
+collection step, with the shared limits, pause and stop. One that `writes_dataset` runs on its own and completes its
+folder in `finish_dataset`. Kind `feature` (plugin API 2.5) registers a `Feature` (`register_feature`,
+`core/platform/features.py`): the work behind a screen whose routes, tables and contracts are in the core (labeling, federated learning, the classroom, the assistant, automations). The routes
+answer 501, and its jobs fail, naming the plugin while none provides it. Kind `generator` (plugin API 2.6) registers a `GeneratorKind`
+(`register_generator`, `engines/data_generation/kinds`): a kind of data generator with its settings model and `generate`. Kind
+`compute_provider` (plugin API 2.7) registers a `CloudComputeTarget` (`register_compute_provider`, `pipeline/compute/cloud`): a
+provider the Compute screen can rent GPU machines from. Kind `compute_runtime` (plugin API 2.8) registers a `Launcher` class
+(`register_compute_runtime`, `pipeline/compute/agent/launchers`): how a node's agent runs its workers; the agent's machine
+needs the plugin too. Kind `tracker` (plugin API 2.9) registers a `Tracker` (`register_tracker`, `core/platform/trackers.py`):
+each finished run is handed to its `log_run` in a thread, with the project's secrets masked; what it raises is only logged. Kind
+`serving_runtime` (plugin API 2.10) registers a `ServingRuntime` (`register_serving_runtime`, `ml/serving/runtimes.py`): the
+server and Dockerfile of a model image, which models it takes, its settings and what it needs (a GPU, memory, time to start).
+The process that builds images, the deploy runner when there is one, needs the plugin too. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+`ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
+its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
+`Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose
+`accepts(model_path)` takes the model, in place of the built-in evaluations, and keeps its metrics, summary and report.
+Kind `content` adds pipeline templates, Model Studio graph templates, samples and guided projects
+(`register_content`, `features/plugins/content.py`) to the lists the galleries read; all of it is checked first (new
+ids, the built-in templates' checks, templates a sample names must exist) and none is added if anything fails.
+`modality_labels` adds template gallery groups its templates use (the rl plugin's "Agents"); disabling the plugin
+removes them.
+Kind `stage` adds a pipeline stage (`register_stage`, `pipeline/engine/plugin_stages.py`): a config model, a
+`run(settings, context)`, the catalog fields it shows, the settings fields that take upstream artifacts (`inputs`) and
+the kinds it makes (`produces`). Every plugin stage runs as the node type `plugin_stage`, whose job
+(`PluginStageConfig`) carries the stage id, the checked settings and the inputs, so the job reaches a pipeline worker
+without the plugin's classes; one handler (`features/stages/plugin_stage.py`) loads the plugins if needed, checks the
+settings again and runs it in a fresh output folder with the step's progress, pause and stop. The resolver fills its
+inputs like any stage's. The `artifacts` (kind to path) the stage returns become result keys named by kind, listed
+under `produced`: the resolver reads them, the artifact store uploads them, and the run snapshot keeps them, while
+`artifacts` stays the store's record of its uploaded copies (ISS-0639). The builder lists plugin
+stages in a "From plugins" palette group; a built-in stage id is refused.
+Kind `environment` adds an environment for policies (`register_environment`, `ml/environments.py`): an
+`EnvironmentSpec` with the observation shape, the action space, an options model and `make(options)`; environments
+follow the reset/step protocol of Gymnasium without the core depending on it. `make_environment(id, options)`,
+`environment_options()` (a stage field's select options) and `rollout(env, policy, max_steps)` are what the rl and
+robotics plugins build on.
+Kinds `execution_backend` and `storage_backend` add a way to run steps (`ExecutionBackend`: `make()` returns a
+node dispatcher like the Ray one) and an artifact store (`StorageBackend`: `make(settings)` returns an
+`ArtifactStore`), in registries of the platform layer (`core/platform/backends.py`). `ORCHESTRATION_BACKEND` and
+`ARTIFACT_STORE` name one by id, the settings and Compute screens list them, and a built-in id is refused. Plugins
+start before the orchestrator, so it can start on a plugin's backend; a process that meets an id it does not know
+loads the enabled plugins by name (`PLUGIN_LOADER`) and otherwise fails naming the setting.
+Kind `connector` adds a dataset hub to the Data sources screen (`DatasetHub`: id, name, badge, colour, whether it
+needs a project secret, and `make(credentials)` returning a `DatasetConnector` with `search`, `details` and `fetch`);
+search, details and import then go through it. Kaggle and OpenML are such hubs, in `plugins/modelwright-hubs`; while it is not installed they are
+listed with the status `plugin` and a note naming it. Kind `metric` adds an evaluation metric
+(`Metric`: id, label, the tasks it applies to, `compute(outputs, targets)`, its direction and decimals): graph
+evaluations compute it after the built-in ones, reports label and rank it, and one that raises is logged and left
+out rather than failing the run. Built-in hub and metric ids are refused.
+A plugin stage shows its results with the core's viewers (D27 §6, `pipeline/engine/viewers.py`): it returns
+`views`, which the handler checks and the Runs screen draws (`GET /pipelines/executions/{id}/views`); plugins ship
+no JavaScript.
+A model a plugin's program writes names the plugin in `made_by_plugin.json` (`ml/runtime/made_by.py`): a step that
+reads it loads the plugins first, and without the plugin the Evaluation step names the missing plugin. A pipeline
+worker that meets a modality, program or optimization it does not know, or a model a plugin made, loads the plugins
+first (`ensure_known`).
 
 Discovery flow:
 
@@ -414,6 +503,8 @@ The `platform_plugin` SDK (`Connector`, `ConnectorContext`, `SourceInfo`...) is 
 ### 6.6 Versioning and compatibility
 
 - Plugin items are semantically versioned; graphs and recipes pin `id@version` for every node, so an upgrade never silently changes a saved graph. The editor offers "upgrade node" with a diff of params and ports; manifests may declare `migrations` (param renames, defaults) for minor upgrades.
+- The plugin API is 2.0. A plugin written for any 1.x still loads, since 2.0 only added kinds; one written for a newer
+  minor or major version is refused with the reason.
 - `requires.platform` is checked against the plugin API version (`platform_plugin` semver), not the app version. The plugin API follows a deprecation policy (one minor release of warnings before removal).
 - Runs record exact plugin package versions and wheel digests in the reproducibility record ([d16](d16-storage-and-experiments.md)); runtime images are derived per set of plugin versions and cached.
 - Multiple versions of one plugin can coexist in the catalog; a single run uses one version of each package (Python cannot import two versions in one process).
@@ -443,7 +534,7 @@ A hosted index (PyPI-compatible) plus a catalog UI with ratings, verified publis
 | `stage_catalog.py` builders (`_data_collection`, `_preprocessing`, …) | Core `workflow_step` and `connector` manifests, generated from the same pydantic configs (`DataCollectionConfig`, `PreprocessingConfig`, `TrainingConfig`…) via `model_json_schema()` plus `ui` hints |
 | `handlers/registry.py` `build_node_handlers()` | Registry populated from core plugin entry points; `NodeType` enum stays only for v1 compatibility |
 | `artifact_resolver.py` `NODE_OUTPUTS`, `INPUT_FIELDS`, `KIND_ALIASES` | Derived from manifest `ports`; the "nearest upstream producer of a kind" rule is kept as the editor's auto-wiring default |
-| `SCRAPER_CLASSES` | One `connector` manifest per scraper, or one `scrape` connector with a source enum |
+| `SCRAPER_CLASSES` | A plugin kind of its own, `scraper` (built 2026-12-29) |
 | `optimize.SUPPORTED`, deployment `PLANNED_TARGETS` | `exporter`/`workflow_step` and `deployment_target` items; "coming soon" entries carry `status: planned` |
 
 ## 8. Classification

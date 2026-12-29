@@ -17,6 +17,7 @@ from backend.api.models import (
     StatisticsResponse,
 )
 from backend.controllers.training_controller import TrainingController
+from backend.core.engines.ml.modalities.text.adapters import STRATEGIES
 from backend.dependencies.controller import get_training_controller
 
 logger = logging.getLogger(__name__)
@@ -232,12 +233,7 @@ async def get_finetuning_logs(
 async def get_strategies() -> ListResourcesResponse:
     """Get available fine-tuning strategies"""
     return ListResourcesResponse(
-        items=[
-            {"name": "full_finetune", "description": "Full fine-tuning"},
-            {"name": "lora", "description": "Low-Rank Adaptation"},
-            {"name": "adapter", "description": "Adapter fine-tuning"},
-            {"name": "prefix_tuning", "description": "Prefix tuning"}
-        ],
+        items=[{"name": name, "description": STRATEGIES.get(name).label} for name in STRATEGIES],
         user_id=None,
         status="success",
         message="Available fine-tuning strategies retrieved successfully",

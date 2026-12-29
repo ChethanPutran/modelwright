@@ -32,7 +32,7 @@ per-batch transform of the image trainer's loader.
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.inference`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities.video`, `engines.model_studio`, `features.data_pipelines`, `features.data_pipelines.steps`
 
 ### Settings read
 
@@ -42,7 +42,8 @@ None.
 
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_loader_transform.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
 
 <!-- module-facts:end -->

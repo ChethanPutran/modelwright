@@ -24,18 +24,19 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 - `search.py`: Quick-open search of the command palette over one project's runs, saved pipelines, model graphs, datasets and members, plus the actions it can start. Matching is a case-insensitive substring test on what the row shows.
 - `sidebar.py`: The status lines of the sidebar: the compute the platform runs on, and how busy the step workers are.
 - `store.py`: Saved pipelines and notification read state, in the run-store database (Alembic revisions 0009 and 0015).
+- `tour.py`: The product tour (d21 Onboarding): the welcome and completion screens and the steps between them, in order. A section step is followed by one step per feature, which opens the feature's page and explains it: what it is and how to use it.
 
 ### Used by other packages (its public interface)
 
-`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `pipeline_page.pipelines_using`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.GENERATOR`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`
+`definitions`, `empty_states`, `notifications`, `onboarding`, `overview`, `overview.page`, `people.actor_of`, `people.actor_ref`, `people.initials`, `pipeline_page.build_overview`, `pipeline_page.pipelines_using`, `runs.last_run`, `runs.run_label`, `search`, `sidebar`, `store.DATA`, `store.DefinitionNotFoundError`, `store.GENERATOR`, `store.RevisionConflictError`, `store.TRAINING`, `store.WorkspaceStore`, `store.get_workspace_store`, `store.reset_workspace_store`, `tour.product_tour`
 
 ### Depends on
 
-`features.checkpoints`, `pipeline.engine`, `pipeline.execution`, `platform.database`, `tenancy.identity`
+`features.checkpoints`, `pipeline.engine`, `pipeline.execution`, `platform.database`, `platform.db`, `tenancy.identity`
 
 ### Imported by
 
-`api.routes`, `controllers`, `features.automations`, `features.bundles`, `features.collaboration`, `features.data_generators`, `features.data_pipelines`, `dependencies`, `main`, `seed`
+`api.routes`, `controllers`, `features.bundles`, `features.collaboration`, `features.data_generators`, `features.data_pipelines`, `features.samples`, `dependencies`, `main`, `seed`
 
 ### Settings read
 
@@ -48,13 +49,18 @@ None.
 - `backend/tests/api/test_data_pipelines.py`
 - `backend/tests/api/test_delete_of_used_objects.py`
 - `backend/tests/api/test_pipeline_validate.py`
+- `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_pipeline_page.py`
 - `backend/tests/pipeline_engine/test_pipeline_revisions.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/robotics/test_robotics_content.py`
+- `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/sdk/test_sdk.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`

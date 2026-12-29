@@ -1,10 +1,10 @@
 // Pipeline template gallery (redesign screen "Templates"): cards filtered by modality and search, and an inspector for
 // the selected template with its pipeline, what to provide and the estimated cost. Everything shown comes from
-// GET /pipelines/templates. Use Template starts a new project; Open Preview loads the stages onto the pipeline canvas.
+// GET /pipelines/templates. Use Template creates a new project from it; Open Preview loads the stages onto the pipeline canvas.
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { InspectorPane, SegmentedControl, useConfirm } from '../../components/ui';
+import { DesignIcon, InspectorPane, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import MediaCard from '../../components/ui/MediaCard.jsx';
 import StepNumber from '../../components/ui/StepNumber.jsx';
@@ -14,6 +14,7 @@ import { runAction } from '../../utils/plannedAction';
 import { rehydrateJobs } from '../../utils/rehydrateJobs';
 import { listTemplates, instantiateTemplate } from './api';
 import Can from '../../components/ui/Can.jsx';
+import { newProjectPath } from '../../services/project.js';
 
 // Card header tints, by position; unavailable templates are grey (presentation only).
 const TINTS = ['#5E9BF0', '#6FBF8E', '#B08AD9', '#9C7BD0', '#F0A85E', '#7FB7C9'];
@@ -35,7 +36,7 @@ function TemplateCard({ template, index, selected, onSelect }) {
       headerSx={{ height: 84, alignItems: 'center', justifyContent: 'center', p: 0, gap: '6px' }}
       title={template.name}
       badge={(
-        <Box component="span" sx={{ fontSize: 10, lineHeight: 'normal', px: '6px', py: '1px', borderRadius: '4px', bgcolor: 'gridline', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+        <Box component="span" sx={{ fontSize: 11, lineHeight: 'normal', px: '6px', py: '1px', borderRadius: '4px', bgcolor: 'gridline', color: 'text.secondary', whiteSpace: 'nowrap' }}>
           {tagText(template)}
         </Box>
       )}
@@ -45,8 +46,9 @@ function TemplateCard({ template, index, selected, onSelect }) {
       selected={selected}
       onClick={onSelect}
     >
+      <DesignIcon name={template.icon} size={26} color="common.white" sx={{ mr: '4px' }} />
       {template.chips.map((chip) => (
-        <Box key={chip} component="span" sx={{ px: '7px', py: '3px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.92)', fontSize: 10, fontWeight: 600, lineHeight: 'normal', color: 'text.primary' }}>
+        <Box key={chip} component="span" sx={{ px: '7px', py: '3px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.92)', fontSize: 10, fontWeight: 600, lineHeight: 'normal', color: '#1D1D1F' }}>
           {chip}
         </Box>
       ))}
@@ -130,7 +132,6 @@ export default function Templates() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {confirmDialog}
       <PageHeading title="Templates">
-        {filters.length > 2 && <SegmentedControl variant="pill" options={filters} value={modality} onChange={setModality} ariaLabel="Data type" />}
         <InputBase
           placeholder="Search templates"
           value={query}
@@ -142,6 +143,11 @@ export default function Templates() {
           }}
         />
       </PageHeading>
+      {/* On the page, not in the toolbar: one filter per data type does not fit beside the title. */}
+      {filters.length > 2 && (
+        <SegmentedControl variant="pill" options={filters} value={modality} onChange={setModality} ariaLabel="Data type"
+          sx={{ alignSelf: 'flex-start', flexWrap: 'wrap' }} />
+      )}
 
       {(loading || busy) && <LinearProgress />}
       {error && <Alert severity="error">Could not load the templates: {error.split('\n')[0].slice(0, 160)}</Alert>}
@@ -157,7 +163,7 @@ export default function Templates() {
           </Typography>
         )}
       </Box>
-      {selected && <TemplateDetail template={selected} onUse={() => navigate('/projects?new=1')} onPreview={preview} busy={busy} />}
+      {selected && <TemplateDetail template={selected} onUse={() => navigate(newProjectPath(selected.id))} onPreview={preview} busy={busy} />}
     </Box>
   );
 }

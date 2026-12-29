@@ -317,7 +317,7 @@ export const definitionManifest = (pkg, name) => {
       ),
       'x-order': params.map((p) => p.name),
     },
-    ui: { color: SUBGRAPH_COLOR, inline_params: params.map((p) => p.name) },
+    ui: { color: SUBGRAPH_COLOR, icon: 'bundles', inline_params: params.map((p) => p.name) },
     subgraph: true,
   };
 };
@@ -685,4 +685,15 @@ export const addDiscriminator = (pkg, sampleType) => {
   layout[`${GRAPH_OUT}:logit`] = [0, 120 * (nodes.length + 1)];
   next.layout = { ...(next.layout || {}), [name]: layout };
   return setEditing(next, name);
+};
+
+/**
+ * The inspector line for a node's `x-source` annotation (the place in a paper that describes it, d09 §5.1), or null.
+ * `stated: false` means the paper does not give this value: the reader or a default chose it.
+ */
+export const sourceText = (node) => {
+  const source = node?.['x-source'];
+  if (!source || typeof source !== 'object') return null;
+  const page = source.page == null ? '' : `, page ${source.page}`;
+  return source.stated === false ? `Not stated in the paper${page}` : `From the paper${page}`;
 };

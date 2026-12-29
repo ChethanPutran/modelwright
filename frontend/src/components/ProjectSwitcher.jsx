@@ -15,7 +15,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { PROJECT_MENU } from '../navigation/sections';
 import { apiService } from '../services/api';
-import { DEFAULT_PROJECT, getProjectId, isProjectChosen, openProject, setProjectId } from '../services/project.js';
+import { DEFAULT_PROJECT, getProjectId, isProjectChosen, newProjectStart, openProject, setProjectId } from '../services/project.js';
 import ProjectDialog from './ProjectDialog.jsx';
 import { DesignIcon } from './ui';
 
@@ -68,6 +68,7 @@ export default function ProjectSwitcher({ onNavigate }) {
   return (
     <Box>
       <ButtonBase
+        data-tour="project"
         onClick={(e) => setAnchor(e.currentTarget)}
         aria-haspopup="menu"
         aria-label={`Project: ${label}`}
@@ -121,7 +122,7 @@ export default function ProjectSwitcher({ onNavigate }) {
         })}
       </Menu>
       {creating && (
-        <ProjectDialog open onClose={() => setCreating(false)} onDone={(saved) => openProject(saved.id)} />
+        <ProjectDialog open onClose={() => setCreating(false)} onDone={(saved, template) => openProject(saved.id, newProjectStart(saved, template))} />
       )}
     </Box>
   );

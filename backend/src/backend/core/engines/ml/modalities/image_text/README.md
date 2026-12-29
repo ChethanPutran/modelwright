@@ -18,19 +18,19 @@ A dataset folder holds ``images/<name>`` and ``manifest.jsonl``; ``data.py`` rea
 - `data.py`: Read an image-text dataset: ``images/<name>`` plus ``manifest.jsonl``, one JSON object per (image, caption) pair with ``image`` (path relative to the dataset folder) and ``caption``; ``split``, ``source``, ``license``, ``width`` and ``height`` are optional. See D24 §3.
 - `featurize.py`: Clean an image-text dataset (the featurize stage for the ``image_text`` modality, D24 §3).
 - `modality.py`: The image-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
-- `trainer.py`: Fine-tune a pretrained vision-language model on image-caption pairs (D24 §5).
+- `vlm.py`: What the vision-language trainer (the ``modelwright-vision`` plugin) and the evaluation of its models share: the settings of a fine-tuning run, and how image-caption pairs become model inputs.
 
 ### Used by other packages (its public interface)
 
-`data.DEFAULT_SPLIT`, `data.IMAGES_DIR`, `data.MANIFEST`, `data.Pair`, `data.PairError`, `data.accepts`, `data.image_file`, `data.read_pairs`, `data.read_rows`, `featurize.normalise_caption`, `featurize.split_of`, `featurize.store_image`, `trainer.PairBatcher`, `trainer.VLMTrainingParams`, `trainer.train_vlm`
+`data.DEFAULT_SPLIT`, `data.IMAGES_DIR`, `data.MANIFEST`, `data.Pair`, `data.PairError`, `data.accepts`, `data.image_file`, `data.read_pairs`, `data.read_rows`, `featurize.normalise_caption`, `featurize.split_of`, `featurize.store_image`, `vlm.PairBatcher`, `vlm.VLMTrainingParams`
 
 ### Depends on
 
-`engines.ml.modalities.multimodal`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.training`
+`engines.ml.modalities.multimodal`, `engines.ml.runtime`, `engines.ml.training`
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.audio_text`, `engines.ml.modalities.image_annotation`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.video_text`, `features.stages`
+`engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.multimodal`, `features.stages`
 
 ### Settings read
 
@@ -38,11 +38,14 @@ None.
 
 ### Tests
 
-- `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/audio/test_audio_plugin.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_multimodal.py`
-- `backend/tests/ml/test_vlm_distributed.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/scrapers/test_image_scraper.py`
+- `backend/tests/video/test_video_plugin.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_distributed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

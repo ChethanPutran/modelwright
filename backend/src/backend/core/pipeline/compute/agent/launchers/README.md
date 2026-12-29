@@ -16,29 +16,29 @@ How a node starts its units (D23 §7): one launcher per runtime. Only ``process`
 - `__init__.py`: How a node starts its units (D23 §7): one launcher per runtime (``process``, ``docker``, ``kubernetes``). ``auto`` resolves per node (§7.4): ``kubernetes`` for a node of a Kubernetes cluster, ``docker`` when the plan needs hard limits and Docker can run it, else ``process``.
 - `base.py`: The launcher interface (D23 §7.1): start, stop and watch one unit's worker in some runtime.
 - `docker.py`: The ``docker`` runtime (D23 §7.2): each unit is a container of the worker image with hard limits.
-- `kubernetes.py`: The ``kubernetes`` runtime (D23 §7.2, §7.3): each unit is a pod of the worker image in a cluster.
 - `process.py`: The ``process`` runtime (D23 §7.2): each unit is a worker subprocess in its own session and process group.
 
 ### Used by other packages (its public interface)
 
-`CONTAINER_RUNTIMES`, `DockerLauncher`, `KubernetesLauncher`, `PLANNED_RUNTIMES`, `ProcessLauncher`, `base.Handle`, `base.Launcher`, `base.LauncherUnavailableError`, `resolve_runtime`
+`CONTAINER_RUNTIMES`, `KIND`, `LAUNCHERS`, `Launcher`, `ProcessLauncher`, `base.Handle`, `base.Launcher`, `base.LauncherUnavailableError`, `missing_runtime`, `register_launcher`, `resolve_runtime`
 
 ### Depends on
 
-`platform.config`
+`platform.config`, `platform.first_party`
 
 ### Imported by
 
-`pipeline.compute`, `pipeline.compute.agent`
+`features.plugins`, `pipeline.compute`, `pipeline.compute.agent`
 
 ### Settings read
 
-`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_KUBERNETES_CONTEXT`, `COMPUTE_KUBERNETES_DRAIN_SECONDS`, `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_KUBERNETES_PULL_SECRET`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `RUNTIME_PATH`
+`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `RUNTIME_PATH`
 
 ### Tests
 
+- `backend/tests/distributed/test_kubernetes_launcher.py`
+- `backend/tests/first_party_plugins.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
-- `backend/tests/shared_memory/test_kubernetes_launcher.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 
 <!-- module-facts:end -->

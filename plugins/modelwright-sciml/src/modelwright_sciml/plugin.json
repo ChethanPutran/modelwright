@@ -1,0 +1,12 @@
+{
+  "name": "modelwright-sciml",
+  "version": "0.1.0",
+  "description": "Scientific machine learning: small solvers for heat, waves, Burgers' equation and pendulums, physics-informed networks for built-in or typed-in equations (and their unknown coefficients), neural operators (FNO, DeepONet), learned laws of motion (Hamiltonian networks, neural ODEs, SINDy), evaluation against the solver, ready pipelines and a guided project.",
+  "kinds": [
+    "training_program",
+    "evaluator",
+    "stage",
+    "content"
+  ],
+  "plugin_api": "2.0"
+}

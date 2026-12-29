@@ -50,5 +50,6 @@ None.
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
+- `backend/tests/serving_pro/test_vllm_runtime.py`
 
 <!-- module-facts:end -->

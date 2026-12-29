@@ -126,6 +126,33 @@ def test_artifacts_say_which_stage_fields_they_fit_and_whether_the_step_made_the
         )
 
 
+def test_a_model_artifact_says_its_kind_so_a_batch_job_shows_the_settings_that_apply(tmp_path: Path) -> None:
+    """ISS-0677: the batch job form asked language-model settings of every model, and pipeline settings it dropped."""
+    from backend.api.routes.pipeline import _with_stage_kinds
+    from backend.core.engines.ml.inference.config import BatchInferenceConfig
+    from backend.core.engines.ml.runtime import graph_runtime
+    from backend.core.pipeline.engine.stage_catalog import stage_catalog
+
+    graph, text = tmp_path / "graph", tmp_path / "text"
+    for folder in (graph, text):
+        folder.mkdir()
+    for name in (graph_runtime.SPEC_FILE, graph_runtime.MODEL_FILE):
+        (graph / name).write_text("{}", encoding="utf-8")
+
+    def kind(uri: str, category: str = "model") -> Any:
+        return _with_stage_kinds({"category": category, "kind": "model_path", "uri": uri}).get("model_kind")
+
+    assert kind(str(graph)) == "graph" and kind(str(text)) == "language_model"
+    assert kind("s3://bucket/model") is None and kind(str(tmp_path / "gone")) is None and kind(str(graph), "data") is None
+
+    stage = next(s for s in stage_catalog() if s["id"] == "batch_inference")
+    fields = {f["key"]: f for f in [*stage["fields"], *stage["advancedFields"]]}
+    assert fields["top_k"]["modelKinds"] == ["graph"] and fields["temperature"]["modelKinds"] == ["language_model"]
+    assert not any("previous" in fields[k]["jobHelperText"] for k in ("model_path", "dataset_path"))
+    # What a job of its own would drop is exactly what the catalog marks as a pipeline setting.
+    assert {k for k in fields if k not in BatchInferenceConfig.model_fields} == {k for k, f in fields.items() if f.get("pipelineOnly")}
+
+
 def test_the_removed_deployment_ends_its_rollout_and_a_finished_rollout_changes_the_served_version(
     env: dict[str, Any],
 ) -> None:
@@ -189,6 +216,9 @@ def test_job_status_falls_back_to_the_run_step_for_a_job_that_failed_before_its_
 
         def get_job(self, _: Any) -> Any:
             return self.job
+
+        def redact_job(self, _: Any, data: dict[str, Any]) -> dict[str, Any]:
+            return data
 
     class Job:
         status = "pending"

@@ -1,7 +1,7 @@
 """Labeling (d21 "Labeling"): tasks on a dataset version, the labeler's queue, items, annotations, skips,
 disagreements, export and saving the labels as a new dataset version.
 
-HTTP only: the work is in ``core/features/labeling`` (``LabelingService``). Tasks belong to the project in ``X-Project-Id``;
+HTTP only: the work is in the labeling plugin (``LabelingService``, D27 §4.2). Tasks belong to the project in ``X-Project-Id``;
 annotations and skips belong to the calling user.
 """
 

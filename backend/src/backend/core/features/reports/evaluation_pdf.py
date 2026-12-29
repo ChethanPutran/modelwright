@@ -35,18 +35,27 @@ def _matrix(axes: Axes, labels: list[str], matrix: list[list[int]]) -> None:
                 )
 
 
+def _tested_on(summary: dict[str, Any]) -> str:
+    where = summary.get("dataset_name") or ""
+    return f"Played in {where}" if summary.get("task") == "policy" else f"{where} · {summary.get('split')} split"
+
+
 def render_evaluation_report(report: dict[str, Any]) -> bytes:
     """``report`` is the EvaluationReport view (``EvaluationReports.get``)."""
     summary = report["summary"]
     name = summary.get("model_name")
-    model = f"{name} v{summary['model_version']}" if name else summary.get("model_uri") or "model"
+    policy = summary.get("task") == "policy"
+    unnamed = f"the policy for {summary.get('dataset_name')}" if policy else summary.get("model_uri") or "model"
+    model = f"{name} v{summary['model_version']}" if name else unnamed
     doc = PdfDocument(f"Evaluation report {summary['report_id'][:8]}", "Modelwright evaluation report")
-    doc.heading_block(f"Evaluation of {model}", f"{summary.get('dataset_name') or ''} · {summary.get('split')} split")
+    doc.heading_block(f"Evaluation of {model}", _tested_on(summary))
     doc.facts(
         [
             ("Report", str(summary["report_id"])),
             ("Model", str(summary.get("model_uri") or "")),
-            ("Dataset", str(summary.get("dataset_uri") or "")),
+            ("Environment", str(summary.get("dataset_name") or ""))
+            if policy
+            else ("Dataset", str(summary.get("dataset_uri") or "")),
             ("Samples", f"{summary.get('samples', 0):,} {summary.get('sample_unit') or ''}".strip()),
             ("Task", str(summary.get("task") or "")),
             ("Run", f"#{summary['run_number']}" if summary.get("run_number") else str(summary.get("execution_id"))),
@@ -70,6 +79,15 @@ def render_evaluation_report(report: dict[str, Any]) -> bytes:
     if report.get("insights"):
         doc.heading("Insights")
         doc.bullets(report["insights"])
+    if policy and report.get("slices"):
+        labels = {t["key"]: t["label"] for t in report["tiles"]}
+        keys = list(report["slices"][0]["metrics"])
+        doc.heading("By condition")
+        doc.table(
+            ["Condition", "Episodes", *(labels.get(k, k) for k in keys)],
+            [[s["name"], s["samples"], *(f"{s['metrics'][k]:.3f}" for k in keys)] for s in report["slices"]],
+            [0.34, 0.12, *([0.54 / len(keys)] * len(keys))],
+        )
     if report.get("per_class"):
         doc.heading("Per class")
         doc.table(
@@ -85,6 +103,14 @@ def render_evaluation_report(report: dict[str, Any]) -> bytes:
         doc.heading("Confusion matrix")
         size = min(5.5, max(2.0, MATRIX_CELL_INCHES * len(matrix["labels"])))
         doc.chart(size, lambda axes: _matrix(axes, matrix["labels"], matrix["matrix"]), width=size + 1.0)
+    outputs = report.get("text_outputs") or []
+    if outputs:
+        doc.heading("Sample outputs")
+        doc.table(
+            ["Input", "Expected", "Output"],
+            [[o["input"], " / ".join(o["expected"]), o["output"]] for o in outputs],
+            [0.34, 0.33, 0.33],
+        )
     mistakes = report.get("mistakes_preview") or []
     if mistakes:
         doc.heading(f"Most confident mistakes ({report.get('mistakes_total', len(mistakes))} in all)")

@@ -31,7 +31,17 @@ function Toggle({ on, label, onChange }) {
 }
 
 function Analysis({ result }) {
-  const total = result.visual_nodes + result.opaque_nodes || 1;
+  const total = result.visual_nodes + result.library_nodes + result.opaque_nodes || 1;
+  const parts = [
+    { key: 'visual', label: 'Visual', count: result.visual_nodes, color: 'primary.main' },
+    { key: 'library', label: 'Library', count: result.library_nodes, color: 'secondary.main' },
+    { key: 'opaque', label: 'Not trainable', count: result.opaque_nodes, color: 'home.faint' },
+  ];
+  // Nodes that are not ordinary components, equal ones (a repeated block) as one line with a count.
+  const special = Object.values((result.nodes || []).filter((n) => n.backing !== 'component').reduce((groups, n) => {
+    const key = `${n.label} ${n.note}`;
+    return { ...groups, [key]: { ...n, count: (groups[key]?.count || 0) + 1 } };
+  }, {}));
   return (
     <>
       <Box sx={{ display: 'flex', gap: '10px', '& > *': { flex: '1 1 140px' }, '& .MuiTypography-root': { lineHeight: 'normal' } }}>
@@ -46,14 +56,22 @@ function Analysis({ result }) {
       <Paper variant="outlined" sx={{ p: '14px 16px', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1, lineHeight: 'normal' }}>How it will look in Model Studio</Typography>
-          <LegendItem color="primary.main" label={`Visual ${result.visual_nodes}`} labelColor="text.primary" dotSize={7} gap="5px" />
-          <LegendItem color="home.faint" label={`Opaque ${result.opaque_nodes}`} labelColor="text.primary" dotSize={7} gap="5px" />
+          {parts.map((p) => <LegendItem key={p.key} color={p.color} label={`${p.label} ${p.count}`} labelColor="text.primary" dotSize={7} gap="5px" />)}
         </Box>
-        <Box sx={{ display: 'flex', height: 12, gap: '2px' }} title={`${result.visual_nodes} visual nodes, ${result.opaque_nodes} opaque external nodes`}>
-          <Box sx={{ flex: `${result.visual_nodes / total} 1 0`, bgcolor: 'primary.main', borderRadius: '4px 0 0 4px' }} />
-          <Box sx={{ flex: `${result.opaque_nodes / total} 1 0`, bgcolor: 'home.faint', borderRadius: '0 4px 4px 0' }} />
+        <Box sx={{ display: 'flex', height: 12, gap: '2px', borderRadius: '4px', overflow: 'hidden' }} title={parts.map((p) => `${p.label} ${p.count}`).join(', ')}>
+          {parts.filter((p) => p.count).map((p) => <Box key={p.key} sx={{ flex: `${p.count / total} 1 0`, bgcolor: p.color }} />)}
         </Box>
         <Typography color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.45 }}><WithCode text={result.opaque_note} /></Typography>
+        {!!special.length && (
+          <Box sx={{ maxHeight: 132, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: 12 }}>
+            {special.map((n) => (
+              <Box key={n.id} sx={{ overflowWrap: 'anywhere' }}>
+                <Box component="span" sx={{ fontWeight: 600 }}>{n.label}{n.count > 1 ? ` × ${n.count}` : ''}</Box>{' '}
+                <Box component="span" sx={{ color: n.backing === 'library' ? 'text.secondary' : 'warning.main' }}>{n.note}</Box>
+              </Box>
+            ))}
+          </Box>
+        )}
       </Paper>
       {(!!result.unbound_weights.length || result.head_replacement) && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 12 }}>

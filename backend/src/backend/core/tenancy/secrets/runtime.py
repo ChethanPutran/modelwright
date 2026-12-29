@@ -15,7 +15,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from backend.common.enums import NodeType
-from backend.core.tenancy.secrets.store import NAME_PATTERN, SecretAccessError, get_secret_store
+from backend.core.tenancy.secrets.store import NAME_PATTERN, SecretAccessError, resolve_once
 
 logger = logging.getLogger(__name__)
 
@@ -86,12 +86,11 @@ async def resolve_step_secrets(job: Any) -> dict[str, str]:
     run_number = meta.get("run_number")
     run = f"run #{run_number}" if run_number else f"run {execution_id[:8]}" if execution_id else "a job"
     reader = f"{run} · {stage}"
-    store = get_secret_store()
     values: dict[str, str] = {}
     for name in names:
         if not NAME_PATTERN.match(name):
             continue  # not a secret name, so not a reference (a value that happens to start with the prefix)
-        values[name] = await store.resolve(str(project_id), name, stage, execution_id, reader)
+        values[name] = await resolve_once(str(project_id), name, stage, execution_id, reader)
     logger.info("Step %s resolved %d secret(s): %s", meta.get("node_id") or "?", len(values), ", ".join(values))
     return values
 

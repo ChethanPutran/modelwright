@@ -15,6 +15,7 @@ STATUS_HINTS = {
     "completed": "Completed",
     "failed": "Failed",
     "cancelled": "Stopped",
+    "interrupted": "Interrupted",
 }
 # Actions that need no object, with the words they are found by.
 GENERAL_ACTIONS = (

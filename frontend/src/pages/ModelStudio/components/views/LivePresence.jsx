@@ -96,7 +96,7 @@ export function LiveNotices({ room, onFollow }) {
       {room?.participants?.length > 1 && (
         <Box
           sx={{
-            position: 'absolute', right: 16, bottom: 14, zIndex: 5, p: '7px 11px', bgcolor: 'rgba(255,255,255,0.95)', border: 1,
+            position: 'absolute', right: 16, bottom: 14, zIndex: 5, p: '7px 11px', bgcolor: 'background.paper', border: 1,
             borderColor: 'divider', borderRadius: '8px', fontSize: 11, color: 'text.secondary', lineHeight: 'normal',
           }}
         >

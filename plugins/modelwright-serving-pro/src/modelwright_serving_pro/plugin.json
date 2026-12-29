@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-serving-pro",
+  "version": "0.1.0",
+  "description": "Serve large language models with vLLM, with an OpenAI-compatible API.",
+  "kinds": [
+    "serving_runtime"
+  ],
+  "plugin_api": "2.10"
+}

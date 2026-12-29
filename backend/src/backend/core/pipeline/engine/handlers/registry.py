@@ -39,6 +39,7 @@ JOB_TYPE_TO_NODE_TYPE: dict[str, str] = {
     "dataset_import": NodeType.DATASET_IMPORT.value,
     "labeling_suggestions": NodeType.LABELING_SUGGESTIONS.value,
     "labeling_dataset_version": NodeType.LABELING_DATASET_VERSION.value,
+    "plugin_stage": NodeType.PLUGIN_STAGE.value,
 }
 
 

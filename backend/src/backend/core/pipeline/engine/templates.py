@@ -17,45 +17,19 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from backend.core.engines.ml.modalities.icons import modality_icon
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
+from backend.core.pipeline.engine.template_defs import TemplateDef, TemplateInputDef, TemplateStepDef
+from backend.core.pipeline.engine.templates_library import LIBRARY_TEMPLATES
+from backend.core.platform.first_party import install_hint, provider
+from backend.utils.artifact_refs import retarget_artifact_ref
 
 MODALITY_LABELS: dict[str, str] = {
     "image": "Vision",
     "tabular": "Tabular",
     "text": "Text",
-    "audio": "Audio",
-    "time_series": "Time series",
+    "multimodal": "Multimodal",
 }
-
-
-class TemplateStepDef(BaseModel):
-    key: str = Field(description="Step id within the template")
-    stage: str = Field(description="Stage id from GET /pipelines/stages")
-    config: dict[str, Any] = Field(default_factory=dict, description="Starting settings; the catalog fills the rest")
-    label: str | None = Field(default=None, description="What the step does in this template; default the stage name")
-    kind: str | None = Field(default=None, description="Short role shown next to the step (train, eval, deploy, ...)")
-
-
-class TemplateInputDef(BaseModel):
-    step: str = Field(description="Key of the step the input belongs to")
-    field: str = Field(description="Field key in that stage's settings")
-    help: str = Field(description="What to give, in a sentence")
-
-
-class TemplateDef(BaseModel):
-    id: str
-    name: str
-    description: str
-    modality: str
-    tags: list[str] = Field(default_factory=list)
-    steps: list[TemplateStepDef]
-    inputs: list[TemplateInputDef] = Field(default_factory=list)
-    disabled_reason: str | None = None
-    summary: str = Field(default="", description="One line for the gallery card; default the description")
-    chips: list[str] = Field(default_factory=list, description="Short words on the card header, in pipeline order")
-    source: str | None = Field(default=None, description="The data the pipeline starts from, shown before the steps")
-    provide: str | None = Field(default=None, description="What the user gives, in a sentence")
-    estimate: str | None = Field(default=None, description="Rough time and memory of a run")
 
 
 TEMPLATES: list[TemplateDef] = [
@@ -208,41 +182,6 @@ TEMPLATES: list[TemplateDef] = [
         estimate="About 12 min on one GPU for 1 MB of text",
     ),
     TemplateDef(
-        id="time_series_forecaster",
-        name="Time-series forecaster",
-        summary="Windows of a series into a TCN that forecasts the next values.",
-        description=(
-            "Cut a series into windows, train a TCN graph from Model Studio to forecast the next values and "
-            "evaluate it with MASE and sMAPE."
-        ),
-        modality="time_series",
-        tags=["model studio", "forecasting", "time series"],
-        chips=["Series", "Window", "Train", "Eval"],
-        source="CSV or Parquet series",
-        steps=[
-            TemplateStepDef(key="window", stage="featurize", config={"modality": "timeseries"}, label="Windows"),
-            TemplateStepDef(key="graph", stage="model_graph", label="TCN forecaster graph", kind="model"),
-            TemplateStepDef(
-                key="train",
-                stage="training",
-                config={"model_type": "graph", "graph_task": "regression"},
-                label="Train",
-                kind="train",
-            ),
-            TemplateStepDef(key="evaluate", stage="evaluation", label="Evaluate (MASE, sMAPE)", kind="eval"),
-        ],
-        inputs=[
-            TemplateInputDef(
-                step="window", field="dataset_path", help="An uploaded series: one row per time step, numeric columns."
-            ),
-            TemplateInputDef(
-                step="graph", field="model_graph", help="A graph saved in Model Studio (the TCN forecaster template)."
-            ),
-        ],
-        provide="A table with one row per time step; the last numeric column is forecast unless you pick another.",
-        estimate="About 2 min on the CPU for 10,000 steps",
-    ),
-    TemplateDef(
         id="anomaly_detector",
         name="Anomaly detector",
         summary="Autoencoder trained on normal data; flags outliers.",
@@ -276,44 +215,7 @@ TEMPLATES: list[TemplateDef] = [
         ],
         disabled_reason="Coming soon",
     ),
-    TemplateDef(
-        id="keyword_spotting",
-        name="Keyword spotting",
-        summary="Short audio clips into mel spectrograms and a small CNN.",
-        description=(
-            "Turn short WAV clips into log-mel spectrograms, train a small CNN from Model Studio to spot keywords, "
-            "evaluate it and package it as a model server that takes raw WAV clips."
-        ),
-        modality="audio",
-        tags=["model studio", "classification", "audio"],
-        chips=["Audio", "Mel", "Train", "Serve"],
-        source="Folder of WAV clips",
-        steps=[
-            TemplateStepDef(key="mel", stage="featurize", config={"modality": "audio"}, label="Mel spectrograms"),
-            TemplateStepDef(key="graph", stage="model_graph", label="Small CNN graph", kind="model"),
-            TemplateStepDef(
-                key="train",
-                stage="training",
-                config={"model_type": "graph", "graph_task": "classification"},
-                label="Train",
-                kind="train",
-            ),
-            TemplateStepDef(key="evaluate", stage="evaluation", label="Evaluate", kind="eval"),
-            TemplateStepDef(key="serve", stage="deployment", label="Docker model server (WAV in)", kind="deploy"),
-        ],
-        inputs=[
-            TemplateInputDef(
-                step="mel", field="dataset_path", help="An uploaded folder of WAV clips, one sub-folder per keyword."
-            ),
-            TemplateInputDef(
-                step="graph",
-                field="model_graph",
-                help="A graph saved in Model Studio (the small ResNet CNN template, one output per keyword).",
-            ),
-        ],
-        provide="A folder with one sub-folder of short WAV clips per keyword (and one for silence or other words).",
-        estimate="About 3 min on the CPU for 2,000 one-second clips",
-    ),
+    *LIBRARY_TEMPLATES,
 ]
 
 
@@ -344,6 +246,7 @@ class PipelineTemplate(BaseModel):
     description: str
     modality: str
     modality_label: str
+    icon: str = Field(description="Name of the icon the UI draws for it: its modality's")
     tags: list[str]
     steps: list[TemplateStep]
     inputs: list[TemplateInput]
@@ -445,6 +348,7 @@ def _describe(template: TemplateDef, catalog: dict[str, dict[str, Any]]) -> Pipe
         description=template.description,
         modality=template.modality,
         modality_label=MODALITY_LABELS.get(template.modality, template.modality),
+        icon=modality_icon(template.modality),
         tags=template.tags,
         steps=[
             TemplateStep(
@@ -482,7 +386,17 @@ def _find(template_id: str) -> TemplateDef:
     for template in TEMPLATES:
         if template.id == template_id:
             return template
-    raise TemplateNotFound(f"No pipeline template '{template_id}'")
+    plugin = provider("pipeline_template", template_id)
+    hint = f": {install_hint(plugin)}" if plugin is not None else ""
+    raise TemplateNotFound(f"No pipeline template '{template_id}'{hint}")
+
+
+def missing_reason(template_id: str) -> str | None:
+    """What to install for a template that a first-party plugin brings and that is not here; None when it is."""
+    plugin = provider("pipeline_template", template_id)
+    if plugin is None or any(t.id == template_id for t in TEMPLATES):
+        return None
+    return f"To start from this, {install_hint(plugin)}"
 
 
 def gallery() -> TemplateGallery:
@@ -505,15 +419,19 @@ def instantiate(template_id: str) -> InstantiatedTemplate:
         raise ValueError(f"Template '{template_id}' is not available yet: {template.disabled_reason}")
     catalog = _catalog()
     stages: list[BuilderStage] = []
+    kinds = [step.stage for step in template.steps]
+    # New node ids, and the template's references to its step keys pointed at them (ISS-0637).
+    ids = {step.key: f"{step.stage}-{uuid4().hex[:8]}" for step in template.steps}
     for step in template.steps:
         stage = catalog[step.stage]
         defaults = {key: f["default"] for key, f in _fields(stage).items() if f.get("default") is not None}
         stages.append(
             BuilderStage(
-                id=f"{step.stage}-{uuid4().hex[:8]}",
+                id=ids[step.key],
                 type=step.stage,
-                name=stage["name"],
-                config={**defaults, **step.config},
+                # Two steps of the same stage are told apart by what each does in the template.
+                name=step.label if step.label and kinds.count(step.stage) > 1 else stage["name"],
+                config={**defaults, **{k: retarget_artifact_ref(v, ids) for k, v in step.config.items()}},
             )
         )
     return InstantiatedTemplate(template_id=template.id, stages=stages)

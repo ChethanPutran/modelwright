@@ -19,6 +19,7 @@ import { saveBlob } from '../../../utils/download';
 import { getArtifactSummary } from './artifactsApi';
 import ArtifactColumns from './ArtifactColumns';
 import { DesignIcon, PageHeading, SegmentedControl, ToolbarSearch } from '../../../components/ui';
+import { makerNames } from '../../../utils/artifactName';
 import { formatTime } from '../../../utils/format';
 
 const CATEGORY_COLOR = {
@@ -86,6 +87,8 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
     artifacts.forEach((a) => { c[a.category] = (c[a.category] || 0) + 1; });
     return c;
   }, [artifacts]);
+  // A run's output folder is named by an id: the list calls it after the step and run that made it.
+  const names = useMemo(() => makerNames(artifacts), [artifacts]);
   // Category display names come with the artifacts (category_label).
   const categoryLabel = useMemo(() => {
     const labels = {};
@@ -194,7 +197,7 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
                         <Chip size="small" label={a.category_label || a.category} color={CATEGORY_COLOR[a.category] || 'default'} />
                       </TableCell>
                       <TableCell sx={{ maxWidth: 420 }}>
-                        <Typography variant="body2" fontWeight={500} sx={{ wordBreak: 'break-all' }}>{displayName(a.uri)}</Typography>
+                        <Typography variant="body2" fontWeight={500} sx={{ wordBreak: 'break-word' }}>{names[a.uri] || displayName(a.uri)}</Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
                           {a.uri}{a.location === 's3' ? ' (object-store copy)' : ''}
                         </Typography>
@@ -240,7 +243,9 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
 // item count and the search in the toolbar.
 export const ArtifactsTab = () => {
   const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'list' ? 'list' : 'columns';
+  // The list is the default view. A link that names an artifact (`artifact=`, from an evaluation or a model) opens the
+  // column view, where that artifact is selected; `view=` in the address always wins.
+  const view = params.get('view') || (params.get('artifact') ? 'columns' : 'list');
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const [notice, setNotice] = useState(null);
@@ -249,7 +254,7 @@ export const ArtifactsTab = () => {
 
   const setView = (next) => setParams((prev) => {
     const p = new URLSearchParams(prev);
-    if (next === 'list') p.set('view', 'list'); else p.delete('view');
+    p.set('view', next);
     return p;
   });
   const download = async (artifact) => {

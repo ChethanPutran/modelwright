@@ -19,6 +19,7 @@ import ast
 import re
 import sys
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -57,6 +58,7 @@ TEAM = {
     "features.training": "ML and training",
     "features.checkpoints": "ML and training",
     "features.sweeps": "ML and training",
+    "features.experiments": "ML and training",
     "features.evaluation": "ML and training",
     "features.reports": "ML and training",
     "features.stages": "Pipeline engine",
@@ -89,6 +91,7 @@ def docstring(path: Path) -> str | None:
         return None
 
 
+@cache
 def dotted_of(path: Path) -> str:
     rel = path.relative_to(SRC).with_suffix("")
     parts = list(rel.parts)
@@ -111,6 +114,7 @@ def packages() -> list[Package]:
     return found
 
 
+@cache  # every package looks at every file
 def imports_of(path: Path) -> list[tuple[str, list[str]]]:
     """(absolute module, imported names) for every import in a file."""
     try:

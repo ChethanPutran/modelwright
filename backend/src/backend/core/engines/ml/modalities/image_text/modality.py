@@ -1,6 +1,6 @@
 """The image-text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 
-It has a featurizer, a reader (`data.read_pairs`) and a trainer (`trainer.train_vlm`, D24 phase 3) but no
+It has a featurizer, a reader (`data.read_pairs`) and a trainer (`train_vlm` of the `modelwright-vision` plugin, D24 phase 3) but no
 supervised-array reader, so `load_dataset` stays empty and `data.load_dataset` skips it."""
 
 from __future__ import annotations

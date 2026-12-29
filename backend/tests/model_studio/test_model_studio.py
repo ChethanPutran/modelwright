@@ -367,8 +367,8 @@ def test_templates_ranked_for_the_wizard(client: TestClient) -> None:
     ranked = client.get(
         "/api/v1/model-studio/templates", params={"modality": "vision", "task_id": "classification"}
     ).json()
-    assert [t["id"] for t in ranked] == ["resnet18", "resnet34", "small_resnet_cnn", "blank"]
-    assert [t["rank_label"] for t in ranked] == ["Best match", "Good", "Good", "Custom"]
+    assert [t["id"] for t in ranked] == ["resnet18", "resnet34", "small_resnet_cnn", "vit_tiny", "blank"]
+    assert [t["rank_label"] for t in ranked] == ["Best match", "Good", "Good", "Good", "Custom"]
     assert all("package" not in t for t in ranked)
     resnet18, resnet34 = ranked[0], ranked[1]
     # torchvision's resnet18 / resnet34 (1000 classes) have exactly these many parameters.
@@ -442,21 +442,14 @@ def test_api_rejects_malformed_documents(client: TestClient) -> None:
     assert client.post("/api/v1/model-studio/validate", json={"package": package}).status_code == 422
 
 
-def test_3d_components_agree_with_pytorch_on_strides_and_windows() -> None:
-    """Conv3d (kernel (1, 3, 3), stride (2, 2, 2)), MaxPool3d (2, 3, 3) and AdaptiveAvgPool3d (2, 1, 1) on [2, 3, 9, 20, 20]."""
-    package = _template("small_3d_cnn")
-    model = _model(package)
-    model["inputs"][0]["type"]["shape"] = ["B", 3, 9, 20, 20]
-    _node(package, "conv1")["params"].update({"kernel_size_time": 1, "padding_time": 0, "stride": 2, "stride_time": 2})
-    _node(package, "pool1")["params"].update({"kernel_size": 3, "kernel_size_time": 2})
-    _node(package, "gap")["params"].update({"output_time": 2})
-    _node(package, "head")["params"]["in_features"] = 64
-    analysis = analyze(ModelPackage.model_validate(package))
-    result = report(analysis)
-    assert result["valid"], result["diagnostics"]
-    module = _build(package)
-    out = module(torch.rand(2, 3, 9, 20, 20))
-    assert result["summary"]["parameters"] == sum(p.numel() for p in module.parameters())
-    assert list(out.shape) == [2, 2]
-    assert module.conv1.kernel_size == (1, 3, 3) and module.conv1.stride == (2, 2, 2)
-    assert module.pool1.kernel_size == (2, 3, 3) and module.gap.output_size == (2, 1, 1)
+def test_every_component_category_is_in_a_palette_group() -> None:
+    from backend.core.engines.model_studio.components import OTHER_GROUP, catalog
+
+    cat = catalog()
+    assert cat["groups"][-1] == OTHER_GROUP and len(set(cat["groups"])) == len(cat["groups"])
+    assert all(c["group"] in cat["groups"] for c in cat["categories"])
+    assert {c["id"]: c["group"] for c in cat["categories"]}["cnn"] == "Layers"
+    # A category the groups do not name (a plugin's) still shows, under Other.
+    from backend.core.engines.model_studio.components import group_of
+
+    assert group_of("some-plugin-category") == OTHER_GROUP

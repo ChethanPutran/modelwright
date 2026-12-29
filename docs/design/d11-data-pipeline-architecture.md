@@ -12,7 +12,7 @@ What exists today (verified in code, see the audit):
 
 | Piece | Where | What it does | Fate |
 |---|---|---|---|
-| Multi-source collector | `core/engines/data_collection/sources.py` (`SourceScraper`, `SCRAPER_CLASSES`: wikipedia, arxiv, web, gutenberg, openlibrary), `collector.py`, `progress.py` | Concurrent, rate-limited (`PoliteHttpClient`) scraping with per-scraper pause/stop, quotas and a live tracker. Writes JSON documents. | Kept; becomes the **`scrape` connector type** (section 4.4). |
+| Multi-source collector | `core/engines/data_collection/sources.py` (`SourceScraper`, `SCRAPER_CLASSES`: web, huggingface, and those plugins register, such as `modelwright-scrapers`), `collector.py`, `progress.py` | Concurrent, rate-limited (`PoliteHttpClient`) scraping with per-scraper pause/stop, quotas and a live tracker. Writes JSON documents. | Kept; becomes the **`scrape` connector type** (section 4.4). |
 | Legacy scraper | `core/engines/data_collection/web_scraper.py`, `book_scraper.py`, `scraper_factory.py` | Older crawler that sent a browser-like User-Agent; never used by the live stage. | Deleted (ISS-0055). |
 | Corpus I/O | `core/engines/ml/modalities/text/corpus.py` | Reads json/jsonl/parquet/csv/txt into a list of dicts, `train.jsonl` / `validation.jsonl` split files, `load_records` loads everything into memory. | Becomes the **text reader** behind the dataset abstraction; in-memory loading replaced by streaming. |
 | Text preprocessing | `core/engines/ml/modalities/text/preprocess.py` | clean → filter (length, language, exact and MinHash/LSH near-dup) → enrich → chunk → split by document; writes `train.jsonl`, `validation.jsonl`, `stats.json`. | Decomposed into **text transform nodes** (section 5.3). |
@@ -378,7 +378,7 @@ Recommendation: **hybrid**. Native quick labelling in the dataset grid (**Straig
 
 ### 8.1 Built: native labeling tasks (2026-12-19)
 
-The first step of the hybrid is built in `core/features/labeling/` (routes `/labeling-tasks`, d21 "Labeling"; tables of D22
+The first step of the hybrid is built in `plugins/modelwright-labeling` (tables and store in `core/features/labeling/`) (routes `/labeling-tasks`, d21 "Labeling"; tables of D22
 §3.2, revision 0014). It is a native labeling queue, not the Label Studio integration; Label Studio is reached through
 the export.
 
@@ -424,7 +424,7 @@ Splits are a column in the index, not separate copies, so one version holds all 
 
 - **Profiling**: per-field statistics computed on commit and stored with the version (counts, missing, distributions, class balance, image size and aspect histograms, audio duration and sample rate, text length and language, time-series coverage gaps, graph degree distributions, point counts). DuckDB over the Parquet index does most of it; ydata-profiling is an option for tabular. **Straightforward**.
 - **Browsing**: virtualised grid with thumbnails, audio players, text, filters by any index column; per-sample detail with annotations overlaid. **Substantial engineering** across modalities (video, 3D viewers: three.js or similar).
-- **Embedding view**: compute embeddings with a chosen encoder (CLIP-like for images, sentence-transformers for text; `sentence-transformers` is already a dependency), project with UMAP, show an interactive scatter coloured by label/split/error; click to inspect. Enables near-duplicate discovery, cluster labelling and error analysis. FiftyOne (Apache-2.0) is a credible integrate-instead option for vision. **Substantial engineering**.
+- **Embedding view**: compute embeddings with a chosen encoder (CLIP-like for images, sentence-transformers for text, which would have to be added again: it was removed unused in ISS-0634), project with UMAP, show an interactive scatter coloured by label/split/error; click to inspect. Enables near-duplicate discovery, cluster labelling and error analysis. FiftyOne (Apache-2.0) is a credible integrate-instead option for vision. **Substantial engineering**.
 - **Comparison**: diff two versions (rows added/removed/changed, distribution shifts).
 
 ## 11. Quality validation and leakage detection

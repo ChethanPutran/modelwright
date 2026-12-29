@@ -5,7 +5,7 @@
 A web platform for building language models end to end:
 
 data collection (parallel scrapers) → preprocessing → tokenizer training → training / fine-tuning (full or LoRA)
-→ evaluation → optimization (int8 quantization, pruning, bf16, ONNX for graph models) → deployment as a Docker model
+→ evaluation → optimization (int8 quantization, pruning, bf16; ONNX for graph models with the `modelwright-onnx` plugin) → deployment as a Docker model
 server, or batch inference over a dataset.
 
 The user composes stages into a pipeline in the React builder. The FastAPI backend runs it as a dependency graph, wires
@@ -21,7 +21,7 @@ is missing is in `docs/design/01-audit.md`. Read it before assuming a feature ex
 
 ```bash
 # Backend (FastAPI with reload, http://localhost:8000, docs at /docs)
-scripts/start_backend.sh
+scripts/start_backend.sh      # MW_PORT=8100 for another port (Doc Explainer uses 8000); same variable for the frontend script
 #   or: cd backend && uv run uvicorn backend.main:app --reload --port 8000
 
 # Frontend (Vite, http://localhost:3000)
@@ -31,6 +31,8 @@ scripts/start_frontend.sh
 # Backend tests (always use the venv python)
 cd backend && .venv/bin/python -m pytest tests -q
 cd backend && .venv/bin/python -m pytest tests/pipeline_engine -q          # one area
+cd backend && .venv/bin/python -m pytest tests -q -n 4 --dist loadfile      # in parallel (each process needs about 1 GB)
+cd backend && .venv/bin/python -m pytest tests -q --store-durations         # refresh the timings CI splits by
 
 # Frontend checks (lint ratchet: no new ESLint errors)
 python3 scripts/eslint_ratchet.py && (cd frontend && npm test && npm run build)
@@ -43,12 +45,15 @@ backend/.venv/bin/python scripts/lint_ratchet.py format-new --staged
 # Module READMEs: regenerate the facts block of every core package README (CI runs --check)
 python3 scripts/module_readmes.py
 
+# MCP server (own environment; settings in mcp-server/README.md)
+cd mcp-server && uv sync && uv run modelwright-mcp      # tests: uv run pytest -q && uv run mypy && uv run ruff check .
+
 # PR description check (same as CI)
 python3 scripts/check_pr_body.py --file body.md
 
 # Install / update backend dependencies (uv; the lock file is backend/uv.lock)
-cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB)
-#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text (keep them in every sync)
+cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB); --extra common adds the plugins most people want
+#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm / plugin-scrapers / plugin-hubs / plugin-labeling / plugin-datagen / plugin-cloud / plugin-distributed / plugin-mlflow / plugin-serving-pro / plugin-boosting / plugin-federated / plugin-classroom / plugin-assistant / plugin-automations (keep them in every sync)
 cd backend && uv add <package>          # never pip install into the venv
 
 # Full stack in Docker: frontend (nginx) + API + coordinator + workers + Redis
@@ -107,7 +112,8 @@ React (frontend/src)                      FastAPI (backend/src/backend)
   - Stop is final; pause is inherited by child scopes.
 - **Artifact wiring:** `core/pipeline/engine/artifact_resolver.py` maps each job type's input fields (`INPUT_FIELDS`) to
   the outputs of upstream steps (`NODE_OUTPUTS`, from `node.metadata["output"]`). It accepts explicit `@stage:<id>:<name>`
-  references and raises `ArtifactResolutionError` with a readable message otherwise.
+  references and raises `ArtifactResolutionError` with a readable message otherwise. A plugin's stage runs as the node
+  type `plugin_stage`: its inputs come from its job config and its outputs from the `artifacts` it returns, kept in the result under each kind (D27 §5).
 - **Progress:** handlers call `BaseHandler._report(job, progress, message, metrics=...)`. The orchestrator's
   `stage_reporter` turns that into execution updates for the UI. Heavy work goes through `_run_with_progress`.
 
@@ -156,6 +162,8 @@ frontend/src/
   pages/Dashboard/              Builder, Pipeline Runs, History, Active Jobs, Execution Logs
   pages/ModelStudio/            /studio/models: canvas (@xyflow/react), palette, inspector, problems, code
   hooks/                        usePersistentState, useJobs, usePipelineRuns, usePipelineExecution
+sdk/                            modelwright-sdk: Python client of /api/v1 and the `mw` command
+mcp-server/                     modelwright-mcp: MCP tools for outside assistants, through the SDK (own environment, d18 §5.1)
 docs/
   design/                       spec, audit, D01–D20 design documents, ISSUES.md
   USER_GUIDE.md, DEPLOYMENT.md
@@ -194,14 +202,14 @@ var/                            runtime output (git-ignored), see Configuration
   Docker): `data/`, `models/`, `logs/app.log`, `mlruns/`, `temp/`, and `config/settings.json` (edited from the UI).
   Relative `DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`, `TEMP_PATH`, `LOG_PATH` and `MLFLOW_TRACKING_URI` values are resolved
   under it. `var/` is git-ignored; never commit anything from it.
-- **Execution:** `ORCHESTRATION_BACKEND` (`local` | `shared_memory`), `PIPELINE_WORKERS`, `REDIS_URL`,
+- **Execution:** `ORCHESTRATION_BACKEND` (`local` | `shared_memory` | `ray` | a plugin's backend id), `PIPELINE_WORKERS`, `REDIS_URL`,
   `SHARED_MEMORY_LEASE_SECONDS`.
 - **Run history:** `RUN_STORE_URL` (empty = SQLite at `var/runs.db`; `postgresql+asyncpg://…` for Postgres). Schema changes
   are Alembic revisions in `core/platform/database/migrations/`, applied when the orchestrator starts.
 - **Auth and scraping:** `API_TOKENS` (bootstrap admin token hashes), `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_ROLE_CLAIM`
   (single sign-on; both empty = no auth), `SCRAPER_ALLOW_PRIVATE_NETWORKS`,
   `INPUT_PATH_ROOTS` / `INPUT_PATH_CHECK` (folders stage inputs may read besides `var/`).
-- **Artifacts:** `ARTIFACT_STORE` (`local` | `s3`), `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+- **Artifacts:** `ARTIFACT_STORE` (`local` | `s3` | `gcs` | `azure` | a plugin's store id), `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
   (d16; Compose uses its `object-store` service).
 - **Deployments:** `DEPLOY_RUNNER_URL` / `DEPLOY_RUNNER_TOKEN` send Docker work to the deploy runner
   (`python -m backend.core.features.deployment.runner`, ISS-0028); empty = the API uses the local Docker socket. `DEPLOY_NETWORK`
@@ -218,8 +226,9 @@ var/                            runtime output (git-ignored), see Configuration
 - **A Model Studio component:** add a `Component` to `core/engines/model_studio/components.py` (params, ports, shape rule,
   parameter count, lowering) and a test that compares its count and output shape with PyTorch. The palette, inspector,
   validator and codegen pick it up.
-- **A scraper:** subclass `SourceScraper` in `core/engines/data_collection/sources.py`, register it in `SCRAPER_CLASSES`, call
-  `checkpoint()` in loops, and add a test with a fake HTTP client.
+- **A scraper:** a `SourceScraper` (`core/engines/data_collection/sources.py`) in a plugin of kind `scraper` (see
+  `plugins/modelwright-scrapers`); call `checkpoint()` in loops, fetch through `self.http`, and add a test with a fake HTTP
+  client. Only the web crawler and the Hugging Face Hub are built in.
 - **An endpoint for a new screen:** write the contract first in `api/planned/<group>.py` (models with an `EXAMPLE`, a
   `planned(...)` route; d21). The frontend mocks from the example; implementing the real route moves the models to
   `api/schemas/<area>.py` and removes the `planned` call.
@@ -239,9 +248,12 @@ var/                            runtime output (git-ignored), see Configuration
   a `StepDef` with its settings model, run function and `modalities`.
 - **A Preprocessing or Featurize engine:** a plugin of kind `processing_engine` (see `plugins/modelwright-spark`): a
   `ProcessingEngine` in `core/engines/ml/processing_engines.py` with its stage functions, form fields and environment.
-- **A deployment target:** a managed cloud is a `CloudTarget` module in `core/engines/ml/serving/cloud/` registered in
-  `registry.CLOUD_TARGETS` (SDK imported lazily, provider client injectable, faked in a test). Until implemented, list it
-  in `PLANNED_TARGETS` (it shows as "coming soon" and fails clearly if forced).
+- **Moving a core feature to a plugin:** follow `plugins/modelwright-onnx` (D27 §8): keep the ids, and name them in the
+  plugin's `provides` (`core/platform/first_party.py`) so the platform can say which plugin is missing.
+- **A deployment target:** a managed cloud is a `CloudTarget` in a plugin of kind `deployment_target` (see
+  `plugins/modelwright-cloud`; SDK imported lazily, provider client injectable, faked in a test). A provider that rents GPU
+  machines is a `CloudComputeTarget` of kind `compute_provider`. Until implemented, list a target in `PLANNED_TARGETS` (it
+  shows as "coming soon" and fails clearly if forced).
 
 ---
 
@@ -304,8 +316,8 @@ Conventional Commits, enforced by `scripts/check_commit_msg.py` (types, scopes a
 - **PR descriptions** follow the fixed structure in `AGENTS.md` §12: Summary, Why, Changes, Testing, Issues and
   follow-ups, Breaking changes and migration, Security impact, Checklist. Every section must be present and non-empty,
   and CI checks it (`scripts/check_pr_body.py`).
-- **CI workflows** (`.github/workflows/`): `gate` (the one required check for code: it waits for the path-filtered workflows below that the changed files trigger, `scripts/ci_gate.py`), `backend` (pytest with Redis), `frontend` (ESLint ratchet and build),
-  `code-standards` (ruff and mypy ratchets, formatting of new files), `docker` (validates `docker-compose.yml`; images are not built on PRs), `commit-messages` (commits,
+- **CI workflows** (`.github/workflows/`): `gate` (the one required check for code: it waits for the path-filtered workflows below that the changed files trigger, `scripts/ci_gate.py`), `backend` (pytest with Redis, split over four runners by `backend/.test_durations`; pytest-testmon data from `main` picks a pull request's tests once `TESTMON_SELECT` is `on`, ISS-0638), `frontend` (ESLint ratchet and build),
+  `code-standards` (ruff and mypy ratchets, formatting of new files), `mcp-server` (lint, types and tests of `mcp-server/`), `docker` (validates `docker-compose.yml`; images are not built on PRs), `commit-messages` (commits,
   PR title, PR body), `security` (pip-audit, npm audit, CodeQL; also weekly) and `publish` (images to GHCR on `main` and
   `v*` tags). Dependabot (`.github/dependabot.yml`) opens weekly grouped `build(deps)` PRs.
 - Server-side: `.github/workflows/commit-messages.yml` (`commits`, `pr-title`). PRs are squash-merged with the PR title as

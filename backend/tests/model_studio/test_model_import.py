@@ -94,8 +94,9 @@ def test_analyse_and_import_a_tiny_hub_model(service: tuple[ModelImportService, 
     request = {"source": "huggingface", "model_id": "acme/tiny-bert", "trust_remote_code": False}
     analysis = asyncio.run(svc.analyse("p1", request, "u1"))
     assert analysis["analysis_id"].startswith("ia_") and analysis["model_class"] == "BertForSequenceClassification"
-    assert analysis["opaque_nodes"] > 0 and analysis["visual_nodes"] > 0
-    assert 0 < analysis["weights_bindable"] < analysis["weights_total"]
+    # The attention blocks are library modules (D2): rebuilt from transformers, so every weight binds.
+    assert analysis["library_nodes"] > 0 and analysis["visual_nodes"] > 0 and analysis["opaque_nodes"] == 0
+    assert 0 < analysis["weights_bindable"] == analysis["weights_total"]
     assert "package" not in analysis  # internal fields stay in the store
     with pytest.raises(AnalysisNotFoundError):
         asyncio.run(svc.analyses.get("other-project", analysis["analysis_id"]))

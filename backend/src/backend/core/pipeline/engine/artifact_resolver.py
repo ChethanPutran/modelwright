@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -27,6 +28,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+PLUGIN_STAGE = "plugin_stage"  # the node and job type of every plugin stage (plugin_stages.PLUGIN_STAGE_NODE_TYPE)
+
 # What each node type produces: kind -> key in the step's result.
 NODE_OUTPUTS: dict[str, dict[str, str]] = {
     "data_ingestion": {"data": "output_path", "raw_data": "output_path"},
@@ -35,7 +38,7 @@ NODE_OUTPUTS: dict[str, dict[str, str]] = {
     "featurize": {"data": "output_path", "clean_data": "output_path", "tokenizer": "tokenizer_path",
                   "normalization": "normalization_path"},
     "model_training": {"model": "model_path", "data": "dataset_path"},
-    "model_finetuning": {"model": "model_path", "finetuned_model": "model_path"},
+    "model_finetuning": {"model": "model_path", "finetuned_model": "model_path", "reward_model": "reward_model_path"},
     "optimization": {"model": "model_path", "optimized_model": "model_path"},
     "model_evaluation": {"report": "report_path"},
     "model_deployment": {"endpoint": "endpoint"},
@@ -49,6 +52,14 @@ NODE_OUTPUTS: dict[str, dict[str, str]] = {
 KIND_ALIASES = {"raw_data": "data", "clean_data": "data", "finetuned_model": "model",
                 "optimized_model": "model"}
 
+# Inputs whose form field (stage_catalog) has another name than the job's: stage -> {form name: job name}. The job
+# builder and the inputs shown on the canvas both read it (ISS-0619).
+FORM_NAMES: dict[str, dict[str, str]] = {
+    "tokenization": {"corpus_path": "dataset_path"},
+    "finetuning": {"base_model": "model_path", "dataset": "dataset_path"},
+    "optimization": {"input_model": "input_model_path"},
+}
+
 # Input fields per job type: (attribute path on the job, kind, required)
 INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "data_processing": [("config.input_path", "data", True)],
@@ -57,8 +68,12 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "training": [("dataset_config.dataset_path", "data", True),
                  ("config.tokenizer_path", "tokenizer", False),
                  ("config.normalization_path", "normalization", False),
-                 ("config.graph_artifact", "model_graph", False)],
+                 ("config.graph_artifact", "model_graph", False),
+                 ("config.teacher_model", "model", False),
+                 ("config.autoencoder", "model", False),
+                 ("config.second_autoencoder", "model", False)],
     "finetuning": [("base_model_config.model_path", "model", False),
+                   ("config.reward_model", "reward_model", False),
                    ("dataset_config.dataset_path", "data", True)],
     "optimization": [("config.input_model_path", "model", True),
                      ("config.dataset_path", "data", False)],
@@ -69,6 +84,15 @@ INPUT_FIELDS: dict[str, list[tuple[str, str, bool]]] = {
     "dataset_publish": [("config.dataset_path", "data", True)],
 }
 
+# Inputs that count only under some settings: without this, any training step after another one would list that step's
+# model as an input it never reads.
+ACTIVE_FIELDS: dict[str, Callable[[Any], bool]] = {
+    "config.teacher_model": lambda job: job.config.distillation in ("logits", "features"),
+    "config.autoencoder": lambda job: job.config.latent_space,
+    # the multimodal token programs (training.programs.MULTIMODAL_PROGRAMS, not imported here: it loads torch)
+    "config.second_autoencoder": lambda job: job.config.latent_space and job.config.graph_task.startswith("multimodal_"),
+}
+
 # Kept for callers that still import it (pipelineStages.js produces keys).
 STAGE_OUTPUT_KEYS = {
     "data_collection": {"raw_data": "output_path"},
@@ -76,7 +100,7 @@ STAGE_OUTPUT_KEYS = {
     "tokenization": {"tokenizer": "output_path"},
     "featurize": {"clean_data": "output_path"},
     "training": {"model": "model_path"},
-    "finetuning": {"finetuned_model": "model_path"},
+    "finetuning": {"finetuned_model": "model_path", "reward_model": "reward_model_path"},
     "optimization": {"optimized_model": "model_path"},
     "deployment": {"endpoint": "endpoint"},
     "batch_inference": {"predictions": "output_path"},
@@ -219,8 +243,11 @@ def _get(obj: Any, path: str) -> Any:
 def _set(obj: Any, path: str, value: Any) -> None:
     *parents, last = path.split(".")
     for part in parents:
-        obj = getattr(obj, part)
-    setattr(obj, last, value)
+        obj = obj[part] if isinstance(obj, dict) else getattr(obj, part)
+    if isinstance(obj, dict):
+        obj[last] = value
+    else:
+        setattr(obj, last, value)
 
 
 def _node_type(node: PipelineNode) -> str:
@@ -231,6 +258,9 @@ def _output_of(node: PipelineNode, kind: str) -> str | None:
     result = (node.metadata or {}).get("output") or {}
     if not isinstance(result, dict):
         return None
+    if _node_type(node) == PLUGIN_STAGE:  # a plugin's stage keeps what it made under each kind (D27 §5)
+        found = result.get(kind) or result.get(KIND_ALIASES.get(kind, kind))
+        return found if isinstance(found, str) and found else None
     outputs = NODE_OUTPUTS.get(_node_type(node), {})
     key = outputs.get(kind) or outputs.get(KIND_ALIASES.get(kind, kind))
     value = result.get(key) if key else None
@@ -271,11 +301,15 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
     its kind in ``job.metadata["hash_inputs"]`` for the content hashes of ``storage.step_artifacts.hash_inputs``."""
     job_type = getattr(getattr(job, "job_type", None), "value", getattr(job, "job_type", None))
     fields = INPUT_FIELDS.get(job_type or "", [])
+    if job_type == PLUGIN_STAGE:  # the inputs a plugin's stage declared, copied into its job (D27 §5)
+        fields = [(f"config.settings.{i.field}", i.kind, i.required) for i in job.config.inputs]
     ancestors = _ancestors_nearest_first(pipeline, node_id)
     # The project the run stamped on the job (orchestrator); None for a job run outside the orchestrator.
     project = (getattr(job, "metadata", None) or {}).get("project_id")
     resolved: dict[str, str] = {}
     for path, kind, required in fields:
+        if not ACTIVE_FIELDS.get(path, lambda _: True)(job):
+            continue
         try:
             current = _get(job, path)
         except (AttributeError, KeyError, TypeError):

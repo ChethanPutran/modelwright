@@ -31,10 +31,14 @@ STEPS: list[dict[str, Any]] = [
 
 
 def checklist(
-    has_own_project: bool, has_data: bool, has_run: bool, dismissed_at: datetime | None = None
+    has_own_project: bool,
+    has_data: bool,
+    has_run: bool,
+    dismissed_at: datetime | None = None,
+    tour_completed_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """The steps with done flags; there is no product tour to link yet (``tour_url`` null). ``dismissed_at``: when
-    the user skipped the first-run page."""
+    """The steps with done flags; ``tour_url`` is null because the UI has its own tour. ``dismissed_at``: when the
+    user skipped the first-run page; ``tour_completed_at``: when they finished or skipped the tour."""
     done = {"create_project": has_own_project, "add_data": has_data, "run_pipeline": has_run}
     steps = [{**step, "number": i + 1, "done": done[step["id"]]} for i, step in enumerate(STEPS)]
     return {
@@ -44,4 +48,6 @@ def checklist(
         "tour_url": None,
         "dismissed": dismissed_at is not None,
         "dismissed_at": dismissed_at,
+        "tour_completed": tour_completed_at is not None,
+        "tour_completed_at": tour_completed_at,
     }

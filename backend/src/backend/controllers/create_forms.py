@@ -252,7 +252,7 @@ def connection_form() -> CreateForm:
                 label="Credentials secret",
                 type="select",
                 source="secrets",
-                help="S3 only: a secret holding ACCESS_KEY_ID:SECRET_ACCESS_KEY. The value is never shown.",
+                help="S3: ACCESS_KEY_ID:SECRET_ACCESS_KEY. GCS: service-account JSON. Azure: connection string. Add it under Secrets first; the value is never shown.",
             ),
         ]
     )

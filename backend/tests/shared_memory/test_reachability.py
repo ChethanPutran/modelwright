@@ -91,6 +91,6 @@ def test_an_artifact_store_that_fails_is_reported(tmp_path: Path) -> None:
 
 def test_remote_nodes_need_the_s3_store() -> None:
     assert reachability.check_shared_data("local", []).ok
-    assert reachability.check_shared_data("s3", ["box"]).ok
+    assert all(reachability.check_shared_data(kind, ["box"]).ok for kind in ("s3", "gcs", "azure"))
     refused = reachability.check_shared_data("local", ["box"])
-    assert not refused.ok and refused.warning and "ARTIFACT_STORE=s3" in refused.detail
+    assert not refused.ok and refused.warning and "ARTIFACT_STORE to s3, gcs or azure" in refused.detail

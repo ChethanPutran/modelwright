@@ -30,25 +30,29 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
+# MW_PORT is the port the backend was started on (scripts/start_backend.sh). When it is set, it decides the API address
+# for this run; Vite prefers an exported variable over frontend/.env. An exported VITE_API_URL wins over both.
+if [ -n "$MW_PORT" ] && [ -z "$VITE_API_URL" ]; then
+    export VITE_API_URL="http://localhost:$MW_PORT/api/v1"
+fi
+BACKEND_PORT="${MW_PORT:-8000}"
+
 # Create .env file if it doesn't exist
 if [ ! -f ".env" ]; then
     echo "Creating .env file..."
 
     cat > .env << EOL
-REACT_APP_API_URL=http://localhost:8000/api/v1
-REACT_APP_WS_URL=ws://localhost:8000/ws
-REACT_APP_ENVIRONMENT=development
-REACT_APP_VERSION=1.0.0
+VITE_API_URL=http://localhost:$BACKEND_PORT/api/v1
 EOL
 fi
 
 # Check if backend is running
-echo "Checking if backend is running on port 8000..."
+echo "Checking if backend is running on port $BACKEND_PORT..."
 
-if ! curl -s http://localhost:8000/docs > /dev/null; then
-    echo "Warning: Backend is not running on port 8000"
+if ! curl -s "http://localhost:$BACKEND_PORT/docs" > /dev/null; then
+    echo "Warning: Backend is not running on port $BACKEND_PORT"
     echo "Please start the backend first:"
-    echo "cd backend && uv run uvicorn app.main:app --reload"
+    echo "MW_PORT=$BACKEND_PORT scripts/start_backend.sh"
     echo ""
 
     read -p "Continue anyway? (y/n) " -n 1 -r

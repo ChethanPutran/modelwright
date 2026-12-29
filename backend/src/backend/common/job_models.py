@@ -17,6 +17,7 @@ from backend.core.engines.ml.inference.config import BatchInferenceConfig
 from backend.core.engines.ml.modalities.featurize_config import FeaturizeConfig
 from backend.core.engines.ml.serving.release_config import ReleaseConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
+from backend.core.engines.runs.plugin_stage_config import PluginStageConfig
 
 from ..config.config_provider import (
     DataCollectionConfig,
@@ -204,6 +205,13 @@ class DataPipelineJob(BaseJob):
     max_retries: int = Field(0)  # a build is not retried: a failure is in the data or the graph
 
 
+class PluginStageJob(BaseJob):
+    """A step of a stage a plugin adds (core/features/stages/plugin_stage.py)."""
+
+    job_type: JobType = JobType.PLUGIN_STAGE
+    config: PluginStageConfig
+
+
 class ReleaseJob(BaseJob):
     """Publish a model as a registered version (core/features/stages/release.py)."""
 
@@ -229,7 +237,7 @@ class DatasetImportJob(BaseJob):
 
 
 class LabelingSuggestionsJob(BaseJob):
-    """Scoring a labeling task's items with its suggestion model (core/features/labeling, ISS-0200)."""
+    """Scoring a labeling task's items with its suggestion model (plugins/modelwright-labeling, ISS-0200)."""
 
     job_type: JobType = JobType.LABELING_SUGGESTIONS
     config: LabelingSuggestionsConfig = Field(default_factory=LabelingSuggestionsConfig)
@@ -237,7 +245,7 @@ class LabelingSuggestionsJob(BaseJob):
 
 
 class LabelingVersionJob(BaseJob):
-    """Saving a labeling task's labels as a new dataset version (core/features/labeling, ISS-0200)."""
+    """Saving a labeling task's labels as a new dataset version (plugins/modelwright-labeling, ISS-0200)."""
 
     job_type: JobType = JobType.LABELING_DATASET_VERSION
     config: LabelingVersionConfig = Field(default_factory=LabelingVersionConfig)

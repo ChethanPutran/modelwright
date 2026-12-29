@@ -135,3 +135,21 @@ test('a discriminator is typed from the generator output and flattens images', a
   assert.equal(di.nodes[1].params.in_features, 64);
   assert.equal(editingName(addDiscriminator(table, null)), 'Discriminator', 'reopens the existing discriminator');
 });
+
+test('a node says which page of the paper it comes from', async () => {
+  const { sourceText } = await import('../src/pages/ModelStudio/mgirOps.js');
+  assert.equal(sourceText({ 'x-source': { page: 4, quote: 'h = 8', stated: true } }), 'From the paper, page 4');
+  assert.equal(sourceText({ 'x-source': { page: 4, stated: false } }), 'Not stated in the paper, page 4');
+  assert.equal(sourceText({ 'x-source': { stated: false } }), 'Not stated in the paper');
+  assert.equal(sourceText({ id: 'fc' }), null);
+  assert.equal(sourceText({ 'x-source': 'page 4' }), null);
+});
+
+test('editing a node keeps its source annotation', () => {
+  const pkg = basePackage();
+  pkg['x-paper'] = { source: 'doc-explainer', role: 'baseline' };
+  pkg.definitions.Model.nodes[0]['x-source'] = { page: 4, stated: true };
+  const next = setParam(pkg, 'a', 'out_features', 8);
+  assert.deepEqual(next['x-paper'], { source: 'doc-explainer', role: 'baseline' });
+  assert.deepEqual(next.definitions.Model.nodes[0]['x-source'], { page: 4, stated: true });
+});

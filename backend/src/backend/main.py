@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.http_cache import ReferenceCacheMiddleware
 from backend.api.planned import router as planned_routes
 from backend.api.project_scope import job_in_project
 from backend.api.routes import assistant as assistant_routes
@@ -21,6 +22,7 @@ from backend.api.routes import bundles as bundles_routes
 from backend.api.routes import checkpoints as checkpoints_routes
 from backend.api.routes import classroom as classroom_routes
 from backend.api.routes import collaboration as collaboration_routes
+from backend.api.routes import comparisons as comparisons_routes
 from backend.api.routes import compute as compute_routes
 from backend.api.routes import (
     data_collection,
@@ -37,6 +39,7 @@ from backend.api.routes import data_pipelines as data_pipelines_routes
 from backend.api.routes import data_sources as data_sources_routes
 from backend.api.routes import datasets as datasets_routes
 from backend.api.routes import evaluation as evaluation_routes
+from backend.api.routes import experiments as experiments_routes
 from backend.api.routes import federated as federated_routes
 from backend.api.routes import general as general_router
 from backend.api.routes import labeling as labeling_routes
@@ -61,12 +64,13 @@ from backend.api.routes import workspace as workspace_routes
 from backend.api.websocket import router as websocket_router
 from backend.core.engines.model_import import reset_import_analysis_store
 from backend.core.features.assistant import reset_assistant_store
-from backend.core.features.automations import reset_automation_store, run_scheduler
+from backend.core.features.automations import get_automation_store, reset_automation_store, run_scheduler
 from backend.core.features.bundles.import_store import reset_import_store
 from backend.core.features.checkpoints.store import reset_project_settings_store
 from backend.core.features.classroom import reset_classroom_store
 from backend.core.features.collaboration.store import reset_collaboration_store
 from backend.core.features.data_sources import get_data_source_store, reset_data_source_store
+from backend.core.features.experiments import reset_experiment_store
 from backend.core.features.federated import get_federated_store, reset_federated_store
 from backend.core.features.labeling import reset_labeling_store
 from backend.core.features.monitoring import reset_monitoring_store, run_collector
@@ -91,8 +95,13 @@ from backend.core.tenancy.preferences import reset_preference_store
 from backend.core.tenancy.secrets.store import reset_secret_store
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import build_collector
-from backend.dependencies.studio import get_automation_service
-from backend.dependencies.training import get_sweep_service, shutdown_sweep_service
+from backend.dependencies.studio import make_automation_service
+from backend.dependencies.training import (
+    get_experiment_service,
+    get_sweep_service,
+    shutdown_experiment_service,
+    shutdown_sweep_service,
+)
 from backend.seed.startup import seed_on_first_start
 
 # Setup logging
@@ -113,6 +122,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("API Version: v1")
     auth.check_configuration()
     
+    # Plugins (d18 §6): enabled ones register their components and targets; a broken plugin is recorded, not fatal.
+    # Before the orchestrator: a plugin may add the execution backend it starts on (D27 §5).
+    await asyncio.to_thread(get_plugin_registry().startup)
+
     # Initialize orchestrator
     # The same instance the API routes use (via get_orchestrator); a separate
     # one here would be started while the routes ran pipelines on another.
@@ -120,9 +133,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await orchestrator.start()
     app.state.orchestrator = orchestrator
     logger.info("Pipeline orchestrator initialized and started")
-    
-    # Plugins (d18 §6): enabled ones register their components and targets; a broken plugin is recorded, not fatal.
-    await asyncio.to_thread(get_plugin_registry().startup)
 
     # Machine utilisation history for the Compute screen (one sample every 5 minutes).
     app.state.utilization_sampler = asyncio.create_task(run_sampler(orchestrator))
@@ -150,11 +160,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await get_sweep_service().resume_unfinished()
     except SQLAlchemyError as exc:
         logger.error("Could not resume sweeps: %s", exc)
+    try:
+        await get_experiment_service().resume_unfinished()
+    except SQLAlchemyError as exc:
+        logger.error("Could not resume experiments: %s", exc)
     # Deployment metrics, drift, alerts and rollout steps (core/features/monitoring/collector.py); 0 seconds = off.
     if settings.MONITORING_INTERVAL_SECONDS > 0:
         app.state.metrics_collector = asyncio.create_task(run_collector(build_collector))
     # Automations: check triggers and finish runs whose pipeline run ended (core/features/automations/scheduler.py).
-    app.state.automation_scheduler = asyncio.create_task(run_scheduler(get_automation_service().engine))
+    app.state.automation_scheduler = asyncio.create_task(run_scheduler(get_automation_store, make_automation_service))
     # Demo data on first start (SEED_DEMO_ON_FIRST_START, off by default; backend/seed/startup.py).
     app.state.demo_seed = asyncio.create_task(seed_on_first_start(app))
 
@@ -179,6 +193,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await background
 
     await shutdown_sweep_service()
+    await shutdown_experiment_service()
     await federated_routes.shutdown_federated_service()
     await model_studio_routes.get_model_studio_controller().close_live()  # save live rooms' pending revisions
     for task_name in ("utilization_sampler", "metrics_collector"):
@@ -209,6 +224,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await reset_data_source_store()
     await reset_sample_store()
     await reset_sweep_store()
+    await reset_experiment_store()
     await reset_step_resource_store()
     await reset_project_settings_store()
     await reset_monitoring_store()
@@ -233,6 +249,9 @@ app = FastAPI(
     # Routes naming a job answer only for the request's project (ISS-0046).
     dependencies=[Depends(job_in_project)],
 )
+
+# Reference data (catalogs, templates, types) is cached by the browser. Added first, so it sits inside the token check.
+app.add_middleware(ReferenceCacheMiddleware, prefix=settings.API_V1_PREFIX, revalidate_only=settings.DEBUG)
 
 # API tokens (ISS-0001). Added before CORS so CORS wraps it and a 401 still carries the CORS headers.
 app.add_middleware(TokenAuthMiddleware, prefix=settings.API_V1_PREFIX)
@@ -262,6 +281,7 @@ app.include_router(run_actions_routes.router, prefix=settings.API_V1_PREFIX)  # 
 app.include_router(pipeline.router, prefix=settings.API_V1_PREFIX)
 app.include_router(runs_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(recipes_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(comparisons_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(settings_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(general_router.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_routes.router, prefix=settings.API_V1_PREFIX)
@@ -282,6 +302,7 @@ app.include_router(data_sources_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_pipelines_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(data_generators_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(sweeps_routes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(experiments_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(checkpoints_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(monitoring_routes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(rollouts_routes.router, prefix=settings.API_V1_PREFIX)

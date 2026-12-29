@@ -23,7 +23,7 @@ Project bundles (d21 "Bundle"): export a project's graphs, datasets and run reco
 
 ### Used by other packages (its public interface)
 
-`archive.BundleImportError`, `discussion.export_payload`, `import_store.BundleImportNotFoundError`, `import_store.ImportStore`, `import_store.get_import_store`, `import_store.reset_import_store`, `imports`, `service.BundleError`, `service.BundleExports`, `service.BundleNotReadyError`, `service.BundleSource`, `service.choose`, `service.collect`, `service.exports`, `service.preview`
+`archive.BundleImportError`, `discussion.export_payload`, `import_store.BundleImportNotFoundError`, `import_store.ImportStore`, `import_store.get_import_store`, `import_store.reset_import_store`, `imports`, `service.BundleError`, `service.BundleExports`, `service.BundleNotReadyError`, `service.BundleSource`, `service.choose`, `service.collect`, `service.exports`, `service.graph_store`, `service.preview`
 
 ### Depends on
 
@@ -44,6 +44,6 @@ Project bundles (d21 "Bundle"): export a project's graphs, datasets and run reco
 - `backend/tests/api/test_bundle_imports.py`
 - `backend/tests/api/test_bundle_path_guard.py`
 - `backend/tests/api/test_bundles.py`
-- `backend/tests/api/test_classroom.py`
+- `backend/tests/classroom/test_classroom.py`
 
 <!-- module-facts:end -->

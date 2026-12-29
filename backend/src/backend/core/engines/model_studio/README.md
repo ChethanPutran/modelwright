@@ -18,14 +18,18 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `codegen.py`: MGIR → readable PyTorch (d12 §3-4), one-way for the MVP.
 - `comments.py`: What the graph comment threads need from a graph: the current label of each node (ISS-0292).
 - `component_packs.py`: Component packs beyond torch.nn (d09 §9): state-space, temporal convolution, diffusion, VAE, graph neural network, vision transformer layers and metrics.
-- `component_packs_flow_pointcloud.py`: Normalizing-flow and point-cloud component packs (d09 §9).
+- `component_packs_language.py`: Language-model component pack (d09 §9): cross-attention, decoder layers, positions, gated MLPs, Mamba and MoE.
+- `component_packs_modern.py`: Recent architecture components: the looped Transformer, latent and differential attention, and the layers that turn patches back into pictures and clips.
+- `component_packs_transformer.py`: Our own multi-head attention and Transformer layer: the modules behind ``core.attn.*`` in the generated code.
 - `components.py`: Core component library (``mgir-core``), first set (d09 §9, d19 §2.3).
+- `compute.py`: What training a graph costs: an estimate of its floating-point operations, and the time of a training step measured on this machine. Both run code generated from the core components; a graph with custom components has neither (its code is not run to answer a question), nor has a scikit-learn graph (it takes no steps).
 - `config.py`: Model Studio limits and defaults (single source for the API and the validator).
 - `custom_components.py`: Custom components of a project (the ComponentLibrary screen, d21): drafts, tests and registration.
 - `custom_lowering.py`: Registered custom components as graph components (ISS-0123, d21).
 - `custom_runner.py`: Child process that runs one forward pass of a custom component (``python -I custom_runner.py``, ISS-0122).
 - `custom_sandbox.py`: Isolation tier T1 for custom component tests: a hardened, throw-away Docker container (ISS-0122, d17 §4.4).
 - `diff.py`: Structural diff of two model-graph revisions (the GraphDiff screen, d21).
+- `distillation.py`: Knowledge distillation for supervised graph training: a student learns from a teacher as well as from the labels.
 - `dryrun.py`: Dry-run (d09 §13): build the generated module and run one forward pass to confirm the static shapes.
 - `estimator_config.py`: Parameters of the classical estimator components (``estimator.*``): the single source of their names, defaults and limits. The component schema served to the editor, the validator's range checks and the generated scikit-learn code all read these models (``estimators.py``). Field types are limited to bool, int, float, a ``Literal`` and ``int | None`` because those are the parameter kinds the editor renders.
 - `estimator_trainer.py`: Fit a Model Studio estimator graph (scikit-learn) on a table: the counterpart of ``trainer.train_graph`` for graphs whose nodes are ``estimator.*`` components (``estimators.py``). ``train_graph`` hands such graphs here.
@@ -33,35 +37,40 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `export.py`: Standalone project export of a model graph (d12 §9): generated model, plain PyTorch training, self-test.
 - `expressions.py`: Safe evaluation of parameter expressions such as ``"=2*d_model"`` (d09 §5.1).
 - `external.py`: Opaque ``external`` nodes: a part of a graph that the component library cannot show (d09 §9, d12 §6).
-- `gan.py`: GAN training recipe for graph models (d09 §9, d13): a generator and a discriminator trained against each other.
-- `generative.py`: VAE, diffusion and flow-matching training programs for Model Studio graphs (loop programs of ml/training/programs.py).
 - `graph_runs.py`: Runs that trained a model graph, read from stored run snapshots (GET /model-graphs/{id}/runs, d21 GraphDiff).
 - `inspector.py`: Tensor inspector (d21 TensorInspector): run one batch of a dataset through a graph and record tensor statistics.
 - `instantiate.py`: A starter template sized for a dataset (d21 "TaskWizard", step "Create"): the package POST /model-graphs takes.
+- `language.py`: Language-model training programs for Model Studio graphs (loop programs of ml/training/programs.py).
+- `library_nodes.py`: Library-backed nodes: a module of an installed, allowed library rebuilt from its class path and constructor (D2).
 - `live.py`: Live co-editing room per model graph (d21 CoEditing, ISS-0121).
 - `live_ops.py`: Graph operations of the live co-editing room (d21 CoEditing, ISS-0121): what they are, how they apply, what changed.
 - `mgir.py`: MGIR v0: the stored model-graph document (see docs/design/d09-graph-ir.md §4-5).
 - `pin.py`: Pin a saved model graph revision for a pipeline (the `model_graph` stage and artifact kind, d10 §14 item 2).
-- `programs.py`: The built-in supervised and GAN trainers as registered training programs (ml/training/programs.py).
+- `programs.py`: The built-in supervised trainer as a registered training program (ml/training/programs.py).
+- `records_program.py`: Training program ``records``: a graph with several named inputs (and outputs) on JSONL, JSON or CSV records (C1), or on a folder of graph files (one sub-folder per class).
+- `seq2seq_program.py`: Training program ``seq2seq``: an encoder-decoder graph that reads its sources and writes a target text (C2).
 - `shapes.py`: Symbolic tensor types and the shape environment (d09 §6).
 - `store.py`: File-backed model-graph store.
 - `targets.py`: Validation passes P4 (backend capability) and P5 (device, precision, memory) for a run target (d09 §11).
 - `templates.py`: Starter graphs for the template gallery (d10 §12.1); also the reference set for tests (d19 §2.5).
+- `templates_language.py`: Starter graphs for language models and the vision transformer (B7): GPT, Llama-style, Mamba, MoE, BERT and ViT-Tiny; and for several inputs (C4): an encoder-decoder Transformer.
+- `templates_modern.py`: Starter graphs of recent architectures: a looped Transformer, a latent-attention mixture-of-experts decoder, a differential Transformer, and a Mamba and attention hybrid. They take and return what the language models of ``templates_language`` do (token ids in, tied logits out).
+- `trainability.py`: What each node of a graph is, for training: a component, a library module or neither (D3).
 - `trainer.py`: Train a Model Studio graph on tabular data or an image folder (d13 generic supervised program, slice 1).
 - `validator.py`: Graph validation (module C, d09 §11): structure, parameters, shapes and dtypes, and a resource estimate.
 - `wizard.py`: What the new-model wizard offers (d21 TaskWizard, steps 1-2): the modalities and, for each, the tasks a starter template exists for. Derived from ``templates.TEMPLATES``, so a task appears when a template for it is added.
 
 ### Used by other packages (its public interface)
 
-`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.node_labels`, `components.CATEGORIES`, `components.COMPONENTS`, `components.Component`, `components.catalog`, `components.get_component`, `components.register`, `components.scoped_components`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `live.LiveHub`, `live.RedisBus`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphConflictError`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.ranked`, `trainer.GraphTrainingParams`, `trainer.train_graph`, `validator.NodeCache`, `validator.analyze`, `validator.downstream_nodes`, `validator.report`, `wizard.modality_tasks`
+`code_sync.CodeSyncConflictError`, `code_sync.CodeSyncError`, `code_sync.sync`, `codegen.CodegenError`, `codegen.generate`, `comments.node_labels`, `components.CATEGORIES`, `components.COMPONENTS`, `components.Component`, `components.catalog`, `components.get_component`, `components.register`, `components.scoped_components`, `compute`, `config.GraphTarget`, `config.MGIR_VERSION`, `config.MODEL_STUDIO`, `config.ModelGraphStageConfig`, `custom_components`, `custom_components.CustomCodeDisabledError`, `custom_components.CustomComponentConflictError`, `custom_components.CustomComponentError`, `custom_components.CustomComponentNotFoundError`, `custom_components.CustomComponentStore`, `custom_lowering.check_graph_execution`, `custom_lowering.custom_ops`, `custom_lowering.lower_registered`, `custom_lowering.manifest`, `custom_sandbox.ContainerTestRequest`, `custom_sandbox.CustomCodeSandboxError`, `custom_sandbox.run_locally`, `diff.diff_packages`, `distillation.DistillSettings`, `dryrun.dry_run`, `dryrun.dry_run_isolated`, `export.export_project`, `external.BATCH_MARK`, `external.EXTRA_KEY`, `external.MAX_INPUTS`, `external.SEQUENCE_MARK`, `external.component_id`, `external.input_ports`, `graph_runs.TRAINING_STEP_TYPE`, `graph_runs.graph_runs`, `inspector.InspectionError`, `inspector.InspectionNotFoundError`, `inspector.InspectionStore`, `inspector.attention_map`, `inspector.run_inspection`, `instantiate.TemplateFitError`, `instantiate.TemplateNotFoundError`, `instantiate.instantiate`, `library_nodes.FORBIDDEN_CONFIG_KEYS`, `library_nodes.allowed`, `library_nodes.component_id`, `live.LiveHub`, `live.RedisBus`, `mgir.ModelPackage`, `mgir.RESERVED_IDS`, `pin.default_store`, `pin.parse_graph_ref`, `pin.pin_model_graph`, `store.GraphConflictError`, `store.GraphNotFoundError`, `store.ModelGraphStore`, `targets.check_target`, `templates.TEMPLATES`, `templates.TemplateChoice`, `templates.get_template`, `templates.listed`, `templates.missing_reason`, `templates.ranked`, `trainability.node_backing`, `trainer.GraphTrainingParams`, `trainer.OBJECTIVE_SUBMODEL`, `trainer.train_graph`, `validator.NodeCache`, `validator.analyze`, `validator.downstream_nodes`, `validator.report`, `wizard.modality_tasks`
 
 ### Depends on
 
-`engines.ml`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.timeseries`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `tenancy.projects`
+`engines.ml`, `engines.ml.evaluation`, `engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.image`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`, `platform.config`, `platform.first_party`, `tenancy.projects`
 
 ### Imported by
 
-`api.routes`, `common`, `controllers`, `engines.model_import`, `features.bundles`, `features.deployment`, `features.plugins`, `features.samples`, `features.stages`, `pipeline.engine`, `seed`
+`api.routes`, `common`, `controllers`, `engines.model_import`, `features.bundles`, `features.deployment`, `features.experiments`, `features.plugins`, `features.samples`, `features.stages`, `pipeline.engine`, `seed`
 
 ### Settings read
 
@@ -71,44 +80,83 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 
 - `backend/tests/api/studio_app.py`
 - `backend/tests/api/test_bundle_imports.py`
+- `backend/tests/api/test_catalog_icons.py`
 - `backend/tests/api/test_custom_components.py`
 - `backend/tests/api/test_custom_in_graphs.py`
 - `backend/tests/api/test_graph_live.py`
 - `backend/tests/api/test_incremental_validation.py`
-- `backend/tests/api/test_labeling.py`
+- `backend/tests/api/test_project_from_template.py`
+- `backend/tests/api/test_provenance.py`
+- `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/api/test_studio_capabilities.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/ml/test_audio.py`
-- `backend/tests/ml/test_forecasting.py`
+- `backend/tests/boosting/test_boosting.py`
+- `backend/tests/experiments/test_experiments.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/generative/test_component_packs_flow.py`
+- `backend/tests/generative/test_components.py`
+- `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_gan.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/generative/test_multimodal_generation.py`
+- `backend/tests/generative/test_training_programs.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/labeling/test_labeling.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_registries.py`
-- `backend/tests/ml/test_timeseries.py`
-- `backend/tests/ml/test_video.py`
 - `backend/tests/model_studio/test_code_sync.py`
 - `backend/tests/model_studio/test_component_packs.py`
-- `backend/tests/model_studio/test_component_packs_flow_pointcloud.py`
 - `backend/tests/model_studio/test_custom_sandbox.py`
+- `backend/tests/model_studio/test_data_seed.py`
+- `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
-- `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
+- `backend/tests/model_studio/test_language_components.py`
+- `backend/tests/model_studio/test_language_programs.py`
+- `backend/tests/model_studio/test_language_templates.py`
+- `backend/tests/model_studio/test_library_nodes.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_model_import.py`
 - `backend/tests/model_studio/test_model_studio.py`
+- `backend/tests/model_studio/test_modern_components.py`
 - `backend/tests/model_studio/test_project_export.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
+- `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_subgraphs.py`
 - `backend/tests/model_studio/test_targets.py`
+- `backend/tests/model_studio/test_text_classification.py`
+- `backend/tests/model_studio/test_trainability.py`
 - `backend/tests/model_studio/test_training_controls.py`
-- `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/model_studio/test_transformer_helpers.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/plugins/test_plugins.py`
+- `backend/tests/point_cloud/test_point_cloud_plugin.py`
+- `backend/tests/rl/test_rl_policies.py`
+- `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_live_rooms_redis.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/timeseries/test_timeseries_plugin.py`
+- `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_token_generation.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/video/test_video_plugin.py`
 
 <!-- module-facts:end -->

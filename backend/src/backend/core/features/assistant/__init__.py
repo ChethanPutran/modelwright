@@ -1,15 +1,20 @@
-"""Assistant (d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio that explains problems and drafts
-pipeline steps, answered by Claude (Anthropic Python SDK) or a local OpenAI-compatible model such as vLLM, with read-only tools over the caller's project.
+"""Assistant (d21 "Assistant"), the part every install has: the conversation and message tables with their store, what the
+assistant may read of the platform, and the interface of the service the routes call. The assistant itself (the model
+clients, the system prompt, the tools) is the plugin ``plugins/modelwright-assistant`` (D27 §4.4), registered as the
+feature ``assistant``, so sending a project's data to an outside model is installed on purpose.
 
-Modules: ``store`` (conversation and message tables), ``platform`` (what the assistant reads from the rest of the
-platform), ``tools`` (the tool definitions and their read-only execution, proposal checks against the stage catalog),
-``llm`` (the client, system prompt and tool loop), ``service`` (the API's operations). Proposals are data: the user
-applies them on the canvas; the assistant never writes, runs or deploys anything.
+Conversations stay in the database while the plugin is not installed. Modules: ``store`` (tables, persistence),
+``platform`` (the read-only protocol) and ``contract`` (the service's interface and errors).
 """
 
-from backend.core.features.assistant.llm import AssistantNotConfiguredError, AssistantUnavailableError
+from backend.core.features.assistant.contract import (
+    ASSISTANT,
+    AssistantModel,
+    AssistantNotConfiguredError,
+    AssistantService,
+    AssistantUnavailableError,
+)
 from backend.core.features.assistant.platform import Platform
-from backend.core.features.assistant.service import AssistantService
 from backend.core.features.assistant.store import (
     AssistantStore,
     ConversationNotFoundError,
@@ -17,10 +22,10 @@ from backend.core.features.assistant.store import (
     get_assistant_store,
     reset_assistant_store,
 )
-from backend.core.features.assistant.tools import TOOLS, Toolbox
 
 __all__ = [
-    "TOOLS",
+    "ASSISTANT",
+    "AssistantModel",
     "AssistantNotConfiguredError",
     "AssistantService",
     "AssistantStore",
@@ -28,7 +33,6 @@ __all__ = [
     "ConversationNotFoundError",
     "Platform",
     "ProposalNotFoundError",
-    "Toolbox",
     "get_assistant_store",
     "reset_assistant_store",
 ]

@@ -118,6 +118,7 @@ def test_scratch_training_quantization_and_serving_context(raw_corpus, tmp_path)
         ),
         RunHooks(report=lambda p, m, x: messages.append(m), control=control),
     )
+    assert json.loads(json.dumps(result))["params"]["extras"]["ema_decay"] == 0  # open pages get it as JSON (ISS-0650)
     assert result["stopped_early"] is True and result["metrics"]["steps"] < 50
     assert (tmp_path / "model" / "config.json").exists()
     assert any("Step" in m for m in messages)
@@ -205,6 +206,24 @@ def test_inputs_wire_from_nearest_upstream_outputs_and_refs():
     ft.dataset_config.dataset_path = "@stage:collect:raw_data"  # explicit ref wins over nearest
     wired = resolve_job_inputs(ft, p, "ft")
     assert wired == {"base_model_config.model_path": "/model", "dataset_config.dataset_path": "/raw.json"}
+
+
+def test_a_student_is_taught_by_the_model_of_an_earlier_training_step():
+    def wired(distillation):
+        teacher, student = TrainingJob(), TrainingJob()
+        prep = PreprocessingJob()
+        p = _chain(
+            ("prep", NodeType.DATA_PROCESSING, prep),
+            ("teacher", NodeType.MODEL_TRAINING, teacher),
+            ("student", NodeType.MODEL_TRAINING, student),
+        )
+        p.nodes["prep"].metadata["output"] = {"output_path": "/rows"}
+        p.nodes["teacher"].metadata["output"] = {"model_path": "/big"}
+        student.config.distillation = distillation
+        return resolve_job_inputs(student, p, "student")
+
+    assert wired("logits")["config.teacher_model"] == "/big"
+    assert "config.teacher_model" not in wired("off") and "config.teacher_model" not in wired("self")
 
 
 def test_missing_required_input_has_a_clear_error():
@@ -302,7 +321,8 @@ def test_resume_from_outside_the_allowed_roots_is_refused():
         resolve_job_inputs(job, _chain(("t", NodeType.MODEL_TRAINING, job)), "t")
 
 
-def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path):
+@pytest.mark.parametrize("optimizer", ["sgd", "muon"])
+def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path, optimizer):
     from backend.core.engines.ml.modalities.text.tokenizer import train_tokenizer
     from backend.core.engines.ml.modalities.text.trainer import (
         LMTrainingParams,
@@ -318,7 +338,7 @@ def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path):
         return LMTrainingParams(
             dataset_path=data, output_dir=str(tmp_path / out), init="scratch", tokenizer_path=tok,
             n_layer=1, n_embd=32, n_head=2, max_steps=12, batch_size=2, max_length=32, learning_rate=1e-3,
-            num_epochs=50, optimizer="sgd", scheduler="cosine", mixed_precision="fp16", **extra,
+            num_epochs=50, optimizer=optimizer, scheduler="cosine", mixed_precision="fp16", **extra,
         )
 
     calls = {"n": 0}

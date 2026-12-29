@@ -25,14 +25,17 @@ from backend.api.schemas.workspace import (
     NOTIFICATIONS_EXAMPLE,
     SEARCH_EXAMPLE,
     OnboardingChecklist,
+    ProductTour,
     SearchGroup,
     SidebarSummary,
 )
 from backend.controllers.workspace_controller import WorkspaceController
 from backend.core.features.collaboration import kinds
+from backend.core.features.samples import guided_projects
 from backend.core.features.workspace import notifications as notification_rules
 from backend.core.features.workspace.overview import page
 from backend.core.features.workspace.store import get_workspace_store
+from backend.core.features.workspace.tour import product_tour
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity.auth import current_principal, current_project
 from backend.core.tenancy.preferences import get_preference_store
@@ -201,4 +204,21 @@ async def dismiss_onboarding(
     """ "Skip for now" on the first-run page: remembered for the caller on the server, so the projects home stops
     opening it by itself in every browser (ISS-0130). The checklist stays reachable."""
     checklist = await controller.dismiss_onboarding(current_principal(request), current_project(request))
+    return OnboardingChecklist.model_validate(checklist)
+
+
+@router.get("/onboarding/tour", response_model=ProductTour)
+async def get_tour() -> ProductTour:
+    """The product tour's screens and steps, in order, and the guided projects."""
+    guides = guided_projects()
+    return ProductTour.model_validate({**product_tour(), "guided_project": guides[0], "guided_projects": guides})
+
+
+@router.post("/onboarding/tour/complete", response_model=OnboardingChecklist)
+async def complete_tour(
+    request: Request, controller: WorkspaceController = Depends(get_workspace_controller)
+) -> OnboardingChecklist:
+    """The caller finished or skipped the product tour: it no longer starts by itself, in any browser. The Help menu
+    can still start it."""
+    checklist = await controller.complete_tour(current_principal(request), current_project(request))
     return OnboardingChecklist.model_validate(checklist)

@@ -111,12 +111,27 @@ actors (ISS-0102, ISS-0103).
 - TaskWizard `POST /model-studio/templates/{id}/instantiate` (`core/engines/model_studio/instantiate.py`: head width and
   table inputs read from the dataset, validated; no size options yet, ISS-0184).
 - Onboarding `GET /sample-projects` and `POST /sample-projects/{id}/instantiate` (`core/features/samples/`: generated data, a
-  sized graph and a saved pipeline; `job_id` is null because nothing is downloaded) and the new
+  sized graph and a saved pipeline; `job_id` is null because nothing is downloaded; since 2026-12-27 there is a sample for
+  every kind of data (`library.py`), with a saved data pipeline where the data steps read that kind, and
+  `tests/api/test_samples_run.py` runs each one to its end) and the new
   `POST /onboarding/dismiss` (`dismissed`, `dismissed_at` on `OnboardingChecklist`, table `user_preferences`,
   ISS-0179).
+- Onboarding product tour (ISS-0605): `GET /onboarding/tour` serves its screens and steps (`core/features/workspace/tour.py`;
+  a step's `target` names the sidebar element marked with `data-tour`, `page` is the page the UI opens for it, its `features`
+  are steps of their own, and each how-to instruction names the `controls` the UI marks on the page) and
+  `POST /onboarding/tour/complete` records that the caller finished or skipped it (`tour_completed`, `tour_completed_at`
+  on `OnboardingChecklist`, key `tour` of `user_preferences.preferences`). `tour_url` stays for an external tour.
+- Onboarding guided projects (ISS-0608, ISS-0610): `guided_projects` of `GET /onboarding/tour` holds the story and the
+  steps of each (`core/features/samples/guides.py`; `guided_project` is the first, for older clients). In a step, `stage`
+  is the form it fills in, `action` what its button does, `object` what it opens and `done_when` what the user has to do
+  before the next one (`stage_added` waits for the step's own `stage`, such as a plugin's; ISS-0640). Plugins add guided
+  projects through kind `content`. `POST /sample-projects/guided/start?guide_id=` creates the project with its model
+  graph (`graph_id` null when it has none), and its data unless the user imports it (`GET /sample-projects/guided/{guide_id}/data` is that file), and returns the settings
+  of the stages (`stages`) and the content of the buttons (`materials`). Names in braces there (`{recipe}`) stand for what
+  the user makes; the UI looks it up in the project's lists and keeps it with the progress in the browser.
 - ImportModel `GET /model-studio/import-sources`, `POST /model-studio/imports/analyses`, `POST /model-studio/imports`
   (`core/engines/model_import/`, table `model_import_analyses`; ISS-0175, gaps in ISS-0181).
-- Automations: all ten routes (`core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
+- Automations: all ten routes (the plugin `plugins/modelwright-automations` over `core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
   lifespan; ISS-0176, disabled types in ISS-0180).
 - CodeView `POST /model-studio/code-sync` (`core/engines/model_studio/code_sync.py`, ISS-0178; `report` is the validator
   report, ISS-0183).
@@ -136,7 +151,7 @@ Projects home: sidebar of projects, start cards for a new project, and a recent-
 | Endpoint | What the screen uses |
 |---|---|
 | `GET /projects` | Sidebar list and table rows: id, name, description, created_at, role (identity.projects_for). Search box filters this small list client-side. |
-| `GET /projects/templates` | 'Start a project' cards: id, label, description, icon, path, prefill (core/tenancy/project_templates.PROJECT_TEMPLATES). Rendered as served. |
+| `GET /projects/templates` | 'Start a project' cards: id, label, description, icon, path, pipeline_template_id (core/tenancy/project_templates.PROJECT_TEMPLATES). Rendered as served. |
 | `GET /system/info` | Footer 'Local · 2 workers': workers (PIPELINE_WORKERS). Busy/idle count and backend name need the extension below. The built sidebar reads the line from `executor` in the planned `GET /workspace/sidebar` contract. |
 
 **Extends**
@@ -170,6 +185,8 @@ Sheet to create a project with name, description, a starting point (template or 
 |---|---|---|
 | `GET /projects/templates` | add subtitle, kind and pipeline_template_id; add 'time_series' and 'copy' entries from the backend | core/tenancy/project_templates.py: new fields on ProjectTemplate; 'copy' is kind='copy' (UI then shows a project picker). Time series entry only when a time-series pipeline template exists, else disabled with disabled_reason. |
 | `POST /projects` | accept template_id, copy_from_project_id and member_ids; return where to open | routes/projects.create_project. template_id with a pipeline_template_id instantiates the template into a saved pipeline (see Workspace /pipelines/definitions). copy_from_project_id copies saved pipeline definitions only (not runs, datasets or graphs); caller needs read in the source project. member_ids: identity_store.set_member(role='developer') each, caller is admin of the new project. All in one request so a failure leaves no half-made project (delete on failure). |
+
+**As implemented (2026-12-27, ISS-0495):** `POST /projects` takes `template_id` (a start card with a `pipeline_template_id`) or `pipeline_template_id` (any available template of the gallery) and returns `pipeline_id`, null for an empty project. Templates that train a Model Studio graph also get a small generated dataset and a graph sized for it (`core/features/samples/starters.py`); the text templates collect their own data. `member_ids` are added as developers (ISS-0607). `copy_from_project_id` is not built.
 
 **New (planned)**
 
@@ -287,7 +304,6 @@ First-run home: detected hardware, a 3-step getting-started checklist, a tour, a
 
 **Open questions**
 
-- Tour ('Take the 2-minute tour'): static UI content or served steps? Not modelled here.
 - Sample data licensing/hosting: bundle in the image or download (needs network and the polite HTTP client)?
 
 ### Notifications
@@ -787,6 +803,7 @@ the training step reported; `name` is `Run #<run number>`; `recipe_hash` leaves 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
 | `GET /model-graphs/{graph_id}/diff` | Structural diff between two revisions (nodes by uid, settings, edges, size deltas) | GraphDiff | New core/engines/model_studio/diff.py: match nodes by uid per definition (d09 §5.3), compare params and incoming edges; analyze()+report() both sides for parameters, training_bytes_estimate (scaled to the same batch example) and node counts. Pure function, run with asyncio.to_thread. |
+| `GET /model-graphs/{graph_id}/diff?other_graph=<id>` | From this graph (`base`, its latest revision by default) to another graph of the project (`head`, a revision of that graph, its latest by default) | GraphDiff | Same function on two packages. `base.graph` and `head.graph` name the graphs. Nodes match by uid, so a graph created from a copy of the other's package lines up; graphs built apart show as added and removed nodes. 404 for a graph of another project. The screen opens it with `?view=diff&other=<id>`. |
 | `GET /model-graphs/{graph_id}/runs` | Pipeline runs that trained a revision of this graph, with headline metrics | list[GraphRun] | From run_store: steps of type model_graph whose settings.model_graph = graph_id (results.revision gives the pinned hash) and the training/evaluation steps downstream of them; metrics from the evaluation step; dataset and recipe hash from resolved inputs and training settings. Project filtered. |
 
 **Open questions**
@@ -796,12 +813,46 @@ the training step reported; `name` is `Run #<run number>`; `recipe_hash` leaves 
 - Run numbers ('Run #9') do not exist; executions have UUIDs and names. Use the execution name?
 - 'Compare Runs Trained on These' navigates to the CompareRuns screen (other group) with the two execution ids.
 
+### Experiments
+
+Train several model graphs with the same data, settings and seeds, and say whether one is really better. Doc Explainer
+calls these routes over HTTP to compare a paper's model with a reader's variant of it, so their paths and fields only
+grow.
+
+**Status (2026-12-26): implemented** (branch `feat/experiments`): `api/routes/experiments.py`, contracts in
+`api/schemas/experiments.py` and `api/schemas/studio_capabilities.py`; `core/features/experiments/` (`plan` checks a
+request, pins the graph revisions and counts parameters and operations; `runner` starts and watches the runs through the
+sweeps' launcher; `stats`; `views`; `store`: tables `experiments` and `experiment_runs`, Alembic 0036).
+
+| Endpoint | Purpose | Response | Backend notes |
+|---|---|---|---|
+| `GET /model-studio/capabilities` | What this server can train | StudioCapabilities | Programs and tasks from their registries, a hash of the component catalog, `check_graph_execution` for custom code, devices from torch (`controllers/studio_capabilities.py`). Not `GET /auth/capabilities`, which is what the caller may do. |
+| `POST /experiments` | Start one run per arm and seed | ExperimentAccepted (201) | An arm is a graph revision with optional setting overrides; it may not change the split, the target or the task. `max_steps` is 0 unless given. Runs start seed by seed, `parallel_runs` (1) at a time. |
+| `POST /experiments/estimate` | How long the same request would take | ExperimentEstimate | Times a few training steps of each arm on this server (`model_studio/compute.py`); nothing is started. Not for custom components, scikit-learn graphs or very large models: null. |
+| `GET /experiments/{experiment_id}` | Runs, each arm's mean, deviation and 95 % interval, and the paired difference to the baseline | Experiment | Paired t-test over the seeds; with fewer than 5 a percentile bootstrap interval and an exact sign-flip p-value. Parameters, estimated compute and time stand beside the metric, so a gain from a bigger model is visible. |
+| `POST /experiments/{experiment_id}/{action}` | Pause, resume or stop the whole experiment (action: pause\|resume\|stop) | Experiment | Finished runs are kept. |
+| `GET /experiments` | Experiments of the project, newest first | Page[ExperimentSummary] | `limit`, `cursor`. |
+
+Choices the request leaves open, settled here:
+
+- The baseline is the arm named in `baseline`, or the first arm.
+- `significant` means that the 95 % interval of the difference leaves out 0 and p < 0.05 (for the t-test these are the same
+  thing). It is null with one shared seed and never true with fewer than 5: two seeds agree in sign half the time by
+  chance, and a bootstrap interval alone would call that a difference.
+- `training_flops` counts matrix products, convolutions and attention of the forward pass, times 3 for training.
+- An experiment holds at most 10 arms and 20 seeds; labels and seeds are distinct.
+
+The Compare screen lists the project's experiments and opens one at `/compare?experiment=<id>`: each model's mean and
+interval, its difference to the baseline ("Not significant" when the interval holds 0, "Needs more seeds" under 5 seeds),
+size, compute and time, and pause, resume and stop. `POST /comparisons` saves an experiment with `experiment_id` in place
+of `run_ids`.
+
 ### Assistant
 
 On the Pipeline Canvas, a chat assistant drafts pipeline steps from a goal and explains and proposes fixes for problems; nothing changes until the user applies a proposal.
 
 **Status (2026-12-20): implemented** (branch `feat/assistant`). The four routes below are real (`api/routes/assistant.py`,
-contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend:
+contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend: the plugin `plugins/modelwright-assistant` over
 `core/features/assistant/` (`store`: tables `assistant_conversations` and `assistant_messages`, Alembic 0020, per
 project; `platform`: the read-only view of runs, datasets, model graphs and validation, implemented in
 `controllers/assistant_platform.py`; `tools`: the tool definitions and their execution; `llm`: the Anthropic Python SDK
@@ -820,17 +871,25 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   calling, a timeout answer **502** with a readable message and store nothing.
 - Model Studio gets the assistant too (context kind `model_graph`): the Assistant view in Studio's More… menu is the real
   panel (no `ComingSoon`); its proposals are shown and can be discarded, applying stays on the Pipeline Canvas.
+- Every screen (2026-12-29): a floating button in the app shell opens a chat with the context kind `page`
+  (`page: {path, title}` of the open screen, plus the canvas or graph it shows). One conversation per project and browser
+  tab, kept in `sessionStorage`. Sign-in answers and tokens in the address are not sent. Drafts open on the Pipeline Canvas
+  with the same conversation. The canvas and Model Studio register their own pane (`usePageAssistant`), which the button
+  opens instead. Code: `frontend/src/components/assistant/`.
+- Replies are Markdown (`components/assistant/Markdown.jsx`, all three chats). They are not trusted: HTML is shown as
+  text, images are only named, and only app paths, http(s) and mailto become links.
 - No streaming: one 201 response per message, as the contract says (ISS-0216).
 - Tools (all read-only, scoped to the caller's project): `list_stages`, `describe_stage`, `list_runs`, `explain_run`,
-  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`; and two that only shape the reply:
-  `propose_steps` (each step is checked against the stage catalog: unknown stage and out-of-range or unknown option values
-  are `error` problems, unknown config keys are dropped with a `warning`) and `suggest_followups`. Evidence
+  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`, `describe_screen` (how to use a screen, from the product tour's texts; the list of screens is in the system prompt); and two that only shape the reply:
+  `propose_steps` (each step is checked against the stage catalog: out-of-range or unknown option values
+  are `error` problems, unknown config keys are dropped with a `warning`; a draft with an unknown stage goes back to
+  the model with the valid ids) and `suggest_followups`. Evidence
   (`based_on`) records stage catalog, dataset and validation lookups.
 - Confirmation: the assistant never writes, runs or deploys. Proposals are data; the builder applies accepted steps
   client-side and records the decision with `PATCH .../proposals/{id}`; later replies see the decisions in their history.
 - Auth: the routes are `write` (they store messages), so viewers can read conversations but not chat. Starting a
   conversation and deciding a proposal are audited (`assistant_conversation_started`, `assistant_proposal_decided`).
-- Tested with a fake Anthropic client only (`tests/api/test_assistant.py`); no live call to the Claude API was made
+- Tested with a fake Anthropic client only (`tests/assistant/test_assistant.py`); no live call to the Claude API was made
   while building it.
 
 **Uses today**
@@ -916,6 +975,9 @@ Deep view of a dataset version: samples, statistics with histograms, quality che
 |---|---|---|---|
 | `GET /datasets/{dataset_id}/samples` | Samples tab: paged items of a version, filterable by label | Page[DatasetSampleRef] | Walks the version manifest; for tables returns rows with sample_id = row index and no content_url. |
 | `GET /datasets/{dataset_id}/samples/{sample_id}/content` | Bytes of one sample (image), with an optional thumbnail size | bytes (image/*) | FileResponse after checking the resolved path lies inside the dataset folder (same rule as _local_artifact). Thumbnails cached under var/temp. |
+| `GET /datasets/{dataset_id}/episodes` | Samples tab of a dataset of episodes or demonstrations: paged list with length, return, ending and instruction | DatasetEpisodes | `core/engines/datasets/episode_sets.py`; 404 for other kinds |
+| `GET /datasets/{dataset_id}/episodes/{episode}` | One episode to replay: action, reward, observation and frame URL of each step (at most 2000) | DatasetEpisode | as above |
+| `GET /datasets/{dataset_id}/episodes/{episode}/frames/{step}` | The picture of a step; several cameras side by side | bytes (image/png) | as above; read row by row from the `.npz` |
 | `GET /datasets/{dataset_id}/versions/{version}/diff` | Rows added/removed and schema changes against another version ('+1,204 rows −36 rows schema: + camera') | DatasetVersionDiff | Compare the two manifests (file hashes or row keys) and column sets. |
 
 **Open questions**
@@ -958,7 +1020,7 @@ Browse public hubs and connected storage, search Hugging Face datasets with lice
 
 Label images of an unlabelled dataset in an uncertainty-ordered queue, with model suggestions, labeler agreement, export and saving as a dataset version.
 
-**Implemented (2026-12-19):** every route below is real (`api/routes/labeling.py`, `core/features/labeling/`, schemas in `api/schemas/labeling.py`; d11 §8.1), plus `GET /labeling-tasks/{task_id}/items/{item_id}/content` (`?thumb=`), which serves the item's image or a table row as JSON (`LabelingItem.content_url`, `LabelingQueueItem.thumbnail_url`). Items come from an image folder or a CSV/Parquet table; `LabelingItem.width` and `height` are null for table rows. Agreement is Cohen's kappa (mean over labeler pairs). Suggestions are null unless the task names a loadable Model Studio classifier. Saving a version is a background job. Limits: ISS-0145 to ISS-0147, ISS-0151, ISS-0154.
+**Implemented (2026-12-19):** every route below is real (`api/routes/labeling.py`, `plugins/modelwright-labeling` over the store in `core/features/labeling/`, schemas in `api/schemas/labeling.py`; d11 §8.1), plus `GET /labeling-tasks/{task_id}/items/{item_id}/content` (`?thumb=`), which serves the item's image or a table row as JSON (`LabelingItem.content_url`, `LabelingQueueItem.thumbnail_url`). Items come from an image folder or a CSV/Parquet table; `LabelingItem.width` and `height` are null for table rows. Agreement is Cohen's kappa (mean over labeler pairs). Suggestions are null unless the task names a loadable Model Studio classifier. Saving a version is a background job. Limits: ISS-0145 to ISS-0147, ISS-0151, ISS-0154.
 
 **Uses today**
 
@@ -1101,6 +1163,7 @@ Browse a run's checkpoints by epoch with kept/pruned state and retention, resume
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
 | `GET /pipelines/executions/{execution_id}/checkpoints` | All checkpoints of a run's training step with metrics, size, state and the retention summary | CheckpointList | Today LM checkpoints live in <out>/checkpoints/checkpoint-<step> and are deleted after a completed run (core/engines/ml/modalities/text/trainer.py:483); graph training keeps one checkpoint.pt. Needs: keep checkpoints per retention policy, record each one (epoch, step, metrics, size, state) in a new run-store table, mark pruned ones as deleted. Register each kept one as a RunArtifact(kind='checkpoint') so download and lineage work. |
+| `GET /pipelines/executions/{execution_id}/pictures` | Pictures a generative model made while it trained, for the run page (d13 §16) | RunPictures | Each picture's `content_url` is a PNG |
 | `PUT /checkpoints/retention` | 'Retention…': the project's default checkpoint retention policy | CheckpointRetentionPolicy | Project-scoped setting; applied to new runs (recipe keep_best overrides). Needs the settings role in auth.action_for. |
 | `GET /checkpoints/retention` | Current project policy and quota | CheckpointRetentionPolicy | Quota from a new setting (per-project checkpoint quota). |
 | `POST /pipelines/executions/{execution_id}/checkpoints/{checkpoint_id}/promote` | 'Promote to model': register a checkpoint as a new model version with this run as lineage | ModelVersionSummary (201) | Delegates to the model registry (Models screen contract); writes a lineage edge checkpoint → model version. |
@@ -1203,7 +1266,7 @@ Line numbers are the stored row ids (increasing, not contiguous); cursors are `a
 
 PREVIEW: monitor a federated training job across sites (status, per-round global accuracy, per-site contributions) and edit its federated settings.
 
-**Still planned (2026-12-19):** no federated subsystem (ISS-0098).
+**Implemented:** every route below is real (`api/routes/federated.py`, `plugins/modelwright-federated` over the store in `core/features/federated/`, schemas in `api/schemas/federated.py`), plus `POST /federated-jobs`. Sites are simulated (ISS-0485).
 
 **Uses today**
 
@@ -1331,6 +1394,10 @@ Contract module: `api/planned/ship.py`.
   - *Views.* Guardrails over the current stage's candidate buckets; error tiles per version since the start (no
     agreement tile, ISS-0168); `GET /rollouts/{id}/metrics` gives per-version series of p95, p50 or error rate with
     at most 60 points.
+- Policy reports (2026-12-29): a plugin's stage that evaluates a policy writes its report with
+  `core/engines/ml/evaluation/policy_report.py`. `GET /evaluation/reports` lists it with `task: "policy"`: `dataset_name` is
+  the environment, `slices` are the conditions it was played in, and `compare_to=previous_version` takes the policy
+  evaluated before it in the same environment.
 - PDFs: `GET /evaluation/reports/{id}/pdf` and `GET /models/{name}/versions/{v}/card.pdf` render the screens' own
   views with `core/features/reports/` (a small flowing A4 layout on `matplotlib.backends.backend_pdf`, no pyplot, run in a
   worker thread); rendered on request, not stored (ISS-0174).
@@ -1645,7 +1712,7 @@ quotas and `COMPUTE_FAIR_SHARE_HOURS` editable through `PATCH /settings/runtime`
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
 | `GET /compute/backends` | Executors the platform knows, which one is active and which are planned (header line and 'Ray cluster backend · coming soon'). | list[ComputeBackend] | New core/pipeline/compute module. 'local' and 'shared_memory' from Settings.ORCHESTRATION_BACKEND (Literal in core/platform/config.py); planned backends in a PLANNED_BACKENDS list, like deployment PLANNED_TARGETS. Admin only (auth.require(principal,'admin')). |
-| `GET /compute/machines` | Machines that can run steps, with hardware, heartbeat state and current utilisation. | list[Machine] | local: one Machine for the API host from psutil + core/pipeline/execution/gpus.gpu_devices(). shared_memory: group SharedMemoryStore.list_worker_heartbeats() by machine_id; status 'lost' from stale_worker_ids(heartbeat_timeout_seconds). Workers must add hardware and usage to WorkerHeartbeat.metadata (new; runner.py / worker.py). Admin only. |
+| `GET /compute/machines` | Machines that can run steps, with hardware, heartbeat state and current utilisation. `local` marks the server's own machine, which needs no registration (`registered` null) unless `COMPUTE_REQUIRE_REGISTRATION` is on. | list[Machine] | local: one Machine for the API host from psutil + core/pipeline/execution/gpus.gpu_devices(). shared_memory: group SharedMemoryStore.list_worker_heartbeats() by machine_id; status 'lost' from stale_worker_ids(heartbeat_timeout_seconds). Workers must add hardware and usage to WorkerHeartbeat.metadata (new; runner.py / worker.py). Admin only. |
 | `POST /compute/machines/registrations` | 'Register Machine…': returns the command a new machine runs to join the shared worker queue. | MachineRegistration (201) | Builds the `python -m backend.core.pipeline.engine.orchestration.runner pipeline-worker` command with REDIS_URL (credentials masked; mask_url_credentials in core/platform/settings_catalog.py) and a new short-lived join token. 409 when ORCHESTRATION_BACKEND=local. Admin only; write an audit event. |
 | `GET /compute/utilization` | Per-machine utilisation time series for the chart. | list[MachineUtilizationSeries] | New sampler (background task in the lifespan, plus the worker heartbeats) stores one sample per machine every 5 min in the run store (new table + Alembic revision in core/platform/database/migrations/), with 7-day retention. Machines with no GPU are left out for metric=gpu. |
 | `GET /compute/costs` | This month's compute cost by project, against the workspace budget. | ComputeCostReport | Implemented (2026-12-19, `core/pipeline/compute/costs.py`): GPU-hours of model steps from run step times and GPU utilisation samples, × one rate (`COMPUTE_GPU_HOUR_RATE`, `COMPUTE_CURRENCY`, `COMPUTE_MONTHLY_BUDGET` settings). Per-machine and electricity rates need the machine of each step (ISS-0185). 'basis' text comes from the backend. |
@@ -1681,8 +1748,10 @@ Manage workspace members and their roles, pending invites and API tokens, and sh
 | `GET /auth/users` | EXTEND the existing response: each user also gets kind, gpu_hours_month and gpu_quota_hours (TeamMember). | identity.user_dict gains kind ('service_account' when created without email by an admin; new column or derived) and the usage fields from the same accounting as GET /compute/costs (core/pipeline/compute). Existing callers keep working (fields only added). |
 
 **New (implemented)**: invites are served by `api/routes/auth.py` from the identity store (table `invites`,
-migration 0012); admins only. There is no mail sender, so the create and resend responses carry `accept_url` once
-(the screen shows it to copy); the link's one-time token goes to the open `POST /auth/invites/accept` with a name,
+migration 0012); admins only. The create and resend responses carry `accept_url` once, and email it when a mail server
+is set (`SMTP_HOST`, `core/platform/mail.py`): `emailed` is true, false with `email_error`, or null when email is not
+set up. The screen shows the link to copy in every case. It opens the UI's `/invite` page (`pages/AcceptInvite.jsx`) on the address the admin's
+browser is on, with the one-time token in the fragment; the page sends it to the open `POST /auth/invites/accept` with a name,
 which creates a local user with the invited role and email and returns their first API token. Resend issues a new
 token (the old link stops working); invites last 14 days. Gaps: ISS-0082.
 
@@ -1692,14 +1761,13 @@ token (the old link stops working); invites last 14 days. Gaps: ISS-0082.
 |---|---|---|---|
 | `GET /auth/invites` | Pending invites. | list[Invite] | New invites table in the identity store (Alembic revision, core/platform/database/migrations/). Admin only (path is under /auth/, so auth.action_for already treats writes as admin). |
 | `POST /auth/invites` | 'Invite…': invite an email address with a role. | Invite (201) | Stores the invite; on first OIDC sign-in with a matching verified email (identity.upsert path) the user gets the invited role and the invite is marked accepted. Without OIDC, accept_url carries a one-time token that creates a local user and returns an API token. 409 if a user with that email exists. Audit event. |
-| `POST /auth/invites/{invite_id}/resend` | Resend an invite (new token, new sent_at). | Invite | Rotates the invite token. Email delivery needs a mail sender; there is none today. |
+| `POST /auth/invites/{invite_id}/resend` | Resend an invite (new token, new sent_at). | Invite | Rotates the invite token. Emails it like the first. |
 | `DELETE /auth/invites/{invite_id}` | Cancel an invite. |  (204) | Deletes or marks cancelled; the accept link stops working. |
 
 **Open questions**
 
 - The mockup's roles are Owner / Editor / Viewer; the backend has viewer / developer / maintainer / admin. The UI should show the backend roles from GET /auth/config; confirm the mockup labels are only illustrative.
 - Is this screen about platform users (GET /auth/users) or members of the current project (GET /projects/{id}/members)? This contract assumes platform users, since the screen sits under 'Workspace settings'.
-- Invites by email need an SMTP sender, and there is none. Should the first version show the accept link for the admin to copy?
 - Where are GPU quotas set? The mockup shows usage against a quota but no editor; PATCH /auth/users could accept gpu_quota_hours.
 
 ### Secrets
@@ -1721,7 +1789,8 @@ or logged. Maintainers and above list and change secrets (`/secrets` writes map 
 `auth.action_for`). One rotation policy for all secrets: `SECRET_ROTATION_DAYS` (0 = none). Use log: a step whose
 settings contain `secret://NAME` resolves it when it starts (`core/tenancy/secrets/runtime.with_secrets`, around every stage
 handler, next to `with_artifacts`); the read, or the denial for another stage or run, is recorded, and a denial fails
-the step. Stage code reads a value with `step_secret(name)`; no built-in stage consumes one yet (ISS-0081).
+the step. Stage code reads a value with `step_secret(name)`. The stages that read or publish Hub repositories, cloud deployments
+and text generators take such a reference.
 
 | Endpoint | Purpose | Response | Backend notes |
 |---|---|---|---|
@@ -1756,6 +1825,8 @@ Install plugin packages, see what each one provides and whether it is compatible
 |---|---|---|---|
 | `GET /plugins` | Installed plugins, the platform plugin API version and the plugin kinds (the filter tabs). | PluginCatalog | New core/plugins module (d18 §6). The control plane reads only stored manifests (JSON), never imports plugin code (d17 §10). Kinds come from a backend list, not the frontend. |
 | `POST /plugins` | 'Install from Package…': a package name, wheel URL or git URL. | JobAccepted (202) | New job type plugin_install: installs in a sandbox container, reads entry points (group 'modelwright.plugins'), runs plugin self-tests, stores manifests, digests and requested permissions. Admin only; audit event 'plugin_installed'. The plugin starts disabled. |
+| `DELETE /plugins/{plugin_id}` | Uninstall a plugin: unloaded, off the list, its approvals forgotten. | 204 | 404 unknown; 409 while a loaded plugin requires it. The folder of one installed from the screen is deleted; one in the server's image is marked `removed` in `state.json`, and `POST /plugins/available/{name}/install` or `POST /plugins` brings it back without a download. Changes of plugins are audited (`plugin_installed`, `plugin_changed`, `plugin_uninstalled`). |
+| `POST /plugins/{plugin_id}/update` | Replace the copy of a plugin installed from the screen with the platform's own code. | Plugin (202) | 404 unknown; 409 when it is up to date, part of the server's image, or cannot be installed here. Runs in the background; `update` of `GET /plugins` is set while the copy differs from the platform's sources (compared file by file) and says how the update goes. Running workers load the new copy at their next step that needs a plugin. Admin only; audit event. |
 | `PATCH /plugins/{plugin_id}` | Enable or disable a plugin, and approve the permissions its manifest asks for. | Plugin | 409 if incompatible, or if enabling while a requested permission is not approved. Enabling adds its items to the component catalog and stage catalog. Admin only; audit event. |
 
 **Open questions**

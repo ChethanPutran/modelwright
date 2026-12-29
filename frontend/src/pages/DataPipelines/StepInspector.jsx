@@ -1,7 +1,7 @@
 // The selected data step in the inspector pane (DataPipeline design): its settings (fields from GET
 // /data-pipelines/steps), what it produced, and the diagnostics the last preview reported for it.
 import { Box, Button, Typography } from '@mui/material';
-import { Callout, InspectorPane } from '../../components/ui';
+import { Callout, DesignIcon, InspectorPane } from '../../components/ui';
 import SchemaFields from '../../components/ui/SchemaFields.jsx';
 import { fieldLabelSx } from '../../components/ui/compactStyles';
 import { formatAgo } from '../../utils/format';
@@ -19,7 +19,7 @@ const Row = ({ label, children, color }) => (
 function Header({ node, spec }) {
   return (
     <>
-      <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: categoryColor(spec?.category), flexShrink: 0 }} />
+      <DesignIcon name={spec?.icon || 'datapipe'} size={14} color={categoryColor(spec?.category)} />
       <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }} noWrap>{node?.title || 'Step'}</Typography>
       <Box sx={{ flexGrow: 1 }} />
       {spec && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{spec.category.charAt(0).toUpperCase() + spec.category.slice(1)}</Typography>}

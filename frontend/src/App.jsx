@@ -9,6 +9,7 @@ import Navigation from './components/Navigation.jsx';
 import { lightTheme, darkTheme, globalStyles } from './components/Theme.jsx';
 import { WebSocketProvider } from './context/WebSocketContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
+import { currentStep, useTourStore } from './components/tour/tourStore.js';
 import './App.css';
 import { isProjectChosen } from './services/project.js';
 
@@ -57,6 +58,7 @@ const Sweeps = lazy(() => import('./pages/Sweeps'));
 const Pipelines = lazy(() => import('./pages/Pipelines'));
 const PipelineOverview = lazy(() => import('./pages/Pipelines/Overview.jsx'));
 const Checkpoints = lazy(() => import('./pages/Runs/Checkpoints'));
+const CheckpointRuns = lazy(() => import('./pages/Runs/Checkpoints/RunList'));
 const FailedRun = lazy(() => import('./pages/Runs/FailedRun'));
 const Lineage = lazy(() => import('./pages/Runs/Lineage'));
 const Compare = lazy(() => import('./pages/Runs/Compare'));
@@ -70,6 +72,9 @@ function App() {
     if (saved) return saved === 'dark';
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
+
+  // The tour's steps open every page, also before a project is chosen (they then show the default project).
+  const touring = useTourStore((s) => Boolean(currentStep(s)));
 
   const toggleTheme = () => {
     const next = !isDarkMode;
@@ -102,7 +107,7 @@ function App() {
               <Suspense fallback={<LinearProgress />}>
               {/* A browser that has not opened a project yet starts on the projects page (ISS-0057), or on the
                   welcome page the projects home opens on a first run. */}
-              {!isProjectChosen() ? (
+              {!isProjectChosen() && !touring ? (
               <Routes>
                 <Route path="/welcome" element={<Onboarding />} />
                 <Route path="*" element={<Projects />} />
@@ -146,6 +151,7 @@ function App() {
                 <Route path="/pipelines/:pipelineId/overview" element={<PipelineOverview />} />
                 <Route path="/sweeps" element={<Sweeps />} />
                 <Route path="/sweeps/:sweepId" element={<Sweeps />} />
+                <Route path="/checkpoints" element={<CheckpointRuns />} />
                 <Route path="/runs/:executionId/checkpoints" element={<Checkpoints />} />
                 <Route path="/runs/:executionId/failure" element={<FailedRun />} />
                 <Route path="/lineage" element={<Lineage />} />

@@ -51,9 +51,9 @@ export default function StepPalette({ specs, onAdd, disabled, given, givenBy }) 
                     onDoubleClick={() => !off && onAdd(s.id)}
                     sx={{ ...ROW, cursor: off ? 'not-allowed' : 'grab', opacity: off || misfit ? 0.5 : 1 }}
                   >
-                    <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: categoryColor(s.category), flexShrink: 0 }} />
-                    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{s.name}</Box>
-                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 10, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
+                    <DesignIcon name={s.icon} size={14} color={categoryColor(s.category)} />
+                    <Box component="span" title={s.name} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</Box>
+                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
                   </Box>
                 </Tooltip>
               );

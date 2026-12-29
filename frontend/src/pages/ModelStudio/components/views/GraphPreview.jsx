@@ -36,7 +36,7 @@ const PreviewNode = memo(({ data }) => {
         <Box
           component="span"
           sx={{
-            position: 'absolute', top: -9, right: 8, px: 0.75, borderRadius: '4px', fontSize: 10, fontWeight: 600,
+            position: 'absolute', top: -9, right: 8, px: 0.75, borderRadius: '4px', fontSize: 11, fontWeight: 600,
             bgcolor: tone || 'text.secondary', color: 'background.paper',
           }}
         >
@@ -101,7 +101,7 @@ function Graph({ nodes, edges, onNodeClick }) {
       source: e.source,
       target: e.target,
       label: e.label,
-      labelStyle: { fontFamily: 'monospace', fontSize: 10, fill: e.tone ? colour(e.tone) : theme.palette.text.secondary },
+      labelStyle: { fontFamily: 'monospace', fontSize: 11, fill: e.tone ? colour(e.tone) : theme.palette.text.secondary },
       labelBgStyle: { fill: theme.palette.background.paper },
       labelBgPadding: [4, 2],
       labelBgBorderRadius: 4,
@@ -121,10 +121,10 @@ function Graph({ nodes, edges, onNodeClick }) {
       nodesConnectable={false}
       edgesFocusable={false}
       fitView
-      fitViewOptions={{ padding: 0.15, minZoom: 0.6, maxZoom: 1 }}
+      fitViewOptions={{ padding: '7%', minZoom: 0.6, maxZoom: 1 }}
       minZoom={0.2}
       proOptions={{ hideAttribution: true }}
-      colorMode={theme.palette.mode}
+      forceColorMode={theme.palette.mode}
     >
       <Background gap={18} />
     </ReactFlow>

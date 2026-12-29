@@ -3,3 +3,11 @@ export const COMPACT_TABLE_SX = {
   '& th': { bgcolor: 'transparent', p: '6px 8px', borderBottomColor: 'divider', lineHeight: 'normal' },
   '& td': { p: '7px 8px', borderBottomColor: 'gridline', fontVariantNumeric: 'tabular-nums', lineHeight: 'normal' },
 };
+
+// A list screen's table with no icon button in its rows (Recipes rows end with one, 32 px high): rows are as tall as
+// Recipes rows so every list reads the same.
+export const LIST_TABLE_SX = { '& tbody td': { height: 51, boxSizing: 'border-box' } };
+
+// The body of a panel that holds a list table edge to edge: no space under the last row, and no line under it, so the
+// row meets the box boundary.
+export const LIST_PANEL_BODY_SX = { px: 0, pb: 0, '& tbody tr:last-child td': { borderBottom: 0 } };

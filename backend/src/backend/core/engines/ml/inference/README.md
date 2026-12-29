@@ -18,7 +18,7 @@ Batch inference: a stored model over a dataset, written to predictions.jsonl.
 
 ### Used by other packages (its public interface)
 
-`batch.PREDICTIONS_FILE`, `batch.run_batch_inference`, `config.BatchInferenceConfig`
+`batch.PREDICTIONS_FILE`, `batch.model_kind`, `batch.run_batch_inference`, `config.BatchInferenceConfig`
 
 ### Depends on
 
@@ -34,8 +34,9 @@ None.
 
 ### Tests
 
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

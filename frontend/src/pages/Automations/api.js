@@ -4,6 +4,8 @@ import { apiService } from '../../services/api';
 const path = (id) => `/automations/${encodeURIComponent(id)}`;
 
 export const getCatalog = () => apiService.request('/automations/catalog');
+/** Ready-made drafts (trigger, conditions, actions) to start an automation from. */
+export const getTemplates = () => apiService.request('/automations/templates');
 export const listAutomations = () => apiService.request('/automations');
 export const getAutomation = (id) => apiService.request(path(id));
 export const listRuns = (id, limit = 20) => apiService.request(`${path(id)}/runs`, { params: { limit } });
@@ -13,6 +15,7 @@ export const toggleAutomation = (id, enabled) => apiService.request(path(id), { 
 export const deleteAutomation = (id) => apiService.request(path(id), { method: 'DELETE' });
 export const runNow = (id) => apiService.request(`${path(id)}/runs`, { method: 'POST' });
 export const listDatasets = () => apiService.listDatasets();
+export const listDeployments = () => apiService.request('/deployment/deployments', { params: { limit: 50 } });
 export const listPipelines = () => apiService.request('/pipelines/definitions');
 
 /** The write body (AutomationWrite) for an automation being edited. */

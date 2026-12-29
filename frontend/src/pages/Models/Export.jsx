@@ -3,7 +3,7 @@
 // export saved as an artifact.
 import { useCallback, useState } from 'react';
 import { Alert, Box, Button, Dialog } from '@mui/material';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SegmentedControl } from '../../components/ui';
 import { catalogDefaults } from '../../components/ui/catalogFields';
 import { useApiData } from '../../hooks/useApiData';
@@ -36,7 +36,7 @@ const Check = ({ checked, onChange, label, disabled }) => (
          sx={{ position: 'absolute', opacity: 0, width: 0, height: 0 }} />
     <Box component="span" aria-hidden sx={{
       width: 14, height: 14, borderRadius: '3px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: 10, ...(checked ? { bgcolor: 'primary.main', color: 'primary.contrastText' } : { border: 1, borderColor: 'line.frame' }),
+      fontSize: 11, ...(checked ? { bgcolor: 'primary.fill', color: 'primary.contrastText' } : { border: 1, borderColor: 'line.frame' }),
     }}>{checked ? '✓' : ''}</Box>
     {label}
   </Box>
@@ -99,7 +99,12 @@ function FormatOptions({ format, values, setValues }) {
   const set = (key, value) => setValues({ ...values, [key]: value });
   const check = format.check;
   if (format.status !== 'supported') {
-    return <Box sx={{ fontSize: 12, color: 'text.secondary' }}>{statusText(format)}</Box>;
+    return (
+      <Box sx={{ fontSize: 12, color: 'text.secondary', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px' }}>
+        {statusText(format)}
+        {format.plugin && <Button size="small" variant="outlined" component={Link} to="/plugins">Open Plugins</Button>}
+      </Box>
+    );
   }
   return (
     <>

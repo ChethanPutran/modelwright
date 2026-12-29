@@ -11,26 +11,21 @@ dependencies = [
     "aiohttp==3.14.5",
     "aiosqlite>=0.21",
     "alembic==1.18.4",
-    "anthropic>=2.23.0",
     "asyncpg==0.31.0",
     "av>=19.1.0",
     "beautifulsoup4==4.14.3",
     "boto3>=1.45.3",
-    "celery==5.6.2",
+    "cryptography>=50.0.1",
     "datasets==5.2.0",
-    "faiss-cpu>=1.15.1",
+    "docker>=7.1",
     "fastapi==0.168.2",
     "httpx==0.28.1",
-    "mlflow>=3.16.1",
+    "matplotlib>=3.10",
     "numpy==2.4.1",
     "nvidia-ml-py>=13.580",
-    "onnx>=1.23.0",
-    "onnxruntime>=1.30.0",
-    "onnxscript>=0.7.2",
     "pandas==2.3.3",
     "peft==0.18.1",
     "pillow>=12.3.0",
-    "plotly>=7.1.0",
     "psutil==7.2.1",
     "pydantic==2.12.5",
     "pydantic-settings==2.16.4",
@@ -44,10 +39,9 @@ dependencies = [
     "rouge>=1.0.1",
     "rouge-score>=0.1.2",
     "scikit-learn>=1.9.1",
-    "sentence-transformers>=6.1.0",
     "sentencepiece==0.2.1",
     "skops>=0.15.0",
-    "sqlalchemy==2.0.23",
+    "sqlalchemy==2.0.59",
     "sympy>=1.13",
     "tokenizers==0.23.3",
     "tqdm==4.67.1",
@@ -63,13 +57,6 @@ dependencies = [
 cpu = ["torch==2.14.0", "torchvision==0.29.2"]
 cu = ["torch==2.14.0", "torchvision==0.29.2"]
 gpu = ["torch==2.14.0", "torchvision==0.29.2"]
-boosting = [
-    "lightgbm>=4.7.0",
-    "xgboost>=3.4.1",
-]
-kubernetes = [
-    "kubernetes>=31",
-]
 deepspeed = [
     "deepspeed>=0.20.3",
 ]
@@ -79,13 +66,40 @@ deepspeed = [
 plugin-polars = ["modelwright-polars"]
 plugin-spark = ["modelwright-spark"]
 plugin-web-text = ["modelwright-web-text"]
+plugin-rl = ["modelwright-rl"]
+plugin-robotics = ["modelwright-robotics"]
+plugin-sciml = ["modelwright-sciml"]
+plugin-onnx = ["modelwright-onnx"]
+plugin-graph = ["modelwright-graph"]
+plugin-3d = ["modelwright-3d"]
+plugin-timeseries = ["modelwright-timeseries"]
+plugin-audio = ["modelwright-audio"]
+plugin-video = ["modelwright-video"]
+plugin-vision = ["modelwright-vision"]
+plugin-generative = ["modelwright-generative"]
+plugin-llm = ["modelwright-llm"]
+plugin-scrapers = ["modelwright-scrapers"]
+plugin-hubs = ["modelwright-hubs"]
+plugin-labeling = ["modelwright-labeling"]
+plugin-datagen = ["modelwright-datagen"]
+plugin-cloud = ["modelwright-cloud"]
+plugin-distributed = ["modelwright-distributed"]
+plugin-mlflow = ["modelwright-mlflow"]
+plugin-serving-pro = ["modelwright-serving-pro"]
+plugin-boosting = ["modelwright-boosting"]
+plugin-federated = ["modelwright-federated"]
+plugin-classroom = ["modelwright-classroom"]
+plugin-assistant = ["modelwright-assistant"]
+plugin-automations = ["modelwright-automations"]
+# The plugins most people want, in one extra (D27 §7): `uv sync --extra cpu --extra common`. scripts/start_backend.sh
+# installs it. The others are on the Plugins screen or have their own extra above.
+common = [
+    "backend[plugin-generative,plugin-vision,plugin-audio,plugin-video,plugin-graph,plugin-llm,plugin-scrapers,plugin-hubs,plugin-datagen,plugin-onnx]",
+]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
     "google-cloud-storage>=3",
-]
-diffusion = [
-    "diffusers>=0.43",
 ]
 
 [project.scripts]
@@ -99,7 +113,11 @@ build-backend = "uv_build"
 dev = [
     "import-linter>=2.0",
     "mypy>=2.5.0",
+    "pytest-split>=0.11.0",
+    "pytest-testmon>=2.4.2",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
+    "timm>=1.0.32",
 ]
 
 [tool.mypy]
@@ -122,6 +140,31 @@ conflicts = [
 modelwright-polars = { path = "../plugins/modelwright-polars", editable = true }
 modelwright-spark = { path = "../plugins/modelwright-spark", editable = true }
 modelwright-web-text = { path = "../plugins/modelwright-web-text", editable = true }
+modelwright-rl = { path = "../plugins/modelwright-rl", editable = true }
+modelwright-robotics = { path = "../plugins/modelwright-robotics", editable = true }
+modelwright-sciml = { path = "../plugins/modelwright-sciml", editable = true }
+modelwright-onnx = { path = "../plugins/modelwright-onnx", editable = true }
+modelwright-graph = { path = "../plugins/modelwright-graph", editable = true }
+modelwright-3d = { path = "../plugins/modelwright-3d", editable = true }
+modelwright-timeseries = { path = "../plugins/modelwright-timeseries", editable = true }
+modelwright-audio = { path = "../plugins/modelwright-audio", editable = true }
+modelwright-video = { path = "../plugins/modelwright-video", editable = true }
+modelwright-vision = { path = "../plugins/modelwright-vision", editable = true }
+modelwright-generative = { path = "../plugins/modelwright-generative", editable = true }
+modelwright-llm = { path = "../plugins/modelwright-llm", editable = true }
+modelwright-scrapers = { path = "../plugins/modelwright-scrapers", editable = true }
+modelwright-hubs = { path = "../plugins/modelwright-hubs", editable = true }
+modelwright-labeling = { path = "../plugins/modelwright-labeling", editable = true }
+modelwright-datagen = { path = "../plugins/modelwright-datagen", editable = true }
+modelwright-cloud = { path = "../plugins/modelwright-cloud", editable = true }
+modelwright-distributed = { path = "../plugins/modelwright-distributed", editable = true }
+modelwright-mlflow = { path = "../plugins/modelwright-mlflow", editable = true }
+modelwright-serving-pro = { path = "../plugins/modelwright-serving-pro", editable = true }
+modelwright-boosting = { path = "../plugins/modelwright-boosting", editable = true }
+modelwright-federated = { path = "../plugins/modelwright-federated", editable = true }
+modelwright-classroom = { path = "../plugins/modelwright-classroom", editable = true }
+modelwright-assistant = { path = "../plugins/modelwright-assistant", editable = true }
+modelwright-automations = { path = "../plugins/modelwright-automations", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -11,6 +11,10 @@ from pydantic import BaseModel, Field, model_validator
 from backend.api.schemas.base import Page
 from backend.api.schemas.data_pipelines import DataInputColumns
 from backend.api.schemas.datasets import (
+    DatasetEda,
+    DatasetEpisode,
+    DatasetEpisodes,
+    DatasetKind,
     DatasetProfile,
     DatasetQualityCheck,
     DatasetRows,
@@ -48,7 +52,7 @@ class Dataset(BaseModel):
     id: str
     name: str = Field(..., description="Uploaded file name")
     path: str = Field(..., description="Server path to give a pipeline stage as its input")
-    kind: Literal["table", "time_series", "text", "image_folder", "folder", "file"]
+    kind: DatasetKind
     kind_label: str = Field("", description="Display name of kind (filled in from kind)")
     kind_short_label: str = Field("", description="The kind in a word, for lists ('Images'; filled in from kind)")
     title: str = Field("", description="The name without its file extension, for lists (filled in from name)")
@@ -183,6 +187,23 @@ async def get_dataset_profile(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.get("/{dataset_id}/eda", response_model=DatasetEda)
+async def get_dataset_eda(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """Suggested charts for exploring one version, chosen by what it holds (tables: missing values, distributions,
+    box plots, class balance and the strongest pair; time series; text; images), as generic chart specs."""
+    try:
+        return await controller.eda(dataset_id, current_project(request), version)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    except ProfileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.get("/{dataset_id}/columns", response_model=DataInputColumns)
 async def get_dataset_columns(
     dataset_id: str,
@@ -308,7 +329,7 @@ async def get_sample_content(
     thumb: int | None = Query(None, ge=1, description="longest side in px; omit for the original"),
     controller: DatasetController = Depends(get_dataset_controller),
 ) -> Response:
-    """The bytes of one sample, or a PNG thumbnail of an image."""
+    """The bytes of one sample, or a thumbnail: a PNG of an image, a short loop of a video."""
     try:
         file = await controller.sample_file(dataset_id, current_project(request), sample_id, version)
         if thumb is None:
@@ -317,6 +338,53 @@ async def get_sample_content(
     except (DatasetError, SampleNotFoundError) as exc:
         raise _missing(exc) from exc
     return Response(content=data, media_type=media_type)
+
+
+@router.get("/{dataset_id}/episodes", response_model=DatasetEpisodes)
+async def get_dataset_episodes(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    limit: int = Query(DEFAULT_ITEM_PAGE, ge=1, le=MAX_PAGE),
+    cursor: str | None = Query(None, pattern=r"^\d{1,9}$"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """The episodes of a dataset of episodes or demonstrations: length, return, whether it ended well, instruction."""
+    try:
+        return await controller.episodes(dataset_id, current_project(request), version, int(cursor or 0), limit)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+
+
+@router.get("/{dataset_id}/episodes/{episode}", response_model=DatasetEpisode)
+async def get_dataset_episode(
+    dataset_id: str,
+    episode: int,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """One episode to replay: each step's action, reward, observation and picture."""
+    try:
+        return await controller.episode(dataset_id, current_project(request), version, episode)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+
+
+@router.get("/{dataset_id}/episodes/{episode}/frames/{step}", response_class=Response)
+async def get_episode_frame(
+    dataset_id: str,
+    episode: int,
+    step: int,
+    request: Request,
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> Response:
+    """The picture of one step, as a PNG: what every camera saw, side by side."""
+    try:
+        data = await controller.episode_frame(dataset_id, current_project(request), episode, step)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    return Response(content=data, media_type="image/png")
 
 
 @router.get("/{dataset_id}/versions/{version}/diff", response_model=DatasetVersionDiff, response_model_by_alias=True)

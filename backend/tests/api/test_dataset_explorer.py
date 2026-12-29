@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
+from first_party_plugins import use
 from PIL import Image
 
 from backend.api.routes import datasets as dataset_routes
@@ -123,6 +124,32 @@ def test_samples_page_filter_and_serve_bytes_and_thumbnails(client: TestClient) 
     assert small.headers["content-type"] == "image/png" and max(Image.open(io.BytesIO(small.content)).size) == 8
     assert _get(client, f"{dataset}/samples/s_000000000000/content").status_code == 404
     assert _get(client, f"{dataset}/samples", cursor="x").status_code == 422
+
+
+def test_videos_have_classes_and_moving_thumbnails(client: TestClient) -> None:
+    use("modelwright-video")
+    from modelwright_video.data_balls import CLIPS_PER_MOTION, moving_balls_zip
+
+    dataset = _upload(client, *moving_balls_zip())
+    summary = _get(client, dataset).json()
+    assert (summary["kind"], summary["modality"], summary["class_count"]) == ("video_folder", "video", 4)
+    assert summary["item_count"] == 4 * CLIPS_PER_MOTION
+    assert [c["name"] for c in _get(client, f"{dataset}/statistics").json()["classes"]] == ["down", "left", "right", "up"]
+    [clip] = _get(client, f"{dataset}/samples", label="left", limit=1).json()["items"]
+    small = client.get(clip["content_url"], params={"thumb": 32})
+    loop = Image.open(io.BytesIO(small.content))
+    assert small.headers["content-type"] == "image/webp" and max(loop.size) == 32
+    assert loop.n_frames == 8 and loop.info["loop"] == 0
+
+
+def test_a_broken_video_has_no_thumbnail(client: TestClient) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("a/x.mp4", b"not a video")
+        archive.writestr("b/y.mp4", b"not a video")
+    dataset = _upload(client, "broken.zip", buffer.getvalue())
+    [clip] = _get(client, f"{dataset}/samples", label="a").json()["items"]
+    assert client.get(clip["content_url"], params={"thumb": 32}).status_code == 404
 
 
 def test_version_diff_counts_files_and_records_and_columns(client: TestClient) -> None:

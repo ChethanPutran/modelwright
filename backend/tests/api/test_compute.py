@@ -11,11 +11,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from first_party_plugins import without_plugin_entries
 
 from backend.common.enums import NodeStatus
 from backend.core.pipeline.compute import hardware, samples, service
 from backend.core.pipeline.engine.control import controls, node_key
 from backend.core.pipeline.engine.orchestration.models import WorkerHeartbeat
+from backend.core.platform import backends
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import auth
@@ -45,9 +47,30 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 
 def test_backends_mark_the_configured_executor_active(client: TestClient) -> None:
-    states = {b["id"]: b["state"] for b in client.get("/api/v1/compute/backends").json()}
-    assert states.pop("ray") in ("available", "unavailable")  # depends on whether ray is installed here
-    assert states == {"local": "active", "shared_memory": "available"}
+    with without_plugin_entries("execution_backend"):
+        rows = {b["id"]: b for b in client.get("/api/v1/compute/backends").json()}
+    assert "Distributed plugin" in rows["ray"]["description"]
+    assert {i: b["state"] for i, b in rows.items()} == {
+        "local": "active",
+        "shared_memory": "available",
+        "ray": "unavailable",
+    }
+
+
+def test_a_runtime_whose_plugin_is_missing_names_it(client: TestClient) -> None:
+    with without_plugin_entries("compute_runtime"):
+        rows = {r["id"]: r for r in client.get("/api/v1/compute/runtimes").json()}
+    assert [i for i, r in rows.items() if r["available"]] == ["auto", "process", "docker"]
+    assert "Distributed plugin" in rows["kubernetes"]["reason"]
+
+
+def test_a_server_set_to_a_missing_plugins_backend_says_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(backends, "load_plugins", lambda: None)
+    with (
+        without_plugin_entries("execution_backend"),
+        pytest.raises(backends.UnknownBackendError, match=r"Distributed plugin.*--extra plugin-distributed"),
+    ):
+        backends.execution_backend("ray")
 
 
 def test_local_mode_lists_this_machine(client: TestClient) -> None:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -88,16 +88,30 @@ async def compute_backends(principal: Principal = Depends(auth.current_principal
     return [ComputeBackend.model_validate(b) for b in service.backends()]
 
 
+async def _with_registration(
+    found: list[dict[str, Any]], registrations: RegistrationStore, nodes: PlanPublisher
+) -> list[dict[str, Any]]:
+    """The machines with ``local`` and ``registered``. The server's own machine (its node was added as "This machine")
+    needs no join token, so it is unregistered only when every machine must register (ISS-0676)."""
+    registered = await registrations.registered_machines()
+    local = {node.id for node in await nodes.store.nodes() if node.kind == "local"}
+    exempt = set() if settings.COMPUTE_REQUIRE_REGISTRATION else local - registered
+    return [
+        {**m, "local": m["id"] in local, "registered": None if m["id"] in exempt else m["id"] in registered}
+        for m in found
+    ]
+
+
 @router.get("/machines", response_model=list[Machine], responses=_example(COMPUTE_MACHINES_EXAMPLE))
 async def compute_machines(
     principal: Principal = Depends(_admin),
     registrations: RegistrationStore = Depends(get_machine_registrations),
+    nodes: PlanPublisher = Depends(get_node_publisher),
 ) -> list[Machine]:
     """Machines that run steps, with hardware, heartbeat state, current utilisation and whether they are registered."""
     found = await service.machines(get_orchestrator())
     if settings.ORCHESTRATION_BACKEND != "local":
-        registered = await registrations.registered_machines()
-        found = [{**m, "registered": m["id"] in registered} for m in found]
+        found = await _with_registration(found, registrations, nodes)
     return [Machine.model_validate(m) for m in found]
 
 
@@ -297,6 +311,7 @@ async def edit_machine(
     request: Request,
     principal: Principal = Depends(_admin),
     registrations: RegistrationStore = Depends(get_machine_registrations),
+    nodes: PlanPublisher = Depends(get_node_publisher),
 ) -> Machine:
     """Change a machine's display name (shared workers only)."""
     try:
@@ -306,8 +321,7 @@ async def edit_machine(
     except service.MachineError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     annotate(request, resource_id=machine_id, resource_label=machine_id, summary="machine renamed")
-    registered = await registrations.registered_machines()
-    found = [{**m, "registered": m["id"] in registered} for m in await service.machines(get_orchestrator())]
+    found = await _with_registration(await service.machines(get_orchestrator()), registrations, nodes)
     return Machine.model_validate(next(m for m in found if m["id"] == machine_id))
 
 

@@ -2,6 +2,14 @@
 
 Status: steps 1 to 5 done for text, tabular, image, time series and audio (registries in `ml/registry.py`, `modalities`, `tasks`, `backends`; the `featurize` stage; `/predict` on the text server; `modality` and `learning_task` in the training config). Audio is featurized into log-mel spectrogram images that the image reader trains on. Video remains (TODO.md). Image-text, video-text, audio-text (transcripts) and image-annotation (boxes) have a reader, a featurize stage and a dataset preview (`modalities/image_text/`, not trainable yet: `Modality.trainable=False`); its VLM task and backend (`image_captioning`, `hf-vlm`, LoRA on a pretrained model) are described in [D24](../design/d24-vision-language-models.md). Replaces item 3 of `migration-map.md` (`lm <-> model_studio`).
 
+Text on Model Studio graphs (B5, ISS-0587): a graph whose input is int64 token ids `[B, T]` trains with the supervised
+trainer on a CSV / JSONL / Parquet table. `ml/modalities/text/classification.py` reads the text column (the first of
+`TEXT_FIELDS`, else the only text column besides the target), encodes it with the step's tokenizer or UTF-8 bytes
+(`ml/modalities/text/codec.py`) and pads or truncates to `T` (its value, else its symbol's `max`, else its example). The
+spec kind is `text`; `spec.text` keeps the length, padding id and tokenizer (`tokenizer/` beside the weights, copied by
+optimisation), and `GraphModel.text_array` / `predict_texts` encode raw text the same way. Language-model programs on
+graphs are in [d13](../design/d13-training-execution.md) §3.3.
+
 ## Where things stand (read from the code)
 
 | File | Lines | Real scope |

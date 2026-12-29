@@ -17,7 +17,7 @@ from backend.core.engines.data_generation.records import GeneratedRecord, Genera
 CHECK_EVERY = 1_000  # rows between pause/stop checks while records are yielded
 
 
-def _cells_ok(rows: int, columns: int) -> None:
+def check_cells(rows: int, columns: int) -> None:
     if rows * columns > MAX_TABLE_CELLS:
         raise GeneratorError(
             f"{rows:,} rows x {columns} columns is more than {MAX_TABLE_CELLS:,} cells; generate fewer rows per run"
@@ -87,7 +87,7 @@ class ClassificationSettings(KindSettings):
 def generate_classification(s: ClassificationSettings, rows: int, ctx: GenerationContext) -> Iterator[GeneratedRecord]:
     from sklearn.datasets import make_classification
 
-    _cells_ok(rows, s.n_features + 1)
+    check_cells(rows, s.n_features + 1)
     ctx.checkpoint()
     x, y = make_classification(
         n_samples=rows,
@@ -136,7 +136,7 @@ class RegressionSettings(KindSettings):
 def generate_regression(s: RegressionSettings, rows: int, ctx: GenerationContext) -> Iterator[GeneratedRecord]:
     from sklearn.datasets import make_regression
 
-    _cells_ok(rows, s.n_features + 1)
+    check_cells(rows, s.n_features + 1)
     ctx.checkpoint()
     x, y = make_regression(
         n_samples=rows, n_features=s.n_features, n_informative=s.n_informative, noise=s.noise, random_state=ctx.seed
@@ -216,7 +216,7 @@ class SchemaSettings(KindSettings):
 
 
 def generate_schema(s: SchemaSettings, rows: int, ctx: GenerationContext) -> Iterator[GeneratedRecord]:
-    _cells_ok(rows, len(s.columns))
+    check_cells(rows, len(s.columns))
     rng = np.random.default_rng(ctx.seed)
     columns: dict[str, np.ndarray] = {}
     for column in s.columns:

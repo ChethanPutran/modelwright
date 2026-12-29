@@ -70,6 +70,19 @@ class EvaluationMistake(Contract):
     )
 
 
+class TextOutput(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "input": "3 March 2024",
+        "expected": ["2024-03-03"],
+        "output": "2024-03-03",
+        "correct": True,
+    }
+    input: str = Field(description="what the model was given: a text, or an image's name with its question")
+    expected: list[str] = Field(description="the right answers; empty when there is none, as for a free continuation")
+    output: str = Field(description="what the model wrote")
+    correct: bool | None = Field(None, description="whether the output is one of the expected answers")
+
+
 class EvaluationReport(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "summary": {
@@ -225,6 +238,9 @@ class EvaluationReport(Contract):
         description="backend-written notes, e.g. 'Lowest recall: Proliferative, mostly predicted as Severe.'"
     )
     confusion_matrix: ConfusionMatrix | None = Field(None)
+    text_outputs: list[TextOutput] = Field(
+        default_factory=list, description="text models only: a few answers beside the expected ones"
+    )
     slices: list[EvaluationSlice]
     mistakes_preview: list[EvaluationMistake] = Field(description="first 4")
     mistakes_total: int
@@ -254,12 +270,15 @@ class EvaluationReportSummary(Contract):
     model_name: str | None = Field(None)
     model_version: int | None = Field(None)
     dataset_uri: str
-    dataset_name: str
+    dataset_name: str = Field(description="for a policy, the environment it was played in")
     split: Literal["test", "validation", "all"]
     samples: int
     sample_unit: str | None = Field(None, description="what a sample is, plural: 'images', 'rows', 'documents'")
-    task: Literal["classification", "regression", "language_model"]
-    headline: dict[str, float] = Field(description="accuracy/macro_f1 or rmse/r2 or perplexity")
+    task: Literal["classification", "regression", "language_model", "policy"]
+    headline: dict[str, float] = Field(description="accuracy/macro_f1, rmse/r2, perplexity or success_rate/mean_return")
+    headline_labels: dict[str, str] = Field(
+        default_factory=dict, description="display name of each headline metric ('RMSE', 'R²')"
+    )
     execution_id: str
     node_id: str | None = Field(None, description="the evaluation step's id in the run (its Logs link)")
     run_number: int | None = Field(None)
@@ -274,7 +293,7 @@ class EvaluationSlice(Contract):
         "delta_vs_overall": {"accuracy": -0.03, "macro_f1": -0.035},
         "status": "below_target",
     }
-    name: str = Field(description="e.g. 'Camera: Canon'")
+    name: str = Field(description="e.g. 'Camera: Canon'; for a policy a condition, e.g. 'Changed light'")
     samples: int
     metrics: dict[str, float] = Field(description="accuracy, macro_f1, ...")
     delta_vs_overall: dict[str, float] = Field(description="same keys, slice minus overall")

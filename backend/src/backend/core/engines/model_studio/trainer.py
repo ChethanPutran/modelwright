@@ -34,9 +34,11 @@ from typing import Any
 
 import numpy as np
 
-from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices
+from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices, split_seed
 from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
+from backend.core.engines.ml.modalities.text.classification import TEXT_KIND, load_text_table
+from backend.core.engines.ml.modalities.text.codec import CodecError, load_codec, save_codec
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks.metrics import classification_scores
@@ -45,8 +47,9 @@ from backend.core.engines.ml.training.optim import Amp, build_optimizer, determi
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 from backend.core.engines.model_studio.codegen import generate
+from backend.core.engines.model_studio.distillation import Distiller, DistillSettings, WithAids
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
-from backend.core.engines.model_studio.shapes import INTEGRAL
+from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL
 from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, analyze
 
 logger = logging.getLogger(__name__)
@@ -54,6 +57,7 @@ logger = logging.getLogger(__name__)
 OBJECTIVE_SUBMODEL = "objective"  # package.submodels key of an optional loss graph (inputs: prediction, target)
 OBJECTIVE_INPUTS = 2
 CLASSES_IN_MESSAGES = 6  # class names quoted in an error message
+TOKEN_RANK = 2  # token ids are [B, T]
 
 
 GraphTrainingError = DataError  # the graph and the data do not fit together, or the data cannot be read
@@ -79,7 +83,8 @@ class GraphTrainingParams:
     target_op: str = "<="
     target_value: float = 0.0
     validation_split: float = 0.2
-    seed: int = 42
+    seed: int = 42  # initialisation, shuffling, augmentation and dropout
+    data_seed: int | None = None  # the validation split (None = seed)
     device: str = "auto"
     normalization_path: str = ""  # feature statistics fitted by a Featurize step (empty = fit on the train split here)
     resume_from: str = ""  # a checkpoint.pt (or its folder) left by a stopped run
@@ -91,6 +96,8 @@ class GraphTrainingParams:
     extras: OptimExtras = field(default_factory=OptimExtras)
     distributed: DistributedConfig = field(default_factory=DistributedConfig)
     cv_folds: int = 0  # estimator graphs only: k-fold cross-validation on the train split (0 or 1 = off)
+    tokenizer_path: str = ""  # text data on token-id inputs: the tokenizer directory (empty = UTF-8 bytes)
+    distill: DistillSettings = field(default_factory=DistillSettings)  # learn from a teacher as well as the labels
 
 
 CHECKPOINT_FILE = "checkpoint.pt"
@@ -110,11 +117,38 @@ def _check_graph(a: Analysis) -> tuple[str, str, list[int | None], list[int | No
         raise GraphTrainingError("Training needs a graph with exactly one input and one output")
     inp, out = a.definition.inputs[0].name, a.definition.outputs[0].name
     in_type = a.types[(GRAPH_IN, inp)]
-    if in_type.dtype not in ("float32", "float64", "float16", "bfloat16"):
-        raise GraphTrainingError(f"Graph input '{inp}' is {in_type.dtype}; this trainer feeds float32 features")
+    tokens = in_type.dtype in INTEGRAL and in_type.rank == TOKEN_RANK
+    if in_type.dtype not in FLOATING and not tokens:
+        raise GraphTrainingError(
+            f"Graph input '{inp}' is {in_type.dtype} of rank {in_type.rank}; this trainer feeds float features, "
+            "or int64 token ids [B, T] read from a text column"
+        )
     src = a.output_sources[out]
     out_type = a.types[src.key]
     return inp, out, [a.env.concrete(d) for d in in_type.shape], [a.env.concrete(d) for d in out_type.shape]
+
+
+def token_length(a: Analysis) -> int:
+    """How many tokens a [B, T] token input takes: a fixed T, else the symbol's declared max, else its example."""
+    assert a.definition is not None
+    steps = a.types[(GRAPH_IN, a.definition.inputs[0].name)].shape[1]
+    length = int(steps) if steps.is_number else (a.env.upper_bound(steps) or a.env.concrete(steps))
+    if not length:
+        raise GraphTrainingError("Give the token input's T a value, a max or an example: the text length to pad to")
+    return length
+
+
+def _check_vocabulary(a: Analysis, vocab: int) -> None:
+    """Every Embedding that reads the token ids must have a row for each id the tokenizer can produce."""
+    for node_id, src in a.inputs_of.items():
+        comp = a.components.get(node_id)
+        if comp is not None and comp.id == "core.nn.Embedding" and src.get("x") is not None and src["x"].node == GRAPH_IN:
+            rows = a.params[node_id]["num_embeddings"]
+            if rows < vocab:
+                raise GraphTrainingError(
+                    f"{node_id} has {rows} embeddings but the tokenizer has {vocab} tokens; set num_embeddings to "
+                    f"at least {vocab}"
+                )
 
 
 def _check_fit(spec: DataSpec, in_shape: list[int | None], out_shape: list[int | None], n_features: int) -> None:
@@ -237,6 +271,8 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     from backend.core.engines.model_studio import estimators
 
     if estimators.is_estimator_package(ModelPackage.model_validate(params.package)):
+        if params.distill.on:
+            raise GraphTrainingError("A scikit-learn graph cannot be distilled into; use a graph of neural layers")
         from backend.core.engines.model_studio.estimator_trainer import train_estimator
 
         return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
@@ -266,6 +302,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         raise GraphTrainingError("gradient_accumulation_steps must be at least 1")
     if dctx is not None and dctx.strategy == "fsdp" and params.extras.ema_decay > 0:
         raise GraphTrainingError("ema_decay is not supported with FSDP; use DDP or turn the average off")
+    if dctx is not None and dctx.strategy == "fsdp" and params.distill.on:
+        raise GraphTrainingError("Distillation is not supported with FSDP; use DDP")
 
     package = ModelPackage.model_validate(params.package)
     analysis = analyze(package)
@@ -273,14 +311,25 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
 
     data_path = Path(params.dataset_path)
     hooks.report(2, f"Reading {data_path.name}", {})
-    x, y, spec = load_dataset(data_path, params.target_column, params.task, in_shape)
+    codec = None
+    if analysis.types[(GRAPH_IN, inp)].dtype in INTEGRAL:  # token ids: a text column through the tokenizer
+        try:
+            codec = load_codec(params.tokenizer_path)
+        except CodecError as exc:
+            raise GraphTrainingError(str(exc)) from exc
+        _check_vocabulary(analysis, codec.vocab_size)
+        x, y, spec = load_text_table(data_path, params.target_column, params.task, codec, token_length(analysis))
+    else:
+        x, y, spec = load_dataset(data_path, params.target_column, params.task, in_shape)
     if params.task != "auto" and spec.task != params.task:
         raise GraphTrainingError(f"Task is '{params.task}' but this dataset only supports '{spec.task}'")
     spec.input_name, spec.output_name = inp, out
     _check_fit(spec, in_shape, out_shape, x.shape[1] if x.ndim == 2 else 0)  # noqa: PLR2004
 
     # split
-    val_idx, train_idx = split_indices(len(x), params.validation_split, params.seed, spec.groups)
+    val_idx, train_idx = split_indices(
+        len(x), params.validation_split, split_seed(params.data_seed, params.seed), spec.groups
+    )
     n_val = len(val_idx)
     if spec.kind == "tabular":
         mean, std = _feature_statistics(x, train_idx, spec, params.normalization_path)
@@ -322,10 +371,19 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     if params.scheduler not in ("cosine", "linear", "constant"):
         raise GraphTrainingError(f"Unknown scheduler {params.scheduler!r}; use cosine, linear or constant")
     # FSDP shards in place, so the module is wrapped before the optimizer is built over its parameters.
+    distiller: Distiller | None = None
+    trained: Any = model  # what the optimizer steps: the model, and the layers that help it imitate the teacher
+    if params.distill.on:
+        distiller = Distiller(params.distill, model, spec, device)
+        model.eval()
+        with torch.no_grad():
+            probe = prepare(xt[train_idx[:2]].to(device), train=False)
+            distiller.check(probe, model(probe))
+        trained = WithAids(model, distiller.aids)
     forward_model = distributed.wrap_model(model, dctx) if dctx else model
     try:
         optimizer = build_optimizer(
-            params.optimizer, model, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
+            params.optimizer, trained, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
             params.extras.lr_multipliers,
         )
     except ValueError as exc:
@@ -374,6 +432,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 with amp.autocast():
                     logits = model(bx)
                     loss, metrics = objective_outputs(logits, by)
+                    if distiller and distiller.picks_the_epoch:
+                        metrics = {**metrics, "distill_loss": distiller.loss(bx, logits, loss)}
                 losses.append(float(loss) * len(by))
                 for name, value in metrics.items():
                     extra[name] = extra.get(name, 0.0) + float(value) * len(by)
@@ -429,6 +489,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 "model": weights,
                 "optimizer": None if dctx and dctx.strategy == "fsdp" else optimizer.state_dict(),
                 "ema": ema.state_dict() if ema else None,
+                "distill": distiller.state_dict() if distiller else None,
                 "scheduler": scheduler.state_dict() if scheduler else None,
                 "best_loss": best["loss"],
                 "best_epoch": best["epoch"],
@@ -462,6 +523,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             optimizer.load_state_dict(ckpt["optimizer"])
         if ema and ckpt.get("ema"):
             ema.load_state_dict(ckpt["ema"])
+        if distiller and ckpt.get("distill"):
+            distiller.load_state_dict(ckpt["distill"])
         if scheduler and ckpt.get("scheduler"):
             scheduler.load_state_dict(ckpt["scheduler"])
         step = int(ckpt["step"])
@@ -492,7 +555,10 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             sync = no_sync() if no_sync is not None and not boundary else contextlib.nullcontext()
             with sync:
                 with amp.autocast():
-                    loss = compute_loss(forward_model(bx), by)
+                    logits = forward_model(bx)
+                    loss = compute_loss(logits, by)
+                    if distiller:
+                        loss = distiller.loss(bx, logits, loss)
                 if not torch.isfinite(loss):
                     raise GraphTrainingError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
                 amp.backward(loss / window)
@@ -509,6 +575,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 scheduler.step()
             if ema:
                 ema.update(model)
+            if distiller:
+                distiller.after_step(model)
             step += 1
             batches += 1
             if step % max(1, steps_per_epoch // 4) == 0:
@@ -524,7 +592,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             val = evaluate(val_idx)
             record.update({f"val_{k}": v for k, v in val.items()})
         history.append(record)
-        monitor = record.get("val_loss", record["train_loss"])
+        monitor = record.get("val_distill_loss", record.get("val_loss", record["train_loss"]))
         if monitor < best["loss"]:
             with ema.applied(model) if ema else contextlib.nullcontext():
                 best_state = distributed.full_state_dict(model, dctx)
@@ -582,6 +650,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     save_file({k: v.contiguous() for k, v in final_weights.items()}, str(out_dir / "weights.safetensors"))
     (out_dir / "model.py").write_text(source)
     (out_dir / "graph.json").write_text(json.dumps(package.model_dump(mode="json"), indent=2))
+    if codec is not None:
+        spec.text["tokenizer"] = save_codec(codec, out_dir)
     (out_dir / "spec.json").write_text(json.dumps(spec.saved(), indent=2))
     if objective is not None:
         (out_dir / "objective.py").write_text(objective.source)
@@ -595,6 +665,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         "dataset_rows": len(x),
         "validation_split": params.validation_split,
         "seed": params.seed,
+        "data_seed": split_seed(params.data_seed, params.seed),
         "graph_revision": revision,
         "resumed_from": resumed_from,
         "checkpoint": str(checkpoint_path) if (stopped or params.keep_checkpoint) and checkpoint_path.exists() else "",
@@ -625,6 +696,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         **({"precision_note": amp.note} if amp.note else {}),
         "gradient_accumulation_steps": accumulation,
         "ema_decay": params.extras.ema_decay,
+        "distillation": distiller.record(n_params) if distiller else None,
         "determinism": determinism_state,
         "distributed": distributed.summary(params.distributed) if dctx else None,
     }
@@ -647,6 +719,9 @@ def _input_reference(spec: DataSpec, x_train: np.ndarray, data_path: Path, seed:
         return input_stats.build_reference(
             spec.kind, input_stats.image_features(x_train), input_stats.image_vectors(x_train), seed
         )
+    if spec.kind == TEXT_KIND:  # how many real (not padding) tokens each text has
+        tokens = (x_train != spec.text.get("pad_id", 0)).sum(axis=1).astype(np.float64)
+        return input_stats.build_reference(spec.kind, {"tokens": tokens}, x_train.astype(np.float32), seed)
     features = input_stats.tabular_features(x_train, spec.features)
     return input_stats.build_reference(spec.kind, features, x_train, seed)
 

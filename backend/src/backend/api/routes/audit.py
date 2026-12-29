@@ -45,6 +45,12 @@ def _filter(
     until: datetime | None = Query(None, description="exclusive"),
     project_id: str | None = Query(None, description="default all projects"),
 ) -> AuditFilter:
+    for what, value, known in (("action", action, ACTION_LABELS), ("resource type", resource_type, RESOURCE_TYPE_LABELS)):
+        if value is not None and value not in known:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Unknown audit {what} {value!r}; GET /audit/facets lists them",
+            )
     return AuditFilter(actor_id, action, resource_type, since, until, project_id)
 
 

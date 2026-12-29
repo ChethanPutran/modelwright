@@ -48,19 +48,22 @@ def _params(tmp_path: Path, **extra: Any) -> GraphTrainingParams:
     return GraphTrainingParams(**base)
 
 
-def test_stopped_graph_run_keeps_a_checkpoint_and_resumes(tmp_path: Path) -> None:
+@pytest.mark.parametrize("optimizer", ["adamw", "muon"])
+def test_stopped_graph_run_keeps_a_checkpoint_and_resumes(tmp_path: Path, optimizer: str) -> None:
     calls = {"n": 0}
 
     def stop_after_two_epochs() -> str | None:
         calls["n"] += 1
         return "stopped" if calls["n"] > 10 else None  # 5 batches per epoch (160 train rows / 32)
 
-    first = train_graph(_params(tmp_path), RunHooks(control=stop_after_two_epochs))
+    first = train_graph(_params(tmp_path, optimizer=optimizer), RunHooks(control=stop_after_two_epochs))
     assert first["stopped_early"] is True
     checkpoint = tmp_path / "out" / CHECKPOINT_FILE
     assert checkpoint.exists() and first["checkpoint"] == str(checkpoint)
 
-    resumed = train_graph(_params(tmp_path, output_dir=str(tmp_path / "out2"), resume_from=str(tmp_path / "out")))
+    resumed = train_graph(
+        _params(tmp_path, optimizer=optimizer, output_dir=str(tmp_path / "out2"), resume_from=str(tmp_path / "out"))
+    )
     assert resumed["resumed_from"] == str(checkpoint)
     assert resumed["stopped_early"] is False
     assert [r["epoch"] for r in resumed["history"]] == [1, 2, 3, 4, 5, 6]

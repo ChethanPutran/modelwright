@@ -6,6 +6,9 @@ import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/
 import PageHeading from '../../components/ui/PageHeading';
 import { useConfirm } from '../../components/ui';
 import { errorText, runAction } from '../../utils/plannedAction';
+import { shortDeploymentId } from '../../utils/metricFormat';
+import { deploymentTitle } from '../Deployments/format';
+import { withToggle } from './draft.js';
 import * as api from './api';
 import AutomationList from './AutomationList.jsx';
 import StepCards from './StepCards.jsx';
@@ -30,7 +33,8 @@ export default function Automations() {
   const [selectedId, setSelectedId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [runs, setRuns] = useState({ items: [], error: null });
-  const [pickers, setPickers] = useState({ datasets: [], pipelines: [] });
+  const [pickers, setPickers] = useState({ datasets: [], pipelines: [], deployments: [] });
+  const [templates, setTemplates] = useState([]);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
@@ -40,11 +44,13 @@ export default function Automations() {
   useEffect(() => {
     let cancelled = false;
     api.getCatalog().then((c) => { if (!cancelled) setCatalog(c); }).catch((e) => !cancelled && fail(e));
-    Promise.allSettled([api.listDatasets(), api.listPipelines()]).then(([ds, pl]) => {
+    api.getTemplates().then((t) => { if (!cancelled) setTemplates(Array.isArray(t) ? t : []); }).catch(() => {}); // templates are a convenience
+    Promise.allSettled([api.listDatasets(), api.listPipelines(), api.listDeployments()]).then(([ds, pl, dep]) => {
       if (cancelled) return;
       setPickers({
         datasets: ds.status === 'fulfilled' && Array.isArray(ds.value) ? ds.value.map((d) => ({ value: d.id, label: d.name })) : [],
         pipelines: pl.status === 'fulfilled' && Array.isArray(pl.value) ? pl.value.map((p) => ({ value: p.id, label: p.name })) : [],
+        deployments: dep.status === 'fulfilled' ? (dep.value || []).map((d) => ({ value: d.deployment_id, label: `${deploymentTitle(d)} · ${shortDeploymentId(d.deployment_id)}` })) : [],
       });
     });
     return () => { cancelled = true; };
@@ -68,11 +74,18 @@ export default function Automations() {
     api.getAutomation(selectedId)
       .then((a) => { if (!cancelled) setDraft(a); })
       .catch((e) => !cancelled && fail(e));
+    return () => { cancelled = true; };
+  }, [selectedId]);
+
+  // Read again after every action, so Run Now shows its run.
+  useEffect(() => {
+    if (!selectedId) return undefined;
+    let cancelled = false;
     api.listRuns(selectedId)
       .then((page) => { if (!cancelled) setRuns({ items: page?.items || [], error: null }); })
       .catch((e) => { if (!cancelled) setRuns({ items: [], error: errorText(e) }); });
     return () => { cancelled = true; };
-  }, [selectedId]);
+  }, [selectedId, version]);
 
   const select = (id) => { setNotice(null); setSelectedId(id); };
 
@@ -89,8 +102,9 @@ export default function Automations() {
     (saved) => { setDraft(saved); setSelectedId(saved.id); },
     'Saved.',
   );
-  const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)` })), (saved) => setSelectedId(saved.id));
-  const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled));
+  // A copy starts paused, so a scheduled one does not run before it is edited.
+  const duplicate = () => act(() => api.createAutomation(api.toWrite({ ...draft, name: `${draft.name} (copy)`, enabled: false })), (saved) => setSelectedId(saved.id));
+  const toggle = (a, enabled) => act(() => api.toggleAutomation(a.id, enabled), (saved) => setDraft((d) => withToggle(d, saved)));
   const runNow = () => act(() => api.runNow(draft.id), null, 'Run started.');
   const [confirm, confirmDialog] = useConfirm();
   const rename = async () => {
@@ -115,12 +129,20 @@ export default function Automations() {
       setVersion((v) => v + 1);
     }
   };
+  // A template opens as an unsaved draft; what the user still has to pick is listed above it.
+  const createFromTemplate = (t) => {
+    setSelectedId(null);
+    setRuns({ items: [], error: null });
+    setDraft({ id: null, name: t.name, enabled: true, revision: null, trigger: t.trigger, conditions: t.conditions, actions: t.actions });
+    setNotice({ severity: 'info', text: `${t.description} Still to pick: ${t.needs.join('; ')}.` });
+  };
   const createNew = () => { setNotice(null); setSelectedId(null); setRuns({ items: [], error: null }); setDraft(newDraft(catalog)); };
 
   const optionsFor = (field) => {
     if (field.options) return null;
     if (field.key === 'dataset_id') return pickers.datasets;
     if (field.key === 'pipeline_id') return pickers.pipelines;
+    if (field.key === 'deployment_id') return pickers.deployments;
     return null;
   };
 
@@ -135,13 +157,13 @@ export default function Automations() {
         subtitle={draft ? [draft.created_by && `Created by ${draft.created_by.name}`, draft.run_as && `runs as the ${draft.run_as}`].filter(Boolean).join(' · ') : ''}
       >
         <Can action="write" what="run an automation"><Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button></Can>
-        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft}>Duplicate</Button></Can>
+        <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft?.id}>Duplicate</Button></Can>
         <Can action="write" what="rename an automation"><ActionButton icon={DriveFileRenameOutline} label="Rename…" onClick={rename} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="delete an automation"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={remove} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>
       </PageHeading>
 
-      <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={createNew} />
+      <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={createNew} templates={templates} onTemplate={createFromTemplate} />
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, mt: '-2px', lineHeight: 'normal', '& .MuiTypography-root': { lineHeight: 'normal' } }}>
         {(!catalog || !list.loaded) && <LinearProgress />}

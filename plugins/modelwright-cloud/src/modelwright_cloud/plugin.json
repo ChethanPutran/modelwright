@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-cloud",
+  "version": "0.1.0",
+  "description": "Managed cloud endpoints (SageMaker, Azure ML, Vertex AI, Hugging Face) and rented GPU machines (Lambda, RunPod).",
+  "kinds": [
+    "deployment_target",
+    "compute_provider"
+  ],
+  "plugin_api": "2.7"
+}

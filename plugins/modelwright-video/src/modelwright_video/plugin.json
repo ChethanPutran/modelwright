@@ -1,0 +1,13 @@
+{
+  "name": "modelwright-video",
+  "version": "0.1.0",
+  "description": "Video: clips and clips with texts as data types, and templates, samples and guided projects for recognising, making, restoring, editing and continuing clips.",
+  "kinds": [
+    "modality",
+    "content"
+  ],
+  "plugin_api": "2.2",
+  "requires": [
+    "modelwright-generative"
+  ]
+}

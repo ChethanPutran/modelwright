@@ -15,6 +15,12 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from backend.core.engines.model_studio.config import MGIR_VERSION
 
+# Where a graph comes from: ``x-paper`` on the package (the paper a reader built it from) and ``x-source`` on a node (the
+# page and quote that state it). Kept with the document like every ``x-*`` key, but a citation does not change the model,
+# so neither is part of the content hash. Other ``x-*`` keys stay in it: ``x-external``, for one, holds a node's code.
+PAPER_KEY = "x-paper"
+SOURCE_KEY = "x-source"
+
 ParamValue = int | float | bool | str | list[Any] | dict[str, Any] | None
 
 # Names that would shadow nn.Module members or Python names in generated code.
@@ -141,14 +147,15 @@ class ModelPackage(BaseModel):
 
 
 def content_hash(package: ModelPackage) -> str:
-    """sha256 of the canonical semantic content (layout, docs, display labels and the id excluded), per d09 §5.1."""
+    """sha256 of the canonical semantic content (layout, docs, display labels, provenance and the id excluded), d09 §5.1."""
     data = package.model_dump(mode="json")
-    for key in ("layout", "id"):
+    for key in ("layout", "id", PAPER_KEY):
         data.pop(key, None)
     for definition in data.get("definitions", {}).values():
         definition.pop("doc", None)
         for item in [*definition.get("inputs", []), *definition.get("outputs", []), *definition.get("nodes", [])]:
             item.pop("label", None)
             item.pop("note", None)
+            item.pop(SOURCE_KEY, None)
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()

@@ -27,6 +27,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `finetuning.py`: Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
 - `model_graph.py`: Pin a saved Model Studio graph revision as the step's `model_graph` artifact (core/engines/model_studio/pin.py).
 - `optimization.py`: Quantize, prune or halve a model; reports size/latency/perplexity before and after.
+- `plugin_stage.py`: Run a step of a stage a plugin adds (D27 §5): the stage is looked up by the id its job carries, its settings are checked by its config model again, and its ``run`` gets a fresh output folder and the step's progress and controls.
 - `preprocessing.py`: Clean, filter, dedupe, chunk and split collected documents into a dataset.
 - `release.py`: Publish a model as a registered version (core/features/registry), linked to the run and step that made it.
 - `tokenization.py`: Train a tokenizer on the dataset; saved so AutoTokenizer can load it.
@@ -34,15 +35,15 @@ module may import the engine and any engine-layer package, which is why they liv
 
 ### Used by other packages (its public interface)
 
-Nothing imports it directly (loaded by name or a leaf).
+`training.custom_library`
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.plugins`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.plugins`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.features`, `platform.job_progress`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
-No other backend package.
+`controllers`
 
 ### Settings read
 
@@ -56,18 +57,21 @@ No other backend package.
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_notification_settings_and_events.py`
-- `backend/tests/data_collection/test_image_scraper.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
-- `backend/tests/ml/test_audio.py`
+- `backend/tests/generative/test_generative_plugin.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/labeling/test_labeling_plugin.py`
+- `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`
-- `backend/tests/ml/test_timeseries.py`
-- `backend/tests/ml/test_video.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
+- `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
-- `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_hub.py`
@@ -76,5 +80,13 @@ No other backend package.
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/pipeline_engine/test_training_checkpoint_settings.py`
+- `backend/tests/plugins/test_missing_plugin.py`
+- `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/scrapers/test_image_scraper.py`
+- `backend/tests/timeseries/test_windows.py`
+- `backend/tests/video/test_latent_generation.py`
+- `backend/tests/video/test_video.py`
+- `backend/tests/vision/test_vision_plugin.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

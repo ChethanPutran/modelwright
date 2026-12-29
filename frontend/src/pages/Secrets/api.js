@@ -6,12 +6,13 @@ import { getProjectId } from '../../services/project.js';
 const path = (name) => `/secrets/${encodeURIComponent(name)}`;
 
 export const loadSecrets = async () => {
-  const [secrets, usage, catalog, projects, runs] = await Promise.all([
+  const [secrets, usage, catalog, projects, runs, kinds] = await Promise.all([
     apiService.request('/secrets'),
     apiService.request('/secrets/usage', { params: { limit: 8 } }),
     apiService.getStageCatalog(),
     apiService.listProjects(),
     apiService.listExecutions(50),
+    apiService.request('/secrets/types'),
   ]);
   const project = (projects || []).find((p) => p.id === getProjectId());
   return {
@@ -20,6 +21,7 @@ export const loadSecrets = async () => {
     stages: (catalog?.stages || []).map((s) => ({ id: s.id, label: s.name || s.id })),
     projectName: project?.name || getProjectId(),
     runs: runs?.executions || [],
+    kinds: kinds || [],
   };
 };
 

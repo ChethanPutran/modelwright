@@ -21,6 +21,11 @@ test('a pinned revision that is still current shows no newer one', () => {
   assert.equal(recipeText(facts), 'Recipe tabular · revision 4 (revision 4 pinned)');
 });
 
+test('a sweep trial, which records only that its revision is pinned, says so once', () => {
+  const facts = recipeFacts({ id: 'rc_1', revision: 1, requested: 'pinned' }, { name: 'tabular', revision: 1 });
+  assert.equal(recipeText(facts), 'Recipe tabular · revision 1 (pinned)');
+});
+
 test('while the recipe loads, or after it was deleted, the id stands in for the name', () => {
   const loading = recipeFacts({ id: 'rc_2', revision: 1, requested: 'latest' }, null);
   assert.equal(recipeText(loading), 'Recipe rc_2 · revision 1 (latest when it started)');

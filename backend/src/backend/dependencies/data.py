@@ -8,9 +8,10 @@ from fastapi import Depends
 from backend.controllers.data_jobs_controller import DataJobsController
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_sources import DataSourceService, get_data_source_store
-from backend.core.features.labeling import LabelingService, get_labeling_store
+from backend.core.features.labeling import LABELING, LabelingService, get_labeling_store
 from backend.core.platform.config import settings
 from backend.core.platform.job_progress import JobStarter
+from backend.dependencies.features import require_feature
 
 
 def get_data_jobs() -> JobStarter:
@@ -27,7 +28,9 @@ def get_dataset_store() -> DatasetStore:
 def get_labeling_service(
     datasets: DatasetStore = Depends(get_dataset_store), jobs: JobStarter = Depends(get_data_jobs)
 ) -> LabelingService:
-    return LabelingService(get_labeling_store(), datasets, jobs)
+    """The labeling plugin's service; 501 naming the plugin when it is not installed."""
+    service: LabelingService = require_feature(LABELING).service(get_labeling_store(), datasets, jobs)
+    return service
 
 
 def get_data_source_service(

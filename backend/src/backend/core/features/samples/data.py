@@ -9,8 +9,10 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import random
 import zipfile
+from typing import Any
 
 from PIL import Image, ImageDraw
 
@@ -21,13 +23,13 @@ HOUSE_ROWS = 600
 STORY_LINES = 1500
 
 
-def shapes_zip(seed: int = 7) -> tuple[str, bytes]:
+def shapes_zip(seed: int = 7, per_class: int = SHAPE_IMAGES_PER_CLASS) -> tuple[str, bytes]:
     """An image folder ``shapes/<circle|square>/<n>.png``: one bright shape on a dark background per image."""
     rng = random.Random(seed)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for shape in SHAPES:
-            for i in range(SHAPE_IMAGES_PER_CLASS):
+            for i in range(per_class):
                 image = Image.new("RGB", (IMAGE_SIDE, IMAGE_SIDE), tuple(rng.randint(0, 60) for _ in range(3)))
                 draw = ImageDraw.Draw(image)
                 size = rng.randint(10, 22)
@@ -40,8 +42,50 @@ def shapes_zip(seed: int = 7) -> tuple[str, bytes]:
                     draw.rectangle(box, fill=colour)
                 png = io.BytesIO()
                 image.save(png, format="PNG")
-                archive.writestr(f"shapes/{shape}/{i:03d}.png", png.getvalue())
+                archive.writestr(zipfile.ZipInfo(f"shapes/{shape}/{i:03d}.png"), png.getvalue(), zipfile.ZIP_DEFLATED)
     return "shapes.zip", buffer.getvalue()
+
+
+STAR_CLASSES = ("planet", "no_planet")
+STARS_PER_CLASS = 300
+STAR_SIDE = 64
+_STAR_READINGS = 64
+_STAR_DRAW_SIDE = 128  # drawn larger and scaled down, so the dots are smooth
+
+
+def _brightness(rng: random.Random, planet: bool) -> list[float]:
+    """Readings of one star around 0: noise and a slow wobble, and with a planet one short dip while it passes."""
+    wobble, periods, phase = rng.uniform(0, 0.10), rng.uniform(0.8, 2.5), rng.uniform(0, 2 * math.pi)
+    noise = rng.uniform(0.02, 0.06)
+    readings = [
+        wobble * math.sin(periods * 2 * math.pi * i / _STAR_READINGS + phase) + rng.gauss(0, noise)
+        for i in range(_STAR_READINGS)
+    ]
+    if planet:
+        depth, width, centre = rng.uniform(0.08, 0.4), rng.randint(5, 12), rng.randint(12, _STAR_READINGS - 13)
+        for i in range(_STAR_READINGS):
+            inside = (width / 2 + 1.5 - abs(i - centre)) / 2  # 1 in the dip, sloping to 0 at its edges
+            readings[i] -= depth * min(1.0, max(0.0, inside))
+    return readings
+
+
+def starlight_zip(seed: int = 5) -> tuple[str, bytes]:
+    """An image folder ``starlight/<planet|no_planet>/<n>.png``: the simulated brightness of one star over time per
+    image, as yellow dots on a night sky."""
+    rng = random.Random(seed)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in STAR_CLASSES:
+            for n in range(STARS_PER_CLASS):
+                image = Image.new("RGB", (_STAR_DRAW_SIDE, _STAR_DRAW_SIDE), (8, 10, 28))
+                draw = ImageDraw.Draw(image)
+                for i, reading in enumerate(_brightness(rng, name == "planet")):
+                    x, y = (i + 0.5) * _STAR_DRAW_SIDE / _STAR_READINGS, _STAR_DRAW_SIDE * (0.35 - reading)
+                    draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(255, 214, 120))
+                png = io.BytesIO()
+                image.resize((STAR_SIDE, STAR_SIDE), Image.Resampling.LANCZOS).save(png, format="PNG")
+                archive.writestr(zipfile.ZipInfo(f"starlight/{name}/{n:03d}.png"), png.getvalue(), zipfile.ZIP_DEFLATED)
+    return "starlight.zip", buffer.getvalue()
 
 
 HOUSE_FEATURES = ("area_m2", "rooms", "bathrooms", "age_years", "garage", "distance_km", "floor", "garden_m2")
@@ -98,3 +142,62 @@ def stories_jsonl(seed: int = 3) -> tuple[str, bytes]:
         ]
         lines.append(json.dumps({"text": " ".join(sentences)}))
     return "stories.jsonl", ("\n".join(lines) + "\n").encode()
+
+
+WELL_READINGS = ("depth_m", "age_years", "iron_mg_l", "ph", "conductivity_us_cm", "temperature_c")
+WELL_CLASSES = ("safe", "unsafe")
+WELL_ROWS = 1500
+WELL_DEEP_M = 150  # below the layers that hold arsenic
+_WELL_DUPLICATES = 60
+_WELL_GAPS = 90
+_WELL_VILLAGES = ("Alipur", "Char Bhadra", "Dighi", "Kumarkhali", "Madhupur", "Shibganj")
+
+
+def _well(rng: random.Random, flooded: bool = False) -> tuple[list[float], str]:
+    """The readings of one well and whether its water is safe: arsenic collects at middle depths, with much iron and
+    a high pH, and is rare in deep wells. After a flood the readings themselves shift."""
+    depth = min(320.0, max(8.0, rng.lognormvariate(3.75, 0.75)))
+    shallow = max(0.0, 1 - depth / 130)
+    iron = max(0.05, rng.gauss(1.2 + 6 * shallow, 1.6))
+    ph = rng.gauss(7.0 + 0.25 * shallow, 0.25)
+    conductivity = max(120.0, rng.gauss(620 + 1.1 * depth, 170))
+    if flooded:
+        iron, ph, conductivity = iron * 1.9, ph - 0.5, conductivity * 0.45
+    risk = 4.2 * math.sin(min(depth, 110) / 110 * math.pi) + 0.42 * iron + 2.2 * (ph - 7) - 5.4
+    if depth > WELL_DEEP_M:
+        risk -= 2.5
+    unsafe = rng.random() < 1 / (1 + math.exp(-2.2 * risk))
+    readings = [
+        round(depth, 1),
+        round(rng.uniform(1, 40), 1),
+        round(iron, 2),
+        round(ph, 2),
+        float(round(conductivity)),
+        round(rng.gauss(26.2, 0.7), 1),
+    ]
+    return readings, WELL_CLASSES[unsafe]
+
+
+def wells_csv(seed: int = 9) -> tuple[str, bytes]:
+    """A generated survey of village wells as it comes in from the field: readings and the laboratory's answer
+    (``water``), with some rows entered twice, some readings missing and the village as text."""
+    rng = random.Random(seed)
+    rows: list[list[Any]] = []
+    for _ in range(WELL_ROWS):
+        readings, water = _well(rng)
+        rows.append([rng.choice(_WELL_VILLAGES), *readings, water])
+    for row in rng.sample(rows, _WELL_GAPS):
+        row[1 + rng.randrange(len(WELL_READINGS))] = ""
+    for row in rng.sample(rows, _WELL_DUPLICATES):
+        rows.insert(rng.randrange(len(rows)), list(row))
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["village", *WELL_READINGS, "water"])
+    writer.writerows(rows)
+    return "wells.csv", out.getvalue().encode()
+
+
+def well_readings(count: int, flooded: bool, seed: int = 21) -> list[list[float]]:
+    """Readings of ``count`` other wells, without an answer, in the order of ``WELL_READINGS``."""
+    rng = random.Random(seed)
+    return [_well(rng, flooded)[0] for _ in range(count)]

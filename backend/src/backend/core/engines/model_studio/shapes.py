@@ -73,6 +73,7 @@ class ShapeEnv:
 
     examples: dict[sp.Symbol, int] = field(default_factory=dict)
     symbols: dict[str, sp.Symbol] = field(default_factory=dict)
+    maxima: dict[sp.Symbol, int] = field(default_factory=dict)  # declared upper bounds (``T`` up to a block size)
     assumptions: list[tuple[str, str, str]] = field(default_factory=list)
 
     @classmethod
@@ -86,7 +87,19 @@ class ShapeEnv:
                 example = default_batch
             if example is not None:
                 env.examples[sym] = int(example)
+            maximum = getattr(decl, "max", None)
+            if maximum is not None:
+                env.maxima[sym] = int(maximum)
         return env
+
+    def upper_bound(self, expr: sp.Expr) -> int | None:
+        """The largest value ``expr`` can take: its value when it is a number, a symbol's declared ``max``, else None."""
+        value = sp.sympify(expr)
+        if value.is_number:
+            return int(value)
+        if isinstance(value, sp.Symbol):
+            return self.maxima.get(value)
+        return None
 
     def symbol(self, name: str) -> sp.Symbol:
         if name not in self.symbols:

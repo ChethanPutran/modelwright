@@ -26,9 +26,36 @@ from backend.core.engines.model_studio.components import (
     expect_rank,
     register,
 )
-from backend.core.engines.model_studio.shapes import FLOATING, INTEGRAL, ShapeEnv, ShapeError, TensorType, fmt_shape
+from backend.core.engines.model_studio.shapes import INTEGRAL, ShapeEnv, ShapeError, TensorType, fmt_shape
+
+TIE_HELPER = "mgir_tie_weights"  # added to a generated file when a node shares another node's weight
 
 HELPERS: dict[str, str] = {
+    TIE_HELPER: '''def mgir_tie_weights(module: nn.Module, ties: dict[str, str]) -> None:
+    """Share weights (``{"head.weight": "embed.weight"}``) and keep one copy of each in state dicts.
+
+    The tied name is left out of ``state_dict()`` while it still shares the source's tensor, and loading fills it back
+    from the source, so weight files hold every tensor once and load into the model as built."""
+    for name, source in ties.items():
+        owner, attr = name.rsplit(".", 1)
+        src_owner, src_attr = source.rsplit(".", 1)
+        setattr(module.get_submodule(owner), attr, getattr(module.get_submodule(src_owner), src_attr))
+
+    def drop(mod: nn.Module, state: dict, prefix: str, local_metadata: dict) -> None:
+        for name, source in ties.items():
+            tied, src = state.get(prefix + name), state.get(prefix + source)
+            if tied is not None and src is not None and tied.data_ptr() == src.data_ptr():
+                del state[prefix + name]
+
+    def fill(mod: nn.Module, state: dict, prefix: str, *args: object) -> None:
+        for name, source in ties.items():
+            owner, attr = name.rsplit(".", 1)
+            shared = isinstance(getattr(mod.get_submodule(owner), attr, None), nn.Parameter)
+            if shared and prefix + name not in state and prefix + source in state:
+                state[prefix + name] = state[prefix + source]
+
+    module.register_state_dict_post_hook(drop)
+    module.register_load_state_dict_pre_hook(fill)''',
     "MgirDiagonalSSM": '''class MgirDiagonalSSM(nn.Module):
     """Diagonal state-space layer (S4D-style) over [B, T, D], computed as a causal convolution with an FFT."""
 
@@ -67,30 +94,6 @@ HELPERS: dict[str, str] = {
         y = self.dropout(torch.relu(self.conv1(nn.functional.pad(x, (self.pad, 0)))))
         y = self.dropout(torch.relu(self.conv2(nn.functional.pad(y, (self.pad, 0)))))
         return torch.relu(y + self.residual(x))''',
-    "MgirTimestepEmbedding": '''class MgirTimestepEmbedding(nn.Module):
-    """Sinusoidal embedding of diffusion timesteps [B] followed by an MLP, giving [B, hidden]."""
-
-    def __init__(self, dim: int, hidden: int, max_period: float = 10000.0) -> None:
-        super().__init__()
-        self.dim = dim
-        self.max_period = float(max_period)
-        self.mlp = nn.Sequential(nn.Linear(dim, hidden), nn.SiLU(), nn.Linear(hidden, hidden))
-
-    def forward(self, t: torch.Tensor) -> torch.Tensor:
-        half = self.dim // 2
-        freqs = self.max_period ** (-torch.arange(half, device=t.device, dtype=torch.float32) / max(half, 1))
-        args = t.float().unsqueeze(-1) * freqs
-        emb = torch.cat([torch.cos(args), torch.sin(args)], dim=-1)
-        if self.dim % 2:
-            emb = nn.functional.pad(emb, (0, 1))
-        return self.mlp(emb)''',
-    "MgirReparameterize": '''class MgirReparameterize(nn.Module):
-    """VAE sampling z = mu + sigma * eps while training; the mean at evaluation."""
-
-    def forward(self, mu: torch.Tensor, logvar: torch.Tensor) -> torch.Tensor:
-        if not self.training:
-            return mu
-        return mu + torch.exp(0.5 * logvar) * torch.randn_like(mu)''',
     "MgirGraphConv": '''class MgirGraphConv(nn.Module):
     """Graph convolution (Kipf and Welling) on dense adjacency: x [B, N, F], adj [B, N, N] -> [B, N, out]."""
 
@@ -173,32 +176,6 @@ def _tcn_member(p: Params) -> str:
     )
 
 
-def _timestep(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
-    t = i["t"]
-    expect_rank(t, (1,), "t", "[B]")
-    if t.dtype not in FLOATING | INTEGRAL:
-        raise ShapeError("E-DTYPE-001", f"Timesteps must be numbers, got {t.dtype}", port="t")
-    return {"out": t.with_shape([t.shape[0], sp.Integer(p["hidden"])], "float32")}
-
-
-def _reparameterize(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
-    mu, logvar = i["mu"], i["logvar"]
-    expect_floating(mu, "mu", "Reparameterize")
-    expect_floating(logvar, "logvar", "Reparameterize")
-    _same_shape(env, mu, logvar, "Reparameterize", "logvar")
-    return {"out": mu}
-
-
-def _gaussian_kl(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
-    mu, logvar = i["mu"], i["logvar"]
-    expect_floating(mu, "mu", "Gaussian KL")
-    expect_floating(logvar, "logvar", "Gaussian KL")
-    if mu.rank < 1:
-        raise ShapeError("E-SHAPE-001", "Gaussian KL needs at least [B, Z] inputs", port="mu")
-    _same_shape(env, mu, logvar, "Gaussian KL", "logvar")
-    return {"out": mu.with_shape([])}
-
-
 def _graph_conv(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
     x, adj = i["x"], i["adj"]
     expect_rank(x, (3,), "x", "[B, N, F]")
@@ -267,11 +244,10 @@ def _mae(env: ShapeEnv, p: Params, i: Inputs) -> dict[str, TensorType]:
 # ---- components ---------------------------------------------------------------------------------------------------
 
 PACK_CATEGORIES = [
-    {"id": "ssm", "label": "State space"},
-    {"id": "generative", "label": "Generative (diffusion, VAE)"},
-    {"id": "graph", "label": "Graph neural networks"},
-    {"id": "metric", "label": "Metrics (objective outputs)"},
-    {"id": "vision", "label": "Vision transformer"},
+    {"id": "ssm", "label": "State space", "icon": "wave"},
+    {"id": "graph", "label": "Graph neural networks", "icon": "graphNet"},
+    {"id": "metric", "label": "Metrics (objective outputs)", "icon": "gauge"},
+    {"id": "vision", "label": "Vision transformer", "icon": "imageFrame"},
 ]
 
 
@@ -321,56 +297,6 @@ def pack_components() -> list[Component]:
             docs_url="https://arxiv.org/abs/1803.01271",
             color="#7c3aed",
             inline=["out_channels", "dilation"],
-        ),
-        Component(
-            id="pack.diffusion.TimestepEmbedding",
-            version=1,
-            category="generative",
-            label="Timestep embedding",
-            summary="Sinusoidal embedding of diffusion timesteps [B] plus an MLP, giving [B, hidden]",
-            inputs=[PortSpec("t", dtype="any", rank="[B]")],
-            outputs=["out"],
-            params=[
-                Param("dim", "int", default=128, minimum=2, description="Sinusoidal features"),
-                Param("hidden", "int", minimum=1, description="Output width", suggested=256),
-            ],
-            rule=_timestep,
-            count=lambda p: p["dim"] * p["hidden"] + p["hidden"] + p["hidden"] * p["hidden"] + p["hidden"],
-            member=lambda p: f"MgirTimestepEmbedding({p['dim']}, {p['hidden']})",
-            call=_call("t"),
-            helpers=("MgirTimestepEmbedding",),
-            color="#7c3aed",
-            inline=["hidden"],
-        ),
-        Component(
-            id="pack.vae.Reparameterize",
-            version=1,
-            category="generative",
-            label="Reparameterize",
-            summary="VAE latent sample z = mu + exp(logvar / 2) * noise while training; mu at evaluation",
-            inputs=[PortSpec("mu", rank="[B, Z]"), PortSpec("logvar", rank="[B, Z]")],
-            outputs=["out"],
-            params=[],
-            rule=_reparameterize,
-            member=lambda p: "MgirReparameterize()",
-            call=_call("mu", "logvar"),
-            helpers=("MgirReparameterize",),
-            color="#7c3aed",
-        ),
-        Component(
-            id="pack.vae.GaussianKL",
-            version=1,
-            category="generative",
-            label="Gaussian KL",
-            summary="KL divergence of N(mu, exp(logvar)) from N(0, 1), summed over Z and averaged over the batch",
-            inputs=[PortSpec("mu", rank="[B, Z]"), PortSpec("logvar", rank="[B, Z]")],
-            outputs=["out"],
-            params=[],
-            rule=_gaussian_kl,
-            call=lambda p, ins, ref: (
-                f"(-0.5 * (1 + {ins['logvar']} - {ins['mu']}.pow(2) - {ins['logvar']}.exp()).sum(-1)).mean()"
-            ),
-            color="#be123c",
         ),
         Component(
             id="pack.gnn.GraphConv",

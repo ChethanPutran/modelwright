@@ -229,6 +229,7 @@ Recommendation:
 - **Platform secrets** (DB, object store root keys, OIDC client secret, signing keys): environment-specific secret store (k8s Secrets with encryption at rest + External Secrets from Vault/cloud manager; for laptop mode a local file outside the repo with `0600` permissions). Add `backend/.dockerignore` excluding `.env`; rotate the current keys; remove the default `SECRET_KEY` and fail startup if unset outside dev.
 - **User secrets** (HF token, Kaggle key, S3 credentials, cloud provider keys): stored encrypted (envelope encryption with a KMS or Vault transit key) in a `secrets` table scoped to project, write-only through the API (never returned), referenced by name in specs (`secret://project/hf_token`).
 - **Injection into jobs**: resolved at job start by the runner, mounted as files in tmpfs (not env vars, which leak into `/proc`, crash dumps and child processes), only the secrets the job spec names, and redacted from logs by the log shipper (exact-value matching).
+  As built: the value is not written to a file. It stays in the memory of the process that runs the step (`secrets/runtime.step_secret`), never in its settings or environment, and is replaced by `***` in run messages (`secrets/redaction.py`) and in the logs of the API and the workers (`platform/logging_config.py`).
 - Remove `POST /settings/env`; configuration changes go through typed, authorised settings endpoints.
 
 **Straightforward** for the basics; **Substantial engineering** for Vault integration, rotation and log redaction.

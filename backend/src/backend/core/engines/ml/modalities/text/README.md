@@ -15,6 +15,9 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 ### Files
 
 - `__init__.py`: Text modality: corpus view, preprocessing, tokenizer training, language-model training and perplexity evaluation.
+- `adapters.py`: Ways to fine-tune a language model while changing few of its weights, or none.
+- `classification.py`: Labelled text for graph models: a text column of a CSV / JSONL / Parquet table as int64 token ids ``[N, T]``.
+- `codec.py`: Text to token ids and back for graph language models: a tokenizer directory, or UTF-8 bytes when none is given.
 - `corpus.py`: Text view of the record readers: which field of a record is its text. The readers live in `core.ml.runtime.records`.
 - `evaluate.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples, and the leakage check.
 - `modality.py`: The text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
@@ -24,18 +27,19 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 - `tokenization_config.py`: Tokenizer training stage config: the single source of its defaults and limits.
 - `tokenizer.py`: Train a tokenizer on a corpus with Hugging Face `tokenizers` and save it as a fast tokenizer directory that `AutoTokenizer.from_pretrained` loads.
 - `trainer.py`: Train or fine-tune a language model on a text dataset, on CPU or GPU.
+- `windows.py`: Token windows of a corpus and how a graph language model is scored on them (training programs and evaluation).
 
 ### Used by other packages (its public interface)
 
-`corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.latest_checkpoint`, `trainer.objective_for`, `trainer.train_language_model`
+`adapters.PROMPTS`, `adapters.STRATEGIES`, `adapters.Strategy`, `adapters.get_strategy`, `classification.TEXT_KIND`, `classification.load_text_table`, `codec.CodecError`, `codec.TokenCodec`, `codec.codec_of_model`, `codec.load_codec`, `codec.save_codec`, `corpus.load_texts`, `evaluate.evaluate_language_model`, `evaluate.load_model_any`, `preprocess.NearDuplicateFilter`, `preprocess.PreprocessOptions`, `preprocess.chunk_words`, `preprocess.clean_text`, `preprocess.looks_like_language`, `preprocess.preprocess`, `preprocessing_config.PreprocessingConfig`, `tokenization_config.TokenizationConfig`, `tokenizer.SUPPORTED`, `tokenizer.train_tokenizer`, `trainer.DEFAULT_CAUSAL_MODEL`, `trainer.LMTrainingParams`, `trainer.objective_for`, `trainer.train_language_model`, `windows.MASK_RATE`, `windows.MAX_LOG_LOSS`, `windows.inputs_and_labels`, `windows.score_windows`, `windows.split_windows`, `windows.token_scores`, `windows.token_windows`
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`
+`engines.ml.evaluation`, `engines.ml.modalities.tabular`, `engines.ml.runtime`, `engines.ml.training`, `platform.first_party`
 
 ### Imported by
 
-`api.models`, `api.routes`, `config`, `engines.ml.inference`, `engines.ml.modalities.image_text`, `features.data_pipelines.steps`, `features.stages`, `pipeline.engine`
+`api.models`, `api.routes`, `config`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.model_studio`, `features.data_pipelines.steps`, `features.plugins`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -44,8 +48,15 @@ None.
 ### Tests
 
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/llm/test_qlora.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
+- `backend/tests/model_studio/test_language_programs.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`

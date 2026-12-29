@@ -18,6 +18,7 @@ from backend.core.features.registry.store import RegistryConflictError, Registry
 from backend.core.pipeline.engine.run_insights import run_environment, training_step
 from backend.core.pipeline.engine.run_store import RunStore, artifact_label
 from backend.core.platform.environment import describe_environment, short_commit
+from backend.core.platform.first_party import FirstPartyPlugin, install_hint, provider
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,14 @@ EXPORT_MESSAGES = {
     "onnx": "exported with torch.onnx and checked against PyTorch on a batch the export did not see.",
     "int8_state_dict": "dynamic int8 quantization of the Linear layers, saved as a state dict.",
 }
+
+
+def _missing_plugin(fmt: str) -> FirstPartyPlugin | None:
+    """The plugin whose optimization writes this format, when it is not there."""
+    from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+
+    kind = EXPORT_OPTIMIZATION[fmt]
+    return None if kind in OPTIMIZATIONS else provider("optimization", kind)
 
 
 class ModelEvaluations(Protocol):
@@ -436,7 +445,7 @@ class ModelRegistry:
             return None
         held_out = float(facts.get("validation_split") or 0)
         split = (
-            f"{round(100 * (1 - held_out))} / {round(100 * held_out)} train / validation, random (seed {facts.get('seed')})"
+            f"{round(100 * (1 - held_out))} / {round(100 * held_out)} train / validation, random (seed {facts.get('data_seed')})"
             if held_out
             else "all rows used for training"
         )
@@ -554,6 +563,9 @@ class ModelRegistry:
                 "unsupported",
                 f"This version is already optimized ({facts['optimization']}); export the unoptimized one",
             )
+        plugin = _missing_plugin(fid) if status == "supported" else None
+        if plugin is not None:
+            status, reason = "unsupported", f"To export to {label}, {install_hint(plugin)}"
         check: dict[str, Any] | None = None
         if status == "supported":
             check = {
@@ -567,6 +579,7 @@ class ModelRegistry:
             "label": label,
             "status": status,
             "reason": reason,
+            "plugin": plugin.name if plugin else None,
             "fields": [],  # the exporters take no options yet; their settings are fixed (see EXPORT_MESSAGES)
             "check": check,
             "default_artifact_name": f"{name}-v{version}{ext}" if status == "supported" else None,

@@ -83,3 +83,7 @@ def test_a_recipe_finds_the_pipelines_whose_steps_name_it() -> None:
     other = {"id": "pl2", "name": "b", "revision": 1, "document": {"nodes": [{"id": "t", "settings": {}}]}}
     assert pipelines_using("rc1", [SAVED, other]) == [{"id": "pl1", "name": "retina", "revision": 3}]
     assert pipelines_using("rc9", [SAVED, other]) == []
+
+
+def test_a_run_the_server_stopped_under_reads_interrupted_as_on_the_runs_screen() -> None:
+    assert _build(runs=[{**RUN, "status": "interrupted"}])["runs"][0]["status"] == "interrupted"  # ISS-0672

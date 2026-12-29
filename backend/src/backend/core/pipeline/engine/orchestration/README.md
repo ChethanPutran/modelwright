@@ -81,11 +81,11 @@ refused while the recorded process runs.
 
 ### Used by other packages (its public interface)
 
-`models.OrchestrationTask`, `pipeline_bridge.NODE_TASK_NAME`, `pipeline_bridge.RemoteNodeError`, `pipeline_bridge.make_node_task_handler`, `pipeline_bridge.serialize_job`, `runner.DetachError`, `runner.detach`
+`runner.DetachError`, `runner.detach`
 
 ### Depends on
 
-`common`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine.handlers`, `platform.config`, `platform.storage`, `tenancy.secrets`
+`common`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.engine.handlers`, `platform.config`, `platform.logging_config`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 
@@ -100,7 +100,7 @@ refused while the recorded process runs.
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_machine_registration.py`
-- `backend/tests/execution/test_ray_backend.py`
+- `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_gang.py`

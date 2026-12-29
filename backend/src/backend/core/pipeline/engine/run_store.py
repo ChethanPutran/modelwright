@@ -43,7 +43,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.core.platform.database.base import Base, create_engine, migrate_engine
+from backend.core.platform.database.base import Base, changed_rows, create_engine, migrate_engine
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
@@ -267,14 +267,17 @@ def run_kinds(steps: list[dict[str, Any]]) -> list[str]:
 OPTIMIZATION_TAGS = {"quantization": "int8", "pruning": "pruned", "half_precision": "bf16", "onnx": "onnx"}
 
 
+FINETUNING_TAGS = {"lora": "LoRA", "qlora": "QLoRA", "prompt_tuning": "prompt", "prefix_tuning": "prefix"}
+
+
 def artifact_tag(step_type: str, settings: dict[str, Any] | None) -> str | None:
     """A short note on how an output differs from its kind ('int8', 'LoRA'), from the step's settings."""
     settings = settings or {}
     if step_type == "optimization":
         kind = str(settings.get("optimization_type") or "").lower().replace("-", "_")
         return OPTIMIZATION_TAGS.get(kind, kind or None)
-    if step_type == "model_finetuning" and str(settings.get("strategy_type") or "").lower() == "lora":
-        return "LoRA"
+    if step_type == "model_finetuning":
+        return FINETUNING_TAGS.get(str(settings.get("strategy_type") or "").lower())
     return None
 
 
@@ -296,22 +299,39 @@ def _output_kind(step_type: str, key: str) -> str:
     return _OUTPUT_KIND.get(key, key)
 
 
+def step_inputs(step: dict[str, Any]) -> dict[str, str]:
+    """{input field: uri} of what a step snapshot read: the inputs wired from earlier steps, and those its settings name
+    by path, which the snapshot holds only where they were hashed (ISS-0673). A path that was not hashed, such as a
+    dataset name on the Hugging Face Hub, is not listed."""
+    hashes = step.get("input_hashes")
+    hashed = hashes.items() if isinstance(hashes, dict) else ()
+    inputs = {field: entry.get("path") for field, entry in hashed if isinstance(entry, dict)}
+    inputs.update(step.get("resolved_inputs") or {})
+    return {field: uri for field, uri in inputs.items() if isinstance(uri, str) and uri}
+
+
 def step_lineage(step: dict[str, Any]) -> list[tuple[str, str, str, str, str]]:
     """(src_kind, src_uri, dst_kind, dst_uri, relation) for every input -> output pair of a step snapshot."""
     kinds = _input_kinds()
     step_type = str(step.get("type") or "")
-    inputs = [
-        (kinds.get(field, "input"), value)
-        for field, value in (step.get("resolved_inputs") or {}).items()
-        if isinstance(value, str) and value
-    ]
-    graph_id = (step.get("settings") or {}).get("model_graph")
-    if step_type == "model_graph" and isinstance(graph_id, str) and graph_id:
-        inputs.append(("graph", f"graph:{graph_id}"))
+    read = step_inputs(step)
+    inputs = [(kinds.get(field, "input"), uri) for field, uri in read.items()]
+    settings = step.get("settings") or {}
+    graph_id = settings.get("model_graph")
+    if isinstance(graph_id, str) and graph_id:
+        if step_type == "model_graph":
+            inputs.append(("graph", f"graph:{graph_id}"))
+        elif settings.get("graph_revision") and "config.graph_artifact" not in read:
+            # A graph chosen in the settings, named as a Model graph step names the revision it hands on.
+            inputs.append(("model_graph", f"{graph_id}@{settings['graph_revision']}"))
     outputs = [
         (_output_kind(step_type, kind), uri)
         for kind, uri in (step.get("outputs") or {}).items()
         if kind in OUTPUT_KINDS and kind != "checkpoint" and isinstance(uri, str) and uri
+        # What a step only hands on is not made by it: the model an evaluation read, the graph a training step trained.
+        # (A fine-tuning step may write over the model it read; that one it did make.)
+        and not (step_type == "model_evaluation" and uri in read.values())
+        and not (kind == "model_graph" and uri == graph_id)
     ]
     return [
         (src_kind, src, dst_kind, dst, _relation(step_type, src_kind))
@@ -322,25 +342,25 @@ def step_lineage(step: dict[str, Any]) -> list[tuple[str, str, str, str, str]]:
 
 
 def step_input_contracts(step: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """{input uri: contract} of the wired inputs of a step snapshot whose contract was read when it ran."""
+    """{input uri: contract} of the inputs of a step snapshot whose contract was read when it ran."""
     hashes = step.get("input_hashes") or {}
     found: dict[str, dict[str, Any]] = {}
-    for field, uri in (step.get("resolved_inputs") or {}).items():
+    for field, uri in step_inputs(step).items():
         entry = hashes.get(field) if isinstance(hashes, dict) else None
         contract = entry.get("contract") if isinstance(entry, dict) else None
-        if isinstance(uri, str) and uri and isinstance(contract, dict):
+        if isinstance(contract, dict):
             found[uri] = contract
     return found
 
 
 def step_input_hashes(step: dict[str, Any]) -> dict[str, str]:
-    """{input uri: sha256} of the wired inputs of a step snapshot that were hashed when it ran."""
+    """{input uri: sha256} of the inputs of a step snapshot that were hashed when it ran."""
     hashes = step.get("input_hashes") or {}
     found: dict[str, str] = {}
-    for field, uri in (step.get("resolved_inputs") or {}).items():
+    for field, uri in step_inputs(step).items():
         entry = hashes.get(field) if isinstance(hashes, dict) else None
         sha = entry.get("sha256") if isinstance(entry, dict) else None
-        if isinstance(uri, str) and uri and isinstance(sha, str) and sha:
+        if isinstance(sha, str) and sha:
             found[uri] = sha
     return found
 
@@ -478,11 +498,11 @@ class RunStore:
                 .where(JobRecord.status.in_(UNFINISHED_JOBS))
                 .values(status=INTERRUPTED, error=INTERRUPTED_ERROR, updated_at=datetime.now(UTC))
             )
-        count = result.rowcount or 0
+        count = changed_rows(result) or 0
         if count:
             logger.warning("Marked %d run(s) from a previous server process as interrupted", count)
-        if jobs.rowcount:
-            logger.warning("Marked %d job(s) from a previous server process as interrupted", jobs.rowcount)
+        if changed_rows(jobs):
+            logger.warning("Marked %d job(s) from a previous server process as interrupted", changed_rows(jobs))
         await self._backfill_steps()
         return count
 
@@ -987,8 +1007,10 @@ class RunStore:
                     rows = (await session.execute(base.where(near.in_(frontier)))).all()
                     frontier = set()
                     for edge, run, step in rows:
-                        kinds.setdefault(edge.src_uri, edge.src_kind)
-                        kinds.setdefault(edge.dst_uri, edge.dst_kind)
+                        for end, kind in ((edge.src_uri, edge.src_kind), (edge.dst_uri, edge.dst_kind)):
+                            # A text model's folder is its training step's data output as well; it is a model.
+                            if kind == "model" or end not in kinds:
+                                kinds[end] = kind
                         if step is not None and step.summary:
                             details.setdefault(edge.dst_uri, step.summary)
                         edges[edge.id] = {
@@ -1188,7 +1210,7 @@ class RunStore:
             for model in (PipelineStep, StepMetric, StepLog, RunArtifact, LineageEdge):
                 await session.execute(delete(model).where(model.execution_id == execution_id))
             result = await session.execute(delete(PipelineRun).where(PipelineRun.execution_id == execution_id))
-        return bool(result.rowcount)
+        return bool(changed_rows(result))
 
 
 def _step_view(step: PipelineStep, run: PipelineRun) -> dict[str, Any]:

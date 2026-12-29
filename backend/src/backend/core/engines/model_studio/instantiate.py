@@ -16,13 +16,12 @@ from __future__ import annotations
 
 import copy
 import csv
-import re
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.modalities.timeseries.windows import LAG_FEATURE, TARGET
+from backend.core.engines.ml.modalities.tabular.data import LAG_FEATURE, STEP_TARGET, TARGET
 from backend.core.engines.model_studio.mgir import ModelPackage
-from backend.core.engines.model_studio.templates import get_template
+from backend.core.engines.model_studio.templates import get_template, missing_reason
 from backend.core.engines.model_studio.validator import analyze, report
 
 LINEAR = "core.nn.Linear@1"
@@ -34,7 +33,6 @@ SUMMARY_KEYS = ("parameters", "weights_bytes", "training_bytes_estimate", "batch
 FORECASTING = "forecasting"
 RESHAPE = "core.tensor.reshape@1"
 TCN = "pack.temporal.TCNBlock@1"
-STEP_TARGET = re.compile(rf"^{TARGET}__h\d+$")
 
 
 class TemplateNotFoundError(LookupError):
@@ -135,7 +133,7 @@ def dataset_facts(meta: dict[str, Any], target: str | None = None) -> dict[str, 
     path = Path(str(meta.get("path") or ""))
     if not path.exists():
         return {"classes": None, "features": None}
-    if meta.get("kind") == "image_folder" and path.is_dir():
+    if meta.get("kind") in ("image_folder", "video_folder") and path.is_dir():
         return {
             "classes": sum(1 for d in path.iterdir() if d.is_dir() and not d.name.startswith(".")),
             "features": None,
@@ -168,7 +166,7 @@ def instantiate(
     ``target`` is the column to predict (left out of the input features)."""
     template = get_template(template_id)
     if template is None:
-        raise TemplateNotFoundError(f"No template {template_id!r}; see GET /model-studio/templates")
+        raise TemplateNotFoundError(missing_reason(template_id))
     if template["task_id"] not in (None, task_id):
         raise TemplateFitError(f"Template {template_id!r} is for {template['task_id']}, not {task_id}")
     if size is not None:

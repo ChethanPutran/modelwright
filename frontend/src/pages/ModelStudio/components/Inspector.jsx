@@ -26,8 +26,11 @@ import {
   GRAPH_OUT,
   definitionRole,
   editingName,
+  sourceText,
 } from '../mgirOps.js';
 import { formatBytes, formatCount } from '../../../utils/format';
+import SelectBox from '../../../components/ui/SelectBox';
+import DesignIcon from '../../../components/ui/DesignIcon.jsx';
 import { MONO_STACK } from '../../../components/Theme';
 import { plural } from './views/viewUtils.js';
 
@@ -61,7 +64,11 @@ const parseInts = (text) =>
     .filter(Boolean)
     .map((t) => Number(t));
 
-const toText = (value) => (Array.isArray(value) ? value.join(', ') : value ?? '');
+const toText = (value) => {
+  if (Array.isArray(value)) return value.join(', ');
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return value ?? '';
+};
 
 /** Convert the text a user typed into the value the schema expects; invalid text is kept so the validator reports it. */
 const parseValue = (kind, text) => {
@@ -81,6 +88,13 @@ const parseValue = (kind, text) => {
   if (kind === 'int_list') {
     const ints = parseInts(raw);
     return ints.some(Number.isNaN) ? raw : ints;
+  }
+  if (kind === 'json') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
   }
   return raw;
 };
@@ -144,15 +158,13 @@ const ParamField = ({ name, prop, node, report, problems, onChange }) => {
     );
   } else if (kind === 'enum' && !isExpression) {
     control = (
-      <Box
-        component="select"
+      <SelectBox dense
         id={id}
         value={shown ?? ''}
         onChange={(e) => onChange(name, e.target.value)}
-        sx={{ height: 24, border: 1, borderColor: 'graph.field', borderRadius: '5px', font: 'inherit', fontSize: 12, bgcolor: 'background.paper', color: 'text.primary' }}
       >
         {(prop.enum || []).map((option) => <option key={option} value={option}>{option}</option>)}
-      </Box>
+      </SelectBox>
     );
   } else {
     control = (
@@ -204,6 +216,7 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
   const inputs = (report?.edges || []).filter((e) => e.dst.startsWith(`${node.id}:`));
   const outputs = Object.entries(info?.outputs || {});
   const total = report?.summary?.parameters;
+  const source = sourceText(node);
   const activation = outputs.reduce((sum, [, t]) => sum + (t.example || []).reduce((a, b) => a * b, 1) * (DTYPE_BYTES[t.dtype] || 4), 0);
   const lines = [
     ...inputs.map((e) => `in  ${inputs.length > 1 ? `${e.dst.split(':')[1]} ` : ''}${shapeOf(e.type)}`),
@@ -212,7 +225,10 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
   return (
     <Box sx={PANEL}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{manifest?.label || node.op}</Typography>
+        <Typography sx={{ fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
+          <DesignIcon name={manifest?.ui?.icon || 'components'} size={16} color="primary.main" />
+          {manifest?.label || node.op}
+        </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary', minWidth: 0 }}>
           {manifest?.subgraph ? (
             <span>Reusable block · {plural(countInstances(pkg, node.op), 'instance')}</span>
@@ -234,6 +250,9 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
       {nodeProblems.map((d, i) => (
         <Typography key={i} sx={{ fontSize: 12, color: d.severity === 'warning' ? 'warning.main' : 'error.main' }}>{d.message}</Typography>
       ))}
+      {info?.backing === 'library' && (
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>{info.backing_note}</Typography>
+      )}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 188px', gap: '8px 10px', alignItems: 'center' }}>
         <Box component="span" sx={SECTION}>Parameters</Box>
         {order.length === 0 && <Box component="span" sx={{ gridColumn: '1 / -1', color: 'text.secondary' }}>No parameters.</Box>}
@@ -253,6 +272,15 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
           <span>{formatCount(info.params ?? 0)} parameters{total ? ` (${Math.round(((info.params ?? 0) / total) * 100)}%)` : ''}</span>
           {activation > 0 && (
             <span>Activations {formatBytes(activation)}{report?.summary?.batch_example ? ` at batch ${report.summary.batch_example}` : ''}</span>
+          )}
+        </Box>
+      )}
+      {source && (
+        <Box sx={CARD}>
+          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Source</Box>
+          <span>{source}</span>
+          {node['x-source'].quote && (
+            <Box component="span" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>“{String(node['x-source'].quote)}”</Box>
           )}
         </Box>
       )}
@@ -398,15 +426,13 @@ const TargetFields = ({ schema, target, onTarget, info }) => {
       {TARGET_FIELDS.filter((f) => props[f]?.enum).map((f) => (
         <Box key={f} sx={{ display: 'contents' }}>
           <Box component="label" htmlFor={`target-${f}`} title={props[f].description || ''}>{props[f].title || f}</Box>
-          <Box
-            component="select"
+          <SelectBox dense
             id={`target-${f}`}
             value={target[f] ?? props[f].default}
             onChange={(e) => onTarget({ ...target, [f]: e.target.value })}
-            sx={{ height: 24, border: 1, borderColor: 'graph.field', borderRadius: '5px', font: 'inherit', fontSize: 12, bgcolor: 'background.paper', color: 'text.primary' }}
           >
             {props[f].enum.map((v) => <option key={v} value={v}>{v}</option>)}
-          </Box>
+          </SelectBox>
         </Box>
       ))}
       {info && (

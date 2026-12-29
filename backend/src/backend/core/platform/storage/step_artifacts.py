@@ -29,7 +29,11 @@ from backend.core.platform.storage.contracts import contract_of
 logger = logging.getLogger(__name__)
 
 # Result keys that name files a step wrote (endpoint and routes are not files).
-FILE_OUTPUTS = ("output_path", "model_path", "report_path", "checkpoint", "tokenizer_path", "normalization_path")
+FILE_OUTPUTS = (
+    "output_path", "model_path", "report_path", "checkpoint", "tokenizer_path", "normalization_path", "reward_model_path",
+)
+# A result key listing more output keys to upload: a plugin's stage (D27 §5) names its outputs by artifact kind.
+PRODUCED_KEY = "produced"
 
 
 def _get(job: Any, path: str) -> Any:
@@ -71,7 +75,9 @@ def upload_outputs(job: Any, result: dict[str, Any], store: ArtifactStore) -> di
     execution = str(meta.get("execution_id") or getattr(job, "execution_id", None) or "adhoc")
     node = str(meta.get("node_id") or getattr(job, "node_id", None) or getattr(job, "job_id", "step"))
     uploaded: dict[str, str] = {}
-    for key in FILE_OUTPUTS:
+    produced = result.get(PRODUCED_KEY)
+    extra = [k for k in produced if isinstance(k, str) and k not in FILE_OUTPUTS] if isinstance(produced, list) else []
+    for key in [*FILE_OUTPUTS, *extra]:
         value = result.get(key)
         if isinstance(value, str) and value and Path(value).exists():
             uploaded[key] = store.put(Path(value), f"runs/{execution}/{node}/{key}")

@@ -14,6 +14,7 @@ from backend.core.features.workspace.store import DefinitionNotFoundError
 from backend.core.pipeline.engine.config import PipelineConfig
 from backend.core.pipeline.engine.job_builder import StepSettingsError, build_job
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
+from backend.core.pipeline.engine.plugin_stages import node_type_for
 from backend.core.pipeline.engine.rerun import REUSED_KEY, STAGE_NODE_TYPES
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
@@ -257,7 +258,7 @@ class PipelineController(BaseController):
 
     def _frontend_node_type(self, stage_type: str) -> str:
         """Map UI stage identifiers to backend node types."""
-        return STAGE_NODE_TYPES.get(stage_type, stage_type)
+        return node_type_for(stage_type, STAGE_NODE_TYPES)
 
     def _job_from_node(self, node: dict[str, Any]) -> BaseJob | None:
         if (node.get("metadata") or {}).get(REUSED_KEY):
@@ -290,6 +291,8 @@ class PipelineController(BaseController):
         """
         try:
             logs = await self.orchestrator.get_execution_logs(execution_id, node_id=node_id or "*")
+            if not logs and not await self.orchestrator.knows_run(execution_id):
+                return {"error": "Execution not found"}
             
             # Apply tail if logs is a list
             if isinstance(logs, list) and len(logs) > tail:
@@ -298,7 +301,7 @@ class PipelineController(BaseController):
             return {
                 "execution_id": str(execution_id),
                 "node_id": node_id,
-                "logs": logs,
+                "logs": logs or [],  # None when nothing was logged yet (ISS-0602)
                 "tail": tail
             }
         except Exception as e:

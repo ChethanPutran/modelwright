@@ -5,7 +5,8 @@ and its manifest in a ``plugin.json`` beside it, read without importing the modu
 runs; an older package with ``MANIFEST`` in the module is imported to read it), and folders under ``RUNTIME_PATH/plugins/<name>/`` with a ``plugin.json`` manifest and a Python
 file (only when ``PLUGINS_ALLOW_DIRECTORY`` is on). A plugin that fails to import, has a bad manifest or raises in
 ``register`` is recorded as failed with its error and rolled back; it never stops the platform or other plugins.
-Plugin code runs in the API process, so installing is the operator's job (``uv add``) and the API cannot upload code.
+Plugin code runs in the API process, so the API cannot upload code: an operator installs packages (``uv add``), and
+``installer.py`` those that ship with the platform.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from backend.core.features.plugins.context import PluginContext, PluginError
+from backend.core.features.plugins.installer import PluginInstaller
 from backend.core.features.plugins.manifest import (
     ENTRY_POINT_GROUP,
     MANIFEST_FILE,
@@ -81,12 +83,15 @@ class PluginRegistry:
         allow_directory: bool = False,
         enabled: bool = True,
         entry_point_source: Callable[[], Iterable[EntryPoint]] | None = None,
+        installer: PluginInstaller | None = None,
     ) -> None:
         self.plugins_dir = plugins_dir
         self.allow_directory = allow_directory
         self.enabled = enabled
         self._entry_points = entry_point_source or (lambda: entry_points(group=ENTRY_POINT_GROUP))
+        self.installer = installer
         self._records: dict[str, PluginRecord] = {}
+        self._removed: dict[str, str] = {}  # uninstalled, but its package is still on the server: id -> source_ref
         self._failures: list[dict[str, str]] = []  # plugins that could not even be described (no usable manifest)
         self._lock = threading.RLock()
         self.started = False  # startup ran in this process
@@ -135,11 +140,17 @@ class PluginRegistry:
             found: list[PluginRecord] = []
             self._failures = []
             if self.enabled:
+                if self.installer is not None:
+                    self.installer.use_installed()
                 found.extend(self._discover_entry_points())
                 if self.allow_directory:
                     found.extend(self._discover_folders())
             state = self._state()
+            self._removed = {}
             for record in found:
+                if state.get(record.plugin_id, {}).get("removed"):
+                    self._removed[record.plugin_id] = record.source_ref
+                    continue
                 if record.plugin_id in self._records:
                     continue
                 self._records[record.plugin_id] = record
@@ -211,11 +222,32 @@ class PluginRegistry:
             state = self.discover(persist=persist)
             with self._lock:
                 for record in self._records.values():
-                    entry = state.get(record.plugin_id, {})
-                    if entry.get("enabled") and _approved(record, entry):
-                        self._activate(record)
+                    if _wanted(record, state):
+                        self._load(record, state)
         except Exception:
             logger.exception("Plugin startup failed; continuing without plugins")
+
+    def _load(self, record: PluginRecord, state: dict[str, dict[str, Any]], asked_by: tuple[str, ...] = ()) -> None:
+        """Load the plugins ``record`` requires, then ``record``; without one of them it is failed, with the reason."""
+        if record.status == "loaded" or record.compatible_message:
+            return
+        for name in record.manifest.requires:
+            needed = self._records.get(name)
+            if needed is not None and name not in asked_by and _wanted(needed, state):
+                self._load(needed, state, (*asked_by, record.plugin_id))
+        missing = self._missing(record)
+        if missing:
+            record.status, record.error = "failed", f"It needs {', '.join(missing)}: install or enable that first."
+            return
+        self._activate(record)
+
+    def _missing(self, record: PluginRecord) -> list[str]:
+        """The plugins ``record`` requires that are not loaded."""
+        return [n for n in record.manifest.requires if n not in self._records or self._records[n].status != "loaded"]
+
+    def _users(self, plugin_id: str) -> list[PluginRecord]:
+        """The other plugins that require this one."""
+        return [r for r in self._records.values() if plugin_id in r.manifest.requires]
 
     def _activate(self, record: PluginRecord) -> None:
         if record.status == "loaded" or record.compatible_message:
@@ -301,14 +333,105 @@ class PluginRegistry:
             if enabled and not _approved(record, entry):
                 missing = sorted(asked - set(entry["approved"]))
                 raise PluginStateError(f"Approve the permission(s) of {plugin_id} first: {', '.join(missing)}")
+            in_use = sorted(r.plugin_id for r in self._users(plugin_id) if r.status == "loaded")
+            if enabled is False and in_use:
+                users = " and ".join(in_use)
+                raise PluginStateError(f"{users} cannot run without {plugin_id}; disable {users} first")
+            unmet = [n for n in record.manifest.requires if n not in self._records or not _wanted(self._records[n], state)]
+            if enabled and unmet:
+                raise PluginStateError(f"{plugin_id} needs {', '.join(unmet)}; install or enable that first")
             if enabled is not None:
                 entry["enabled"] = enabled
             self._save_state(state)
             if enabled is True:
-                self._activate(record)
+                self._load(record, state)
+                for user in self._users(plugin_id):  # enabled earlier, but failed without this one
+                    if _wanted(user, state):
+                        self._load(user, state)
             elif enabled is False and record.status in ("loaded", "failed"):
                 self._deactivate(record)
             return record, entry
+
+
+    def removed(self) -> dict[str, str]:
+        """The uninstalled plugins whose package is still on the server (id -> source_ref)."""
+        with self._lock:
+            return dict(self._removed)
+
+    def restore(self, name: str) -> None:
+        """Forget that the plugin with this id or source_ref was uninstalled: the next ``discover`` finds it again."""
+        with self._lock:
+            state = self._state()
+            ids = {i for i, ref in self._removed.items() if name in (i, ref)} | {name}
+            kept = {i: entry for i, entry in state.items() if not (i in ids and entry.get("removed"))}
+            if len(kept) < len(state):
+                self._save_state(kept)
+
+    def own_folder(self, record: PluginRecord) -> Path | None:
+        """The folder of a plugin installed from the Plugins screen; None for any other."""
+        location = _location(record)
+        if self.installer is None or location is None:
+            return None
+        return self.installer.folder_of(record.plugin_id, location)
+
+    def reload(self, folder: Path, *, persist: bool = True) -> None:
+        """Run the new code of a folder whose files were replaced: the plugins in it, and those that require one of
+        them, are unloaded, described again and loaded when they are switched on. Their switches and approvals stay."""
+        with self._lock:
+            again = [r for r in self._records.values() if _location(r) == folder.resolve()]
+            for record in again:  # grows while it runs: the users of a user too
+                again.extend(u for u in self._users(record.plugin_id) if u not in again)
+            for record in again:
+                self._deactivate(record)
+                del self._records[record.plugin_id]
+                _forget_code(record)
+            importlib.invalidate_caches()
+            state = self.discover(persist=persist)
+            for record in [self._records[r.plugin_id] for r in again if r.plugin_id in self._records]:
+                if _wanted(record, state):
+                    self._load(record, state)
+
+    def uninstall(self, plugin_id: str) -> PluginRecord:
+        """Take a plugin off the platform. The folder of one installed from the Plugins screen is deleted; the files of
+        any other (part of the server's image or environment) are the operator's, so it is only marked as removed.
+        Either way it is unloaded, no process loads it again, and its approvals are forgotten."""
+        with self._lock:
+            record = self.get(plugin_id)
+            in_use = sorted(r.plugin_id for r in self._users(plugin_id) if r.status == "loaded")
+            if in_use:
+                users = " and ".join(in_use)
+                raise PluginStateError(f"{users} cannot run without {plugin_id}; uninstall or disable {users} first")
+            location, folder = _location(record), self.own_folder(record)
+            # Its folder also holds copies of the plugins it requires: those run from another copy, or go too.
+            carried = [r for r in self._records.values() if folder and r is not record and _location(r) == location]
+            if self.installer is not None and folder is not None:
+                try:
+                    self.installer.uninstall(folder)
+                except OSError as exc:
+                    raise PluginStateError(f"The files of {plugin_id} could not be deleted: {exc}") from exc
+            for gone in (record, *carried):
+                self._deactivate(gone)
+                del self._records[gone.plugin_id]
+            state = self._state()
+            state[plugin_id] = {"enabled": False, "approved": [], "removed": True}
+            self._save_state(state)
+            state = self.discover()  # is another copy of it still on the server?
+            for again in [self._records[r.plugin_id] for r in carried if r.plugin_id in self._records]:
+                if _wanted(again, state):
+                    self._load(again, state)
+            if plugin_id not in self._removed:
+                self.restore(plugin_id)
+            logger.info("Plugin %s uninstalled", plugin_id)
+            return record
+
+
+def _forget_code(record: PluginRecord) -> None:
+    """Drop an installed package's plugin from the imported modules, so that loading it reads its files again."""
+    if record.entry_point is None:
+        return
+    package = record.entry_point.module.split(".")[0]
+    for name in [n for n in sys.modules if n == package or n.startswith(f"{package}.")]:
+        del sys.modules[name]
 
 
 def _shipped_manifest(module_path: str) -> Path | None:
@@ -335,6 +458,18 @@ def _load_entry_point(point: EntryPoint) -> ModuleType:
     if not callable(getattr(module, "register", None)):
         raise PluginError("the entry point module has no register(context) function")
     return module
+
+
+def _location(record: PluginRecord) -> Path | None:
+    """The folder of an installed package's plugin (site-packages, or its own under plugin_packages)."""
+    dist = record.entry_point.dist if record.entry_point is not None else None
+    return Path(str(dist.locate_file(""))).resolve() if dist is not None else None
+
+
+def _wanted(record: PluginRecord, state: dict[str, dict[str, Any]]) -> bool:
+    """Whether an admin (or the default) has this plugin switched on, with everything it asks for approved."""
+    entry = state.get(record.plugin_id, {})
+    return bool(entry.get("enabled")) and _approved(record, entry)
 
 
 def _approved(record: PluginRecord, entry: dict[str, Any]) -> bool:

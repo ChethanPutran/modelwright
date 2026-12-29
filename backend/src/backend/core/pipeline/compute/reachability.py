@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
-from backend.core.platform.storage.artifact_store import ArtifactStore, ArtifactStoreError, S3ArtifactStore
+from backend.core.platform.storage.artifact_store import ArtifactStore, ArtifactStoreError, ObjectArtifactStore
 
 logger = logging.getLogger(__name__)
 
@@ -101,19 +101,17 @@ def check_artifact_store(store: ArtifactStore, scratch: Path) -> ReachabilityChe
             return ReachabilityCheck(name="artifact_store", ok=False, detail=f"The artifact store failed: {exc}")
         except Exception as exc:  # noqa: BLE001 - boto3 raises botocore errors; any of them is a failed check
             return ReachabilityCheck(name="artifact_store", ok=False, detail=f"The artifact store failed: {exc}")
-        if isinstance(store, S3ArtifactStore):
+        if isinstance(store, ObjectArtifactStore):
             _remove_probe(store, prefix)
     if text != _PROBE_TEXT:
         return ReachabilityCheck(name="artifact_store", ok=False, detail="The artifact store returned other content")
-    kind = "s3" if isinstance(store, S3ArtifactStore) else "local"
+    kind = store.scheme if isinstance(store, ObjectArtifactStore) else "local"
     return ReachabilityCheck(name="artifact_store", ok=True, detail=f"The artifact store ({kind}) stores and reads")
 
 
-def _remove_probe(store: S3ArtifactStore, prefix: str) -> None:
+def _remove_probe(store: ObjectArtifactStore, prefix: str) -> None:
     try:
-        listed = store.client.list_objects_v2(Bucket=store.bucket, Prefix=prefix)
-        for item in listed.get("Contents", []):
-            store.client.delete_object(Bucket=store.bucket, Key=item["Key"])
+        store.remove(prefix)
     except Exception as exc:  # noqa: BLE001 - a probe left behind is harmless; the check itself passed
         logger.warning("Could not remove the reachability probe %s: %s", prefix, exc)
 
@@ -122,7 +120,7 @@ def check_shared_data(artifact_store: str, remote_nodes: list[str]) -> Reachabil
     """With nodes other than the API host, outputs must go through ``s3`` (D23 §8.5)."""
     if not remote_nodes:
         return ReachabilityCheck(name="shared_data", ok=True, detail="Every step runs on this machine")
-    if artifact_store == "s3":
+    if artifact_store != "local":
         return ReachabilityCheck(name="shared_data", ok=True, detail="Step outputs travel through the artifact store")
     return ReachabilityCheck(
         name="shared_data",
@@ -130,7 +128,7 @@ def check_shared_data(artifact_store: str, remote_nodes: list[str]) -> Reachabil
         warning=True,
         detail=(
             f"Nodes {', '.join(remote_nodes)} run steps but ARTIFACT_STORE is {artifact_store!r}: a step there cannot "
-            "find its inputs unless every machine shares the runtime folder; set ARTIFACT_STORE=s3"
+            "find its inputs unless every machine shares the runtime folder; set ARTIFACT_STORE to s3, gcs or azure"
         ),
     )
 

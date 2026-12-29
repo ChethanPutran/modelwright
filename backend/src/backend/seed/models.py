@@ -43,8 +43,12 @@ CARD = {
 
 
 async def _export(client: SeedClient, version: int) -> None:
-    """ONNX export of ``version``; waits for its job."""
+    """ONNX export of ``version``; waits for its job. Left out when the server has no ONNX plugin."""
     path = f"/models/{MODEL_NAME}/versions/{version}"
+    formats = {f["id"]: f for f in (await client.get(f"{path}/export-formats"))["formats"]}
+    if formats["onnx"]["status"] != "supported":
+        logger.warning("The demo has no ONNX export: %s", formats["onnx"]["reason"])
+        return
     accepted = await client.post(f"{path}/exports", {"format": "onnx", "options": {}})
     job = await client.wait_for(
         f"/optimization/status/{accepted['job_id']}", lambda j: str(j.get("status")) in JOB_DONE, EXPORT_TIMEOUT_SECONDS

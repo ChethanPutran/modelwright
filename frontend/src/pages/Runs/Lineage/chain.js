@@ -2,12 +2,19 @@
 // artifact, then the runs and inputs it was made from. Runs become their own links between an artifact and its inputs
 // (only upstream: a run that used the artifact shows as what it made). Each item has a `kind` the chain colours and
 // names: deployment, model, run, pipeline (a data pipeline's run), dataset, or raw (data nothing here produced).
-import { formatDuration } from '../../../utils/format';
-import { secondsBetween, utcDate } from '../time';
+import { isUnnamed, shortUri } from '../../../utils/artifactName.js';
+import { formatDuration } from '../../../utils/format.js';
+import { secondsBetween, utcDate } from '../time.js';
 
-const baseName = (uri) => String(uri).split(/[\\/]/).filter(Boolean).pop() || uri;
 const NODE_KIND = { endpoint: 'deployment', model: 'model', data: 'dataset' };
 const day = (iso) => utcDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+// A folder named by an id is called after the run that made it: "Training output · run #7".
+function labelOf(node, uri, edges) {
+  if (!isUnnamed(uri)) return node.label || shortUri(uri);
+  const made = edges.find((e) => e.dst === uri && e.run_number != null);
+  return made ? `${made.step_name} output · run #${made.run_number}` : shortUri(uri);
+}
 
 export function lineageChain(graph, uri) {
   const nodes = Object.fromEntries((graph?.nodes || []).map((n) => [n.uri, n]));
@@ -25,7 +32,7 @@ export function lineageChain(graph, uri) {
   const items = Object.entries(depth).map(([u, d]) => {
     const n = nodes[u] || { uri: u, kind: 'data' };
     const kind = n.kind === 'data' && !produced.has(u) ? 'raw' : NODE_KIND[n.kind] || n.kind;
-    return { key: u, depth: d, kind, label: n.label || baseName(u), sub: n.detail || '', uri: u, selected: u === uri };
+    return { key: u, depth: d, kind, label: labelOf(n, u, edges), sub: n.detail || '', uri: u, selected: u === uri };
   });
   // The run that made each artifact up to the selected one, between the artifact and its inputs.
   const runs = {};

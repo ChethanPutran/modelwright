@@ -8,6 +8,7 @@ import logging
 import os
 import sqlite3
 import stat
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.core.platform.config import settings
+from backend.core.platform.config import Environment, settings
+from backend.core.platform.logging_config import RedactingFormatter
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity import store as identity
@@ -202,3 +204,103 @@ def test_a_key_file_is_made_when_no_key_is_set(tmp_path: Path, monkeypatch: pyte
 def test_store_usage_rejects_a_bad_cursor(client: TestClient) -> None:
     assert client.get("/api/v1/secrets/usage", params={"cursor": "%%"}).status_code == 422
     assert asyncio.run(get_secret_store().list_secrets("default")) == []
+
+
+GCP_KEY = '{"type": "service_account", "client_email": "a@b.iam.gserviceaccount.com", "private_key": "-----BEGIN"}'
+AZURE_CONN = "DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=abc==;EndpointSuffix=core.windows.net"
+
+
+def test_secret_types_list_each_cloud(client: TestClient) -> None:
+    types = client.get("/api/v1/secrets/types").json()
+    assert {t["provider"] for t in types} >= {"aws", "gcp", "azure", "huggingface"}
+    assert all(t["format_hint"] and t["suggested_name"] for t in types)
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("aws_access_keys", "AKIAEXAMPLE:wJalrSecret"),
+        ("gcp_service_account", GCP_KEY),
+        ("azure_connection_string", AZURE_CONN),
+        ("azure_service_principal", '{"tenant_id": "t", "client_id": "c", "client_secret": "s"}'),
+        ("huggingface_token", "hf_abc123"),
+    ],
+)
+def test_add_secret_accepts_a_well_formed_value(client: TestClient, kind: str, value: str) -> None:
+    resp = client.post(
+        "/api/v1/secrets",
+        json={"name": "CLOUD_KEY", "value": value, "scope": "project", "stages": ["data_collection"], "kind": kind},
+    )
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("aws_access_keys", "justonetoken"),
+        ("gcp_service_account", "not json"),
+        ("gcp_service_account", '{"type": "authorized_user"}'),
+        ("azure_connection_string", "AccountName=only"),
+        ("huggingface_token", "abc"),
+    ],
+)
+def test_add_secret_rejects_a_malformed_value_without_echoing_it(client: TestClient, kind: str, value: str) -> None:
+    resp = client.post(
+        "/api/v1/secrets",
+        json={"name": "CLOUD_KEY", "value": value, "scope": "project", "stages": ["data_collection"], "kind": kind},
+    )
+    assert resp.status_code == 422
+    assert value not in resp.text
+    assert client.get("/api/v1/secrets").json() == []
+
+
+def test_add_secret_without_a_kind_is_unchecked(client: TestClient) -> None:
+    assert _add(client, value="anything").status_code == 201
+
+
+def test_add_secret_with_unknown_kind_is_refused(client: TestClient) -> None:
+    assert _add(client, kind="nope").status_code == 422
+
+
+def test_a_secret_without_stages_says_what_to_do(client: TestClient) -> None:
+    """ISS-0276: the message ended in "unknown: none"."""
+    empty = _add(client, stages=[])
+    assert empty.status_code == 422 and empty.json()["detail"].startswith("Choose at least one stage")
+    assert "Unknown stages: ghost" in _add(client, stages=["ghost"]).json()["detail"]
+
+
+def test_no_key_file_is_made_outside_development(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "RUNTIME_PATH", tmp_path)
+    monkeypatch.setattr(settings, "SECRETS_KEY", "")
+    sealed = crypto.seal("default", "A", "value")  # made while the platform was in development
+    monkeypatch.setattr(settings, "ENVIRONMENT", Environment.PRODUCTION)
+    assert crypto.unseal("default", "A", sealed) == "value"
+    crypto.key_file().unlink()
+    with pytest.raises(crypto.SecretKeyError, match="Set SECRETS_KEY"):
+        crypto.seal("default", "A", "value")
+    assert not crypto.key_file().exists()
+
+
+def test_a_step_reads_its_secret_in_another_event_loop_and_the_log_hides_it(client: TestClient) -> None:
+    """ISS-0081: a worker runs each step in a new loop, and whatever the step logs must not show the value."""
+    assert _add(client).status_code == 201
+
+    async def step(job: Any) -> str:
+        return runtime.step_secret("HF_TOKEN")
+
+    async def api_process() -> None:  # the cached store's engine belongs to this loop
+        await get_secret_store().list_secrets("default")
+
+    async def worker_step() -> str:
+        return str(await runtime.with_secrets(step)(_job("data_ingestion", {"token": "secret://HF_TOKEN"})))
+
+    asyncio.run(api_process())
+    assert [asyncio.run(worker_step()) for _ in range(2)] == [VALUE, VALUE]
+
+    formatter = RedactingFormatter("%(message)s")
+    try:
+        raise ValueError(f"401 for {VALUE}")
+    except ValueError:
+        record = logging.LogRecord("x", logging.ERROR, __file__, 1, "GET ?t=%s", (VALUE,), sys.exc_info())
+    text = formatter.format(record)
+    assert VALUE not in text and "GET ?t=***" in text and "401 for ***" in text

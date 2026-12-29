@@ -2,7 +2,7 @@
 
 Purpose: define how a model graph, a training recipe and a run spec become a running training job, on one CPU up to many GPUs, with standard and custom training loops.
 
-Status: draft. Slice 1 implemented 2026-12-18 in `core/engines/model_studio/trainer.py` (`train_graph`): a fixed supervised program (not yet the `TrainingProgram` abstraction of §3) that trains a saved Model Studio graph with one input and one output on tabular files (CSV, Parquet, JSONL; numeric features standardised on the training split) or an image folder (`root/<class>/<image>`, resized to the graph's `[C, H, W]`). Classification uses cross-entropy, regression MSE. AdamW or SGD, cosine or constant schedule, gradient clipping, early stopping on validation loss with the best weights kept, pause and stop through `RunHooks` (§4). The output folder holds the generated `model.py`, the trained `graph.json` revision, `weights.safetensors`, `spec.json` (input preprocessing and class names) and `metrics.json`. The training stage runs it when the model family is `graph` (`TrainingHandler._train_graph`). Downstream (ISS-0037, 2026-12-18): `core/engines/ml/runtime/graph_runtime.py` loads such a folder and preprocesses raw rows or images exactly as training did. It imports no `backend` code, so the deployment image copies it. `evaluate.py` scores a table or image folder; on the training dataset it scores only the held-out rows, repeating the split from `seed` and `validation_split` in `metrics.json`. `optimize.py` applies int8 dynamic quantization (saved as a quantized state dict loaded with `weights_only=True`, no pickle), L1 pruning or bf16. The evaluation, optimization and deployment handlers branch on `graph_runtime.is_graph_model`, and the model server for graphs exposes `POST /predict`. A training step now also offers its dataset as `data` to downstream steps. Not yet: the recipe/run-spec split (§2), custom losses, mixed precision, mid-run checkpoints and resume, multi-GPU.
+Status: draft. Slice 1 implemented 2026-12-18 in `core/engines/model_studio/trainer.py` (`train_graph`): a fixed supervised program (not yet the `TrainingProgram` abstraction of §3) that trains a saved Model Studio graph with one input and one output on tabular files (CSV, Parquet, JSONL; numeric features standardised on the training split) or an image folder (`root/<class>/<image>`, resized to the graph's `[C, H, W]`). Classification uses cross-entropy, regression MSE. AdamW or SGD, cosine or constant schedule, gradient clipping, early stopping on validation loss with the best weights kept, pause and stop through `RunHooks` (§4). The output folder holds the generated `model.py`, the trained `graph.json` revision, `weights.safetensors`, `spec.json` (input preprocessing and class names) and `metrics.json`. The training stage runs it when the model family is `graph` (`TrainingHandler._train_graph`). Downstream (ISS-0037, 2026-12-18): `core/engines/ml/runtime/graph_runtime.py` loads such a folder and preprocesses raw rows or images exactly as training did. It imports no `backend` code, so the deployment image copies it. `evaluate.py` scores a table or image folder; on the training dataset it scores only the held-out rows, repeating the split from `data_seed` (the run's `seed` when it has none) and `validation_split` in `metrics.json`. `optimize.py` applies int8 dynamic quantization (saved as a quantized state dict loaded with `weights_only=True`, no pickle), L1 pruning or bf16. The evaluation, optimization and deployment handlers branch on `graph_runtime.is_graph_model`, and the model server for graphs exposes `POST /predict`. A training step now also offers its dataset as `data` to downstream steps. Not yet: the recipe/run-spec split (§2), custom losses, mixed precision, mid-run checkpoints and resume, multi-GPU.
 
 Related: [d09-graph-ir.md](d09-graph-ir.md) (MGIR), [d12-codegen-and-sync.md](d12-codegen-and-sync.md) (generated `nn.Module`), [d14-distributed-orchestration.md](d14-distributed-orchestration.md) (where jobs run), [d15-scheduling-and-recovery.md](d15-scheduling-and-recovery.md) (placement, checkpoint restart), [d16-storage-and-experiments.md](d16-storage-and-experiments.md) (metrics, checkpoints, reproducibility record), [d17-security-and-isolation.md](d17-security-and-isolation.md) (user code sandbox).
 
@@ -20,7 +20,7 @@ What exists today (see [01-audit.md](01-audit.md)):
 
   A `TrainerCallback` (`Live`) calls `control()` in `on_step_end`. On "paused" it blocks in a sleep loop; on "stopped" it sets `control.should_training_stop`. It calls `report()` from `on_log`. The pipeline handlers (`training_handler.py`, `finetuning_handler.py`) build `RunHooks` from the run controls in `core/pipeline/engine/control.py`. When the shared-memory backend is active, those controls are mirrored to the Redis hash `pipeline:controls`.
 - The trainer always runs with `save_strategy="no"` and deletes its `checkpoints/` directory at the end. No checkpoint survives a run, so a crashed run cannot be resumed.
-- `core/engines/ml/training/config.py` declares fields the live path ignores: `optimizer`, `scheduler`, `max_grad_norm`, `fp16`, `early_stopping_patience`, `save_total_limit`, `use_mlflow`, `distributed`, `n_gpu`.
+- `core/engines/ml/training/config.py` declares fields the live path ignores: `optimizer`, `scheduler`, `max_grad_norm`, `fp16`, `early_stopping_patience`, `save_total_limit`, `use_mlflow` (since removed), `distributed`, `n_gpu`.
 - Training is single-process. The device is CPU, or one CUDA device if `torch.cuda.is_available()`; the GPU path has not been tested on a GPU. The loss history (`history`, capped at 200 entries) is returned in the final summary only. Live progress reaches the UI as text messages, not as a time series.
 
 The design below keeps `RunHooks` as the seed of a wider interface, keeps the HF `Trainer` path as one built-in program, and moves everything else behind three separate documents (graph, recipe, run spec) and one loop abstraction (`TrainingProgram`).
@@ -163,12 +163,14 @@ Design rules:
 | Program | Notes | Difficulty |
 |---|---|---|
 | `builtin.supervised` | Declarative losses from the recipe (`objective.losses`). Covers classification, regression, segmentation, seq2seq and multi-task with static weights. | Straightforward |
-| `builtin.hf_causal_lm`, `builtin.hf_masked_lm` | Ports the current `core/engines/ml/modalities/text/trainer.py` behaviour (section 4) | Straightforward |
+| `builtin.hf_causal_lm`, `builtin.hf_masked_lm` | Ports the current `core/engines/ml/modalities/text/trainer.py` behaviour (section 4). For Model Studio graphs, built as the loop programs `language_modeling` and `masked_language_modeling` (`model_studio/language.py`, B3/B4, ISS-0586): one int64 input `[B, T]`, logits `[B, T, V]` first, any further scalar outputs (an MoE `aux_loss`) added times `aux_weight`; the corpus is encoded by `ml/modalities/text/codec.py` (the `tokenizer_path` option or the step's wired tokenizer, else UTF-8 bytes with end-of-text, mask and padding ids), joined with end-of-text and cut into windows of `block_size` (default: the input's `T` or its symbol's `max`); next-token loss with the shift, or BERT masking (15 %, 80/10/10, special tokens never picked, fixed masks for validation); metrics `loss`, `perplexity`, `token_accuracy`; the model folder keeps `tokenizer/` and `spec.json` records it. Windows, the validation split, BERT masking and the scoring live in `ml/modalities/text/windows.py`, so evaluation scores exactly the windows training held out (B6: perplexity, loss and token accuracy, plus greedy sample continuations of causal models; ISS-0588) | Straightforward |
+| `records` (several named inputs) | Built 2026-12-26 (C1, ISS-0591, `model_studio/records_program.py`): each graph input reads a record field (`input_map` `input:field|…`, else the same name): numbers and lists reshaped to the input, text tokenized to an int64 `[B, T]` input, an image file under the dataset folder for a float `[B, C, H, W]` input. Classification or regression on `target_field` (the step's target column). Every output reaches the objective graph (one input per output, then the target); without one, the first output is scored and further scalar outputs are added times `aux_weight`. `spec.json` (kind `records`) lists each input's field and encoding, and `graph_runtime.field_array` encodes records the same way in evaluation and in the server (`/predict` with `records`, images base64). ONNX export is refused (one float input only); int8, pruning and bf16 work. Since 2026-12-27 also graphs (networks): a `[u, v]` link list feeds a `[B, N, N]` input, node rows and the node mask are padded, a folder of graph files is read directly, and a list of labels trains one answer per node (`spec.level: node`) | Straightforward |
+| `seq2seq` (encoder-decoder) | Built 2026-12-26 (C2, ISS-0592, `model_studio/seq2seq_program.py`): the last input is the decoder ids `[B, T]`, every input before it a source (since 2026-12-27: a text `[B, S]`, a picture `[B, C, H, W]`, a clip `[B, C, T, H, W]` (since 2026-12-28) or numbers, read from record fields like the `records` program and listed in `spec.inputs`), and logits `[B, T, V]` come first; `source_field` or `input_map`, and `target_field`; teacher forcing with the target shifted right behind a start token (the padding id, as T5) and end of text appended, padding not scored. Validation: `loss`, `perplexity`, `token_accuracy`, then greedy `bleu` (corpus BLEU-4, `evaluation/captioning.bleu`) and `exact_match` on up to 256 pairs. Encoding and greedy decoding are `graph_runtime.source_arrays` / `target_arrays` / `greedy_decode`, shared with evaluation and serving | Straightforward |
 | `builtin.gan` | Args: `n_critic`, loss variant (non-saturating, hinge, WGAN-GP), EMA of the generator | Substantial engineering (stability defaults, GP double-backward under FSDP) |
 | `builtin.diffusion` | DDPM/v-prediction/epsilon objectives; noise schedule as program args; EMA; sampling-based eval hook. Could wrap the `diffusers` schedulers. | Substantial engineering |
-| `builtin.flow_matching` | Rectified flow / conditional flow matching objective; ODE sampler for eval. Built as `flow_matching` (`model_studio/generative.py`, 2026-12-23): the diffusion graph contract, straight paths from noise, uniform `t` scaled by `time_scale` for the timestep embedding, Euler sampler with `steps`; no EMA default or logit-normal time sampling yet | Substantial engineering |
+| `builtin.flow_matching` | Rectified flow / conditional flow matching objective; ODE sampler for eval. Built as `flow_matching` (`generative.py` of the `modelwright-generative` plugin, 2026-12-23): the diffusion graph contract, straight paths from noise, uniform `t` scaled by `time_scale` for the timestep embedding, Euler sampler with `steps`; no EMA default or logit-normal time sampling yet | Substantial engineering |
 | `builtin.contrastive` | InfoNCE/CLIP loss with cross-rank gather | Straightforward to Substantial (gather semantics under FSDP) |
-| `builtin.distillation` | Teacher sub-model frozen; KL + task loss | Straightforward |
+| `builtin.distillation` | Built 2026-12-28 as an option of supervised graph training, not a program (`model_studio/distillation.py`, `TrainingConfig.distillation`). `logits`: `(1 - alpha) * task + alpha * T^2 * KL` against a trained graph model (squared error for regression). `features`: mean squared error between one layer of each, through a learned layer when the widths differ, which is not saved. `self`: the teacher is a moving average of the student. The teacher is `teacher_model` (a folder, or the model of an earlier training step; not an input of the step while distillation is off) and must have the same task, classes and input. It reads each batch normalised as in its own training. With `logits` the kept epoch is the one with the lowest `val_distill_loss`: judged by wrong labels, a good student would lose to an untrained one. In a trial with 40% wrong labels, `logits` scored 98% on the true ones, `features`, `self` and no teacher 67%. Refused with FSDP, scikit-learn graphs and the other programs | Straightforward |
 | `custom:<component>` | A user-written class implementing `TrainingProgram`, registered as a component ([d18](d18-api-and-plugins.md)), run only inside the job sandbox ([d17](d17-security-and-isolation.md)) | Straightforward interface; sandboxing is Substantial engineering |
 | RL-style (PPO, GRPO-like) | Rollout generation inside the step; may need separate inference workers | Substantial engineering. Large-scale RLHF with separate actor and learner fleets is out of scope for the MVP. |
 
@@ -341,7 +343,7 @@ Difficulty: single-process checkpointing is Straightforward. Sharded and async c
 
 | | Language models (`core/engines/ml/modalities/text/trainer.py`) | Graph models (`core/engines/model_studio/trainer.py`) |
 |---|---|---|
-| Optimizer | `adamw`, `sgd`, `adafactor` → `TrainingArguments.optim` | `adamw`, `sgd` (adafactor is refused) |
+| Optimizer | `adamw`, `sgd`, `adafactor` → `TrainingArguments.optim` | `adamw`, `sgd` (adafactor is refused). Both also take the other torch optimizers and `muon` (`ml/training/muon.py`: Muon on weight matrices, AdamW on embeddings, convolutions, norms and biases; not with FSDP or DeepSpeed, which split the matrices) |
 | Schedule | `cosine`, `linear`, `constant` after `warmup_ratio` | `cosine`, `linear`, `constant` |
 | Gradient clip | `max_grad_norm` | `clip_grad_norm_` |
 | Mixed precision | `no`, `fp16` (GPU only; on CPU it trains in fp32 and the summary says so), `bf16` | fp32 |
@@ -540,3 +542,93 @@ Training and fine-tuning handlers wrap their work in `ResourceSampler`: every 5 
 the process's RSS and CPU share, the GPUs' used memory and mean utilisation (NVML, null without a GPU) and the
 training step reached, in `step_resource_samples`. `GET .../nodes/{node}/resources` serves them (thinned to 600),
 with epoch and failure markers and this machine's limits in local mode (ISS-0139 for the limits of the figures).
+
+## 15. Preference and reinforcement learning on language models (built 2026-12-27)
+
+The plugin `modelwright-llm` trains with DPO, IPO, SimPO, ORPO, KTO, a reward model, PPO, GRPO, Dr. GRPO, GSPO and RLOO
+(in the core until 2026-12-29). It registers a `FinetuningMethod` for each in `METHODS`
+(`ml/training/finetuning_methods.py`), which the form and the Fine-tuning stage read; only "sft" is built in. The settings
+(`AlignmentSettings`, which `FinetuningConfig` inherits) stay in the core, because saved pipelines hold them.
+
+- **Own loops, not TRL.** The objectives are short functions of log-probabilities (`losses.py`) tested against values
+  worked out by hand. There are two loops: `preference.py` for compared answers and `rollout.py` for sampled ones. They
+  are not `TrainingProgram`s (§3): those train Model Studio graphs, these train Hugging Face language models.
+- **The reference model** is the policy with its LoRA adapters switched off, or a frozen copy in full fine-tuning, so
+  LoRA needs no second model in memory. Methods that do not use it do not load it.
+- **Sampling** uses the model's own distribution at the set temperature, with no top-k or top-p cut and no repetition
+  penalty, so the log-probabilities the losses compare are those the answers were drawn with. Dropout is off.
+- **PPO** puts a linear value head, zero at the start, on the policy's last hidden state; the reward arrives with the
+  last answer token (GAE, clipped value loss). The head is not saved.
+- **Rewards** (`rewards.py`): answer match, a reward model from an earlier step (`reward_model_path`), or an AI judge
+  (`judge.py`), which reads the probability of "Yes" and compares two answers in both orders.
+- **Limits (ISS-0618):** one device, no checkpoints or resume, and `generate` in the training process.
+
+## 16. Pictures of generative models (built 2026-12-27)
+
+- **Contract:** a loop program that also has `preview(model, ctx)` (`MakesPictures`, `ml/training/programs.py`) returns
+  samples in [-1, 1]; the loop writes them as `pictures/step-<n>.png` in the model folder (`ml/runtime/pictures.py`).
+  Diffusion and flow matching sample from the noise of the run's seed, the VAE rebuilds real pictures, and the GAN loop
+  uses the same module.
+- **When:** at the first epoch end after each fifth of the steps, and once for the finished model (with EMA, its average).
+  Samplers have their own generators, so previews do not change what the model learns.
+- **Clips:** (2026-12-28) samples of `[B, C, T, H, W]` are written as one looping WebP, `step-<n>.webp`. The generative
+  programs read a folder of videos when the graph's sample is a clip, and compare 32 generated clips with the real ones
+  for `moment_gap` (pictures use more, but a clip takes many times as long to make).
+- **Latent space:** (2026-12-28) with `latent_space` on, the `diffusion` and `flow_matching` programs learn the codes of a
+  trained `vae` graph (`autoencoder`, wired from an upstream training step) instead of pixels
+  (`modelwright_generative/latent.py`). The data is encoded once and scaled to unit variance; generated codes go
+  through the autoencoder's decoder for the pictures and `moment_gap`, and the autoencoder is stored with the model. To
+  decode, the output of the graph's reparameterize node is replaced, so any VAE graph with one such node works.
+- **Conditions:** (2026-12-28) every input of a `diffusion` or `flow_matching` graph besides the sample (`x`) and the time
+  (`t`) is a condition (`modelwright_generative/conditions.py`). Records feed them: `target_field` is what to make and
+  `input_map` names the fields, with the encodings of the `records` program. Or `degrade=<n>` makes the source from the
+  sample itself, `n` times smaller and noisy, to train enhancement on a plain folder. Pictures of the run show held-out
+  sources above their results, and `psnr` / `source_psnr` say how close the results and the sources are to the wanted
+  ones. Conditions and a latent space cannot be combined yet.
+- **Tokens:** (2026-12-28) `modelwright_generative/token_programs.py`. `tokenizer` trains a graph with outputs `recon`
+  and `codes` around one finite scalar quantizer: rounding needs no codebook and no extra loss. `token_autoregressive` and
+  `token_masked` learn the token rows of such a tokenizer (`autoencoder`, wired like the latent space, which must be on)
+  and decode what they make through it (`latent.TokenSpace`). The graph scores one more token than the tokenizer has: the
+  start of a row, or a hidden place. `keep=<n>` gives the first `n` tokens and scores only the rest; `tokens_right` and
+  `psnr` then compare held-out continuations with what really followed. With an `action` input this is a world model.
+  Writing has no key/value cache yet, so a long row takes long.
+- **Sound:** (2026-12-28) a sample `[1, mels, frames]` or `[1, length]` read from WAV files is a sound at 8 kHz
+  (`ml/modalities/audio/sound.py`): a log-mel spectrogram or the waveform, in [-1, 1]. The generative programs and records
+  read both. A spectrogram becomes sound with the fast Griffin-Lim algorithm, without a trained vocoder. Previews keep a
+  WAV file next to the spectrograms, and the run page plays it (`sound_url` of the run's pictures). The `tokenizer` program
+  adds a loss on the spectra of waveforms at three resolutions: compared sample by sample, a sound that is shifted a
+  little looks wrong although it sounds the same. A sound's tokens lie moment after moment, so a writer makes it in time.
+- **CTC:** (2026-12-28) the `ctc` program trains a graph without a decoder: its output is logits `[B, moments, V]`, whose
+  last id is the blank. The saved model is a `seq2seq` one with `decoding: ctc`, so evaluation and serving are the same
+  code. Models that read a recording report the word and character error rate (`wer`, `cer`), and their server takes the
+  WAV file in base64 in `record`.
+- **Several modalities:** (2026-12-28) `modelwright_generative/multimodal_programs.py`. `multimodal_autoregressive`
+  and `multimodal_masked` learn records whose fields (`parts=caption+image`) lie in one sequence: a text as bytes
+  (`text_length`, 40 by default) and files as the tokens of trained tokenizers, each part after a begin token of its own,
+  in one shared vocabulary (bytes, the codes of each tokenizer, the begins, the hidden token). The first field of files
+  uses `autoencoder`, a second one `second_autoencoder`, a training setting of its own (wired like the first, or named
+  with `@stage:<step>:model` when two tokenizers come before). `order=random` shuffles the parts every batch, so one
+  causal model makes any part from those before it; the masked one hides a whole part in half of the rows. Held-out
+  records score every pair the model learnt (in the fixed order, a part from those before it): `<from>_to_<to>_exact` for texts, `_psnr` for pictures and clips, `_gap` for spectrograms;
+  `written.json` keeps texts it wrote. The tokenizers are copied into the model (`autoencoder`, `autoencoder_2`), and
+  `multimodal.json` holds the layout. Serving these models is not built yet. Joint attention over a text and a picture
+  (MMDiT) needs no program of its own: the `flow_matching` program with a text condition, and a graph that concatenates
+  the letters and the patches, runs the DiT blocks over both and keeps the patches (`core.tensor.narrow`).
+- **Served:** `GET /pipelines/executions/{id}/pictures` and `/pictures/{node_id}/{step}`, also while the run is going.
+
+## 17. Lighter fine-tuning of language models (built 2026-12-28)
+
+- **Strategies** (`modalities/text/adapters.py`, also the options of the form): `lora`, `full`, `qlora`, `prompt_tuning`,
+  `prefix_tuning`. Preference and reinforcement learning take `lora` and `full`; the others are refused there.
+- **QLoRA:** the base model is loaded in 4 bits (NF4, double quantization) and LoRA trains on top. The adapters are then
+  merged into the full-precision base, because merging into 4-bit weights would round them. A `Strategy` that the plugin
+  `modelwright-llm` registers, with its package `bitsandbytes`; without the plugin the option is off and names it.
+- **Prompt and prefix tuning** (`runtime/prompt_runtime.py`): only the learned positions train. They cannot be merged, so
+  the folder has the learned tensor and the tokenizer, with a copy of the base model in `base/` and no `config.json` of its
+  own: a loader that does not know the layout fails instead of running the base model without its prompt. Evaluation, batch
+  inference, the model server and the registry read it; optimization and further training refuse it.
+- **Step-by-step unfreezing** (`training/unfreeze.py`, `unfreeze_every`): the last block and what follows it train first,
+  and one more block opens every N steps, the embeddings last. The open groups depend on the step alone, so a resumed run
+  continues with the same ones. One process only.
+- **Gradient checkpointing:** for language models, in training and fine-tuning. Not with prefix tuning, whose learned keys and
+  values it would drop.

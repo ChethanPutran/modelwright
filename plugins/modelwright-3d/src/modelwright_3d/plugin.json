@@ -1,0 +1,10 @@
+{
+  "name": "modelwright-3d",
+  "version": "0.1.0",
+  "description": "Point clouds: shape descriptors of 3D scans, and components for networks that read the points (shared MLP, max-pool, farthest-point sampling, kNN grouping).",
+  "kinds": [
+    "modality",
+    "component"
+  ],
+  "plugin_api": "2.0"
+}

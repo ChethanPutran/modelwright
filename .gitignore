@@ -8,6 +8,9 @@ var/
 # Python
 __pycache__/
 *.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 backend/.venv/
 backend/venv/
 
@@ -18,3 +21,4 @@ frontend/dist/
 # Editors and archives
 .vscode/
 *.zip
+.testmondata*

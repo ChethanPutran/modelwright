@@ -1,0 +1,11 @@
+{
+  "name": "modelwright-llm",
+  "version": "0.1.0",
+  "description": "Language models taught by preferences and rewards (DPO, PPO, GRPO), an AI judge, and QLoRA.",
+  "kinds": [
+    "finetuning",
+    "data_step",
+    "content"
+  ],
+  "plugin_api": "2.3"
+}

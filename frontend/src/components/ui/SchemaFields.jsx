@@ -55,13 +55,15 @@ function CompactField({ field, current, options, valueLabel, onChange, disabled,
     control = (
       <InputBase
         type={numeric && (focused || !inline) ? 'number' : 'text'}
+        multiline={field.type === 'textarea'}
+        minRows={field.type === 'textarea' ? field.rows || 3 : undefined}
         value={!focused && inline ? inline : current}
         disabled={disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChange={(e) => onChange(numeric && e.target.value !== '' ? Number(e.target.value) : e.target.value)}
         inputProps={{ 'aria-label': field.label, min: field.min, max: field.max, step: field.step }}
-        sx={COMPACT_INPUT}
+        sx={field.type === 'textarea' ? { ...COMPACT_INPUT, height: 'auto', py: '5px' } : COMPACT_INPUT}
       />
     );
   }
@@ -221,6 +223,8 @@ function Field({ field, value, onChange, optionsFor, disabled, variant, valueLab
     <TextField
       {...common}
       type={numeric ? 'number' : 'text'}
+      multiline={field.type === 'textarea'}
+      minRows={field.type === 'textarea' ? field.rows || 3 : undefined}
       value={current}
       onChange={(e) => onChange(numeric && e.target.value !== '' ? Number(e.target.value) : e.target.value)}
       slotProps={{ htmlInput: { min: field.min, max: field.max, step: field.step } }}

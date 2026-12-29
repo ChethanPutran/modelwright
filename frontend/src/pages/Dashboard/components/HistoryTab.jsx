@@ -1,4 +1,5 @@
-import { Grid, Card, CardContent, Typography, Box, Paper } from '@mui/material';
+import { Grid, Card, CardContent, Link, Typography, Box, Paper } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
 import { HistoryItem } from './HistoryItem';
 import { StatusDot } from '../../../components/ui';
 import { formatTime } from '../../../utils/format';
@@ -11,10 +12,13 @@ export const HistoryTab = ({
     <Grid item xs={12} md={8}>
       <Card>
         <CardContent>
-          <Typography variant="h6" gutterBottom>Saved Pipelines</Typography>
+          <Typography variant="h6" gutterBottom>Canvas history in this browser</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Pipelines saved in the project are under <Link component={RouterLink} to="/pipelines">Pipelines</Link>.
+          </Typography>
           {pipelineHistory.length === 0 ? (
-            <Typography color="text.disabled" textAlign="center" py={4}>
-              No saved pipelines yet. Build and save a pipeline to see it here.
+            <Typography color="text.secondary" textAlign="center" py={4}>
+              Nothing kept in this browser yet.
             </Typography>
           ) : (
             pipelineHistory.map((item) => (
@@ -36,7 +40,7 @@ export const HistoryTab = ({
         <CardContent>
           <Typography variant="h6" gutterBottom>Recent Jobs</Typography>
           {jobHistory.length === 0 ? (
-            <Typography color="text.disabled" textAlign="center" py={2}>No recent jobs</Typography>
+            <Typography color="text.secondary" textAlign="center" py={2}>No recent jobs</Typography>
           ) : (
             <Box sx={{ maxHeight: 400, overflow: 'auto' }}>
               {jobHistory.slice(0, 30).map((job, idx) => (

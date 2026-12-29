@@ -8,6 +8,7 @@ editor (diagnostics, edge shapes) and code generation (resolved parameters, stat
 from __future__ import annotations
 
 import json
+import math
 import threading
 from collections import OrderedDict, defaultdict, deque
 from dataclasses import dataclass, field
@@ -26,6 +27,8 @@ from backend.core.engines.model_studio.config import MODEL_STUDIO, ModelStudioCo
 from backend.core.engines.model_studio.expressions import ExpressionError, evaluate, is_expression
 from backend.core.engines.model_studio.mgir import Definition, ModelPackage, Node, content_hash
 from backend.core.engines.model_studio.shapes import DTYPES, FLOATING, ShapeEnv, ShapeError, TensorType, describe
+from backend.core.engines.model_studio.trainability import node_backing
+from backend.core.platform.first_party import install_hint, provider
 
 GRAPH_IN = "$in"
 GRAPH_OUT = "$out"
@@ -194,6 +197,7 @@ class Analysis:
     stack: tuple[str, ...] = ()  # enclosing definitions while analysing a subgraph instance
     subgraphs: dict[str, Analysis] = field(default_factory=dict)  # instance node id -> analysis of its body
     definition_of: dict[str, str] = field(default_factory=dict)  # instance node id -> definition name
+    ties: dict[str, str] = field(default_factory=dict)  # node id -> node whose weight it shares
     cache: NodeCache | None = None  # set on the top-level analysis only; subgraph bodies are never cached
 
     @property
@@ -242,7 +246,14 @@ def analyze(
         return a
     a.env = ShapeEnv.from_symbols(package.symbols, config.default_batch_example)
     if cache is not None:
-        cache.begin((definition, sorted((str(s), v) for s, v in a.env.examples.items()), sorted(a.env.symbols)))
+        cache.begin(
+            (
+                definition,
+                sorted((str(s), v) for s, v in a.env.examples.items()),
+                sorted(a.env.symbols),
+                sorted((str(s), v) for s, v in a.env.maxima.items()),
+            )
+        )
     bindings = _bind_definition_params(a, a.definition, args)
     _run(a, a.definition, bindings)
     from backend.core.engines.model_studio import estimators  # lazy: estimators imports this module
@@ -255,6 +266,11 @@ def analyze(
 def _run(a: Analysis, definition: Definition, bindings: dict[str, Any], input_types: dict[str, TensorType] | None = None) -> None:
     _check_structure(a, definition)
     _resolve_params(a, definition, bindings)
+    _check_shares(a, definition)
+    for node in definition.nodes:
+        backing, reason = node_backing(node)
+        if backing == "not_trainable":
+            a.add("W-TRAIN-101", f"{node.label or node.id}: {reason}", node=node.id)
     _infer(a, definition, input_types)
 
 
@@ -309,11 +325,13 @@ def _check_structure(a: Analysis, definition: Definition) -> None:
             if component is None:
                 continue
         if component is None:
-            a.add("E-STRUCT-007", f"Unknown component '{node.op}'", node=node.id)
+            plugin = provider("component", node.op.split("@", 1)[0])
+            hint = f": {install_hint(plugin)}" if plugin else ""
+            a.add("E-STRUCT-007", f"Unknown component '{node.op}'{hint}", node=node.id)
             continue
         a.components[node.id] = component
-        if node.enabled_if or node.shares:
-            a.add("E-STRUCT-008", "enabled_if and shares are not supported yet", node=node.id)
+        if node.enabled_if:
+            a.add("E-STRUCT-008", "enabled_if is not supported yet", node=node.id)
 
     def port_exists(ep: Endpoint, as_source: bool) -> bool:
         if ep.node == GRAPH_IN:
@@ -366,8 +384,8 @@ def _check_structure(a: Analysis, definition: Definition) -> None:
     for node_id, comp in a.components.items():
         connected = a.inputs_of.get(node_id, {})
         for port in comp.inputs:
-            if port.name not in connected:
-                names = [p.name for p in comp.inputs]
+            if port.name not in connected and not port.optional:
+                names = [p.name for p in comp.inputs if not p.optional]
                 needs = names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
                 a.add(
                     "E-STRUCT-004",
@@ -577,6 +595,41 @@ def _check_params(node_id: str, comp: Component, raw: dict[str, Any]) -> _ParamO
     return _ParamOutcome(comp, params, comp.count(params), [])
 
 
+def _check_shares(a: Analysis, definition: Definition) -> None:
+    """``shares: <node>`` ties the node's ``weight`` to that node's (an output head reusing the embedding table).
+
+    Both components must declare a weight shape and the shapes must be equal; the shared tensor is counted once, on the
+    node it comes from. Ties do not chain, so the source may not share a weight itself."""
+    nodes = {n.id: n for n in definition.nodes}
+    for node in definition.nodes:
+        if not node.shares or node.id not in a.params:
+            continue
+        source = nodes.get(node.shares)
+        comp, src_comp = a.components[node.id], a.components.get(node.shares)
+        problem = None
+        if source is None or src_comp is None:
+            problem = f"shares names '{node.shares}', which is not a node of this graph"
+        elif source.id == node.id:
+            problem = "a node cannot share its own weight"
+        elif source.shares:
+            problem = f"{source.id} shares a weight itself; share {source.shares} directly"
+        elif comp.weight_shape is None or src_comp.weight_shape is None:
+            which = comp if comp.weight_shape is None else src_comp
+            problem = f"{which.label} has no weight that can be shared"
+        elif source.id in a.params:
+            mine, theirs = comp.weight_shape(a.params[node.id]), src_comp.weight_shape(a.params[source.id])
+            if mine != theirs:
+                problem = (
+                    f"its weight is {list(mine)} but {source.id}'s is {list(theirs)}; tied weights need the same shape"
+                )
+        if problem:
+            a.add("E-STRUCT-011", f"{node.id}: {problem}", node=node.id, param="shares")
+            continue
+        assert comp.weight_shape is not None
+        a.ties[node.id] = node.shares
+        a.param_counts[node.id] -= math.prod(comp.weight_shape(a.params[node.id]))
+
+
 # ------------------------------------------------------------------------------------------------------------------
 # P3 types and shapes
 # ------------------------------------------------------------------------------------------------------------------
@@ -601,6 +654,8 @@ def _infer(a: Analysis, definition: Definition, input_types: dict[str, TensorTyp
         inputs: dict[str, TensorType] = {}
         for spec in comp.inputs:
             src = sources.get(spec.name)
+            if src is None and spec.optional:
+                continue  # an unconnected optional input: the rule sees it missing
             if src is None or src.key not in a.types:
                 break
             inputs[spec.name] = a.types[src.key]
@@ -700,6 +755,7 @@ def report(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, A
     activation_elements = 0
     activations_known = True
     node_info: dict[str, Any] = {}
+    backing = {n.id: node_backing(n) for n in a.definition.nodes} if a.definition else {}
     for node_id, comp in a.components.items():
         outputs = {}
         for port in comp.outputs:
@@ -719,6 +775,7 @@ def report(a: Analysis, config: ModelStudioConfig = MODEL_STUDIO) -> dict[str, A
             "outputs": outputs,
             "resolved_params": _jsonable(a.params.get(node_id)),
         }
+        node_info[node_id]["backing"], node_info[node_id]["backing_note"] = backing.get(node_id, ("component", ""))
         if node_id in a.definition_of:
             node_info[node_id]["definition"] = a.definition_of[node_id]
     edges = []

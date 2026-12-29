@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi import Request as HttpRequest
@@ -21,10 +23,11 @@ from backend.api.routes.pipeline import _execution_in_project
 from backend.api.schemas.checkpoints import CheckpointList, CheckpointPromoteRequest
 from backend.api.schemas.common import ModelVersionSummary
 from backend.api.schemas.run_failures import FailureAnalysis
-from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunRecord
+from backend.api.schemas.runs import RunComparison, RunDetail, RunDiff, RunPictures, RunRecord, RunViews
 from backend.api.schemas.step_resources import StepResourceUsage
 from backend.controllers.pipeline_controller import PipelineController
 from backend.controllers.recipe_controller import get_recipe_controller
+from backend.core.engines.ml.runtime.pictures import list_pictures, list_sounds
 from backend.core.features.checkpoints.promote import (
     CheckpointNotFoundError,
     CheckpointPromoteError,
@@ -39,6 +42,7 @@ from backend.core.pipeline.engine import run_diff, run_insights
 from backend.core.pipeline.engine.artifact_resolver import allowed_input_roots
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.pipeline.engine.run_store import RunStore
+from backend.core.pipeline.engine.viewers import MEDIA_TYPES, VIEWERS, ViewerError, resolve_file, view_files
 from backend.core.pipeline.step_resources import StepResourceStore, step_usage
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity.auth import current_principal, current_project
@@ -204,6 +208,122 @@ async def get_step_failure(
     """Failure analysis of one failed step: its error, last log lines, where it stopped and the run's step strip."""
     snapshot = await _run(execution_id, current_project(http_request), controller)
     return await _failure(snapshot, node_id, controller)
+
+
+@router.get("/executions/{execution_id}/pictures", response_model=RunPictures)
+async def get_pictures(
+    execution_id: str, http_request: HttpRequest, controller: PipelineController = Depends(get_pipeline_controller)
+) -> dict[str, Any]:
+    """Pictures the run's generative models made while they trained; also there while the run is going."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+
+    def find() -> list[dict[str, Any]]:
+        return [
+            {
+                "node_id": step["node_id"],
+                "step_name": step.get("name") or step["node_id"],
+                "step": at,
+                "content_url": f"/api/v1/pipelines/executions/{quote(execution_id)}/pictures/"
+                f"{quote(step['node_id'], safe='')}/{at}",
+                "sound_url": f"/api/v1/pipelines/executions/{quote(execution_id)}/sounds/"
+                f"{quote(step['node_id'], safe='')}/{at}"
+                if at in sounds
+                else None,
+            }
+            for step, folder in run_insights.picture_steps(snapshot)
+            if _in_allowed_roots(str(folder))
+            for sounds in [list_sounds(folder)]
+            for at, _ in list_pictures(folder)
+        ]
+
+    return {"pictures": await asyncio.to_thread(find)}
+
+
+def _view_steps(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    return [s for s in snapshot.get("steps") or [] if isinstance(s, dict) and isinstance(s.get("views"), list)]
+
+
+def _with_urls(view: dict[str, Any], base: str) -> dict[str, Any]:
+    if view.get("viewer") == "episode":
+        steps = [{**s, "frame_url": f"{base}/{quote(s['frame'])}" if s.get("frame") else None} for s in view["steps"]]
+        return {**view, "steps": steps}
+    if "files" in view:
+        return {**view, "file_urls": [f"{base}/{quote(f)}" for f in view["files"]]}
+    return view
+
+
+@router.get("/executions/{execution_id}/views", response_model=RunViews)
+async def get_views(
+    execution_id: str, http_request: HttpRequest, controller: PipelineController = Depends(get_pipeline_controller)
+) -> dict[str, Any]:
+    """What the run's plugin steps returned to be shown (D27 §6), with the URLs of their files."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    steps = []
+    for step in _view_steps(snapshot):
+        base = f"/api/v1/pipelines/executions/{quote(execution_id)}/views/{quote(step['node_id'], safe='')}/files"
+        views = [_with_urls(v, base) for v in step["views"] if isinstance(v, dict)]
+        steps.append({"node_id": step["node_id"], "step_name": step.get("name") or step["node_id"], "views": views})
+    return {"viewers": VIEWERS, "steps": steps}
+
+
+@router.get("/executions/{execution_id}/views/{node_id}/files/{path:path}", response_class=FileResponse)
+async def get_view_file(
+    execution_id: str,
+    node_id: str,
+    path: str,
+    http_request: HttpRequest,
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> FileResponse:
+    """A picture, clip, sound or episode frame one of the step's views shows; only files its views name."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    for step in _view_steps(snapshot):
+        folder = step.get("views_dir")
+        if step.get("node_id") != node_id or not isinstance(folder, str):
+            continue
+        if path not in {f for v in step["views"] if isinstance(v, dict) for f in view_files(v)}:
+            break
+        try:
+            found = resolve_file(Path(folder), path)
+        except ViewerError:
+            break
+        if _in_allowed_roots(str(found)) and await asyncio.to_thread(found.is_file):
+            return FileResponse(found, media_type=MEDIA_TYPES[found.suffix.lower()])
+        break
+    raise HTTPException(status_code=404, detail="The run has no such view file")
+
+
+@router.get("/executions/{execution_id}/pictures/{node_id}/{step}", response_class=FileResponse)
+async def get_picture(
+    execution_id: str,
+    node_id: str,
+    step: int,
+    http_request: HttpRequest,
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> FileResponse:
+    """One grid of generated pictures, as a PNG."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    for _, folder in run_insights.picture_steps(snapshot, node_id):
+        for at, path in await asyncio.to_thread(list_pictures, folder):
+            if at == step and _in_allowed_roots(str(path)):
+                return FileResponse(path, media_type=f"image/{path.suffix[1:]}")
+    raise HTTPException(status_code=404, detail="The run has no such picture")
+
+
+@router.get("/executions/{execution_id}/sounds/{node_id}/{step}", response_class=FileResponse)
+async def get_sound(
+    execution_id: str,
+    node_id: str,
+    step: int,
+    http_request: HttpRequest,
+    controller: PipelineController = Depends(get_pipeline_controller),
+) -> FileResponse:
+    """The sounds a model made at one step of its training, as a WAV file."""
+    snapshot = await _run(execution_id, current_project(http_request), controller)
+    for _, folder in run_insights.picture_steps(snapshot, node_id):
+        path = (await asyncio.to_thread(list_sounds, folder)).get(step)
+        if path is not None and _in_allowed_roots(str(path)):
+            return FileResponse(path, media_type="audio/wav")
+    raise HTTPException(status_code=404, detail="The run has no such sound")
 
 
 @router.get("/executions/{execution_id}/checkpoints", response_model=CheckpointList)

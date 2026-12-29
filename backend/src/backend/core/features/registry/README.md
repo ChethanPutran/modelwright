@@ -23,7 +23,7 @@ Model registry: registered models, versions, stages and model cards (d21 Models)
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.serving`, `pipeline.engine`, `platform.database`, `platform.environment`, `platform.storage`
+`engines.ml.evaluation`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `pipeline.engine`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.storage`
 
 ### Imported by
 
@@ -40,10 +40,13 @@ None.
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
+- `backend/tests/registry/test_policy_reports.py`
 - `backend/tests/registry/test_source_step.py`
+- `backend/tests/registry/test_text_reports.py`
 - `backend/tests/registry/test_versions_by_uri.py`
 - `backend/tests/seed/test_demo_seed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

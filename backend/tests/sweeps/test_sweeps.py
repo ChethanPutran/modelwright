@@ -249,8 +249,9 @@ def test_routes_keep_sweeps_in_their_project_and_validate(client: TestClient) ->
     assert "not a valid training setting" in client.post("/api/v1/sweeps", json=bad_lr).json()["detail"]
     unknown = _body(search_space=[{"key": "colour", "label": "", "kind": "choice", "values": [1]}])
     assert client.post("/api/v1/sweeps", json=unknown).status_code == 400
-    data_setting = _body(search_space=[{"key": "validation_split", "label": "", "kind": "choice", "values": [0.1, 0.2]}])
-    assert "cannot vary" in client.post("/api/v1/sweeps", json=data_setting).json()["detail"]
+    for key, values in (("validation_split", [0.1, 0.2]), ("data_seed", [1, 2])):  # trials scored on different rows
+        data_setting = _body(search_space=[{"key": key, "label": "", "kind": "choice", "values": values}])
+        assert "cannot vary" in client.post("/api/v1/sweeps", json=data_setting).json()["detail"]
     ranged = _body(search_space=[{"key": "learning_rate", "label": "", "kind": "uniform", "low": 0.1, "high": 0.2}])
     assert "endless" in client.post("/api/v1/sweeps", json=ranged).json()["detail"]
     assert (

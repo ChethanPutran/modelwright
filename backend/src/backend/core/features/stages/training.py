@@ -8,16 +8,26 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.common.job_models import TrainingJob
+from backend.core.engines.ml.backends import load_trainer
 from backend.core.engines.ml.modalities import get_modality
-from backend.core.engines.ml.modalities.image_text.trainer import VLMTrainingParams, train_vlm
+from backend.core.engines.ml.modalities.image_text.vlm import VLMTrainingParams
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, objective_for, train_language_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
-from backend.core.engines.ml.training.programs import PROGRAMS, ProgramParams, parse_options, run_program
+from backend.core.engines.ml.training.programs import (
+    LATENT_PROGRAMS,
+    MULTIMODAL_PROGRAMS,
+    TOKEN_PROGRAMS,
+    ProgramParams,
+    get_program,
+    parse_options,
+    run_program,
+)
 from backend.core.engines.model_studio.components import Component, scoped_components
 from backend.core.engines.model_studio.custom_components import CustomComponentStore
 from backend.core.engines.model_studio.custom_lowering import check_graph_execution, custom_ops, lower_registered
+from backend.core.engines.model_studio.distillation import DistillSettings
 from backend.core.engines.model_studio.mgir import ModelPackage
 from backend.core.engines.model_studio.pin import parse_graph_ref
 from backend.core.engines.model_studio.store import ModelGraphStore
@@ -26,6 +36,8 @@ from backend.core.features.checkpoints import DEFAULT_POLICY, RetentionPolicy
 from backend.core.features.checkpoints.apply import apply_retention
 from backend.core.features.checkpoints.enforce import enforce_project_quota
 from backend.core.features.checkpoints.store import get_project_settings_store
+from backend.core.features.plugins import ensure_known, ensure_plugins_loaded
+from backend.core.pipeline.engine.artifact_resolver import check_input_path
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.pipeline.engine.run_insights import LOWER_IS_BETTER, METRIC_LABELS
@@ -37,11 +49,34 @@ logger = logging.getLogger(__name__)
 PLACEHOLDER_NAMES = {"", "default_model", "default", "none"}
 GRAPH_MODEL_TYPE = "graph"  # a Model Studio graph instead of a language model
 VLM_MODALITIES = ("image_text", "multimodal")  # data types the vision-language trainer reads
+VLM_BACKEND = "hf-vlm"  # its trainer is in the modelwright-vision plugin
 VLM_MODEL_TYPE = "vlm"  # a pretrained vision-language model, fine-tuned with LoRA on image-caption pairs (D24)
 
 
 def _extras(c: Any) -> OptimExtras:
     return OptimExtras.model_validate({k: getattr(c, k) for k in OptimExtras.model_fields})
+
+
+def _program_options(c: Any) -> dict[str, Any]:
+    """The step's program settings; a tokenizer from the pipeline (``tokenizer_path``) reaches the language programs."""
+    options = parse_options(c.program_options)
+    if "tokenizer_path" in options:  # typed in the settings, so not checked by the artifact resolver
+        check_input_path(str(options["tokenizer_path"]), "program_options tokenizer_path")
+    elif getattr(c, "tokenizer_path", ""):
+        options["tokenizer_path"] = c.tokenizer_path
+    if c.graph_task in TOKEN_PROGRAMS and not c.latent_space:
+        raise ValueError("Token generation works on the codes of a tokenizer; turn on 'Generate in a latent space'")
+    if c.latent_space:
+        if c.graph_task not in LATENT_PROGRAMS:
+            raise ValueError(f"A latent space works with {' or '.join(LATENT_PROGRAMS)}, not with {c.graph_task}")
+        if not c.autoencoder:
+            raise ValueError("Generating in a latent space needs an autoencoder: train one with the VAE or tokenizer program first")
+        options["autoencoder"] = c.autoencoder
+        if c.graph_task in MULTIMODAL_PROGRAMS and c.second_autoencoder:
+            options["second_autoencoder"] = c.second_autoencoder
+    if getattr(c, "target_column", "") and "target_field" not in options:  # the records program's target
+        options["target_field"] = c.target_column
+    return options
 
 
 def _distribution(c: Any) -> DistributedConfig:
@@ -89,13 +124,16 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             dataset = job.dataset_config.dataset_path
             if not dataset:
                 raise ValueError("No training data: connect a preprocessing step or set dataset_path")
+            ensure_known(c.modality, c.graph_task)  # on a pipeline worker: either may come from a plugin
             check_task(c.modality, c.learning_task)
-            if c.modality in VLM_MODALITIES or job.train_model_config.model_type == VLM_MODEL_TYPE:
+            family = job.train_model_config.model_type
+            # A Model Studio graph reads pictures and texts as records; every other family needs the pretrained route.
+            if family == VLM_MODEL_TYPE or (c.modality in VLM_MODALITIES and family != GRAPH_MODEL_TYPE):
                 return await self._train_vlm(job, dataset)
-            if c.modality != "text" and job.train_model_config.model_type != GRAPH_MODEL_TYPE:
+            if c.modality != "text" and family != GRAPH_MODEL_TYPE:
                 label = get_modality(c.modality).label
                 raise ValueError(f"{label} data trains through a custom graph: set the model family to Custom graph")
-            if job.train_model_config.model_type == GRAPH_MODEL_TYPE:
+            if family == GRAPH_MODEL_TYPE:
                 return await self._train_graph(job, dataset)
             model_name = _model_name(job)
             init = c.init
@@ -117,6 +155,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                 n_layer=c.n_layer, n_head=c.n_head, n_embd=c.n_embd,
                 learning_rate=c.learning_rate, num_epochs=c.num_epochs, max_steps=c.max_steps,
                 batch_size=c.batch_size, gradient_accumulation_steps=c.gradient_accumulation_steps,
+                gradient_checkpointing=c.gradient_checkpointing,
                 max_length=c.max_length, validation_split=c.validation_split,
                 sample_prompts=c.sample_prompts, seed=c.seed,
                 device="cpu" if c.device == "cpu" else "auto",
@@ -158,13 +197,15 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             raise
 
     async def _train_vlm(self, job: TrainingJob, dataset: str) -> dict[str, Any]:
-        """Fine-tune a pretrained vision-language model on an image-text dataset (ml/modalities/image_text/trainer.py)."""
+        """Fine-tune a pretrained vision-language model on an image-text dataset (the ``hf-vlm`` training backend)."""
         c = job.config
         if c.modality not in VLM_MODALITIES or job.train_model_config.model_type != VLM_MODEL_TYPE:
             raise ValueError("Vision-language models train on the Image and caption data type (or Image, audio and text parts): "
                              "set both the data type and the model family to the vision-language options")
         if not c.learning_task:
             c.learning_task = "image_captioning"
+        ensure_plugins_loaded()  # on a pipeline worker: the trainer comes from a plugin
+        train_vlm = load_trainer(VLM_BACKEND)
         model_name = _model_name(job)
         if not model_name:
             raise ValueError("Set the pretrained vision-language model (a Hub id or a local folder)")
@@ -178,7 +219,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             learning_rate=c.learning_rate, num_epochs=c.num_epochs, max_steps=c.max_steps, batch_size=c.batch_size,
             gradient_accumulation_steps=c.gradient_accumulation_steps, max_length=c.max_length,
             weight_decay=c.weight_decay, warmup_ratio=c.warmup_ratio, scheduler=c.scheduler, grad_clip=c.grad_clip,
-            mixed_precision=c.mixed_precision, seed=c.seed, lora_r=c.lora_r, lora_alpha=c.lora_alpha,
+            mixed_precision=c.mixed_precision, seed=c.seed, data_seed=c.data_seed, lora_r=c.lora_r, lora_alpha=c.lora_alpha,
             lora_dropout=c.lora_dropout, train_projector=c.train_projector, validation_split=c.validation_split,
             early_stopping_patience=c.early_stopping_patience, target_metric=c.target_metric, target_op=c.target_op,
             target_value=c.target_value, checkpoint_steps=c.checkpoint_steps,
@@ -213,7 +254,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
     async def _train_program(self, job: TrainingJob, c: Any, package: dict[str, Any], dataset: str, out_dir: Path,
                              control: Any, library: list[Component]) -> dict[str, Any]:
         """A registered training program of the graph (gan, vae, diffusion; ml/training/programs.py)."""
-        spec = PROGRAMS.get(c.graph_task)
+        spec = get_program(c.graph_task)
         distribution = _distribution(c)
         if distribution.is_distributed and library:
             raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")
@@ -221,9 +262,9 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             program=c.graph_task, package=package, dataset_path=dataset, output_dir=str(out_dir),
             learning_rate=c.learning_rate, weight_decay=c.weight_decay if c.graph_task != "gan" else 0.0,
             batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps, optimizer=c.optimizer,
-            scheduler=c.scheduler, grad_clip=c.grad_clip, seed=c.seed, device="cpu" if c.device == "cpu" else "auto",
+            scheduler=c.scheduler, grad_clip=c.grad_clip, seed=c.seed, data_seed=c.data_seed, device="cpu" if c.device == "cpu" else "auto",
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
-            validation_split=c.validation_split, resume_from=c.resume_from, options=parse_options(c.program_options),
+            validation_split=c.validation_split, resume_from=c.resume_from, options=_program_options(c),
             extras=_extras(c), distributed=distribution,
         )
 
@@ -253,6 +294,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
     async def _train_graph(self, job: TrainingJob, dataset: str) -> dict[str, Any]:
         """Train a saved Model Studio graph (supervised tabular / image-folder training)."""
         c = job.config
+        ensure_plugins_loaded()  # on a pipeline worker: the graph may use a plugin's components
         if c.graph_artifact:
             c.model_graph, c.graph_revision = parse_graph_ref(c.graph_artifact)
         if not c.model_graph:
@@ -277,16 +319,22 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             weight_decay=c.weight_decay, batch_size=c.batch_size, num_epochs=c.num_epochs, max_steps=c.max_steps,
             scheduler=c.scheduler, grad_clip=c.grad_clip, early_stopping_patience=c.early_stopping_patience,
             target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
-            validation_split=c.validation_split, seed=c.seed, device="cpu" if c.device == "cpu" else "auto",
+            validation_split=c.validation_split, seed=c.seed, data_seed=c.data_seed, device="cpu" if c.device == "cpu" else "auto",
             resume_from=c.resume_from, normalization_path=c.normalization_path, cv_folds=c.cv_folds,
             mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
             extras=_extras(c), distributed=_distribution(c),
             checkpoint_every_epochs=c.checkpoint_every_epochs, keep_checkpoint=policy.keep_last,
-            keep_epoch_checkpoints=policy.keep_best > 0,
+            keep_epoch_checkpoints=policy.keep_best > 0, tokenizer_path=c.tokenizer_path,
+            distill=DistillSettings(
+                kind=c.distillation, teacher_path=c.teacher_model, alpha=c.distill_alpha,
+                temperature=c.distill_temperature, features=c.distill_features, decay=c.distill_decay,
+            ),
         )
         control = self._control_for(job)
-        library = await asyncio.to_thread(_custom_library, package, store.project(c.model_graph))
+        library = await asyncio.to_thread(custom_library, package, store.project(c.model_graph))
         if c.graph_task not in ("auto", "classification", "regression"):
+            if params.distill.on:
+                raise ValueError(f"Distillation works for classification and regression graphs, not for {c.graph_task}")
             return await self._train_program(job, c, package, dataset, out_dir, control, library)
         if params.distributed.is_distributed and library:
             raise ValueError("Distributed training cannot use custom components: the worker processes do not load them")
@@ -318,7 +366,7 @@ class TrainingHandler(BaseHandler[TrainingJob]):
         return result
 
 
-def _custom_library(package: dict[str, Any], project_id: str) -> list[Component]:
+def custom_library(package: dict[str, Any], project_id: str) -> list[Component]:
     """The graph components of the project's custom components, when the graph uses any (ISS-0123).
 
     Training runs the graph's code in this process, so a graph with custom code is refused unless the execution

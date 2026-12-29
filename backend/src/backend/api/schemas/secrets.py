@@ -59,6 +59,28 @@ class SecretCreate(Contract):
     rotation_policy_days: int | None = Field(
         None, ge=1, le=3650, description="rotate every this many days; null follows the project default"
     )
+    kind: str | None = Field(
+        None, description="optional id from GET /secrets/types: the value is checked against that credential format"
+    )
+
+
+class SecretKindInfo(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "example_kind",
+        "label": "Example credential",
+        "provider": "example",
+        "used_for": "An example connection",
+        "format_hint": "What to paste",
+        "placeholder": "example-value",
+        "suggested_name": "EXAMPLE_KEY",
+    }
+    id: str
+    label: str
+    provider: str = Field(description="aws, gcp, azure or huggingface")
+    used_for: str
+    format_hint: str = Field(description="what to paste")
+    placeholder: str
+    suggested_name: str
 
 
 class SecretRotate(Contract):

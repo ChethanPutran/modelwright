@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One required status check for every pull request: ``gate``.
 
-The backend, frontend, code-standards and docker workflows run only when matching files change, so none of their jobs
+The backend, frontend, code-standards, docker and mcp-server workflows run only when matching files change, so none of their jobs
 can be a required check (a required check that never starts blocks the merge forever). ``gate`` runs on every pull
 request. It reads the ``pull_request.paths`` filter of each of those workflows, decides which of them the changed
 files trigger, and waits until every job of those workflows has finished. It fails if any of them failed. A pull
@@ -27,10 +27,11 @@ from typing import Any
 import yaml
 
 WORKFLOWS_DIR = Path(__file__).resolve().parent.parent / ".github" / "workflows"
-GATED_WORKFLOWS = ("backend", "code-standards", "frontend", "docker")
+GATED_WORKFLOWS = ("backend", "code-standards", "frontend", "docker", "mcp-server")
 POLL_SECONDS = 20
 TIMEOUT_SECONDS = 45 * 60
 FAILED = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"}
+API_ATTEMPTS = 4  # a GitHub API call can fail for a moment; that says nothing about the checks
 PASSED = {"success", "neutral", "skipped"}
 
 
@@ -104,8 +105,14 @@ def expected_checks(changed_files: list[str], directory: Path = WORKFLOWS_DIR) -
 
 
 def _gh(*args: str) -> Any:
-    result = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True)
-    return json.loads(result.stdout) if result.stdout.strip() else None
+    for attempt in range(1, API_ATTEMPTS + 1):
+        result = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=False)
+        if result.returncode == 0:
+            return json.loads(result.stdout) if result.stdout.strip() else None
+        print(f"gate: GitHub API call failed ({attempt}/{API_ATTEMPTS}): {result.stderr.strip()}", file=sys.stderr)
+        if attempt < API_ATTEMPTS:
+            time.sleep(POLL_SECONDS)
+    raise RuntimeError(f"gate: the GitHub API did not answer after {API_ATTEMPTS} attempts")
 
 
 def changed_files(repo: str, pr: int) -> list[str]:

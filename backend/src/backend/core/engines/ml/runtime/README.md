@@ -18,21 +18,24 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `graph_runtime.py`: Load and run a model trained from a Model Studio graph (``model_format: mgir-pytorch``).
 - `hooks.py`: How a trainer reports progress and sees pause/stop without importing the pipeline engine.
 - `input_stats.py`: Input statistics of a graph model: the reference written at training time and the recorder in the model server.
+- `made_by.py`: Which plugin made a model (D27 §7): a model a plugin's training program writes names that plugin in a small file beside its weights, so a step that meets it on a process without plugins loads them first, and a platform without the plugin says which one is missing instead of failing on an unknown format.
+- `pictures.py`: Pictures a generative model makes while it trains: one grid per preview, kept next to the model: a PNG, or for clips a looping WebP animation.
+- `prompt_runtime.py`: A language model with a learned prompt or prefix: how it runs, trains, is saved and is loaded.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
 - `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
 - `vlm_runtime.py`: Load and run a fine-tuned vision-language model (``task: image_captioning`` in ``training_summary.json``).
 
 ### Used by other packages (its public interface)
 
-`estimator_runtime`, `graph_runtime`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `hooks.TrainingStopped`, `input_stats`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
+`estimator_runtime`, `graph_runtime`, `graph_runtime.CLIP`, `graph_runtime.EDGES`, `graph_runtime.GraphInputError`, `graph_runtime.IGNORE_LABEL`, `graph_runtime.IMAGE`, `graph_runtime.NODES`, `graph_runtime.NODE_LEVEL`, `graph_runtime.NODE_MASK`, `graph_runtime.RECORDS_KIND`, `graph_runtime.SEQ2SEQ_KIND`, `graph_runtime.SOUND`, `graph_runtime.TEXT`, `graph_runtime.TEXT_KIND`, `graph_runtime.VALUES`, `graph_runtime.clip_array`, `graph_runtime.first_output`, `graph_runtime.is_graph_model`, `hooks.RunHooks`, `input_stats`, `made_by.made_by_plugin`, `pictures.PreviewClock`, `pictures.list_pictures`, `pictures.list_sounds`, `pictures.save_preview`, `prompt_runtime`, `prompt_runtime.BASE_DIR`, `prompt_runtime.KINDS`, `prompt_runtime.PromptedLM`, `prompt_runtime.is_prompt_model`, `prompt_runtime.load_prompt_model`, `prompt_runtime.refuse_prompt_model`, `prompt_runtime.save_prompt_model`, `records.CorpusError`, `records.DATA_SUFFIXES`, `records.SPLIT_FILES`, `records.image_opener`, `records.load_records`, `records.resolve_split`, `records.write_jsonl`, `vlm_runtime`, `vlm_runtime.DEFAULT_PROMPT`, `vlm_runtime.caption_images`, `vlm_runtime.chat_messages`, `vlm_runtime.is_vlm_model`
 
 ### Depends on
 
-`platform.config`
+`engines.ml.modalities`, `engines.ml.modalities.audio`, `engines.ml.modalities.video`, `platform.config`
 
 ### Imported by
 
-`engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -40,32 +43,62 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Tests
 
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_training_checkpoints.py`
+- `backend/tests/audio/test_audio.py`
+- `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/audio/test_sound_generation.py`
+- `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/boosting/test_boosting.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/federated/test_federated.py`
-- `backend/tests/ml/test_audio.py`
-- `backend/tests/ml/test_forecasting.py`
+- `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_gan.py`
+- `backend/tests/generative/test_training_pictures.py`
+- `backend/tests/generative/test_training_programs.py`
+- `backend/tests/graph/test_graph_networks.py`
+- `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/llm/test_alignment.py`
+- `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
-- `backend/tests/ml/test_vlm_distributed.py`
-- `backend/tests/ml/test_vlm_trainer.py`
+- `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
-- `backend/tests/model_studio/test_gan.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
+- `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
 - `backend/tests/model_studio/test_promote_graph_checkpoint.py`
+- `backend/tests/model_studio/test_records_program.py`
+- `backend/tests/model_studio/test_seq2seq_program.py`
+- `backend/tests/model_studio/test_text_classification.py`
 - `backend/tests/model_studio/test_training_controls.py`
-- `backend/tests/model_studio/test_training_programs.py`
+- `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/rl/test_rl_cql.py`
+- `backend/tests/rl/test_rl_offline_content.py`
+- `backend/tests/rl/test_rl_plugin.py`
+- `backend/tests/rl/test_rl_policies.py`
+- `backend/tests/robotics/test_robotics_imitation.py`
+- `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_smolvla.py`
+- `backend/tests/robotics/test_robotics_world_model.py`
+- `backend/tests/sciml/test_sciml_equations.py`
+- `backend/tests/sciml/test_sciml_networks.py`
 - `backend/tests/shared_memory/test_gang.py`
+- `backend/tests/timeseries/test_forecasting.py`
+- `backend/tests/vision/test_vlm_distributed.py`
+- `backend/tests/vision/test_vlm_trainer.py`
 
 <!-- module-facts:end -->

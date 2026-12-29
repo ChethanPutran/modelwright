@@ -16,7 +16,7 @@ from sqlalchemy import JSON, DateTime, String, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.core.platform.database.base import Base, create_engine
+from backend.core.platform.database.base import Base, changed_rows, create_engine
 
 
 class MachineRegistrationRow(Base):
@@ -132,7 +132,7 @@ class RegistrationStore:
                 .where(MachineRegistrationRow.id == row.id, MachineRegistrationRow.used_at.is_(None))
                 .values(used_at=now, machine_id=machine_id[:255])
             )
-            if not result.rowcount:
+            if not changed_rows(result):
                 return "join token was already used by another machine"
         return None
 

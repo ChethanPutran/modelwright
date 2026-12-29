@@ -365,7 +365,9 @@ def test_a_waiting_step_says_so_in_the_run_log_and_again_when_it_is_placed(monke
     async def scenario() -> Any:
         placement.get_placer().claim("box/gpu0", "someone-else")  # busy: the step waits
         running = asyncio.create_task(dispatcher.dispatch("model_training", job))
-        await asyncio.sleep(0.12)
+        async with asyncio.timeout(5):  # until it reminds, however slow the machine is
+            while not any(data["message"].startswith("Still waiting after") for _, data in lines):
+                await asyncio.sleep(0.01)
         placement.get_placer().release("box/gpu0", "someone-else")
         return await asyncio.wait_for(running, 5)
 

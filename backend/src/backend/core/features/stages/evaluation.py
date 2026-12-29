@@ -8,12 +8,15 @@ from typing import Any
 
 from backend.common.job_models import EvaluationJob
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
+from backend.core.engines.ml.evaluation.evaluators import evaluator_for, run_evaluator
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
 from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
+from backend.core.engines.ml.runtime.made_by import made_by_plugin
 from backend.core.engines.ml.runtime.vlm_runtime import is_vlm_model
 from backend.core.features.evaluation.reports import write_mistakes
+from backend.core.features.plugins import ensure_known, ensure_plugins_loaded
 from backend.core.pipeline.engine.artifact_resolver import (
     ArtifactResolutionError,
     check_input_path,
@@ -53,10 +56,19 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
         try:
             if not c.model_path or not c.dataset_path:
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
-            graph = is_graph_model(c.model_path)
-            vlm = not graph and is_vlm_model(c.model_path)
-            if graph:
+            ensure_known(model_path=c.model_path)  # on a pipeline worker: a plugin's model needs its evaluator
+            evaluator = evaluator_for(c.model_path)
+            if evaluator is None and (plugin := made_by_plugin(c.model_path)):
+                raise ValueError(f"This model was made by the plugin {plugin!r}, which is not installed or enabled")
+            graph = evaluator is None and is_graph_model(c.model_path)
+            vlm = evaluator is None and not graph and is_vlm_model(c.model_path)
+            if evaluator is not None:  # a plugin's evaluator (D27 §5)
                 result: dict[str, Any] = await self._run_with_progress(
+                    job, lambda report: run_evaluator(evaluator, c.model_path, c.dataset_path,
+                                                      lambda pr, m: report(pr, m), may_read))
+            elif graph:
+                ensure_plugins_loaded()  # on a pipeline worker: the data may be a plugin's
+                result = await self._run_with_progress(
                     job, lambda report: evaluate_graph_model(c.model_path, c.dataset_path,
                                                              report=lambda pr, m: report(pr, m), may_read=may_read))
             elif vlm:
@@ -85,7 +97,9 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result.update({"criteria": rows, "criteria_passed": all(r["passed"] for r in rows)})
                 failed = describe_failures(rows, sorted(mt))
             report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-            if graph:
+            if evaluator is not None:
+                summary = str(result.get("summary") or ", ".join(f"{k} {v}" for k, v in list(mt.items())[:4]))
+            elif graph:
                 summary = headline(result)
             elif vlm:
                 summary = f"BLEU-4 {mt['bleu4']}, CIDEr {mt['cider']}, perplexity {mt['perplexity']} on {mt['images']} images"

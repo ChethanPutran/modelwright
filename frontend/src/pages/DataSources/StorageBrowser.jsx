@@ -54,7 +54,7 @@ export default function StorageBrowser({ connection }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flexGrow: 1 }}>
       <Box sx={{ p: '10px 20px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', borderBottom: 1, borderColor: 'gridline', fontSize: 13 }}>
         <ButtonBase aria-label="Open the connection's root" onClick={() => setPath('')} sx={{ fontSize: 13, fontWeight: path ? 400 : 600, color: path ? 'primary.dark' : 'text.primary', overflowWrap: 'anywhere', textAlign: 'left' }}>
-          {connection.uri}
+          {connection.display_uri ?? connection.uri}
         </ButtonBase>
         {parts.map((part, i) => (
           <Box key={parts.slice(0, i + 1).join('/')} sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

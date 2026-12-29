@@ -7,13 +7,12 @@ import { Alert, Box, ButtonBase, CircularProgress, IconButton, InputBase, Toolti
 import { DeleteOutline as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import {
-  DEFAULT_PROJECT, getProjectId, isDefaultProject, isProjectChosen, notifyProjectsChanged, openProject, orderProjects, projectLabel,
+  DEFAULT_PROJECT, getProjectId, isDefaultProject, isProjectChosen, newProjectStart, notifyProjectsChanged, openProject, orderProjects, projectLabel,
 } from '../../services/project.js';
 import ProjectDialog from '../../components/ProjectDialog.jsx';
 import { DesignIcon, SegmentedControl, ToolbarActions, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import { formatModified } from '../../utils/format';
-import { setBuilderPrefill } from '../../utils/builderPrefill';
 import { markShownThisSession, shouldOpenOnboarding, wasShownThisSession } from '../../services/onboarding';
 import { getChecklist } from '../Onboarding/api';
 
@@ -29,6 +28,7 @@ const COLUMNS = '2.2fr 1.4fr 1fr 1fr 1fr 64px'; // the last: rename / delete
 const RUN_LOOK = {
   running: ['Running', 'info.main'], pending: ['Queued', 'text.secondary'], paused: ['Paused', 'text.secondary'],
   completed: ['Completed', 'success.main'], failed: ['Failed', 'error.main'], cancelled: ['Stopped', 'text.secondary'],
+  interrupted: ['Interrupted', 'warning.main'],
 };
 
 const TemplateCard = ({ template, first, onClick }) => {
@@ -92,7 +92,7 @@ function ProjectRow({ project, current, last, onEdit, onDelete }) {
       sx={{
         position: 'relative', display: 'grid', gridTemplateColumns: COLUMNS, alignItems: 'center', justifyContent: 'stretch',
         textAlign: 'left', p: '10px 16px', fontSize: 13, lineHeight: 'normal',
-        bgcolor: current ? 'primary.main' : 'transparent', color: current ? 'primary.contrastText' : 'text.primary',
+        bgcolor: current ? 'primary.fill' : 'transparent', color: current ? 'primary.contrastText' : 'text.primary',
         borderBottom: current || last ? 0 : 1, borderColor: 'gridline', ...revealActions,
       }}
     >
@@ -139,7 +139,8 @@ export default function Projects() {
   const [query, setQuery] = useState('');
   const [view, setView] = useState('list');
   // { project } to edit, { template } (or {}) to create; ?new=1 (the onboarding checklist, the sidebar's New Project
-  // button) opens the create sheet, on the template named by ?template= if any.
+  // button) opens the create sheet, on the starting point named by ?template= or, from the Templates gallery, the
+  // pipeline template named by ?pipeline_template=.
   const [params, setParams] = useSearchParams();
   const [picked, setPicked] = useState(null);
   const linkedTemplate = params.get('template');
@@ -202,13 +203,6 @@ export default function Projects() {
     } catch (err) {
       setError(errorText(err));
     }
-  };
-
-  // A new project opens where its template starts (the builder with a stage chosen, or Datasets); with no template,
-  // on its overview.
-  const startProject = (saved, template) => {
-    if (template?.prefill) setBuilderPrefill(template.prefill.stage, template.prefill.config, saved.id);
-    openProject(saved.id, template?.path);
   };
 
   const q = query.trim().toLowerCase();
@@ -280,11 +274,12 @@ export default function Projects() {
           variant="sheet"
           project={dialog.project || null}
           initialTemplateId={dialog.template?.id || null}
+          pipelineTemplateId={picked ? null : params.get('pipeline_template')}
           onClose={() => setDialog(null)}
           onDone={(saved, template) => {
             setDialog(null);
             if (dialog.project) load();
-            else startProject(saved, template);
+            else openProject(saved.id, newProjectStart(saved, template));
           }}
         />
       )}

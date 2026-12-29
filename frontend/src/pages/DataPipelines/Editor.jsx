@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, Tooltip } from '@mui/material';
 import { useParams } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { PageHeading, fullBleedSx } from '../../components/ui';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
 import CodeBlock from '../../components/ui/CodeBlock.jsx';
@@ -34,7 +35,7 @@ function StepsTable({ pipeline, specs, onSelect }) {
           const s = pipeline.node_stats?.[n.id];
           return (
             <TableRow key={n.id} hover onClick={() => onSelect(n.id)} sx={{ cursor: 'pointer' }}>
-              <TableCell>{n.title}</TableCell>
+              <TableCell><RowName onClick={() => onSelect(n.id)}>{n.title}</RowName></TableCell>
               <TableCell>{spec?.name || n.step}</TableCell>
               <TableCell sx={{ textTransform: 'capitalize' }}>{spec?.category}</TableCell>
               <TableCell align="right">{s?.rows_in?.toLocaleString() ?? '—'}</TableCell>
@@ -269,7 +270,7 @@ export default function DataPipelineEditor() {
   const subtitle = `Data pipeline${summary?.output_dataset_name ? ` · writes dataset ${summary.output_dataset_name}` : ''}`;
   return (
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
-      <PageHeading title={pipeline?.name || 'Data pipeline'} subtitle={pipeline ? subtitle : undefined}>
+      <PageHeading wrap title={pipeline?.name || 'Data pipeline'} subtitle={pipeline ? subtitle : undefined}>
         {pipeline && frameworks.length > 0 && (
           <Select size="small" value={framework} onChange={(e) => changeFramework(e.target.value)} disabled={busy}
             inputProps={{ 'aria-label': 'Framework' }} renderValue={(v) => `Framework: ${frameworks.find((f) => f.value === v)?.label || v}`}
@@ -313,12 +314,12 @@ export default function DataPipelineEditor() {
           )}
           {view === 'yaml' && (
             <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
-              <CodeBlock code={yaml ? yaml.text : 'Loading…'} sx={{ minHeight: 200 }} />
+              <CodeBlock code={yaml ? yaml.text : 'Loading…'} language="yaml" sx={{ minHeight: 200 }} />
             </Box>
           )}
           {view === 'code' && (
             <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
-              <CodeBlock code={code ? code.text : 'Loading…'} sx={{ minHeight: 200, opacity: code?.key === codeKey ? 1 : 0.6 }} />
+              <CodeBlock code={code ? code.text : 'Loading…'} language="python" sx={{ minHeight: 200, opacity: code?.key === codeKey ? 1 : 0.6 }} />
             </Box>
           )}
           {preview && <PreviewPane pipelineId={id} preview={preview} nodeTitle={previewNode?.title || preview.node_id} problems={(preview.diagnostics || []).map((d) => ({ ...d, title: nodes.find((x) => x.id === d.node_id)?.title || d.node_id }))} />}

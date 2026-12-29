@@ -31,6 +31,7 @@ UNSEARCHABLE_KEYS = frozenset(
         "init",
         "resume_from",
         "validation_split",
+        "data_seed",
         "cv_folds",
         "num_processes",
         "num_nodes",

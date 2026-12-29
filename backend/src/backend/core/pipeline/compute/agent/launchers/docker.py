@@ -135,7 +135,7 @@ class DockerLauncher:
         from backend.core.platform.config import settings
 
         runtime = self._runtime().resolve()
-        if settings.ARTIFACT_STORE == "s3":
+        if settings.ARTIFACT_STORE != "local":
             scratch = runtime / "units" / container_name(unit.id)
             scratch.mkdir(parents=True, exist_ok=True)
             return {str(scratch): {"bind": "/app/var", "mode": "rw"}}, "/app/var"

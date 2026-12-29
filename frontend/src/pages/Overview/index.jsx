@@ -125,7 +125,7 @@ export default function Overview() {
       <PageHeading title={p?.name || 'Overview'} subtitle={subtitle}>
         <SegmentedControl variant="pill" ariaLabel="View" options={VIEWS} value={view} onChange={setView} />
         <ActionButton icon={ShareOutlined} label="Share…" onClick={() => navigate('/access')}/>
-        <Button variant="contained" component={RouterLink} to="/dashboard?tab=builder" sx={{ px: '14px' }}>Run Pipeline</Button>
+        <Button variant="contained" component={RouterLink} to="/dashboard?tab=builder" sx={{ px: '14px', whiteSpace: 'nowrap' }}>Run Pipeline</Button>
       </PageHeading>
       {(overview.error || project.error) && <Alert severity="error">{overview.error || project.error}</Alert>}
 
@@ -162,7 +162,7 @@ export default function Overview() {
               hint={plural(o.artifact_count, 'artifact')} />
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '14px' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.4fr) minmax(0, 1fr)' }, gap: '14px' }}>
             <Panel title={`${o.metric_label || 'Headline metric'} by run`}
               actions={<CardLink to="/compare">Compare runs</CardLink>} {...CARD} bodySx={{ pb: '16px' }}>
               <RunMetricChart points={o.metric_series} bestRun={best?.run_number} label={o.metric_label} />
@@ -175,7 +175,7 @@ export default function Overview() {
             </Panel>
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '14px' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.4fr) minmax(0, 1fr)' }, gap: '14px' }}>
             <Panel title="Recent runs" actions={<CardLink to="/dashboard?tab=runs">All runs</CardLink>} {...CARD} bodySx={{ pb: '6px' }}>
               {o.recent_runs.length
                 ? <RecentRuns runs={o.recent_runs} metricLabel={o.metric_short_label} />

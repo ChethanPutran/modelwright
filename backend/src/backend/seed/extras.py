@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from backend.core.features.automations import AUTOMATIONS
+from backend.core.platform.features import FEATURES
 from backend.seed.client import SeedClient
 from backend.seed.context import MODEL_NAME, SeedContext
 from backend.seed.models import MODEL_TASK
@@ -94,6 +96,7 @@ async def _comment(client: SeedClient, ctx: SeedContext) -> None:
 
 async def seed_extras(client: SeedClient, ctx: SeedContext) -> None:
     """The extra automations, models and the comment thread; each part skips what is already there."""
-    await _automations(client, ctx)
+    if AUTOMATIONS in FEATURES:  # the Automations plugin
+        await _automations(client, ctx)
     await _alias_models(client, ctx)
     await _comment(client, ctx)
