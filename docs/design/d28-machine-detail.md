@@ -1,7 +1,9 @@
 # D28: Machine detail: the jobs, workers and health of one machine
 
-Status: **phases 1 and 2 implemented** (2026-12-29, branch `feat/machine-detail-view`); phase 3, the worker log tail,
-is not built (`TODO.md`). §8 lists where the build differs from this design. It extends the Compute screen of
+Status: **phases 1 and 2 implemented** (2026-12-29, branch `feat/machine-detail-view`); the answers to §7 built
+(2026-12-29, branch `feat/machine-page-follow-ups`): a compact Machines list, a read-only page for project members,
+configurable history retention and the Runs tab's `step` parameter. Phase 3, the worker log tail, is not built
+yet (`TODO.md`). §8 lists where the build differs from this design. It extends the Compute screen of
 [D21](d21-screen-api-contracts.md#compute) and the compute nodes of [D23](d23-compute-nodes-and-workers.md).
 
 ## 1. What was asked
@@ -224,7 +226,8 @@ per machine. Polling reuses what the Compute screen does and costs a few Redis r
 
 ## 5. Security
 
-Admin-only, same `auth.require(principal, "admin")` as the router. The log tail (phase 3) is redacted, size-capped, and
+Admin-only, same `auth.require(principal, "admin")` as the router, except `GET /compute/machines/{id}` and
+`…/steps`, which a project member may call for a read-only view of their own projects' steps (§7, answer 3). The log tail (phase 3) is redacted, size-capped, and
 audited (`machine_log_viewed`). Nothing in the response exposes `REDIS_URL`, join tokens or credentials; reachability
 messages must be passed through `mask_url_credentials` before they are returned (the agent writes them as it found them).
 
@@ -255,6 +258,19 @@ Docs in the same branch: the D21 Compute section (new endpoints), D23 §12.3 (th
    this page limited to their steps?
 4. Log tail (phase 3): is 64 KB per request enough, and should a lost machine's last tail be kept?
 
+Answers (2026-12-29):
+
+1. **A compact list.** The Compute screen lists each machine on one row (state, name, hardware, workers and running
+   steps) that opens its page; live use and the rename and remove actions are on the page.
+2. **Configurable by an admin.** `COMPUTE_MACHINE_HISTORY_DAYS` (Settings › Machines › Machine history; 0 = as long
+   as the runs) hides older steps from a machine's history at once and clears their placement columns when the
+   orchestrator starts. The steps and their runs stay.
+3. **Yes.** A project member opens the machine a step of theirs ran on (the run's "ran on" link) and gets
+   `read_only: true`: their projects' live steps, history and 24 h counts, the workers without actions, and no node,
+   reachability checks or usage. A machine none of their steps runs or ran on answers 404, as one that does not
+   exist.
+4. Not answered; phase 3 follows the design: at most 64 KB a request, nothing kept centrally.
+
 ## 8. As built (phases 1 and 2)
 
 - **Backend:** `core/pipeline/compute/machine_detail.py` (`detail`, `history`); routes in `api/routes/compute.py`;
@@ -277,4 +293,5 @@ Docs in the same branch: the D21 Compute section (new endpoints), D23 §12.3 (th
   the units its agent reports (with pid and restarts) when it runs one, then its heartbeat workers, all without actions.
 - **Drain all** drains each planned unit through the existing unit action; there is no new endpoint.
 - **Tests:** `backend/tests/api/test_machine_detail.py` (a file of its own beside `test_compute.py`).
-- **Not built:** the Runs tab's `step` query parameter (§4.1): `[open]` opens the run, or a failed step's failure page.
+- **Runs tab `step` parameter** (added with the §7 answers): `/dashboard?tab=runs&run=:id&step=:nodeId` marks the step
+  in the run's step table and scrolls to it; `[open]` of a step that did not fail links there.

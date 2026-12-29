@@ -22,7 +22,7 @@ test('a step that spans machines says which rank runs here', () => {
 
 test('a failed step opens its failure page, others their run', () => {
   assert.equal(m.stepPath({ status: 'failed', execution_id: 'e1' }), '/runs/e1/failure');
-  assert.equal(m.stepPath({ status: 'completed', execution_id: 'e1' }), '/dashboard?tab=runs&run=e1');
+  assert.equal(m.stepPath({ status: 'completed', execution_id: 'e1', node_id: 'train 1' }), '/dashboard?tab=runs&run=e1&step=train%201');
 });
 
 test('counts read as succeeded and failed, leaving out empty ones', () => {
@@ -52,4 +52,10 @@ test('drain all names the planned units that can still drain; worker text says w
 test('hardware reads as GPUs, CPUs and memory', () => {
   assert.equal(m.hardwareText({ cpu_count: 64, memory_gb: 512, gpus: [{ name: 'A100 80GB' }, { name: 'A100 80GB' }] }), '2× A100 80GB · 64 CPU · 512 GB');
   assert.equal(m.hardwareText({ cpu_count: 8, memory_gb: 16, gpus: [] }), 'CPU only · 8 CPU · 16 GB');
+});
+
+test('the compute screen sums up each machine in one line', () => {
+  const ago = () => '5 min ago';
+  assert.equal(m.machineSummary({ status: 'online', worker_count: 1, active_steps: 2 }, ago), '1 worker · 2 running');
+  assert.equal(m.machineSummary({ status: 'lost', worker_count: 0, active_steps: 0 }, ago), '0 workers · 0 running · last heard 5 min ago');
 });

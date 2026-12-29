@@ -49,10 +49,10 @@ export function rankText(entry, machineId) {
   return rank < 0 ? null : `rank ${rank + 1} of ${units.length}`;
 }
 
-/** Where a step opens: a failed one at its failure page, any other at its run. */
+/** Where a step opens: a failed one at its failure page, any other at its run with the step marked. */
 export const stepPath = (step) => (step.status === 'failed'
   ? `/runs/${enc(step.execution_id)}/failure`
-  : `/dashboard?tab=runs&run=${enc(step.execution_id)}`);
+  : `/dashboard?tab=runs&run=${enc(step.execution_id)}&step=${enc(step.node_id)}`);
 
 const STATUS_WORD = { completed: 'succeeded', failed: 'failed', cancelled: 'cancelled' };
 
@@ -105,4 +105,13 @@ export function elapsedSeconds(iso, now = Date.now()) {
   if (!iso) return null;
   const t = new Date(iso).getTime();
   return Number.isNaN(t) ? null : Math.max(0, (now - t) / 1000);
+}
+
+// The Compute screen's one-line summary of a machine (the rest is on its page): workers, running steps, and when a lost
+// machine last reported.
+export function machineSummary(m, ago) {
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const parts = [plural(m.worker_count, 'worker'), `${m.active_steps} running`];
+  if (m.status === 'lost') parts.push(`last heard ${ago(m.last_heartbeat_at)}`);
+  return parts.join(' · ');
 }

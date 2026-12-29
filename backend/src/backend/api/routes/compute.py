@@ -312,25 +312,35 @@ async def _project_names(principal: Principal) -> dict[str, str]:
     return {p["id"]: p["name"] for p in await get_identity_store().projects_for(principal)}
 
 
+def _member_projects(principal: Principal, names: dict[str, str]) -> list[str] | None:
+    """None for a platform admin (the whole machine); otherwise the caller's projects, whose steps alone they see."""
+    return None if principal.can("admin") else list(names)
+
+
 # Registered after the literal /machines/registrations and /machines/reachability paths, so those match first.
 @router.get("/machines/{machine_id}", response_model=MachineDetail, responses=_example(MachineDetail.EXAMPLE))
 async def get_machine(
     machine_id: str,
-    principal: Principal = Depends(_admin),
+    principal: Principal = Depends(auth.current_principal),
     registrations: RegistrationStore = Depends(get_machine_registrations),
     nodes: PlanPublisher = Depends(get_node_publisher),
     run_store: RunStore = Depends(get_run_store),
 ) -> MachineDetail:
     """One machine (D28): its row of the Machines table, its node, workers, the live steps on it, its agent's
-    reachability checks and how many steps ended here in the last 24 h. 404 when nothing names the id."""
+    reachability checks and how many steps ended here in the last 24 h. 404 when nothing names the id.
+
+    Anyone signed in may ask: a project member gets a read-only view limited to their projects' steps, and 404 for a
+    machine none of their steps runs or ran on (D28 §7)."""
     publisher = nodes if settings.ORCHESTRATION_BACKEND == "shared_memory" else None
+    names = await _project_names(principal)
+    projects = _member_projects(principal, names)
     try:
         found = await machine_detail.detail(
-            get_orchestrator(), publisher, run_store, machine_id, await _project_names(principal)
+            get_orchestrator(), publisher, run_store, machine_id, names, projects=projects
         )
     except service.MachineNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    if found["machine"] is not None and settings.ORCHESTRATION_BACKEND != "local":
+    if found["machine"] is not None and projects is None and settings.ORCHESTRATION_BACKEND != "local":
         found["machine"] = (await _with_registration([found["machine"]], registrations, nodes))[0]
     return MachineDetail.model_validate(found)
 
@@ -343,13 +353,15 @@ async def get_machine_steps(
     until: datetime | None = Query(None, description="Steps that ended before this time"),
     limit: int = Query(50, ge=1, le=200),
     cursor: str | None = Query(None, description="next_cursor of the previous page"),
-    principal: Principal = Depends(_admin),
+    principal: Principal = Depends(auth.current_principal),
     run_store: RunStore = Depends(get_run_store),
 ) -> MachineStepPage:
-    """Finished steps that ran on the machine, the last to end first, a page at a time (D28 §4.2)."""
+    """Finished steps that ran on the machine, the last to end first, a page at a time (D28 §4.2). A project member
+    sees only their projects' steps."""
+    names = await _project_names(principal)
     try:
         page = await machine_detail.history(
-            run_store, machine_id, await _project_names(principal), step_status, since, until, limit, cursor
+            run_store, machine_id, names, step_status, since, until, limit, cursor, _member_projects(principal, names)
         )
     except machine_detail.MachineHistoryError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc

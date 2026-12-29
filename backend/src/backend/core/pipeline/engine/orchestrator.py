@@ -1711,6 +1711,7 @@ class PipelineOrchestrator:
         try:
             store = RunStore(run_store_url())
             await store.start()
+            await store.forget_placements(settings.COMPUTE_MACHINE_HISTORY_DAYS)  # machine history retention (D28)
             self.run_store = store
             get_quota_gate().bind_run_store(lambda: self.run_store)
         except (SQLAlchemyError, ImportError, OSError, ValueError) as exc:  # run without history rather than fail

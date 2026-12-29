@@ -145,7 +145,7 @@ function App() {
                 <Route path="/settings" element={<AdminOnly what="Settings"><Settings /></AdminOnly>} />
                 <Route path="/access" element={<Navigate to="/team" replace />} />
                 <Route path="/compute" element={<AdminOnly what="Compute"><Compute /></AdminOnly>} />
-                <Route path="/compute/machines/:machineId" element={<AdminOnly what="the machine page"><MachineDetail /></AdminOnly>} />
+                <Route path="/compute/machines/:machineId" element={<MachineDetail />} />
                 <Route path="/team" element={<Team />} />
                 <Route path="/secrets" element={<Secrets />} />
                 <Route path="/plugins" element={<Plugins />} />

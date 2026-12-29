@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     COMPUTE_PREEMPTION: bool = False
     # Seconds a preempted step that can resume from a checkpoint gets to save one and end before it is cancelled.
     COMPUTE_PREEMPTION_GRACE_SECONDS: int = Field(default=120, ge=0, le=3600)
+    # Machine pages (D28): days a step stays in the history of the machine it ran on; 0 = as long as its run is kept.
+    # Older steps keep their run; only the record of where they ran is cleared (at start-up) and hidden at once.
+    COMPUTE_MACHINE_HISTORY_DAYS: int = Field(default=0, ge=0, le=36_500)
     # Times a step whose worker died is put back on the queue (resuming from its latest checkpoint when it can);
     # 0 = no limit and no resume: the reclaimed step starts over, as before.
     COMPUTE_CRASH_RESUME_MAX_ATTEMPTS: int = Field(default=3, ge=0)

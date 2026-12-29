@@ -167,8 +167,12 @@ async def detail(
     machine_id: str,
     project_names: dict[str, str],
     now: datetime | None = None,
+    projects: list[str] | None = None,
 ) -> dict[str, Any]:
-    """The machine page (``MachineDetail``). Raises ``service.MachineNotFoundError`` when nothing names the id."""
+    """The machine page (``MachineDetail``). Raises ``service.MachineNotFoundError`` when nothing names the id.
+
+    ``projects`` set is a project member's read-only view (D28 §7): only the steps of those projects, no node, checks
+    or actions, and not found unless one of their steps runs or ran on the machine."""
     now = now or datetime.now(UTC)
     ts = now.timestamp()
     backend = settings.ORCHESTRATION_BACKEND
@@ -212,6 +216,8 @@ async def detail(
         else:
             current = [e for e in current if _on_machine(e, machine_id)]
             warning = f"The {backend} backend reports machines, not their workers; workers are not shown"
+    if projects is not None:
+        return await _member_view(run_store, machine_id, projects, row, workers, current, names, backend, now)
     if row is None and node is None and agent is None and not await run_store.ran_on(machine_id):
         raise service.MachineNotFoundError(f"No machine {machine_id!r} has reported or run a step")
     checks = node["checks"] if node is not None else node_admin.public_checks(agent)
@@ -228,6 +234,41 @@ async def detail(
         "checks_at": node["checks_at"] if node is not None else (agent.checked_at if agent else None),
         "counts_24h": await run_store.step_counts_on(machine_id, now - timedelta(hours=24)),
         "warning": warning,
+        "read_only": False,
+    }
+
+
+async def _member_view(
+    run_store: RunStore,
+    machine_id: str,
+    projects: list[str],
+    row: dict[str, Any] | None,
+    workers: list[dict[str, Any]],
+    current: list[dict[str, Any]],
+    names: dict[str, str],
+    backend: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """The machine as a project member sees it: their own live steps and history, the workers without actions."""
+    mine = [e for e in current if e["project_id"] in projects]
+    if not mine and not await run_store.ran_on(machine_id, projects):
+        raise service.MachineNotFoundError(f"No machine {machine_id!r} has run a step of your projects")
+    visible = {e["job_id"] for e in mine}
+    return {
+        "id": machine_id,
+        "name": names.get(machine_id) or (row or {}).get("name") or machine_id,
+        "status": "online" if backend == "local" and row is not None else _status(row, None, None),
+        "machine": {**row, "editable": False, "removable": False} if row is not None else None,
+        "node": None,
+        "workers": [
+            {**w, "actions": [], "current_job_ids": [j for j in w["current_job_ids"] if j in visible]} for w in workers
+        ],
+        "current": mine,
+        "checks": [],
+        "checks_at": None,
+        "counts_24h": await run_store.step_counts_on(machine_id, now - timedelta(hours=24), projects),
+        "warning": None,
+        "read_only": True,
     }
 
 
@@ -260,13 +301,19 @@ async def history(
     until: datetime | None = None,
     limit: int = 50,
     cursor: str | None = None,
+    projects: list[str] | None = None,
 ) -> dict[str, Any]:
-    """A page of the finished steps that ran on the machine (``MachineStepPage``), the last to end first."""
+    """A page of the finished steps that ran on the machine (``MachineStepPage``), the last to end first; with
+    ``projects``, only those projects' steps. Steps older than ``COMPUTE_MACHINE_HISTORY_DAYS`` are left out at once,
+    before start-up clears them."""
     if status not in HISTORY_STATUSES:
         raise MachineHistoryError(f"status is one of {', '.join(HISTORY_STATUSES)}")
     statuses = FINISHED_STEPS if status == "all" else (status,)
     after = decode_cursor(cursor) if cursor else None
-    rows = await run_store.machine_steps(machine_id, statuses, since, until, limit + 1, after)
+    if settings.COMPUTE_MACHINE_HISTORY_DAYS > 0:
+        kept_from = datetime.now(UTC) - timedelta(days=settings.COMPUTE_MACHINE_HISTORY_DAYS)
+        since = max(since if since.tzinfo else since.replace(tzinfo=UTC), kept_from) if since else kept_from
+    rows = await run_store.machine_steps(machine_id, statuses, since, until, limit + 1, after, projects)
     items = []
     for step in rows[:limit]:
         run = f"Run #{step['run_number']}" if step["run_number"] else f"Run {step['execution_id'][:8]}"

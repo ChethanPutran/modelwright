@@ -17,9 +17,8 @@ import { formatTime } from '../../utils/format';
 import {
   getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, revokeRegistration,
 } from './api';
-import { askRemove, askRename } from './machineActions';
 import CloudMachines from './CloudMachines';
-import MachinesTable from './MachinesTable';
+import MachineList from './MachineList';
 import NodesPanel from './NodesPanel';
 import QueueTable from './QueueTable';
 import RegistrationsTable from './RegistrationsTable';
@@ -74,20 +73,6 @@ export default function Compute() {
     registrations.reload();
   };
 
-  const rename = async (m) => {
-    const result = await askRename(confirm, m);
-    if (!result) return;
-    setMessage(result);
-    reload();
-  };
-  const remove = async (m) => {
-    const result = await askRemove(confirm, m);
-    if (!result) return;
-    setMessage(result);
-    reload();
-    registrations.reload();
-  };
-
   if (loading) return <><WorkspaceSettingsPane active="compute" /><LinearProgress /></>;
   if (error) return <><WorkspaceSettingsPane active="compute" /><Alert severity="error">Could not load compute: {error}</Alert></>;
 
@@ -116,7 +101,7 @@ export default function Compute() {
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
 
       <Panel variant="card" title="Machines" sx={{ pb: '6px' }}>
-        <MachinesTable machines={machines} onRename={rename} onRemove={remove} />
+        <MachineList machines={machines} />
       </Panel>
 
       <NodesPanel onMessage={setMessage} onRegister={register} />
