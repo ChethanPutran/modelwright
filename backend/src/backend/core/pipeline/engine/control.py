@@ -94,11 +94,13 @@ class RunControls:
         self._cache = (0.0, {})
         return state
 
-    def clear_prefix(self, prefix: str) -> None:
-        """Forget every request under a scope (when an execution ends)."""
+    def clear_prefix(self, prefix: str, keep_stops: bool = False) -> None:
+        """Forget every request under a scope (when an execution ends). ``keep_stops`` keeps this process's stops: a
+        step's thread outlives its cancelled task and may not have looked at the stop yet (ISS-0661)."""
         with self._lock:
             for key in [k for k in self._local if k.startswith(prefix)]:
-                del self._local[key]
+                if not (keep_stops and self._local[key] == STOPPED):
+                    del self._local[key]
         if self._redis is not None:
             try:
                 # The sync client returns plain values; its stubs also allow the async (Awaitable) form.
