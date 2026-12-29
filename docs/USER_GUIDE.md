@@ -321,6 +321,10 @@ internet for plugins with extra ones (Polars, Spark, Web text). Spark also needs
 What you made with it (models, datasets, runs) is kept, and installing it again brings its stages and steps back. A plugin
 another one needs cannot be uninstalled first. To stop using a plugin for a while, turn its switch off instead.
 
+A plugin installed here is a copy. After Modelwright itself is updated, an old copy shows **Update available**: click
+**Update** to replace it with the one that comes with the new version. Its switch and approvals stay as they were, and
+the old copy keeps running if the update fails. Plugins that are part of the server are updated with it.
+
 If an installation fails, the reason is shown and nothing changes; you can try again. The plugin's info has the
 command for the operator under "Install it by hand", for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`).
 

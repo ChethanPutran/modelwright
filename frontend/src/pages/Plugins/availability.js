@@ -3,6 +3,15 @@
 /** Is any of them being installed now? */
 export const installing = (plugins) => (plugins || []).some((p) => p.install_state === 'installing');
 
+/** The installed plugins whose copy is being updated now. */
+export const updating = (plugins) => (plugins || []).filter((p) => p.update?.state === 'installing');
+
+/** Of the plugins that were being updated, those that are now up to date. */
+export const justUpdated = (before, after) => {
+  const was = new Set(updating(before).map((p) => p.id));
+  return (after || []).filter((p) => was.has(p.id) && !p.update);
+};
+
 /** The names of those that were not installed in `before` and are in `after`. */
 export const justInstalled = (before, after) => {
   const had = new Set((before || []).filter((p) => p.installed).map((p) => p.name));
