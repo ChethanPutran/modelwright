@@ -83,7 +83,7 @@ First slice, 2026-12-18: `core/engines/model_studio/` (backend), `frontend/src/p
 
 Assistant (2026-12-20, `core/features/assistant/`, d21 "Assistant"): a chat on the Pipeline Canvas and in Model Studio, answered by Claude (Anthropic API, `ANTHROPIC_API_KEY`) with read-only tools over the project's stage catalog, runs, datasets, model graphs and validation. It drafts steps checked against the stage catalog; the user applies them, the assistant never writes. Replies stream token by token over SSE (`POST .../messages/stream`, 2026-12-21, ISS-0216 closed). Partial: the integration is tested only against a fake client, never live (ISS-0217).
 
-Classroom (2026-12-21, `core/features/classroom/`, `/classroom`): a course per project with students, assignments, submissions linked to runs (the metric is read from the run's training step) and models, results, and bundles published from finished exports; instructors are maintainers and above. Gaps: reminders, roster sync, metered GPU hours (ISS-0484).
+Classroom (2026-12-21, `/classroom`, the `classroom` plugin `plugins/modelwright-classroom` over the tables in `core/features/classroom/`): a course per project with students, assignments, submissions linked to runs (the metric is read from the run's training step) and models, results, and bundles published from finished exports; instructors are maintainers and above. Gaps: reminders, roster sync, metered GPU hours (ISS-0484).
 
 MCP server (2026-12-26, `mcp-server/`, command `modelwright-mcp`): an outside chat assistant can read pipelines, runs, logs, failures, metrics, datasets, models and deployments, start a saved pipeline and pause, resume or stop a run (d18 §5.1, ISS-0601).
 

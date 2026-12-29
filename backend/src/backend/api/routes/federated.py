@@ -27,9 +27,9 @@ from backend.core.features.federated import (
     FederatedService,
     get_federated_store,
 )
-from backend.core.platform.features import FeatureUnavailableError, get_feature
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
+from backend.dependencies.features import require_feature
 
 router = APIRouter(tags=["federated"])
 
@@ -40,10 +40,7 @@ def get_federated_service() -> FederatedService:
     """One service per process (it owns the job tasks), rebuilt when the database behind it changes; 501 naming the
     plugin when none provides it."""
     global _service
-    try:
-        feature = get_feature(FEDERATED)
-    except FeatureUnavailableError as exc:
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, str(exc)) from exc
+    feature = require_feature(FEDERATED)
     store = get_federated_store()
     if _service is None or _service.store is not store:
         _service = feature.service(store)

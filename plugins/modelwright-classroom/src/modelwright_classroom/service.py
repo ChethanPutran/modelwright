@@ -4,28 +4,22 @@ the registry model the run produced."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from typing import Any
 
-from backend.core.features.classroom.store import ClassroomRecordNotFoundError, ClassroomStore
+from backend.core.features.classroom import (
+    ClassroomConflictError,
+    ClassroomError,
+    ClassroomNotFoundError,
+    ClassroomStore,
+    RunSnapshot,
+)
+from backend.core.features.classroom.store import ClassroomRecordNotFoundError
 from backend.core.features.sweeps import pruner
 from backend.core.pipeline.engine.run_insights import training_step
 
-RunSnapshot = Callable[[str], Awaitable[dict[str, Any] | None]]
 STUDENT_SORTS = ("status", "name", "metric", "gpu_hours")
 _STATUS_ORDER = {"submitted": 0, "in_progress": 1, "not_started": 2}
-
-
-class ClassroomError(ValueError):
-    """A request the classroom cannot honour (bad run, sort, bundle)."""
-
-
-class ClassroomNotFoundError(LookupError):
-    """No such course, assignment or bundle in the project."""
-
-
-class ClassroomConflictError(ClassroomError):
-    """The request clashes with what is stored."""
 
 
 class ClassroomService:

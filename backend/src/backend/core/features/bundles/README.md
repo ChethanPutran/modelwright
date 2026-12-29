@@ -44,6 +44,6 @@ Project bundles (d21 "Bundle"): export a project's graphs, datasets and run reco
 - `backend/tests/api/test_bundle_imports.py`
 - `backend/tests/api/test_bundle_path_guard.py`
 - `backend/tests/api/test_bundles.py`
-- `backend/tests/api/test_classroom.py`
+- `backend/tests/classroom/test_classroom.py`
 
 <!-- module-facts:end -->

@@ -92,6 +92,7 @@ plugin-distributed = ["modelwright-distributed"]
 plugin-mlflow = ["modelwright-mlflow"]
 plugin-serving-pro = ["modelwright-serving-pro"]
 plugin-federated = ["modelwright-federated"]
+plugin-classroom = ["modelwright-classroom"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -157,6 +158,7 @@ modelwright-distributed = { path = "../plugins/modelwright-distributed", editabl
 modelwright-mlflow = { path = "../plugins/modelwright-mlflow", editable = true }
 modelwright-serving-pro = { path = "../plugins/modelwright-serving-pro", editable = true }
 modelwright-federated = { path = "../plugins/modelwright-federated", editable = true }
+modelwright-classroom = { path = "../plugins/modelwright-classroom", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },
