@@ -4,10 +4,13 @@
 
 export const MAX_OPTIONS = 6;
 
+/** Text split at its "@handles", which are kept as parts: letters of any script, digits, dots and dashes. */
+export const splitHandles = (text) => text.split(/(@[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*)/gu);
+
 /** The "@query" the caret is inside, as { start, query }, or null. `start` is the index of the "@". */
 export function activeMention(text, caret) {
   const before = text.slice(0, caret);
-  const found = /(^|[^\w@.])@([A-Za-z0-9._-]*)$/.exec(before);
+  const found = /(^|[^\p{L}\p{M}\p{N}_@.])@([\p{L}\p{M}\p{N}._-]*)$/u.exec(before);
   if (!found) return null;
   return { start: caret - found[2].length - 1, query: found[2] };
 }

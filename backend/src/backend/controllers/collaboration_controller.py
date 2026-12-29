@@ -77,13 +77,14 @@ class CollaborationController:
     async def mentionable(self, project_id: str) -> list[dict[str, Any]]:
         """Who ``@handle`` can name in this project, with the handle the autocomplete inserts."""
         members = await WorkspaceController.members(project_id)
+        handles = mentions.handles(members)
         return [
             {
                 "user_id": m["user_id"],
                 "name": m["name"],
                 "email": m.get("email"),
                 "role": m["role"],
-                "handle": mentions.handle(m),
+                "handle": handles[str(m["user_id"])],
             }
             for m in sorted(members, key=lambda m: str(m["name"]).lower())
         ]

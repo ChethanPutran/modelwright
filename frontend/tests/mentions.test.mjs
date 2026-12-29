@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { activeMention, matchMembers, insertMention } = await import('../src/components/collaboration/mentions.js');
+const { activeMention, matchMembers, insertMention, splitHandles } = await import('../src/components/collaboration/mentions.js');
 
 const people = [
   { user_id: 'u1', name: 'Asha Kumar', email: 'asha.kumar@example.com', role: 'maintainer', handle: 'AshaKumar' },
@@ -17,6 +17,11 @@ test('the caret is inside an @query only right after the @ and its handle charac
   assert.equal(activeMention('hi @li there', 12), null);
   assert.equal(activeMention('mail me at a@b.com', 18), null);
   assert.equal(activeMention('no mention', 10), null);
+});
+
+test('handles may hold letters of any script', () => {
+  assert.deepEqual(activeMention('hi @Zoë', 7), { start: 3, query: 'Zoë' });
+  assert.deepEqual(splitHandles('hi @ZoëONeil, see @LiWei'), ['hi ', '@ZoëONeil', ', see ', '@LiWei', '']);
 });
 
 test('members match on handle, name word or email name, handle matches first', () => {

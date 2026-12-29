@@ -90,6 +90,33 @@ def thread_views(comments: list[dict[str, Any]], principal: Principal, status: s
     return out
 
 
+def _excerpt(text: str) -> str:
+    return text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS] + "..."
+
+
+async def _notify_mentioned(
+    store: CollaborationStore,
+    principal: Principal,
+    project_id: str,
+    user_ids: list[str],
+    text: str,
+    target: dict[str, str | None],
+) -> None:
+    await store.add_notifications(
+        project_id,
+        user_ids,
+        {
+            "kind": "mention",
+            "category": "mention",
+            "severity": "info",
+            "title": f"{principal.name} mentioned you",
+            "text": _excerpt(text),
+            "actor": author_of(principal),
+            "target": target,
+        },
+    )
+
+
 async def create(
     store: CollaborationStore,
     principal: Principal,
@@ -117,24 +144,10 @@ async def create(
     author = author_of(principal)
     created = await store.add_comment(project_id, target, author, text, mentioned, parent_id, anchor)
     me = {principal.user_id, principal.subject}
-    summary = text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS] + "..."
     where = {"kind": target["kind"], "id": target["id"], "label": target["label"] or target["id"]}
     actor = (author[0], author[1])
     to_mention = [m["id"] for m in mentioned if m["id"] not in me]
-    if to_mention:
-        await store.add_notifications(
-            project_id,
-            to_mention,
-            {
-                "kind": "mention",
-                "category": "mention",
-                "severity": "info",
-                "title": f"{principal.name} mentioned you",
-                "text": summary,
-                "actor": actor,
-                "target": where,
-            },
-        )
+    await _notify_mentioned(store, principal, project_id, to_mention, text, where)
     if parent and parent["author_id"] not in me and parent["author_id"] not in to_mention:
         await store.add_notifications(
             project_id,
@@ -144,7 +157,7 @@ async def create(
                 "category": "info",
                 "severity": "info",
                 "title": f"{principal.name} replied to your comment",
-                "text": summary,
+                "text": _excerpt(text),
                 "actor": actor,
                 "target": where,
             },
@@ -161,6 +174,7 @@ async def update(
     text: str | None,
     resolved: bool | None,
 ) -> dict[str, Any]:
+    """Change a comment's text or resolve it; members the new text mentions for the first time are notified."""
     comment = await store.get_comment(project_id, comment_id)
     if comment["deleted"]:
         raise CommentNotFoundError(f"No comment {comment_id!r} in this project")
@@ -177,6 +191,12 @@ async def update(
         raise CommentInvalidError("Only a top-level comment can be resolved")
     flag = (resolved, *author_of(principal)) if resolved is not None else None
     updated = await store.update_comment(project_id, comment_id, new_text, found, flag)
+    if new_text and found:
+        told = {principal.user_id, principal.subject, *(m["id"] for m in comment["mentions"])}
+        where = {k: comment[f"target_{k}"] for k in ("kind", "id")}
+        where["label"] = comment["target_label"] or comment["target_id"]
+        newly = [m["id"] for m in found if m["id"] not in told]
+        await _notify_mentioned(store, principal, project_id, newly, new_text, where)
     replies = [c for c in await store.list_comments(project_id, comment["target_kind"], comment["target_id"])]
     count = sum(1 for c in replies if c["parent_id"] == comment_id and not c["deleted"])
     return view(updated, count, principal)
