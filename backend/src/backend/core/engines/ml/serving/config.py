@@ -18,7 +18,16 @@ class DeploymentConfig(HubTokenMixin):
 
     # A credential pasted into cloud_credentials must not come back in a validation error (or a 422 response).
     model_config = ConfigDict(hide_input_in_errors=True)
-    serving_framework: str = Field(default="docker", description="docker (FastAPI model server container)")
+    serving_framework: str = Field(default="docker", description="docker (FastAPI model server container), or a plugin's runtime (vllm)")
+    serving_max_length: int = Field(
+        default=0, ge=0, le=1_000_000, description="Longest prompt and answer together, in tokens; 0 = what the model allows"
+    )
+    serving_gpu_share: float = Field(
+        default=0.9, ge=0.05, le=0.98, description="Share of each GPU's memory the server takes for the model and its cache"
+    )
+    serving_dtype: Literal["auto", "bfloat16", "float16", "float32"] = Field(
+        default="auto", description="Number format the weights are loaded in; auto = as they were saved"
+    )
     replicas: int = Field(default=1, ge=1, le=8, description="Containers to run")
     host_port: int | None = Field(default=None, ge=1024, le=65535, description="First host port (default: any free port)")
     memory_limit: str = Field(default="2g", description="Container memory limit")

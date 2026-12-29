@@ -373,6 +373,12 @@ run per pipeline run, and under it one run per step with its settings, metrics a
 `MLFLOW_TRACKING_URI` in `backend/.env` to your server; without it the runs go to the folder `mlruns` under the runtime
 folder. The run history here is kept either way, and a run is not affected when MLflow cannot be reached.
 
+**Fast serving** deploys language models with vLLM, which answers many requests at once on a GPU and speaks the OpenAI API.
+In the Deployment step choose "vLLM (OpenAI-compatible API)" under *Serving*, turn on *Use GPUs* and set the memory limit to
+8g or more. Programs written for OpenAI then work with `http://<endpoint>/v1` and the deployment's API key; chat needs a
+model with a chat template. It takes text models only, not ones built in Model Studio, and runs on this machine or on
+Kubernetes. The first deployment downloads about 12 GB.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

@@ -33,7 +33,7 @@ The platform keeps no state in the container: a restarted server forgets its cou
 from __future__ import annotations
 
 LATENCY_BUCKETS_MS: tuple[float, ...] = (5, 10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 2000, 5000, 10000)
-PREDICTION_ROUTES: tuple[str, ...] = ("/predict", "/generate", "/fill-mask")
+PREDICTION_ROUTES: tuple[str, ...] = ("/predict", "/generate", "/fill-mask", "/v1/completions", "/v1/chat/completions")
 METRICS_PATH = "/metrics"
 ROUTING_PATH = "/_routing"
 POLICY_PATH = "/_policy"

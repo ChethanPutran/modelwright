@@ -1377,6 +1377,7 @@ def _deployment() -> dict[str, Any]:
     from backend.core.engines.ml.serving.cloud.registry import catalog as cloud_catalog
     from backend.core.engines.ml.serving.config import PLANNED_TARGETS
     from backend.core.engines.ml.serving.config import DeploymentConfig as C
+    from backend.core.engines.ml.serving.runtimes import SERVING_RUNTIMES
 
     targets = [_opt("local", "This machine (Docker)"), _opt("kubernetes", "Kubernetes (manifests, optional kubectl apply)")]
     k8s = {"deployment_target": ["kubernetes"]}
@@ -1419,12 +1420,14 @@ def _deployment() -> dict[str, Any]:
                     _opt("docker", "FastAPI model server in Docker (/generate)"),
                     _opt("torchserve", "TorchServe", disabled=True),
                     _opt("triton", "NVIDIA Triton Inference Server", disabled=True),
-                    _opt("vllm", "vLLM (OpenAI-compatible API)", disabled=True),
+                    *[_opt(r.id, r.label) for r in SERVING_RUNTIMES.values()],
+                    *_missing("serving_runtime", SERVING_RUNTIMES),
                     _opt("onnxruntime", "ONNX Runtime server", disabled=True),
                 ],
             ),
         ],
         "advancedFields": [
+            *({**f, "showWhen": {"serving_framework": [r.id]}} for r in SERVING_RUNTIMES.values() for f in r.fields),
             _field("k8s_namespace", "Namespace", "text", default=_default(C, "k8s_namespace"), showWhen=k8s),
             _field(
                 "k8s_service_type",

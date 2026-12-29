@@ -1,0 +1,19 @@
+[project]
+name = "modelwright-serving-pro"
+version = "0.1.0"
+description = "Modelwright plugin: large language models served with vLLM"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`).
+# vLLM itself is only in the image it builds.
+dependencies = []
+
+[project.entry-points."modelwright.plugins"]
+serving-pro = "modelwright_serving_pro.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_serving_pro"

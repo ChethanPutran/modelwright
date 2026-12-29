@@ -250,6 +250,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `cloud`: `plugins/modelwright-cloud`, the first of compute. Branch `feat/plugin-cloud`.
   - [x] Step 3, `distributed`: `plugins/modelwright-distributed` (Ray, Kubernetes pods). Branch `feat/plugin-distributed`.
   - [x] Step 3, `mlflow`: `plugins/modelwright-mlflow` (kind `tracker`). Branch `feat/plugin-mlflow`.
+  - [x] Step 3, `serving-pro`: `plugins/modelwright-serving-pro` (vLLM, kind `serving_runtime`). Branch `feat/plugin-serving-pro`.
   - [ ] Step 3: compute and team features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
@@ -266,7 +267,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [ ] `modelwright-privacy`: differentially private training, anonymisation and membership-inference checks.
   - [ ] `modelwright-llmops`: prompt versions, evaluation suites, judges, tracing and red-teaming.
   - [ ] `modelwright-vector`: retrieval and RAG with a vector store.
-  - [ ] `modelwright-serving-pro`: fast serving of large language models (vLLM or TGI).
+  - [x] `modelwright-serving-pro`: fast serving of large language models (vLLM). To do: rollouts, managed clouds.
   - [ ] `modelwright-audio-pro`: speech models such as Whisper, speaker identification and diarisation.
   - [ ] `modelwright-bio`: proteins, molecules and sequence data.
   - [ ] `modelwright-geo`: satellite pictures, map tiles and map labels.

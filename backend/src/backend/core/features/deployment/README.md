@@ -91,5 +91,6 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/pipeline_engine/test_project_workspaces.py`
 - `backend/tests/seed/test_demo_traffic.py`
+- `backend/tests/serving_pro/test_vllm_runtime.py`
 
 <!-- module-facts:end -->
