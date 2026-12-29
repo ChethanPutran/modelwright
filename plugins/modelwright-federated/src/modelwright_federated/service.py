@@ -15,8 +15,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from backend.core.engines.ml.federated import flower_backend
-from backend.core.engines.ml.federated.config import (
+from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
+from backend.core.features.federated import FederatedConflictError, FederatedError, FederatedStore
+from backend.core.features.federated.config import (
     AGGREGATION_OPTIONS,
     LIMITS,
     MAX_SITES,
@@ -25,16 +26,16 @@ from backend.core.engines.ml.federated.config import (
     FederatedConfig,
     SiteSpec,
 )
-from backend.core.engines.ml.federated.simulator import (
+from backend.core.features.federated.store import LIVE_STATUSES
+from backend.core.pipeline.engine.control import ACTIONS, controls
+from backend.core.platform.config import settings
+from modelwright_federated import flower_backend
+from modelwright_federated.simulator import (
     MODEL_LABEL,
     FederatedSimulation,
     RoundResult,
     make_sites,
 )
-from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
-from backend.core.features.federated.store import LIVE_STATUSES, FederatedStore
-from backend.core.pipeline.engine.control import ACTIONS, controls
-from backend.core.platform.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -45,50 +46,8 @@ PRIVACY_NOTE = (
 )
 
 
-class FederatedError(ValueError):
-    """A request the federated service cannot honour."""
-
-
-class FederatedConflictError(FederatedError):
-    """The job is in a state that does not allow the request."""
-
-
 def control_key(job_id: str) -> str:
     return f"federated:{job_id}"
-
-
-def options() -> dict[str, Any]:
-    """Aggregation methods, limits, defaults and privacy toggles for the settings panel."""
-    return {
-        "aggregation": AGGREGATION_OPTIONS,
-        "defaults": FederatedConfig().model_dump(),
-        "limits": LIMITS,
-        "privacy_toggles": PRIVACY_TOGGLES,
-    }
-
-
-def view(job: dict[str, Any]) -> dict[str, Any]:
-    """A stored job as the screen's ``FederatedJob``."""
-    return {
-        "id": job["id"],
-        "name": job["name"],
-        "preview": False,
-        "model_label": MODEL_LABEL,
-        "model_graph_id": None,
-        "coordinator": "this server (simulated sites)"
-        if job["backend"] == "builtin"
-        else "Flower simulation (this server)",
-        "site_noun": "site",
-        "sample_noun": "samples",
-        "privacy_note": PRIVACY_NOTE,
-        "status": job["status"],
-        "round": job["round"],
-        "settings": job["settings"],
-        "epsilon_spent": job["epsilon_spent"],
-        "sites": job["sites"],
-        "created_at": job["created_at"],
-        "as_of": datetime.now(UTC),
-    }
 
 
 def default_sites(count: int) -> list[SiteSpec]:
@@ -103,6 +62,38 @@ class FederatedService:
         self._flower = flower
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._live: dict[str, FederatedConfig] = {}
+
+    def options(self) -> dict[str, Any]:
+        """Aggregation methods, limits, defaults and privacy toggles for the settings panel."""
+        return {
+            "aggregation": AGGREGATION_OPTIONS,
+            "defaults": FederatedConfig().model_dump(),
+            "limits": LIMITS,
+            "privacy_toggles": PRIVACY_TOGGLES,
+        }
+
+    def view(self, job: dict[str, Any]) -> dict[str, Any]:
+        """A stored job as the screen's ``FederatedJob``."""
+        return {
+            "id": job["id"],
+            "name": job["name"],
+            "preview": False,
+            "model_label": MODEL_LABEL,
+            "model_graph_id": None,
+            "coordinator": "this server (simulated sites)"
+            if job["backend"] == "builtin"
+            else "Flower simulation (this server)",
+            "site_noun": "site",
+            "sample_noun": "samples",
+            "privacy_note": PRIVACY_NOTE,
+            "status": job["status"],
+            "round": job["round"],
+            "settings": job["settings"],
+            "epsilon_spent": job["epsilon_spent"],
+            "sites": job["sites"],
+            "created_at": job["created_at"],
+            "as_of": datetime.now(UTC),
+        }
 
     # --- reads ---------------------------------------------------------------------
 

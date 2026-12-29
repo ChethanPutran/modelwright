@@ -2,7 +2,7 @@
 
 The read models are the d21 contracts; ``FederatedJobCreate`` is the write the screen needs and the contract did not
 list, and ``proximal_mu`` joins the settings (the FedProx strength). Defaults and limits come from
-``core/engines/ml/federated/config.py`` through ``GET /federated/options``.
+``core/features/federated/config.py`` through ``GET /federated/options``.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any, ClassVar, Literal
 from pydantic import Field
 
 from backend.api.schemas.base import Contract
-from backend.core.engines.ml.federated.config import (
+from backend.core.features.federated.config import (
     MAX_ROUNDS,
     MAX_SAMPLES_PER_SITE,
     MAX_SITES,

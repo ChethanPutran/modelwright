@@ -1255,7 +1255,7 @@ Line numbers are the stored row ids (increasing, not contiguous); cursors are `a
 
 PREVIEW: monitor a federated training job across sites (status, per-round global accuracy, per-site contributions) and edit its federated settings.
 
-**Still planned (2026-12-19):** no federated subsystem (ISS-0098).
+**Implemented:** every route below is real (`api/routes/federated.py`, `plugins/modelwright-federated` over the store in `core/features/federated/`, schemas in `api/schemas/federated.py`), plus `POST /federated-jobs`. Sites are simulated (ISS-0485).
 
 **Uses today**
 

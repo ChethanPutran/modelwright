@@ -349,6 +349,13 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         needs="An NVIDIA GPU and the NVIDIA Container Toolkit. The first deployment downloads vLLM's image (about 12 GB).",
         provides={"serving_runtime": {"vllm": "vLLM (OpenAI-compatible API)"}},
     ),
+    FirstPartyPlugin(
+        "federated",
+        "Federated learning",
+        "feature",
+        "Train one model over several simulated sites that share only their updates: FedAvg, FedProx, clipping and noise.",
+        provides={"feature": {"federated": "Federated learning"}},
+    ),
 )
 
 

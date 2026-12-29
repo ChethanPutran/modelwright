@@ -19,8 +19,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from backend.core.engines.ml.federated.config import FederatedConfig, SiteSpec
 from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
+from backend.core.features.federated.config import FederatedConfig, SiteSpec
 
 logger = logging.getLogger(__name__)
 
