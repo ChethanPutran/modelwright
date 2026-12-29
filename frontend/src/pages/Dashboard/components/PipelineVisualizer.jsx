@@ -4,8 +4,8 @@
 // Positions come from the caller (canvasModel.placeNodes or the assistant's layout). The view starts at 100% and
 // zooms only with the buttons in its corner (scrolling the page must not zoom it).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import ReactFlow, { Handle, Position, useEdgesState, useNodesState, useViewport } from 'reactflow';
-import 'reactflow/dist/style.css';
+import { EdgeChangeset, Handle, NodeChangeset, Position, ReactFlow, useEdgesState, useNodesState, useViewport } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
 import { Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { categoryColor } from '../../DataPipelines/categories';
@@ -139,7 +139,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   const [rfNodes, setNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setEdges, onEdgesStateChange] = useEdgesState([]);
   // Only selection is applied here; a removal comes back through the owner (onDisconnect) as new props, never by itself.
-  const handleEdgesChange = useCallback((changes) => onEdgesStateChange(changes.filter((c) => c.type !== 'remove')), [onEdgesStateChange]);
+  const handleEdgesChange = useCallback((changes) => onEdgesStateChange(new EdgeChangeset(changes.toArray().filter((c) => c.type !== 'remove'))), [onEdgesStateChange]);
   const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
   const [guides, setGuides] = useState([]);
   const flowRef = useRef(null);
@@ -156,8 +156,10 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
   }, [centerRef]);
 
   useEffect(() => {
-    setNodes(nodes.map((n) => ({
+    // Keep the sizes React Flow measured: a node without one is hidden until it is measured again.
+    setNodes((current) => nodes.map((n) => ({
       id: n.id,
+      measured: current.find((c) => c.id === n.id)?.measured,
       type: n.kind === 'draft' ? 'draft' : 'stage',
       position: n.position,
       data: { node: n, selected: n.id === selectedId, connectable: Boolean(onConnect) && n.kind !== 'draft' },
@@ -191,7 +193,6 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
 
   const handleConnect = useCallback((c) => onConnect?.(c.source, c.target), [onConnect]);
   // Select an arrow and press Delete: the owner decides (the canvas never drops it by itself), so a refused removal leaves it.
-  // React Flow 11 has no onBeforeDelete; edges here come from props (no onEdgesChange), so onEdgesDelete only reports.
   const handleEdgesDelete = useCallback((gone) => {
     gone.forEach((e) => onDisconnect?.(e.source, e.target));
   }, [onDisconnect]);
@@ -201,7 +202,7 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
     onNodeMove?.(node.id, node.position, Object.fromEntries(rfNodes.map((n) => [n.id, n.position])));
   }, [onNodeMove, rfNodes]);
   const handleNodesChange = useCallback(
-    (changes) => onNodesChange(snapChanges(changes, rfNodes, flowRef.current?.getZoom?.() ?? 1, setGuides)),
+    (changes) => onNodesChange(new NodeChangeset(snapChanges(changes.toArray(), rfNodes, flowRef.current?.getZoom?.() ?? 1, setGuides))),
     [onNodesChange, rfNodes],
   );
   const handleNodeClick = useCallback((_e, node) => onNodeClick?.(node.id), [onNodeClick]);
@@ -242,13 +243,14 @@ export default function PipelineVisualizer({ nodes, edges, selectedId, onNodeCli
         onConnect={handleConnect}
         onEdgesDelete={onDisconnect ? handleEdgesDelete : undefined}
         deleteKeyCode={onDisconnect ? ['Backspace', 'Delete'] : null}
+        forceColorMode="light" // the cards and the canvas take their colours from the app theme; "dark" would paint over them
         proOptions={{ hideAttribution: true }}
       >
         <GuidesLayer guides={guides} />
         <CanvasZoomControls
           onZoomIn={() => flowRef.current?.zoomIn({ duration: ZOOM_DURATION_MS })}
           onZoomOut={() => flowRef.current?.zoomOut({ duration: ZOOM_DURATION_MS })}
-          onFit={() => flowRef.current?.fitView({ padding: 0.2, maxZoom: 1, duration: ZOOM_DURATION_MS })}
+          onFit={() => flowRef.current?.fitView({ padding: '8%', maxZoom: 1, duration: ZOOM_DURATION_MS })}
         />
       </ReactFlow>
     </Box>

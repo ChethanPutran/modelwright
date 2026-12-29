@@ -1,5 +1,5 @@
 // src/App.jsx
-import React, { Suspense, lazy, useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { LinearProgress } from '@mui/material';
@@ -7,11 +7,10 @@ import CssBaseline from '@mui/material/CssBaseline';
 
 import Navigation from './components/Navigation.jsx';
 import AdminOnly from './components/AdminOnly.jsx';
-import { lightTheme, darkTheme, globalStyles } from './components/Theme.jsx';
+import { lightTheme, darkTheme } from './components/Theme.jsx';
 import { WebSocketProvider } from './context/WebSocketContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { currentStep, useTourStore } from './components/tour/tourStore.js';
-import './App.css';
 import { isProjectChosen } from './services/project.js';
 
 // One chunk per page, loaded on first visit (ISS-0010).
@@ -82,21 +81,6 @@ function App() {
     window.localStorage.setItem(APPEARANCE_KEY, next ? 'dark' : 'light');
     setIsDarkMode(next);
   };
-
-  // Inject global styles exactly once
-  useEffect(() => {
-    const styleSheet = document.createElement('style');
-    styleSheet.id = 'global-styles';
-    styleSheet.textContent = Object.entries(globalStyles)
-      .map(([key, value]) => `${key} ${value}`)
-      .join('\n');
-    document.head.appendChild(styleSheet);
-
-    return () => {
-      // Clean up on unmount (helpful in HMR / StrictMode)
-      document.getElementById('global-styles')?.remove();
-    };
-  }, []);
 
   return (
     <ThemeProvider theme={isDarkMode ? darkTheme : lightTheme}>
