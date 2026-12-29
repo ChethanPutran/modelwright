@@ -367,6 +367,30 @@ class PluginRegistry:
             if len(kept) < len(state):
                 self._save_state(kept)
 
+    def own_folder(self, record: PluginRecord) -> Path | None:
+        """The folder of a plugin installed from the Plugins screen; None for any other."""
+        location = _location(record)
+        if self.installer is None or location is None:
+            return None
+        return self.installer.folder_of(record.plugin_id, location)
+
+    def reload(self, folder: Path, *, persist: bool = True) -> None:
+        """Run the new code of a folder whose files were replaced: the plugins in it, and those that require one of
+        them, are unloaded, described again and loaded when they are switched on. Their switches and approvals stay."""
+        with self._lock:
+            again = [r for r in self._records.values() if _location(r) == folder.resolve()]
+            for record in again:  # grows while it runs: the users of a user too
+                again.extend(u for u in self._users(record.plugin_id) if u not in again)
+            for record in again:
+                self._deactivate(record)
+                del self._records[record.plugin_id]
+                _forget_code(record)
+            importlib.invalidate_caches()
+            state = self.discover(persist=persist)
+            for record in [self._records[r.plugin_id] for r in again if r.plugin_id in self._records]:
+                if _wanted(record, state):
+                    self._load(record, state)
+
     def uninstall(self, plugin_id: str) -> PluginRecord:
         """Take a plugin off the platform. The folder of one installed from the Plugins screen is deleted; the files of
         any other (part of the server's image or environment) are the operator's, so it is only marked as removed.
@@ -377,10 +401,7 @@ class PluginRegistry:
             if in_use:
                 users = " and ".join(in_use)
                 raise PluginStateError(f"{users} cannot run without {plugin_id}; uninstall or disable {users} first")
-            location = _location(record)
-            folder = None
-            if self.installer is not None and location is not None:
-                folder = self.installer.folder_of(plugin_id, location)
+            location, folder = _location(record), self.own_folder(record)
             # Its folder also holds copies of the plugins it requires: those run from another copy, or go too.
             carried = [r for r in self._records.values() if folder and r is not record and _location(r) == location]
             if self.installer is not None and folder is not None:
@@ -402,6 +423,15 @@ class PluginRegistry:
                 self.restore(plugin_id)
             logger.info("Plugin %s uninstalled", plugin_id)
             return record
+
+
+def _forget_code(record: PluginRecord) -> None:
+    """Drop an installed package's plugin from the imported modules, so that loading it reads its files again."""
+    if record.entry_point is None:
+        return
+    package = record.entry_point.module.split(".")[0]
+    for name in [n for n in sys.modules if n == package or n.startswith(f"{package}.")]:
+        del sys.modules[name]
 
 
 def _shipped_manifest(module_path: str) -> Path | None:

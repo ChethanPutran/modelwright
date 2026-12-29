@@ -26,3 +26,12 @@ test('the state of an installed plugin says why it does not run', () => {
   assert.match(state({ status: 'failed' }), /failed to load/);
   assert.match(state({ compatible: false, enabled: false }), /incompatible/);
 });
+
+test('an update is followed until the copy is up to date', () => {
+  const copy = (id, update = null) => ({ id, update });
+  const before = [copy('rl', { state: 'installing' }), copy('sciml', { state: 'installing' }), copy('audio')];
+  const after = [copy('rl'), copy('sciml', { state: 'failed', message: 'no network' }), copy('audio')];
+  assert.deepEqual(a.updating(before).map((p) => p.id), ['rl', 'sciml']);
+  assert.deepEqual(a.justUpdated(before, after).map((p) => p.id), ['rl']);
+  assert.deepEqual(a.justUpdated(null, after), []);
+});

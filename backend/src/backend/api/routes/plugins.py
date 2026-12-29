@@ -12,6 +12,7 @@ import logging
 import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -21,6 +22,7 @@ from backend.api.schemas.plugins import (
     Plugin,
     PluginCatalog,
     PluginContents,
+    PluginCopyUpdate,
     PluginFailure,
     PluginInstallRequest,
     PluginKind,
@@ -89,7 +91,26 @@ def _provides(plugin: FirstPartyPlugin | None) -> list[PluginContents]:
     return _contents({kind: entries.values() for kind, entries in plugin.provides.items()}) if plugin else []
 
 
-def _view(record: PluginRecord, entry: dict[str, Any]) -> Plugin:
+def _copy_update(registry: PluginRegistry, record: PluginRecord) -> PluginCopyUpdate | None:
+    """The update of a plugin installed from the Plugins screen, when its copy is not the platform's own code."""
+    folder, installer = registry.own_folder(record), registry.installer
+    plugin = first_party(folder.name) if folder is not None else None
+    if folder is None or installer is None or plugin is None:
+        return None
+    now = installer.status(plugin.name)
+    if now.state == "installing":
+        return PluginCopyUpdate(state="installing", message="", blocked_reason="")
+    if not installer.outdated(folder):
+        return None
+    failed = now.state == "failed"
+    return PluginCopyUpdate(
+        state="failed" if failed else "idle",
+        message=now.message if failed else "",
+        blocked_reason=installer.why_not(plugin),
+    )
+
+
+def _view(record: PluginRecord, entry: dict[str, Any], registry: PluginRegistry) -> Plugin:
     approved = set(entry.get("approved", []))
     manifest = record.manifest
     shipped = next((p for p in FIRST_PARTY if is_installed(p, {record.plugin_id})), None)
@@ -110,6 +131,7 @@ def _view(record: PluginRecord, entry: dict[str, Any]) -> Plugin:
             "requires": manifest.requires,
             "needs": shipped.needs if shipped else "",
             "adds": _contents(record.context.added) if record.context else _provides(shipped),
+            "update": _copy_update(registry, record),
             "permissions": [
                 {"id": p.id, "detail": p.detail, "approved": p.id in approved} for p in manifest.permissions
             ],
@@ -126,7 +148,7 @@ async def list_plugins() -> PluginCatalog:
     return PluginCatalog(
         plugin_api_version=PLUGIN_API_VERSION,
         kinds=[PluginKind.model_validate({"id": k, "label": label}) for k, label in KIND_LABELS.items()],
-        items=[_view(r, e) for r, e in registry.records()],
+        items=[_view(r, e, registry) for r, e in registry.records()],
         unreadable=[PluginFailure(**f) for f in registry.failures()],
     )
 
@@ -249,7 +271,7 @@ async def register_plugin(
             "or a folder under RUNTIME_PATH/plugins with plugin.json (and PLUGINS_ALLOW_DIRECTORY=true).",
         )
     annotate(request, resource_id=match[0].plugin_id, resource_label=match[0].plugin_id)
-    return _view(*match)
+    return _view(*match, registry)
 
 
 @router.patch("/{plugin_id}", response_model=Plugin, response_model_by_alias=True)
@@ -271,7 +293,57 @@ async def update_plugin(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except PluginStateError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    return _view(record, entry)
+    return _view(record, entry, registry)
+
+
+def _update_copy(registry: PluginRegistry, installer: PluginInstaller, plugin: FirstPartyPlugin, folder: Path) -> None:
+    try:
+        installer.install(plugin)
+        registry.reload(folder)
+    except PluginInstallError as exc:
+        installer.finish(plugin, str(exc))
+    except Exception as exc:  # a background task: the screen shows it, nothing else would
+        logger.exception("Updating the plugin %s failed", plugin.name)
+        installer.finish(plugin, f"{type(exc).__name__}: {exc}")
+    else:
+        installer.finish(plugin)
+
+
+@router.post(
+    "/{plugin_id}/update",
+    response_model=Plugin,
+    response_model_by_alias=True,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def update_plugin_copy(
+    plugin_id: str,
+    request: Request,
+    background: BackgroundTasks,
+    principal: Principal = Depends(auth.current_principal),
+) -> Plugin:
+    """Start replacing the copy of a plugin installed from the Plugins screen with the platform's own code. The old copy
+    runs until the new one is there and stays when that fails; ``GET /plugins`` tells how it goes (``update``)."""
+    auth.require(principal, "admin")
+    registry = get_plugin_registry()
+    try:
+        record = registry.get(plugin_id)
+    except PluginNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    folder, installer = registry.own_folder(record), registry.installer
+    plugin = first_party(folder.name) if folder is not None else None
+    if folder is None or installer is None or plugin is None:
+        detail = f"{plugin_id} is part of the server's installation: it is updated with the server."
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+    if not installer.outdated(folder):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{plugin.label} is up to date.")
+    try:
+        installer.begin(plugin)
+    except PluginInstallError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    annotate(request, resource_id=plugin_id, resource_label=plugin_id, summary="updated")
+    background.add_task(_update_copy, registry, installer, plugin, folder)
+    entry = next(e for r, e in registry.records() if r is record)
+    return _view(record, entry, registry)
 
 
 @router.delete("/{plugin_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -2,19 +2,22 @@
 // packages that could not be read, and enable / disable; beside them the ones to install. Plugins that ship with the platform
 // are installed here with a button; other packages by the operator, then registered here.
 // Kinds (the filter tabs) and the platform plugin API version come from GET /plugins.
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
 import { Callout, PageHeading, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import { useApiData } from '../../hooks/useApiData';
 import { loadStageDefinitions } from '../../constants/pipelineStages';
 import { runAction } from '../../utils/plannedAction';
-import { getPlugins, installPlugin, uninstallPlugin, updatePlugin } from './api';
+import { getPlugins, installPlugin, uninstallPlugin, updatePlugin, updatePluginCopy } from './api';
+import { justUpdated, updating } from './availability';
 import AvailablePlugins from './AvailablePlugins';
 import InstalledPlugins from './InstalledPlugins';
 
+const POLL_MS = 2000;
+
 export default function Plugins() {
-  const { data: catalog, error, loading, reload } = useApiData(getPlugins);
+  const { data: catalog, error, loading, refreshing, reload } = useApiData(getPlugins);
   const [source, setSource] = useState('');
   const [message, setMessage] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -26,6 +29,22 @@ export default function Plugins() {
       severity: 'warning', text: `Refresh the page to see the new stages in the builder (${err.message}).`,
     }));
   }, [reload]);
+
+  // Ask again while a copy is being updated, and say when it is done.
+  const before = useRef(null);
+  useEffect(() => {
+    if (!catalog) return;
+    const done = justUpdated(before.current, catalog.items);
+    before.current = catalog.items;
+    if (!done.length) return;
+    setMessage({ severity: 'success', text: `${done.map((p) => p.label).join(' and ')} updated.` });
+    pluginsChanged();
+  }, [catalog, pluginsChanged]);
+  useEffect(() => {
+    if (refreshing || !updating(catalog?.items || before.current).length) return undefined;
+    const timer = setTimeout(reload, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [catalog, refreshing, reload]);
 
   const act = async (action, doneText) => {
     const result = await runAction(action, doneText);
@@ -59,6 +78,18 @@ export default function Plugins() {
     if (ok) act(() => uninstallPlugin(plugin.id), `${plugin.label} uninstalled.`);
   };
 
+  const update = async (plugin) => {
+    const ok = await confirm({
+      title: `Update ${plugin.label}?`,
+      message: 'Its copy is replaced with the one that comes with this version of Modelwright. The server may download packages it needs. Steps that use it should not be running.',
+      confirmLabel: 'Update',
+    });
+    if (!ok) return;
+    const result = await runAction(() => updatePluginCopy(plugin.id));
+    if (result.severity !== 'success') setMessage(result);
+    reload();
+  };
+
   if (loading && !catalog) return <><WorkspaceSettingsPane active="plugins" /><LinearProgress /></>;
   if (error) return <><WorkspaceSettingsPane active="plugins" /><Alert severity="error">Could not load plugins: {error}</Alert></>;
 
@@ -89,7 +120,7 @@ export default function Plugins() {
       )}
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: '12px', alignItems: 'start' }}>
-        <InstalledPlugins catalog={catalog} onToggle={toggle} onUninstall={uninstall} />
+        <InstalledPlugins catalog={catalog} onToggle={toggle} onUninstall={uninstall} onUpdate={update} />
         <AvailablePlugins onInstalled={pluginsChanged} installedCount={catalog.items.length} />
       </Box>
 
