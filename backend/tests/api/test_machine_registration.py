@@ -109,6 +109,16 @@ def test_registration_offers_an_install_command_when_a_worker_package_is_set(
     assert "no checkout needed" in body["instructions"]
 
 
+def test_registration_says_where_the_object_store_settings_go(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ISS-0661: a worker without them fell back to a local store and could not read its inputs."""
+    monkeypatch.setattr(settings, "ARTIFACT_STORE", "local")
+    assert "artifact store" not in _register(client)[0]["instructions"]
+    monkeypatch.setattr(settings, "ARTIFACT_STORE", "s3")
+    assert "into backend/.env" in _register(client)[0]["instructions"]
+    monkeypatch.setattr(settings, "COMPUTE_WORKER_PACKAGE", "backend[cu]")
+    assert "into ~/.modelwright/.env" in _register(client)[0]["instructions"]
+
+
 def test_registration_gives_new_machines_the_worker_redis_address(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

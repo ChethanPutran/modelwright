@@ -197,7 +197,7 @@ var/                            runtime output (git-ignored), see Configuration
 ## Configuration
 
 - **Settings:** `core/platform/config.py` (`Settings`), read from `backend/.env`. That path is absolute, so the server can start
-  from any directory.
+  from any directory. A worker installed as a package reads `~/.modelwright/.env` (`MW_HOME` names another folder).
 - **Runtime output:** everything a run writes goes under `RUNTIME_PATH`, which defaults to `<repo>/var` (`/app/var` in
   Docker): `data/`, `models/`, `logs/app.log`, `mlruns/`, `temp/`, and `config/settings.json` (edited from the UI).
   Relative `DATA_STORAGE_PATH`, `MODEL_STORAGE_PATH`, `TEMP_PATH`, `LOG_PATH` and `MLFLOW_TRACKING_URI` values are resolved
