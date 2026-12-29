@@ -166,6 +166,7 @@ function Studio({ graphId }) {
   const setSelection = useCallback((id) => setSelected(id ? [id] : []), []);
   const [measured, setMeasured] = useState({});
   const [guides, setGuides] = useState([]); // alignment lines of a card being dragged
+  const heldRef = useRef(null); // where the guides hold it
   const [reportState, setReportState] = useState({ key: null, report: null });
   const [dryRunState, setDryRunState] = useState({ key: null, result: null, running: false });
   // Graph | Split | Code (the code view next to or instead of the canvas); the right panel's tab; a full-window view.
@@ -528,7 +529,7 @@ function Studio({ graphId }) {
   const onNodesChange = useCallback(
     (raw) => {
       // A dragged card snaps onto the edges and centres of the others (guide lines shown while it does).
-      const changes = snapChanges(raw.toArray(), nodes, flow.getZoom(), setGuides);
+      const changes = snapChanges(raw.toArray(), nodes, flow.getZoom(), setGuides, heldRef);
       const dims = {};
       changes.forEach((c) => {
         if (c.type === 'dimensions' && c.dimensions) dims[c.id] = c.dimensions;

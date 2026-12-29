@@ -69,10 +69,21 @@ export function alignment(moving, others, zoom = 1) {
  * Snap the position changes of a drag. `changes` are React Flow node changes, `nodes` the current nodes. Returns the
  * changes with the dragged card's position moved onto the guides, and calls `onGuides` with the lines to draw (none once
  * the drag ends). A card dragged with others selected is left alone: the group moves as it is.
+ * `held` (a ref) remembers where the card is held between calls: the last change of a drag carries the position without
+ * the snap, so the card is dropped where it was held (ISS-0696). A move with the arrow keys is not a drag and stays as it is.
  */
-export function snapChanges(changes, nodes, zoom, onGuides) {
+export function snapChanges(changes, nodes, zoom, onGuides, held) {
   const moving = changes.filter((c) => c.type === 'position' && c.dragging && c.position);
-  if (changes.some((c) => c.type === 'position' && c.dragging === false)) onGuides([]);
+  if (changes.some((c) => c.type === 'position' && c.dragging === false)) {
+    onGuides([]);
+    const last = held.current;
+    if (last?.dragging) {
+      held.current = { ...last, dragging: false };
+      return changes.map((c) => (c.type === 'position' && c.id === last.id && c.position ? { ...c, position: last.position } : c));
+    }
+    held.current = null;
+  }
+  if (moving.length) held.current = null;
   if (moving.length !== 1) return changes;
   const [change] = moving;
   const self = nodes.find((n) => n.id === change.id);
@@ -81,8 +92,13 @@ export function snapChanges(changes, nodes, zoom, onGuides) {
   const others = nodes.filter((n) => n.id !== change.id && !n.hidden).map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, ...sizeOf(n) }));
   const { dx, dy, guides } = alignment({ x: change.position.x, y: change.position.y, w, h }, others, zoom);
   onGuides(guides);
-  return changes.map((c) => (c === change ? { ...c, position: { x: change.position.x + dx, y: change.position.y + dy } } : c));
+  const position = { x: change.position.x + dx, y: change.position.y + dy };
+  held.current = { id: change.id, position, dragging: true };
+  return changes.map((c) => (c === change ? { ...c, position } : c));
 }
+
+/** Where a card was dropped: the place it was held at, which React Flow's own `node` does not know. */
+export const droppedPosition = (node, held) => (held.current?.id === node.id ? held.current.position : node.position);
 
 /** A position for a new card of `size` centred on `centre` (flow coordinates), moved down and right in steps until it
  * no longer covers another card exactly. */
