@@ -1,4 +1,5 @@
 // What the buttons on a guided step's card do.
+import { getStageDefinition } from '../../constants/pipelineStages.js';
 import { apiService } from '../../services/api.jsx';
 import { setBuilderPrefill } from '../../utils/builderPrefill.js';
 import { saveBlob } from '../../utils/download.js';
@@ -9,6 +10,7 @@ const enc = encodeURIComponent;
 
 /** Open the form of the step's stage on the canvas, filled in. */
 export async function openStageForm(step, { progress, navigate, href, onPage }) {
+  if (!getStageDefinition(step.stage)) throw new Error('The builder does not have this stage. Refresh the page; if it stays away, enable its plugin on the Plugins page.');
   const { stages, objects } = progress;
   setBuilderPrefill(step.stage, stageSettings(stages[step.stage], await pipelineStages(objects), objects));
   if (!onPage) navigate(href);
