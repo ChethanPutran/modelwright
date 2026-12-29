@@ -351,7 +351,10 @@ def test_stopped_lm_run_keeps_a_checkpoint_and_resumes(raw_corpus, tmp_path, opt
     assert first["stopped_early"] is True
     checkpoint = latest_checkpoint(tmp_path / "a")
     assert checkpoint is not None and first["checkpoint"] == str(checkpoint)
-    assert first["precision_note"]  # fp16 on CPU falls back to fp32 and says so
+    import torch
+
+    if not torch.cuda.is_available():
+        assert first["precision_note"]  # fp16 on CPU falls back to fp32 and says so
 
     second = train_language_model(params("b", resume_from=str(tmp_path / "a")))
     assert second["resumed_from"] == str(checkpoint)

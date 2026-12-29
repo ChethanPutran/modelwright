@@ -12,6 +12,8 @@ updates:
         exclude-patterns: ["torch"]  # torch comes from the CPU/CUDA indexes; bump it by hand (backend/pyproject.toml)
     ignore:
       - dependency-name: torch
+      # transformers 5.27 needs tokenizers below 0.24; with a newer one the resolver goes back to transformers 2. Lift with it.
+      - { dependency-name: tokenizers, versions: [">=0.24"] }
     open-pull-requests-limit: 5
 
   - package-ecosystem: uv
