@@ -1,10 +1,11 @@
 import { apiService } from "../services/api.jsx";
+import { offeredStages } from "./offeredStages.js";
 
 /*
  * Stage definitions (names, form fields, options, defaults, produced
  * artifacts) come from the backend: GET /pipelines/stages.  The frontend only
  * keeps the mapping from a stage id to the API calls that start it and read
- * its status.
+ * its status, for the stages that also run outside a pipeline.
  */
 
 export const STAGE_TYPES = {
@@ -119,17 +120,11 @@ export function loadStageDefinitions({ force = false } = {}) {
     .then((data) => {
       const stages = Array.isArray(data?.stages) ? data.stages : [];
       if (!stages.length) throw new Error("The backend returned no pipeline stages");
-      const defs = stages
-        // A stage the frontend cannot start is not offered.
-        .filter((s) => STAGE_API[s.id])
-        .map((s) => ({
-          produces: [],
-          requires: [],
-          ...s,
-          fields: (s.fields || []).map(withOptionsUrl),
-          advancedFields: (s.advancedFields || []).map(withOptionsUrl),
-          ...STAGE_API[s.id],
-        }));
+      const defs = offeredStages(stages, STAGE_API).map((s) => ({
+        ...s,
+        fields: (s.fields || []).map(withOptionsUrl),
+        advancedFields: (s.advancedFields || []).map(withOptionsUrl),
+      }));
       STAGE_DEFINITIONS.splice(0, STAGE_DEFINITIONS.length, ...defs);
       STAGE_PALETTE.splice(0, STAGE_PALETTE.length, ...(Array.isArray(data?.palette) ? data.palette : []));
       return STAGE_DEFINITIONS;
