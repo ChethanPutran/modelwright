@@ -56,6 +56,7 @@ Audit log (d17 §13): which API writes are audited (``events``) and the append-o
 - `backend/tests/deployment/test_deployment_keys.py`
 - `backend/tests/deployment/test_deployment_policy.py`
 - `backend/tests/federated/test_federated_routes.py`
+- `backend/tests/plugins/test_plugin_install.py`
 - `backend/tests/sdk/test_sdk.py`
 
 <!-- module-facts:end -->

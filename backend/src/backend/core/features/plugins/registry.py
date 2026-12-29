@@ -91,6 +91,7 @@ class PluginRegistry:
         self._entry_points = entry_point_source or (lambda: entry_points(group=ENTRY_POINT_GROUP))
         self.installer = installer
         self._records: dict[str, PluginRecord] = {}
+        self._removed: dict[str, str] = {}  # uninstalled, but its package is still on the server: id -> source_ref
         self._failures: list[dict[str, str]] = []  # plugins that could not even be described (no usable manifest)
         self._lock = threading.RLock()
         self.started = False  # startup ran in this process
@@ -145,7 +146,11 @@ class PluginRegistry:
                 if self.allow_directory:
                     found.extend(self._discover_folders())
             state = self._state()
+            self._removed = {}
             for record in found:
+                if state.get(record.plugin_id, {}).get("removed"):
+                    self._removed[record.plugin_id] = record.source_ref
+                    continue
                 if record.plugin_id in self._records:
                     continue
                 self._records[record.plugin_id] = record
@@ -348,6 +353,57 @@ class PluginRegistry:
             return record, entry
 
 
+    def removed(self) -> dict[str, str]:
+        """The uninstalled plugins whose package is still on the server (id -> source_ref)."""
+        with self._lock:
+            return dict(self._removed)
+
+    def restore(self, name: str) -> None:
+        """Forget that the plugin with this id or source_ref was uninstalled: the next ``discover`` finds it again."""
+        with self._lock:
+            state = self._state()
+            ids = {i for i, ref in self._removed.items() if name in (i, ref)} | {name}
+            kept = {i: entry for i, entry in state.items() if not (i in ids and entry.get("removed"))}
+            if len(kept) < len(state):
+                self._save_state(kept)
+
+    def uninstall(self, plugin_id: str) -> PluginRecord:
+        """Take a plugin off the platform. The folder of one installed from the Plugins screen is deleted; the files of
+        any other (part of the server's image or environment) are the operator's, so it is only marked as removed.
+        Either way it is unloaded, no process loads it again, and its approvals are forgotten."""
+        with self._lock:
+            record = self.get(plugin_id)
+            in_use = sorted(r.plugin_id for r in self._users(plugin_id) if r.status == "loaded")
+            if in_use:
+                users = " and ".join(in_use)
+                raise PluginStateError(f"{users} cannot run without {plugin_id}; uninstall or disable {users} first")
+            location = _location(record)
+            folder = None
+            if self.installer is not None and location is not None:
+                folder = self.installer.folder_of(plugin_id, location)
+            # Its folder also holds copies of the plugins it requires: those run from another copy, or go too.
+            carried = [r for r in self._records.values() if folder and r is not record and _location(r) == location]
+            if self.installer is not None and folder is not None:
+                try:
+                    self.installer.uninstall(folder)
+                except OSError as exc:
+                    raise PluginStateError(f"The files of {plugin_id} could not be deleted: {exc}") from exc
+            for gone in (record, *carried):
+                self._deactivate(gone)
+                del self._records[gone.plugin_id]
+            state = self._state()
+            state[plugin_id] = {"enabled": False, "approved": [], "removed": True}
+            self._save_state(state)
+            state = self.discover()  # is another copy of it still on the server?
+            for again in [self._records[r.plugin_id] for r in carried if r.plugin_id in self._records]:
+                if _wanted(again, state):
+                    self._load(again, state)
+            if plugin_id not in self._removed:
+                self.restore(plugin_id)
+            logger.info("Plugin %s uninstalled", plugin_id)
+            return record
+
+
 def _shipped_manifest(module_path: str) -> Path | None:
     """The ``plugin.json`` next to an entry point's module, found without importing anything (``PathFinder`` only
     searches the path), or None when the package does not ship one."""
@@ -372,6 +428,12 @@ def _load_entry_point(point: EntryPoint) -> ModuleType:
     if not callable(getattr(module, "register", None)):
         raise PluginError("the entry point module has no register(context) function")
     return module
+
+
+def _location(record: PluginRecord) -> Path | None:
+    """The folder of an installed package's plugin (site-packages, or its own under plugin_packages)."""
+    dist = record.entry_point.dist if record.entry_point is not None else None
+    return Path(str(dist.locate_file(""))).resolve() if dist is not None else None
 
 
 def _wanted(record: PluginRecord, state: dict[str, dict[str, Any]]) -> bool:

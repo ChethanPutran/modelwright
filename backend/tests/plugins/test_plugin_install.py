@@ -233,3 +233,95 @@ def test_a_plugin_that_is_not_loaded_lists_what_it_is_known_to_add(
     assert {"label": "Data types", "items": ["Graph"]} in graph["adds"]
     labels = {a["label"] for p in listed for a in p["adds"]}
     assert not [label for label in labels if "_" in label], "a kind without a name for people"
+
+
+def test_an_uninstalled_plugin_is_deleted_and_can_be_installed_again(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _registry(tmp_path)
+    registry.startup()
+    client = _client(registry, monkeypatch)
+    client.post("/plugins/available/rl/install")
+    folder = tmp_path / "plugin_packages" / "rl"
+    assert folder.is_dir() and str(folder) in sys.path
+    assert _client(registry, monkeypatch, role="editor").delete("/plugins/modelwright-rl").status_code == 403
+    client = _client(registry, monkeypatch)
+    assert client.delete("/plugins/modelwright-rl").status_code == 204
+    assert not folder.exists() and str(folder) not in sys.path and str(folder) not in os.environ["PYTHONPATH"]
+    assert client.get("/plugins").json()["items"] == []
+    assert client.delete("/plugins/modelwright-rl").status_code == 404
+    listed = _listed(client, "rl")
+    assert (listed["installed"], listed["can_install"], listed["install_state"]) == (False, True, "idle")
+    client.post("/plugins/available/rl/install")
+    assert folder.is_dir() and [p["status"] for p in client.get("/plugins").json()["items"]] == ["loaded"]
+
+
+def test_a_plugin_of_the_servers_image_stays_uninstalled_and_comes_back_without_a_download(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from importlib.metadata import distributions
+
+    image = tmp_path / "image"
+    uv(["uv", "pip", "--constraint", os.devnull, "--target", str(image)])
+    monkeypatch.syspath_prepend(str(image))
+
+    def server() -> PluginRegistry:
+        found = PluginRegistry(
+            tmp_path / "plugins",
+            installer=PluginInstaller(tmp_path / "plugin_packages"),
+            entry_point_source=lambda: [e for d in distributions(path=[str(image)]) for e in d.entry_points],
+        )
+        found.startup()
+        return found
+
+    client = _client(server(), monkeypatch)
+    assert client.delete("/plugins/modelwright-rl").status_code == 204
+    assert (image / "fake_rl_plugin").is_dir()  # the operator's files
+    registry = server()  # a restart, or a worker
+    client = _client(registry, monkeypatch)
+    assert client.get("/plugins").json()["items"] == []
+    uv.commands.clear()
+    monkeypatch.setattr(installing.shutil, "which", lambda name: None)  # not even uv is needed
+    assert _listed(client, "rl")["can_install"] is True
+    assert client.post("/plugins/available/rl/install").status_code == 202
+    assert uv.commands == [] and [p["status"] for p in client.get("/plugins").json()["items"]] == ["loaded"]
+    client.delete("/plugins/modelwright-rl")
+    assert client.post("/plugins", json={"source": "modelwright-rl"}).json()["id"] == "modelwright-rl"
+
+
+def test_changes_of_plugins_are_audited() -> None:
+    from backend.core.tenancy.audit.events import RULES
+
+    def action(method: str, path: str) -> str | None:
+        return next((r.action for r in RULES if r.method == method and r.pattern.match(path)), None)
+
+    assert action("POST", "/plugins/available/rl/install") == "plugin_installed"
+    assert action("PATCH", "/plugins/modelwright-rl") == "plugin_changed"
+    assert action("DELETE", "/plugins/modelwright-rl") == "plugin_uninstalled"
+
+
+def test_a_plugin_carried_in_the_folder_of_an_uninstalled_one_goes_with_it(
+    tmp_path: Path, uv: FakeUv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _registry(tmp_path)
+    registry.startup()
+    client = _client(registry, monkeypatch)
+    client.post("/plugins/available/rl/install")
+    # The rl package lies in the folder of the plugin audio, as a plugin audio requires would.
+    (tmp_path / "plugin_packages" / "rl").rename(tmp_path / "plugin_packages" / "audio")
+    audio = tmp_path / "plugin_packages" / "audio"
+    (audio / "fake_audio_plugin").mkdir()
+    (audio / "fake_audio_plugin" / "__init__.py").write_text(PLUGIN, encoding="utf-8")
+    manifest = {"name": "modelwright-audio", "version": "1.0.0", "kinds": ["stage"], "requires": ["modelwright-rl"]}
+    (audio / "fake_audio_plugin" / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+    info = audio / "modelwright_audio-1.0.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: modelwright-audio\nVersion: 1.0.0\n", encoding="utf-8")
+    (info / "entry_points.txt").write_text("[modelwright.plugins]\naudio = fake_audio_plugin\n", encoding="utf-8")
+    registry = _registry(tmp_path)
+    registry.startup()
+    client = _client(registry, monkeypatch)
+    assert [p["status"] for p in client.get("/plugins").json()["items"]] == ["loaded", "loaded"]
+    assert client.delete("/plugins/modelwright-rl").status_code == 409  # audio needs it
+    assert client.delete("/plugins/modelwright-audio").status_code == 204
+    assert not audio.exists() and client.get("/plugins").json()["items"] == []

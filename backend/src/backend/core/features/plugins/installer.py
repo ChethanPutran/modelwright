@@ -92,11 +92,38 @@ class PluginInstaller:
             return "This server was set up without the plugins' source code."
         return ""
 
+    # ---- uninstalling ----------------------------------------------------------------------------------------
+
+    def folder_of(self, plugin_id: str, location: Path) -> Path | None:
+        """The folder this installer made for the plugin, when its package at ``location`` is the one in it."""
+        folder = location.resolve()
+        own = folder.parent == self.packages.resolve() and plugin_id == f"modelwright-{folder.name}"
+        return folder if own and first_party(folder.name) else None
+
+    def uninstall(self, folder: Path) -> None:
+        """Delete a folder of ``folder_of`` and forget the plugin's code in this process, so that installing it again
+        runs the new copy. Packages it brought that are imported already stay loaded until the server restarts."""
+        with tempfile.TemporaryDirectory(prefix=f".{folder.name}-", dir=self.packages) as scratch:
+            folder.rename(Path(scratch) / "old")
+        gone = {str(self.packages / folder.name), str(folder)}
+        sys.path[:] = [p for p in sys.path if p not in gone]
+        children = os.environ.get("PYTHONPATH", "").split(os.pathsep)
+        os.environ["PYTHONPATH"] = os.pathsep.join(p for p in children if p and p not in gone)
+        for name, module in list(sys.modules.items()):
+            file = getattr(module, "__file__", None)
+            if name.startswith("modelwright_") and file and folder in Path(file).resolve().parents:
+                del sys.modules[name]
+        importlib.invalidate_caches()
+        with self._lock:
+            self._status.pop(folder.name, None)
+        logger.info("Uninstalled the plugin in %s", folder)
+
     # ---- installing ------------------------------------------------------------------------------------------
 
-    def begin(self, plugin: FirstPartyPlugin) -> None:
-        """Mark it as installing; PluginInstallError when it cannot be, or already is."""
-        reason = self.why_not(plugin)
+    def begin(self, plugin: FirstPartyPlugin, *, on_server: bool = False) -> None:
+        """Mark it as installing; PluginInstallError when it cannot be, or already is. ``on_server``: its package is
+        there already, so nothing is needed to install it."""
+        reason = "" if on_server else self.why_not(plugin)
         if reason:
             raise PluginInstallError(reason)
         with self._lock:
