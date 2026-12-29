@@ -25,7 +25,7 @@ export default function SourceListRow({ icon, label, active, onClick, current = 
       <ListItemIcon sx={{ minWidth: 23, color: active ? 'inherit' : iconColor }}>
         {typeof icon === 'string' ? <DesignIcon name={icon} size={15} sx={iconSx} /> : <Icon sx={{ fontSize: 16 }} />}
       </ListItemIcon>
-      <ListItemText primary={label} sx={{ my: 0 }} slotProps={{ primary: { fontSize: 13, lineHeight: 'normal', noWrap: true } }} />
+      <ListItemText primary={label} sx={{ my: 0 }} slotProps={{ primary: { noWrap: true, sx: { fontSize: 13, lineHeight: 'normal' } } }} />
       {count != null && (
         <Typography
           component="span"

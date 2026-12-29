@@ -190,7 +190,7 @@ var/                            runtime output (git-ignored), see Configuration
 
 - **Backend:** Python 3.12, FastAPI, pydantic v2 + pydantic-settings, asyncio, Redis, uv.
 - **ML:** PyTorch, transformers, peft (LoRA), tokenizers, datasets, accelerate; docker SDK for deployment.
-- **Frontend:** React 19, Vite, MUI v6, reactflow (the pipeline visualizer), ESLint with the React compiler rules.
+- **Frontend:** React 19, Vite, MUI v9, reactflow (the pipeline visualizer), ESLint with the React compiler rules.
 
 ---
 

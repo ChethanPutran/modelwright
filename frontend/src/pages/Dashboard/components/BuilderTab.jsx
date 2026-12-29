@@ -1044,7 +1044,7 @@ export const BuilderTab = ({
                 {pendingRemoval.invalidStages.map(({ stage, missing }) => (
                   <ListItem key={stage.id}>
                     <ListItemText primary={stage.name} secondary={`needs ${describeMissing(missing)}`} slotProps={{
-                      primary: { fontWeight: 600 }
+                      primary: { sx: { fontWeight: 600 } }
                     }} />
                   </ListItem>
                 ))}
@@ -1058,7 +1058,7 @@ export const BuilderTab = ({
                 {pendingRemoval.brokenRefs.map(({ stage, fieldLabel }, i) => (
                   <ListItem key={`${stage.id}-${i}`}>
                     <ListItemText primary={stage.name} secondary={`"${fieldLabel}" points to a removed output`} slotProps={{
-                      primary: { fontWeight: 600 }
+                      primary: { sx: { fontWeight: 600 } }
                     }} />
                   </ListItem>
                 ))}
