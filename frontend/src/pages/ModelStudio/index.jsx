@@ -79,7 +79,7 @@ import { ShareOutlined, FileDownloadOutlined } from '@mui/icons-material';
 const DOC_KEY = STORAGE_PREFIX + projectStorageKey('modelStudio.doc');
 // Readable zoom: tall graphs are scrolled rather than shrunk to illegible size.
 const COLLAPSED_HEIGHT = 80; // approximate height of a closed instance node
-const FIT_VIEW = { padding: 0.05, minZoom: 0.5, maxZoom: 1 };
+const FIT_VIEW = { padding: '2.5%', minZoom: 0.5, maxZoom: 1 };
 const edgeTypes = { shape: ShapeEdge };
 const nodeTypes = {
   component: ComponentNode,
@@ -528,7 +528,7 @@ function Studio({ graphId }) {
   const onNodesChange = useCallback(
     (raw) => {
       // A dragged card snaps onto the edges and centres of the others (guide lines shown while it does).
-      const changes = snapChanges(raw, nodes, flow.getZoom(), setGuides);
+      const changes = snapChanges(raw.toArray(), nodes, flow.getZoom(), setGuides);
       const dims = {};
       changes.forEach((c) => {
         if (c.type === 'dimensions' && c.dimensions) dims[c.id] = c.dimensions;
@@ -904,6 +904,7 @@ function Studio({ graphId }) {
         onMouseMove={(e) => sendCursor(flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }))}
         onMouseLeave={() => sendCursor(null)}
         minZoom={0.1}
+        forceColorMode="light" // the cards and the canvas take their colours from the app theme; "dark" would paint over them
         proOptions={{ hideAttribution: true }}
       >
         {panel === 'problems' && (
