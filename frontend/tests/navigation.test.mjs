@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { DASHBOARD_TABS, PAGES, SECTIONS, activeItemId, itemHref, pageTitle, tabFromSearch, withTab } = await import(
+const { DASHBOARD_TABS, PAGES, SECTIONS, activeItemId, itemHref, pageTitle, tabFromSearch, visibleRows, withTab } = await import(
   '../src/navigation/sections.js'
 );
 
@@ -11,12 +11,23 @@ test('sections are the rows of the Sidebar design and every page has a unique id
   assert.deepEqual(SECTIONS.map((s) => s.items.map((i) => i.label)), [
     ['Overview', 'Runs'],
     ['Datasets', 'Data Pipeline', 'Sources', 'Generators', 'Labeling'],
-    ['Pipeline Canvas', 'Model Studio', 'Components', 'Templates', 'Automations'],
-    ['Recipes', 'Compare', 'Sweeps', 'Checkpoints'],
-    ['Models', 'Evaluation', 'Deployments', 'Monitoring', 'Batch Inference', 'Artifacts'],
+    ['Pipeline Canvas', 'Model Studio', 'Templates', 'Automations'],
+    ['Recipes', 'Sweeps'],
+    ['Models', 'Evaluation', 'Deployments', 'Batch Inference', 'Artifacts'],
   ]);
   const ids = PAGES.map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test('a row shows its children while it or one of them is open', () => {
+  const rows = (section, active) => visibleRows(SECTIONS.find((s) => s.id === section), active).map((r) => (r.nested ? `> ${r.id}` : r.id));
+  assert.deepEqual(rows('home', 'overview'), ['overview', 'runs']);
+  assert.deepEqual(rows('home', 'runs'), ['overview', 'runs', '> compare', '> checkpoints']);
+  assert.deepEqual(rows('home', 'checkpoints'), ['overview', 'runs', '> compare', '> checkpoints']);
+  assert.deepEqual(rows('build', 'components'), ['builder', 'studio', '> components', 'templates', 'automations']);
+  assert.deepEqual(rows('ship', 'monitoring').slice(2, 4), ['deployments', '> monitoring']);
+  // Every child is still a page the command palette lists and the tour can open.
+  for (const child of SECTIONS.flatMap((s) => s.items.flatMap((i) => i.children || []))) assert.ok(PAGES.some((p) => p.id === child.id));
 });
 
 test('every dashboard tab is a page that opens it by URL', () => {
