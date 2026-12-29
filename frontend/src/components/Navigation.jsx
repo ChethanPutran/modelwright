@@ -126,7 +126,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
         <ButtonBase
           onClick={goTo('/projects')}
           aria-label="All projects"
-          data-tour="access"
+          data-tour="team"
           sx={{ flex: 1, justifyContent: 'flex-start', gap: '6px', height: 28, px: '8px', borderRadius: '6px', fontFamily: 'inherit', fontSize: 12, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <AllProjectsIcon sx={{ fontSize: 16 }} />

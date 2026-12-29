@@ -127,6 +127,8 @@ class EMA:
         d = min(self.decay, (1 + self.updates) / (EMA_WARMUP_OFFSET + self.updates))
         with torch.no_grad():
             for key, value in model.state_dict().items():
+                if self.shadow[key].device != value.device:  # the trainer moved the model after the average was made
+                    self.shadow[key] = self.shadow[key].to(value.device)
                 if value.dtype.is_floating_point:
                     self.shadow[key].mul_(d).add_(value.detach(), alpha=1 - d)
                 else:
