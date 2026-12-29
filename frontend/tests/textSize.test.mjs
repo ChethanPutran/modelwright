@@ -1,4 +1,4 @@
-// No text of the interface is under 12 px (ISS-0685). Letters and numbers inside a small avatar or pin are the exception.
+// No text of the interface is under 12 px (ISS-0688). Letters and numbers inside a small avatar or pin are the exception.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
