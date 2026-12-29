@@ -2,7 +2,7 @@
 // step's right port to another's left port, and delete with the Delete key. Steps are dragged in from the palette.
 // Each card shows the backend's one-line summary and the rows it produced in the last preview or build (node_stats).
 // The document is owned by the screen: this component reports edits through the on* props.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Background, BackgroundVariant, Handle, NodeChangeset, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Box } from '@mui/material';
@@ -13,7 +13,7 @@ import AlignGuideLines from '../../components/ui/AlignGuideLines.jsx';
 import CanvasZoomControls, { ZOOM_DURATION_MS } from '../../components/ui/CanvasZoomControls.jsx';
 
 const FIT_VIEW = { maxZoom: 1, padding: '12%' };
-import { snapChanges } from '../../utils/alignGuides';
+import { droppedPosition, snapChanges } from '../../utils/alignGuides';
 import { categoryColor, CATEGORY_COLOR } from './categories';
 import { STEP_DRAG_TYPE } from './StepPalette.jsx';
 import { inputLabels } from './inputOrder.js';
@@ -70,6 +70,7 @@ function GuidesLayer({ guides }) {
 function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove, onConnect, onRemove, readOnly, centerRef }) {
   const flow = useReactFlow();
   const [guides, setGuides] = useState([]);
+  const heldRef = useRef(null); // where the guides hold the dragged card
   // The owner asks where the middle of the visible canvas is (in flow coordinates) to put a new step there.
   useEffect(() => {
     if (!centerRef) return undefined;
@@ -105,7 +106,7 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
 
   // Position changes of a drag snap onto the other cards' edges (guides shown); removals go through the owner instead.
   const onNodesChange = (changes) => {
-    const snapped = snapChanges(changes.toArray().filter((c) => c.type !== 'remove'), nodes, flow.getZoom(), setGuides);
+    const snapped = snapChanges(changes.toArray().filter((c) => c.type !== 'remove'), nodes, flow.getZoom(), setGuides, heldRef);
     setNodes((cur) => new NodeChangeset(snapped).applyTo(cur));
   };
 
@@ -126,7 +127,7 @@ function Canvas({ document, specs, stats, selectedId, onSelect, onAddAt, onMove,
       onNodesChange={onNodesChange}
       onNodeClick={(_, n) => onSelect(n.id)}
       onPaneClick={() => onSelect(null)}
-      onNodeDragStop={(_, n) => onMove(n.id, n.position)}
+      onNodeDragStop={(_, n) => onMove(n.id, droppedPosition(n, heldRef))}
       onConnect={(c) => onConnect(c.source, c.target)}
       onNodesDelete={(deleted) => onRemove(deleted.map((n) => n.id), [])}
       onEdgesDelete={(deleted) => onRemove([], deleted.map((e) => [e.source, e.target]))}

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { canvasName, copiedFrom, linkOf, saveCanvas, unsavedSteps } = await import('../src/pages/Dashboard/components/builder/savedCanvas.js');
+const { canvasName, copiedFrom, linkOf, runSaved, saveCanvas, unsavedSteps } = await import('../src/pages/Dashboard/components/builder/savedCanvas.js');
 
 const step = (id, name, config = {}) => ({ id, type: id, name, config });
 const doc = (stages) => ({ nodes: stages.map((s) => ({ id: s.id, type: s.type, name: s.name, settings: s.config })), edges: [] });
@@ -105,4 +105,16 @@ test('steps in no saved pipeline are counted, and long pipelines get a short nam
   assert.equal(unsavedSteps([{ ...step('a', 'A'), savedAs: 'p1' }]), 0);
   assert.equal(unsavedSteps([{ ...step('a', 'A'), savedAs: 'p1' }, step('b', 'B')]), 2);
   assert.equal(canvasName(['A', 'B', 'C', 'D', 'E'].map((n) => step(n, n))), 'A → B → C + 2 more');
+});
+
+test('Run on a saved pipeline starts it directly, after saving its edits (ISS-0616)', async () => {
+  const started = [];
+  const run = async (d) => { started.push(d); return { ok: true }; };
+  const open = { id: 'p1', revision: 1 };
+  assert.deepEqual(await runSaved({ definition: open, dirty: false, save: () => assert.fail('nothing to save'), run }), { ok: true });
+  await runSaved({ definition: open, dirty: true, save: async () => ({ id: 'p1', revision: 2 }), run });
+  assert.deepEqual(started.map((d) => d.revision), [1, 2]);
+  // Edits that could not be saved are not run without them.
+  assert.equal(await runSaved({ definition: open, dirty: true, save: async () => null, run }), null);
+  assert.equal(started.length, 2);
 });
