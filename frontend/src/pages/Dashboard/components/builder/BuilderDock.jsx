@@ -22,7 +22,7 @@ export default function BuilderDock({ tab, onTab, logLines, problems, liveLabel,
         <Box sx={{ flexGrow: 1 }} />
         {liveLabel && <Box component="span" sx={{ color: 'text.secondary' }}>{liveLabel}</Box>}
       </Box>
-      <Box role="tabpanel" sx={{ flexGrow: 1, p: '8px 14px', fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.6, color: 'home.textStrong', overflow: 'auto' }}>
+      <Box role="tabpanel" sx={{ flexGrow: 1, p: '8px 14px', fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.6, color: 'home.textStrong', overflow: 'auto' }}>
         {tab === 'log' && (logLines.length ? logLines.map((line, i) => <div key={i}>{line}</div>) : <Box sx={{ color: 'text.secondary' }}>No run output yet.</Box>)}
         {tab === 'problems' && (problems.length
           ? problems.map((p, i) => <Box key={i} sx={{ color: p.severity === 'error' ? 'error.main' : 'warning.main' }}>{p.message}</Box>)

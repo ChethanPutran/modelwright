@@ -40,7 +40,7 @@ export default function StagePalette({ onPick, onPlanned }) {
       </Box>
       {groups.map((g, gi) => (
         <Box key={g.id} role="group" aria-label={g.label} sx={{ display: 'contents' }}>
-          <Box sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', p: gi === 0 ? '6px 8px 2px' : '10px 8px 2px' }}>{g.label}</Box>
+          <Box sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', p: gi === 0 ? '6px 8px 2px' : '10px 8px 2px' }}>{g.label}</Box>
           {g.items.map((item) => {
             const row = (
               <Box key={item.label} role="button" tabIndex={0} sx={ROW_SX}

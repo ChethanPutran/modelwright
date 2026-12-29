@@ -56,7 +56,7 @@ export default function MachinesTable({ machines, onRename, onRemove }) {
         {machines.map((m) => (
           <TableRow key={m.id}>
             <TableCell sx={{ fontWeight: 600 }}>{m.name}</TableCell>
-            <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{hardwareText(m.hardware)}</TableCell>
+            <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{hardwareText(m.hardware)}</TableCell>
             <TableCell>
               <StatusDot
                 status={TONE[m.status] || m.status}
@@ -64,10 +64,10 @@ export default function MachinesTable({ machines, onRename, onRemove }) {
                 variant="inline" sx={{ color: m.status === 'lost' ? 'error.main' : 'success.main' }}
               />
               {m.local && (
-                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>this server</Typography>
+                <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>this server</Typography>
               )}
               {m.registered === false && (
-                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'warning.main' }}>not registered</Typography>
+                <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'warning.main' }}>not registered</Typography>
               )}
             </TableCell>
             {METERS.map(([key, label]) => {

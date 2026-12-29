@@ -36,7 +36,7 @@ export default function StepPalette({ specs, onAdd, disabled, given, givenBy }) 
       <Box sx={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1px' }}>
         {grouped.map(([category, items], i) => (
           <Box key={category} sx={{ display: 'contents' }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', p: `${i === 0 ? 4 : 10}px 8px 2px` }}>{capitalise(category)}</Typography>
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', p: `${i === 0 ? 4 : 10}px 8px 2px` }}>{capitalise(category)}</Typography>
             {items.map((s) => {
               const off = s.disabled || disabled;
               const kinds = s.modalities || [];
@@ -53,7 +53,7 @@ export default function StepPalette({ specs, onAdd, disabled, given, givenBy }) 
                   >
                     <DesignIcon name={s.icon} size={14} color={categoryColor(s.category)} />
                     <Box component="span" title={s.name} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</Box>
-                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
+                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
                   </Box>
                 </Tooltip>
               );

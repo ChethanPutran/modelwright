@@ -20,7 +20,7 @@ function CheckBox({ checked, disabled, label, onChange, children }) {
       sx={{
         font: 'inherit', width: 17, height: 17, p: 0, flexShrink: 0, borderRadius: '4px', border: 1, boxSizing: 'border-box',
         borderColor: checked ? 'primary.main' : 'line.frame', bgcolor: checked ? 'primary.fill' : 'background.paper',
-        color: 'common.white', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: 'common.white', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center',
         cursor: disabled ? 'default' : 'pointer', lineHeight: 'normal',
       }}
     >
@@ -43,7 +43,7 @@ function OptionLink({ item, value, disabled, onChange }) {
         onClick={(e) => setAnchor(e.currentTarget)}
         sx={{
           color: "primary.dark",
-          fontSize: 11,
+          fontSize: 12,
           verticalAlign: 'baseline'
         }}>
         {current?.label || 'Choose…'}
@@ -59,7 +59,7 @@ function OptionLink({ item, value, disabled, onChange }) {
   );
 }
 
-const Size = ({ bytes }) => <Box component="span" sx={{ width: 70, flexShrink: 0, textAlign: 'right', fontSize: 11, color: 'text.secondary' }}>{size(bytes)}</Box>;
+const Size = ({ bytes }) => <Box component="span" sx={{ width: 70, flexShrink: 0, textAlign: 'right', fontSize: 12, color: 'text.secondary' }}>{size(bytes)}</Box>;
 
 export default function ExportTree({ groups, excluded, choice, onGroup, onItem }) {
   return (

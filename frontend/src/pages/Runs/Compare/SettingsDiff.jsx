@@ -21,7 +21,7 @@ export default function SettingsDiff({ title, columns, rows }) {
   const grid = { display: 'grid', gridTemplateColumns: `minmax(0, 1.6fr) repeat(${columns.length}, minmax(0, 1fr))`, p: '8px 16px', lineHeight: 'normal', columnGap: '8px' };
   return (
     <Box role="table" aria-label="Settings" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
-      <Box role="row" sx={{ ...grid, fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
+      <Box role="row" sx={{ ...grid, fontSize: 12, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
         <Box component="span" role="columnheader" sx={CLAMP}>{title}</Box>
         {columns.map((c) => <Box component="span" role="columnheader" key={c.key} title={String(c.label)} sx={CLAMP}>{c.label}</Box>)}
       </Box>

@@ -40,7 +40,7 @@ function Row({ active, tone, title, sub, count, onClick }) {
         <Box component="span" sx={{ fontWeight: 600 }}>{title}</Box>
         <Box component="span" sx={{ color: active ? 'inherit' : 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</Box>
       </Box>
-      {count != null && <Box component="span" sx={{ fontSize: 11, color: active ? 'inherit' : 'text.secondary' }}>{compact(count)}</Box>}
+      {count != null && <Box component="span" sx={{ fontSize: 12, color: active ? 'inherit' : 'text.secondary' }}>{compact(count)}</Box>}
     </ButtonBase>
   );
 }

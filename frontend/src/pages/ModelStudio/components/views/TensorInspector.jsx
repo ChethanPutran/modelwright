@@ -19,7 +19,7 @@ const POLL_MS = 1000;
 const LIVE = new Set(['queued', 'running']);
 const NODE_W = 170;
 const NODE_H = 52;
-const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
+const LAB = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
 
 /** The inspected modules at their positions, with the measured shapes on the edges between them. */
 function InspectBoard({ nodes, edges, selected, onSelect }) {
@@ -59,7 +59,7 @@ function InspectBoard({ nodes, edges, selected, onSelect }) {
             <g key={`${e.src}->${e.dst}`}>
               <path d={d} fill="none" stroke={theme.palette.graph.lineNumber} strokeWidth="1.6" />
               <rect x={tx - rw / 2} y={ty - 12} width={rw} height="16" rx="4" fill={theme.palette.background.paper} stroke={theme.palette.divider} />
-              <text x={tx} y={ty} textAnchor="middle" fontSize="10" fill={theme.palette.text.primary} fontFamily={MONO_STACK}>{text}</text>
+              <text x={tx} y={ty} textAnchor="middle" fontSize="12" fill={theme.palette.text.primary} fontFamily={MONO_STACK}>{text}</text>
             </g>
           );
         })}

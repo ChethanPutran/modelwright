@@ -17,7 +17,7 @@ const MONO = { fontFamily: MONO_STACK };
 
 // Text with `backticks` around code: the code parts in the monospace font.
 const WithCode = ({ text }) => String(text).split('`').map((part, i) => (i % 2
-  ? <Box key={part + i} component="span" sx={{ ...MONO, fontSize: 11 }}>{part}</Box>
+  ? <Box key={part + i} component="span" sx={{ ...MONO, fontSize: 12 }}>{part}</Box>
   : part));
 
 // The design's small switch: a 30 × 18 track with a 14 px knob.
@@ -83,7 +83,7 @@ function Analysis({ result }) {
           {!!result.unbound_weights.length && (
             <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
               <span>Weights not bound</span>
-              <Box component="span" sx={{ ...MONO, fontSize: 11, lineHeight: 1.55 }}>{result.unbound_weights.join(', ')}</Box>
+              <Box component="span" sx={{ ...MONO, fontSize: 12, lineHeight: 1.55 }}>{result.unbound_weights.join(', ')}</Box>
             </Box>
           )}
           {result.head_replacement && <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{result.head_replacement}</Typography>}
@@ -191,7 +191,7 @@ export default function ImportModel() {
           {source && !source.enabled && source.disabled_reason && <Alert severity="info">{source.disabled_reason}</Alert>}
           {source?.input === 'model_id' && (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: 12 }}>
-              <Typography component="label" htmlFor="import-model-id" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Model id</Typography>
+              <Typography component="label" htmlFor="import-model-id" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Model id</Typography>
               <Box sx={{ display: 'flex', gap: '8px' }}>
                 <InputBase
                   id="import-model-id"
@@ -213,7 +213,7 @@ export default function ImportModel() {
           {source?.supports_remote_code && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 12 }}>
               <Toggle on={trust} label="Allow remote code" onChange={setTrust} />
-              <span>Allow remote code (<Box component="span" sx={{ ...MONO, fontSize: 11, lineHeight: 1.55 }}>trust_remote_code</Box>)</span>
+              <span>Allow remote code (<Box component="span" sx={{ ...MONO, fontSize: 12, lineHeight: 1.55 }}>trust_remote_code</Box>)</span>
               <Typography variant="caption" sx={{ lineHeight: 'normal' }}>
                 {trust ? 'On' : 'Off'}{result?.requires_remote_code && !trust ? ' · this model needs it' : ''}
               </Typography>

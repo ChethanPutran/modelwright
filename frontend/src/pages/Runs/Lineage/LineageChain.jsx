@@ -16,7 +16,7 @@ const KIND = {
   report: ['Evaluation report', 'text.secondary'],
   predictions: ['Predictions', 'text.secondary'],
 };
-const lab = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
+const lab = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
 const clip = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' };
 
 export default function LineageChain({ items, onOpen }) {

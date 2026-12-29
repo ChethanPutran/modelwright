@@ -164,7 +164,7 @@ export default function TaskWizard() {
   {!tasks && <LinearProgress />}
   <Box sx={{ display: 'flex' }}>
     <Box sx={{ flex: '0 0 190px', boxSizing: 'content-box', bgcolor: 'background.inspector', borderRight: 1, borderColor: 'divider', p: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: 12 }}>
-      <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Chosen so far</Typography>
+      <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Chosen so far</Typography>
       {chosen.length === 0 && <Typography variant="caption" sx={{ lineHeight: 'normal' }}>Nothing yet.</Typography>}
       {chosen.map((c) => (
         <Box key={c.k} sx={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>

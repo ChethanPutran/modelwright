@@ -6,7 +6,7 @@ import ApiImage from '../../components/ui/ApiImage';
 const TOOL_NAMES = { box: 'Box tool' };
 
 const Tag = ({ children }) => (
-  <Box component="span" sx={{ p: '3px 8px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.14)', color: '#FFFFFF', fontSize: 11 }}>{children}</Box>
+  <Box component="span" sx={{ p: '3px 8px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.14)', color: '#FFFFFF', fontSize: 12 }}>{children}</Box>
 );
 
 export default function ImageStage({ item, tools = [], toolKeys = {} }) {

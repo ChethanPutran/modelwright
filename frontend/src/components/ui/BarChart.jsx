@@ -48,15 +48,15 @@ export default function BarChart({
                     <title>{`${c}${series.length > 1 ? `, ${s.label}` : ''}: ${label}`}</title>
                   </rect>
                   {showValues && series.length === 1 && !valueLabels && (
-                    <text x={bx + barW / 2} y={base - h(v) - 4} textAnchor="middle" fontSize="10" fill={theme.palette.text.primary}>{label}</text>
+                    <text x={bx + barW / 2} y={base - h(v) - 4} textAnchor="middle" fontSize="12" fill={theme.palette.text.primary}>{label}</text>
                   )}
                   {valueLabels?.[i] && k === series.length - 1 && (
-                    <text x={cx} y={base - h(v) - 5} textAnchor="middle" fontSize="10" fill={theme.palette.text.primary}>{valueLabels[i]}</text>
+                    <text x={cx} y={base - h(v) - 5} textAnchor="middle" fontSize="12" fill={theme.palette.text.primary}>{valueLabels[i]}</text>
                   )}
                 </g>
               );
             })}
-            <text x={cx} y={labelY ?? H - (baseline ? 8 : 6)} textAnchor="middle" fontSize="10" fill={muted}>{c}</text>
+            <text x={cx} y={labelY ?? H - (baseline ? 8 : 6)} textAnchor="middle" fontSize="12" fill={muted}>{c}</text>
           </g>
         );
       })}

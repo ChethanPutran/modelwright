@@ -24,11 +24,11 @@ function Proposal({ p, onStatus, onApply }) {
     <Box sx={{ border: 1, borderColor: 'divider', borderStyle: done ? 'solid' : 'dashed', borderRadius: '8px', p: 1.25, display: 'flex', flexDirection: 'column', gap: 0.75, bgcolor: 'background.paper' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{p.title}</Typography>
-        <Chip size="small" label={problems.length ? `Draft · ${plural(problems.length, 'problem')}` : p.status.replace('_', ' ')} color={problems.length ? 'error' : 'default'} variant="outlined" sx={{ height: 20, fontSize: 11 }} />
+        <Chip size="small" label={problems.length ? `Draft · ${plural(problems.length, 'problem')}` : p.status.replace('_', ' ')} color={problems.length ? 'error' : 'default'} variant="outlined" sx={{ height: 20, fontSize: 12 }} />
       </Box>
       {(p.steps || []).map((s) => (
         <Box key={s.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12 }}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: ACTION_TONE[s.action], width: 46 }}>{s.action}</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: ACTION_TONE[s.action], width: 46 }}>{s.action}</Box>
           <Typography noWrap sx={{ fontSize: 12, flex: 1 }}>{s.name}</Typography>
           <Typography variant="caption" sx={{
             color: "text.secondary"

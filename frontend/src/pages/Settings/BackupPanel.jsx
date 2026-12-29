@@ -87,7 +87,7 @@ export default function BackupPanel() {
         </Box>
       )}
     >
-      <Typography sx={{ px: 2, pb: 1, fontSize: 11, color: 'text.secondary' }}>
+      <Typography sx={{ px: 2, pb: 1, fontSize: 12, color: 'text.secondary' }}>
         The saved preferences file (config/settings.json) and the values saved above. backend/.env is not included. Admins only.
       </Typography>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mx: 2, mb: 1 }}>{notice.text}</Alert>}

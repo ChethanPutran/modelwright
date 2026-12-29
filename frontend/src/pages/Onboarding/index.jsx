@@ -109,7 +109,7 @@ export default function Onboarding() {
                   <StepNumber n={s.number} state={s.done ? 'done' : first ? 'next' : 'idle'} size={28} />
                   <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                     <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{s.title}</Typography>
-                    <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{s.description}</Typography>
+                    <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{s.description}</Typography>
                   </Box>
                   <Button variant={first ? 'contained' : 'outlined'} disabled={!target} onClick={() => navigate(target)} sx={first ? { px: '14px' } : undefined}>{s.cta_label}</Button>
                 </Box>

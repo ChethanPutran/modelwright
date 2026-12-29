@@ -21,7 +21,7 @@ const Badge = ({ severity }) =>
       component="span"
       sx={{
         position: 'absolute', top: -10, right: -10, minWidth: 20, height: 20, px: '5px', boxSizing: 'border-box', borderRadius: '10px',
-        bgcolor: BADGE[severity].bg, color: 'common.white', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center',
+        bgcolor: BADGE[severity].bg, color: 'common.white', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center',
         justifyContent: 'center', border: 2, borderColor: 'background.paper',
       }}
     >
@@ -83,14 +83,14 @@ function Card({ title, caption, kind, icon, selected, severity, presence, pin, i
       {presence?.tag && (
         <Box
           component="span"
-          sx={{ position: 'absolute', top: -10, left: 8, fontSize: 11, fontWeight: 600, color: 'common.white', bgcolor: presence.color, p: '1px 6px', borderRadius: '4px', whiteSpace: 'nowrap' }}
+          sx={{ position: 'absolute', top: -10, left: 8, fontSize: 12, fontWeight: 600, color: 'common.white', bgcolor: presence.color, p: '1px 6px', borderRadius: '4px', whiteSpace: 'nowrap' }}
         >
           {presence.tag}
         </Box>
       )}
       <Badge severity={severity} />
       {pin && !severity && (
-        <ThreadPin thread={pin} size={22} sx={{ position: 'absolute', top: -11, right: -11, border: 2, borderColor: 'background.paper', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', fontSize: 11 }} />
+        <ThreadPin thread={pin} size={22} sx={{ position: 'absolute', top: -11, right: -11, border: 2, borderColor: 'background.paper', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', fontSize: 12 }} />
       )}
       {cardHandles(outputs, 'source')}
     </Box>
@@ -176,10 +176,10 @@ export const ComponentNode = memo(({ data, selected }) => {
       <DesignIcon name={manifest?.ui?.icon || 'components'} size={14} color={KIND[manifest?.category === 'loss' ? 'loss' : 'module']} />
       <Box component={bold ? 'b' : 'span'} sx={{ flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{node.label || manifest?.label || node.op}</Box>
       {detail && <Box component="span" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flexGrow: 1 }}>{detail}</Box>}
-      {size && <Box component="span" title={`Output ${size}`} sx={{ ml: 'auto', flexShrink: 0, fontFamily: MONO_STACK, fontSize: 11, color: 'text.secondary' }}>{size}</Box>}
+      {size && <Box component="span" title={`Output ${size}`} sx={{ ml: 'auto', flexShrink: 0, fontFamily: MONO_STACK, fontSize: 12, color: 'text.secondary' }}>{size}</Box>}
       <Badge severity={severity} />
       {pin && !severity && (
-        <ThreadPin thread={pin} size={22} sx={{ position: 'absolute', top: -11, right: -11, border: 2, borderColor: 'background.paper', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', fontSize: 11 }} />
+        <ThreadPin thread={pin} size={22} sx={{ position: 'absolute', top: -11, right: -11, border: 2, borderColor: 'background.paper', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', fontSize: 12 }} />
       )}
       {outputs.map((p, i) => (
         <Handle key={p.name} id={p.name} type="source" position={Position.Bottom} style={handleStyle(i, outputs.length)} />
@@ -269,7 +269,7 @@ export const ShapeEdge = memo(({ id, sourceX, sourceY, targetX, targetY, sourceP
             component="span"
             className="nodrag nopan"
             sx={{
-              position: 'absolute', pointerEvents: 'none', fontFamily: skip ? undefined : MONO_STACK, fontSize: 11, whiteSpace: 'nowrap',
+              position: 'absolute', pointerEvents: 'none', fontFamily: skip ? undefined : MONO_STACK, fontSize: 12, whiteSpace: 'nowrap',
               color: error ? 'common.white' : skip ? 'secondary.main' : 'text.secondary',
               ...(error ? { bgcolor: 'error.main', px: '4px', borderRadius: '3px', fontWeight: 600 } : {}),
               // On cards the shape sits on the canvas colour, centred over the edge.
@@ -324,7 +324,7 @@ export const SubgraphFrameNode = memo(({ data, selected, width, height }) => {
         <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace', flex: 1 }}>
           {node.id} · read-only view
         </Typography>
-        <Chip size="small" label="Edit" onClick={onOpen} className="nodrag" sx={{ height: 20, fontSize: 11 }} />
+        <Chip size="small" label="Edit" onClick={onOpen} className="nodrag" sx={{ height: 20, fontSize: 12 }} />
         <Chip
           size="small"
           label="Collapse"
@@ -332,7 +332,7 @@ export const SubgraphFrameNode = memo(({ data, selected, width, height }) => {
           variant="outlined"
           onClick={onCollapse}
           className="nodrag"
-          sx={{ height: 20, fontSize: 11 }}
+          sx={{ height: 20, fontSize: 12 }}
         />
       </Box>
       {outputs.map((p, i) => (

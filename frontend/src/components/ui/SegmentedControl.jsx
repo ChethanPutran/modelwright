@@ -32,7 +32,7 @@ const PLAIN = {
 
 const SMALL = {
   gap: 0,
-  '& .MuiToggleButton-root': { py: '2px', fontSize: 11, '&.Mui-selected, &.Mui-selected:hover': { fontWeight: 400 } },
+  '& .MuiToggleButton-root': { py: '2px', fontSize: 12, '&.Mui-selected, &.Mui-selected:hover': { fontWeight: 400 } },
 };
 
 export default function SegmentedControl({ options, value, onChange, ariaLabel, sx, variant = 'default', fill = false, small = false }) {

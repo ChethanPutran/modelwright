@@ -93,7 +93,7 @@ export default function TryIt({ deploymentId, routes, inputKind, lastTry, childr
           <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             Response
             {response && (
-              <Box component="span" sx={{ fontSize: 11, fontWeight: 400, color: response.status_code < 400 ? 'success.main' : 'error.main' }}>
+              <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: response.status_code < 400 ? 'success.main' : 'error.main' }}>
                 {`${response.status_code} · ${Math.round(response.elapsed_ms)} ms`}
               </Box>
             )}

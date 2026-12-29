@@ -8,7 +8,7 @@ const GROUPS = [
   { severity: 'warning', label: 'Warnings', title: 'Warning', mark: '▲', color: 'warning.main' },
   { severity: 'info', label: 'Info', title: 'Info', mark: 'i', color: 'info.main' },
 ];
-const LAB = { fontSize: 11, color: 'text.secondary' };
+const LAB = { fontSize: 12, color: 'text.secondary' };
 const FIX = { height: 24, minHeight: 24, fontSize: 12, fontWeight: 400, px: '9px', py: 0, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', display: 'inline-block' };
 
 function Problem({ d, group, nodeLabel, onFix, onSelect }) {
@@ -33,7 +33,7 @@ function Problem({ d, group, nodeLabel, onFix, onSelect }) {
           </Button>
         ))}
         {d.node && (
-          <Link component="button" underline="none" onClick={() => onSelect(d.node)} sx={{ fontSize: 11, alignSelf: 'center', color: 'primary.dark' }}>Show node</Link>
+          <Link component="button" underline="none" onClick={() => onSelect(d.node)} sx={{ fontSize: 12, alignSelf: 'center', color: 'primary.dark' }}>Show node</Link>
         )}
       </Box>
     </Box>
@@ -63,7 +63,7 @@ export default function ValidationPanel({ report, definition, catalog, onSelect,
         if (!items.length) return null;
         return (
           <Box key={g.severity} sx={{ display: 'contents' }}>
-            <Box sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', p: '6px 2px 0', display: 'flex', gap: '6px' }}>
+            <Box sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', p: '6px 2px 0', display: 'flex', gap: '6px' }}>
               <Box component="span" sx={{ color: g.color }}>{g.mark}</Box>{g.label} ({items.length})
             </Box>
             {items.map((d, i) => (

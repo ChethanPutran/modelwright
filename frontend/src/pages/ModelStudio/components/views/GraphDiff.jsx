@@ -22,11 +22,11 @@ const STATUS = {
   changed: { tone: 'info', tag: '~ Changed', tint: 'graph.changedTint' },
   unchanged: {},
 };
-const LAB = { fontSize: 11, color: 'text.secondary' };
+const LAB = { fontSize: 12, color: 'text.secondary' };
 const H = { fontSize: 13, fontWeight: 600 };
 const CARD = { border: 1, borderColor: 'divider', borderRadius: '10px', p: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 };
 const CARD_W = 150;
-const TH = { textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'text.secondary', p: '6px 8px', borderBottom: 1, borderColor: 'divider' };
+const TH = { textAlign: 'left', fontSize: 12, fontWeight: 600, color: 'text.secondary', p: '6px 8px', borderBottom: 1, borderColor: 'divider' };
 const TD = { p: '7px 8px', borderBottom: 1, borderColor: 'graph.softLine' };
 
 const millions = (n) => `${(n / 1e6).toFixed(2)} M`;
@@ -100,7 +100,7 @@ function DiffBoard({ nodes, edges }) {
             {s.tag && (
               <Box
                 component="span"
-                sx={{ position: 'absolute', top: -10, left: 8, fontSize: 11, fontWeight: 700, color: `${s.tone}.contrastText`, bgcolor: `${s.tone}.main`, p: '1px 6px', borderRadius: '4px' }}
+                sx={{ position: 'absolute', top: -10, left: 8, fontSize: 12, fontWeight: 700, color: `${s.tone}.contrastText`, bgcolor: `${s.tone}.main`, p: '1px 6px', borderRadius: '4px' }}
               >
                 {s.tag}
               </Box>
@@ -277,7 +277,7 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
             {d?.counts && (
               <Box
                 sx={{
-                  display: 'flex', gap: '12px', fontSize: 11, p: '5px 10px', borderRadius: '6px',
+                  display: 'flex', gap: '12px', fontSize: 12, p: '5px 10px', borderRadius: '6px',
                   border: 1, borderColor: 'divider', bgcolor: (t) => alpha(t.palette.background.paper, 0.94),
                 }}
               >
@@ -329,7 +329,7 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
               {!runRows.length && <Box component="span" sx={LAB}>No runs trained these revisions yet.</Box>}
               {runRows.map((r) => (
                 <Box key={`${r.side}-${r.execution_id}`} sx={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 12 }}>
-                  <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine' }}>{r.side}</Box>
+                  <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine' }}>{r.side}</Box>
                   <Link component="button" underline="none" onClick={() => navigate('/dashboard?tab=runs')} sx={{ fontSize: 12, color: 'primary.dark' }}>{r.name}</Link>
                   <Box sx={{ flexGrow: 1 }} />
                   <span>

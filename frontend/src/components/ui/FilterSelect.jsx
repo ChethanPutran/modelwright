@@ -17,7 +17,7 @@ export default function FilterSelect({ label, value, onChange, options, allLabel
             IconComponent: SelectCaret,
             renderValue: (v) => (
               <Box component="span" sx={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
-                <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Box>
+                <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Box>
                 <span>{text(v)}</span>
               </Box>
             ),

@@ -213,7 +213,8 @@ export const tokens = {
 };
 
 // The designs' font stacks, unchanged, so text renders with the same font as the designs on every machine.
-export const FONT_STACK = '-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif';
+// Inter comes with the app (main.jsx), so text looks and measures the same on every system.
+export const FONT_STACK = '"Inter Variable", system-ui, sans-serif';
 export const MONO_STACK = 'ui-monospace, "SF Mono", Menlo, monospace';
 
 const build = (mode) => {
@@ -273,8 +274,8 @@ const build = (mode) => {
       subtitle2: { fontSize: '0.8125rem', fontWeight: 600 },
       body1: { fontSize: '0.8125rem' },
       body2: { fontSize: '0.75rem' },
-      caption: { fontSize: '0.6875rem', color: t.textSecondary },
-      overline: { fontSize: '0.6875rem', fontWeight: 600, letterSpacing: 0, textTransform: 'none' },
+      caption: { fontSize: '0.75rem', color: t.textSecondary },
+      overline: { fontSize: '0.75rem', fontWeight: 600, letterSpacing: 0, textTransform: 'none' },
       button: { textTransform: 'none', fontWeight: 400, fontSize: 13 },
     },
     shape: { borderRadius: 8 },
@@ -315,10 +316,10 @@ const build = (mode) => {
       MuiTabs: { styleOverrides: { root: { minHeight: 36 }, indicator: { height: 2 } } },
       MuiTab: { styleOverrides: { root: { minHeight: 36, textTransform: 'none', fontSize: '0.8125rem', padding: '6px 12px' } } },
       MuiChip: { styleOverrides: {
-        root: { borderRadius: 6, height: 22, fontSize: '0.6875rem' },
+        root: { borderRadius: 6, height: 22, fontSize: '0.75rem' },
         filledPrimary: { backgroundColor: accents[mode].fill, '&.MuiChip-clickable:hover': { backgroundColor: accents[mode].fillHover } },
       } },
-      MuiTooltip: { styleOverrides: { tooltip: { fontSize: '0.6875rem', borderRadius: 5 } } },
+      MuiTooltip: { styleOverrides: { tooltip: { fontSize: '0.75rem', borderRadius: 5 } } },
       MuiDialog: { styleOverrides: { paper: { borderRadius: 12, border: `1px solid ${t.hairline}` } } },
       // On a phone a wide table scrolls sideways inside its card, not the page.
       MuiTable: { styleOverrides: { root: { '@media (max-width: 599.95px)': { display: 'block', overflowX: 'auto' } } } },
@@ -326,7 +327,7 @@ const build = (mode) => {
         styleOverrides: {
           root: { borderBottomColor: t.rowLine, fontSize: '0.75rem', padding: '9px 16px' },
           head: {
-            color: t.textSecondary, fontWeight: 600, fontSize: '0.6875rem', padding: '8px 16px',
+            color: t.textSecondary, fontWeight: 600, fontSize: '0.75rem', padding: '8px 16px',
             borderBottomColor: t.hairline,
           },
           sizeSmall: { padding: '9px 16px' },

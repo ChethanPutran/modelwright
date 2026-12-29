@@ -22,18 +22,18 @@ function DesignBars({ items, frac, baseline, ariaLabel }) {
         const w = frac(item.value) * SPAN;
         return (
           <g key={item.key}>
-            <text x="70" y={18 + i * 27} textAnchor="end" fontSize="10" fill={theme.palette.text.primary}>{item.label}</text>
+            <text x="70" y={18 + i * 27} textAnchor="end" fontSize="12" fill={theme.palette.text.primary}>{item.label}</text>
             <rect x={LEFT} y={6 + i * 27} width={Math.max(w, 2)} height="16" rx="4" fill={theme.palette.primary.main}>
               <title>{item.tip || ''}</title>
             </rect>
-            <text x={LEFT + w + 5} y={18 + i * 27} fontSize="10" fill={muted}>{item.display ?? item.value}</text>
+            <text x={LEFT + w + 5} y={18 + i * 27} fontSize="12" fill={muted}>{item.display ?? item.value}</text>
           </g>
         );
       })}
       {baseline && (
         <>
           <line x1={bx} y1="4" x2={bx} y2={rowsHeight - 4} stroke={muted} strokeWidth="1.2" strokeDasharray="4 3" />
-          <text x={bx} y={rowsHeight + 14} textAnchor="middle" fontSize="10" fill={muted}>{baseline.label}</text>
+          <text x={bx} y={rowsHeight + 14} textAnchor="middle" fontSize="12" fill={muted}>{baseline.label}</text>
         </>
       )}
     </svg>
@@ -68,7 +68,7 @@ export default function HorizontalBars({ items, min = 0, max, baseline, color = 
             borderLeft: '1px dashed', borderColor: 'text.secondary',
           }}
         >
-          <Typography component="span" sx={{ position: 'absolute', bottom: 0, transform: 'translateX(-50%)', fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+          <Typography component="span" sx={{ position: 'absolute', bottom: 0, transform: 'translateX(-50%)', fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>
             {baseline.label}
           </Typography>
         </Box>

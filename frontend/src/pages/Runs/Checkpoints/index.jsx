@@ -18,7 +18,7 @@ import RetentionDialog from './RetentionDialog';
 import Can from '../../../components/ui/Can.jsx';
 
 const fmt = (v) => (typeof v === 'number' ? v.toFixed(3) : '—');
-const lab = { fontSize: 11, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
 const INCLUDES = { weights: 'weights', optimizer: 'optimizer', rng: 'RNG', scheduler: 'scheduler' };
 // Sizes as the designs write them: '5 GB', '1.1 GB'.
 const size = (bytes) => formatBytes(bytes).replace(/\.0 /, ' ');
@@ -35,7 +35,7 @@ function epochTicks(first, last) {
 
 /** One legend mark of the chart: the same circle as the points it names. */
 const Mark = ({ r, fill, stroke, label }) => (
-  <Box component="span" sx={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: '5px' }}>
+  <Box component="span" sx={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: '5px' }}>
     <Box component="svg" sx={{ width: 2 * r + 2, height: 2 * r + 2 }}>
       <Box component="circle" cx={r + 1} cy={r + 1} r={stroke ? r - 0.5 : r} sx={{ fill, stroke: stroke || 'none', strokeWidth: 1.5 }} />
     </Box>

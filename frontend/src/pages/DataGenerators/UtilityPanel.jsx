@@ -48,7 +48,7 @@ export default function UtilityPanel({ generatorId, executionId, ownDatasetId, s
         <>
           <HorizontalBars ariaLabel="Utility scores" items={bars} min={0} max={1} />
           <Typography sx={{ fontSize: 12 }}>{utilityVerdict(saved)}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
             {`${saved.metric === 'r2' ? 'R²' : 'Macro F1'} on ${saved.test_rows.toLocaleString()} held-out rows of ${saved.dataset_name || saved.dataset_id}; predicting ${saved.target}.`}
           </Typography>
         </>

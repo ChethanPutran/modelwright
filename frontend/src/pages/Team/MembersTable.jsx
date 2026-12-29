@@ -35,7 +35,7 @@ const selectSx = {
   '& .MuiSelect-select': { py: 0, pt: '1px', pl: '9px', pr: '20px !important' },
 };
 
-const actionSx = { minWidth: 0, minHeight: 24, height: 24, py: 0, px: 1, fontSize: 11 };
+const actionSx = { minWidth: 0, minHeight: 24, height: 24, py: 0, px: 1, fontSize: 12 };
 
 export default function MembersTable({ users, roles, me, onRole, onDisable, onDelete }) {
   return (
@@ -71,7 +71,7 @@ export default function MembersTable({ users, roles, me, onRole, onDisable, onDe
                   <InitialsAvatar name={u.name} id={u.id} size={26} muted={u.disabled} twoLetters />
                   <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <Typography sx={{ fontSize: 12, fontWeight: 600 }} noWrap>{u.name}{u.disabled ? ' (disabled)' : ''}</Typography>
-                    <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>
+                    <Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>
                       {u.email || (u.kind === 'service_account' ? 'service account' : 'no email · API tokens only')}
                     </Typography>
                   </Box>
@@ -85,7 +85,7 @@ export default function MembersTable({ users, roles, me, onRole, onDisable, onDe
                 ) : select}
               </TableCell>
               <TableCell><GpuHours user={u} /></TableCell>
-              <TableCell sx={{ color: 'text.secondary', fontSize: '11px !important' }}>{formatLastSeen(u.last_seen_at) || '—'}</TableCell>
+              <TableCell sx={{ color: 'text.secondary', fontSize: '12px !important' }}>{formatLastSeen(u.last_seen_at) || '—'}</TableCell>
               <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {!self && onDisable && (
                   <Can action="admin" platform what="disable a user"><Button size="small" variant="outlined" sx={{ ...actionSx, mr: 0.5 }} aria-label={`${u.disabled ? 'Enable' : 'Disable'} ${u.name}`}

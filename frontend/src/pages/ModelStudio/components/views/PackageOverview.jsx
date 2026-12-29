@@ -17,8 +17,8 @@ import Can from '../../../../components/ui/Can.jsx';
 
 const TRAINING_STAGE = 'training';
 const CARD_W = 260;
-const LAB = { fontSize: 11, color: 'text.secondary' };
-const MONO = { fontFamily: MONO_STACK, fontSize: 11 };
+const LAB = { fontSize: 12, color: 'text.secondary' };
+const MONO = { fontFamily: MONO_STACK, fontSize: 12 };
 const DOT = { display: 'inline-block', width: 7, height: 7, borderRadius: '50%', mr: '5px', verticalAlign: '1px' };
 const CANVAS = {
   flex: 1, position: 'relative', overflow: 'auto', bgcolor: 'background.canvas',
@@ -153,7 +153,7 @@ export default function PackageOverview({ onClose, pkg, catalog, onOpenDefinitio
             {roles.length > 1 && <line x1="700" y1="320" x2="700" y2="610" stroke={line} strokeWidth="1.4" strokeDasharray="3 3" />}
           </svg>
           {roles.length > 1 && firstOut && (
-            <Box sx={{ position: 'absolute', left: 360, top: 150, width: 220, textAlign: 'center', fontSize: 11, color: compatible ? 'success.main' : 'error.main', lineHeight: 1.4 }}>
+            <Box sx={{ position: 'absolute', left: 360, top: 150, width: 220, textAlign: 'center', fontSize: 12, color: compatible ? 'success.main' : 'error.main', lineHeight: 1.4 }}>
               <Box component="span" sx={{ ...MONO, fontWeight: 600 }}>{`${gan ? `G(${firstIn})` : firstOut[0]}: ${dims(firstOut[1])}`}</Box>
               <br />
               contract from the {program} · {compatible ? 'compatible' : 'incompatible'}

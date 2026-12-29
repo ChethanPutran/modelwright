@@ -7,7 +7,7 @@ import { useTheme } from '@mui/material/styles';
 import { Avatar } from './CommentsPanel.jsx';
 import { presenceColour } from './livePresence.js';
 
-const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
+const LAB = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
 
 /** The toolbar's presence: overlapping avatars, "Live · N editing" and the sync state. */
 export function LiveStatus({ room }) {
@@ -53,7 +53,7 @@ export function LiveCursors({ room }) {
             </svg>
             <Box
               component="span"
-              sx={{ position: 'absolute', left: 14, top: 14, whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: 'common.white', bgcolor: colour, p: '2px 7px', borderRadius: '5px', lineHeight: 'normal' }}
+              sx={{ position: 'absolute', left: 14, top: 14, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'common.white', bgcolor: colour, p: '2px 7px', borderRadius: '5px', lineHeight: 'normal' }}
             >
               {p.user.name}
             </Box>
@@ -97,7 +97,7 @@ export function LiveNotices({ room, onFollow }) {
         <Box
           sx={{
             position: 'absolute', right: 16, bottom: 14, zIndex: 5, p: '7px 11px', bgcolor: 'background.paper', border: 1,
-            borderColor: 'divider', borderRadius: '8px', fontSize: 11, color: 'text.secondary', lineHeight: 'normal',
+            borderColor: 'divider', borderRadius: '8px', fontSize: 12, color: 'text.secondary', lineHeight: 'normal',
           }}
         >
           ⌘Z undoes only your own changes

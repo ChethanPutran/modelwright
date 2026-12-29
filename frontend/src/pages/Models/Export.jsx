@@ -22,7 +22,7 @@ const MARK = {
   coming_soon: { mark: '◷', color: 'text.secondary' },
 };
 const statusText = (f) => f.reason || keyLabel(f.status);
-const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+const SEC = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 const INPUT = {
   height: 26, border: 1, borderColor: 'line.frame', borderRadius: '5px', px: '8px', py: 0, fontSize: 12, bgcolor: 'background.paper',
   // content-box, as in the design's CSS: 26 px plus the border.
@@ -36,7 +36,7 @@ const Check = ({ checked, onChange, label, disabled }) => (
          sx={{ position: 'absolute', opacity: 0, width: 0, height: 0 }} />
     <Box component="span" aria-hidden sx={{
       width: 14, height: 14, borderRadius: '3px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: 11, ...(checked ? { bgcolor: 'primary.fill', color: 'primary.contrastText' } : { border: 1, borderColor: 'line.frame' }),
+      fontSize: 12, ...(checked ? { bgcolor: 'primary.fill', color: 'primary.contrastText' } : { border: 1, borderColor: 'line.frame' }),
     }}>{checked ? '✓' : ''}</Box>
     {label}
   </Box>
@@ -62,7 +62,7 @@ function Field({ field, values, set }) {
     const current = (field.options || []).find((o) => o.value === v);
     return (
       <Box sx={{ ...INPUT, width: 120, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        {current ? current.label : String(v ?? '')} <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>▾</Box>
+        {current ? current.label : String(v ?? '')} <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>▾</Box>
         <Box component="select" aria-label={field.label} value={v ?? ''} onChange={(e) => {
           const o = (field.options || []).find((x) => String(x.value) === e.target.value);
           set(field.name, o ? o.value : e.target.value);
@@ -80,7 +80,7 @@ function Field({ field, values, set }) {
   // A field that depends on a checkbox sits under it, indented past the box, with its label beside it.
   return field.depends_on ? (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 12, pl: '22px' }}>
-      <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{field.label}</Box>
+      <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{field.label}</Box>
       {input}
     </Box>
   ) : input;
@@ -152,7 +152,7 @@ function ExportDialog({ name, version, data, onClose }) {
     }}>
       <Box sx={{ p: '16px 20px 12px', borderBottom: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: '2px' }}>
         <Box component="h2" sx={{ m: 0, fontSize: 15, fontWeight: 700, lineHeight: 'normal' }}>{`Export ${name} v${version}`}</Box>
-        <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           {[`${keyLabel(data.model_kind)} model`,
             data.parameters != null && `${(data.parameters / 1e6).toFixed(1)} M parameters`,
             data.input_spec && `input ${data.input_spec}`].filter(Boolean).join(' · ')}
@@ -180,7 +180,7 @@ function ExportDialog({ name, version, data, onClose }) {
                 }} />
                 <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
                   <Box component="span" sx={{ fontSize: 13, fontWeight: on ? 600 : 400 }}>{f.label}</Box>
-                  <Box component="span" sx={{ fontSize: 11, color: mark.color }}>{mark.mark} {statusText(f)}</Box>
+                  <Box component="span" sx={{ fontSize: 12, color: mark.color }}>{mark.mark} {statusText(f)}</Box>
                 </Box>
               </Box>
             );
@@ -193,7 +193,7 @@ function ExportDialog({ name, version, data, onClose }) {
         </Box>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', p: '12px 20px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.inspector' }}>
-        <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           {format?.default_artifact_name ? `Saved to Artifacts as ${format.default_artifact_name}` : 'Saved to Artifacts'}
         </Box>
         <Box sx={{ flexGrow: 1 }} />

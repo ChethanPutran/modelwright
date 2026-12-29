@@ -39,7 +39,7 @@ const Item = ({ state, onClick, children }) => (
 );
 
 const Aside = ({ trailing, selected }) => (
-  <Box component="span" sx={{ ml: 'auto', fontSize: trailing.size || 11, color: selected ? 'inherit' : trailing.color || 'text.secondary' }}>
+  <Box component="span" sx={{ ml: 'auto', fontSize: trailing.size || 12, color: selected ? 'inherit' : trailing.color || 'text.secondary' }}>
     {trailing.text}
   </Box>
 );
@@ -74,7 +74,7 @@ function Preview({ uri, file, onDownload, onLineage, onCopy }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <Box sx={{
           width: 40, height: 48, border: 1, borderColor: 'line.control', borderRadius: '4px', bgcolor: 'background.paper',
-          display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontSize: 11, fontWeight: 700,
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontSize: 12, fontWeight: 700,
           color: 'text.secondary', pb: '6px', boxSizing: 'border-box', flexShrink: 0,
         }}>
           {p?.name || file ? fileBadge(p?.name || file) : (o.files.length ? 'DIR' : fileBadge(o.name))}
@@ -89,7 +89,7 @@ function Preview({ uri, file, onDownload, onLineage, onCopy }) {
       {p?.content && (
         <Box component="pre" sx={{
           m: 0, p: '10px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '8px',
-          fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: 'home.textStrong',
+          fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: 'home.textStrong',
         }}>
           {p.content}
         </Box>
@@ -103,7 +103,7 @@ function Preview({ uri, file, onDownload, onLineage, onCopy }) {
       </Box>
       {o.made_from.length > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Made from</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>Made from</Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', color: 'text.secondary', minWidth: 0 }}>
             {o.made_from.map((name, i) => [
               i > 0 && <span key={`a${name}`}>←</span>,
