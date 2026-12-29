@@ -41,6 +41,7 @@ from backend.api.schemas.compute import (
     QuotaLimits,
     QuotaOverride,
     ReachabilityResult,
+    WorkerLogTail,
 )
 from backend.core.pipeline.compute import machine_detail, node_admin, service
 from backend.core.pipeline.compute.cloud import registry as cloud_registry
@@ -51,6 +52,7 @@ from backend.core.pipeline.compute.cloud.provisioning import (
     terminate_machine,
 )
 from backend.core.pipeline.compute.costs import CostMonthError, cost_report, current_month
+from backend.core.pipeline.compute.log_tail import DEFAULT_TAIL_LINES, MAX_TAIL_LINES
 from backend.core.pipeline.compute.node_store import NodeNotFoundError
 from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node, PlanError
 from backend.core.pipeline.compute.plan import PlanPublisher
@@ -61,10 +63,12 @@ from backend.core.pipeline.compute.samples import SampleStore, get_sample_store
 from backend.core.pipeline.engine.quotas import ProjectQuota, get_quota_gate
 from backend.core.pipeline.engine.run_store import RunStore
 from backend.core.platform.config import settings
+from backend.core.platform.logging_config import redact_known
 from backend.core.platform.storage.artifact_store import get_artifact_store
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal, get_identity_store
+from backend.core.tenancy.secrets.redaction import redactor_for
 from backend.dependencies.admin import get_machine_registrations, get_node_publisher, get_samples
 from backend.dependencies.controller import get_orchestrator
 from backend.dependencies.ship import get_run_store
@@ -366,6 +370,42 @@ async def get_machine_steps(
     except machine_detail.MachineHistoryError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return MachineStepPage.model_validate(page)
+
+
+@router.get(
+    "/machines/{machine_id}/workers/{unit}/log",
+    response_model=WorkerLogTail,
+    responses=_example(WorkerLogTail.EXAMPLE),
+)
+async def get_worker_log(
+    machine_id: str,
+    unit: str,
+    request: Request,
+    lines: int = Query(DEFAULT_TAIL_LINES, ge=1, le=MAX_TAIL_LINES),
+    principal: Principal = Depends(_admin),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+) -> WorkerLogTail:
+    """The last lines of a worker's log, at most 64 KB, read on demand by the machine's node agent (D28 phase 3; the
+    API's own log in local mode). Redacted with every project's secrets; audited as ``machine_log_viewed``. 409 when
+    nothing on the machine can read it, 504 when its agent does not answer within 10 s."""
+    annotate(request, resource_id=machine_id, resource_label=f"{machine_id}/{unit}", summary="worker log viewed")
+    redactors = [await redactor_for(p["id"]) for p in await get_identity_store().projects_for(principal)]
+
+    def redact(text: str) -> str:
+        for hide in redactors:
+            text = hide(text)
+        return redact_known(text)
+
+    publisher = nodes if settings.ORCHESTRATION_BACKEND == "shared_memory" else None
+    try:
+        found = await machine_detail.worker_log(publisher, machine_id, unit, lines, redact)
+    except service.MachineNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except machine_detail.WorkerLogUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except machine_detail.WorkerLogTimeoutError as exc:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
+    return WorkerLogTail.model_validate(found)
 
 
 @router.patch("/machines/{machine_id}", response_model=Machine)

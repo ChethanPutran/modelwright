@@ -1,6 +1,6 @@
 """One machine (D28): the detail of an online node, a heartbeat-only machine, a lost one, local mode and Redis down;
 its live steps (gang steps included); the history of steps that ran on it, stored in indexed columns and backfilled
-by migration 0038; a project member's read-only view; and history retention."""
+by migration 0038; a project member's read-only view; history retention; and worker log tails (phase 3)."""
 
 from __future__ import annotations
 
@@ -19,10 +19,11 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from backend.api.routes import compute as compute_routes
 from backend.common.enums import NodeStatus
-from backend.core.pipeline.compute import hardware, machine_detail, node_admin, samples, service
+from backend.core.pipeline.compute import hardware, log_tail, machine_detail, node_admin, samples, service
+from backend.core.pipeline.compute.agent.agent import NodeAgent
 from backend.core.pipeline.compute.node_store import NodeStore
 from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node
-from backend.core.pipeline.compute.plan import AgentHeartbeat, PlanChannel, PlanPublisher, UnitReport
+from backend.core.pipeline.compute.plan import AgentHeartbeat, LogRequest, PlanChannel, PlanPublisher, UnitReport
 from backend.core.pipeline.compute.reachability import ReachabilityCheck
 from backend.core.pipeline.engine.orchestration.models import WorkerHeartbeat
 from backend.core.pipeline.engine.run_store import RunStore
@@ -433,6 +434,7 @@ def test_a_project_member_sees_a_read_only_page_of_their_own_steps(
     assert body["read_only"] is True and body["node"] is None and body["checks"] == [] and body["current"] == []
     assert body["counts_24h"] == {"completed": 1} and body["machine"]["editable"] is False
     assert body["workers"] and all(w["actions"] == [] and w["current_job_ids"] == [] for w in body["workers"])
+    assert all(w["log"] is False for w in body["workers"])  # logs are for platform admins
     steps = client.get(f"{BASE}/machines/lab-2/steps", headers=as_dev).json()
     assert [s["node_id"] for s in steps["items"]] == ["mine"]
     # A machine only other projects used is not theirs to see; the admin sees it.
@@ -456,3 +458,126 @@ def test_machine_history_keeps_the_days_the_admin_set(run_store: RunStore, monke
     assert [s["node_id"] for s in page["items"]] == ["new"]
     [run] = asyncio.run(run_store.list(limit=10))
     assert {s["node_id"] for s in run["steps"]} == {"old", "new"}  # the run keeps its steps
+
+
+# -- worker log tail (phase 3) -------------------------------------------------------------------------------------
+
+
+class LogLauncher:
+    """A launcher that keeps its units' logs in memory."""
+
+    id = "process"
+
+    def __init__(self, logs: dict[str, str]) -> None:
+        self.logs = logs
+
+    def tail(self, unit_id: str, lines: int) -> log_tail.Tail:
+        if unit_id not in self.logs:
+            raise FileNotFoundError(unit_id)
+        return log_tail.cut(self.logs[unit_id].encode(), lines)
+
+
+class NoLogLauncher:
+    id = "kubernetes"
+
+
+def test_a_log_tail_is_the_last_whole_lines_within_64_kb(tmp_path: Path) -> None:
+    path = tmp_path / "unit.log"
+    path.write_bytes(b"one\ntwo\nthree\n")
+    assert log_tail.read_tail(path, 10) == log_tail.Tail("one\ntwo\nthree", truncated=False, size_bytes=14)
+    assert log_tail.read_tail(path, 2).text == "two\nthree"
+    path.write_bytes(b"x" * 100 + b"\n" + b"line\n" * 20_000)
+    big = log_tail.read_tail(path, log_tail.MAX_TAIL_LINES)
+    assert big.truncated and big.size_bytes == 100_101 and set(big.text.splitlines()) == {"line"}
+    assert len(big.text.encode()) <= log_tail.MAX_TAIL_BYTES
+    with pytest.raises(FileNotFoundError):
+        log_tail.read_tail(tmp_path / "none.log", 5)
+
+
+def test_the_agent_answers_log_requests_redacted() -> None:
+    async def scenario() -> None:
+        channel = PlanChannel(FakeRedis())
+        log = "start\nredis://:hunter2@cache:6379 refused\nepoch 3"
+        agent = NodeAgent("lab-2", LogLauncher({"lab-2/gpu0": log}), channel=channel)  # type: ignore[arg-type]
+        await channel.request_log("lab-2", "lab-2/gpu0", LogRequest(request_id="r1", lines=2))
+        await channel.request_log("lab-2", "lab-2/cpu9", LogRequest(request_id="r2", lines=5))
+        await agent.answer_log_requests(await channel.take_log_requests("lab-2"))
+        one = await channel.log_reply("r1")
+        assert one is not None and one.available and one.truncated
+        assert one.text == "redis://***@cache:6379 refused\nepoch 3"
+        assert await channel.log_reply("r1") is None  # read once
+        two = await channel.log_reply("r2")
+        assert two is not None and not two.available and "no log" in two.detail
+        assert await channel.take_log_requests("lab-2") == {}
+        other = NodeAgent("lab-2", NoLogLauncher(), channel=channel)  # type: ignore[arg-type]
+        reply = other.read_log("lab-2/gpu0", LogRequest(request_id="r3", lines=5))
+        assert not reply.available and "kubernetes runtime" in reply.detail
+
+    asyncio.run(scenario())
+
+
+def test_the_api_asks_the_agent_and_redacts_every_projects_secrets(shared: None, publisher: PlanPublisher) -> None:
+    async def scenario() -> None:
+        await _add_node(publisher)  # its agent reports
+        logs = {"lab-2/gpu0": "token sk-live-abcdef used"}
+        agent = NodeAgent("lab-2", LogLauncher(logs), channel=publisher.channel)  # type: ignore[arg-type]
+
+        async def answer() -> None:
+            while not (requests := await publisher.channel.take_log_requests("lab-2")):
+                await asyncio.sleep(0.05)
+            await agent.answer_log_requests(requests)
+
+        task = asyncio.create_task(answer())
+        found = await machine_detail.worker_log(
+            publisher, "lab-2", "gpu0", 50, lambda text: text.replace("sk-live-abcdef", "***")
+        )
+        await task
+        assert found["available"] and found["text"] == "token *** used" and found["source"] == "agent"
+        with pytest.raises(machine_detail.WorkerLogTimeoutError):  # nobody answers
+            await machine_detail.worker_log(publisher, "lab-2", "gpu0", 50, str, wait=0.3)
+        with pytest.raises(machine_detail.WorkerLogUnavailableError):  # no agent there
+            await machine_detail.worker_log(publisher, "elsewhere", "gpu0", 50, str)
+
+    asyncio.run(scenario())
+    found = asyncio.run(
+        machine_detail.detail(_orchestrator([_beat("lab-2/gpu0", "lab-2/gpu0")]), publisher, RunStoreStub(), "lab-2", {})
+    )
+    assert [w["log"] for w in found["workers"]] == [True, True]
+
+
+class RunStoreStub:
+    async def ran_on(self, machine_id: str, projects: Any = None) -> bool:
+        return False
+
+    async def step_counts_on(self, machine_id: str, since: datetime, projects: Any = None) -> dict[str, int]:
+        return {}
+
+
+def test_the_local_workers_log_is_the_apis_own_and_reading_it_is_audited(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "app.log").write_text("boot\nusing redis://:pw123456@cache:6379\n", encoding="utf-8")
+    monkeypatch.setattr(settings, "LOG_PATH", logs)
+    token = auth.new_token()
+    monkeypatch.setattr(settings, "API_TOKENS", auth.hash_token(token))
+    admin = {"Authorization": f"Bearer {token}"}
+    store = identity.get_identity_store()
+    dev = asyncio.run(store.create_user("Dev", "developer"))
+    dev_token, _ = asyncio.run(store.create_token(dev["id"], "t"))
+    host = hardware.machine_id()
+
+    found = client.get(f"{BASE}/machines/{host}/workers/api/log", headers=admin)
+    assert found.status_code == 200, found.text
+    body = found.json()
+    assert body["source"] == "api" and body["text"] == "boot\nusing redis://***@cache:6379" and not body["truncated"]
+    assert client.get(f"{BASE}/machines/{host}/workers/gpu0/log", headers=admin).status_code == 404
+    as_dev = {"Authorization": f"Bearer {dev_token}"}
+    assert client.get(f"{BASE}/machines/{host}/workers/api/log", headers=as_dev).status_code == 403
+    page = client.get(f"{BASE}/machines/{host}", headers=admin).json()
+    assert [(w["unit"], w["log"]) for w in page["workers"]] == [("api", True)]
+    assert client.get(f"{BASE}/machines/{host}", headers=as_dev).status_code == 404  # no step of theirs ran here
+    events = client.get("/api/v1/audit/events", params={"resource_type": "machine"}, headers=admin).json()["items"]
+    outcomes = {e["outcome"] for e in events if e["action"] == "machine_log_viewed"}
+    assert {"success", "denied"} <= outcomes

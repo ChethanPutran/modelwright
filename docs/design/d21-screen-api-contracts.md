@@ -1716,6 +1716,9 @@ checks and the last 24 h's step counts; 404 when no heartbeat, node, agent or st
 These two machine routes are open to project members too (D28 §7): `MachineDetail.read_only` is then true, and the
 page and history hold only their projects' steps (404 for a machine none of them ran on). The Machines panel of the
 Compute screen is a compact list of links to these pages.
+`GET /compute/machines/{machine_id}/workers/{unit}/log?lines=` (`WorkerLogTail`, admins, audited
+`machine_log_viewed`) returns the end of a worker's log read by the machine's node agent (D28 §9); `MachineWorker.log`
+says which workers offer it.
 
 **Endpoints**
 

@@ -52,6 +52,7 @@ class AuditActionOption(Contract):
         "machine_registered",
         "settings_changed",
         "machine_revoked",
+        "machine_log_viewed",
         "assistant_conversation_started",
         "assistant_proposal_decided",
         "comment_added",

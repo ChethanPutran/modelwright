@@ -8,17 +8,22 @@ worker is the in-process executor. With Redis down the page still has what the r
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import json
 import logging
+import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from redis.exceptions import RedisError
 
-from backend.core.pipeline.compute import node_admin, service
-from backend.core.pipeline.compute.plan import AgentHeartbeat, PlanPublisher
+from backend.core.pipeline.compute import hardware, node_admin, service
+from backend.core.pipeline.compute.log_tail import read_tail
+from backend.core.pipeline.compute.plan import AgentHeartbeat, LogRequest, PlanPublisher
 from backend.core.pipeline.engine.run_store import FINISHED_STEPS, RunStore
 from backend.core.platform.config import settings
 
@@ -28,6 +33,19 @@ HEARTBEATS_DOWN = "Worker heartbeats are unavailable (Redis does not answer); th
 MAX_ERROR = 300
 UNIT_ACTIONS = ["restart", "stop_now", "drain"]
 HISTORY_STATUSES = ("all", *FINISHED_STEPS)
+
+
+LOG_WAIT_SECONDS = 10.0  # the agent answers at its next pass (every 5 s)
+LOG_POLL_SECONDS = 0.25
+API_UNIT = "api"  # local mode: the in-process executor, whose log is the API's own
+
+
+class WorkerLogUnavailableError(RuntimeError):
+    """Nothing on the machine can read a worker's log (no node agent, a plugin backend)."""
+
+
+class WorkerLogTimeoutError(TimeoutError):
+    """The node agent did not answer in time."""
 
 
 class MachineHistoryError(ValueError):
@@ -78,6 +96,8 @@ def _workers(
     rows: list[dict[str, Any]] = []
     matched: set[int] = set()
 
+    readable = agent is not None  # the agent reads its units' logs (D28 phase 3)
+
     def unit_row(unit_id: str, name: str, report: dict[str, Any], actions: list[str]) -> dict[str, Any]:
         beat = newest.get(unit_id)
         if beat is not None:
@@ -98,6 +118,7 @@ def _workers(
             "message": report.get("message", ""),
             "current_job_ids": jobs.get(unit_id, []),
             "actions": actions,
+            "log": readable,
         }
 
     if node is not None:
@@ -121,6 +142,7 @@ def _workers(
                 "state": "stale" if fields["stale"] else beat.status,
                 "current_job_ids": jobs.get(str(unit_id), []) if unit_id and not fields["stale"] else [],
                 "actions": [],
+                "log": readable and bool(unit_id),
             }
         )
     return rows
@@ -203,7 +225,9 @@ async def detail(
             if row is not None:
                 workers = [
                     {
-                        "worker_id": f"{machine_id}/api",
+                        "worker_id": f"{machine_id}/{API_UNIT}",
+                        "unit": API_UNIT,
+                        "log": True,
                         "state": "running",
                         "last_seen_at": now,
                         "active_steps": row["active_steps"],
@@ -261,7 +285,8 @@ async def _member_view(
         "machine": {**row, "editable": False, "removable": False} if row is not None else None,
         "node": None,
         "workers": [
-            {**w, "actions": [], "current_job_ids": [j for j in w["current_job_ids"] if j in visible]} for w in workers
+            {**w, "actions": [], "log": False, "current_job_ids": [j for j in w["current_job_ids"] if j in visible]}
+            for w in workers
         ],
         "current": mine,
         "checks": [],
@@ -335,3 +360,72 @@ async def history(
             }
         )
     return {"items": items, "next_cursor": encode_cursor(rows[limit - 1]) if len(rows) > limit else None}
+
+
+async def worker_log(
+    publisher: PlanPublisher | None,
+    machine_id: str,
+    unit: str,
+    lines: int,
+    redact: Callable[[str], str],
+    wait: float = LOG_WAIT_SECONDS,
+) -> dict[str, Any]:
+    """The end of a worker's log (``WorkerLogTail``, D28 phase 3): read by the machine's node agent and answered over
+    the plan channel, or in local mode the API's own log. ``redact`` hides every project's secrets (a worker runs any
+    project's steps); the agent has already hidden the values it knows."""
+    backend = settings.ORCHESTRATION_BACKEND
+    unit_id = f"{machine_id}/{unit}"
+    if backend == "local":
+        if machine_id != hardware.machine_id() or unit != API_UNIT:
+            raise service.MachineNotFoundError(f"No worker {unit_id!r} runs here")
+        try:
+            tail = await asyncio.to_thread(read_tail, Path(settings.LOG_PATH) / "app.log", lines)
+        except FileNotFoundError:
+            return _log_view(unit_id, False, detail="The API writes no log file", source="api")
+        return _log_view(unit_id, True, redact(tail.text), tail.truncated, tail.size_bytes, source="api")
+    if backend != "shared_memory" or publisher is None:
+        raise WorkerLogUnavailableError(f"The {backend} backend reports machines, not their workers' logs")
+    if await publisher.channel.agent(machine_id) is None:
+        raise WorkerLogUnavailableError(
+            "No node agent reports from this machine; worker logs are read by the agent (modelwright-node)"
+        )
+    request = LogRequest(request_id=uuid.uuid4().hex, lines=lines)
+    await publisher.channel.request_log(machine_id, unit_id, request)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    while (reply := await publisher.channel.log_reply(request.request_id)) is None:
+        if loop.time() >= deadline:
+            raise WorkerLogTimeoutError(f"The agent on {machine_id} did not answer within {wait:.0f} s; try again")
+        await asyncio.sleep(LOG_POLL_SECONDS)
+    return _log_view(
+        unit_id,
+        reply.available,
+        redact(reply.text),
+        reply.truncated,
+        reply.size_bytes,
+        reply.detail,
+        "agent",
+        reply.read_at,
+    )
+
+
+def _log_view(
+    unit_id: str,
+    available: bool,
+    text: str = "",
+    truncated: bool = False,
+    size_bytes: int | None = None,
+    detail: str = "",
+    source: str = "agent",
+    read_at: datetime | None = None,
+) -> dict[str, Any]:
+    return {
+        "unit_id": unit_id,
+        "available": available,
+        "text": text,
+        "truncated": truncated,
+        "size_bytes": size_bytes,
+        "detail": detail,
+        "source": source,
+        "read_at": read_at or datetime.now(UTC),
+    }

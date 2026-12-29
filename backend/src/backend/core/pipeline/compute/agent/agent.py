@@ -40,17 +40,21 @@ from typing import cast
 from backend.core.pipeline.compute.agent.launchers import CONTAINER_RUNTIMES, LAUNCHERS, missing_runtime
 from backend.core.pipeline.compute.agent.launchers.base import Handle, Launcher, LauncherUnavailableError
 from backend.core.pipeline.compute.environments import python_for
+from backend.core.pipeline.compute.log_tail import MAX_TAIL_LINES, Tail
 from backend.core.pipeline.compute.nodes import KNOWN_POOLS, ComputeUnit, GpuInfo, Node, NodeKind, Runtime, auto_layout
 from backend.core.pipeline.compute.plan import (
     AgentHeartbeat,
     AsyncKeyValue,
+    LogRequest,
     NodePlan,
     PlanChannel,
     PlanFormatError,
     UnitReport,
+    WorkerLog,
 )
 from backend.core.pipeline.compute.reachability import ReachabilityCheck, node_checks
 from backend.core.platform.backends import load_plugins
+from backend.core.platform.logging_config import redact_known
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +379,42 @@ class NodeAgent:
             elif not done:
                 logger.info("Action %s for unit %s: the unit does not run here", action, unit_id)
 
+    def read_log(self, unit_id: str, request: LogRequest) -> WorkerLog:
+        """The end of a unit's log from its launcher (a unit that stopped keeps its log), redacted here: the text leaves
+        the machine (D28 phase 3)."""
+        entry = self.units.get(unit_id)
+        launchers = [self._launcher_of(entry)] if entry else list(self.launchers.values())
+        lines = min(request.lines, MAX_TAIL_LINES)
+        readers = [reader for launcher in launchers if (reader := getattr(launcher, "tail", None)) is not None]
+        if not readers:
+            runtime = entry.launcher_id if entry else self.runtime
+            detail = f"the {runtime} runtime does not offer its workers' logs to the agent"
+            return WorkerLog(request_id=request.request_id, unit_id=unit_id, available=False, detail=detail)
+        for reader in readers:
+            try:
+                found: Tail = reader(unit_id, lines)
+            except FileNotFoundError:
+                continue
+            except (OSError, LauncherUnavailableError) as exc:
+                detail = f"could not read the log: {exc}"
+                return WorkerLog(request_id=request.request_id, unit_id=unit_id, available=False, detail=detail)
+            return WorkerLog(
+                request_id=request.request_id,
+                unit_id=unit_id,
+                available=True,
+                text=redact_known(found.text),
+                truncated=found.truncated,
+                size_bytes=found.size_bytes,
+            )
+        detail = "this machine keeps no log of that worker"
+        return WorkerLog(request_id=request.request_id, unit_id=unit_id, available=False, detail=detail)
+
+    async def answer_log_requests(self, requests: dict[str, LogRequest]) -> None:
+        if self.channel is None:
+            return
+        for unit_id, request in requests.items():
+            await self.channel.answer_log(await asyncio.to_thread(self.read_log, unit_id, request))
+
     # -- loop ------------------------------------------------------------------------------------------------------
 
     def heartbeat(self) -> AgentHeartbeat:
@@ -409,6 +449,7 @@ class NodeAgent:
             logger.error("%s; keeping the last plan", exc)
             plan = self.plan
         self.apply_actions(await self.channel.take_actions(self.node_id))
+        await self.answer_log_requests(await self.channel.take_log_requests(self.node_id))
         if plan is None and self.plan is not None:
             # The plan was withdrawn (the node was removed): drain every unit instead of falling back.
             plan = NodePlan(version=self.plan.version, node=self.plan.node, units=[])

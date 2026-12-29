@@ -20,6 +20,7 @@ from typing import Any, ClassVar
 from pydantic import ValidationError
 
 from backend.core.pipeline.compute.agent.launchers.base import EXIT_CODE_UNKNOWN, Availability, Handle
+from backend.core.pipeline.compute.log_tail import Tail, read_tail
 from backend.core.pipeline.compute.nodes import ComputeUnit
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,10 @@ class ProcessLauncher:
         (self.state_dir / f"{_file_name(unit.id)}.json").write_text(json.dumps(state), encoding="utf-8")
         logger.info("Started unit %s (pid %s); log %s", unit.id, process.pid, log_path)
         return Handle(unit_id=unit.id, pid=process.pid, native=process)
+
+    def tail(self, unit_id: str, lines: int) -> Tail:
+        """The end of the unit's log file (kept after the worker exits); ``FileNotFoundError`` when there is none."""
+        return read_tail(self.log_dir / f"{_file_name(unit_id)}.log", lines)
 
     def stop(self, handle: Handle, graceful: bool) -> None:
         try:

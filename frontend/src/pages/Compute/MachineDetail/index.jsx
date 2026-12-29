@@ -18,6 +18,7 @@ import ReachabilityChecks from '../ReachabilityChecks';
 import CurrentJobsTable from './CurrentJobsTable';
 import HistoryPanel from './HistoryPanel';
 import UsagePanel from './UsagePanel';
+import WorkerLogDialog from './WorkerLogDialog';
 import WorkersTable from './WorkersTable';
 
 const LIVE_MS = 5000;
@@ -42,6 +43,7 @@ export default function MachineDetail() {
   const { can } = usePermissions();
   const { data, error, reload } = useApiData(() => getMachine(machineId), `machine:${machineId}`);
   const [message, setMessage] = useState(null);
+  const [logOf, setLogOf] = useState(null); // the unit whose log is open
   const [confirm, confirmDialog] = useConfirm();
   const [now, setNow] = useState(() => Date.now());
   usePolling(() => { setNow(Date.now()); reload(); }, { busy: true, fastMs: LIVE_MS, idleMs: LIVE_MS });
@@ -111,7 +113,11 @@ export default function MachineDetail() {
         ) : null}
         sx={{ pb: '6px' }}
       >
-        <WorkersTable workers={d.workers} onAction={async (w, action) => after(await askUnitAction(confirm, d.node.id, w.unit, action))} />
+        <WorkersTable
+          workers={d.workers}
+          onAction={async (w, action) => after(await askUnitAction(confirm, d.node.id, w.unit, action))}
+          onLog={(w) => setLogOf(w.unit)}
+        />
       </Panel>
 
       {!d.read_only && <Panel
@@ -126,6 +132,7 @@ export default function MachineDetail() {
 
       {!d.read_only && <UsagePanel machineId={d.id} name={d.name} />}
       <HistoryPanel machineId={d.id} counts={d.counts_24h} />
+      <WorkerLogDialog machineId={d.id} unit={logOf} onClose={() => setLogOf(null)} />
       {confirmDialog}
     </Box>
   );

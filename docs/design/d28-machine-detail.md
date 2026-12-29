@@ -2,8 +2,8 @@
 
 Status: **phases 1 and 2 implemented** (2026-12-29, branch `feat/machine-detail-view`); the answers to §7 built
 (2026-12-29, branch `feat/machine-page-follow-ups`): a compact Machines list, a read-only page for project members,
-configurable history retention and the Runs tab's `step` parameter. Phase 3, the worker log tail, is not built
-yet (`TODO.md`). §8 lists where the build differs from this design. It extends the Compute screen of
+configurable history retention and the Runs tab's `step` parameter. Phase 3, the worker log tail, is built
+(2026-12-29, branch `feat/machine-worker-log`, §9). §8 lists where the build differs from this design. It extends the Compute screen of
 [D21](d21-screen-api-contracts.md#compute) and the compute nodes of [D23](d23-compute-nodes-and-workers.md).
 
 ## 1. What was asked
@@ -269,7 +269,7 @@ Answers (2026-12-29):
    `read_only: true`: their projects' live steps, history and 24 h counts, the workers without actions, and no node,
    reachability checks or usage. A machine none of their steps runs or ran on answers 404, as one that does not
    exist.
-4. Not answered; phase 3 follows the design: at most 64 KB a request, nothing kept centrally.
+4. Not answered; phase 3 follows the design: at most 64 KB a request, nothing kept centrally (§9).
 
 ## 8. As built (phases 1 and 2)
 
@@ -295,3 +295,24 @@ Answers (2026-12-29):
 - **Tests:** `backend/tests/api/test_machine_detail.py` (a file of its own beside `test_compute.py`).
 - **Runs tab `step` parameter** (added with the §7 answers): `/dashboard?tab=runs&run=:id&step=:nodeId` marks the step
   in the run's step table and scrolls to it; `[open]` of a step that did not fail links there.
+
+## 9. As built (phase 3: worker log tail)
+
+- **Route:** `GET /compute/machines/{machine_id}/workers/{unit}/log?lines=200` (1 to 2000 lines, at most 64 KB) returns
+  `WorkerLogTail` (`text`, `truncated`, `size_bytes`, `source`, `read_at`, or `available: false` with `detail`).
+  Platform admins only; audited as `machine_log_viewed`. 404 for an unknown local worker, 409 when no node agent
+  reports from the machine (or a plugin backend runs the steps), 504 when the agent does not answer within 10 s.
+- **Plan channel** (`plan.py`): the API puts a `LogRequest` in `compute:log-requests:{node}` (by unit id); the agent
+  takes the requests at its next pass (every 5 s) and writes each `WorkerLog` to `compute:log-reply:{request}` for
+  60 s; the API reads it once. Nothing is stored centrally.
+- **Agent** (`NodeAgent.read_log`): asks the unit's launcher for `tail(unit_id, lines)`, so a unit that stopped keeps
+  its log. `process` reads `LOG_PATH/units/<unit>.log`, `docker` the container's output; a runtime without `tail`
+  (the Kubernetes plugin's) answers why. Reading is `core/pipeline/compute/log_tail.py` (whole lines only).
+- **Redaction:** the agent hides the secret values it knows and URL credentials (`logging_config.redact_known`) before
+  the text leaves the machine; the API then hides every project's secrets (`redactor_for` of each project: a worker
+  runs any project's steps).
+- **Local mode:** the in-process worker `<host>/api` shows the API's own log (`LOG_PATH/app.log`), `source: "api"`.
+- **UI:** a Log button on each worker whose `MachineWorker.log` is true opens a dialog with the last lines (opened at
+  the end), a note on how much is shown and by whom it was read, Refresh and Close. Project members' read-only view
+  never offers it.
+

@@ -26,7 +26,7 @@ heartbeat. Start it with ``python -m backend.core.pipeline.engine.orchestration.
 
 ### Depends on
 
-`pipeline.execution`, `platform.backends`, `platform.config`, `platform.first_party`, `platform.storage`
+`pipeline.execution`, `platform.backends`, `platform.config`, `platform.first_party`, `platform.logging_config`, `platform.storage`
 
 ### Imported by
 
@@ -38,6 +38,7 @@ heartbeat. Start it with ``python -m backend.core.pipeline.engine.orchestration.
 
 ### Tests
 
+- `backend/tests/api/test_machine_detail.py`
 - `backend/tests/distributed/test_kubernetes_launcher.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`

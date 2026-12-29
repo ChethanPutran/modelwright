@@ -31,6 +31,7 @@ from backend.core.pipeline.compute.agent.launchers.base import (
     LauncherUnavailableError,
 )
 from backend.core.pipeline.compute.environments import image_for
+from backend.core.pipeline.compute.log_tail import Tail, cut
 from backend.core.pipeline.compute.nodes import ComputeUnit
 
 logger = logging.getLogger(__name__)
@@ -217,6 +218,20 @@ class DockerLauncher:
         if state.get("Running"):
             return None
         return int(state.get("ExitCode", EXIT_CODE_UNKNOWN))
+
+    def tail(self, unit_id: str, lines: int) -> Tail:
+        """The end of the unit container's output; ``FileNotFoundError`` when there is no such container."""
+        try:
+            container = self._docker().containers.get(container_name(unit_id))
+        except LauncherUnavailableError:
+            raise
+        except Exception as exc:  # NotFound is the usual case; the SDK is imported lazily
+            raise FileNotFoundError(f"no container for {unit_id}: {exc}") from exc
+        try:
+            data = container.logs(tail=lines)
+        except Exception as exc:  # the daemon refused (the container went away meanwhile)
+            raise OSError(f"Docker could not give the logs of {unit_id}: {exc}") from exc
+        return cut(bytes(data), lines)
 
     def forget(self, handle: Handle) -> None:
         self._remove(container_name(handle.unit_id))

@@ -28,6 +28,10 @@ APPLIED_KEY = "compute:plan-applied:{node_id}"
 AGENT_KEY = "compute:agent:{node_id}"
 ACTIONS_KEY = "compute:actions:{node_id}"  # hash unit id -> action, taken (read and cleared) by the agent
 UNIT_ACTIONS = ("restart", "stop_now")
+# Worker log tails (D28 phase 3): requests by unit id, taken by the agent; each answer under its request id, briefly.
+LOG_REQUESTS_KEY = "compute:log-requests:{node_id}"
+LOG_REPLY_KEY = "compute:log-reply:{request_id}"
+LOG_REPLY_TTL_SECONDS = 60
 # An agent heartbeat older than this is gone (the key expires): the node shows "agent lost".
 AGENT_HEARTBEAT_TTL_SECONDS = 60
 
@@ -72,6 +76,26 @@ class UnitReport(BaseModel):
     restarts: int = 0
     last_exit_code: int | None = None
     message: str = ""
+
+
+class LogRequest(BaseModel):
+    """The API asks a node's agent for the end of one unit's log."""
+
+    request_id: str
+    lines: int = Field(ge=1)
+
+
+class WorkerLog(BaseModel):
+    """The agent's answer: the last lines of the unit's log (redacted on the node), or why there are none."""
+
+    request_id: str
+    unit_id: str
+    available: bool
+    text: str = ""
+    truncated: bool = False
+    size_bytes: int | None = None
+    detail: str = ""
+    read_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class AgentHeartbeat(BaseModel):
@@ -122,6 +146,35 @@ class PlanChannel:
         if actions:
             await self.redis.hdel(key, *actions)
         return {str(unit): str(action) for unit, action in actions.items()}
+
+    async def request_log(self, node_id: str, unit_id: str, request: LogRequest) -> None:
+        """Ask the node's agent for the end of ``unit_id``'s log; it answers at its next pass (``log_reply``)."""
+        await self.redis.hset(LOG_REQUESTS_KEY.format(node_id=node_id), unit_id, request.model_dump_json())
+
+    async def take_log_requests(self, node_id: str) -> dict[str, LogRequest]:
+        key = LOG_REQUESTS_KEY.format(node_id=node_id)
+        raw = dict(await self.redis.hgetall(key) or {})
+        if raw:
+            await self.redis.hdel(key, *raw)
+        requests = {}
+        for unit_id, body in raw.items():
+            try:
+                requests[str(unit_id)] = LogRequest.model_validate_json(body)
+            except ValidationError as exc:
+                logger.warning("Ignoring an unreadable log request for %s: %s", unit_id, exc)
+        return requests
+
+    async def answer_log(self, reply: WorkerLog) -> None:
+        await self.redis.set(
+            LOG_REPLY_KEY.format(request_id=reply.request_id), reply.model_dump_json(), ex=LOG_REPLY_TTL_SECONDS
+        )
+
+    async def log_reply(self, request_id: str) -> WorkerLog | None:
+        raw = await self.redis.get(LOG_REPLY_KEY.format(request_id=request_id))
+        if raw is None:
+            return None
+        await self.redis.delete(LOG_REPLY_KEY.format(request_id=request_id))
+        return WorkerLog.model_validate_json(raw)
 
     async def ack(self, node_id: str, version: int) -> None:
         await self.redis.set(APPLIED_KEY.format(node_id=node_id), str(version))

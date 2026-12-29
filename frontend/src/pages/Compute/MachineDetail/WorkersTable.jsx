@@ -1,7 +1,8 @@
 // A machine's workers (D28 M4): its planned compute units with what its agent reports, then plain workers and ones that
-// stopped reporting (stale). Units of a node take the unit actions; other workers have none.
+// stopped reporting (stale). Units of a node take the unit actions; other workers have none. A worker whose log its
+// machine can read has a Log button (`log`, D28 phase 3).
 import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
-import { PauseCircleOutlineOutlined, PlayArrow, RestartAlt, StopCircleOutlined } from '@mui/icons-material';
+import { ArticleOutlined, PauseCircleOutlineOutlined, PlayArrow, RestartAlt, StopCircleOutlined } from '@mui/icons-material';
 import { StatusDot, compactTableSx } from '../../../components/ui';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import Can from '../../../components/ui/Can.jsx';
@@ -15,7 +16,7 @@ const BUTTONS = {
   stop_now: [StopCircleOutlined, 'Stop now: its step is queued again', 'Stop now'],
 };
 
-export default function WorkersTable({ workers, onAction }) {
+export default function WorkersTable({ workers, onAction, onLog }) {
   if (!workers.length) {
     return <Typography variant="body2" sx={{ color: 'text.secondary', pb: 1 }}>No worker of this machine has reported.</Typography>;
   }
@@ -28,7 +29,7 @@ export default function WorkersTable({ workers, onAction }) {
           <TableCell>State</TableCell>
           <TableCell align="right">Steps</TableCell>
           <TableCell>Last heartbeat</TableCell>
-          <TableCell sx={{ width: 120 }} />
+          <TableCell sx={{ width: 150 }} />
         </TableRow>
       </TableHead>
       <TableBody>
@@ -45,6 +46,9 @@ export default function WorkersTable({ workers, onAction }) {
               <TableCell align="right">{w.active_steps}</TableCell>
               <TableCell>{w.last_seen_at ? formatAgo(w.last_seen_at) : '—'}</TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                {w.log && w.unit && (
+                  <ActionButton icon={ArticleOutlined} label="Log: its last lines" aria-label={`Log of ${w.unit}`} sx={{ mr: 0.5 }} onClick={() => onLog(w)} />
+                )}
                 {w.actions.length > 0 && (
                   <Can action="write" platform what="control a worker">
                     {w.actions.map((action) => {

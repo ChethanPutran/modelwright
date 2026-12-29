@@ -115,3 +115,12 @@ export function machineSummary(m, ago) {
   if (m.status === 'lost') parts.push(`last heard ${ago(m.last_heartbeat_at)}`);
   return parts.join(' · ');
 }
+
+// The note under a worker's log: how much of it is shown and who read it when.
+export function logNote(tail, size, time) {
+  const lines = tail.text ? tail.text.split('\n').length : 0;
+  const shown = tail.truncated
+    ? `last ${lines} line${lines === 1 ? '' : 's'}${tail.size_bytes ? ` of ${size(tail.size_bytes)}` : ''}`
+    : `${lines} line${lines === 1 ? '' : 's'}, the whole log`;
+  return `${shown} · read ${time(tail.read_at)} ${tail.source === 'api' ? 'from the API\'s own log' : 'by the machine\'s agent'} · secrets hidden`;
+}

@@ -47,6 +47,7 @@ ACTION_LABELS: dict[str, str] = {
     "machine_registered": "registered machine",
     "settings_changed": "changed settings",
     "machine_revoked": "revoked machine",
+    "machine_log_viewed": "viewed a worker's log",
     "plugin_installed": "installed plugin",
     "plugin_changed": "changed plugin",
     "plugin_uninstalled": "uninstalled plugin",
@@ -171,6 +172,7 @@ RULES: tuple[AuditRule, ...] = (
     _rule("POST", "/compute/machines/registrations", "machine_registered", "machine"),
     _rule("PATCH", "/settings/runtime", "settings_changed", "setting"),
     _rule("DELETE", f"/compute/machines/registrations/{_ID}", "machine_revoked", "machine"),
+    _rule("GET", f"/compute/machines/{_ID}/workers/[^/]+/log", "machine_log_viewed", "machine"),
     _rule("POST", "/assistant/conversations", "assistant_conversation_started", "assistant"),
     _rule("PATCH", f"/assistant/conversations/[^/]+/proposals/{_ID}", "assistant_proposal_decided", "assistant"),
 )
