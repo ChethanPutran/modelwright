@@ -1285,6 +1285,10 @@ def _batch_inference() -> dict[str, Any]:
         return _field(key, label, "number", default=_default(C, key), helperText=info.description,
                       min=getattr(low, "ge", None), max=getattr(high, "le", None), **extra)
 
+    inputs = (
+        "Table rows or an image folder for graph models, texts for language models, images (a folder, or an "
+        "image-caption dataset) for vision-language models"
+    )
     return {
         "id": "batch_inference",
         "name": "Batch Inference",
@@ -1298,25 +1302,27 @@ def _batch_inference() -> dict[str, Any]:
                 "artifact",
                 accept=["model", "finetuned_model", "optimized_model"],
                 helperText=UPSTREAM_MODEL,
+                jobHelperText="A trained, fine-tuned or optimized model",
             ),
             _field(
                 "dataset_path",
                 "Inputs",
                 "artifact",
                 accept=["clean_data", "raw_data"],
-                helperText="Table rows or an image folder for graph models, texts for language models, images (a folder, or an image-caption dataset) for vision-language models; "
-                + UPSTREAM_DATA[0].lower() + UPSTREAM_DATA[1:],
+                helperText=f"{inputs}; {UPSTREAM_DATA[0].lower()}{UPSTREAM_DATA[1:]}",
+                jobHelperText=inputs,
             ),
             num("max_rows", "Rows to process (0 = all)"),
         ],
         "advancedFields": [
             num("batch_size", "Batch size"),
-            num("top_k", "Top classes per prediction"),
-            num("prompt_words", "Prompt words (language models)"),
-            num("max_new_tokens", "New tokens (language models)"),
-            num("temperature", "Temperature (0 = greedy)", step=0.1),
-            _field("text_field", "Text field", "text", default="", helperText=C.model_fields["text_field"].description),
-            _field("prompt", "Prompt (vision-language models)", "text", default="", columns="one", helperText=C.model_fields["prompt"].description),
+            num("top_k", "Top classes per prediction", modelKinds=["graph"]),
+            num("prompt_words", "Prompt words (language models)", modelKinds=["language_model"]),
+            num("max_new_tokens", "New tokens (language models)", modelKinds=["language_model", "vlm"]),
+            num("temperature", "Temperature (0 = greedy)", step=0.1, modelKinds=["language_model"]),
+            _field("text_field", "Text field", "text", default="", helperText=C.model_fields["text_field"].description,
+                   modelKinds=["language_model"]),
+            _field("prompt", "Prompt (vision-language models)", "text", default="", columns="one", modelKinds=["vlm"], helperText=C.model_fields["prompt"].description),
         ],
     }
 
@@ -1598,8 +1604,12 @@ def stage_catalog() -> list[dict[str, Any]]:
     stages = [build() for build in BUILDERS]
     training = next((s for s in stages if s["id"] == "training"), None)
     recipe_fields = [  # any stage can take its settings from a recipe's entry for that stage (D22 §4.1)
-        dict(f) for f in (training or {}).get("fields", []) if f["key"] in ("recipe", "recipe_revision")
+        {**f, "pipelineOnly": True}
+        for f in (training or {}).get("fields", [])
+        if f["key"] in ("recipe", "recipe_revision")
     ]
+    # Settings of a step in a pipeline: a form that starts the stage as a job of its own leaves them out (ISS-0677).
+    step_fields = [{**f, "pipelineOnly": True} for f in (RUN_IF_FIELD, *COMPUTE_FIELDS)]
     for stage in stages:
         stage["icon"] = STAGE_ICONS[stage["id"]]
         stage["compare"] = compare_for(stage["id"])  # the kind of run it makes and the metrics Compare lines up
@@ -1608,7 +1618,7 @@ def stage_catalog() -> list[dict[str, Any]]:
         if stage["id"] in HUB_TOKEN_STAGES:
             extra = [*extra, _hub_token_field()]
         stage["advancedFields"] = [
-            *stage.get("advancedFields", []), *extra, dict(RUN_IF_FIELD), *(dict(f) for f in COMPUTE_FIELDS)
+            *stage.get("advancedFields", []), *extra, *(dict(f) for f in step_fields)
         ]
         if stage.pop("settingsFromRecipe", False):
             # The keys the builder shows on the step; the other settings come from the recipe it names.
@@ -1619,7 +1629,7 @@ def stage_catalog() -> list[dict[str, Any]]:
     for plugin_stage in map(PLUGIN_STAGES.get, PLUGIN_STAGES):  # D27 §5: listed after the built-in stages
         entry = catalog_entry(plugin_stage)
         entry["compare"] = compare_for(entry["id"])
-        entry["advancedFields"] = [*entry["advancedFields"], dict(RUN_IF_FIELD), *(dict(f) for f in COMPUTE_FIELDS)]
+        entry["advancedFields"] = [*entry["advancedFields"], *(dict(f) for f in step_fields)]
         stages.append(entry)
     return stages
 

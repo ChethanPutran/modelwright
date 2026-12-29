@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Alert, Box } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import SelectBox from '../../../../components/ui/SelectBox';
 import SegmentedControl from '../../../../components/ui/SegmentedControl';
 import Histogram from '../../../../components/ui/Histogram';
 import Heatmap from '../../../../components/ui/Heatmap';
@@ -124,15 +125,13 @@ export default function TensorStatsPanel({ graphId, inspection, nodeId, tab }) {
       {node && tab === 'params' && (
         params.length ? (
           <>
-            <Box
-              component="select"
+            <SelectBox
               aria-label="Parameter"
               value={shownParam}
               onChange={(e) => setParam(e.target.value)}
-              sx={{ height: 26, border: 1, borderColor: 'graph.field', borderRadius: '5px', font: 'inherit', fontSize: 12, bgcolor: 'background.paper', color: 'text.primary' }}
             >
               {params.map((p) => <option key={p} value={p}>{p}</option>)}
-            </Box>
+            </SelectBox>
             <Stats s={node.params[shownParam]} />
           </>
         ) : <Box component="span" sx={LAB}>This node has no parameters.</Box>

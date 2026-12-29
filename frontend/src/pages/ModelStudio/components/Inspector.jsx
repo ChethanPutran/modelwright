@@ -29,6 +29,7 @@ import {
   sourceText,
 } from '../mgirOps.js';
 import { formatBytes, formatCount } from '../../../utils/format';
+import SelectBox from '../../../components/ui/SelectBox';
 import DesignIcon from '../../../components/ui/DesignIcon.jsx';
 import { MONO_STACK } from '../../../components/Theme';
 import { plural } from './views/viewUtils.js';
@@ -157,15 +158,13 @@ const ParamField = ({ name, prop, node, report, problems, onChange }) => {
     );
   } else if (kind === 'enum' && !isExpression) {
     control = (
-      <Box
-        component="select"
+      <SelectBox dense
         id={id}
         value={shown ?? ''}
         onChange={(e) => onChange(name, e.target.value)}
-        sx={{ height: 24, border: 1, borderColor: 'graph.field', borderRadius: '5px', font: 'inherit', fontSize: 12, bgcolor: 'background.paper', color: 'text.primary' }}
       >
         {(prop.enum || []).map((option) => <option key={option} value={option}>{option}</option>)}
-      </Box>
+      </SelectBox>
     );
   } else {
     control = (
@@ -427,15 +426,13 @@ const TargetFields = ({ schema, target, onTarget, info }) => {
       {TARGET_FIELDS.filter((f) => props[f]?.enum).map((f) => (
         <Box key={f} sx={{ display: 'contents' }}>
           <Box component="label" htmlFor={`target-${f}`} title={props[f].description || ''}>{props[f].title || f}</Box>
-          <Box
-            component="select"
+          <SelectBox dense
             id={`target-${f}`}
             value={target[f] ?? props[f].default}
             onChange={(e) => onTarget({ ...target, [f]: e.target.value })}
-            sx={{ height: 24, border: 1, borderColor: 'graph.field', borderRadius: '5px', font: 'inherit', fontSize: 12, bgcolor: 'background.paper', color: 'text.primary' }}
           >
             {props[f].enum.map((v) => <option key={v} value={v}>{v}</option>)}
-          </Box>
+          </SelectBox>
         </Box>
       ))}
       {info && (

@@ -2,6 +2,7 @@
 // class balance and quality checks of the Datasets screen and of the dataset explorer.
 import { useState } from 'react';
 import { Alert, Box, Button, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import SelectBox from '../../components/ui/SelectBox';
 import { Panel, cardHeadSx } from '../../components/ui';
 import Can from '../../components/ui/Can';
 import DistributionBars from '../../components/ui/DistributionBars';
@@ -15,7 +16,6 @@ import { setTarget } from './api';
 
 const note = { fontSize: 11, color: 'text.secondary' };
 const cell = { fontSize: 12, py: '5px', px: '8px', whiteSpace: 'nowrap' };
-const selectSx = { height: 26, border: 1, borderColor: 'line.frame', borderRadius: '6px', font: 'inherit', fontSize: 12, color: 'text.primary', bgcolor: 'background.paper' };
 const grid = { display: 'grid', gap: '14px', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' };
 
 function Figures({ items }) {
@@ -64,15 +64,15 @@ function TargetPicker({ datasetId, version, columns, setting, onChange }) {
   return (
     <Panel variant="card" headerSx={cardHeadSx} title="Target column" actions={<Box component="span" sx={note}>the column a model should predict</Box>}>
       <Box sx={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Box component="select" aria-label="Target column" value={column} onChange={(e) => setColumn(e.target.value)} sx={selectSx}>
+        <SelectBox aria-label="Target column" value={column} onChange={(e) => setColumn(e.target.value)}>
           <option value="">None</option>
           {targetCandidates(columns).map((c) => <option key={c.name} value={c.name}>{`${c.name} (${kindLabel(c.kind)})`}</option>)}
-        </Box>
-        <Box component="select" aria-label="Task" value={task} onChange={(e) => setTaskValue(e.target.value)} sx={selectSx}>
+        </SelectBox>
+        <SelectBox aria-label="Task" value={task} onChange={(e) => setTaskValue(e.target.value)}>
           <option value="auto">Task: detect</option>
           <option value="classification">Classification</option>
           <option value="regression">Regression</option>
-        </Box>
+        </SelectBox>
         <Can action="write" what="set the target column">
           <Button variant="outlined" disabled={saving || (column === (setting?.column || '') && task === (setting?.task || 'auto'))}
                   onClick={() => save({ column: column || null, task })}>

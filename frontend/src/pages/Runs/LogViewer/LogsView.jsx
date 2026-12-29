@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, ButtonBase, LinearProgress, Typography } from '@mui/material';
+import SelectBox from '../../../components/ui/SelectBox';
 import { ToggleSwitch, fullBleedSx } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
@@ -126,10 +127,9 @@ export default function LogsView({ executionId }) {
         back={{ to: runId ? `/dashboard?tab=runs&run=${encodeURIComponent(runId)}` : '/dashboard?tab=runs', label: run?.run_number ? `Run #${run.run_number}` : 'Runs' }}
         beside={(
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Box component="select" aria-label="Step" value={nodeId || ''} onChange={(e) => pickStep(e.target.value || null)} disabled={!run}
-                 sx={{ height: 28, border: 1, borderColor: 'line.frame', borderRadius: '6px', font: 'inherit', fontSize: 12, px: '6px', color: 'text.primary', bgcolor: 'background.paper' }}>
+            <SelectBox aria-label="Step" value={nodeId || ''} onChange={(e) => pickStep(e.target.value || null)} disabled={!run}>
               {stepOptions.map((o) => <option key={o.id} value={o.id}>{`Step: ${o.label}`}</option>)}
-            </Box>
+            </SelectBox>
             <SegmentedControl variant="pill" ariaLabel="Level" value={level} onChange={(v) => { setLevel(v); setJumpTo(null); }} options={LEVELS} />
           </Box>
         )}
