@@ -30,9 +30,6 @@ AVAILABLE = [t.id for t in templates.TEMPLATES if not t.disabled_reason]
 WITH_DATA = {
     "image_classifier": "image_folder",
     "tabular_classifier": "table",
-    "preference_tuning": "text",
-    "rlhf": "text",
-    "reasoning_grpo": "text",
     "text_to_text": "text",
 }
 

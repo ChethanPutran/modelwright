@@ -1,4 +1,4 @@
-"""Fine-tuning that changes few weights or none: QLoRA, prompt and prefix tuning, step-by-step unfreezing and
+"""Fine-tuning that changes few weights or none: prompt and prefix tuning, step-by-step unfreezing and
 gradient checkpointing (``modalities/text/adapters.py``, ``training/unfreeze.py``)."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import pytest
 import torch
 from safetensors.torch import load_file
 
-from backend.core.engines.ml.modalities.text.adapters import STRATEGIES, qlora_available
+from backend.core.engines.ml.modalities.text.adapters import STRATEGIES
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model, load_model_any
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, train_language_model
 from backend.core.engines.ml.optimization.optimize import optimize_model
@@ -178,26 +178,6 @@ def test_a_plain_model_has_no_prompt_file_in_its_image(tmp_path: Path, base: str
     assert not (context / "prompt_runtime.py").exists()
 
 
-@pytest.mark.skipif(not qlora_available(), reason="bitsandbytes is not installed (the qlora extra)")
-def test_qlora_trains_on_four_bits_and_saves_the_full_model(tmp_path: Path, base: str, corpus: str) -> None:
-    result = train_language_model(_params(base, corpus, tmp_path / "q", strategy="qlora", lora_dropout=0.0))
-    assert _fell(result) and Path(result["lora"]["adapter_path"]).is_dir()
-    before, after = load_file(f"{base}/{WEIGHTS}"), load_file(tmp_path / "q" / WEIGHTS)
-    assert before.keys() == after.keys() and all(after[k].dtype == before[k].dtype for k in before)
-    changed = {k for k in before if not torch.equal(before[k], after[k])}
-    assert changed == {f"transformer.h.{i}.attn.c_attn.weight" for i in range(3)}
-    model, _, info = load_model_any(str(tmp_path / "q"))
-    assert not info and not any("4bit" in type(m).__name__ for m in model.modules())
-
-
-def test_qlora_without_its_package_says_what_to_install(
-    tmp_path: Path, base: str, corpus: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("backend.core.engines.ml.modalities.text.adapters.qlora_available", lambda: False)
-    with pytest.raises(ValueError, match="--extra qlora"):
-        train_language_model(_params(base, corpus, tmp_path / "q", strategy="qlora"))
-
-
 def test_blocks_open_from_the_last_to_the_first(base: str) -> None:
     from transformers import AutoModelForCausalLM
 
@@ -293,7 +273,7 @@ def test_settings_that_do_not_fit_together_are_explained(tmp_path: Path, base: s
         ({"strategy": "prompt_tuning", "objective": "masked"}, "writes text"),
         ({"strategy": "prompt_tuning", "virtual_tokens": 60}, "do not fit the 64 positions"),
         ({"strategy": "lora", "init": "scratch"}, "adapts a trained model"),
-        ({"strategy": "adapter"}, "Unknown strategy"),
+        ({"strategy": "adapter"}, "is not supported"),
     ]
     for changes, message in cases:
         with pytest.raises(ValueError, match=message):
@@ -326,13 +306,8 @@ def test_the_step_passes_its_settings_on(tmp_path: Path, base: str, corpus: str)
     job = _step(base, corpus, tmp_path / "f", strategy_type="full_finetune", unfreeze_every=1)
     assert asyncio.run(FinetuningHandler().execute(job))["unfrozen_groups"] == 2
 
-    for config, message in (
-        ({"strategy_type": "prefix_tuning", "method": "dpo"}, "works with the SFT method only"),
-        ({"strategy_type": "full", "method": "dpo", "unfreeze_every": 2}, "work with the SFT method"),
-        ({"strategy_type": "adapter"}, "is not supported"),
-    ):
-        with pytest.raises(ValueError, match=message):
-            asyncio.run(FinetuningHandler().execute(_step(base, corpus, tmp_path / "x", **config)))
+    with pytest.raises(ValueError, match="is not supported"):
+        asyncio.run(FinetuningHandler().execute(_step(base, corpus, tmp_path / "x", strategy_type="adapter")))
 
 
 def test_the_form_offers_every_strategy() -> None:
@@ -340,6 +315,4 @@ def test_the_form_offers_every_strategy() -> None:
 
     stage = next(s for s in stage_catalog() if s["id"] == "finetuning")
     options = next(f for f in stage["fields"] if f["key"] == "strategy_type")["options"]
-    assert [o["value"] for o in options if not o.get("disabled")] == [
-        k for k in STRATEGIES if k != "qlora" or qlora_available()
-    ]
+    assert [o["value"] for o in options if not o.get("disabled")] == list(STRATEGIES)

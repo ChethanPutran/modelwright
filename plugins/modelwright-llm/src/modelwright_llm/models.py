@@ -12,14 +12,14 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from backend.core.engines.ml.alignment.config import METHODS, AlignmentSettings
-from backend.core.engines.ml.modalities.text.trainer import DEFAULT_CAUSAL_MODEL, lora_targets, param_count
+from backend.core.engines.ml.modalities.text.trainer import lora_targets, param_count
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.prompt_runtime import refuse_prompt_model
+from backend.core.engines.ml.training.finetuning_methods import AlignmentParams, AlignmentSettings
 
 if TYPE_CHECKING:
     import torch
@@ -29,35 +29,6 @@ if TYPE_CHECKING:
 PAUSE_POLL_SECONDS = 0.5
 HISTORY_KEPT = 200
 REWARD_FILE = "reward_model.json"  # marks a folder as a reward model
-
-
-@dataclass
-class AlignmentParams:
-    """One preference-training run."""
-
-    dataset_path: str
-    output_dir: str
-    settings: AlignmentSettings
-    model_name: str = DEFAULT_CAUSAL_MODEL
-    strategy: str = "lora"  # lora | full
-    learning_rate: float = 1e-4
-    num_epochs: float = 1.0
-    max_steps: int = 100  # 0 = no cap (epochs decide)
-    batch_size: int = 4
-    max_length: int = 128
-    grad_clip: float = 1.0
-    seed: int = 42
-    validation_split: float = 0.1
-    lora_r: int = 8
-    lora_alpha: int = 16
-    lora_target_modules: list[str] | None = None
-    device: str = "auto"  # auto | cpu | cuda
-    sample_prompts: list[str] = field(default_factory=list)
-
-    @property
-    def strength(self) -> float:
-        """``method_beta``, or the method's usual value when it is 0."""
-        return self.settings.method_beta or METHODS[self.settings.method].strength
 
 
 def device_of(name: str) -> torch.device:
@@ -241,7 +212,6 @@ def summary(
 
 __all__ = [
     "REWARD_FILE",
-    "AlignmentParams",
     "Pace",
     "Reference",
     "batches",

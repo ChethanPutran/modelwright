@@ -17,9 +17,12 @@ from unittest.mock import patch
 
 from backend.core.engines.ml.backends import BACKENDS
 from backend.core.engines.ml.modalities import MODALITIES
+from backend.core.engines.ml.modalities.text.adapters import STRATEGIES
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
+from backend.core.engines.ml.training.finetuning_methods import METHODS
 from backend.core.engines.ml.training.programs import PROGRAMS
 from backend.core.engines.model_studio.components import COMPONENTS
+from backend.core.features.data_pipelines.steps import STEPS
 from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.features.plugins.manifest import MANIFEST_FILE
 from backend.core.features.plugins.registry import PluginRegistry
@@ -74,7 +77,8 @@ def without_plugin_entries(kind: str) -> Iterator[None]:
     Installed plugins do not load meanwhile: what they registered would be dropped at the end, while the registry
     counts them as loaded, and the tests after this one would miss them."""
     entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
-               "training_backend": BACKENDS._entries, "training_program": PROGRAMS._entries}[kind]  # fmt: skip
+               "training_backend": BACKENDS._entries, "training_program": PROGRAMS._entries,
+               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
     before = dict(entries)
     for key in before:

@@ -1,0 +1,19 @@
+[project]
+name = "modelwright-llm"
+version = "0.1.0"
+description = "Modelwright plugin: preference and reward training of language models, AI judges and QLoRA"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`) which has torch, transformers and peft; only
+# QLoRA needs more.
+dependencies = ["bitsandbytes>=0.49"]
+
+[project.entry-points."modelwright.plugins"]
+llm = "modelwright_llm.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_llm"

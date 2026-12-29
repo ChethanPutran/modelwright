@@ -8,11 +8,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from backend.core.engines.ml.alignment import data, losses
-from backend.core.engines.ml.alignment.config import METHODS
-from backend.core.engines.ml.alignment.models import (
+from modelwright_llm import data, losses
+from backend.core.engines.ml.training.finetuning_methods import METHODS, AlignmentParams
+from modelwright_llm.models import (
     REWARD_FILE,
-    AlignmentParams,
     Pace,
     batches,
     device_of,
@@ -166,7 +165,7 @@ def train_preference(params: AlignmentParams, hooks: RunHooks) -> dict[str, Any]
         model, lora = with_lora(model, params, reward=reward)
     counts, steps = param_count(model), planned_steps(len(examples), params)
     learner, pace = _Learner(params, tok, model, device), Pace(hooks, steps)
-    if METHODS[method].needs_reference:
+    if METHODS.get(method).needs_reference:
         hooks.report(8, "Scoring the answers with the model before training", {})
         for part in filter(None, (examples, held_out)):
             if not learner.remember_reference(part, pace):

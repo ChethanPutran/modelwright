@@ -1,24 +1,23 @@
-"""Steps that make data for supervised and preference fine-tuning: join columns into a training text, let a language
-model judge which of two answers is better (RLAIF), and drop pairs that teach nothing.
+"""Data-pipeline steps that make data for preference fine-tuning: let a language model judge which of two answers is better
+(RLAIF), and drop pairs that teach nothing.
 
-Judge answers writes the ``chosen`` and ``rejected`` columns the Fine-tuning stage's preference methods read (DPO, KTO,
-reward models). The judge loads once per run, on the GPU when there is one.
+Judge answers writes the ``chosen`` and ``rejected`` columns the preference methods read (DPO, KTO, reward models). The
+judge loads once per run, on the GPU when there is one.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from typing import Any
 
 from pydantic import Field
 
-from backend.core.engines.ml.alignment.config import DEFAULT_JUDGE
+from backend.core.engines.ml.training.finetuning_methods import DEFAULT_JUDGE
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings
 from backend.core.features.data_pipelines.steps.caption import HUB_REPO
+from backend.core.features.data_pipelines.steps.text_template import cell_text, need_column
 
-PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 PREVIEW_PAIRS = 4  # pairs a preview judges; a build judges every one
 CHUNK = 16  # pairs between two progress reports and pause checks
 
@@ -30,47 +29,6 @@ def _column(default: str, label: str, description: str | None = None) -> Any:
         description=description,
         json_schema_extra={"label": label, "type": "text", "columns": "one"},
     )
-
-
-def _value(row: Row, column: str) -> str:
-    found = row.fields.get(column)
-    return "" if found is None else str(found).strip()
-
-
-def _need_column(node_id: str, rows: list[Row], column: str, setting: str | None = None) -> None:
-    """A column no row has is an error, at the setting that names it."""
-    if rows and not any(column in row.fields for row in rows):
-        raise StepError(f"No column {column!r} in the input", node_id, setting)
-
-
-# --- join columns ----------------------------------------------------------------------------------------------------
-class TextTemplateSettings(StepSettings):
-    template: str = Field(
-        default="Question: {question}\nAnswer: {answer}",
-        min_length=1,
-        max_length=4000,
-        description="Column names in braces are replaced by the row's values",
-        json_schema_extra={"label": "Template", "type": "textarea"},
-    )
-    column: str = Field(
-        default="text",
-        min_length=1,
-        description="The column the text goes in (training reads 'text')",
-        json_schema_extra={"label": "Write to", "type": "text"},
-    )
-
-
-def run_template(node_id: str, s: TextTemplateSettings, rows: list[Row], ctx: RunContext) -> StepResult:
-    names = PLACEHOLDER.findall(s.template)
-    if not names:
-        raise StepError("Name at least one column in braces, like {question}", node_id, "template")
-    for name in names:
-        _need_column(node_id, rows, name, "template")
-    made = [
-        row.with_fields(**{s.column: PLACEHOLDER.sub(lambda m, row=row: _value(row, m[1]), s.template)})  # type: ignore[misc]
-        for row in rows
-    ]
-    return StepResult(made)
 
 
 # --- judge -----------------------------------------------------------------------------------------------------------
@@ -96,7 +54,7 @@ class JudgeSettings(StepSettings):
 
 
 def _judge(node_id: str, s: JudgeSettings, ctx: RunContext) -> Callable[..., list[float]]:
-    from backend.core.engines.ml.alignment.judge import Judge
+    from modelwright_llm.judge import Judge
 
     source = s.model.strip()
     if not HUB_REPO.match(source):
@@ -112,9 +70,9 @@ def _judge(node_id: str, s: JudgeSettings, ctx: RunContext) -> Callable[..., lis
 
 def run_judge(node_id: str, s: JudgeSettings, rows: list[Row], ctx: RunContext) -> StepResult:
     for setting in ("prompt_column", "first_column", "second_column"):
-        _need_column(node_id, rows, getattr(s, setting), setting)
+        need_column(node_id, rows, getattr(s, setting), setting)
     warnings: list[tuple[str, str | None]] = []
-    todo = [row for row in rows if _value(row, s.first_column) and _value(row, s.second_column)]
+    todo = [row for row in rows if cell_text(row, s.first_column) and cell_text(row, s.second_column)]
     if len(todo) < len(rows):
         warnings.append((f"{len(rows) - len(todo):,} rows without both answers were dropped", None))
     if ctx.sample_rows is not None and len(todo) > PREVIEW_PAIRS:
@@ -129,7 +87,7 @@ def run_judge(node_id: str, s: JudgeSettings, rows: list[Row], ctx: RunContext) 
         ctx.checkpoint()
         batch = todo[start : start + CHUNK]
         prompts, first, second = (
-            [_value(row, column) for row in batch] for column in (s.prompt_column, s.first_column, s.second_column)
+            [cell_text(row, column) for row in batch] for column in (s.prompt_column, s.first_column, s.second_column)
         )
         for row, prompt, a, b, share in zip(
             batch, prompts, first, second, compare(prompts, first, second), strict=True
@@ -161,13 +119,13 @@ class FilterPreferencesSettings(StepSettings):
 
 
 def run_filter(node_id: str, s: FilterPreferencesSettings, rows: list[Row], ctx: RunContext) -> StepResult:
-    _need_column(node_id, rows, "chosen")
-    _need_column(node_id, rows, "rejected")
+    need_column(node_id, rows, "chosen")
+    need_column(node_id, rows, "rejected")
     if s.min_margin > 0:
-        _need_column(node_id, rows, "margin", "min_margin")
+        need_column(node_id, rows, "margin", "min_margin")
     kept, dropped = [], {"empty or the same answer": 0, "margin too small": 0, "chosen answer too long": 0}
     for row in rows:
-        chosen, rejected = _value(row, "chosen"), _value(row, "rejected")
+        chosen, rejected = cell_text(row, "chosen"), cell_text(row, "rejected")
         if not chosen or not rejected or chosen == rejected:
             dropped["empty or the same answer"] += 1
         elif s.min_margin > 0 and float(row.fields.get("margin") or 0) < s.min_margin:
@@ -180,16 +138,6 @@ def run_filter(node_id: str, s: FilterPreferencesSettings, rows: list[Row], ctx:
 
 
 STEPS = [
-    StepDef(
-        id="text_template",
-        name="Join columns into text",
-        icon="textLines",
-        category="transform",
-        description="Fills a template with the row's columns, for example a question and its answer as one training text.",
-        settings=TextTemplateSettings,
-        run=run_template,
-        summary=lambda s: f"→ {s.column}",
-    ),
     StepDef(
         id="judge_preferences",
         name="Judge answers",

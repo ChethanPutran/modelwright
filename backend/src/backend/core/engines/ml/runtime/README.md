@@ -35,7 +35,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`api.routes`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 
@@ -59,7 +59,8 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/generative/test_training_programs.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/graph/test_graph_plugin.py`
-- `backend/tests/ml/test_alignment.py`
+- `backend/tests/llm/test_alignment.py`
+- `backend/tests/llm/test_finetuning_methods.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
@@ -80,7 +81,6 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/model_studio/test_transformer_helpers.py`
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
-- `backend/tests/pipeline_engine/test_finetuning_methods.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/rl/test_rl_cql.py`

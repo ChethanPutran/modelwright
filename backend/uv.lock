@@ -610,6 +610,9 @@ plugin-generative = [
 plugin-graph = [
     { name = "modelwright-graph" },
 ]
+plugin-llm = [
+    { name = "modelwright-llm" },
+]
 plugin-onnx = [
     { name = "modelwright-onnx" },
 ]
@@ -640,9 +643,6 @@ plugin-vision = [
 plugin-web-text = [
     { name = "modelwright-web-text" },
 ]
-qlora = [
-    { name = "bitsandbytes" },
-]
 
 [package.dev-dependencies]
 dev = [
@@ -665,7 +665,6 @@ requires-dist = [
     { name = "av", specifier = ">=19.1.0" },
     { name = "azure-storage-blob", marker = "extra == 'cloud-storage'", specifier = ">=12.20" },
     { name = "beautifulsoup4", specifier = "==4.14.3" },
-    { name = "bitsandbytes", marker = "extra == 'qlora'", specifier = ">=0.49" },
     { name = "boto3", specifier = ">=1.45.3" },
     { name = "cryptography", specifier = ">=50.0.1" },
     { name = "datasets", specifier = "==5.2.0" },
@@ -682,6 +681,7 @@ requires-dist = [
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
     { name = "modelwright-generative", marker = "extra == 'plugin-generative'", editable = "../plugins/modelwright-generative" },
     { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
+    { name = "modelwright-llm", marker = "extra == 'plugin-llm'", editable = "../plugins/modelwright-llm" },
     { name = "modelwright-onnx", marker = "extra == 'plugin-onnx'", editable = "../plugins/modelwright-onnx" },
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
     { name = "modelwright-rl", marker = "extra == 'plugin-rl'", editable = "../plugins/modelwright-rl" },
@@ -727,7 +727,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "cloud-storage", "qlora", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "cloud-storage", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3386,6 +3386,17 @@ source = { editable = "../plugins/modelwright-generative" }
 name = "modelwright-graph"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-graph" }
+
+[[package]]
+name = "modelwright-llm"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-llm" }
+dependencies = [
+    { name = "bitsandbytes" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "bitsandbytes", specifier = ">=0.49" }]
 
 [[package]]
 name = "modelwright-onnx"

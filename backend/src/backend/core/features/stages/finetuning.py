@@ -1,7 +1,7 @@
 """Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
 
-``method`` "sft" learns from texts (the language-model trainer); the others are preference and reinforcement learning
-(``core/engines/ml/alignment``)."""
+``method`` "sft" learns from texts (the language-model trainer); the others are preference and reinforcement learning,
+from plugins (``ml/training/finetuning_methods.py``)."""
 
 import asyncio
 import logging
@@ -9,10 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.common.job_models import FinetuningJob
-from backend.core.engines.ml.alignment import train_alignment
-from backend.core.engines.ml.alignment.config import AlignmentSettings
-from backend.core.engines.ml.alignment.models import AlignmentParams
-from backend.core.engines.ml.modalities.text.adapters import STRATEGIES
+from backend.core.engines.ml.modalities.text.adapters import get_strategy
 from backend.core.engines.ml.modalities.text.trainer import (
     DEFAULT_CAUSAL_MODEL,
     LMTrainingParams,
@@ -20,6 +17,13 @@ from backend.core.engines.ml.modalities.text.trainer import (
     train_language_model,
 )
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training.finetuning_methods import (
+    SFT,
+    AlignmentParams,
+    AlignmentSettings,
+    get_method,
+    train_with_method,
+)
 from backend.core.features.checkpoints.apply import apply_retention_logged
 from backend.core.features.checkpoints.enforce import enforce_project_quota, project_policy
 from backend.core.pipeline.engine.artifact_resolver import check_input_path
@@ -51,13 +55,13 @@ class FinetuningHandler(BaseHandler[FinetuningJob]):
                 base = DEFAULT_CAUSAL_MODEL
             strategy = (c.strategy_type or "lora").lower()
             strategy = ALIASES.get(strategy, strategy)
-            if strategy not in STRATEGIES:
-                raise ValueError(f"Fine-tuning strategy {c.strategy_type!r} is not supported; use one of {', '.join(STRATEGIES)}")
+            get_strategy(strategy)
+            get_method(c.method)
             out_dir = (Path(c.output_model_path) if c.output_model_path
                        else project_output_path(settings.MODEL_STORAGE_PATH, "finetuned", job_project(job), str(job.job_id))).resolve()
             # On the step, so a stopped run's checkpoints are found without its outputs (ISS-0220).
             c.output_model_path = str(out_dir)
-            if c.method != "sft":
+            if c.method != SFT:
                 return await self._align(job, dataset, base, strategy, out_dir)
             project_id = job_project(job)
             # The project's retention policy replaces the trainer's own rotation and end-of-run cleanup (ISS-0136).
@@ -127,7 +131,7 @@ class FinetuningHandler(BaseHandler[FinetuningJob]):
         )
         control = self._control_for(job)
         result: dict[str, Any] = await self._run_with_progress(
-            job, lambda report: train_alignment(
+            job, lambda report: train_with_method(
                 params, RunHooks(report=lambda p, msg, x: report(p, msg, x), control=control)))
         await enforce_project_quota(job_project(job))
         found = result["metrics"]

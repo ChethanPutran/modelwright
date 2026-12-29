@@ -232,6 +232,34 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "llm",
+        "Language-model tuning",
+        "finetuning",
+        "Teach language models from preferences and rewards (DPO, PPO, GRPO), with an AI judge, and QLoRA for large ones.",
+        provides={
+            "finetuning_method": {
+                "dpo": "DPO: prefer the chosen answer",
+                "ipo": "IPO: DPO with a bounded preference margin",
+                "simpo": "SimPO: preference without a reference model",
+                "orpo": "ORPO: supervised and preference loss in one",
+                "kto": "KTO: learn from good and bad answers, no pairs needed",
+                "reward_model": "Reward model: score answers (for PPO and GRPO)",
+                "ppo": "PPO: maximise a reward (RLHF)",
+                "grpo": "GRPO: compare a group of sampled answers",
+                "dr_grpo": "Dr. GRPO: GRPO without its length and spread bias",
+                "gspo": "GSPO: GRPO with whole-answer ratios",
+                "rloo": "RLOO: REINFORCE with a leave-one-out baseline",
+            },
+            "finetuning_strategy": {"qlora": "QLoRA (LoRA on a 4-bit base model)"},
+            "data_step": {"judge_preferences": "Judge answers", "filter_preferences": "Filter answer pairs"},
+            "pipeline_template": {
+                "preference_tuning": "Preference tuning (DPO)",
+                "rlhf": "RLHF with PPO",
+                "reasoning_grpo": "Correct answers with GRPO",
+            },
+        },
+    ),
 )
 
 

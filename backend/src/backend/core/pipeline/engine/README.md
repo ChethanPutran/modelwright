@@ -86,7 +86,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `state_manager.py`: Pipeline state persistence: Redis-backed state storage, checkpoints and run logs.
 - `template_defs.py`: What a pipeline template is: its steps, and the inputs the user gives (the gallery's texts included).
 - `templates.py`: Pipeline templates: ready-made stage sequences for the Templates gallery (d21 "Templates", ISS-0059).
-- `templates_library.py`: Pipeline templates for language models taught by preference and reward, generated images, text pairs, captions, video and graph data. The samples (``core/features/samples``) fill them with generated data.
+- `templates_library.py`: Pipeline templates for Model Studio graphs on text pairs. The samples (``core/features/samples``) fill them with generated data.
 - `viewers.py`: The fixed set of viewers a plugin's results are shown with (D27 §6).
 - `handlers/`: Stage handler base class and the by-name handler registry.
 - `orchestration/`: Shared-memory orchestration package.
@@ -97,7 +97,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.alignment`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.backends`, `platform.config`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.logging_config`, `platform.settings_catalog`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `engines.runs`, `models`, `pipeline.compute`, `pipeline.compute.agent`, `pipeline.execution`, `platform.backends`, `platform.config`, `platform.database`, `platform.environment`, `platform.first_party`, `platform.logging_config`, `platform.settings_catalog`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`, `utils`
 
 ### Imported by
 
@@ -145,6 +145,8 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/generative/test_guided_galaxies.py`
 - `backend/tests/generative/test_multimodal_generation.py`
 - `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_light_finetuning.py`
@@ -165,7 +167,6 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
-- `backend/tests/pipeline_engine/test_finetuning_methods.py`
 - `backend/tests/pipeline_engine/test_hub.py`
 - `backend/tests/pipeline_engine/test_input_wiring.py`
 - `backend/tests/pipeline_engine/test_job_builder.py`

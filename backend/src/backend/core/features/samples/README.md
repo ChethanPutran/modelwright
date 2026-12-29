@@ -19,7 +19,7 @@ Modules: ``data`` (dataset generators), ``catalog`` (the samples), ``service`` (
 - `__init__.py`: Sample projects (d21 "Onboarding", ISS-0107): a project with a small generated dataset, a Model Studio graph where the sample needs one, and a saved pipeline ready to run. Everything is generated locally; nothing is downloaded.
 - `catalog.py`: The sample projects: what each generates and how its pipeline is built from a pipeline template.
 - `data.py`: Small generated datasets for the sample projects: deterministic (fixed seeds), labelled as generated, no network.
-- `data_language.py`: Generated language data for the samples: answers people would prefer, sums with their answers and pairs of texts. Deterministic, from small grammars; the texts are made up. Same contract as ``data``.
+- `data_language.py`: Generated language data for the samples: pairs of texts. Deterministic; the texts are made up. Same contract as ``data``.
 - `data_logbooks.py`: Simulated entries of ships' logbooks with the same weather as one clean record, for the guided project "Ship's log".
 - `data_media.py`: Parts of the generated picture and clip datasets, here and in the plugins: colours, the archive and its manifest.
 - `guided.py`: The guided project "Hidden planets": the platform prepares the data and the model graph; the stages, the run and the look at the result are the user's.

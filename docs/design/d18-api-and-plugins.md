@@ -246,7 +246,9 @@ is valid in a manifest and marks the plugin incompatible. Kind `modality` regist
 shared registries the training, featurize and optimization stages read; a name in use, a built-in one included, is
 refused. Kind `training_backend` (plugin API 2.1) registers a `Backend` (`register_training_backend`, `ml/backends.py`),
 whose `trainer` the training step imports when it trains one of its tasks on one of its data types. The manifest's `requires` (plugin API 2.2) names
-plugins this one builds on: they load first, and it does not load without them (d27 §9). Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+plugins this one builds on: they load first, and it does not load without them (d27 §9). Kind `finetuning` (plugin API 2.3) registers a
+`FinetuningMethod` (`register_finetuning_method`, `ml/training/finetuning_methods.py`) or a `Strategy`
+(`register_finetuning_strategy`, `ml/modalities/text/adapters.py`) of the Fine-tuning step. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

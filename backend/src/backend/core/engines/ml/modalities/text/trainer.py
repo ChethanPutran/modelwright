@@ -10,7 +10,7 @@ Train or fine-tune a language model on a text dataset, on CPU or GPU.
 
     strategy "full"     update all weights
     strategy "lora"     train low-rank adapters (peft), merged before saving
-    strategy "qlora", "prompt_tuning", "prefix_tuning": see ``adapters``
+    strategy "prompt_tuning", "prefix_tuning" and those of plugins (QLoRA): see ``adapters``
 
 Progress, pause and stop go through a `RunHooks` object so the caller (the
 pipeline handler) can report live metrics and honour user controls.
@@ -35,13 +35,7 @@ from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, Distribute
 from backend.core.engines.ml.training.targets import stop_reason, target_met
 from backend.core.engines.ml.training.unfreeze import Unfreezing
 
-from .adapters import (
-    LOW_RANK,
-    PROMPTS,
-    STRATEGIES,
-    four_bit_options,
-    with_prompt,
-)
+from .adapters import PROMPTS, get_strategy, load_options, with_prompt
 from .corpus import load_texts
 
 if TYPE_CHECKING:
@@ -166,8 +160,7 @@ def _load_tokenizer(params: LMTrainingParams) -> tuple[PreTrainedTokenizerBase, 
 def check_strategy(params: LMTrainingParams) -> None:
     """Refuse settings that do not work together, before anything is loaded."""
     strategy = params.strategy
-    if strategy not in STRATEGIES:
-        raise ValueError(f"Unknown strategy {strategy!r}; use one of {', '.join(STRATEGIES)}")
+    spec = get_strategy(strategy)
     if strategy != "full" and params.unfreeze_every:
         raise ValueError(f"Step-by-step unfreezing is for full fine-tuning; {strategy} keeps the model frozen")
     if strategy in PROMPTS and params.objective != "causal":
@@ -176,7 +169,7 @@ def check_strategy(params: LMTrainingParams) -> None:
         raise ValueError("Prefix tuning feeds learned keys and values to every layer, which gradient checkpointing drops")
     if params.init == "scratch" and strategy != "full":
         raise ValueError(f"{strategy} adapts a trained model; a model built from scratch needs the full strategy")
-    if params.distributed.is_distributed and (params.unfreeze_every or strategy == "qlora"):
+    if params.distributed.is_distributed and (params.unfreeze_every or spec.load_options):
         raise ValueError("Step-by-step unfreezing and QLoRA train in one process; turn distributed training off")
 
 
@@ -379,6 +372,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     if dctx is not None:
         use_cpu = dctx.device.type == "cpu"
 
+    strategy = get_strategy(params.strategy)
     run_hooks.report(2, "Loading dataset", {})
     train_texts, val_texts = load_corpus(params.dataset_path, params.text_field, params.validation_split)
     if not train_texts:
@@ -387,7 +381,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     run_hooks.report(5, "Loading tokenizer and model", {})
     tok, tok_source = _load_tokenizer(params)
     model: nn.Module
-    options = four_bit_options(torch.device("cpu" if use_cpu else "cuda")) if params.strategy == "qlora" else None
+    options = load_options(strategy, torch.device("cpu" if use_cpu else "cuda"))
     model, model_source = _build_model(params, tok, options)
     if options is not None:
         from peft import prepare_model_for_kbit_training
@@ -401,7 +395,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         model, prompt_info = with_prompt(
             cast("PreTrainedModel", model), params.strategy, params.virtual_tokens, params.max_length
         )
-    elif params.strategy in LOW_RANK:
+    elif strategy.low_rank:
         from peft import LoraConfig, TaskType, get_peft_model
 
         targets = params.lora_target_modules or lora_targets(model)
@@ -596,7 +590,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         peft_model = cast("PeftModel", trainer.model)
         adapter_dir = out_dir / "lora_adapter"
         peft_model.save_pretrained(str(adapter_dir))
-        if params.strategy == "qlora":
+        if strategy.load_options:
             model = _merged_into_full_precision(adapter_dir, params, tok)
         else:
             model = cast("PreTrainedModel", peft_model.merge_and_unload())

@@ -1,4 +1,4 @@
-"""Preference and reinforcement learning (core/engines/ml/alignment): the objectives against values worked out by hand,
+"""Preference and reinforcement learning (the llm plugin): the objectives against values worked out by hand,
 and every method end to end on a two-layer model built from a config (nothing is downloaded)."""
 
 from __future__ import annotations
@@ -10,14 +10,19 @@ from typing import Any
 
 import pytest
 import torch
+from modelwright_llm import data, losses
+from modelwright_llm.judge import Judge
+from modelwright_llm.models import REWARD_FILE
+from modelwright_llm.rewards import RewardModel, final_answer, same_answer
 
-from backend.core.engines.ml.alignment import data, losses, train_alignment
-from backend.core.engines.ml.alignment.config import METHODS, AlignmentSettings, methods_of
-from backend.core.engines.ml.alignment.judge import Judge
-from backend.core.engines.ml.alignment.models import REWARD_FILE, AlignmentParams
-from backend.core.engines.ml.alignment.rewards import RewardModel, final_answer, same_answer
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.records import CorpusError
+from backend.core.engines.ml.training.finetuning_methods import (
+    AlignmentParams,
+    AlignmentSettings,
+    methods_of,
+    train_with_method,
+)
 
 WORDS = ["yes", "no", "good", "bad", "red", "blue", "what", "colour", "is", "it", "Yes", "No", "A", "B", "1", "2", "3"]
 
@@ -166,7 +171,7 @@ def _weights(folder: str) -> torch.Tensor:
 @pytest.mark.parametrize("method", [m for m in methods_of("preference") if m != "reward_model"])
 def test_a_preference_method_learns_the_chosen_answer(tmp_path: Path, tiny: str, method: str) -> None:
     dataset = _write(tmp_path / "d.jsonl", PAIRS)
-    result = train_alignment(_params(tmp_path, tiny, dataset, method, num_epochs=3, max_steps=12, strategy="full"))
+    result = train_with_method(_params(tmp_path, tiny, dataset, method, num_epochs=3, max_steps=12, strategy="full"))
     assert result["method"] == method and result["metrics"]["steps"] == 12
     assert result["history"][-1]["loss"] < result["history"][0]["loss"]
     assert result["metrics"]["eval_accuracy"] == 1.0
@@ -178,7 +183,7 @@ def test_a_preference_method_learns_the_chosen_answer(tmp_path: Path, tiny: str,
 def test_a_rollout_method_trains_and_saves_a_model(tmp_path: Path, tiny: str, method: str, strategy: str) -> None:
     dataset = _write(tmp_path / "d.jsonl", QUESTIONS)
     params = _params(tmp_path, tiny, dataset, method, strategy=strategy, update_epochs=2, method_beta=0.05)
-    result = train_alignment(params)
+    result = train_with_method(params)
     metrics = result["metrics"]
     assert metrics["steps"] == 2 and 0 <= metrics["reward_mean"] <= 1  # 4 prompts, 2 at a time, one epoch
     assert all(math.isfinite(e["loss"]) and e["kl"] >= 0 for e in result["history"])
@@ -188,19 +193,19 @@ def test_a_rollout_method_trains_and_saves_a_model(tmp_path: Path, tiny: str, me
 def test_grpo_makes_the_rewarded_answer_more_likely(tmp_path: Path, tiny: str) -> None:
     dataset = _write(tmp_path / "d.jsonl", QUESTIONS)
     changes: dict[str, Any] = {"num_generations": 32, "max_new_tokens": 1, "num_epochs": 30, "max_steps": 40}
-    result = train_alignment(_params(tmp_path, tiny, dataset, "grpo", strategy="full", learning_rate=3e-3, **changes))
+    result = train_with_method(_params(tmp_path, tiny, dataset, "grpo", strategy="full", learning_rate=3e-3, **changes))
     assert result["metrics"]["reward_mean"] > max(0.5, result["metrics"]["reward_first"])
 
 
 def test_a_reward_model_is_trained_then_drives_ppo(tmp_path: Path, tiny: str) -> None:
     dataset = _write(tmp_path / "pairs.jsonl", PAIRS)
-    trained = train_alignment(_params(tmp_path / "rm", tiny, dataset, "reward_model", num_epochs=4, max_steps=15))
+    trained = train_with_method(_params(tmp_path / "rm", tiny, dataset, "reward_model", num_epochs=4, max_steps=15))
     folder = trained["reward_model_path"]
     assert "model_path" not in trained and (Path(folder) / REWARD_FILE).is_file()
     good, bad = RewardModel(folder, 32, 4, "cpu")([data.Prompt("what colour is it")] * 2, ["red", "blue"])
     assert good > bad
     questions = _write(tmp_path / "q.jsonl", [{"prompt": "what colour is it"}] * 2)
-    result = train_alignment(
+    result = train_with_method(
         _params(tmp_path, tiny, questions, "ppo", reward_source="reward_model", reward_model=folder)
     )
     assert result["metrics"]["steps"] == 1 and result["model_path"]
@@ -211,7 +216,7 @@ def test_an_ai_judge_rates_and_compares(tmp_path: Path, tiny: str) -> None:
     first, second = judge.compare(["is it good"], ["yes"], ["no"])[0], judge.compare(["is it good"], ["no"], ["yes"])[0]
     assert first + second == pytest.approx(1)  # asked in both orders, so the position cannot matter
     questions = _write(tmp_path / "q.jsonl", [{"prompt": "is it good"}] * 2)
-    result = train_alignment(_params(tmp_path, tiny, questions, "grpo", reward_source="ai_judge", judge_model=tiny))
+    result = train_with_method(_params(tmp_path, tiny, questions, "grpo", reward_source="ai_judge", judge_model=tiny))
     assert 0 <= result["metrics"]["reward_mean"] <= 1
 
 
@@ -220,16 +225,15 @@ def test_stop_keeps_the_model_so_far(tmp_path: Path, tiny: str) -> None:
     hooks = RunHooks(
         report=lambda p, m, x: seen.append(x.get("step")), control=lambda: "stopped" if 1 in seen else None
     )
-    result = train_alignment(_params(tmp_path, tiny, dataset, "simpo", max_steps=3), hooks)
+    result = train_with_method(_params(tmp_path, tiny, dataset, "simpo", max_steps=3), hooks)
     assert result["stopped_early"] and result["metrics"]["steps"] == 1 and Path(result["model_path"]).is_dir()
 
 
 def test_mistakes_are_explained(tmp_path: Path, tiny: str) -> None:
     questions = _write(tmp_path / "q.jsonl", QUESTIONS)
     with pytest.raises(ValueError, match="at least 2"):
-        train_alignment(_params(tmp_path, tiny, questions, "grpo", num_generations=1))
+        train_with_method(_params(tmp_path, tiny, questions, "grpo", num_generations=1))
     with pytest.raises(ValueError, match="No reward model"):
-        train_alignment(_params(tmp_path, tiny, questions, "ppo", reward_source="reward_model"))
+        train_with_method(_params(tmp_path, tiny, questions, "ppo", reward_source="reward_model"))
     with pytest.raises(ValueError, match="not a reward model"):
-        train_alignment(_params(tmp_path, tiny, questions, "ppo", reward_source="reward_model", reward_model=tiny))
-    assert set(METHODS) == set(AlignmentSettings.model_json_schema()["properties"]["method"]["enum"])
+        train_with_method(_params(tmp_path, tiny, questions, "ppo", reward_source="reward_model", reward_model=tiny))
