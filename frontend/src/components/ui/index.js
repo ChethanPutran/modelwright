@@ -23,6 +23,7 @@ export { default as SchemaFields } from './SchemaFields';
 export { default as FormRow } from './FormRow';
 export { default as LegendItem } from './LegendItem';
 export { default as ChoiceCard } from './ChoiceCard';
+export { default as SelectBox } from './SelectBox';
 export { default as RowName } from './RowName';
 export { default as MediaCard } from './MediaCard';
 export { default as ViewFrame } from './ViewFrame';

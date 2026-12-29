@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import SelectBox from '../../components/ui/SelectBox';
 import { MasterList, SegmentedControl, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
@@ -198,10 +199,9 @@ export default function Datasets() {
           beside={versionList.length > 0 && (
             <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 12, ml: '10px' }}>
               Version
-              <Box component="select" value={version} onChange={(e) => setPicked({ id, version: e.target.value })}
-                   sx={{ height: 24, border: 1, borderColor: 'line.frame', borderRadius: '5px', font: 'inherit', fontSize: 12, color: 'text.primary', bgcolor: 'background.paper' }}>
+              <SelectBox dense value={version} onChange={(e) => setPicked({ id, version: e.target.value })}>
                 {versionList.map((v) => <option key={v.version} value={v.version}>{v.is_current ? `${v.version} (current)` : v.version}</option>)}
-              </Box>
+              </SelectBox>
             </Box>
           )}
         >
