@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-federated",
+  "version": "0.1.0",
+  "description": "Federated learning over simulated sites: FedAvg, FedProx, clipping and noise.",
+  "kinds": [
+    "feature"
+  ],
+  "plugin_api": "2.5"
+}

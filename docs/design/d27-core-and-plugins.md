@@ -97,7 +97,10 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 
 ### 4.4 Teams and other features
 
-`teams` (comments, sharing, automations, rollouts, alerts), `classroom`, `federated`, `assistant` (the outside
+`federated` is done (`plugins/modelwright-federated`): the simulated sites and the job runner. The routes, the tables with
+their store, and the settings with their limits stay in the core, so jobs are kept without the plugin.
+
+`teams` (comments, sharing, automations, rollouts, alerts), `classroom`, `assistant` (the outside
 language-model service, so sending data out is installed on purpose), and the new ideas listed in `TODO.md`
 (`explain`, `privacy`, `llmops`, `vector`, `bio`, `geo`).
 

@@ -211,7 +211,7 @@ read the input at the same path.
 
 `/classroom` is the course of the current project: an instructor (maintainer or above) sets it up, enrols students and
 adds assignments; a student's run is linked to an assignment (`PUT /classroom/assignments/{id}/submission`) and its
-metric is read from the run. `/federated` trains one model over simulated sites inside the server (FedAvg or FedProx,
+metric is read from the run. `/federated` (the Federated learning plugin) trains one model over simulated sites inside the server (FedAvg or FedProx,
 client sampling, optional update clipping and noise); each site's data is synthetic, and secure aggregation is only a
 flag (see ISS-0485).
 
@@ -352,6 +352,8 @@ so when it runs without it.
 Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 
 **Labeling** is the tool behind the Labeling screen. Without it the screen says so; tasks and annotations you made are kept.
+
+**Federated learning** runs the jobs of the Federated screen. Without it the screen says so; jobs and their rounds are kept.
 
 **Data generation** adds the generators that use a model: rows learned from a real table, texts written by a language model,
 images from prompts and speech. The generators that follow rules, and the checks on generated data, need no plugin.

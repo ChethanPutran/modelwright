@@ -11,18 +11,18 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
+from modelwright_federated.flower_backend import FlowerUnavailableError
+from modelwright_federated.service import FederatedService
+from modelwright_federated.simulator import FederatedSimulation, make_sites, noise_multiplier
 
-from backend.core.engines.ml.federated.config import FederatedConfig, SiteSpec
-from backend.core.engines.ml.federated.flower_backend import FlowerUnavailableError
-from backend.core.engines.ml.federated.simulator import FederatedSimulation, make_sites, noise_multiplier
 from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
 from backend.core.features.federated import (
     FederatedConflictError,
     FederatedError,
     FederatedJobNotFoundError,
-    FederatedService,
     FederatedStore,
 )
+from backend.core.features.federated.config import FederatedConfig, SiteSpec
 
 SPECS = [SiteSpec(name=f"S{i}", local_samples=120) for i in range(3)]
 

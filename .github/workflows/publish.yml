@@ -30,10 +30,10 @@ jobs:
         image: [backend, frontend]
         variant: [""]
         include:
-          # The backend with every first-party plugin (Polars, Spark with Java, web-text, rl, robotics, sciml, onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, distributed, mlflow, serving-pro), tagged with -plugins.
+          # The backend with every first-party plugin (Polars, Spark with Java, web-text, rl, robotics, sciml, onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, distributed, mlflow, serving-pro, federated), tagged with -plugins.
           - image: backend
             variant: -plugins
-            plugins: polars spark web-text rl robotics sciml onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud distributed mlflow serving-pro
+            plugins: polars spark web-text rl robotics sciml onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud distributed mlflow serving-pro federated
     steps:
       - uses: actions/checkout@v7
         with:

@@ -251,7 +251,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `distributed`: `plugins/modelwright-distributed` (Ray, Kubernetes pods). Branch `feat/plugin-distributed`.
   - [x] Step 3, `mlflow`: `plugins/modelwright-mlflow` (kind `tracker`). Branch `feat/plugin-mlflow`.
   - [x] Step 3, `serving-pro`: `plugins/modelwright-serving-pro` (vLLM, kind `serving_runtime`). Branch `feat/plugin-serving-pro`.
-  - [ ] Step 3: compute and team features; one pull request each. The meta-package `modelwright`.
+  - [x] Step 3, `federated`: `plugins/modelwright-federated`, the first of the team features. Branch `feat/plugin-federated`.
+  - [ ] Step 3: `boosting` and the other team features (teams, classroom, assistant); one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [x] MLflow tracking (`mlflow`): the run store already keeps runs.

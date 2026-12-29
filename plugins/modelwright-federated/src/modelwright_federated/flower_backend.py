@@ -12,17 +12,18 @@ from collections.abc import Callable
 from types import ModuleType
 from typing import Any
 
-from backend.core.engines.ml.federated.config import FederatedConfig
-from backend.core.engines.ml.federated.simulator import (
+from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
+from backend.core.features.federated import FederatedError
+from backend.core.features.federated.config import FederatedConfig
+from modelwright_federated.simulator import (
     LEARNING_RATE,
     SiteData,
     build_model,
     epsilon_spent,
 )
-from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
 
 
-class FlowerUnavailableError(RuntimeError):
+class FlowerUnavailableError(FederatedError):
     """``flwr`` is not installed."""
 
 
@@ -30,7 +31,7 @@ def load_flower() -> ModuleType:
     try:
         return importlib.import_module("flwr")
     except ImportError as exc:
-        raise FlowerUnavailableError("The Flower backend needs the 'flwr' package: `uv add flwr`") from exc
+        raise FlowerUnavailableError("The Flower backend needs the package 'flwr' in the backend's environment") from exc
 
 
 def _arrays(model: Any) -> list[Any]:
