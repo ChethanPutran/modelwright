@@ -26,7 +26,7 @@ for running steps (``runtime``).
 
 ### Depends on
 
-`common`, `platform.config`, `platform.database`, `platform.logging_config`, `platform.settings_catalog`
+`common`, `platform.config`, `platform.database`, `platform.logging_config`
 
 ### Imported by
 

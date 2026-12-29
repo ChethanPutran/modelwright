@@ -40,6 +40,7 @@ from backend.core.pipeline.engine.hub_models import with_hub_models
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.pipeline.engine.placement import get_placer
 from backend.core.platform.config import settings
+from backend.core.platform.logging_config import mask_url_credentials
 from backend.core.tenancy.secrets.runtime import with_secrets
 
 from .coordinator import DistributedOrchestrationCoordinator
@@ -229,7 +230,7 @@ class SharedMemoryNodeDispatcher:
             await self.store.ping()
         except Exception as exc:
             raise RuntimeError(
-                f"ORCHESTRATION_BACKEND=shared_memory but Redis at {self.redis_url} is unreachable: {exc}"
+                f"ORCHESTRATION_BACKEND=shared_memory but Redis at {mask_url_credentials(self.redis_url)} is unreachable: {exc}"
             ) from exc
         await self.store.ensure_consumer_group()
 
@@ -241,7 +242,7 @@ class SharedMemoryNodeDispatcher:
 
         if self.forward_progress:
             self._progress_task = asyncio.create_task(self._forward_progress(), name="shared-memory-progress")
-        logger.info("Shared-memory node dispatcher started (redis=%s)", self.redis_url)
+        logger.info("Shared-memory node dispatcher started (redis=%s)", mask_url_credentials(self.redis_url))
 
     async def stop(self) -> None:
         if self._progress_task is not None:
