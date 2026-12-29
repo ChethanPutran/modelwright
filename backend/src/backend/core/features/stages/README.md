@@ -58,6 +58,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/api/test_data_sources.py`
 - `backend/tests/api/test_notification_settings_and_events.py`
 - `backend/tests/audio/test_audio.py`
+- `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/generative/test_generative_plugin.py`
 - `backend/tests/graph/test_graph_plugin.py`
@@ -71,7 +72,6 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/model_studio/test_graph_trainer.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_model_graph_stage.py`
-- `backend/tests/pipeline_engine/test_cloud_targets.py`
 - `backend/tests/pipeline_engine/test_evaluation_settings.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_hub.py`

@@ -11,10 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from modelwright_cloud.azure_ml import AzureMlTarget
+from modelwright_cloud.huggingface import API_BASE, HuggingFaceTarget
+from modelwright_cloud.sagemaker import SHIM, SageMakerTarget
+from modelwright_cloud.vertex_ai import VertexAiTarget
 from pydantic import SecretStr, ValidationError
 
 from backend.core.engines.ml.serving.cloud import base, registry
-from backend.core.engines.ml.serving.cloud.azure_ml import AzureMlTarget
 from backend.core.engines.ml.serving.cloud.base import (
     CloudConfigError,
     CloudCredentialsError,
@@ -23,9 +26,6 @@ from backend.core.engines.ml.serving.cloud.base import (
     HttpResponse,
     deploy_to_cloud,
 )
-from backend.core.engines.ml.serving.cloud.huggingface import API_BASE, HuggingFaceTarget
-from backend.core.engines.ml.serving.cloud.sagemaker import SHIM, SageMakerTarget
-from backend.core.engines.ml.serving.cloud.vertex_ai import VertexAiTarget
 from backend.core.engines.ml.serving.config import DeploymentConfig
 from backend.core.features.deployment.cloud_endpoints import CloudEndpoints
 from backend.core.features.deployment.deployments import DeploymentRequestError, Deployments

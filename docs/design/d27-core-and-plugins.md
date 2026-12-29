@@ -89,7 +89,7 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 
 | Plugin | Contents |
 |---|---|
-| `cloud` | SageMaker, Vertex AI, Azure ML, the S3, GCS and Azure storage, RunPod and Lambda (`serving/cloud`, `pipeline/compute/cloud`, `platform/storage`'s S3 store) |
+| `cloud` | The managed endpoints (SageMaker, Vertex AI, Azure ML, Hugging Face) and GPU rental (RunPod, Lambda) (done: `plugins/modelwright-cloud`). The interfaces, the settings, SSH machines and the records of deployments and machines stay in the core, so what a provider still bills for stays listed. The S3, GCS and Azure artifact stores stay too: Compose and every multi-machine setup keep their artifacts in one |
 | `distributed` | Redis workers, Kubernetes, DeepSpeed, several machines (`pipeline/engine/orchestration`, the `kubernetes` and `deepspeed` extras) |
 | `onnx` | ONNX export and its runtime (onnx, onnxruntime, onnxscript) |
 | `mlflow` | MLflow tracking |
@@ -113,15 +113,16 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `scraper` | A source of the Data collection step (plugin API 2.4) | scrapers |
 | `feature` | The work behind a screen whose routes, tables and contracts are in the core: its service and jobs (plugin API 2.5, `core/platform/features.py`) | labeling, team features |
 | `generator` | A kind of data generator (plugin API 2.6) | datagen |
+| `deployment_target`, `compute_provider` | A managed endpoint the Deployment step can use; a provider that rents GPU machines (plugin API 2.7) | cloud |
 | `optimization` | An optimization type | onnx |
 | `execution_backend` | A way to run steps (local is built in) | distributed |
-| `storage_backend` | An artifact store (local is built in) | cloud |
+| `storage_backend` | An artifact store (local and the S3, GCS and Azure ones are built in) | outside plugins |
 | `environment` | An environment for policies | rl, robotics |
 | `evaluator` | Metrics and a report for a kind of model | audio, rl, sciml |
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.6, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `generator`, `optimization`,
+Built so far (plugin API 2.7, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `generator`, `deployment_target`, `compute_provider`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 

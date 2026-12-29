@@ -124,8 +124,8 @@ export default function CloudMachines({ onChanged, onMessage }) {
             <TextField select label="Target" size="small" value={chosen?.id || ''} onChange={(e) => setProvider(e.target.value)}
                        helperText={chosen?.state === 'unavailable' ? chosen.reason : undefined} error={chosen?.state === 'unavailable'}>
               {list.map((t) => (
-                <MenuItem key={t.id} value={t.id} disabled={t.state !== 'available'}>
-                  {t.label}{t.state === 'coming_soon' ? ' · coming soon' : t.state === 'unavailable' ? ' · not set up' : ''}
+                <MenuItem key={t.id} value={t.id} disabled={t.state !== 'available'} sx={{ whiteSpace: 'normal' }}>
+                  {t.label}{t.state === 'coming_soon' ? ' · coming soon' : t.state === 'unavailable' ? ` · ${t.reason || 'not set up'}` : ''}
                 </MenuItem>
               ))}
             </TextField>

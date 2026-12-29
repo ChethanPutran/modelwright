@@ -183,8 +183,8 @@ The SDK also provides local-first helpers that do not need a server: `ps.mgir.lo
 | `metric` | Metric computation with declared inputs | Jobs | mAP, BLEU, custom KPI |
 | `loss` | Loss component (also a model component) | Jobs | Focal loss |
 | `exporter` | Model export target | Jobs | ONNX, TorchScript, ExecuTorch |
-| `deployment_target` | Deploy/undeploy/status for a target | Deployer service | Docker (today), Kubernetes, cloud endpoints |
-| `compute_provider` | Discover and provision compute | Scheduler plugin host | Local, SSH host, KubeRay, cloud VMs |
+| `deployment_target` | Deploy/undeploy/status for a target | Deployer service | Docker and Kubernetes (built in), cloud endpoints (`plugins/modelwright-cloud`) |
+| `compute_provider` | Rent and give back GPU machines that join as workers | API process | Lambda Cloud, RunPod (`plugins/modelwright-cloud`); SSH hosts are built in |
 | `visualizer` | Frontend widget for an artifact/sample type (later; JS bundle) | Browser (sandboxed iframe) | 3D point-cloud viewer |
 
 ### 6.2 Packaging, discovery and registration
@@ -254,7 +254,9 @@ collection step, with the shared limits, pause and stop. One that `writes_datase
 folder in `finish_dataset`. Kind `feature` (plugin API 2.5) registers a `Feature` (`register_feature`,
 `core/platform/features.py`): the work behind a screen whose routes, tables and contracts are in the core (labeling). The routes
 answer 501, and its jobs fail, naming the plugin while none provides it. Kind `generator` (plugin API 2.6) registers a `GeneratorKind`
-(`register_generator`, `engines/data_generation/kinds`): a kind of data generator with its settings model and `generate`. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+(`register_generator`, `engines/data_generation/kinds`): a kind of data generator with its settings model and `generate`. Kind
+`compute_provider` (plugin API 2.7) registers a `CloudComputeTarget` (`register_compute_provider`, `pipeline/compute/cloud`): a
+provider the Compute screen can rent GPU machines from. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

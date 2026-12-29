@@ -149,7 +149,7 @@ from the platform; each agent reports the same checks from its machine. With nod
 `ARTIFACT_STORE=s3` so a step finds its inputs.
 
 Cloud GPU machines: `Provision…` in "Provisioned GPU machines" starts a worker over SSH on a machine you already have,
-or creates one: a Lambda Cloud instance (instance type and region; needs `COMPUTE_LAMBDA_API_KEY`, the SSH key
+or, with the `cloud` plugin, creates one: a Lambda Cloud instance (instance type and region; needs `COMPUTE_LAMBDA_API_KEY`, the SSH key
 registered at Lambda as `COMPUTE_LAMBDA_SSH_KEY_NAME` with its private key in `COMPUTE_CLOUD_SSH_KEY_PATH`, and
 `COMPUTE_WORKER_PACKAGE`, which the instance installs) or a RunPod pod (GPU type, optional data center; needs
 `COMPUTE_RUNPOD_API_KEY` and a `COMPUTE_WORKER_IMAGE` RunPod can pull). The machine must reach Redis. `Stop…` deletes a
@@ -355,6 +355,12 @@ Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 
 **Data generation** adds the generators that use a model: rows learned from a real table, texts written by a language model,
 images from prompts and speech. The generators that follow rules, and the checks on generated data, need no plugin.
+
+**Clouds** adds what you pay a provider for: the deployment targets AWS SageMaker, Azure ML, Google Vertex AI and Hugging
+Face Inference Endpoints, and GPU machines from Lambda Cloud and RunPod on the Compute screen. Without it they are listed
+as unavailable, and deployments and machines made earlier stay listed but cannot be reached or deleted from here. Delete
+the ones you no longer need before you turn it off: the provider keeps billing them. Docker, Kubernetes, SSH machines and
+the S3, Google Cloud and Azure artifact stores need no plugin.
 
 ## Reinforcement learning (plugin)
 

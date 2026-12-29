@@ -24,15 +24,15 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `server_graph.py`: Server and Dockerfile templates for Model Studio graph models (tabular, image, text, language models).
 - `server_text.py`: Server and Dockerfile templates for Hugging Face language models (text modality).
 - `server_vlm.py`: Server and Dockerfile templates for fine-tuned vision-language models (image captioning, D24 §6).
-- `cloud/`: Managed cloud deployment targets (SageMaker, Azure ML, Vertex AI, Hugging Face Inference Endpoints) behind one interface (``base.CloudTarget``); ``registry`` lists them with their availability.
+- `cloud/`: Managed cloud deployment targets behind one interface (``base.CloudTarget``); ``registry`` lists the ones plugins add (``plugins/modelwright-cloud``) with their availability.
 
 ### Used by other packages (its public interface)
 
-`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.CLOUD_TARGETS`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `config.DeploymentConfig`, `config.EDITABLE_POLICY_FIELDS`, `config.PLANNED_TARGETS`, `config.POLICY_FIELDS`, `config.serving_policy`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.start_containers`, `deploy.stop_containers`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `logs.CloudLogFollower`, `logs.DEFAULT_TAIL`, `logs.HEARTBEAT_SECONDS`, `logs.LogLine`, `logs.MAX_TAIL`, `logs.docker_logs`, `logs.line`, `logs.merge_lines`, `metrics.INPUTS_PATH`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.POLICY_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`
+`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `cloud.registry.register_target`, `cloud.registry.target_labels`, `config.DeploymentConfig`, `config.EDITABLE_POLICY_FIELDS`, `config.PLANNED_TARGETS`, `config.POLICY_FIELDS`, `config.serving_policy`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.start_containers`, `deploy.stop_containers`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `logs.CloudLogFollower`, `logs.DEFAULT_TAIL`, `logs.HEARTBEAT_SECONDS`, `logs.LogLine`, `logs.MAX_TAIL`, `logs.docker_logs`, `logs.line`, `logs.merge_lines`, `metrics.INPUTS_PATH`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.POLICY_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`
 
 ### Depends on
 
-`engines.ml.modalities.audio`, `engines.ml.runtime`, `platform.config`
+`engines.ml.modalities.audio`, `engines.ml.runtime`, `platform.config`, `platform.first_party`
 
 ### Imported by
 
@@ -48,12 +48,14 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/deployment/test_serving_policy.py`
 - `backend/tests/deployment/test_stop_start.py`
 - `backend/tests/deployment/test_stored_inputs.py`
+- `backend/tests/first_party_plugins.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/model_studio/test_estimators.py`
@@ -64,7 +66,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/model_studio/test_records_program.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/monitoring/test_monitoring_units.py`
-- `backend/tests/pipeline_engine/test_cloud_targets.py`
+- `backend/tests/pipeline_engine/test_cloud_registry.py`
 - `backend/tests/pipeline_engine/test_deploy_network.py`
 - `backend/tests/pipeline_engine/test_deploy_runner.py`
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`

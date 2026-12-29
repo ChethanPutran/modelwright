@@ -10,6 +10,8 @@ from typing import Any
 
 import httpx
 import pytest
+from modelwright_cloud.lambda_cloud import LambdaCloudTarget
+from modelwright_cloud.runpod import RunPodTarget
 
 from backend.core.pipeline.compute.cloud.base import (
     CloudComputeConfigError,
@@ -17,9 +19,7 @@ from backend.core.pipeline.compute.cloud.base import (
     JoinCommand,
     ProvisionSpec,
 )
-from backend.core.pipeline.compute.cloud.lambda_cloud import LambdaCloudTarget
 from backend.core.pipeline.compute.cloud.provisioning import CloudMachineStore, provision_machine, terminate_machine
-from backend.core.pipeline.compute.cloud.runpod import RunPodTarget
 from backend.core.platform.config import settings
 
 JOIN = JoinCommand(env={"MW_JOIN_TOKEN": "mwj_x"}, command="join")
@@ -233,32 +233,3 @@ def test_runpod_needs_a_gpu_type_and_an_image(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(settings, "COMPUTE_WORKER_IMAGE", "")
     with pytest.raises(CloudComputeConfigError, match="COMPUTE_WORKER_IMAGE"):
         target.provision(ProvisionSpec(instance_type="NVIDIA A40"), JOIN)
-
-
-def test_a_new_machines_host_key_is_pinned_and_a_reused_address_forgotten(tmp_path: Path) -> None:
-    from backend.core.pipeline.compute.cloud.ssh_gpu import forget_host, pin_host_key
-
-    known = tmp_path / "compute_known_hosts"
-    pin_host_key("198.51.100.7", "ssh-ed25519", "AAAAold", known)
-    pin_host_key("198.51.100.8", "ssh-ed25519", "AAAAother", known)
-    assert oct(known.stat().st_mode & 0o777) == "0o600"
-    forget_host("198.51.100.7", known)  # a new instance got the address of a deleted one
-    assert known.read_text(encoding="utf-8") == "198.51.100.8 ssh-ed25519 AAAAother\n"
-    forget_host("203.0.113.9", tmp_path / "missing")  # nothing pinned yet: no error
-
-
-def test_the_pinning_policy_checks_later_logins_against_the_pinned_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Through paramiko itself: a key seen first is pinned; a different key for that host is refused afterwards."""
-    paramiko = pytest.importorskip("paramiko")
-    from backend.core.pipeline.compute.cloud import ssh_gpu
-
-    monkeypatch.setattr(settings, "USER_CONFIG_PATH", str(tmp_path))
-    key = paramiko.RSAKey.generate(1024)
-    changed = paramiko.RSAKey.generate(1024)
-    ssh_gpu.pin_host_key("198.51.100.7", key.get_name(), key.get_base64())
-    client = paramiko.SSHClient()
-    client.load_host_keys(str(ssh_gpu.known_hosts_path()))
-    keys = client.get_host_keys()
-    assert keys.check("198.51.100.7", key) and not keys.check("198.51.100.7", changed)

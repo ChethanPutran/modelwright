@@ -12,6 +12,9 @@ The deployment stage serves a model produced by training, fine-tuning or optimiz
 | `gcp_vertex_ai` | Pushes the image to Artifact Registry, uploads it as a Vertex model and deploys it to an endpoint | Docker, `google-cloud-aiplatform`, a project |
 | `hf_inference_endpoints` | Uploads the model to a private Hub repository and serves it on a Hugging Face Inference Endpoint | `huggingface_hub` (installed), a token with write access |
 
+The last four are in the `cloud` plugin: install it on the Plugins screen, or with `--extra plugin-cloud`. Without it
+they are listed in the form as unavailable.
+
 The model server image is the same everywhere: `GET /health`, `GET /info`, `POST /predict` (every model),
 `POST /generate` or `POST /fill-mask` (language models). A graph model trained on audio clips (spectrograms from the
 featurize stage) also takes base64 WAV clips on `/predict` (`{"audio": [...]}`, up to `MAX_CLIPS`, 16) and turns them
@@ -26,7 +29,7 @@ a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{
 
 The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps, reinforcement learning) are not in
 the default backend image. Name the ones you want in the `PLUGINS` build argument (space-separated: `polars`, `spark`,
-`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`) and pass the plugins folder as a second build context; `spark` also installs Java:
+`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`, `cloud`) and pass the plugins folder as a second build context; `spark` also installs Java:
 
 ```bash
 PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build      # Compose: the API and workers
@@ -34,7 +37,7 @@ docker build --build-arg PLUGINS="polars spark web-text" --build-context plugins
 ```
 
 The image installs them through the backend's `plugin-<name>` extras, so they are pinned by `uv.lock`. A plugin named
-without the build context stops the build with the reason. Compose installs `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling` and `datagen` unless you set `PLUGINS`;
+without the build context stops the build with the reason. Compose installs `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen` and `cloud` unless you set `PLUGINS`;
 when you set it, name them too if you want them. The plain `docker build` image has no plugins. The registry also has `ghcr.io/<owner>/modelwright-backend`
 with the suffix `-plugins` (for example `:main-plugins`), which has all of them.
 
@@ -97,18 +100,21 @@ machine elsewhere cannot use it (ISS-0487). To let other machines join:
 
 ## Cloud targets
 
-The implementation is `backend/src/backend/core/engines/ml/serving/cloud/` (one module per provider behind
-`base.CloudTarget`: push the artifact, create or update the endpoint, status, invoke, delete). The stage waits until
+They are the plugin `plugins/modelwright-cloud` (one module per provider behind `base.CloudTarget` of
+`backend/src/backend/core/engines/ml/serving/cloud/`: push the artifact, create or update the endpoint, status, invoke,
+delete). A deployment made with one stays listed without the plugin, but its status, Try it, logs and delete are refused
+with the plugin to install: **delete the endpoints you no longer need before you remove it**, the provider keeps billing
+them. The stage waits until
 the endpoint serves (`cloud_wait_minutes`, default 30) and can be stopped while it waits; a stopped deployment may
 still finish on the provider's side, so delete it from the Deployments screen.
 
-**These targets have been tested against faked providers only** (`backend/tests/pipeline_engine/test_cloud_targets.py`).
+**These targets have been tested against faked providers only** (`backend/tests/cloud/test_cloud_targets.py`).
 No call has been made to a live AWS, Azure, Google Cloud or Hugging Face account (ISS-0197). Try one with a small
 model and a cheap instance type first.
 
 ### Optional packages
 
-The Azure and Vertex AI SDKs are not dependencies of the platform. Until they are installed on the API and every
+The Azure and Vertex AI SDKs are not installed with the plugin. Until they are installed on the API and every
 worker, the target is listed as unavailable, with the packages to install as its note:
 
 ```bash

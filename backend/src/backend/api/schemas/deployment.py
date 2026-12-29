@@ -135,9 +135,7 @@ class DeploymentSummary(Contract):
     model_name: str | None = Field(None, description="registry name, None when the deployed model is not registered")
     model_version: int | None = Field(None)
     model_uri: str
-    target: Literal["docker", "kubernetes", "aws_sagemaker", "azure_ml", "gcp_vertex_ai", "hf_inference_endpoints"] = (
-        Field(description="implemented targets only (cloud ids: core/engines/ml/serving/cloud/registry.py)")
-    )
+    target: str = Field(description="docker, kubernetes, or the id of a cloud target a plugin adds, e.g. aws_sagemaker")
     target_short_label: str | None = Field(
         None, description="list label of the target, e.g. 'Docker', 'Kubernetes manifest'"
     )

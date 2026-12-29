@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from first_party_plugins import registered
 
 from backend.api.routes import deployment as deployment_routes
 from backend.core.engines.ml.serving import logs as serving_logs
@@ -297,7 +298,8 @@ def test_targets_without_readable_output_end_with_a_notice(
     target: str, extra: dict[str, Any], says: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     deployer = FakeDeployer()
-    events = _events(FakeRunStore(["completed"], target, **extra), deployer, monkeypatch)
+    with registered("modelwright-cloud"):
+        events = _events(FakeRunStore(["completed"], target, **extra), deployer, monkeypatch)
     assert events[-1][0] == "notice" and says in events[-1][1]["text"] and deployer.calls == []
 
 

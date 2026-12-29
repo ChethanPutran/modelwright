@@ -53,7 +53,7 @@ python3 scripts/check_pr_body.py --file body.md
 
 # Install / update backend dependencies (uv; the lock file is backend/uv.lock)
 cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB)
-#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm / plugin-scrapers / plugin-hubs / plugin-labeling / plugin-datagen (keep them in every sync)
+#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm / plugin-scrapers / plugin-hubs / plugin-labeling / plugin-datagen / plugin-cloud (keep them in every sync)
 cd backend && uv add <package>          # never pip install into the venv
 
 # Full stack in Docker: frontend (nginx) + API + coordinator + workers + Redis
@@ -250,9 +250,10 @@ var/                            runtime output (git-ignored), see Configuration
   `ProcessingEngine` in `core/engines/ml/processing_engines.py` with its stage functions, form fields and environment.
 - **Moving a core feature to a plugin:** follow `plugins/modelwright-onnx` (D27 §8): keep the ids, and name them in the
   plugin's `provides` (`core/platform/first_party.py`) so the platform can say which plugin is missing.
-- **A deployment target:** a managed cloud is a `CloudTarget` module in `core/engines/ml/serving/cloud/` registered in
-  `registry.CLOUD_TARGETS` (SDK imported lazily, provider client injectable, faked in a test). Until implemented, list it
-  in `PLANNED_TARGETS` (it shows as "coming soon" and fails clearly if forced).
+- **A deployment target:** a managed cloud is a `CloudTarget` in a plugin of kind `deployment_target` (see
+  `plugins/modelwright-cloud`; SDK imported lazily, provider client injectable, faked in a test). A provider that rents GPU
+  machines is a `CloudComputeTarget` of kind `compute_provider`. Until implemented, list a target in `PLANNED_TARGETS` (it
+  shows as "coming soon" and fails clearly if forced).
 
 ---
 

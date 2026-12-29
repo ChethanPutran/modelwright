@@ -25,7 +25,7 @@ from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, Optimiza
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
-from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
+from backend.core.engines.ml.serving.cloud.registry import register_target
 from backend.core.engines.ml.training.finetuning_methods import METHODS, FinetuningMethod
 from backend.core.engines.ml.training.programs import PROGRAMS, ProgramSpec
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
@@ -33,6 +33,8 @@ from backend.core.features.data_pipelines.frameworks import DataFramework, regis
 from backend.core.features.data_pipelines.steps import StepDef, register_step
 from backend.core.features.data_sources.connectors import DatasetHub
 from backend.core.features.data_sources.providers import add_hub
+from backend.core.pipeline.compute.cloud.base import CloudComputeTarget
+from backend.core.pipeline.compute.cloud.registry import register_provider
 from backend.core.pipeline.compute.environments import EnvironmentRule, register_rule
 from backend.core.platform.backends import (
     BUILT_IN_EXECUTION,
@@ -95,14 +97,13 @@ class PluginContext:
     def register_cloud_target(self, target: type[CloudTarget]) -> None:
         """Add a managed-cloud deployment target (kind ``deployment_target``)."""
         self._require_kind("deployment_target")
-        if target.id in CLOUD_TARGETS:
-            raise PluginError(f"deployment target {target.id!r} is already registered")
-        CLOUD_TARGETS[target.id] = target
+        self._add_undo(lambda: register_target(target), f"deployment target {target.id!r}")
 
-        def undo() -> None:
-            CLOUD_TARGETS.pop(target.id, None)
-
-        self._undo.append(undo)
+    def register_compute_provider(self, target: type[CloudComputeTarget]) -> None:
+        """Add a provider of GPU machines (kind ``compute_provider``): the Compute screen lists it with its fields, and
+        creates and deletes machines through it."""
+        self._require_kind("compute_provider")
+        self._add_undo(lambda: register_provider(target), f"compute provider {target.id!r}")
 
     def register_data_framework(self, framework: DataFramework) -> None:
         """Add a framework the data-pipeline table steps can run on (kind ``data_framework``)."""
