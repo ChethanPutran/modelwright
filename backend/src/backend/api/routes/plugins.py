@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -19,6 +20,7 @@ from backend.api.schemas.plugins import (
     AvailablePlugin,
     Plugin,
     PluginCatalog,
+    PluginContents,
     PluginFailure,
     PluginInstallRequest,
     PluginKind,
@@ -65,17 +67,37 @@ KIND_LABELS = {
     "tracker": "Experiment trackers",
     "serving_runtime": "Model servers",
 }
+# What a plugin adds is listed by kind, content by what it is.
+CONTENTS_LABELS = KIND_LABELS | {
+    "finetuning_method": "Fine-tuning methods",
+    "finetuning_strategy": "Fine-tuning strategies",
+    "pipeline_template": "Pipeline templates",
+    "graph_template": "Model templates",
+    "sample": "Sample projects",
+    "guide": "Guided projects",
+}
 PLUGINS_OFF = "Plugins are turned off on this server."
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")
+
+
+def _contents(names: Mapping[str, Iterable[str]]) -> list[PluginContents]:
+    return [PluginContents(label=CONTENTS_LABELS.get(kind, kind), items=list(items)) for kind, items in names.items()]
+
+
+def _provides(plugin: FirstPartyPlugin | None) -> list[PluginContents]:
+    """What a plugin that is not loaded is known to add."""
+    return _contents({kind: entries.values() for kind, entries in plugin.provides.items()}) if plugin else []
 
 
 def _view(record: PluginRecord, entry: dict[str, Any]) -> Plugin:
     approved = set(entry.get("approved", []))
     manifest = record.manifest
+    shipped = next((p for p in FIRST_PARTY if is_installed(p, {record.plugin_id})), None)
     return Plugin.model_validate(
         {
             "id": record.plugin_id,
             "name": manifest.name,
+            "label": shipped.label if shipped else manifest.name,
             "version": manifest.version,
             "description": manifest.description,
             "kinds": manifest.kinds,
@@ -86,6 +108,8 @@ def _view(record: PluginRecord, entry: dict[str, Any]) -> Plugin:
             "status": record.status,
             "error": record.error,
             "requires": manifest.requires,
+            "needs": shipped.needs if shipped else "",
+            "adds": _contents(record.context.added) if record.context else _provides(shipped),
             "permissions": [
                 {"id": p.id, "detail": p.detail, "approved": p.id in approved} for p in manifest.permissions
             ],
@@ -118,6 +142,7 @@ def _available(plugin: FirstPartyPlugin, registry: PluginRegistry) -> AvailableP
         description=plugin.description,
         installed=is_installed(plugin, _installed_ids(registry)),
         needs=plugin.needs,
+        adds=_provides(plugin),
         can_install=not reason,
         cannot_install_reason=reason,
         install_state=status_now.state,

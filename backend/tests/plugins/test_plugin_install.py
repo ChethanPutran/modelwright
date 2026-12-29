@@ -223,3 +223,13 @@ def test_another_plugin_with_a_similar_name_does_not_count_as_installed() -> Non
     assert rl is not None
     assert not is_installed(rl, {"acme-url", "acme_rl"})
     assert is_installed(rl, {"modelwright-rl"}) and is_installed(rl, {"modelwright_rl"})
+
+
+def test_a_plugin_that_is_not_loaded_lists_what_it_is_known_to_add(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listed = _client(_registry(tmp_path), monkeypatch).get("/plugins/available").json()
+    graph = next(p for p in listed if p["name"] == "graph")
+    assert {"label": "Data types", "items": ["Graph"]} in graph["adds"]
+    labels = {a["label"] for p in listed for a in p["adds"]}
+    assert not [label for label in labels if "_" in label], "a kind without a name for people"

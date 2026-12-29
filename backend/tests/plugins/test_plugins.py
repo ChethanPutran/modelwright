@@ -352,6 +352,7 @@ def test_list_register_and_update_routes(client: TestClient) -> None:
     assert catalog["plugin_api_version"] == "2.10"
     assert [p["id"] for p in catalog["items"]] == ["acme-layers", "net-plugin"]
     acme = catalog["items"][0]
+    assert [a["label"] for a in acme["adds"]] == ["Components"] and all(a["items"] for a in acme["adds"])
     assert acme["status"] == "loaded" and acme["source"] == {"type": "pip", "ref": "fake_acme"}
     net = client.patch("/api/v1/plugins/net-plugin", json={"enabled": True})
     assert net.status_code == 422 and "Approve" in net.json()["detail"]
@@ -360,7 +361,7 @@ def test_list_register_and_update_routes(client: TestClient) -> None:
     assert done.json()["permissions"] == [{"id": "network", "detail": "Fetch records", "approved": True}]
     assert client.patch("/api/v1/plugins/nope", json={"enabled": False}).status_code == 404
     off = client.patch("/api/v1/plugins/acme-layers", json={"enabled": False}).json()
-    assert off["status"] == "disabled" and off["enabled"] is False
+    assert off["status"] == "disabled" and off["enabled"] is False and off["adds"] == []
     assert client.post("/api/v1/plugins", json={"source": "fake_acme"}).json()["id"] == "acme-layers"
     assert client.post("/api/v1/plugins", json={"source": "missing"}).status_code == 404
     remote = client.post("/api/v1/plugins", json={"source": "git+https://example.com/x.git"})

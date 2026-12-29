@@ -18,3 +18,11 @@ test('a plugin that was missing and is now installed is reported once', () => {
   assert.deepEqual(a.justInstalled(before, after), ['sciml']);
   assert.deepEqual(a.justInstalled(after, after), []);
 });
+
+test('the state of an installed plugin says why it does not run', () => {
+  const state = (over) => a.stateText({ compatible: true, enabled: true, status: 'loaded', ...over });
+  assert.equal(state({}), 'Enabled');
+  assert.equal(state({ enabled: false, status: 'disabled' }), 'Disabled');
+  assert.match(state({ status: 'failed' }), /failed to load/);
+  assert.match(state({ compatible: false, enabled: false }), /incompatible/);
+});

@@ -63,10 +63,17 @@ class PluginSource(Contract):
     ref: str = Field(description="distribution name, or folder name")
 
 
+class PluginContents(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"label": "Components", "items": ["Gated MLP", "Rotary embedding"]}
+    label: str = Field(description="what the items are")
+    items: list[str] = Field(description="their names")
+
+
 class Plugin(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "acme-layers",
         "name": "acme-layers",
+        "label": "acme-layers",
         "version": "0.3.1",
         "description": "Gated MLP and rotary embedding blocks for Model Studio.",
         "kinds": ["component"],
@@ -78,11 +85,14 @@ class Plugin(Contract):
         "error": None,
         "permissions": [],
         "requires": [],
+        "needs": "",
+        "adds": [PluginContents.EXAMPLE],
         "installed_at": "2026-12-10T14:00:00Z",
         "installed_by": {"id": "system", "name": "Platform", "kind": "system"},
     }
     id: str
     name: str
+    label: str = Field(description="the name to show: a plugin that ships with the platform has one, else `name`")
     version: str
     description: str
     kinds: list[PluginKindId]
@@ -94,6 +104,8 @@ class Plugin(Contract):
     error: str | None = Field(None, description="why it failed to load")
     permissions: list[PluginPermission]
     requires: list[str] = Field(default_factory=list, description="ids of the plugins it builds on")
+    needs: str = Field("", description="what the server must have besides Python packages")
+    adds: list[PluginContents] = Field(description="what it adds, by kind; empty while it is not loaded, when unknown")
     installed_at: datetime
     installed_by: UserRef
 
@@ -154,6 +166,7 @@ class AvailablePlugin(Contract):
         "description": "What the plugin adds.",
         "installed": False,
         "needs": "",
+        "adds": [PluginContents.EXAMPLE],
         "can_install": True,
         "cannot_install_reason": "",
         "install_state": "idle",
@@ -167,6 +180,7 @@ class AvailablePlugin(Contract):
     description: str
     installed: bool = Field(description="a registered plugin matches it")
     needs: str = Field("", description="what the server must have besides Python packages")
+    adds: list[PluginContents] = Field(description="what it is known to add; its description says the rest")
     can_install: bool = Field(description="POST /plugins/available/{name}/install works on this server")
     cannot_install_reason: str = Field("", description="why not, when it does not")
     install_state: Literal["idle", "installing", "installed", "failed"] = Field(

@@ -1,53 +1,30 @@
 // The plugins that ship with the platform and are not installed yet (GET /plugins/available), each with an Install
 // button. An installation runs on the server; the list is asked again until it ends. A server that cannot install says
-// why, and the operator's command is always there to copy.
+// why, and a plugin's info has the operator's command to copy.
 import { useEffect, useRef, useState } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, LinearProgress, Typography } from '@mui/material';
+import { Alert, Box, Button, LinearProgress, Typography } from '@mui/material';
 import { Panel, useConfirm } from '../../components/ui';
-import CodeBlock from '../../components/ui/CodeBlock';
 import { errorText, useApiData } from '../../hooks/useApiData';
 import { getAvailablePlugins, installAvailablePlugin } from './api';
 import { installing, justInstalled } from './availability';
+import PluginInfo from './PluginInfo';
+import PluginRow from './PluginRow';
 
 const POLL_MS = 2000;
 
-function AvailablePlugin({ plugin, onInstall }) {
+function InstallButton({ plugin, onInstall }) {
   const busy = plugin.install_state === 'installing';
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{plugin.label}</Typography>
-          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{plugin.description}</Typography>
-          {plugin.needs && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Needs {plugin.needs}</Typography>}
-        </Box>
-        {plugin.can_install && (
-          <Button size="small" variant="contained" disabled={busy} aria-label={`Install ${plugin.label}`} onClick={() => onInstall(plugin)}>
-            {busy ? 'Installing…' : 'Install'}
-          </Button>
-        )}
-      </Box>
-      {busy && <LinearProgress aria-label={`Installing ${plugin.label}`} />}
-      {plugin.install_state === 'failed' && (
-        <Alert severity="error" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>Could not install it: {plugin.install_message}</Alert>
-      )}
-      {!plugin.can_install && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{plugin.cannot_install_reason}</Typography>}
-      <Accordion disableGutters elevation={0} sx={{ '&::before': { display: 'none' } }}>
-        <AccordionSummary sx={{ minHeight: 0, p: 0, '& .MuiAccordionSummary-content': { m: 0 } }}>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary', textDecoration: 'underline' }}>Install it by hand</Typography>
-        </AccordionSummary>
-        <AccordionDetails sx={{ p: '6px 0 0' }}>
-          <CodeBlock title="Install" code={plugin.install_command} />
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>In a Docker image, build with PLUGINS=&quot;{plugin.name}&quot; (see backend/Dockerfile).</Typography>
-        </AccordionDetails>
-      </Accordion>
-    </Box>
+  return plugin.can_install && (
+    <Button size="small" variant="contained" disabled={busy} aria-label={`Install ${plugin.label}`} onClick={() => onInstall(plugin)} sx={{ flexShrink: 0 }}>
+      {busy ? 'Installing…' : 'Install'}
+    </Button>
   );
 }
 
 export default function AvailablePlugins({ onInstalled }) {
-  const { data, refreshing, reload } = useApiData(getAvailablePlugins);
+  const { data, error: loadError, refreshing, reload } = useApiData(getAvailablePlugins);
   const [error, setError] = useState('');
+  const [openName, setOpenName] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   const before = useRef(null);
 
@@ -81,12 +58,28 @@ export default function AvailablePlugins({ onInstalled }) {
   };
 
   const missing = (data || []).filter((p) => !p.installed);
-  if (!missing.length && !error) return null;
+  const open = missing.find((p) => p.name === openName);
   return (
-    <Panel title="Available to install" bodySx={{ p: '10px 14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <Panel title={data ? `Available to install (${missing.length})` : 'Available to install'}>
       {confirmDialog}
       {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
-      {missing.map((p) => <AvailablePlugin key={p.name} plugin={p} onInstall={install} />)}
+      {!data && !loadError && <LinearProgress />}
+      {!data && loadError && <Alert severity="error">Could not load the list: {loadError}</Alert>}
+      {data && !missing.length && <Typography variant="body2" color="text.secondary">Every plugin that ships with Modelwright is installed.</Typography>}
+      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {missing.map((p) => (
+          <PluginRow key={p.name} id={p.name} label={p.label} description={p.description} onOpen={() => setOpenName(p.name)}
+            control={<InstallButton plugin={p} onInstall={install} />}>
+            {p.needs && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Needs {p.needs}</Typography>}
+            {p.install_state === 'installing' && <LinearProgress aria-label={`Installing ${p.label}`} />}
+            {p.install_state === 'failed' && (
+              <Alert severity="error" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>Could not install it: {p.install_message}</Alert>
+            )}
+            {!p.can_install && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{p.cannot_install_reason}</Typography>}
+          </PluginRow>
+        ))}
+      </Box>
+      {open && <PluginInfo plugin={open} state="Not installed" control={<InstallButton plugin={open} onInstall={install} />} onClose={() => setOpenName(null)} />}
     </Panel>
   );
 }
