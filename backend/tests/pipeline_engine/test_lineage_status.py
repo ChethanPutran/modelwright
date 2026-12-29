@@ -48,6 +48,13 @@ def test_nothing_changed_is_current_and_unhashed_inputs_are_unknown() -> None:
     assert all(n["changed_inputs"] == [] for n in out["nodes"])
 
 
+def test_a_pinned_graph_revision_is_always_current() -> None:
+    graph = _graph(("/d/a", "/m/1", "h"), ("mg_1@sha256:r1", "/m/1", None), ("mg_1", "/m/2", None))
+    graph["nodes"] = [{**n, "kind": "model_graph" if n["uri"].startswith("mg_") else n.get("kind")} for n in graph["nodes"]]
+    status = {n["uri"]: n["status"] for n in lineage_status.with_status(graph, {"/d/a": "h"})["nodes"]}
+    assert status["/m/1"] == "current" and status["/m/2"] == "unknown"  # a graph without its revision may have changed
+
+
 def test_stale_beats_unknown() -> None:
     graph = _graph(("/d/a", "/m/1", "h"), ("/d/b", "/m/1", None))
     out = lineage_status.with_status(graph, {"/d/a": "changed", "/d/b": "x"})
