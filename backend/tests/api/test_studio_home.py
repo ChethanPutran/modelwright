@@ -246,6 +246,27 @@ def test_tour_explains_how_to_use_every_sidebar_row(client: TestClient) -> None:
     assert all(f["how"] for k in expected for f in steps[k])
 
 
+def test_the_tour_shows_compute_and_settings_to_platform_admins_only(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.core.tenancy.identity import auth
+
+    token = auth.new_token()
+    monkeypatch.setattr(settings, "API_TOKENS", auth.hash_token(token))
+    admin = {"Authorization": f"Bearer {token}"}
+    store = identity.get_identity_store()
+    dev = asyncio.run(store.create_user("Dev", "developer"))
+    dev_token, _ = asyncio.run(store.create_token(dev["id"], "t"))
+
+    def tools(headers: dict[str, str]) -> list[str]:
+        steps = client.get(f"{API}/onboarding/tour", headers=headers).json()["steps"]
+        return [f["target"] for f in next(s for s in steps if s["target"] == "tools")["features"]]
+
+    assert {"compute", "settings"} <= set(tools(admin))
+    member = tools({"Authorization": f"Bearer {dev_token}"})
+    assert "compute" not in member and "settings" not in member and "search" in member
+
+
 def test_tour_opens_known_pages_and_names_controls_that_exist(client: TestClient) -> None:
     pages = set(re.findall(r"\{ id: '([^']+)'", (FRONTEND / "navigation" / "sections.js").read_text(encoding="utf-8")))
     steps = _tour_steps(client)

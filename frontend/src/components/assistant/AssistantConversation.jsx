@@ -11,6 +11,7 @@ import { errorText } from '../../utils/plannedAction';
 import { plural } from '../../pages/ModelStudio/components/views/viewUtils.js';
 import { getConversation, patchProposal, startConversation, streamMessage } from '../../pages/ModelStudio/api.js';
 import { pendingUserMessage, streamingText, withoutMessage, withProposal, withReply, withStreamedText } from '../../pages/ModelStudio/assistantMessages.js';
+import usePermissions from '../../hooks/usePermissions.js';
 
 // Where a refusal is put right.
 const REMEDY = { 501: { to: '/plugins', label: 'Open Plugins' }, 503: { to: '/settings', label: 'Open Settings' } };
@@ -110,7 +111,8 @@ export default function AssistantConversation({ context, resumeId = null, focusS
   const [notice, setNotice] = useState(null);
   const end = useRef(null);
   const input = useRef(null);
-  const fail = (err) => setNotice({ text: errorText(err), remedy: REMEDY[err?.httpStatus] });
+  const admin = usePermissions().can('admin', true); // Plugins and Settings, the remedies, are admin screens
+  const fail = (err) => setNotice({ text: errorText(err), remedy: admin ? REMEDY[err?.httpStatus] : undefined });
 
   useEffect(() => {
     let alive = true;

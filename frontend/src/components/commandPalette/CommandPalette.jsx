@@ -5,7 +5,8 @@ import { Box, Dialog, InputBase, LinearProgress, Typography } from '@mui/materia
 import { Person as PersonIcon } from '@mui/icons-material';
 import DesignIcon from '../ui/DesignIcon.jsx';
 import { useNavigate } from 'react-router-dom';
-import { PAGES, itemHref } from '../../navigation/sections.js';
+import { PAGES, forRole, itemHref } from '../../navigation/sections.js';
+import usePermissions from '../../hooks/usePermissions.js';
 import { OPEN_PALETTE_EVENT } from './openPalette.js';
 import { objectPath } from '../../navigation/objectRoutes';
 import { errorText, PLANNED_ACTION_TEXT, runAction } from '../../utils/plannedAction';
@@ -43,6 +44,7 @@ function Row({ item, active, onHover, onOpen }) {
 function Palette({ onClose, isDarkMode, onToggleTheme }) {
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const admin = usePermissions().can('admin', true); // Compute and Settings are offered to platform admins only
   const [result, setResult] = useState({ key: '', groups: [], error: null });
   const [active, setActive] = useState(0);
   const [notice, setNotice] = useState(null);
@@ -63,7 +65,7 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
 
   const groups = useMemo(() => {
     const out = searching && result.key === key ? result.groups.filter((g) => g.items.length) : [];
-    const pages = scope === 'all' ? matchPages(PAGES, q) : [];
+    const pages = scope === 'all' ? matchPages(forRole(PAGES, admin), q) : [];
     if (pages.length) {
       out.push({ kind: 'goto', label: 'Go to', items: pages.map((p) => ({ id: `page:${p.id}`, kind: 'page', label: p.label, href: itemHref(p) })) });
     }
@@ -73,7 +75,7 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
       out.push({ kind: 'appearance', label: 'Appearance', items: [{ id: 'appearance', kind: 'page', label: appearance, run: onToggleTheme }] });
     }
     return out;
-  }, [searching, result, key, scope, q, isDarkMode, onToggleTheme]);
+  }, [searching, result, key, scope, q, isDarkMode, onToggleTheme, admin]);
   const flat = groups.flatMap((g) => g.items);
   const current = Math.min(active, Math.max(flat.length - 1, 0));
 

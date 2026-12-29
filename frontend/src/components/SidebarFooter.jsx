@@ -11,6 +11,7 @@ import { openCommandPalette } from './commandPalette/openPalette.js';
 import { apiService } from '../services/api.jsx';
 import { signOutUser } from '../services/auth.js';
 import { useApiData } from '../hooks/useApiData.js';
+import usePermissions from '../hooks/usePermissions.js';
 
 const iconSx = { color: 'text.secondary', width: 32, height: 32 };
 
@@ -20,6 +21,7 @@ export default function SidebarFooter({ status, dotColor, onNavigate }) {
   const [anchor, setAnchor] = useState(null);
   const [editing, setEditing] = useState(false);
   const go = (fn) => () => { fn(); onNavigate?.(); };
+  const admin = usePermissions().can('admin', true); // Compute and Settings are for platform admins
 
   // Single sign-on and the bootstrap admin have no profile of their own to edit (the server refuses the same).
   const editable = Boolean(me?.user_id) && me?.via === 'token';
@@ -43,18 +45,22 @@ export default function SidebarFooter({ status, dotColor, onNavigate }) {
         </ButtonBase>
       )}
       <Box data-tour="tools" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: '4px' }}>
-        <Tooltip title={status?.label || 'Machine'} placement="top">
-          <IconButton data-tour="compute" aria-label={status?.label || 'Machine'} onClick={go(() => navigate('/compute'))} sx={{ ...iconSx, position: 'relative' }}>
-            <MemoryOutlined fontSize="small" />
-            <Box component="span" sx={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: '50%', bgcolor: dotColor || 'text.disabled', border: 1, borderColor: 'background.paper' }} />
-          </IconButton>
-        </Tooltip>
+        {admin && (
+          <Tooltip title={status?.label || 'Machine'} placement="top">
+            <IconButton data-tour="compute" aria-label={status?.label || 'Machine'} onClick={go(() => navigate('/compute'))} sx={{ ...iconSx, position: 'relative' }}>
+              <MemoryOutlined fontSize="small" />
+              <Box component="span" sx={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: '50%', bgcolor: dotColor || 'text.disabled', border: 1, borderColor: 'background.paper' }} />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title="Search (⌘K)" placement="top">
           <IconButton data-tour="search" aria-label="Search" onClick={go(openCommandPalette)} sx={iconSx}><SearchOutlined fontSize="small" /></IconButton>
         </Tooltip>
-        <Tooltip title="Settings" placement="top">
-          <IconButton data-tour="settings" aria-label="Settings" onClick={go(() => navigate('/settings'))} sx={iconSx}><SettingsOutlined fontSize="small" /></IconButton>
-        </Tooltip>
+        {admin && (
+          <Tooltip title="Settings" placement="top">
+            <IconButton data-tour="settings" aria-label="Settings" onClick={go(() => navigate('/settings'))} sx={iconSx}><SettingsOutlined fontSize="small" /></IconButton>
+          </Tooltip>
+        )}
         <HelpMenu onNavigate={onNavigate} buttonSx={iconSx} />
       </Box>
 

@@ -83,14 +83,14 @@ export const OTHER_PAGES = [
   { id: 'federated', label: 'Federated', path: '/federated', item: 'recipes' },
   { id: 'bundles', label: 'Bundles', path: '/bundles', item: 'overview' },
   { id: 'classroom', label: 'Classroom', path: '/classroom', item: 'overview' },
-  { id: 'compute', label: 'Compute', path: '/compute', item: null },
+  { id: 'compute', label: 'Compute', path: '/compute', item: null, admin: true },
   { id: 'team', label: 'Team', path: '/team', item: null },
   { id: 'secrets', label: 'Secrets', path: '/secrets', item: null },
   { id: 'plugins', label: 'Plugins', path: '/plugins', item: null },
   { id: 'audit', label: 'Audit log', path: '/audit', item: null },
   { id: 'sdk', label: 'API & SDK', path: '/sdk', item: null },
   { id: 'access', label: 'Access', path: '/access', item: null },
-  { id: 'settings', label: 'Settings', path: '/settings', item: null },
+  { id: 'settings', label: 'Settings', path: '/settings', item: null, admin: true },
 ];
 
 // The project menu's rows below the projects (the sidebar's project button): pages about the open project as a whole.
@@ -105,8 +105,14 @@ export const HOME_PLATFORM = [
   { id: 'datasets', label: 'Datasets', icon: 'listLines', path: '/datasets' },
   { id: 'studio', label: 'Model Studio', icon: 'graphNodes', path: '/studio/models' },
   { id: 'access', label: 'Access', icon: 'settingsAccess', path: '/access' },
-  { id: 'settings', label: 'Settings', icon: 'gear', path: '/settings' },
+  { id: 'settings', label: 'Settings', icon: 'gear', path: '/settings', admin: true },
 ];
+
+// Compute and Settings are for platform admins (the server refuses everyone else), so `admin: true` rows are left out
+// of what other people are offered: the sidebar footer, the Platform rows, the settings pane and the command palette.
+
+/** The rows a person sees: every row for a platform admin, else the rows not marked `admin`. */
+export const forRole = (items, isAdmin) => (isAdmin ? items : items.filter((item) => !item.admin));
 
 /** A section's rows as the sidebar shows them: a row's children follow it while the row or one of them is active. */
 export const visibleRows = (section, activeId) => section.items.flatMap((item) => {
@@ -202,11 +208,11 @@ export function pageTitle(pathname, search, storedTab = 0) {
 
 // The "Workspace settings" list pane of the admin screens (Compute, Team, Secrets, Plugins, Audit log, API and SDK).
 export const WORKSPACE_SETTINGS = [
-  { id: 'compute', label: 'Compute', path: '/compute' },
+  { id: 'compute', label: 'Compute', path: '/compute', admin: true },
   { id: 'team', label: 'Team', path: '/team' },
   { id: 'secrets', label: 'Secrets', path: '/secrets' },
   { id: 'plugins', label: 'Plugins', path: '/plugins' },
   { id: 'audit', label: 'Audit log', path: '/audit' },
   { id: 'sdk', label: 'API and SDK', path: '/sdk' },
 ];
-export const WORKSPACE_SETTINGS_MORE = [{ id: 'settings', label: 'Preferences…', path: '/settings' }];
+export const WORKSPACE_SETTINGS_MORE = [{ id: 'settings', label: 'Preferences…', path: '/settings', admin: true }];
