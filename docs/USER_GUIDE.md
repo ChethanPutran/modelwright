@@ -253,6 +253,9 @@ latest run beside it. Its name is its steps; change it there with **Rename…**.
 change updates that pipeline and keeps the earlier revision. **Save** on the canvas names it, before or after a run. Steps
 you added but have not run or saved are kept in this browser; the Pipelines list shows a link back to them.
 
+**Run** on a saved pipeline starts it directly and opens the run's log. Changes you have not saved are saved first, as a new
+revision, so the run and the pipeline match. Your unsaved canvas is not touched.
+
 ## Pipeline page
 
 Saved pipelines → **Details** (or the command palette, *Pipelines*) opens one page for a pipeline: its revisions, the recipes its steps name and the revision each pins, its runs with the revision and recipe each used, the sweeps of those recipes, the automations that start or watch it, and the files its newest run wrote with their status.

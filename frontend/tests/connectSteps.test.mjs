@@ -44,23 +44,6 @@ test('a refused arrow says why', () => {
   assert.match(plan('c', 'd').message, /needs model/);
 });
 
-test('a saved pipeline copied into the builder keeps its arrows as the inputs they feed', async () => {
-  const { wireSavedEdges } = await import('../src/pages/Dashboard/components/builder/connect.js');
-  const withLiteral = stages.map((s) => (s.id === 'd' ? { ...s, config: { model_path: '/models/m' } } : s));
-  const { stages: wired, skipped } = wireSavedEdges(withLiteral,
-    [{ source: 'c', target: 'p' }, { source: 'p', target: 't' }, { source: 't', target: 'd' }], defs);
-  assert.equal(wired.find((s) => s.id === 'p').config.input_path, '@stage:c:raw_data');
-  assert.equal(wired.find((s) => s.id === 't').config.dataset_path, '@stage:p:clean_data');
-  // an input the step already sets is kept, and the arrow is reported as not kept
-  assert.equal(wired.find((s) => s.id === 'd').config.model_path, '/models/m');
-  assert.deepEqual(skipped, [{ source: 't', target: 'd' }]);
-  // the stages passed in are not changed
-  assert.deepEqual(stages.find((s) => s.id === 'p').config, {});
-  // a reference already in place counts as the arrow
-  const again = wireSavedEdges(wired, [{ source: 'c', target: 'p' }], defs);
-  assert.deepEqual(again.skipped, []);
-});
-
 test('an evaluation may precede a step it hands no data: the arrow only orders them (its run_if reads the criteria)', () => {
   const gateDefs = [...defs, { id: 'eval', gatesLaterSteps: true, produces: [{ kind: 'report', key: 'report_path' }], fields: [{ key: 'model_path', type: 'artifact', accept: ['model'] }] }];
   const gateStages = [...stages, { id: 'e', type: 'eval', name: 'Evaluate', config: {} }];
@@ -68,12 +51,4 @@ test('an evaluation may precede a step it hands no data: the arrow only orders t
   assert.deepEqual(result, { ok: true, field: null, value: null, orderOnly: true });
   // A step that is not a gate still needs an input of its kind.
   assert.equal(planConnection({ source: 'd', target: 'e', stages: gateStages, edges: [], defs: gateDefs }).ok, false);
-});
-
-test('a saved order-only arrow copied into the builder is reported as not kept, not a crash', async () => {
-  const { wireSavedEdges } = await import('../src/pages/Dashboard/components/builder/connect.js');
-  const gateDefs = [...defs, { id: 'eval', gatesLaterSteps: true, produces: [{ kind: 'report', key: 'report_path' }], fields: [{ key: 'model_path', type: 'artifact', accept: ['model'] }] }];
-  const gateStages = [...stages, { id: 'e', type: 'eval', name: 'Evaluate', config: {} }];
-  const { skipped } = wireSavedEdges(gateStages, [{ source: 'e', target: 'd' }], gateDefs);
-  assert.deepEqual(skipped, [{ source: 'e', target: 'd' }]);
 });

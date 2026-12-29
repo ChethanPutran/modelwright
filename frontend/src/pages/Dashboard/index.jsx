@@ -25,7 +25,6 @@ import { getPipelineEdges } from '../../utils/pipelineEdges';
 import { documentFromStages } from './components/builder/canvasModel';
 import { createDefinition, getDefinition, saveDefinition } from './components/builder/api';
 import { copiedFrom, saveCanvas } from './components/builder/savedCanvas';
-import { wireSavedEdges } from './components/builder/connect';
 
 import { useWebSocketContext } from '../../context/useWebSocketContext';
 import { usePipelineHistory } from '../../hooks/usePipelineHistory';
@@ -149,6 +148,23 @@ const Dashboard = () => {
     return link;
   }, [pipeline, savedLink, setSavedLink, setPipeline]);
 
+  // Open the run's log, which says what each step is doing, including that it is waiting for a compute unit.
+  const openRun = useCallback((executionId) => {
+    runs.refresh();
+    if (executionId) navigate(`/dashboard?tab=logs&run=${encodeURIComponent(executionId)}`);
+    else setCurrentTab(1);
+  }, [runs, navigate, setCurrentTab]);
+
+  // Run a saved pipeline as the server stores it; the unsaved canvas is not touched.
+  const handleRunSaved = useCallback(async (definition) => {
+    const result = await execution.run(definition.id, { asSaved: true });
+    if (result.ok) {
+      notify(`"${definition.name}" started`, 'success');
+      openRun(result.executionId);
+    } else notify(`Pipeline execution failed: ${result.reason || 'no reason given'}`, 'error');
+    return result;
+  }, [execution, notify, openRun]);
+
   const handleRun = useCallback(async () => {
     let pipelineId = copiedFrom(pipeline);
     let unsaved = null; // why the pipeline could not be saved: it runs all the same
@@ -170,16 +186,13 @@ const Dashboard = () => {
           return Object.fromEntries(entries);
         });
       }
-      runs.refresh();
-      // Open the run's log, which says what each step is doing, including that it is waiting for a compute unit.
-      if (result.executionId) navigate(`/dashboard?tab=logs&run=${encodeURIComponent(result.executionId)}`);
-      else setCurrentTab(1);
+      openRun(result.executionId);
     }
     else if (result.reason === 'empty')
       notify('Please add stages to the pipeline first', 'warning');
     else notify(`Pipeline execution failed: ${result.reason || 'no reason given'}`, 'error');
     return result;
-  }, [execution, keepCanvas, notify, pipeline, runs, setRunStages, setCurrentTab, navigate]);
+  }, [execution, keepCanvas, notify, pipeline, openRun, setRunStages]);
 
   // Saved twice: in this browser's history, and as a saved pipeline of the project (POST /pipelines/definitions).
   const handleSave = useCallback(
@@ -304,35 +317,6 @@ const Dashboard = () => {
     [runStages, notify, setPipeline, setCurrentTab]
   );
 
-  // Run a saved pipeline: copy its steps into the builder (registering their jobs) and leave the saved view.
-  const handleCopyDefinition = useCallback(
-    async (definition) => {
-      const known = (definition?.document?.nodes || []).filter((n) => STAGE_DEFINITIONS.some((d) => d.id === n.type));
-      const stages = known.map((n) => {
-        const def = STAGE_DEFINITIONS.find((d) => d.id === n.type);
-        return { id: n.id, type: n.type, name: n.name, description: `${def.name} stage`, config: n.settings || {}, color: def.color, position: n.position, summary: n.summary, status: 'pending', progress: 0, definitionId: definition.id };
-      });
-      // The saved arrows become the inputs of the steps they point to, which is how the builder keeps an arrow.
-      const wired = wireSavedEdges(stages, definition?.document?.edges, STAGE_DEFINITIONS);
-      notify(`Copying "${definition.name}" into the builder…`, 'info');
-      const rehydrated = await rehydrateJobs(wired.stages);
-      setPipeline(rehydrated);
-      if (routePipelineId) {
-        navigate('/dashboard?tab=builder', { replace: true });
-      } else {
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete('pipeline');
-          return next;
-        }, { replace: true });
-      }
-      const skipped = (definition?.document?.nodes || []).length - known.length;
-      const arrows = wired.skipped.length;
-      notify(`Copied into the builder${skipped ? ` (${skipped} step${skipped > 1 ? 's' : ''} without a builder stage left out)` : ''}${arrows ? ` (${arrows} arrow${arrows > 1 ? 's' : ''} could not be kept: their step already has that input set)` : ''}: press Run to start it`, arrows ? 'warning' : 'success');
-    },
-    [notify, setPipeline, setSearchParams, routePipelineId, navigate]
-  );
-
   // After a refresh (or backend restart) make sure every stage's job still
   // exists on the backend; re-create the ones that don't and sync statuses.
   const reconciled = React.useRef(false);
@@ -384,7 +368,7 @@ const Dashboard = () => {
           executionLogs={execution.executionLogs}
           definitionId={routePipelineId || searchParams.get('pipeline')}
           pathRoute={Boolean(routePipelineId)}
-          onCloseDefinition={handleCopyDefinition}
+          onRunSaved={handleRunSaved}
           onOpenRuns={() => setCurrentTab(1)}
         />
         </SectionBoundary>
