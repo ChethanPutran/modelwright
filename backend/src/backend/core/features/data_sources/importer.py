@@ -145,7 +145,7 @@ async def import_with_connector(
     project_id: str,
     progress: JobProgress,
 ) -> dict[str, Any]:
-    """Fetch a dataset of a Kaggle, OpenML or torchvision connector into staging and store it; returns the new
+    """Fetch a dataset of a hub with a connector into staging and store it; returns the new
     dataset's metadata. The size cap is checked as the connector reports bytes; a stopped job removes its staging."""
     ref = connector.check_ref(ref)
     staging = store.root / STAGING / progress.job_id

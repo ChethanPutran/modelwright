@@ -25,7 +25,7 @@ export default function SourcesPane({ providers, connections, selected, browsing
             sx={{
               display: 'flex', gap: '8px', alignItems: 'center', p: '7px 10px', borderRadius: '7px', justifyContent: 'flex-start', fontFamily: 'inherit', fontSize: 13, lineHeight: 'normal',
               bgcolor: active ? 'primary.main' : 'transparent', color: active ? 'primary.contrastText' : 'text.primary',
-              opacity: available || p.status === 'plugin' ? 1 : 0.55, '&:hover': { bgcolor: active ? 'primary.main' : 'action.hover' },
+              opacity: available || p.status === 'plugin' ? 1 : 0.55, '&.Mui-disabled': { pointerEvents: 'auto', cursor: 'default' }, '&:hover': { bgcolor: active ? 'primary.main' : 'action.hover' },
             }}
           >
             <SourceBadge code={p.badge} colorKey={p.id} color={p.badge_color} />

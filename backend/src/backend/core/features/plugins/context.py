@@ -246,7 +246,7 @@ class PluginContext:
 
     def register_connector(self, hub: DatasetHub) -> None:
         """Add a dataset hub (kind ``connector``) to the Data sources screen: search, details and import go to the
-        hub's connector, as for Kaggle and OpenML."""
+        hub's connector (see ``plugins/modelwright-hubs``)."""
         self._require_kind("connector")
         self._add_undo(lambda: add_hub(hub), f"data source {hub.id!r}")
 

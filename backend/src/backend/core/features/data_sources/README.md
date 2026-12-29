@@ -21,7 +21,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 - `__init__.py`: Data sources (d21 "DataSources", D22 §3.2): the provider catalog, the project's storage connections with a live status check, and the Hugging Face Hub (search, details, import into ``core/engines/datasets``).
 - `connection_rules.py`: What a storage connection may be (ISS-0245): the provider must be a built storage kind, the URI must fit it, a local folder must lie where steps may read, and credentials are only ever named by secret (never held here).
 - `connections.py`: Live status of storage connections: each listed connection is checked when the list is read.
-- `connectors.py`: Dataset hubs other than Hugging Face: Kaggle, OpenML and the torchvision built-in datasets.
+- `connectors.py`: Dataset hubs other than Hugging Face: the torchvision built-in datasets, and the hubs plugins add (Kaggle and OpenML are in ``plugins/modelwright-hubs``).
 - `hub.py`: The Hugging Face Hub, read through its public HTTP APIs (search, repository info, the dataset viewer).
 - `image_folder.py`: Turning imported Hub Parquet files with an image column into an image folder (ISS-0150).
 - `image_text.py`: Turning imported Hub Parquet files with an image column and a caption column into an ``image_text`` dataset (D24).
@@ -38,7 +38,7 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 
 ### Depends on
 
-`engines.data_collection`, `engines.datasets`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`, `platform.settings_catalog`, `tenancy.secrets`
+`engines.data_collection`, `engines.datasets`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.first_party`, `platform.job_progress`, `platform.settings_catalog`, `tenancy.secrets`
 
 ### Imported by
 
@@ -53,6 +53,8 @@ Importing a picked set of files from a connection is ``importer.import_from_stor
 - `backend/tests/api/test_data_job_secret_on_worker.py`
 - `backend/tests/api/test_data_jobs.py`
 - `backend/tests/api/test_data_sources.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/hubs/test_hubs.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 
 <!-- module-facts:end -->

@@ -28,7 +28,7 @@ class FirstPartyPlugin:
 
     @property
     def install(self) -> str:
-        return f"cd backend && uv sync --extra cpu --extra cloud-storage --extra hubs --extra {self.extra}"
+        return f"cd backend && uv sync --extra cpu --extra cloud-storage --extra {self.extra}"
 
     @property
     def docker(self) -> str:
@@ -274,6 +274,13 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
                 "images": "Image-caption pairs",
             },
         },
+    ),
+    FirstPartyPlugin(
+        "hubs",
+        "Dataset hubs",
+        "connector",
+        "Search and import datasets from Kaggle and OpenML.",
+        provides={"connector": {"kaggle": "Kaggle", "openml": "OpenML"}},
     ),
 )
 

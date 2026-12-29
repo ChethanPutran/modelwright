@@ -24,6 +24,7 @@ from backend.core.engines.ml.training.finetuning_methods import METHODS
 from backend.core.engines.ml.training.programs import PROGRAMS
 from backend.core.engines.model_studio.components import COMPONENTS
 from backend.core.features.data_pipelines.steps import STEPS
+from backend.core.features.data_sources.connectors import PLUGIN_HUBS
 from backend.core.features.plugins.context import PluginContext, PluginError
 from backend.core.features.plugins.manifest import MANIFEST_FILE
 from backend.core.features.plugins.registry import PluginRegistry
@@ -79,7 +80,7 @@ def without_plugin_entries(kind: str) -> Iterator[None]:
     counts them as loaded, and the tests after this one would miss them."""
     entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
                "training_backend": BACKENDS._entries, "training_program": PROGRAMS._entries,
-               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS, "scraper": SCRAPER_CLASSES}[kind]  # fmt: skip
+               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS, "scraper": SCRAPER_CLASSES, "connector": PLUGIN_HUBS}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
     before = dict(entries)
     for key in before:

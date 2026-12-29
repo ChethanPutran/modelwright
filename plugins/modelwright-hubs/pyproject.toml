@@ -1,0 +1,21 @@
+[project]
+name = "modelwright-hubs"
+version = "0.1.0"
+description = "Modelwright plugin: datasets from Kaggle and OpenML"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`).
+dependencies = [
+    "kaggle>=2.2.6",
+    "openml>=0.15.2",
+]
+
+[project.entry-points."modelwright.plugins"]
+hubs = "modelwright_hubs.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_hubs"

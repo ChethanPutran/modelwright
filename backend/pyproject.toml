@@ -86,6 +86,7 @@ plugin-vision = ["modelwright-vision"]
 plugin-generative = ["modelwright-generative"]
 plugin-llm = ["modelwright-llm"]
 plugin-scrapers = ["modelwright-scrapers"]
+plugin-hubs = ["modelwright-hubs"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -93,10 +94,6 @@ cloud-storage = [
 ]
 diffusion = [
     "diffusers>=0.43",
-]
-hubs = [
-    "kaggle>=2.2.6",
-    "openml>=0.15.2",
 ]
 
 [project.scripts]
@@ -150,6 +147,7 @@ modelwright-vision = { path = "../plugins/modelwright-vision", editable = true }
 modelwright-generative = { path = "../plugins/modelwright-generative", editable = true }
 modelwright-llm = { path = "../plugins/modelwright-llm", editable = true }
 modelwright-scrapers = { path = "../plugins/modelwright-scrapers", editable = true }
+modelwright-hubs = { path = "../plugins/modelwright-hubs", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

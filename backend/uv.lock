@@ -591,10 +591,6 @@ gpu = [
     { name = "torch", version = "2.14.0", source = { registry = "https://pypi.org/simple" } },
     { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" } },
 ]
-hubs = [
-    { name = "kaggle" },
-    { name = "openml" },
-]
 kubernetes = [
     { name = "kubernetes" },
 ]
@@ -609,6 +605,9 @@ plugin-generative = [
 ]
 plugin-graph = [
     { name = "modelwright-graph" },
+]
+plugin-hubs = [
+    { name = "modelwright-hubs" },
 ]
 plugin-llm = [
     { name = "modelwright-llm" },
@@ -676,7 +675,6 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.168.2" },
     { name = "google-cloud-storage", marker = "extra == 'cloud-storage'", specifier = ">=3" },
     { name = "httpx", specifier = "==0.28.1" },
-    { name = "kaggle", marker = "extra == 'hubs'", specifier = ">=2.2.6" },
     { name = "kubernetes", marker = "extra == 'kubernetes'", specifier = ">=31" },
     { name = "lightgbm", marker = "extra == 'boosting'", specifier = ">=4.7.0" },
     { name = "mlflow", specifier = ">=3.16.1" },
@@ -684,6 +682,7 @@ requires-dist = [
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
     { name = "modelwright-generative", marker = "extra == 'plugin-generative'", editable = "../plugins/modelwright-generative" },
     { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
+    { name = "modelwright-hubs", marker = "extra == 'plugin-hubs'", editable = "../plugins/modelwright-hubs" },
     { name = "modelwright-llm", marker = "extra == 'plugin-llm'", editable = "../plugins/modelwright-llm" },
     { name = "modelwright-onnx", marker = "extra == 'plugin-onnx'", editable = "../plugins/modelwright-onnx" },
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
@@ -698,7 +697,6 @@ requires-dist = [
     { name = "modelwright-web-text", marker = "extra == 'plugin-web-text'", editable = "../plugins/modelwright-web-text" },
     { name = "numpy", specifier = "==2.4.1" },
     { name = "nvidia-ml-py", specifier = ">=13.580" },
-    { name = "openml", marker = "extra == 'hubs'", specifier = ">=0.15.2" },
     { name = "pandas", specifier = "==2.3.3" },
     { name = "peft", specifier = "==0.18.1" },
     { name = "pillow", specifier = ">=12.3.0" },
@@ -731,7 +729,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "cloud-storage", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "cloud-storage", "diffusion"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3390,6 +3388,21 @@ source = { editable = "../plugins/modelwright-generative" }
 name = "modelwright-graph"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-graph" }
+
+[[package]]
+name = "modelwright-hubs"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-hubs" }
+dependencies = [
+    { name = "kaggle" },
+    { name = "openml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "kaggle", specifier = ">=2.2.6" },
+    { name = "openml", specifier = ">=0.15.2" },
+]
 
 [[package]]
 name = "modelwright-llm"

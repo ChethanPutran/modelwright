@@ -101,7 +101,7 @@ STEPS: list[dict[str, Any]] = [
             _page(
                 "data-sources",
                 "Sources",
-                "Public hubs, such as Hugging Face and OpenML, and your own storage.",
+                "Public hubs, such as the Hugging Face Hub, and your own storage.",
                 _do("Pick a hub on the left and search it.", "Search Hugging Face Hub"),
                 _do("Click Add Connection… to browse your own bucket or folder.", "Add Connection"),
                 _do("Select a result and click Import… to save it as a dataset."),
