@@ -57,9 +57,10 @@ fi
 
 # PyTorch build: cpu (default) or cu (CUDA), the extras in backend/pyproject.toml.
 TORCH_EXTRA="${TORCH_EXTRA:-cpu}"
-# Always installed: GCS and Azure Blob support (artifact store, storage connections) and the Kaggle and OpenML hubs
-# of Data sources. `uv run` syncs exactly the extras it is given, so an extra left out here would be removed at every start.
-EXTRAS=(--extra "$TORCH_EXTRA" --extra cloud-storage --extra hubs)
+# Always installed: GCS and Azure Blob support (artifact store, storage connections) and the plugin with the Kaggle and
+# OpenML hubs of Data sources. `uv run` syncs exactly the extras it is given, so one left out here is removed at every
+# start.
+EXTRAS=(--extra "$TORCH_EXTRA" --extra cloud-storage --extra plugin-hubs)
 export ENVIRONMENT=development
 export DEBUG=true
 
