@@ -100,3 +100,13 @@ test('detail screens link back to the list they were opened from', async () => {
   assert.equal(backLink('/recipes'), null);
   assert.equal(backLink('/studio/models'), null);
 });
+
+test('Compute and Settings are offered to platform admins only', async () => {
+  const { HOME_PLATFORM, PAGES, WORKSPACE_SETTINGS, WORKSPACE_SETTINGS_MORE, forRole } = await import('../src/navigation/sections.js');
+  const ids = (items) => items.map((i) => i.id);
+  for (const items of [PAGES, HOME_PLATFORM, WORKSPACE_SETTINGS, WORKSPACE_SETTINGS_MORE]) {
+    assert.deepEqual(forRole(items, true), items);
+    assert.ok(!ids(forRole(items, false)).some((id) => id === 'compute' || id === 'settings'));
+  }
+  assert.ok(ids(forRole(PAGES, false)).includes('team') && ids(forRole(HOME_PLATFORM, false)).includes('team'));
+});
