@@ -118,6 +118,7 @@ def test_scratch_training_quantization_and_serving_context(raw_corpus, tmp_path)
         ),
         RunHooks(report=lambda p, m, x: messages.append(m), control=control),
     )
+    assert json.loads(json.dumps(result))["params"]["extras"]["ema_decay"] == 0  # open pages get it as JSON (ISS-0650)
     assert result["stopped_early"] is True and result["metrics"]["steps"] < 50
     assert (tmp_path / "model" / "config.json").exists()
     assert any("Step" in m for m in messages)
