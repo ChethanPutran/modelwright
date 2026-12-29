@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -11,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.schemas.capabilities import Capabilities
 from backend.api.schemas.invites import Invite, InviteRequest
+from backend.core.platform import mail
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth, oidc
 from backend.core.tenancy.identity.store import (
@@ -293,6 +295,26 @@ def _accept_url(request: Request, token: str) -> str:
     return f"{base.rstrip('/')}/invite#token={token}"
 
 
+async def _with_link(request: Request, token: str, invite: dict[str, Any]) -> Invite:
+    """The invite with its link, emailed to the person when a mail server is set up. A failed email does not undo the
+    invite: the answer says why, and the admin can pass the link on."""
+    url = _accept_url(request, token)
+    emailed, error = None, None
+    if mail.is_configured():
+        text = (
+            f"{invite['invited_by']['name']} invited you to Modelwright.\n\n"
+            f"Open this link to join. It works once, until {invite['expires_at']:%d %B %Y}:\n{url}\n\n"
+            "Do not forward it: whoever opens it joins in your place. If you did not expect this, ignore it.\n"
+        )
+        try:
+            await asyncio.to_thread(mail.send, invite["email"], "You are invited to Modelwright", text)
+            emailed = True
+        except mail.MailError as exc:
+            emailed, error = False, str(exc)
+            logger.warning("Invite %s was not emailed: %s", invite["id"], exc)
+    return Invite.model_validate({**invite, "accept_url": url, "emailed": emailed, "email_error": error})
+
+
 @router.get("/invites", response_model=list[Invite])
 async def list_invites(principal: Principal = Depends(auth.current_principal)) -> list[Invite]:
     """Open invites (pending, or expired and not yet resent or cancelled)."""
@@ -304,7 +326,7 @@ async def list_invites(principal: Principal = Depends(auth.current_principal)) -
 async def create_invite(
     body: InviteRequest, request: Request, principal: Principal = Depends(auth.current_principal)
 ) -> Invite:
-    """Invite an email address with a role. There is no mail sender: the response's accept_url is the link to send."""
+    """Invite an email address with a role: emailed when a mail server is set up (SMTP_HOST); accept_url is the link."""
     auth.require(principal, "admin")
     try:
         token, invite = await get_identity_store().create_invite(
@@ -321,7 +343,7 @@ async def create_invite(
         summary=f"{invite['email']} · {invite['role']}",
     )
     logger.info("Invite %s (%s) created by %s", invite["id"], invite["role"], principal.subject)
-    return Invite.model_validate({**invite, "accept_url": _accept_url(request, token)})
+    return await _with_link(request, token, invite)
 
 
 @router.post("/invites/accept", status_code=status.HTTP_201_CREATED)
@@ -346,7 +368,7 @@ async def resend_invite(
     except IdentityError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     annotate(request, resource_label=invite["email"], summary=f"{invite['email']} · resent")
-    return Invite.model_validate({**invite, "accept_url": _accept_url(request, token)})
+    return await _with_link(request, token, invite)
 
 
 @router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)

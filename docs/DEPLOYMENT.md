@@ -53,6 +53,23 @@ versions. The backend image has the plugins' source when it is built with the `p
 Set `PLUGINS_INSTALL=false` to turn this off; plugins installed this way are then not loaded either. Spark's Java is
 not a Python package, so in Docker use the `PLUGINS` build argument for it.
 
+## Email
+
+With a mail server set, **Invite…** and **Resend** on the Team screen email the invite link. Without one, or when the
+server refuses the message, the screen shows the link to copy. Put these in the stack's `.env` and run
+`docker compose up -d`:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls        # tls for port 465
+SMTP_USERNAME=you@gmail.com
+SMTP_PASSWORD=                # never your normal password: Gmail needs an app password (2-step verification on)
+MAIL_FROM=                    # e.g. Modelwright <you@gmail.com>; empty = the user name
+```
+
+The link carries the address the admin's browser is on, so send invites from the public address, not `localhost`.
+
 ## Two stacks on one Docker host
 
 When prod and dev (or any two stacks) share a Docker daemon, give them different `DEPLOY_STACK` values in their `.env`

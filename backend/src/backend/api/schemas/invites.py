@@ -21,6 +21,8 @@ class Invite(Contract):
         "sent_at": "2026-12-16T10:00:00Z",
         "expires_at": "2026-12-30T10:00:00Z",
         "accept_url": None,
+        "emailed": None,
+        "email_error": None,
     }
     id: str
     email: str
@@ -30,6 +32,8 @@ class Invite(Contract):
     sent_at: datetime
     expires_at: datetime
     accept_url: str | None = Field(None, description="only in the POST/resend response, once")
+    emailed: bool | None = Field(None, description="in the same responses: sent by email; null = email is not set up")
+    email_error: str | None = Field(None, description="why the email was not sent")
 
 
 class InviteRequest(Contract):

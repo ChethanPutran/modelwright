@@ -1748,8 +1748,9 @@ Manage workspace members and their roles, pending invites and API tokens, and sh
 | `GET /auth/users` | EXTEND the existing response: each user also gets kind, gpu_hours_month and gpu_quota_hours (TeamMember). | identity.user_dict gains kind ('service_account' when created without email by an admin; new column or derived) and the usage fields from the same accounting as GET /compute/costs (core/pipeline/compute). Existing callers keep working (fields only added). |
 
 **New (implemented)**: invites are served by `api/routes/auth.py` from the identity store (table `invites`,
-migration 0012); admins only. There is no mail sender, so the create and resend responses carry `accept_url` once
-(the screen shows it to copy). It opens the UI's `/invite` page (`pages/AcceptInvite.jsx`) on the address the admin's
+migration 0012); admins only. The create and resend responses carry `accept_url` once, and email it when a mail server
+is set (`SMTP_HOST`, `core/platform/mail.py`): `emailed` is true, false with `email_error`, or null when email is not
+set up. The screen shows the link to copy in every case. It opens the UI's `/invite` page (`pages/AcceptInvite.jsx`) on the address the admin's
 browser is on, with the one-time token in the fragment; the page sends it to the open `POST /auth/invites/accept` with a name,
 which creates a local user with the invited role and email and returns their first API token. Resend issues a new
 token (the old link stops working); invites last 14 days. Gaps: ISS-0082.
@@ -1760,14 +1761,13 @@ token (the old link stops working); invites last 14 days. Gaps: ISS-0082.
 |---|---|---|---|
 | `GET /auth/invites` | Pending invites. | list[Invite] | New invites table in the identity store (Alembic revision, core/platform/database/migrations/). Admin only (path is under /auth/, so auth.action_for already treats writes as admin). |
 | `POST /auth/invites` | 'Invite…': invite an email address with a role. | Invite (201) | Stores the invite; on first OIDC sign-in with a matching verified email (identity.upsert path) the user gets the invited role and the invite is marked accepted. Without OIDC, accept_url carries a one-time token that creates a local user and returns an API token. 409 if a user with that email exists. Audit event. |
-| `POST /auth/invites/{invite_id}/resend` | Resend an invite (new token, new sent_at). | Invite | Rotates the invite token. Email delivery needs a mail sender; there is none today. |
+| `POST /auth/invites/{invite_id}/resend` | Resend an invite (new token, new sent_at). | Invite | Rotates the invite token. Emails it like the first. |
 | `DELETE /auth/invites/{invite_id}` | Cancel an invite. |  (204) | Deletes or marks cancelled; the accept link stops working. |
 
 **Open questions**
 
 - The mockup's roles are Owner / Editor / Viewer; the backend has viewer / developer / maintainer / admin. The UI should show the backend roles from GET /auth/config; confirm the mockup labels are only illustrative.
 - Is this screen about platform users (GET /auth/users) or members of the current project (GET /projects/{id}/members)? This contract assumes platform users, since the screen sits under 'Workspace settings'.
-- Invites by email need an SMTP sender, and there is none. Should the first version show the accept link for the admin to copy?
 - Where are GPU quotas set? The mockup shows usage against a quota but no editor; PATCH /auth/users could accept gpu_quota_hours.
 
 ### Secrets
