@@ -39,10 +39,10 @@ None.
 ### Tests
 
 - `backend/tests/audio/test_audio_plugin.py`
-- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_multimodal.py`
+- `backend/tests/scrapers/test_image_scraper.py`
 - `backend/tests/video/test_video_plugin.py`
 - `backend/tests/vision/test_vision_plugin.py`
 - `backend/tests/vision/test_vlm_distributed.py`

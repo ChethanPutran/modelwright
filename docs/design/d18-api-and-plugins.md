@@ -248,7 +248,10 @@ refused. Kind `training_backend` (plugin API 2.1) registers a `Backend` (`regist
 whose `trainer` the training step imports when it trains one of its tasks on one of its data types. The manifest's `requires` (plugin API 2.2) names
 plugins this one builds on: they load first, and it does not load without them (d27 §9). Kind `finetuning` (plugin API 2.3) registers a
 `FinetuningMethod` (`register_finetuning_method`, `ml/training/finetuning_methods.py`) or a `Strategy`
-(`register_finetuning_strategy`, `ml/modalities/text/adapters.py`) of the Fine-tuning step. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+(`register_finetuning_strategy`, `ml/modalities/text/adapters.py`) of the Fine-tuning step. Kind `scraper` (plugin API 2.4)
+registers a `SourceScraper` class (`register_scraper`, `engines/data_collection/sources.py`): a source of the Data
+collection step, with the shared limits, pause and stop. One that `writes_dataset` runs on its own and completes its
+folder in `finish_dataset`. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose
@@ -519,7 +522,7 @@ A hosted index (PyPI-compatible) plus a catalog UI with ratings, verified publis
 | `stage_catalog.py` builders (`_data_collection`, `_preprocessing`, …) | Core `workflow_step` and `connector` manifests, generated from the same pydantic configs (`DataCollectionConfig`, `PreprocessingConfig`, `TrainingConfig`…) via `model_json_schema()` plus `ui` hints |
 | `handlers/registry.py` `build_node_handlers()` | Registry populated from core plugin entry points; `NodeType` enum stays only for v1 compatibility |
 | `artifact_resolver.py` `NODE_OUTPUTS`, `INPUT_FIELDS`, `KIND_ALIASES` | Derived from manifest `ports`; the "nearest upstream producer of a kind" rule is kept as the editor's auto-wiring default |
-| `SCRAPER_CLASSES` | One `connector` manifest per scraper, or one `scrape` connector with a source enum |
+| `SCRAPER_CLASSES` | A plugin kind of its own, `scraper` (built 2026-12-29) |
 | `optimize.SUPPORTED`, deployment `PLANNED_TARGETS` | `exporter`/`workflow_step` and `deployment_target` items; "coming soon" entries carry `status: planned` |
 
 ## 8. Classification

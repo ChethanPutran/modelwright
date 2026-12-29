@@ -53,7 +53,6 @@ None.
 - `backend/tests/audio/test_audio_plugin.py`
 - `backend/tests/audio/test_sequence_templates.py`
 - `backend/tests/audio/test_sound_generation.py`
-- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/generative/test_conditional_generation.py`
@@ -87,6 +86,7 @@ None.
 - `backend/tests/pipeline_engine/test_training_target.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/point_cloud/test_point_cloud_plugin.py`
+- `backend/tests/scrapers/test_image_scraper.py`
 - `backend/tests/timeseries/test_forecasting.py`
 - `backend/tests/timeseries/test_timeseries_plugin.py`
 - `backend/tests/timeseries/test_windows.py`

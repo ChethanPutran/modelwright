@@ -74,6 +74,17 @@ TRAINING_METRICS = {
 # ----------------------------------------------------------------- stages
 
 
+def _missing(kind: str, here: Container[str]) -> list[dict[str, Any]]:
+    """The entries of a kind from first-party plugins that are not installed: listed, disabled, with the plugin to install."""
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided(kind)
+        if name not in here
+    ]
+
+
 def _data_collection() -> dict[str, Any]:
     from backend.core.engines.data_collection.config import DataCollectionConfig
     from backend.core.engines.data_collection.sources import SCRAPER_CLASSES
@@ -87,6 +98,7 @@ def _data_collection() -> dict[str, Any]:
         "images": "images with captions",
     }
     sources = [_opt(sid, f"{cls.name} ({kind_label.get(cls.kind, cls.kind)})") for sid, cls in SCRAPER_CLASSES.items()]
+    sources += _missing("scraper", SCRAPER_CLASSES)
     default_sources = [s for s in ("wikipedia", "arxiv", "web") if s in SCRAPER_CLASSES]
     C = DataCollectionConfig
     return {
@@ -339,17 +351,6 @@ def _missing_programs() -> list[dict[str, Any]]:
         _opt(name, label, disabled=True, note=install_hint(plugin))
         for name, label, plugin in provided("training_program")
         if name not in PROGRAMS
-    ]
-
-
-def _missing_finetuning(kind: str, here: Container[str]) -> list[dict[str, Any]]:
-    """The fine-tuning methods or strategies of first-party plugins that are not installed, disabled, with the plugin."""
-    from backend.core.platform.first_party import install_hint, provided
-
-    return [
-        _opt(name, label, disabled=True, note=install_hint(plugin))
-        for name, label, plugin in provided(kind)
-        if name not in here
     ]
 
 
@@ -1021,7 +1022,7 @@ def _finetuning() -> dict[str, Any]:
             _field("model_name", "…or Hugging Face model", "text", placeholder="e.g., distilgpt2"),
             setting(
                 "method", "Method", "select",
-                options=[_opt(k, METHODS.get(k).label) for k in METHODS] + _missing_finetuning("finetuning_method", METHODS),
+                options=[_opt(k, METHODS.get(k).label) for k in METHODS] + _missing("finetuning_method", METHODS),
             ),
             _field(
                 "strategy_type",
@@ -1029,7 +1030,7 @@ def _finetuning() -> dict[str, Any]:
                 "select",
                 default="lora",
                 options=[_opt(k, STRATEGIES.get(k).label) for k in STRATEGIES]
-                + _missing_finetuning("finetuning_strategy", STRATEGIES),
+                + _missing("finetuning_strategy", STRATEGIES),
                 helperText="Preference and reinforcement learning train with LoRA or the full model",
             ),
             _field("dataset", "Dataset", "artifact", accept=["clean_data", "raw_data"], helperText=UPSTREAM_DATA),

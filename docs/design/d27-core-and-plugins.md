@@ -80,7 +80,7 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 | Plugin | Contents |
 |---|---|
 | `polars`, `spark`, `web-text` | Already plugins |
-| `scrapers` | Wikipedia, arXiv, Gutenberg, Open Library and the image scraper (`engines/data_collection`); the polite HTTP client stays in the core |
+| `scrapers` | Wikipedia, arXiv, Gutenberg, Open Library and the image scraper (done: `plugins/modelwright-scrapers`). The polite HTTP client, the collector, the web crawler, the Hugging Face Hub source and the settings of the step stay in the core |
 | `datagen` | Synthetic data: CTGAN, language-model and diffusion generators, verifiers (`engines/data_generation`, `features/data_generators`) |
 | `labeling` | The labeling tool (`features/labeling`) |
 | `hubs` | Kaggle and OpenML (`data_sources/connectors.py`) |
@@ -110,6 +110,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `stage` | A pipeline stage: config model, handler, inputs and outputs for the artifact resolver, catalog entry | rl, robotics |
 | `training_backend` | An entry of `BACKENDS`: a way to build and train models (plugin API 2.1) | vision |
 | `finetuning` | A method or a strategy of the Fine-tuning step (plugin API 2.3) | llm |
+| `scraper` | A source of the Data collection step (plugin API 2.4) | scrapers |
 | `optimization` | An optimization type | onnx |
 | `execution_backend` | A way to run steps (local is built in) | distributed |
 | `storage_backend` | An artifact store (local is built in) | cloud |
@@ -118,7 +119,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.3, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `optimization`,
+Built so far (plugin API 2.4, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 

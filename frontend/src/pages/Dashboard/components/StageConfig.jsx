@@ -363,8 +363,12 @@ const currentOutputName = (kind) =>
               )}
             >
               {normalizedOptions.map((opt) => (
-                <MenuItem key={String(opt.value)} value={opt.value}>
+                // A chosen one that is not available any more can still be taken out.
+                <MenuItem key={String(opt.value)} value={opt.value} disabled={opt.disabled && !selected.includes(opt.value)}>
                   {opt.label}
+                  {opt.note && (
+                    <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 10 }} />
+                  )}
                 </MenuItem>
               ))}
             </Select>

@@ -51,7 +51,6 @@ None.
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/pipeline_engine/test_metric_series.py`
@@ -61,6 +60,7 @@ None.
 - `backend/tests/rl/test_rl_plugin.py`
 - `backend/tests/robotics/test_robotics_content.py`
 - `backend/tests/sciml/test_sciml_content.py`
+- `backend/tests/scrapers/test_image_scraper.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/timeseries/test_windows.py`

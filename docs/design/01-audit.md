@@ -26,7 +26,7 @@ Status legend:
 
 | Area | Where | Verified by |
 |---|---|---|
-| Multi-source scraping (Wikipedia, arXiv, web crawler, Gutenberg, Open Library), with pause/stop per scraper and a live monitor | `backend/src/backend/core/engines/data_collection/` | tests plus a live run |
+| Multi-source scraping (web crawler and Hugging Face Hub; Wikipedia, arXiv, Gutenberg, Open Library and images in the `modelwright-scrapers` plugin), with pause/stop per scraper and a live monitor | `backend/src/backend/core/engines/data_collection/`, `plugins/modelwright-scrapers` | tests plus a live run |
 | Text preprocessing: normalisation, URL and citation stripping, exact and MinHash/LSH near-duplicate removal, language filter, keywords and entities, chunking, train/validation split | `core/engines/ml/modalities/text/preprocess.py` | tests |
 | Tokenizer training (BPE, WordPiece, Unigram) | `core/engines/ml/modalities/text/tokenizer.py` | tests |
 | LM training: causal or masked objective, from scratch or pretrained; full (also block by block), LoRA, QLoRA (the `modelwright-llm` plugin), prompt or prefix tuning; with pause/stop | `core/engines/ml/modalities/text/trainer.py` | tests and a smoke run |

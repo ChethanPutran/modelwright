@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-scrapers",
+  "version": "0.1.0",
+  "description": "Scrapers of Wikipedia, arXiv, Project Gutenberg, Open Library and images with captions.",
+  "kinds": [
+    "scraper"
+  ],
+  "plugin_api": "2.4"
+}

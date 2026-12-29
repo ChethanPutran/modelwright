@@ -628,6 +628,9 @@ plugin-robotics = [
 plugin-sciml = [
     { name = "modelwright-sciml" },
 ]
+plugin-scrapers = [
+    { name = "modelwright-scrapers" },
+]
 plugin-spark = [
     { name = "modelwright-spark" },
 ]
@@ -687,6 +690,7 @@ requires-dist = [
     { name = "modelwright-rl", marker = "extra == 'plugin-rl'", editable = "../plugins/modelwright-rl" },
     { name = "modelwright-robotics", marker = "extra == 'plugin-robotics'", editable = "../plugins/modelwright-robotics" },
     { name = "modelwright-sciml", marker = "extra == 'plugin-sciml'", editable = "../plugins/modelwright-sciml" },
+    { name = "modelwright-scrapers", marker = "extra == 'plugin-scrapers'", editable = "../plugins/modelwright-scrapers" },
     { name = "modelwright-spark", marker = "extra == 'plugin-spark'", editable = "../plugins/modelwright-spark" },
     { name = "modelwright-timeseries", marker = "extra == 'plugin-timeseries'", editable = "../plugins/modelwright-timeseries" },
     { name = "modelwright-video", marker = "extra == 'plugin-video'", editable = "../plugins/modelwright-video" },
@@ -727,7 +731,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "cloud-storage", "diffusion", "hubs"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "cloud-storage", "diffusion", "hubs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3444,6 +3448,11 @@ source = { editable = "../plugins/modelwright-robotics" }
 name = "modelwright-sciml"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-sciml" }
+
+[[package]]
+name = "modelwright-scrapers"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-scrapers" }
 
 [[package]]
 name = "modelwright-spark"

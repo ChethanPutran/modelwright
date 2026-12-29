@@ -85,6 +85,7 @@ plugin-video = ["modelwright-video"]
 plugin-vision = ["modelwright-vision"]
 plugin-generative = ["modelwright-generative"]
 plugin-llm = ["modelwright-llm"]
+plugin-scrapers = ["modelwright-scrapers"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -148,6 +149,7 @@ modelwright-video = { path = "../plugins/modelwright-video", editable = true }
 modelwright-vision = { path = "../plugins/modelwright-vision", editable = true }
 modelwright-generative = { path = "../plugins/modelwright-generative", editable = true }
 modelwright-llm = { path = "../plugins/modelwright-llm", editable = true }
+modelwright-scrapers = { path = "../plugins/modelwright-scrapers", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

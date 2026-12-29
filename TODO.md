@@ -243,13 +243,14 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `vision`: `plugins/modelwright-vision`. Branch `feat/plugin-vision`.
   - [x] Step 3, `generative`: `plugins/modelwright-generative`, which `audio` and `video` require. Branch `feat/plugin-generative`.
   - [x] Step 3, `llm`: `plugins/modelwright-llm`, the last domain. Branch `feat/plugin-llm`.
-  - [ ] Step 3: data, compute and team features; one pull request each. The meta-package `modelwright`.
+  - [x] Step 3, `scrapers`: `plugins/modelwright-scrapers`. Branch `feat/plugin-scrapers`.
+  - [ ] Step 3: the rest of data (datagen, labeling, hubs), compute and team features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [ ] MLflow tracking: the run store already keeps runs.
   - [ ] The managed clouds (SageMaker, Vertex AI, Azure ML, Hugging Face): plugins can already add deployment targets.
   - [ ] GPU rental (RunPod, Lambda).
-  - [ ] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
+  - [x] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
   - [ ] The assistant and generators that call an outside language model service, so sending data out is installed on purpose.
   - [ ] The optional extras (boosting, Kubernetes, DeepSpeed, Kaggle and OpenML, diffusers), so they show in the UI.
 - New plugins:

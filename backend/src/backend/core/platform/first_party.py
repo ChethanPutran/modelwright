@@ -260,6 +260,21 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             },
         },
     ),
+    FirstPartyPlugin(
+        "scrapers",
+        "Site scrapers",
+        "scraper",
+        "Collect texts from Wikipedia, arXiv, Project Gutenberg and Open Library, and images with captions.",
+        provides={
+            "scraper": {
+                "wikipedia": "Wikipedia",
+                "arxiv": "arXiv",
+                "gutenberg": "Project Gutenberg",
+                "openlibrary": "Open Library",
+                "images": "Image-caption pairs",
+            },
+        },
+    ),
 )
 
 

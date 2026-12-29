@@ -62,7 +62,6 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
-- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/deployment/test_deploy_stack.py`
@@ -145,6 +144,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/sciml/test_sciml_equations.py`
 - `backend/tests/sciml/test_sciml_networks.py`
+- `backend/tests/scrapers/test_image_scraper.py`
 - `backend/tests/shared_memory/test_gang.py`
 - `backend/tests/timeseries/test_forecasting.py`
 - `backend/tests/timeseries/test_timeseries_plugin.py`

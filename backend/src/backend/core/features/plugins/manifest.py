@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-PLUGIN_API_VERSION = "2.3"  # 2.2 added ``requires``, 2.3 the kind ``finetuning``
+PLUGIN_API_VERSION = "2.4"  # 2.2 added ``requires``, 2.3 the kind ``finetuning``, 2.4 ``scraper``
 # The oldest major version still loaded: 2.0 only added kinds (D27 §5), so a plugin written for 1.x keeps working.
 OLDEST_PLUGIN_API_MAJOR = 1
 ENTRY_POINT_GROUP = "modelwright.plugins"
@@ -30,6 +30,8 @@ PluginKindId = Literal[
     "training_backend",
     # Plugin API 2.3
     "finetuning",
+    # Plugin API 2.4
+    "scraper",
 ]
 # Kinds the platform has a registry for. The others are valid in a manifest, but a plugin declaring one is marked
 # incompatible until that registry exists, rather than loading and silently doing nothing.
@@ -37,6 +39,7 @@ SUPPORTED_KINDS: frozenset[str] = frozenset({
     "component", "deployment_target", "data_framework", "data_step", "processing_engine", "data_verifier",
     "modality", "training_program", "optimization", "evaluator", "content", "stage", "environment",
     "execution_backend", "storage_backend", "connector", "metric", "training_backend", "finetuning",
+    "scraper",
 })
 PluginPermissionId = Literal["network", "gpu", "secrets"]
 
