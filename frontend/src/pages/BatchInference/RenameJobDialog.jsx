@@ -20,8 +20,10 @@ export default function RenameJobDialog({ jobId, name, onClose, onDone }) {
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth aria-labelledby="rename-job-title">
       <DialogTitle id="rename-job-title" sx={{ fontSize: 15 }}>Rename batch job</DialogTitle>
       <DialogContent sx={{ pt: '8px !important' }}>
-        <TextField autoFocus fullWidth size="small" label="Name" value={value} inputProps={{ maxLength: 120 }}
-                   onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && value.trim()) submit(); }} />
+        <TextField autoFocus fullWidth size="small" label="Name" value={value} onChange={(e) => setValue(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === 'Enter' && value.trim()) submit(); }} slotProps={{
+          htmlInput: { maxLength: 120 }
+        }} />
         {state.error && <Alert severity="error" sx={{ mt: 2 }}>{state.error}</Alert>}
       </DialogContent>
       <DialogActions>

@@ -135,7 +135,9 @@ export default function RunViews({ data }) {
     return (
       <Panel key={`${step.node_id}-${i}`} variant="card" title={title}>
         {Viewer ? <Viewer view={view} />
-          : <Typography variant="body2" color="text.secondary">This platform has no {data.viewers?.[view.viewer] || view.viewer} viewer.</Typography>}
+          : <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>This platform has no {data.viewers?.[view.viewer] || view.viewer} viewer.</Typography>}
       </Panel>
     );
   }));

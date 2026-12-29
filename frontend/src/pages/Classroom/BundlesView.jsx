@@ -14,7 +14,13 @@ export default function BundlesView({ onDownload }) {
   if (error) return <Alert severity="error">Could not load the course bundles: {error}</Alert>;
   return (
     <Panel title="Published bundles" bodySx={LIST_PANEL_BODY_SX}>
-      {data.length === 0 ? <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>Nothing published yet.</Typography> : (
+      {data.length === 0 ? <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          px: 2,
+          pb: 1
+        }}>Nothing published yet.</Typography> : (
         <Table size="small" aria-label="Published bundles">
           <TableHead><TableRow><TableCell>Title</TableCell><TableCell>File</TableCell><TableCell>Published</TableCell><TableCell /></TableRow></TableHead>
           <TableBody>

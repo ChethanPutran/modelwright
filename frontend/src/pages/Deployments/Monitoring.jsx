@@ -163,7 +163,9 @@ export default function Monitoring() {
                             bottomPad={24} baseline={[20, 410]} slot={76} firstCenter={50} barWidth={26} barGap={4} rx={4} unitPx={260}
                             valueLabels={classes.map((c, i) => (i === moved ? formatPercent(c.current, 0) : ''))}
                             ariaLabel="Share of predictions per class compared with the training data" />
-                : <Typography variant="body2" color="text.secondary">Class shares apply to classifiers only.</Typography>}
+                : <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>Class shares apply to classifiers only.</Typography>}
             </Panel>
           </Box>
 

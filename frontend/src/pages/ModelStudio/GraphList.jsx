@@ -13,7 +13,7 @@ import { formatAgo } from '../../utils/format';
 import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { blankTemplate } from './blankTemplate';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function ModelGraphs() {
@@ -71,7 +71,13 @@ export default function ModelGraphs() {
       <Panel title="Models" bodySx={LIST_PANEL_BODY_SX}>
         {list.loading && <LinearProgress />}
         {!list.loading && items.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 2,
+              pb: 1.5
+            }}>
             No model graphs yet. Create one, or start from a template in the studio.
           </Typography>
         ) : (
@@ -95,7 +101,7 @@ export default function ModelGraphs() {
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                       <Can action="write" what="rename a model graph"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${g.name}`} onClick={stop(() => rename(g))}/></Can>
-                      <Can action="write" what="delete a model graph"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))}/></Can>
+                      <Can action="write" what="delete a model graph"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

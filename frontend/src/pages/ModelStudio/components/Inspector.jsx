@@ -17,7 +17,7 @@ import {
 import {
   Add,
   AutoFixHigh,
-  DeleteOutline,
+  DeleteOutlineOutlined,
 } from '@mui/icons-material';
 import {
   DEFINITION_PARAM_TYPES,
@@ -318,7 +318,7 @@ const InputInspector = ({ port, dtypes, symbols, report, onRename, onType, onSym
           Graph input
         </Typography>
         <IconButton size="small" onClick={onDelete}>
-          <DeleteOutline fontSize="small" />
+          <DeleteOutlineOutlined fontSize="small" />
         </IconButton>
       </Box>
       <DraftField
@@ -393,7 +393,7 @@ const OutputInspector = ({ port, report, onRename, onDelete, taken }) => (
         Graph output
       </Typography>
       <IconButton size="small" onClick={onDelete}>
-        <DeleteOutline fontSize="small" />
+        <DeleteOutlineOutlined fontSize="small" />
       </IconButton>
     </Box>
     <DraftField
@@ -572,7 +572,7 @@ const DefinitionParams = ({ name, definition, onChange }) => {
               </TextField>
               <Tooltip title="Remove the parameter (instances drop their value)">
                 <IconButton size="small" onClick={() => onChange(params.filter((_, j) => j !== i))}>
-                  <DeleteOutline fontSize="small" />
+                  <DeleteOutlineOutlined fontSize="small" />
                 </IconButton>
               </Tooltip>
             </Box>

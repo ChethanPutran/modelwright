@@ -4,7 +4,7 @@ import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, MenuItem, Stack, Table,
   TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { ContentCopy, DeleteOutline } from '@mui/icons-material';
+import { ContentCopy, DeleteOutlineOutlined } from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import { errorText as errText } from '../../utils/plannedAction';
 import { formatLastSeen, formatShortDate, formatTime } from '../../utils/format';
@@ -61,7 +61,11 @@ export function TokenTable({ tokens, users, onRevoke, compact = false }) {
     });
     if (ok) onRevoke(token);
   };
-  if (!tokens.length) return <Typography color="text.secondary">No tokens yet.</Typography>;
+  if (!tokens.length) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>No tokens yet.</Typography>
+  );
   const Rows = compact ? CompactTokenTable : FullTokenTable;
   return <>{confirmDialog}<Rows tokens={tokens} users={users} onRevoke={revoke} /></>;
 }
@@ -96,7 +100,7 @@ function FullTokenTable({ tokens, users, onRevoke }) {
               {t.state === 'active' && (
                 <Tooltip title="Revoke">
                   <IconButton size="small" aria-label={`Revoke ${t.name}`} onClick={() => onRevoke(t)}>
-                    <DeleteOutline fontSize="small" />
+                    <DeleteOutlineOutlined fontSize="small" />
                   </IconButton>
                 </Tooltip>
               )}
@@ -165,9 +169,13 @@ export function NewTokenShown({ token, onClose }) {
       <DialogTitle>Copy your new token</DialogTitle>
       <DialogContent>
         <Alert severity="info" sx={{ mb: 2 }}>It is shown only now. Store it somewhere safe.</Alert>
-        <Stack direction="row" alignItems="center" spacing={1}>
-          <TextField fullWidth value={token?.token || ''} inputProps={{ readOnly: true, 'aria-label': 'New token' }}
-            sx={{ fontFamily: 'monospace' }} />
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
+          <TextField fullWidth value={token?.token || ''} sx={{ fontFamily: 'monospace' }}
+            slotProps={{
+              htmlInput: { readOnly: true, 'aria-label': 'New token' }
+            }} />
           <Tooltip title="Copy">
             <IconButton aria-label="Copy token" onClick={() => navigator.clipboard?.writeText(token?.token || '')}>
               <ContentCopy />

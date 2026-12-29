@@ -143,7 +143,9 @@ function ModelResults({ data, labels, unit }) {
           <Panel variant="card" title="Per class" sx={{ pb: '8px' }}>
             {data.per_class.length
               ? <PerClass rows={data.per_class} insights={data.insights} />
-              : <Typography variant="body2" color="text.secondary">Per-class metrics apply to classifiers only.</Typography>}
+              : <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>Per-class metrics apply to classifiers only.</Typography>}
           </Panel>
           <Panel variant="card"
             title="Confusion matrix"
@@ -156,7 +158,9 @@ function ModelResults({ data, labels, unit }) {
               ? <ConfusionMatrix labels={cm.labels} matrix={cm.matrix} shortLabels={cm.short_labels} showToggle={false}
                                  mode={matrixMode} onModeChange={setMatrixMode} scale="steps" cellHeight={34} labelWidth={70}
                                  caption="Rows: true class · columns: predicted" />
-              : <Typography variant="body2" color="text.secondary">No confusion matrix for this task.</Typography>}
+              : <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>No confusion matrix for this task.</Typography>}
           </Panel>
         </Box>
       )}
@@ -336,9 +340,13 @@ export default function Evaluation() {
     <Box sx={{ minWidth: 0 }}>
       {list.error && !reportId && <Alert severity="error">{list.error}</Alert>}
       {reportId && <Report key={reportId} reportId={reportId} />}
-      {!reportId && list.loading && <Typography variant="body2" color="text.secondary">Loading evaluations…</Typography>}
+      {!reportId && list.loading && <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>Loading evaluations…</Typography>}
       {!reportId && !list.loading && !list.error && !reports.length && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No evaluation reports yet. Add an Evaluate step to a pipeline to create one.
         </Typography>
       )}

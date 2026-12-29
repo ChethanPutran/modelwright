@@ -52,7 +52,14 @@ export default function LogLines({ items, query, matches, currentLine, wrap, has
         </Box>
       )}
       {items.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1, fontFamily: 'inherit' }}>No log lines.</Typography>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 2,
+            py: 1,
+            fontFamily: 'inherit'
+          }}>No log lines.</Typography>
       )}
       {items.map((l) => {
         const isCurrent = l.line === currentLine;

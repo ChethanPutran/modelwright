@@ -144,96 +144,98 @@ export default function TaskWizard() {
 
   return (
     <Box>
-            <Dialog
-        open
-        onClose={() => navigate(-1)}
-        maxWidth={false}
-        sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
-        slotProps={{
-          backdrop: { sx: { bgcolor: 'home.scrim' } },
-          paper: {
-            'aria-label': 'New model wizard',
-            sx: { m: 0, mt: '70px', width: 722, maxWidth: '92%', borderRadius: '14px', border: 1, borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)', overflow: 'hidden', lineHeight: 'normal' },
-          },
-        }}
-      >
-        <Box sx={{ p: '16px 22px 12px', borderBottom: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <Typography sx={{ fontSize: 15, fontWeight: 700, lineHeight: 'normal' }}>New model</Typography>
-          <Stepper steps={STEPS} active={step} />
+      <Dialog
+  open
+  onClose={() => navigate(-1)}
+  maxWidth={false}
+  sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
+  slotProps={{
+    backdrop: { sx: { bgcolor: 'home.scrim' } },
+    paper: {
+      'aria-label': 'New model wizard',
+      sx: { m: 0, mt: '70px', width: 722, maxWidth: '92%', borderRadius: '14px', border: 1, borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)', overflow: 'hidden', lineHeight: 'normal' },
+    },
+  }}
+>
+  <Box sx={{ p: '16px 22px 12px', borderBottom: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <Typography sx={{ fontSize: 15, fontWeight: 700, lineHeight: 'normal' }}>New model</Typography>
+    <Stepper steps={STEPS} active={step} />
+  </Box>
+  {!tasks && <LinearProgress />}
+  <Box sx={{ display: 'flex' }}>
+    <Box sx={{ flex: '0 0 190px', boxSizing: 'content-box', bgcolor: 'background.inspector', borderRight: 1, borderColor: 'divider', p: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: 12 }}>
+      <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Chosen so far</Typography>
+      {chosen.length === 0 && <Typography variant="caption" sx={{ lineHeight: 'normal' }}>Nothing yet.</Typography>}
+      {chosen.map((c) => (
+        <Box key={c.k} sx={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+          <Typography variant="caption" component="div" sx={{ lineHeight: 'normal' }}>{c.k}</Typography>
+          <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 'normal' }}>{c.v}</Typography>
+          {c.d && <Typography variant="caption" component="div" sx={{ lineHeight: 'normal' }}>{c.d}</Typography>}
         </Box>
-        {!tasks && <LinearProgress />}
-        <Box sx={{ display: 'flex' }}>
-          <Box sx={{ flex: '0 0 190px', boxSizing: 'content-box', bgcolor: 'background.inspector', borderRight: 1, borderColor: 'divider', p: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: 12 }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Chosen so far</Typography>
-            {chosen.length === 0 && <Typography variant="caption" sx={{ lineHeight: 'normal' }}>Nothing yet.</Typography>}
-            {chosen.map((c) => (
-              <Box key={c.k} sx={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                <Typography variant="caption" component="div" sx={{ lineHeight: 'normal' }}>{c.k}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 'normal' }}>{c.v}</Typography>
-                {c.d && <Typography variant="caption" component="div" sx={{ lineHeight: 'normal' }}>{c.d}</Typography>}
-              </Box>
-            ))}
+      ))}
+    </Box>
+    <Stack spacing={1} sx={{ flexGrow: 1, p: '14px 18px', minWidth: 0 }} role="radiogroup" aria-label={STEPS[step]}>
+      {notice && <Alert severity="error" onClose={() => setNotice(null)}>{notice}</Alert>}
+      {step === 0 && (tasks || []).map((m) => (
+        <ChoiceCard key={m.modality} title={m.label} description={m.tasks.map((t) => t.label).join(' · ')}
+                    selected={choice.modality === m.modality}
+                    onSelect={() => setChoice({ modality: m.modality, taskId: null, datasetId: null, templateId: null })} />
+      ))}
+      {step === 1 && modality?.tasks.map((t) => (
+        <ChoiceCard key={t.id} title={t.label} description={t.disabled ? t.disabled_reason : null} disabled={t.disabled}
+                    selected={choice.taskId === t.id} onSelect={() => setChoice({ ...choice, taskId: t.id, templateId: null })} />
+      ))}
+      {step === 2 && (fitting.length ? fitting.map((d) => (
+        <ChoiceCard key={d.id} title={d.name} description={d.kind_label} note={`${d.files.toLocaleString()} files`}
+                    selected={choice.datasetId === d.id} onSelect={() => setChoice({ ...choice, datasetId: d.id, templateId: null })} />
+      )) : (
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
+          No dataset of a fitting kind in this project. Upload one on the Datasets page first.
+        </Typography>
+      ))}
+      {step === 3 && (
+        <>
+          <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>Start from</Typography>
+            <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{`Ranked for ${ranked}`}</Typography>
           </Box>
-          <Stack spacing={1} sx={{ flexGrow: 1, p: '14px 18px', minWidth: 0 }} role="radiogroup" aria-label={STEPS[step]}>
-            {notice && <Alert severity="error" onClose={() => setNotice(null)}>{notice}</Alert>}
-            {step === 0 && (tasks || []).map((m) => (
-              <ChoiceCard key={m.modality} title={m.label} description={m.tasks.map((t) => t.label).join(' · ')}
-                          selected={choice.modality === m.modality}
-                          onSelect={() => setChoice({ modality: m.modality, taskId: null, datasetId: null, templateId: null })} />
-            ))}
-            {step === 1 && modality?.tasks.map((t) => (
-              <ChoiceCard key={t.id} title={t.label} description={t.disabled ? t.disabled_reason : null} disabled={t.disabled}
-                          selected={choice.taskId === t.id} onSelect={() => setChoice({ ...choice, taskId: t.id, templateId: null })} />
-            ))}
-            {step === 2 && (fitting.length ? fitting.map((d) => (
-              <ChoiceCard key={d.id} title={d.name} description={d.kind_label} note={`${d.files.toLocaleString()} files`}
-                          selected={choice.datasetId === d.id} onSelect={() => setChoice({ ...choice, datasetId: d.id, templateId: null })} />
-            )) : (
-              <Typography variant="body2" color="text.secondary">
-                No dataset of a fitting kind in this project. Upload one on the Datasets page first.
-              </Typography>
-            ))}
-            {step === 3 && (
-              <>
-                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                  <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>Start from</Typography>
-                  <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{`Ranked for ${ranked}`}</Typography>
-                </Box>
-                {!templates && <LinearProgress />}
-                {(templates || []).map((t, i) => (
-                  <ChoiceCard key={t.id} title={t.name} tag={t.rank_label} tagColor={i === 0 ? 'success' : 'default'}
-                              description={t.description || t.task} note={noteText(t)}
-                              selected={choice.templateId === t.id} onSelect={() => setChoice({ ...choice, templateId: t.id })} />
-                ))}
-              </>
-            )}
-            {step === 4 && (
-              <Stack spacing={1.5} sx={{ maxWidth: 360 }}>
-                <TextField size="small" type="number" label="Output classes" value={head.numClasses}
-                           helperText="Empty: taken from the dataset"
-                           onChange={(e) => setHead({ ...head, numClasses: e.target.value })} slotProps={{ htmlInput: { min: 1 } }} />
-                <TextField size="small" label="Graph name" value={head.name} placeholder={instance?.package?.name || ''}
-                           onChange={(e) => setHead({ ...head, name: e.target.value })} />
-                {!!instance?.diagnostics?.length && instance.diagnostics.map((d) => (
-                  <Alert key={d.message || JSON.stringify(d)} severity={d.severity === 'error' ? 'error' : 'warning'}>{d.message}</Alert>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '12px 18px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.inspector' }}>
-          {estimate && (
-            <Typography sx={{ fontSize: 12, lineHeight: 'normal' }}>
-              <Box component="span" sx={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', bgcolor: 'primary.main', mr: '5px', verticalAlign: '1px' }} />
-              {'Estimate: '}<b>{estimate.main}</b>{estimate.batch ? ` at batch ${estimate.batch}` : ''}
-            </Typography>
-          )}
-          <Box sx={{ flexGrow: 1 }} />
-          <Button variant="outlined" onClick={() => navigate(-1)}>Cancel</Button>
-          <Button variant="outlined" onClick={() => { setNotice(null); setStep(step - 1); }} disabled={step === 0 || busy}>Back</Button>
-          <Can action={step === 4 ? 'write' : 'read'} what="create a model"><Button variant="contained" onClick={next} disabled={!canContinue || busy}>{step === 4 ? 'Open in Model Studio' : 'Continue'}</Button></Can>
-        </Box>
-      </Dialog>
+          {!templates && <LinearProgress />}
+          {(templates || []).map((t, i) => (
+            <ChoiceCard key={t.id} title={t.name} tag={t.rank_label} tagColor={i === 0 ? 'success' : 'default'}
+                        description={t.description || t.task} note={noteText(t)}
+                        selected={choice.templateId === t.id} onSelect={() => setChoice({ ...choice, templateId: t.id })} />
+          ))}
+        </>
+      )}
+      {step === 4 && (
+        <Stack spacing={1.5} sx={{ maxWidth: 360 }}>
+          <TextField size="small" type="number" label="Output classes" value={head.numClasses}
+                     helperText="Empty: taken from the dataset"
+                     onChange={(e) => setHead({ ...head, numClasses: e.target.value })} slotProps={{ htmlInput: { min: 1 } }} />
+          <TextField size="small" label="Graph name" value={head.name} placeholder={instance?.package?.name || ''}
+                     onChange={(e) => setHead({ ...head, name: e.target.value })} />
+          {!!instance?.diagnostics?.length && instance.diagnostics.map((d) => (
+            <Alert key={d.message || JSON.stringify(d)} severity={d.severity === 'error' ? 'error' : 'warning'}>{d.message}</Alert>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  </Box>
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '12px 18px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.inspector' }}>
+    {estimate && (
+      <Typography sx={{ fontSize: 12, lineHeight: 'normal' }}>
+        <Box component="span" sx={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', bgcolor: 'primary.main', mr: '5px', verticalAlign: '1px' }} />
+        {'Estimate: '}<b>{estimate.main}</b>{estimate.batch ? ` at batch ${estimate.batch}` : ''}
+      </Typography>
+    )}
+    <Box sx={{ flexGrow: 1 }} />
+    <Button variant="outlined" onClick={() => navigate(-1)}>Cancel</Button>
+    <Button variant="outlined" onClick={() => { setNotice(null); setStep(step - 1); }} disabled={step === 0 || busy}>Back</Button>
+    <Can action={step === 4 ? 'write' : 'read'} what="create a model"><Button variant="contained" onClick={next} disabled={!canContinue || busy}>{step === 4 ? 'Open in Model Studio' : 'Continue'}</Button></Can>
+  </Box>
+</Dialog>
     </Box>
   );
 }

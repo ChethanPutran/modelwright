@@ -19,7 +19,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 import { DesignIcon } from '../../../components/ui';
 
 const GraphDialog = ({ open, initialTab, templates, saved, savedError, savedLoading, onClose, onTemplate, onOpen, onDelete }) => {
@@ -79,7 +79,7 @@ const GraphDialog = ({ open, initialTab, templates, saved, savedError, savedLoad
                       onDelete(g.id);
                     }}
                   >
-                    <DeleteOutline />
+                    <DeleteOutlineOutlined />
                   </IconButton>
                 </Tooltip>
               </ListItemButton>

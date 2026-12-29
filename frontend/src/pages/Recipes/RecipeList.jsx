@@ -13,7 +13,7 @@ import { runGuardedDelete } from '../../utils/plannedAction';
 import { createRecipe, deleteRecipe, getRecipeCreateForm, listRecipes } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function RecipeList() {
@@ -46,7 +46,13 @@ export default function RecipeList() {
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       <Panel title="Training recipes" bodySx={LIST_PANEL_BODY_SX}>
         {recipes.data?.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No recipes yet.</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 2,
+              pb: 1.5
+            }}>No recipes yet.</Typography>
         ) : (
           <Table size="small" aria-label="Recipes">
             <TableHead>
@@ -68,7 +74,7 @@ export default function RecipeList() {
                   <TableCell title={r.dataset_id || undefined}>{r.dataset_name || r.dataset_id || '—'}</TableCell>
                   <TableCell>{formatTime(r.updated_at)}</TableCell>
                   <TableCell align="right">
-                    <Can action="write" what="delete a recipe"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${r.name}`}
+                    <Can action="write" what="delete a recipe"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${r.name}`}
                       onClick={(e) => remove(e, r)}/></Can>
                   </TableCell>
                 </TableRow>

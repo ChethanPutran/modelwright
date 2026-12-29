@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, ButtonBase, CircularProgress, IconButton, InputBase, Tooltip, Typography } from '@mui/material';
-import { DeleteOutline as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
+import { DeleteOutlineOutlined as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import {
   DEFAULT_PROJECT, getProjectId, isDefaultProject, isProjectChosen, newProjectStart, notifyProjectsChanged, openProject, orderProjects, projectLabel,
@@ -261,7 +261,12 @@ export default function Projects() {
                 onEdit={(project) => setDialog({ project })} onDelete={remove} />
             ))}
             {ordered.length === 0 && !error && (
-              <Typography color="text.secondary" sx={{ fontSize: 13, p: '10px 16px' }}>{q ? 'No project matches.' : 'No projects yet. Start one above.'}</Typography>
+              <Typography
+                sx={{
+                  color: "text.secondary",
+                  fontSize: 13,
+                  p: '10px 16px'
+                }}>{q ? 'No project matches.' : 'No projects yet. Start one above.'}</Typography>
             )}
           </Box>
         )}

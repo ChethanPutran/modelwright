@@ -169,7 +169,10 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
           <Box sx={sheet ? { display: 'flex', flexDirection: 'column', gap: '4px' } : undefined}>
             <Typography component="h2" sx={{ fontSize: 17, fontWeight: 700, ...(sheet && { lineHeight: 'normal' }) }}>{creating ? 'New Project' : 'Edit project'}</Typography>
             {creating && (
-              <Typography color="text.secondary" sx={sheet ? { fontSize: 13, lineHeight: 1.45 } : { fontSize: 13, mt: 0.5 }}>
+              <Typography
+                sx={[{
+                  color: "text.secondary"
+                }, sheet ? { fontSize: 13, lineHeight: 1.45 } : { fontSize: 13, mt: 0.5 }]}>
                 Everything you build, run and produce in a project stays in it.
               </Typography>
             )}

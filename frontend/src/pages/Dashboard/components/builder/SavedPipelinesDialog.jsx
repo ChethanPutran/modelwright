@@ -13,7 +13,7 @@ import { runAction, runGuardedDelete } from '../../../../utils/plannedAction';
 import { deleteDefinition, getDefinition, listDefinitions, saveDefinition } from './api';
 import Can from '../../../../components/ui/Can.jsx';
 import ActionButton from '../../../../components/ui/ActionButton.jsx';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 
 export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onRenamed, onClose }) {
   const saved = useApiData(listDefinitions);
@@ -49,7 +49,12 @@ export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onR
         {saved.error && <Alert severity="error" sx={{ mx: 3 }}>{saved.error}</Alert>}
         {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mx: 3, mb: 1 }}>{notice.text}</Alert>}
         {saved.data?.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 3 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 3
+            }}>
             No saved pipelines yet. Run a pipeline from the canvas to save it in this project.
           </Typography>
         ) : (
@@ -78,7 +83,7 @@ export default function SavedPipelinesDialog({ currentId, onOpen, onDeleted, onR
                         disabled={d.id === currentId} onClick={() => onOpen(d.id)}>Open</Button>
                       <Button size="small" variant="outlined" sx={smallButtonSx} component={RouterLink} to={`/pipelines/${encodeURIComponent(d.id)}/overview`} aria-label={`Details of ${d.name}`}>Details</Button>
                       <Can action="write" what="rename a pipeline"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${d.name}`} onClick={() => rename(d)}/></Can>
-                      <Can action="write" what="delete a pipeline"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${d.name}`}
+                      <Can action="write" what="delete a pipeline"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${d.name}`}
                         onClick={() => remove(d)}/></Can>
                     </Box>
                   </TableCell>

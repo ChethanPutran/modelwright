@@ -69,7 +69,9 @@ export default function Secrets() {
 
       <Panel variant="card" sx={{ pb: '6px' }}>
         {secrets.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">No secrets in this project yet.</Typography>
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>No secrets in this project yet.</Typography>
         ) : (
           <Table size="small" aria-label="Secrets" sx={compactTableSx}>
             <TableHead>
@@ -100,7 +102,15 @@ export default function Secrets() {
                     {s.rotation_policy_days ? <Box component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{policyText(s.rotation_policy_days)}</Box> : null}
                   </TableCell>
                   <TableCell>
-                    <Link component="button" underline="none" color="primary.dark" sx={{ fontSize: 12, verticalAlign: 'baseline' }} onClick={() => setEditing(s)}>Edit</Link>
+                    <Link
+                      component="button"
+                      underline="none"
+                      onClick={() => setEditing(s)}
+                      sx={{
+                        color: "primary.dark",
+                        fontSize: 12,
+                        verticalAlign: 'baseline'
+                      }}>Edit</Link>
                   </TableCell>
                 </TableRow>
               ))}
@@ -115,17 +125,26 @@ export default function Secrets() {
           onAdd={(form) => act(() => createSecret(form), `${form.name} added.`)}
         />
         <Panel variant="card" title="Recent use">
-          {usage.items.length === 0 && <Typography variant="body2" color="text.secondary">No secret has been read yet.</Typography>}
+          {usage.items.length === 0 && <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>No secret has been read yet.</Typography>}
           {usage.items.map((u) => (
             <Box key={u.id} sx={{ display: 'flex', gap: 1, fontSize: 12, lineHeight: 1.4 }}>
               <Typography component="span" sx={{ width: 150, flexShrink: 0, fontFamily: MONO_STACK, fontSize: 11, lineHeight: '1.55 !important' }} noWrap>{u.name}</Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                 <Typography component="span" sx={{ fontSize: 12, lineHeight: '1.4 !important' }}>{u.description}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: '1.4 !important' }}>{formatLastSeen(u.at)}</Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    lineHeight: '1.4 !important'
+                  }}>{formatLastSeen(u.at)}</Typography>
               </Box>
             </Box>
           ))}
-          <Typography variant="caption" color="text.secondary" component="div">
+          <Typography variant="caption" component="div" sx={{
+            color: "text.secondary"
+          }}>
             Logs never contain secret values; known patterns are masked.
           </Typography>
         </Panel>

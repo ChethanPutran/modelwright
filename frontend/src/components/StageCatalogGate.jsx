@@ -75,7 +75,11 @@ export default function StageCatalogGate({ children }) {
       {state.status === 'loading' ? (
         <Box sx={{ textAlign: 'center' }}>
           <CircularProgress />
-          <Typography sx={{ mt: 2 }} color="text.secondary">
+          <Typography
+            sx={{
+              color: "text.secondary",
+              mt: 2
+            }}>
             Loading pipeline stages from the backend…
           </Typography>
         </Box>
@@ -93,7 +97,11 @@ export default function StageCatalogGate({ children }) {
               <Divider sx={{ mb: 2 }}>or use an API token</Divider>
             </>
           )}
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
+          <Typography
+            sx={{
+              color: "text.secondary",
+              mb: 2
+            }}>
             This backend only answers requests that carry an API token. Create one on the Access page, or ask
             an administrator. It is stored in this browser only.
           </Typography>
@@ -112,7 +120,11 @@ export default function StageCatalogGate({ children }) {
       ) : (
         <Paper sx={{ p: 4, maxWidth: 520 }}>
           <Typography variant="h6" gutterBottom>Backend unreachable</Typography>
-          <Typography color="text.secondary" sx={{ mb: 1 }}>
+          <Typography
+            sx={{
+              color: "text.secondary",
+              mb: 1
+            }}>
             The pipeline stage catalog could not be loaded. Check that the
             backend is running, then retry.
           </Typography>

@@ -26,9 +26,19 @@ const startedText = (iso) => {
 export default function RunHistory({ runs, error }) {
   return (
     <Panel title="Run history" headerSx={{ pt: '14px', pb: '10px' }} bodySx={{ pb: '6px' }}>
-      {error && <Typography color="error.main" variant="body2" sx={{ pb: 1 }}>{error}</Typography>}
+      {error && <Typography
+        variant="body2"
+        sx={{
+          color: "error.main",
+          pb: 1
+        }}>{error}</Typography>}
       {!error && runs.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ pb: 1.5 }}>It has not run yet.</Typography>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            pb: 1.5
+          }}>It has not run yet.</Typography>
       ) : (
         <Table size="small" aria-label="Run history" sx={COMPACT_TABLE_SX}>
           <TableHead>

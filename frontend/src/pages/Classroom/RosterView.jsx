@@ -12,7 +12,13 @@ export default function RosterView() {
   if (error) return <Alert severity="warning">Could not load the roster: {error}</Alert>;
   return (
     <Panel title={`Students (${data.length})`} bodySx={LIST_PANEL_BODY_SX}>
-      {data.length === 0 ? <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>No members yet.</Typography> : (
+      {data.length === 0 ? <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          px: 2,
+          pb: 1
+        }}>No members yet.</Typography> : (
         <Table size="small" aria-label="Roster">
           <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Email</TableCell><TableCell>Role</TableCell></TableRow></TableHead>
           <TableBody>

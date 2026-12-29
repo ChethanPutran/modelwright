@@ -401,7 +401,9 @@ const currentOutputName = (kind) =>
       const num = Number(value);
       return (
         <Box key={field.key} sx={{ mb: 2 }}>
-          <Typography variant="body2" color="text.secondary" gutterBottom>
+          <Typography variant="body2" gutterBottom sx={{
+            color: "text.secondary"
+          }}>
             {field.label}: {Number.isFinite(num) ? num : 0}
           </Typography>
           <Slider
@@ -452,7 +454,6 @@ const currentOutputName = (kind) =>
           required={field.required}
           error={!!fieldError}
           helperText={helperText || (field.columns ? inputColumns.message : '') || undefined}
-          inputProps={{ min: field.min, max: field.max, step: field.step }}
           onChange={(e) => {
             const raw = e.target.value;
             handleChange(
@@ -463,6 +464,9 @@ const currentOutputName = (kind) =>
                   : Number(raw)
                 : raw
             );
+          }}
+          slotProps={{
+            htmlInput: { min: field.min, max: field.max, step: field.step }
           }}
         />
       </Box>
@@ -487,7 +491,12 @@ const currentOutputName = (kind) =>
             alignItems: 'center',
           }}
         >
-          <Typography variant="subtitle1" fontWeight="bold" color="text.secondary">
+          <Typography
+            variant="subtitle1"
+            sx={{
+              fontWeight: "bold",
+              color: "text.secondary"
+            }}>
             {stage.name.toUpperCase()} CONFIGURATION
           </Typography>
           {stage.advancedFields?.length > 0 && (
@@ -500,14 +509,18 @@ const currentOutputName = (kind) =>
         {/* ---------- Outputs (user-named artifacts) ---------- */}
 {stage.produces?.length > 0 && (
   <Box sx={{ mb: 3 }}>
-    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+    <Typography variant="subtitle2" gutterBottom sx={{
+      color: "text.secondary"
+    }}>
       Outputs
     </Typography>
     <Typography
       variant="caption"
-      color="text.disabled"
-      sx={{ display: 'block', mb: 1.5 }}
-    >
+      sx={{
+        color: "text.disabled",
+        display: 'block',
+        mb: 1.5
+      }}>
       Name each artifact this stage produces. Downstream stages will
       reference them by these names.
     </Typography>
@@ -523,18 +536,20 @@ const currentOutputName = (kind) =>
           value={value}
           onChange={(e) => handleOutputNameChange(prod.kind, e.target.value)}
           sx={{ mb: 1.5 }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Chip size="small" label={prod.kind} />
-              </InputAdornment>
-            ),
-          }}
           helperText={
             value
               ? `Reference: @stage:${stage.id ?? '<this-stage>'}:${value}`
               : 'Required — pick a name'
           }
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Chip size="small" label={prod.kind} />
+                </InputAdornment>
+              ),
+            }
+          }}
         />
       );
     })}

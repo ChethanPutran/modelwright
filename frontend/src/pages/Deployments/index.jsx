@@ -31,7 +31,7 @@ import Can from '../../components/ui/Can.jsx';
 import LineageStrip from '../../components/lineage/LineageStrip';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, SystemUpdateAltOutlined } from '@mui/icons-material';
+import { DeleteOutlineOutlined, SystemUpdateAltOutlined } from '@mui/icons-material';
 
 // "Coming soon" targets come from the deployment stage's catalog options (disabled = planned), never from here.
 const comingSoon = (catalog) => {
@@ -178,7 +178,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
           </Can>
         )}
         <Can action="deploy" what="restart a deployment"><Button variant="outlined" onClick={restart}>Restart</Button></Can>
-        <Can action="deploy" what="remove a deployment"><ActionButton icon={DeleteOutline} label="Remove…" color="error" onClick={remove}/></Can>
+        <Can action="deploy" what="remove a deployment"><ActionButton icon={DeleteOutlineOutlined} label="Remove…" color="error" onClick={remove}/></Can>
       </ToolbarActions>
       {confirmDialog}
       <LiveLogs deploymentId={deploymentId} open={logsOpen} onClose={() => setLogsOpen(false)} />

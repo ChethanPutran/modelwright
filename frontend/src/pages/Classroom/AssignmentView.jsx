@@ -42,7 +42,15 @@ export default function AssignmentView({ assignmentId, onDownload }) {
           <Fact label="Due">{formatDue(a.due_at)}</Fact>
           <Fact label="Starter bundle">
             {a.starter_bundle ? (
-              <Link component="button" underline="none" color="primary.dark" sx={{ fontSize: 12, verticalAlign: 'baseline' }} onClick={() => onDownload(a.starter_bundle)}>
+              <Link
+                component="button"
+                underline="none"
+                onClick={() => onDownload(a.starter_bundle)}
+                sx={{
+                  color: "primary.dark",
+                  fontSize: 12,
+                  verticalAlign: 'baseline'
+                }}>
                 {a.starter_bundle.file_name}
               </Link>
             ) : '—'}
@@ -74,7 +82,9 @@ export default function AssignmentView({ assignmentId, onDownload }) {
           actions={<Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{a.metric.direction === 'min' ? 'lower is better' : 'higher is better'}</Typography>}
         >
           {results.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">No submitted runs yet.</Typography>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>No submitted runs yet.</Typography>
           ) : (
             <HorizontalBars
               look="design"

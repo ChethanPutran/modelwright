@@ -83,7 +83,12 @@ export default function AuditLog() {
         {loading && <LinearProgress />}
         {error && <Alert severity="error">{error}</Alert>}
         {!loading && !error && items.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>No events match these filters.</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              p: 2
+            }}>No events match these filters.</Typography>
         )}
         {items.length > 0 && (
           <Table size="small" aria-label="Audit events" sx={compactTableSx}>
@@ -118,7 +123,14 @@ export default function AuditLog() {
                     {[ev.ip, ev.client].filter(Boolean).join(' · ')}
                   </TableCell>
                   <TableCell>
-                    <Link component="button" underline="none" color="primary.dark" sx={{ fontSize: 12 }} onClick={() => setDetails(ev.id)}>Details</Link>
+                    <Link
+                      component="button"
+                      underline="none"
+                      onClick={() => setDetails(ev.id)}
+                      sx={{
+                        color: "primary.dark",
+                        fontSize: 12
+                      }}>Details</Link>
                   </TableCell>
                 </TableRow>
               ))}

@@ -25,7 +25,11 @@ export default function ConfusionMatrix({
   const mode = controlledMode || ownMode;
   const setMode = onModeChange || setOwnMode;
   const n = labels.length;
-  if (!n) return <Typography variant="body2" color="text.secondary">No confusion matrix.</Typography>;
+  if (!n) return (
+    <Typography variant="body2" sx={{
+      color: "text.secondary"
+    }}>No confusion matrix.</Typography>
+  );
   const names = shortLabels?.length === n ? shortLabels : labels;
   const heads = columnLabels?.length === n ? columnLabels : names;
   const cellLook = (v, share) => {

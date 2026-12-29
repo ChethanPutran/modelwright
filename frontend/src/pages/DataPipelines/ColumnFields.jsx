@@ -24,8 +24,8 @@ function ColumnInput({ label, columns, value, onChange, multiple, placeholder })
       getOptionLabel={(n) => String(n)}
       renderOption={(props, n) => { const { key, ...rest } = props; return <li key={key} {...rest} style={{ fontSize: 12 }}>{byName[n] ? describe(byName[n]) : n}</li>; }}
       renderInput={(params) => (
-        <InputBase ref={params.InputProps.ref} sx={BOX_SX} startAdornment={params.InputProps.startAdornment}
-          inputProps={{ ...params.inputProps, 'aria-label': label, placeholder }} />
+        <InputBase ref={params.slotProps.input.ref} sx={BOX_SX} startAdornment={params.slotProps.input.startAdornment}
+          inputProps={{ ...params.slotProps.htmlInput, 'aria-label': label, placeholder }} />
       )}
     />
   );

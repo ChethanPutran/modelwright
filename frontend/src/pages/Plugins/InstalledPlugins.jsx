@@ -57,7 +57,9 @@ export default function InstalledPlugins({ catalog, onToggle, onUninstall, onUpd
       actions={kinds.length > 1 && <FilterSelect variant="inline" minWidth={150} label="Adds" value={kind} onChange={setKind} allLabel="Anything" options={kinds} />}
     >
       {shown.length === 0 && (
-        <Typography variant="body2" color="text.secondary">{items.length ? 'No plugin of this kind.' : 'No plugins installed yet.'}</Typography>
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>{items.length ? 'No plugin of this kind.' : 'No plugins installed yet.'}</Typography>
       )}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {shown.map((p) => {

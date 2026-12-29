@@ -22,7 +22,7 @@ import NewBatchJobDialog from './NewBatchJobDialog';
 import Can from '../../components/ui/Can.jsx';
 import RenameJobDialog from './RenameJobDialog';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 
 const POLL_MS = 3000;
 const LIVE = ['running', 'paused', 'pending'];
@@ -148,7 +148,7 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
         </>
       )}
       {s && !running && s.status !== 'paused' && s.status !== 'pending' && (
-        <Can action="write" what="delete a batch job"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={remove}/></Can>
+        <Can action="write" what="delete a batch job"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" onClick={remove}/></Can>
       )}
       {confirmDialog}
       {renaming && <RenameJobDialog jobId={jobId} name={s.name} onClose={() => setRenaming(false)} onDone={() => { setRenaming(false); summary.reload(); onChanged(); }} />}
@@ -207,7 +207,9 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
                         barWidth={44} rx={4} unitPx={most ? 140 / most : 0} labelY={186}
                         valueLabels={classes.map((c) => c.count.toLocaleString('en-US'))}
                         ariaLabel={`Predicted class counts: ${classes.map((c) => `${c.label} ${c.count.toLocaleString('en-US')}`).join(', ')}`} />
-            : <Typography variant="body2" color="text.secondary">No class histogram for regression or language models.</Typography>}
+            : <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>No class histogram for regression or language models.</Typography>}
         </Panel>
         <Panel variant="card" sx={{ pb: '8px' }} title={(
           <>
@@ -217,7 +219,9 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
             </Box>
           </>
         )}>
-          {rows.error && <Typography color="error.main" variant="body2">{rows.error}</Typography>}
+          {rows.error && <Typography variant="body2" sx={{
+            color: "error.main"
+          }}>{rows.error}</Typography>}
           {rows.data && <Predictions rows={shown} summary={s} />}
         </Panel>
       </Box>

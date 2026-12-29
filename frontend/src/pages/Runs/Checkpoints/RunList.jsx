@@ -20,7 +20,11 @@ export default function CheckpointRuns() {
   if (runs.error) return <Alert severity="error">{runs.error}</Alert>;
   if (runs.loading && !runs.data) return <LinearProgress />;
   if (!training.length) {
-    return <Typography variant="body2" color="text.secondary">No run has trained a model yet. Run a pipeline with a training step to get checkpoints.</Typography>;
+    return (
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>No run has trained a model yet. Run a pipeline with a training step to get checkpoints.</Typography>
+    );
   }
   return (
     <Box sx={{ minWidth: 0 }}>

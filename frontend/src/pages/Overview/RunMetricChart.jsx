@@ -13,7 +13,11 @@ const SPAN = 140;
 
 export default function RunMetricChart({ points, bestRun, label }) {
   const theme = useTheme();
-  if (!points?.length) return <Typography variant="body2" color="text.secondary">No runs with this metric yet.</Typography>;
+  if (!points?.length) return (
+    <Typography variant="body2" sx={{
+      color: "text.secondary"
+    }}>No runs with this metric yet.</Typography>
+  );
   const { yDomain: [lo, hi], yTicks: grid, yFormat } = runMetricAxis(points.map((p) => p.value));
   const first = points[0].run_number;
   const last = points[points.length - 1].run_number;

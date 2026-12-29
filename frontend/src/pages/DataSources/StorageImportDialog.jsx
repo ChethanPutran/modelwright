@@ -31,7 +31,9 @@ export default function StorageImportDialog({ connection, picks, onClose }) {
       <DialogTitle sx={{ fontSize: 15 }}>Import from {connection.display_uri ?? connection.uri}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {`${picks.length} picked. Folders are copied whole and keep their layout; the dataset size limit applies to everything picked.`}
           </Typography>
           <Box component="ul" sx={{ m: '4px 0 0', pl: '18px', fontSize: 12 }}>

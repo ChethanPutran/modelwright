@@ -119,10 +119,26 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
       {searching && result.key !== key && <LinearProgress sx={{ height: 2 }} />}
       <Box role="listbox" aria-label="Results" sx={{ px: 1, pt: 0.75, pb: 1, maxHeight: 'min(480px, calc(100vh - 260px))', overflowY: 'auto' }}>
         {notice && <Typography variant="caption" component="div" sx={{ px: 1.25, py: 0.75, color: notice.severity === 'error' ? 'error.main' : 'text.secondary' }}>{notice.text}</Typography>}
-        {result.error && result.key === key && <Typography variant="caption" component="div" color="error.main" sx={{ px: 1.25, py: 0.75 }}>{result.error}</Typography>}
+        {result.error && result.key === key && <Typography
+          variant="caption"
+          component="div"
+          sx={{
+            color: "error.main",
+            px: 1.25,
+            py: 0.75
+          }}>{result.error}</Typography>}
         {groups.map((g, gi) => (
           <Box key={g.kind}>
-            <Typography variant="overline" component="div" color="text.secondary" sx={{ px: 1.25, pt: 1.25, pb: 0.5, lineHeight: 'normal' }}>{g.label}</Typography>
+            <Typography
+              variant="overline"
+              component="div"
+              sx={{
+                color: "text.secondary",
+                px: 1.25,
+                pt: 1.25,
+                pb: 0.5,
+                lineHeight: 'normal'
+              }}>{g.label}</Typography>
             {g.items.map((item, j) => {
               const i = starts[gi] + j;
               return <Row key={item.id} item={item} active={i === current} onHover={() => setActive(i)} onOpen={() => perform(item)} />;
@@ -130,7 +146,13 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
           </Box>
         ))}
         {!groups.length && (!searching || result.key === key) && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1.25, py: 1.5 }}>No matches.</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 1.25,
+              py: 1.5
+            }}>No matches.</Typography>
         )}
       </Box>
       <Box sx={{ display: 'flex', gap: 2, px: 2.25, py: '9px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.listPane', fontSize: 11, color: 'text.secondary' }}>

@@ -26,7 +26,11 @@ export default function LineChart({
   const theme = useTheme();
   const times = series.flatMap((s) => s.points.map((p) => new Date(p.t).getTime())).filter((t) => !Number.isNaN(t));
   if (!times.length) {
-    return <Typography variant="body2" color="text.secondary">No samples yet.</Typography>;
+    return (
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>No samples yet.</Typography>
+    );
   }
   const t0 = Math.min(...times);
   const t1 = Math.max(...times);

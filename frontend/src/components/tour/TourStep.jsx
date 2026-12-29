@@ -55,7 +55,9 @@ function StepCard({ ref, step, index, total, marked, sx, style, onNext, onPrevio
       sx={{ width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 24px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', p: '14px 16px', borderRadius: '12px', border: 1, borderColor: 'divider', ...sx }}
     >
       <Box aria-live="polite" sx={{ minHeight: 0, overflowY: 'auto' }}>
-        <Typography variant="caption" color="text.secondary">{[step.section !== step.title && step.section, `${index + 1} of ${total}`].filter(Boolean).join(' · ')}</Typography>
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>{[step.section !== step.title && step.section, `${index + 1} of ${total}`].filter(Boolean).join(' · ')}</Typography>
         <Typography id="tour-step-title" component="h2" sx={{ fontSize: 14, fontWeight: 600, mt: '2px' }}>{step.title}</Typography>
         <Typography id="tour-step-text" sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.5, mt: '4px' }}>{step.text}</Typography>
         {step.how?.length > 0 && <HowTo how={step.how} marked={marked} />}

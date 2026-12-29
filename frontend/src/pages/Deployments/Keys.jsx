@@ -53,7 +53,9 @@ function KeysBody({ deploymentId }) {
             <Button size="small" onClick={() => navigator.clipboard?.writeText(created.key)}>Copy</Button>
           </Box>
           {created.applied_to.length === 0 && (
-            <Typography variant="caption" display="block">No running container has it yet; it starts working when they next get it (after a restart or Start).</Typography>
+            <Typography variant="caption" sx={{
+              display: "block"
+            }}>No running container has it yet; it starts working when they next get it (after a restart or Start).</Typography>
           )}
         </Alert>
       )}
@@ -66,12 +68,16 @@ function KeysBody({ deploymentId }) {
           <Button variant="contained" disabled={!name.trim()} onClick={create}>Create key</Button>
         </Box>
       </Can>
-      {data && data.length === 0 && <Typography variant="body2" color="text.secondary">No keys yet.</Typography>}
+      {data && data.length === 0 && <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>No keys yet.</Typography>}
       {(data || []).map((key) => (
         <Box key={key.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: '8px 10px', border: 1, borderColor: 'divider', borderRadius: '8px' }}>
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>{key.name}</Typography>
-            <Typography variant="caption" color="text.secondary">{keyLine(key)}</Typography>
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>{keyLine(key)}</Typography>
           </Box>
           {key.state === 'active' && <Button size="small" color="error" onClick={() => revoke(key)}>Revoke</Button>}
         </Box>

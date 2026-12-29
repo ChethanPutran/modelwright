@@ -169,7 +169,12 @@ export default function LogsView({ executionId }) {
       {(entries.loading || runs.loading) && <LinearProgress sx={{ height: 2 }} />}
       {entries.error && <Alert severity="warning" sx={{ m: 1 }}>{entries.error}</Alert>}
       {!runs.loading && !runList.length ? (
-        <Typography color="text.secondary" sx={{ p: 3, flexGrow: 1 }}>No runs yet. Logs appear here once a pipeline runs.</Typography>
+        <Typography
+          sx={{
+            color: "text.secondary",
+            p: 3,
+            flexGrow: 1
+          }}>No runs yet. Logs appear here once a pipeline runs.</Typography>
       ) : (
         <LogLines
           items={entries.items}

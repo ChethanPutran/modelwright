@@ -33,7 +33,9 @@ export default function StepStrip({ steps, look }) {
             ) : (
               <Box sx={{ minWidth: 0 }}>
                 <Typography noWrap sx={{ fontSize: 12, fontWeight: 600, color: tone === 'error' ? 'error.main' : 'text.primary' }}>{s.name}</Typography>
-                {s.sub && <Typography noWrap variant="caption" color="text.secondary" component="div">{s.sub}</Typography>}
+                {s.sub && <Typography noWrap variant="caption" component="div" sx={{
+                  color: "text.secondary"
+                }}>{s.sub}</Typography>}
               </Box>
             )}
             {design

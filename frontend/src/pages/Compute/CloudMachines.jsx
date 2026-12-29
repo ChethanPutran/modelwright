@@ -80,7 +80,13 @@ export default function CloudMachines({ onChanged, onMessage }) {
     >
       {machines.error && <Alert severity="error" sx={{ mx: 2, mb: 1.5 }}>Could not list provisioned machines: {machines.error}</Alert>}
       {!machines.error && !(machines.data || []).length && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 2,
+            pb: 1.5
+          }}>
           No machines started by the platform yet. Provision… starts a worker on a GPU machine over SSH or at a cloud provider.
         </Typography>
       )}

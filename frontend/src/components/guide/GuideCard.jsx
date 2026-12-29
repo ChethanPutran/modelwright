@@ -71,7 +71,9 @@ export default function GuideCard({ guide, step, index, progress, sidebarWidth, 
       >
         <LinearProgress variant="determinate" value={(100 * (index + (waiting ? 0 : 1))) / guide.steps.length} aria-label="Progress of the guide" />
         <Box sx={{ p: '12px 16px 0', minHeight: 0, overflowY: 'auto' }} aria-live="polite">
-          <Typography variant="caption" color="text.secondary">{[step.chapter || guide.title, `step ${index + 1} of ${guide.steps.length}`].join(' · ')}</Typography>
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>{[step.chapter || guide.title, `step ${index + 1} of ${guide.steps.length}`].join(' · ')}</Typography>
           <Typography component="h2" sx={{ fontSize: 14, fontWeight: 600, mt: '2px' }}>{step.title}</Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.5, mt: '4px' }}>{step.text}</Typography>
           <HowTo how={step.how} marked={marked} />

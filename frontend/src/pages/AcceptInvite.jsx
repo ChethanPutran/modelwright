@@ -35,7 +35,11 @@ export default function AcceptInvite() {
       {joined ? (
         <Paper sx={{ p: 4, maxWidth: 520, width: '100%' }}>
           <Typography variant="h6" component="h1" gutterBottom>Welcome, {joined.user.name}</Typography>
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
+          <Typography
+            sx={{
+              color: "text.secondary",
+              mb: 2
+            }}>
             This browser is signed in. To sign in on another one you need this API token. It is shown only now, so save
             it somewhere safe.
           </Typography>
@@ -51,7 +55,11 @@ export default function AcceptInvite() {
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           {token && (
             <>
-              <Typography color="text.secondary" sx={{ mb: 2 }}>
+              <Typography
+                sx={{
+                  color: "text.secondary",
+                  mb: 2
+                }}>
                 You have been invited. Choose the name others will see.
               </Typography>
               {alreadySignedIn && (

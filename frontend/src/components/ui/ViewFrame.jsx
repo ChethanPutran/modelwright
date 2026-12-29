@@ -19,7 +19,9 @@ function Header({ title, subtitle, actions, onClose }) {
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, mr: 1 }}>
         <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{title}</Typography>
-        {subtitle && <Typography noWrap variant="caption" color="text.secondary">{subtitle}</Typography>}
+        {subtitle && <Typography noWrap variant="caption" sx={{
+          color: "text.secondary"
+        }}>{subtitle}</Typography>}
       </Box>
       <Box sx={{ flex: 1 }} />
       {actions}

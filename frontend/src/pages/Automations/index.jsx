@@ -15,7 +15,7 @@ import StepCards from './StepCards.jsx';
 import RunHistory from './RunHistory.jsx';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 
 const newDraft = (catalog) => ({
   id: null,
@@ -159,7 +159,7 @@ export default function Automations() {
         <Can action="write" what="run an automation"><Button variant="outlined" onClick={runNow} disabled={busy || !draft?.id}>Run Now</Button></Can>
         <Can action="write" what="duplicate an automation"><Button variant="outlined" onClick={duplicate} disabled={busy || !draft?.id}>Duplicate</Button></Can>
         <Can action="write" what="rename an automation"><ActionButton icon={DriveFileRenameOutline} label="Rename…" onClick={rename} disabled={busy || !draft?.id}/></Can>
-        <Can action="write" what="delete an automation"><ActionButton icon={DeleteOutline} label="Delete…" color="error" onClick={remove} disabled={busy || !draft?.id}/></Can>
+        <Can action="write" what="delete an automation"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" onClick={remove} disabled={busy || !draft?.id}/></Can>
         <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>
       </PageHeading>
 
@@ -187,7 +187,9 @@ export default function Automations() {
           </>
         )}
         {!draft && list.loaded && list.items.length === 0 && (
-          <Typography variant="body2" color="text.secondary">Create an automation to run a pipeline on a schedule or when data changes.</Typography>
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>Create an automation to run a pipeline on a schedule or when data changes.</Typography>
         )}
       </Box>
       {confirmDialog}

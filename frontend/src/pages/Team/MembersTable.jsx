@@ -9,14 +9,18 @@ import { formatLastSeen } from '../../utils/format';
 import { roleLabel } from './roles';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 
 
 function GpuHours({ user }) {
   const used = user.gpu_hours_month;
   const quota = user.gpu_quota_hours;
   if (used === undefined || used === null) {
-    return <Typography variant="caption" color="text.secondary">not reported yet</Typography>;
+    return (
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>not reported yet</Typography>
+    );
   }
   if (!quota) return <UsageMeter percent={0} label="no quota" labelWidth={64} tip={`${used} GPU hours, no quota`} />;
   return (
@@ -88,7 +92,7 @@ export default function MembersTable({ users, roles, me, onRole, onDisable, onDe
                     onClick={() => onDisable(u)}>{u.disabled ? 'Enable' : 'Disable'}</Button></Can>
                 )}
                 {!self && onDelete && (
-                  <Can action="admin" platform what="delete a user"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${u.name}`}
+                  <Can action="admin" platform what="delete a user"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${u.name}`}
                     onClick={() => onDelete(u)}/></Can>
                 )}
               </TableCell>

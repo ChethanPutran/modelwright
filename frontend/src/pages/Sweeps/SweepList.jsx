@@ -13,7 +13,7 @@ import { createSweep, deleteSweep, getSweepCreateForm, getSweepRenameForm, listS
 import { STRATEGY, objectiveText, sweepBody } from './format';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const ENDED = ['completed', 'stopped', 'failed'];
@@ -53,7 +53,13 @@ export default function SweepList() {
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       <Panel title="Sweeps" bodySx={LIST_PANEL_BODY_SX}>
         {sweeps.data?.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No sweeps yet.</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 2,
+              pb: 1.5
+            }}>No sweeps yet.</Typography>
         ) : (
           <Table size="small" aria-label="Sweeps">
             <TableHead>
@@ -80,7 +86,7 @@ export default function SweepList() {
                     <Can action="write" what="rename a sweep"><ActionButton icon={DriveFileRenameOutline} label="Rename…" sx={{ mr: 0.5 }} aria-label={`Rename ${s.name}`}
                       onClick={(e) => { e.stopPropagation(); setRenaming(s); }}/></Can>
                     {ENDED.includes(s.status) && (
-                      <Can action="write" what="delete a sweep"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${s.name}`}
+                      <Can action="write" what="delete a sweep"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${s.name}`}
                         onClick={(e) => remove(e, s)}/></Can>
                     )}
                   </TableCell>

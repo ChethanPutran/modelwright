@@ -82,7 +82,13 @@ export default function Onboarding() {
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'primary.main', letterSpacing: '0.04em', lineHeight: 'normal' }}>MODELWRIGHT</Typography>
         <Typography sx={{ fontSize: 30, fontWeight: 700, lineHeight: 'normal' }}>Welcome to Modelwright</Typography>
-        <Typography color="text.secondary" sx={{ fontSize: 14, maxWidth: 620, lineHeight: 1.5 }}>
+        <Typography
+          sx={{
+            color: "text.secondary",
+            fontSize: 14,
+            maxWidth: 620,
+            lineHeight: 1.5
+          }}>
           Build, train and deploy models for images, tables, text and more. Three steps get you from data to a working model.
         </Typography>
       </Box>

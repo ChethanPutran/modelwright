@@ -9,15 +9,29 @@ export const HistoryTab = ({
   jobHistory, onViewJobDetails,
 }) => (
   <Grid container spacing={3}>
-    <Grid item xs={12} md={8}>
+    <Grid
+      size={{
+        xs: 12,
+        md: 8
+      }}>
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>Canvas history in this browser</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 1
+            }}>
             Pipelines saved in the project are under <Link component={RouterLink} to="/pipelines">Pipelines</Link>.
           </Typography>
           {pipelineHistory.length === 0 ? (
-            <Typography color="text.secondary" textAlign="center" py={4}>
+            <Typography
+              sx={{
+                color: "text.secondary",
+                textAlign: "center",
+                py: 4
+              }}>
               Nothing kept in this browser yet.
             </Typography>
           ) : (
@@ -35,12 +49,21 @@ export const HistoryTab = ({
       </Card>
     </Grid>
 
-    <Grid item xs={12} md={4}>
+    <Grid
+      size={{
+        xs: 12,
+        md: 4
+      }}>
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>Recent Jobs</Typography>
           {jobHistory.length === 0 ? (
-            <Typography color="text.secondary" textAlign="center" py={2}>No recent jobs</Typography>
+            <Typography
+              sx={{
+                color: "text.secondary",
+                textAlign: "center",
+                py: 2
+              }}>No recent jobs</Typography>
           ) : (
             <Box sx={{ maxHeight: 400, overflow: 'auto' }}>
               {jobHistory.slice(0, 30).map((job, idx) => (
@@ -53,12 +76,19 @@ export const HistoryTab = ({
                     <Typography variant="body2" noWrap>{job.name || job.job_id}</Typography>
                     <StatusDot status={job.status} size="small" />
                   </Box>
-                  <Typography variant="caption" color="text.secondary" display="block">
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: "text.secondary",
+                      display: "block"
+                    }}>
                     {formatTime(job.created_at)}
                     {job.summary?.count !== undefined ? ` · ${job.summary.count} documents` : ''}
                   </Typography>
                   {job.error && (
-                    <Typography variant="caption" color="error" display="block" noWrap>{job.error}</Typography>
+                    <Typography variant="caption" color="error" noWrap sx={{
+                      display: "block"
+                    }}>{job.error}</Typography>
                   )}
                 </Paper>
               ))}
@@ -68,7 +98,11 @@ export const HistoryTab = ({
       </Card>
     </Grid>
 
-    <Grid item xs={12} md={4}>
+    <Grid
+      size={{
+        xs: 12,
+        md: 4
+      }}>
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>Pipeline Tips</Typography>
@@ -78,7 +112,13 @@ export const HistoryTab = ({
             'Import JSON files to load existing pipelines',
             'Click on any saved pipeline to load it',
           ].map((t) => (
-            <Typography key={t} variant="body2" color="text.secondary" paragraph>• {t}</Typography>
+            <Typography
+              key={t}
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                marginBottom: "16px"
+              }}>• {t}</Typography>
           ))}
         </CardContent>
       </Card>

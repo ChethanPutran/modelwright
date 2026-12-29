@@ -59,7 +59,9 @@ export default function ImportDialog({ providerId, item, onClose }) {
               {d.configs.map((c) => <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>)}
             </TextField>
             <Box>
-              <Typography variant="caption" color="text.secondary">Splits</Typography>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>Splits</Typography>
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 {configSplits.map((s) => (
                   <FormControlLabel key={s.name} control={<Checkbox size="small" checked={splits.includes(s.name)} onChange={() => toggle(s.name)} />}

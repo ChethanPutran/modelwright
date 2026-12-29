@@ -9,7 +9,7 @@ import { Panel, StatusDot, useConfirm } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 import useApiData from '../../../hooks/useApiData';
 import { deleteComparison, listComparisons, listExperiments, listRuns } from '../api';
 import { KIND_LABELS } from '../RunsView/runKinds';
@@ -83,7 +83,7 @@ export default function CompareHome({ runs: known = null }) {
                   <TableCell>{`${when(c.created_at)}${c.created_by?.name ? ` · ${c.created_by.name}` : ''}`}</TableCell>
                   <TableCell align="right">
                     <Can action="write" what="delete a comparison">
-                      <ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${c.name}`} onClick={(e) => { e.stopPropagation(); remove(c); }} />
+                      <ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${c.name}`} onClick={(e) => { e.stopPropagation(); remove(c); }} />
                     </Can>
                   </TableCell>
                 </TableRow>

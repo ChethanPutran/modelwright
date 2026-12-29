@@ -49,7 +49,13 @@ export default function EventDetailsDialog({ eventId, actionLabel, onClose }) {
                 </TableBody>
               </Table>
             ) : (
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.5 }}>No field changes recorded for this action.</Typography>
+              <Typography
+                variant="caption"
+                component="div"
+                sx={{
+                  color: "text.secondary",
+                  mt: 1.5
+                }}>No field changes recorded for this action.</Typography>
             )}
           </>
         )}

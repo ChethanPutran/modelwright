@@ -12,7 +12,7 @@ import Can from '../../components/ui/Can.jsx';
 import MentionMenu from './MentionPicker';
 import { useMentionable, useMentionPicker } from './useMentions';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, EditOutlined } from '@mui/icons-material';
+import { DeleteOutlineOutlined, EditOutlined } from '@mui/icons-material';
 
 function Composer({ placeholder, submitLabel, initial = '', members, onSubmit, onCancel }) {
   const [text, setText] = useState(initial);
@@ -29,7 +29,9 @@ function Composer({ placeholder, submitLabel, initial = '', members, onSubmit, o
       <Box sx={{ position: 'relative' }}>
         <TextField size="small" multiline maxRows={6} placeholder={placeholder} value={text} fullWidth
           inputRef={mention.bind.inputRef} onChange={mention.bind.onChange} onKeyDown={mention.handleKey}
-          inputProps={{ 'aria-label': placeholder, maxLength: 4000, onSelect: mention.bind.onSelect }} />
+          slotProps={{
+            htmlInput: { 'aria-label': placeholder, maxLength: 4000, onSelect: mention.bind.onSelect }
+          }} />
         <MentionMenu {...mention.menu} />
       </Box>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
@@ -84,7 +86,7 @@ function CommentRow({ comment, reply, members, onChanged, onNotice, onReply }) {
               </Button></Can>
             )}
             {comment.can_edit && <Can action="write" what="edit comments"><ActionButton icon={EditOutlined} label="Edit" onClick={() => setEditing(true)}/></Can>}
-            {comment.can_edit && <Can action="write" what="delete comments"><ActionButton icon={DeleteOutline} label="Delete" color="error" onClick={() => act(() => deleteComment(comment.id))}/></Can>}
+            {comment.can_edit && <Can action="write" what="delete comments"><ActionButton icon={DeleteOutlineOutlined} label="Delete" color="error" onClick={() => act(() => deleteComment(comment.id))}/></Can>}
           </Box>
         )}
         {replying && (
@@ -123,7 +125,9 @@ export default function CommentsPanel({ target }) {
       {(notice || comments.error) && <Alert severity="error" onClose={() => setNotice(null)}>{notice || comments.error}</Alert>}
       <Composer placeholder="Write a comment… type @ to mention a member" submitLabel="Comment" members={members} onSubmit={(text) => post(text)} />
       {!comments.loading && !shown.length && (
-        <Typography variant="body2" color="text.secondary">{hidden ? 'All threads are resolved.' : 'No comments yet.'}</Typography>
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>{hidden ? 'All threads are resolved.' : 'No comments yet.'}</Typography>
       )}
       {shown.map(({ top, replies }) => (
         <Box key={top.id} sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1, border: 1, borderColor: 'divider', borderRadius: '8px', opacity: top.resolved ? 0.7 : 1 }}>

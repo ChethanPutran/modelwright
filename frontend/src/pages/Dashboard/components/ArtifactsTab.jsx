@@ -134,7 +134,13 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
   return (
     <Box>
       <Box>
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            mb: 2
+          }}>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>Artifacts</Typography>
           {toolbarQuery === undefined && <TextField
             size="small"
@@ -148,7 +154,14 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
           </Tooltip>
         </Stack>
 
-        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            flexWrap: "wrap",
+            mb: 2
+          }}>
           <Chip
             label={`All (${artifacts.length})`}
             color={category === 'all' ? 'primary' : 'default'}
@@ -170,7 +183,12 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {loading && <CircularProgress size={24} />}
         {!loading && !error && shown.length === 0 && (
-          <Typography color="text.disabled" textAlign="center" py={4}>
+          <Typography
+            sx={{
+              color: "text.disabled",
+              textAlign: "center",
+              py: 4
+            }}>
             {artifacts.length === 0
               ? 'No artifacts yet. Datasets, tokenizers and models appear here once a pipeline step finishes.'
               : 'No artifact matches the filter.'}
@@ -197,14 +215,26 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
                         <Chip size="small" label={a.category_label || a.category} color={CATEGORY_COLOR[a.category] || 'default'} />
                       </TableCell>
                       <TableCell sx={{ maxWidth: 420 }}>
-                        <Typography variant="body2" fontWeight={500} sx={{ wordBreak: 'break-word' }}>{names[a.uri] || displayName(a.uri)}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontWeight: 500,
+                            wordBreak: 'break-word'
+                          }}>{names[a.uri] || displayName(a.uri)}</Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: "text.secondary",
+                            wordBreak: 'break-all'
+                          }}>
                           {a.uri}{a.location === 's3' ? ' (object-store copy)' : ''}
                         </Typography>
                       </TableCell>
                       <TableCell>
                         <Typography variant="body2">{a.step_name || a.node_id}</Typography>
-                        <Typography variant="caption" color="text.secondary">{a.pipeline_name || a.execution_id}</Typography>
+                        <Typography variant="caption" sx={{
+                          color: "text.secondary"
+                        }}>{a.pipeline_name || a.execution_id}</Typography>
                       </TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime(a.started_at)}</TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>

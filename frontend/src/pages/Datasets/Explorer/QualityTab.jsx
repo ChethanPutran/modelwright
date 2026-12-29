@@ -18,7 +18,9 @@ export default function QualityTab({ datasetId, version, quality }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Panel title="Quality checks">
-        {quality?.length ? <CheckList items={checkRows(quality, true)} onOpen={setOpen} /> : <Typography variant="body2" color="text.secondary">No checks yet.</Typography>}
+        {quality?.length ? <CheckList items={checkRows(quality, true)} onOpen={setOpen} /> : <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>No checks yet.</Typography>}
       </Panel>
       {open && (
         <Panel title={open.title} actions={<Button size="small" onClick={() => setOpen(null)}>Close</Button>}>

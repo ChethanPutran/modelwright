@@ -17,7 +17,9 @@ export function EditSecretDialog({ secret, stages, runs, onClose, onSave, onDele
         <Stack spacing={2} sx={{ mt: 1 }}>
           <SecretAccessFields value={form} onChange={setForm} stages={stages} runs={runs} />
           <RotationField value={rotation} onChange={setRotation} />
-          <Typography variant="caption" color="text.secondary">To change the value, rotate the secret.</Typography>
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>To change the value, rotate the secret.</Typography>
         </Stack>
       </DialogContent>
       <DialogActions>

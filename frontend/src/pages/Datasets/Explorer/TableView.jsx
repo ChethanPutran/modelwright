@@ -20,7 +20,11 @@ export default function TableView({ datasetId, version, variant }) {
 
   if (rows.loading && !data) return <LinearProgress />;
   if (rows.error) return <Alert severity="warning">{String(rows.error)}</Alert>;
-  if (!data?.columns?.length) return <Typography variant="body2" color="text.secondary">{data?.message || 'No rows.'}</Typography>;
+  if (!data?.columns?.length) return (
+    <Typography variant="body2" sx={{
+      color: "text.secondary"
+    }}>{data?.message || 'No rows.'}</Typography>
+  );
   return (
     <Box>
       <TableContainer sx={{ maxHeight: 460, border: 1, borderColor: 'divider', borderRadius: '8px' }}>
@@ -32,7 +36,9 @@ export default function TableView({ datasetId, version, variant }) {
                   <TableSortLabel active={sort.index === i} direction={sort.index === i ? sort.direction : 'asc'} onClick={() => clickColumn(i)}>
                     {c.name}
                   </TableSortLabel>
-                  <Typography component="div" variant="caption" color="text.secondary">{c.dtype}</Typography>
+                  <Typography component="div" variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>{c.dtype}</Typography>
                 </TableCell>
               ))}
             </TableRow>
@@ -50,7 +56,9 @@ export default function TableView({ datasetId, version, variant }) {
           </TableBody>
         </Table>
       </TableContainer>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         The first {data.rows.length.toLocaleString()} {variant ? `${variant} ` : ''}rows; click a heading to sort them (a third click restores the file order).
       </Typography>
     </Box>

@@ -10,14 +10,21 @@ export default function ComingSoon({ title, panel = false, onClose }) {
   if (panel) {
     return (
       <ViewFrame panel width={400} onClose={onClose} title={title}>
-        <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>{TEXT}</Typography>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            p: 2
+          }}>{TEXT}</Typography>
       </ViewFrame>
     );
   }
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px', p: '18px 22px' }}>
       <PageHeading title={title} subtitle="Coming soon" />
-      <Typography variant="body2" color="text.secondary">{TEXT}</Typography>
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>{TEXT}</Typography>
     </Box>
   );
 }

@@ -59,7 +59,9 @@ export default function ImportPanel({ onCancel }) {
               <TableBody>
                 {preview.items.map((i) => (
                   <TableRow key={i.key}>
-                    <TableCell>{i.label}{i.existing_label && <Typography variant="caption" color="text.secondary" component="div">here: {i.existing_label}</Typography>}</TableCell>
+                    <TableCell>{i.label}{i.existing_label && <Typography variant="caption" component="div" sx={{
+                      color: "text.secondary"
+                    }}>here: {i.existing_label}</Typography>}</TableCell>
                     <TableCell><StatusDot status={TONE[i.status] || i.status} label={statusLabel(i.status)} /></TableCell>
                     <TableCell>
                       <TextField select size="small" variant="standard" value={choices[i.key]}
@@ -75,10 +77,14 @@ export default function ImportPanel({ onCancel }) {
                 ))}
               </TableBody>
             </Table>
-            <Typography variant="caption" color="text.secondary">The uploaded file is kept until {formatTime(preview.expires_at)}.</Typography>
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>The uploaded file is kept until {formatTime(preview.expires_at)}.</Typography>
           </>
         )}
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Import shows a preview first: which items are new, which already exist at another version, and which names
           clash. You choose keep, replace or rename for each.
         </Typography>

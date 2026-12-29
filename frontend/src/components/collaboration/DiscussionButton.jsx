@@ -11,7 +11,9 @@ export default function DiscussionButton({ target, label }) {
   return (
     <>
       <Button variant="outlined" onClick={() => setOpen(true)}>Comments &amp; Notes</Button>
-      <Drawer anchor="right" open={open} onClose={() => setOpen(false)} PaperProps={{ sx: { width: 380, maxWidth: '100vw', p: 2, gap: 1.5, display: 'flex', flexDirection: 'column' } }}>
+      <Drawer anchor="right" open={open} onClose={() => setOpen(false)} slotProps={{
+        paper: { sx: { width: 380, maxWidth: '100vw', p: 2, gap: 1.5, display: 'flex', flexDirection: 'column' } }
+      }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography sx={{ fontSize: 14, fontWeight: 700, flex: 1, minWidth: 0 }} noWrap>{label || 'Comments & notes'}</Typography>
           <IconButton size="small" aria-label="Close" onClick={() => setOpen(false)}>✕</IconButton>

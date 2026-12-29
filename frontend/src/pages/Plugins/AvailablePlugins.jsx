@@ -73,7 +73,9 @@ export default function AvailablePlugins({ onInstalled, installedCount }) {
       {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
       {!data && !loadError && <LinearProgress />}
       {!data && loadError && <Alert severity="error">Could not load the list: {loadError}</Alert>}
-      {data && !missing.length && <Typography variant="body2" color="text.secondary">Every plugin that ships with Modelwright is installed.</Typography>}
+      {data && !missing.length && <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>Every plugin that ships with Modelwright is installed.</Typography>}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {missing.map((p) => (
           <PluginRow key={p.name} id={p.name} label={p.label} description={p.description} onOpen={() => setOpenName(p.name)}

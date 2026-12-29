@@ -62,7 +62,9 @@ export default function VersionStrip({ versions, selected, diff, unit, look }) {
         <Box key={v.version} sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
           <Box sx={{ px: 1.5, py: 1, borderRadius: '8px', border: v.version === selected ? 2 : 1, borderColor: v.version === selected ? 'primary.main' : 'divider', minWidth: 150 }}>
             <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{v.version} · {day(v.created_at)}</Typography>
-            <Typography variant="caption" color="text.secondary">{v.item_count.toLocaleString()} {unit} · {v.note}</Typography>
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>{v.item_count.toLocaleString()} {unit} · {v.note}</Typography>
           </Box>
           {i < ordered.length - 1 && <ArrowForward sx={{ fontSize: 14, color: 'text.disabled' }} />}
         </Box>

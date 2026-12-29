@@ -196,7 +196,9 @@ export default function Compute() {
           <Typography variant="body2" sx={{ mb: 1.5 }}>{registration?.instructions}</Typography>
           {registration?.install_command && <CodeBlock title="1. Install the worker (once per machine)" code={registration.install_command} />}
           <CodeBlock title={registration?.install_command ? '2. Join' : 'Command'} code={registration?.command || ''} />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             The join token expires {formatTime(registration?.token_expires_at)}.
           </Typography>
         </DialogContent>

@@ -17,7 +17,9 @@ export default function ScreenHeader({ back, title, subtitle, status, children }
       )}
       <Box sx={{ minWidth: 0, flexGrow: 1 }}>
         <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3 }} noWrap>{title}</Typography>
-        {subtitle && <Typography variant="caption" color="text.secondary" component="div" noWrap>{subtitle}</Typography>}
+        {subtitle && <Typography variant="caption" component="div" noWrap sx={{
+          color: "text.secondary"
+        }}>{subtitle}</Typography>}
       </Box>
       {status}
       {children}

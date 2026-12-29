@@ -79,7 +79,9 @@ export default function Team() {
 
       <Box sx={{ display: 'grid', gap: '12px', alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.8fr) minmax(0, 1.2fr)' } }}>
         <Panel variant="card" title="Pending invites" sx={{ alignSelf: 'stretch' }}>
-          {pending.length === 0 && <Typography variant="body2" color="text.secondary">No pending invites.</Typography>}
+          {pending.length === 0 && <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>No pending invites.</Typography>}
           {pending.map((v) => (
             <Box key={v.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12 }}>
               <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
@@ -102,7 +104,9 @@ export default function Team() {
           sx={{ pb: '6px' }}
         >
           <TokenTable compact tokens={tokens} users={users} onRevoke={(t) => act(() => apiService.revokeApiToken(t.id), `${t.name} revoked.`)} />
-          <Typography variant="caption" color="text.secondary" component="div">
+          <Typography variant="caption" component="div" sx={{
+            color: "text.secondary"
+          }}>
             A token is shown once, when it is created. Only its hash is stored.
           </Typography>
         </Panel>

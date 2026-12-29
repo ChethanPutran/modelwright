@@ -35,10 +35,17 @@ function OptionLink({ item, value, disabled, onChange }) {
   return (
     <>
       <Link
-        component="button" type="button" underline="none" color="primary.dark" disabled={disabled}
-        aria-label={`What to include of ${item.label}`} onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ fontSize: 11, verticalAlign: 'baseline' }}
-      >
+        component="button"
+        type="button"
+        underline="none"
+        disabled={disabled}
+        aria-label={`What to include of ${item.label}`}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{
+          color: "primary.dark",
+          fontSize: 11,
+          verticalAlign: 'baseline'
+        }}>
         {current?.label || 'Choose…'}
       </Link>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
