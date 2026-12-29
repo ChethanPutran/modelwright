@@ -17,11 +17,18 @@ import numpy as np
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from backend.core.engines.datasets.episode_sets import save_as_dataset
+from backend.core.engines.datasets.episode_steps import (
+    FRAMES_DIR,
+    KIND,
+    EpisodesMeta,
+    EpisodeSummary,
+    EpisodeWriter,
+)
 from backend.core.engines.ml.environments import ENVIRONMENTS, environment_options, make_environment
 from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
 from modelwright_rl import policy as policies
-from modelwright_rl.episodes import FRAMES_DIR, KIND, EpisodesMeta, EpisodeSummary, EpisodeWriter
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +43,7 @@ class RecordEpisodesSettings(BaseModel):
     policy: Literal["scripted", "random", "trained"] = "scripted"
     policy_path: str = ""  # the trained policy, from the step before it
     episodes: int = Field(20, ge=1, le=1000)
+    save_as: str = Field("", max_length=100, description="keep the episodes as a dataset of this name; empty: no")
     max_steps: int = Field(200, ge=1, le=5000)
     seed: int = Field(0, ge=0, le=2**31 - 1)
     replay: bool = True
@@ -130,6 +138,7 @@ def record(config: RecordEpisodesSettings, context: StageContext) -> dict[str, A
             "mean_length": round(float(np.mean([e.length for e in summaries])), 3),
         },
         "views": _views(summaries, replayed),
+        **save_as_dataset(folder, config.save_as, context.project_id, context.execution_id, "Record episodes"),
     }
 
 
@@ -189,6 +198,8 @@ def stage() -> PluginStage:
         {"key": "episodes", "label": "Episodes", "type": "number", "min": 1, "max": 1000, "default": 20},
         {"key": "variation", "label": "Variation", "type": "number", "min": 0, "max": 1, "step": 0.1, "default": 0.0,
          "helperText": "How much the world changes between episodes (0 = the same every time)"},
+        {"key": "save_as", "label": "Save as dataset", "type": "text", "default": "",
+         "helperText": "A name keeps the episodes on the Datasets screen; empty keeps them with the run only"},
     ]  # fmt: skip
     advanced = [
         {"key": "max_steps", "label": "Most steps per episode", "type": "number", "min": 1, "max": 5000,

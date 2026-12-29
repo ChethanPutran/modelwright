@@ -41,6 +41,7 @@ class StageContext:
     output_dir: Path  # a fresh folder for what it writes
     hooks: RunHooks  # report progress; check pause and stop with hooks.control()
     project_id: str
+    execution_id: str | None = None  # the run the step belongs to
 
 
 @dataclass(frozen=True)

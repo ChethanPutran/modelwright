@@ -7,7 +7,7 @@ and needs nothing beyond the backend's own packages (numpy, torch, Pillow, pyarr
   or blue) onto a green circle. Two cameras (`top`, `wrist`); options for what evaluation varies: object spread,
   light, and new phrasings of the instruction. A scripted arm solves it. It is a core environment, so the rl plugin's
   stages train on it too.
-- **Demonstrations** (`demos.py`): the dataset format the learning stages read, recorded or imported alike:
+- **Demonstrations** (`core/engines/datasets/demonstrations.py`): the dataset format the learning stages read, recorded or imported alike:
   `demonstrations.json` and one `episodes/episode_NNNNNN.npz` per episode (state, action, reward, one picture array
   per camera).
 - **The "Record demonstrations" stage** (`record.py`): a scripted or random robot, every step kept with its pictures

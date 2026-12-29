@@ -975,6 +975,9 @@ Deep view of a dataset version: samples, statistics with histograms, quality che
 |---|---|---|---|
 | `GET /datasets/{dataset_id}/samples` | Samples tab: paged items of a version, filterable by label | Page[DatasetSampleRef] | Walks the version manifest; for tables returns rows with sample_id = row index and no content_url. |
 | `GET /datasets/{dataset_id}/samples/{sample_id}/content` | Bytes of one sample (image), with an optional thumbnail size | bytes (image/*) | FileResponse after checking the resolved path lies inside the dataset folder (same rule as _local_artifact). Thumbnails cached under var/temp. |
+| `GET /datasets/{dataset_id}/episodes` | Samples tab of a dataset of episodes or demonstrations: paged list with length, return, ending and instruction | DatasetEpisodes | `core/engines/datasets/episode_sets.py`; 404 for other kinds |
+| `GET /datasets/{dataset_id}/episodes/{episode}` | One episode to replay: action, reward, observation and frame URL of each step (at most 2000) | DatasetEpisode | as above |
+| `GET /datasets/{dataset_id}/episodes/{episode}/frames/{step}` | The picture of a step; several cameras side by side | bytes (image/png) | as above; read row by row from the `.npz` |
 | `GET /datasets/{dataset_id}/versions/{version}/diff` | Rows added/removed and schema changes against another version ('+1,204 rows −36 rows schema: + camera') | DatasetVersionDiff | Compare the two manifests (file hashes or row keys) and column sets. |
 
 **Open questions**

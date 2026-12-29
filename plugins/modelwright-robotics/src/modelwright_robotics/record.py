@@ -19,10 +19,11 @@ import numpy as np
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from backend.core.engines.datasets.demonstrations import KIND, DemoMeta, DemoWriter
+from backend.core.engines.datasets.episode_sets import save_as_dataset
 from backend.core.engines.ml.environments import ENVIRONMENTS, make_environment
 from backend.core.engines.ml.runtime.hooks import RunHooks, TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext
-from modelwright_robotics.demos import KIND, DemoMeta, DemoWriter
 
 ROBOT_TAG = "cameras"  # environments with this tag have cameras and instructions
 REPLAY_DIR, REPLAY_FRAMES = "replay", 200
@@ -33,6 +34,7 @@ class RecordDemonstrationsSettings(BaseModel):
     environment: str = Field("block_pusher", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     policy: Literal["scripted", "random"] = "scripted"
     episodes: int = Field(50, ge=1, le=2000)
+    save_as: str = Field("", max_length=100, description="keep the episodes as a dataset of this name; empty: no")
     variation: float = Field(0.5, ge=0.0, le=1.0)
     lighting: float = Field(0.0, ge=0.0, le=1.0)
     new_phrasings: bool = False
@@ -119,6 +121,7 @@ def record(config: RecordDemonstrationsSettings, context: StageContext) -> dict[
         f"{metrics['success_rate']:.0%} succeeded, cameras {', '.join(cameras)}",
         "metrics": metrics,
         "views": _views(meta, first_pictures, list(cameras), replayed),
+        **save_as_dataset(folder, config.save_as, context.project_id, context.execution_id, "Record demonstrations"),
     }
 
 
@@ -158,6 +161,8 @@ def stage() -> PluginStage:
         {"key": "episodes", "label": "Episodes", "type": "number", "min": 1, "max": 2000, "default": 50},
         {"key": "variation", "label": "Object spread", "type": "number", "min": 0, "max": 1, "step": 0.1,
          "default": 0.5, "helperText": "How far apart the objects' starts spread"},
+        {"key": "save_as", "label": "Save as dataset", "type": "text", "default": "",
+         "helperText": "A name keeps the episodes on the Datasets screen; empty keeps them with the run only"},
     ]  # fmt: skip
     advanced = [
         {"key": "lighting", "label": "Light changes", "type": "number", "min": 0, "max": 1, "step": 0.1,

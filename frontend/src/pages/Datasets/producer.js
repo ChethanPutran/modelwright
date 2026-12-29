@@ -1,10 +1,13 @@
-// What a dataset says about who made it (DatasetProducer): a generator run or a data-pipeline build, and how much of
+// What a dataset says about who made it (DatasetProducer): a generator run, a data-pipeline build or a step of a run, and how much of
 // it is synthetic. Pure functions, so they can be tested without React.
 import { objectPath } from '../../navigation/objectRoutes.js';
 
 /** `{ verb, name, to, synthetic }` for a producer, or null for an upload. `to` opens the generator or the builder. */
 export function producerInfo(producer, itemCount) {
   if (!producer) return null;
+  if (producer.kind === 'pipeline_run') {
+    return { verb: 'recorded by', name: producer.pipeline_name, to: objectPath({ kind: 'run', id: producer.execution_id }), synthetic: '' };
+  }
   const generated = producer.kind === 'data_generator';
   const to = generated && producer.pipeline_id
     ? objectPath({ kind: 'data_generator', id: producer.pipeline_id })

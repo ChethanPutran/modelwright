@@ -31,17 +31,18 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
   const largest = Math.max(1, ...stats.classes.map((c) => c.count));
   const splits = stats.splits?.items || [];
   const producer = summary?.produced_by;
+  const episodes = summary?.modality === 'episodes'; // recorded episodes have neither classes nor splits
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', alignContent: 'start' }}>
-      <Card title="Class balance">
+      {!episodes && <Card title="Class balance">
         {stats.classes.length ? stats.classes.map((c) => (
           <MeterRow key={c.name} look="balance" labelWidth={130} label={c.name} value={c.count / largest} text={c.count.toLocaleString('en-US')} />
         )) : <Box component="span" sx={note}>No labels: this data is unlabelled.</Box>}
         {stats.warnings.map((w) => (
           <Box key={w} component="span" sx={{ ...note, color: 'warning.main' }}>{`! ${w}`}</Box>
         ))}
-      </Card>
-      <Card title="Splits" gap="12px">
+      </Card>}
+      {!episodes && <Card title="Splits" gap="12px">
         {splits.length ? (
           <>
             <Box sx={{ display: 'flex', height: 22, borderRadius: '5px', overflow: 'hidden', gap: '2px' }} role="img"
@@ -54,7 +55,7 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
             {stats.splits.strategy && <Box component="span" sx={note}>{stats.splits.strategy}</Box>}
           </>
         ) : <Box component="span" sx={note}>No splits yet: a data pipeline's Split step makes them.</Box>}
-      </Card>
+      </Card>}
       <Card title="Quality checks">
         {quality?.length ? (
           <CheckList
@@ -66,6 +67,7 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
             onOpen={onOpenCheck}
           />
         ) : <Box component="span" sx={note}>No checks yet.</Box>}
+        {episodes && stats.warnings.map((w) => <Box key={w} component="span" sx={{ ...note, color: 'warning.main' }}>{`! ${w}`}</Box>)}
       </Card>
       <Card title={stats.image ? 'Image sizes' : 'Lineage'}>
         {stats.image && (

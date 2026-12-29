@@ -8,6 +8,7 @@ import {
 import { Settings } from '@mui/icons-material';
 import { ArtifactSelect } from './ArtifactSelect';
 import { sanitizeOutputName } from '../../../utils/artifacts';
+import { datasetsFor } from '../../../utils/episodes';
 import { isFieldVisible, stepOnly } from '../../../utils/stageConfig';
 
 /* ------------------------------------------------------------------ */
@@ -284,7 +285,7 @@ const currentOutputName = (kind) =>
             disabled={isDisabled}
             accept={field.accept || []}
             artifacts={artifacts}
-            datasets={datasets}
+            datasets={datasetsFor(field.accept, datasets)}
             helperText={helperText}
             error={!!fieldError}
             required={field.required}

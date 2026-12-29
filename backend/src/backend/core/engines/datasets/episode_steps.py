@@ -1,4 +1,4 @@
-"""Episodes as a dataset: the folder an episodes-making stage writes and later stages (training, evaluation) read.
+"""Episodes as a dataset (kind ``episodes``): the folder an episodes-making stage writes and later stages read.
 
 ``episodes.json`` describes the set: the environment and its options, the policy that acted, the observation shape,
 the action space and one summary per episode (return, length, whether it ended by itself). ``steps.jsonl`` holds one
@@ -14,13 +14,15 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from pydantic import TypeAdapter, ValidationError
+
 FORMAT, VERSION = "modelwright-episodes", 1
 META_FILE, STEPS_FILE, FRAMES_DIR = "episodes.json", "steps.jsonl", "frames"
 KIND = "episodes"  # the artifact kind a stage's input and output name
 
 
 class EpisodesError(ValueError):
-    """A folder that is not an episodes dataset of a version this plugin reads."""
+    """A folder that is not an episodes dataset of a version the platform reads."""
 
 
 @dataclass
@@ -72,10 +74,12 @@ def read_meta(folder: Path) -> EpisodesMeta:
         raw = json.loads((folder / META_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise EpisodesError(f"{folder} has no readable {META_FILE}: {exc}") from exc
-    if raw.get("format") != FORMAT or raw.get("version") != VERSION:
+    if not isinstance(raw, dict) or raw.get("format") != FORMAT or raw.get("version") != VERSION:
         raise EpisodesError(f"{folder} is not a {FORMAT} dataset of version {VERSION}")
-    raw["episodes"] = [EpisodeSummary(**e) for e in raw.get("episodes") or []]
-    return EpisodesMeta(**raw)
+    try:
+        return TypeAdapter(EpisodesMeta).validate_python(raw)
+    except ValidationError as exc:
+        raise EpisodesError(f"{META_FILE} is not valid: {exc.errors()[0]['msg']} at {exc.errors()[0]['loc']}") from exc
 
 
 def read_steps(folder: Path) -> Iterator[dict[str, Any]]:

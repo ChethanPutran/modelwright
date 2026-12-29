@@ -22,11 +22,13 @@ DatasetKind = Literal[
     "image_annotation",
     "audio_folder",
     "video_folder",
+    "episodes",
+    "demonstrations",
     "folder",
     "file",
 ]
 DatasetModality = Literal[
-    "image", "video", "text", "table", "audio", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "other"
+    "image", "video", "text", "table", "audio", "image_text", "video_text", "audio_text", "multimodal", "image_annotation", "episodes", "other"
 ]
 
 
@@ -49,8 +51,10 @@ class DatasetProducer(Contract):
     pipeline_name: str
     pipeline_id: str | None = Field(None, description="saved data pipeline id, for 'Open data pipeline'")
     revision: str | None = Field(None)
-    kind: Literal["data_pipeline", "data_generator"] | None = Field(
-        None, description="'data_generator' when a generator run wrote it; null on datasets built before this field"
+    kind: Literal["data_pipeline", "data_generator", "pipeline_run"] | None = Field(
+        None,
+        description="'data_generator' when a generator run wrote it, 'pipeline_run' when a step of a run kept it "
+        "(pipeline_name is then the step's); null on datasets built before this field",
     )
     synthetic_rows: int | None = Field(
         None, description="rows a generator or the Synthetic step made; null on datasets built before this field"
@@ -90,6 +94,54 @@ class DatasetSampleRef(Contract):
     label: str | None = Field(None)
     note: str | None = Field(None, description="e.g. 'duplicate of IMG_00812.jpg (distance 2)'")
     content_url: str = Field(description="/api/v1/datasets/{id}/samples/{sample_id}/content")
+
+
+class EpisodeRow(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "episode": 0,
+        "length": 31,
+        "total_return": 0.69,
+        "finished": True,
+        "instruction": "push the red block onto the circle",
+    }
+    episode: int = Field(description="its number in the dataset, from 0")
+    length: int = Field(description="steps")
+    total_return: float | None = Field(None, description="sum of the rewards; null when none were recorded")
+    finished: bool | None = Field(None, description="reached the end or succeeded; null when not known")
+    instruction: str | None = Field(None, description="the task in words, for demonstrations")
+
+
+class DatasetEpisodes(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "environment": "block_pusher",
+        "source": "simulation:block_pusher",
+        "cameras": ["top", "wrist"],
+        "items": [EpisodeRow.EXAMPLE],
+        "next_cursor": None,
+    }
+    environment: str = Field(description="the environment or robot")
+    source: str = Field(description="who acted or where the episodes come from ('scripted policy')")
+    cameras: list[str] = Field(description="the cameras of each frame, left to right")
+    items: list[EpisodeRow]
+    next_cursor: str | None = Field(None)
+
+
+class EpisodeReplayStep(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "action": [0.4, -0.1],
+        "reward": -0.01,
+        "observation": [0.2, 0.7],
+        "frame_url": "/api/v1/datasets/ds_8f21/episodes/0/frames/0",
+    }
+    action: str | float | list[float]
+    reward: float
+    observation: list[float] = Field(description="its first numbers, before the action")
+    frame_url: str | None = Field(None, description="a PNG of the step; null when none was kept")
+
+
+class DatasetEpisode(EpisodeRow):
+    EXAMPLE: ClassVar[dict[str, Any]] = {**EpisodeRow.EXAMPLE, "steps": [EpisodeReplayStep.EXAMPLE]}
+    steps: list[EpisodeReplayStep] = Field(description="its steps, at most 2000 (`length` counts them all)")
 
 
 class DatasetSplits(Contract):

@@ -10,6 +10,7 @@ import SegmentedControl from '../../../components/ui/SegmentedControl';
 import useApiData from '../../../hooks/useApiData';
 import { setBuilderPrefill } from '../../../utils/builderPrefill';
 import { getDataset, getProfile, getQuality, getStatistics, getVersionDiff, getVersions, listDatasets } from '../api';
+import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
 import { builderTarget } from '../builderTarget';
 import { producerInfo } from '../producer';
 import EdaTab from './EdaTab';
@@ -25,7 +26,7 @@ const TABS = [
   { id: 'quality', label: 'Quality' },
   { id: 'versions', label: 'Versions' },
 ];
-const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows' };
+const UNIT = { image: 'images', video: 'clips', text: 'records', table: 'rows', episodes: 'episodes' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export default function DatasetExplorer() {
@@ -84,8 +85,8 @@ export default function DatasetExplorer() {
     </>
   ), [counts, producerName, producerVerb, producerTo, syntheticNote]);
 
+  const target = builderTarget(dataset, STAGE_DEFINITIONS);
   const useInPipeline = () => {
-    const target = builderTarget(dataset);
     setBuilderPrefill(target.stage, target.config);
     navigate('/dashboard?tab=builder');
   };
@@ -106,7 +107,7 @@ export default function DatasetExplorer() {
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={tab} onChange={setTab} options={TABS} />
         <DiscussionButton target={{ kind: 'dataset', id: datasetId }} label={`Dataset ${dataset.name || datasetId}`} />
-        <Button variant="outlined" disabled={!dataset.path} onClick={useInPipeline}>Use in Pipeline</Button>
+        <Button variant="outlined" disabled={!dataset.path || !target} onClick={useInPipeline}>Use in Pipeline</Button>
       </PageHeading>
       {(summary.loading || stats.loading) && <LinearProgress />}
       <Box sx={{ p: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>

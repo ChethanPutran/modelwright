@@ -52,6 +52,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/boosting/test_boosting.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/federated/test_federated.py`
 - `backend/tests/generative/test_conditional_generation.py`

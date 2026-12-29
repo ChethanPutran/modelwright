@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from backend.core.engines.datasets import explorer, profile
+from backend.core.engines.datasets import episode_sets, explorer, profile
 
 MAX_DISTRIBUTIONS = 6
 MAX_BOXES = 8
@@ -257,7 +257,7 @@ def eda(meta: dict[str, Any]) -> dict[str, Any]:
         charts = _time_series_charts(frame)
     elif kind == "text":
         charts = _text_charts(meta)
-    elif kind in IMAGE_KINDS:
+    elif kind in IMAGE_KINDS | episode_sets.KINDS:
         charts = _statistics_charts(meta)
     else:
         charts, note = [], f"There are no charts for {kind.replace('_', ' ') or 'this kind of'} data yet."

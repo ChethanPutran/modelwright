@@ -12,6 +12,8 @@ from backend.api.schemas.base import Page
 from backend.api.schemas.data_pipelines import DataInputColumns
 from backend.api.schemas.datasets import (
     DatasetEda,
+    DatasetEpisode,
+    DatasetEpisodes,
     DatasetKind,
     DatasetProfile,
     DatasetQualityCheck,
@@ -336,6 +338,53 @@ async def get_sample_content(
     except (DatasetError, SampleNotFoundError) as exc:
         raise _missing(exc) from exc
     return Response(content=data, media_type=media_type)
+
+
+@router.get("/{dataset_id}/episodes", response_model=DatasetEpisodes)
+async def get_dataset_episodes(
+    dataset_id: str,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    limit: int = Query(DEFAULT_ITEM_PAGE, ge=1, le=MAX_PAGE),
+    cursor: str | None = Query(None, pattern=r"^\d{1,9}$"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """The episodes of a dataset of episodes or demonstrations: length, return, whether it ended well, instruction."""
+    try:
+        return await controller.episodes(dataset_id, current_project(request), version, int(cursor or 0), limit)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+
+
+@router.get("/{dataset_id}/episodes/{episode}", response_model=DatasetEpisode)
+async def get_dataset_episode(
+    dataset_id: str,
+    episode: int,
+    request: Request,
+    version: str | None = Query(None, description="version id; default the version dataset_id names"),
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> dict[str, Any]:
+    """One episode to replay: each step's action, reward, observation and picture."""
+    try:
+        return await controller.episode(dataset_id, current_project(request), version, episode)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+
+
+@router.get("/{dataset_id}/episodes/{episode}/frames/{step}", response_class=Response)
+async def get_episode_frame(
+    dataset_id: str,
+    episode: int,
+    step: int,
+    request: Request,
+    controller: DatasetController = Depends(get_dataset_controller),
+) -> Response:
+    """The picture of one step, as a PNG: what every camera saw, side by side."""
+    try:
+        data = await controller.episode_frame(dataset_id, current_project(request), episode, step)
+    except DatasetError as exc:
+        raise _missing(exc) from exc
+    return Response(content=data, media_type="image/png")
 
 
 @router.get("/{dataset_id}/versions/{version}/diff", response_model=DatasetVersionDiff, response_model_by_alias=True)

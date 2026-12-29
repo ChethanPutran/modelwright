@@ -16,9 +16,10 @@ import numpy as np
 import torch
 from pydantic import BaseModel, Field
 
+from backend.core.engines.datasets import demonstrations as demos
 from backend.core.engines.ml.runtime.hooks import TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
-from modelwright_robotics import demos, robot_policy
+from modelwright_robotics import robot_policy
 from modelwright_robotics.networks import METHODS, describe, instruction_input
 from modelwright_robotics.robot_policy import PolicyConfig, state_columns, to_tensor
 
@@ -26,7 +27,7 @@ MIN_STD = 1e-3
 
 
 class LearnFromDemonstrationsSettings(BaseModel):
-    demonstrations_path: str = ""  # filled from the step before it
+    demonstrations_path: str = ""  # empty: from the step before it
     method: Literal["bc", "act", "diffusion", "flow", "vla"] = "bc"
     observation: Literal["all", "cameras_and_joints", "state"] = "all"
     chunk: int = Field(8, ge=1, le=64, description="actions predicted at once (behaviour cloning: 1)")
@@ -141,6 +142,8 @@ def learn(config: LearnFromDemonstrationsSettings, context: StageContext) -> dic
 
 def stage() -> PluginStage:
     fields = [
+        {"key": "demonstrations_path", "label": "Demonstrations", "type": "artifact", "accept": [demos.KIND],
+         "helperText": "Empty: from the step before it"},
         {"key": "method", "label": "Method", "type": "select", "default": "bc",
          "options": [*({"value": m, "label": describe(m)} for m in METHODS),
                      {"value": "smolvla", "label": "Fine-tune SmolVLA (pretrained)", "disabled": True,

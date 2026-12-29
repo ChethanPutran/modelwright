@@ -84,7 +84,7 @@ def _run(tmp_path: Path, settings: dict[str, Any], control: Any = lambda: None) 
 
 
 def test_record_episodes_saves_a_dataset_and_views(tmp_path: Path) -> None:
-    from modelwright_rl.episodes import read_meta, read_steps
+    from backend.core.engines.datasets.episode_steps import read_meta, read_steps
 
     result, reports = _run(tmp_path, {"environment": "gridworld", "episodes": 3, "variation": 0.5})
     folder = Path(result["artifacts"]["episodes"])
@@ -105,7 +105,7 @@ def test_record_episodes_saves_a_dataset_and_views(tmp_path: Path) -> None:
 def test_record_episodes_with_random_continuous_actions_and_no_replay(tmp_path: Path) -> None:
     result, _ = _run(tmp_path, {"environment": "rover", "policy": "random", "episodes": 2, "max_steps": 15,
                                 "replay": False})  # fmt: skip
-    from modelwright_rl.episodes import read_steps
+    from backend.core.engines.datasets.episode_steps import read_steps
 
     steps = list(read_steps(Path(result["artifacts"]["episodes"])))
     assert len(steps) == 30 and all(len(s["action"]) == 2 for s in steps)
@@ -113,7 +113,7 @@ def test_record_episodes_with_random_continuous_actions_and_no_replay(tmp_path: 
 
 
 def test_record_episodes_stops_when_asked_and_keeps_what_it_wrote(tmp_path: Path) -> None:
-    from modelwright_rl.episodes import read_meta
+    from backend.core.engines.datasets.episode_steps import read_meta
 
     calls = iter([None, None, "stopped"])
     with pytest.raises(TrainingStopped):

@@ -138,6 +138,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
+- `backend/tests/data_uploads/test_episode_datasets.py`
 - `backend/tests/deployment/test_deployment_policy.py`
 - `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/execution/test_compute_metering.py`
