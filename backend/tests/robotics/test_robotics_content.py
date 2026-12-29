@@ -33,7 +33,9 @@ def test_the_ready_pipelines_and_samples_are_in_the_robots_group(plugin: Any) ->
     ids = [t.id for t in content.PIPELINE_TEMPLATES]
     assert MODALITY_LABELS["robots"] == "Robots"
     assert set(ids) <= {t.id for t in TEMPLATES} and check_templates(list(content.PIPELINE_TEMPLATES)) == []
-    for template_id, method in zip(ids, ["bc", "act", "diffusion", "vla"], strict=True):
+    assert ids[-1] == "robot_finetune_smolvla"
+    assert [s.type for s in instantiate(ids[-1]).stages][1] == "finetune_smolvla"
+    for template_id, method in zip(ids[:-1], ["bc", "act", "diffusion", "vla"], strict=True):
         stages = instantiate(template_id).stages
         assert [s.type for s in stages] == [
             "record_demonstrations",
@@ -41,7 +43,8 @@ def test_the_ready_pipelines_and_samples_are_in_the_robots_group(plugin: Any) ->
             "evaluate_robot_policy",
         ]
         assert stages[1].config["method"] == method
-    assert {f"{i}_sample" for i in ids} <= {s.id for s in SAMPLES}
+    samples = {s.id for s in SAMPLES}
+    assert {f"{i}_sample" for i in ids[:-1]} <= samples and f"{ids[-1]}_sample" not in samples
 
 
 def _content_present() -> tuple[bool, bool, bool]:

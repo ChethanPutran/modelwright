@@ -90,24 +90,13 @@ def test_every_method_learns_and_is_evaluated_through_the_stages(
     assert [v["viewer"] for v in views] == ["chart", "table", "episode"]
 
 
-def test_the_vla_reads_the_words_in_order_and_a_pretrained_vla_is_coming_soon() -> None:
+def test_the_vla_reads_the_words_in_order() -> None:
     from modelwright_robotics.networks import MAX_WORDS, instruction_input
 
     first, second = "push the red block to the green circle", "push the green block to the red circle"
     assert instruction_input(first, "bc") == instruction_input(second, "bc")  # a bag of words cannot tell them apart
     assert instruction_input(first, "vla") != instruction_input(second, "vla")
     assert len(instruction_input("a " * 40, "vla")) == MAX_WORDS
-    method = next(f for f in PLUGIN_STAGES.get("learn_from_demonstrations").fields if f["key"] == "method")
-    assert {o["value"]: o.get("disabled", False) for o in method["options"]} == {
-        "bc": False,
-        "act": False,
-        "diffusion": False,
-        "flow": False,
-        "vla": False,
-        "smolvla": True,
-    }
-    with pytest.raises(ValueError):
-        PLUGIN_STAGES.get("learn_from_demonstrations").config.model_validate({"method": "smolvla"})
 
 
 def test_behaviour_cloning_of_noisy_demonstrations_pushes_the_block(tmp_path: Path, demonstrations: str) -> None:

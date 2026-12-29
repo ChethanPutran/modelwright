@@ -1,8 +1,9 @@
 """The plugin's ready pipelines, samples and guided project (kind ``content``), in the template gallery's "Robots"
 group.
 
-Every pipeline records its own demonstrations from the simulated arm, so none needs a dataset or a download, and each
-runs on a CPU in a few minutes: the pictures are 32 pixels square and the networks small.
+Every pipeline records its own demonstrations from the simulated arm, so none needs a dataset. All but the last run on a
+CPU in a few minutes and need no download: the pictures are 32 pixels square and the networks small. "Fine-tune SmolVLA"
+downloads a pretrained model and is meant for a GPU, so it has no sample project.
 """
 
 from __future__ import annotations
@@ -87,7 +88,29 @@ VLA = _template(
     "About 5 minutes on a CPU",
 )
 
-PIPELINE_TEMPLATES = (PUSH, CHUNKS, DIFFUSION, VLA)
+SMOLVLA = TemplateDef(
+    id="robot_finetune_smolvla",
+    name="Fine-tune SmolVLA",
+    summary="A published vision-language-action model learns your robot from its demonstrations.",
+    description="Records 100 demonstrations of the arm and fine-tunes SmolVLA on them: the half that sees and reads "
+    "stays as published, the half that acts learns this arm. Downloads about 1 GB once, and needs a GPU to finish in "
+    "minutes.",
+    modality=ROBOTS,
+    tags=["robot learning", "imitation learning", "VLA", "SmolVLA", "fine-tuning", "GPU"],
+    chips=["Record", "Fine-tune", "Evaluate"],
+    source="Demonstrations of the simulated arm's scripted controller; weights lerobot/smolvla_base (Apache 2.0)",
+    estimate="About 25 minutes on a GPU",
+    steps=[
+        TemplateStepDef(
+            key="record", stage="record_demonstrations", kind="data", config={**RECORD, "image_size": 64}
+        ),
+        TemplateStepDef(key="learn", stage="finetune_smolvla", kind="train", config={"steps": 8000}),
+        TemplateStepDef(key="evaluate", stage="evaluate_robot_policy", kind="eval", config=dict(EVALUATE)),
+    ],
+)
+
+ON_A_CPU = (PUSH, CHUNKS, DIFFUSION, VLA)
+PIPELINE_TEMPLATES = (*ON_A_CPU, SMOLVLA)
 
 
 def _sample(template: TemplateDef) -> Sample:
@@ -104,7 +127,7 @@ def _sample(template: TemplateDef) -> Sample:
     )
 
 
-SAMPLES = tuple(_sample(t) for t in PIPELINE_TEMPLATES)
+SAMPLES = tuple(_sample(t) for t in ON_A_CPU)
 
 
 # The guided project "Robot apprentice": the user adds the three stages, runs them and finds what the arm cannot do.

@@ -144,6 +144,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/rl/test_rl_policies.py`
 - `backend/tests/robotics/test_robotics_imitation.py`
 - `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_smolvla.py`
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/sciml/test_sciml_equations.py`
 - `backend/tests/sciml/test_sciml_networks.py`

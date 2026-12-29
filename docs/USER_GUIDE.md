@@ -506,7 +506,16 @@ instruction (a bag of its words). Methods:
   Unlike the others it reads the instruction as a sentence, so "red block to the green circle" and "green block to
   the red circle" differ. It has only seen the instructions in your demonstrations, so expect it to do worse on new
   phrasings: in our runs it succeeded about 6 times in 10 as demonstrated and 2 in 10 with new phrasings.
-  Fine-tuning a large pretrained VLA (SmolVLA) is listed as coming soon; it needs a GPU.
+
+**Fine-tune SmolVLA** starts from a large pretrained model instead: SmolVLA, a vision-language-action model of 400
+million numbers that has already seen many real robots. The half that sees and reads stays as published; the half that
+acts (100 million numbers) learns your robot. It needs a GPU with about 6 GB free; on a CPU each step takes many
+seconds. The first run downloads about 1 GB from the Hugging Face Hub, and each saved policy takes about 1 GB. Your
+robot may have at most 32 state and 32 action numbers. In our runs on
+100 demonstrations (an RTX A6000, 10 test episodes per condition) 2,000 steps took 6 minutes and succeeded 4 times in
+10 as demonstrated; the default 8,000 took 20 minutes and succeeded 7 times in 10, 5 in 10 with new phrasings and 4 in
+10 with the objects anywhere. Advanced settings name another SmolVLA on the Hub
+(`hf://owner/name`).
 
 Observation chooses what the policy reads: the cameras and the whole state, the cameras and the joints only (the
 honest choice for a real robot, which does not know where the objects are), or the state only.
@@ -517,9 +526,10 @@ in new ways). It reports the success rate, average return and mean steps per con
 its report is on the **Evaluation** screen too. A policy learned
 from a LeRobot dataset of a real robot cannot be evaluated here, since there is no simulation of that robot.
 
-**Ready pipelines and the guided project.** The template gallery's **Robots** group has four ready pipelines:
-Push the block (behaviour cloning), Action chunks (ACT), Diffusion Policy, and Vision, language, action (the small
-VLA). Each records 100 demonstrations, learns from them and evaluates the policy; each also has a sample project. The
+**Ready pipelines and the guided project.** The template gallery's **Robots** group has five ready pipelines:
+Push the block (behaviour cloning), Action chunks (ACT), Diffusion Policy, Vision, language, action (the small
+VLA), and Fine-tune SmolVLA. Each records 100 demonstrations, learns from them and evaluates the policy; all but the
+last, which needs a GPU, also have a sample project. The
 guided project **Robot apprentice** walks you through adding the three stages yourself, running them and finding the
 conditions the arm copes with worst.
 

@@ -19,18 +19,22 @@ and needs nothing beyond the backend's own packages (numpy, torch, Pillow, pyarr
 - **The "Learn from demonstrations" stage** (`imitate.py`, networks in `networks.py`, saved by `robot_policy.py`):
   behaviour cloning, ACT (chunks of actions from a transformer over picture tokens; no CVAE), Diffusion Policy (DDPM
   training, DDIM sampling), flow matching and a small VLA (picture patches, the instruction's words in order and the
-  state as tokens of one transformer), all our own PyTorch code. Fine-tuning SmolVLA is a coming-soon option. The result is a `robot_policy`: `config.json`
-  and `weights.safetensors`.
+  state as tokens of one transformer), all our own PyTorch code. The result is a `robot_policy`:
+  `config.json` and `weights.safetensors`.
+- **The "Fine-tune SmolVLA" stage** (`finetune.py`, the model in `smolvla.py`): SmolVLA in our own PyTorch code. It
+  loads the published weights (`lerobot/smolvla_base`, Apache 2.0) without the `lerobot` package and gives the same
+  numbers as the original code. The half that sees and reads is kept as published, the half that acts is trained. The
+  result is a `robot_policy` too, with the model's sizes and tokenizer beside the weights (about 1 GB).
 - **The "Evaluate robot policy" stage** (`evaluate.py`): success rate and steps in simulation under the conditions
   seen, positions, lighting and phrasings, from unseen seeds.
 
 - **Content** (`content.py`): the template gallery's "Robots" group (four ready pipelines, one per method family,
-  each with a sample project) and the guided project "Robot apprentice" (drawings in the frontend's
+  each with a sample project, and "Fine-tune SmolVLA", which needs a GPU) and the guided project "Robot apprentice" (drawings in the frontend's
   `components/guide/ArmPictures.jsx`).
 
 Not planned: control of real robots, which needs safety work of its own.
 
-Next (TODO.md, "modelwright-robotics"): world models, and fine-tuning SmolVLA on a GPU.
+Next (TODO.md, "modelwright-robotics"): world models.
 
 Install it on the Plugins screen, or by hand: `cd backend && uv sync --extra cpu --extra plugin-robotics` (with your other extras), then enable it on the
 Plugins screen.
