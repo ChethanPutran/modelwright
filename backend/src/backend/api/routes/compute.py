@@ -92,7 +92,7 @@ async def _with_registration(
     found: list[dict[str, Any]], registrations: RegistrationStore, nodes: PlanPublisher
 ) -> list[dict[str, Any]]:
     """The machines with ``local`` and ``registered``. The server's own machine (its node was added as "This machine")
-    needs no join token, so it is unregistered only when every machine must register (ISS-0663)."""
+    needs no join token, so it is unregistered only when every machine must register (ISS-0676)."""
     registered = await registrations.registered_machines()
     local = {node.id for node in await nodes.store.nodes() if node.kind == "local"}
     exempt = set() if settings.COMPUTE_REQUIRE_REGISTRATION else local - registered

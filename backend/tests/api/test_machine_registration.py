@@ -326,7 +326,7 @@ def test_machines_say_whether_they_are_registered(client: TestClient, monkeypatc
         listed = client.get("/api/v1/compute/machines").json()
         return {m["id"]: (m["registered"], m["local"]) for m in listed}
 
-    # The server's own machine needs no token (ISS-0663), unless every machine must register.
+    # The server's own machine needs no token (ISS-0676), unless every machine must register.
     assert found() == {"lab-12": (True, False), "stranger": (False, False), "server": (None, True)}
     monkeypatch.setattr(settings, "COMPUTE_REQUIRE_REGISTRATION", True)
     assert found()["server"] == (False, True)
