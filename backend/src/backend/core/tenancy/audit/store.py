@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.platform.config import settings
-from backend.core.platform.database.base import create_engine
+from backend.core.platform.database.base import changed_rows, create_engine
 
 logger = logging.getLogger(__name__)
 
@@ -188,9 +188,9 @@ class AuditStore:
             cutoff = datetime.now(UTC) - timedelta(days=settings.AUDIT_RETENTION_DAYS)
             async with self._session() as session, session.begin():
                 removed = await session.execute(delete(AuditEventRow).where(AuditEventRow.at < cutoff))
-            if removed.rowcount:
+            if changed_rows(removed):
                 logger.info(
-                    "Removed %d audit event(s) older than %d days", removed.rowcount, settings.AUDIT_RETENTION_DAYS
+                    "Removed %d audit event(s) older than %d days", changed_rows(removed), settings.AUDIT_RETENTION_DAYS
                 )
             self._ready = True
 

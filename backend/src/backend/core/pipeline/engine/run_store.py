@@ -43,7 +43,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.core.platform.database.base import Base, create_engine, migrate_engine
+from backend.core.platform.database.base import Base, changed_rows, create_engine, migrate_engine
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
 logger = logging.getLogger(__name__)
@@ -498,11 +498,11 @@ class RunStore:
                 .where(JobRecord.status.in_(UNFINISHED_JOBS))
                 .values(status=INTERRUPTED, error=INTERRUPTED_ERROR, updated_at=datetime.now(UTC))
             )
-        count = result.rowcount or 0
+        count = changed_rows(result) or 0
         if count:
             logger.warning("Marked %d run(s) from a previous server process as interrupted", count)
-        if jobs.rowcount:
-            logger.warning("Marked %d job(s) from a previous server process as interrupted", jobs.rowcount)
+        if changed_rows(jobs):
+            logger.warning("Marked %d job(s) from a previous server process as interrupted", changed_rows(jobs))
         await self._backfill_steps()
         return count
 
@@ -1210,7 +1210,7 @@ class RunStore:
             for model in (PipelineStep, StepMetric, StepLog, RunArtifact, LineageEdge):
                 await session.execute(delete(model).where(model.execution_id == execution_id))
             result = await session.execute(delete(PipelineRun).where(PipelineRun.execution_id == execution_id))
-        return bool(result.rowcount)
+        return bool(changed_rows(result))
 
 
 def _step_view(step: PipelineStep, run: PipelineRun) -> dict[str, Any]:

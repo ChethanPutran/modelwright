@@ -161,6 +161,15 @@ def test_mention_notifies_a_member_and_not_an_outsider_and_fills_the_mentions_ta
     )
 
 
+def test_a_mention_added_by_an_edit_notifies_once(world: dict[str, Any]) -> None:
+    made = _comment(world, "dana", "please check")
+    url, dana = f"/api/v1/comments/{made['id']}", _as(world, "dana")
+    for text in ("please check @ravi", "please check @ravi today", "please check @ravi and @dana today"):
+        assert world["client"].patch(url, json={"text": text}, headers=dana).status_code == 200
+    assert [n["text"] for n in _notes_of(world, "ravi", "mentions")] == ["please check @ravi"]
+    assert _notes_of(world, "dana", "mentions") == []
+
+
 def test_reply_notifies_the_author_and_edit_delete_are_author_or_admin_only(world: dict[str, Any]) -> None:
     client = world["client"]
     top = _comment(world, "ravi", "Why did loss spike?")
@@ -336,10 +345,25 @@ def test_mentionable_lists_the_members_and_every_handle_notifies_that_person(wor
     assert len(mentions_tab) == 1 and mentions_tab[0]["kind"] == "mention"
 
 
-def test_mentionable_handle_drops_spaces_and_still_resolves() -> None:
-    member = {"user_id": "u1", "name": "Li Wei", "email": None, "role": "developer"}
-    assert mentions.handle(member) == "LiWei"
-    assert mentions.resolve("hi @LiWei", [member]) == [member]
+def test_every_member_has_a_handle_of_their_own_that_names_them() -> None:
+    """Names with brackets, punctuation or accents gave a handle that was not read back, so nobody was notified."""
+    people = [
+        ("u1", "Ravi K. Kumar", None, "RaviK.Kumar"),
+        ("u2", "Asha Kumar (demo)", "asha@x.com", "AshaKumar"),
+        ("u3", "Zo\u00eb O'Neil Jr.", None, "Zo\u00ebONeilJr"),
+        ("u4", "\u674e\u4f1f", None, "\u674e\u4f1f"),
+        ("u5", "Sam Lee", "sam.lee@x.com", "sam.lee"),  # two people with one name: by email, else by id
+        ("u6", "sam lee", None, "samlee-u6"),
+        ("u7", "(demo)", None, "user-u7"),
+    ]
+    members = [{"user_id": i, "name": name, "email": email} for i, name, email, _ in people]
+    handles = mentions.handles(members)
+    assert handles == {i: handle for i, _, _, handle in people}
+    for member in members:
+        text = f"ask @{handles[member['user_id']]}, please."
+        assert mentions.resolve(text, members) == [member], text
+    assert mentions.resolve("ask @samlee", members) == []  # could be either of them
+    assert mentions.resolve("as saved before: @AshaKumar(demo)", members) == [members[1]]
 
 
 def test_the_project_list_carries_run_statistics_for_the_projects_screen(world: dict[str, Any]) -> None:

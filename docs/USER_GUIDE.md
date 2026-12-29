@@ -13,7 +13,8 @@ of the sidebar) and choose **Take the tour**. With sign-in off, everyone on the 
 
 Instead of looking around you can build something: choose a project on the tour's first or last screen, or under
 **Help → Build a project step by step**. It first tells the problem, then creates a project for it. You do the work with
-the app's own buttons; a card says what to do and why, and goes on once a step is done.
+the app's own buttons; a card says what to do and why, and goes on once a step is done. If the card, or a box of
+the tour, is in the way, drag it by its top line (or move its grip with the arrow keys).
 
 - **Hidden planets** (about 5 minutes): planets around other stars are too faint to photograph, but a star dims when one
   passes in front of it. The data (600 simulated stars) and a small model are ready; you add training and evaluation, run
@@ -325,7 +326,8 @@ A plugin installed here is a copy. After Modelwright itself is updated, an old c
 **Update** to replace it with the one that comes with the new version. Its switch and approvals stay as they were, and
 the old copy keeps running if the update fails. Plugins that are part of the server are updated with it.
 
-If an installation fails, the reason is shown and nothing changes; you can try again. The plugin's info has the
+If something fails here, the reason appears at the bottom of the window, wherever you have scrolled, and stays until you
+close it. If an installation fails, nothing changes; the reason also stays in the plugin's row, and you can try again. The plugin's info has the
 command for the operator under "Install it by hand", for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`).
 
 Steps that run on another machine need the plugin there too: a worker that shares the server's runtime folder finds it

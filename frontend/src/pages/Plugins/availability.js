@@ -12,6 +12,18 @@ export const justUpdated = (before, after) => {
   return (after || []).filter((p) => was.has(p.id) && !p.update);
 };
 
+/** Of the plugins that were being updated, those whose update failed. */
+export const justFailedUpdate = (before, after) => {
+  const was = new Set(updating(before).map((p) => p.id));
+  return (after || []).filter((p) => was.has(p.id) && p.update?.state === 'failed');
+};
+
+/** Of the plugins that were being installed, those whose installation failed. */
+export const justFailedInstall = (before, after) => {
+  const was = new Set((before || []).filter((p) => p.install_state === 'installing').map((p) => p.name));
+  return (after || []).filter((p) => was.has(p.name) && p.install_state === 'failed');
+};
+
 /** The names of those that were not installed in `before` and are in `after`. */
 export const justInstalled = (before, after) => {
   const had = new Set((before || []).filter((p) => p.installed).map((p) => p.name));

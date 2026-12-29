@@ -41,7 +41,7 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "sentencepiece==0.2.1",
     "skops>=0.15.0",
-    "sqlalchemy==2.0.23",
+    "sqlalchemy==2.0.59",
     "sympy>=1.13",
     "tokenizers==0.23.3",
     "tqdm==4.67.1",

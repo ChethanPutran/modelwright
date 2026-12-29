@@ -2,6 +2,14 @@
 
 const GAP = 16;
 
+const EDGE = 8;
+
+/** The place nearest to `at` ({ left, top }) where a box of `size` is wholly in `view`, a little off its edges. */
+export function keepOnScreen(at, size, view) {
+  const within = (value, room) => Math.max(0, Math.min(Math.max(value, EDGE), room - EDGE));
+  return { left: within(at.left, view.width - size.width), top: within(at.top, view.height - size.height) };
+}
+
 const covers = (card, r) => card.left < r.left + r.width && r.left < card.left + card.width
   && card.top < r.top + r.height && r.top < card.top + card.height;
 
