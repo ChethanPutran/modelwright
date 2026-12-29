@@ -33,6 +33,7 @@ This folder holds the analysis and design for evolving this repository, today an
 | D25 | [Data generation](d25-data-generation.md) | Design: a Data generators screen and `generator` source step; generating custom training data per modality, LLM backends, the verifier chain (validity, diversity, fidelity, utility), provenance and split safety, phases |
 | D26 | [Model serving](d26-model-serving.md) | Design: live deployment logs (startup log, then container output), per-user API keys, rate limits and throttling in the shared serving layer, stored inputs, GPU images, Stop and Start, a runtime registry with vLLM, an OpenAI-compatible API and one request and error shape, and Try it with the project's datasets |
 | D27 | [Core and plugins](d27-core-and-plugins.md) | Design: what stays in `modelwright-core` (the whole loop for tables, text and pictures, and the extension points) and what becomes a plugin (domains, data, compute, team features), the plugin kinds and viewers the core must add, compatibility, and the order of the moves |
+| D28 | [Machine detail](d28-machine-detail.md) | Design: a page per machine with its current jobs, workers (state, restarts, actions), reachability checks, usage and step history; `GET /compute/machines/{id}`, placement columns on `run_steps`, an on-demand worker log tail; phases |
 | — | [Issues](ISSUES.md) | Bugs, mismatches, gaps and debt (`ISS-NNNN`) |
 | — | [TODO](../../TODO.md) | Planned work that is not a defect |
 
