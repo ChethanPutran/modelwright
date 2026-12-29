@@ -31,7 +31,7 @@ def admin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Tes
 
 
 def _token(invite: dict[str, str]) -> str:
-    return parse_qs(urlparse(invite["accept_url"]).query)["token"][0]
+    return parse_qs(urlparse(invite["accept_url"]).fragment)["token"][0]
 
 
 def test_invite_accept_creates_the_user_with_the_role(admin: tuple[TestClient, dict[str, str]]) -> None:
@@ -69,6 +69,19 @@ def test_invite_accept_creates_the_user_with_the_role(admin: tuple[TestClient, d
     )
     events = client.get("/api/v1/audit/events", params={"action": "invite_sent"}, headers=headers).json()["items"]
     assert [e["outcome"] for e in events] == ["failed", "success", "failed", "success"]  # the 409s are failures
+
+
+def test_the_link_opens_the_invite_page_on_the_admin_s_address(admin: tuple[TestClient, dict[str, str]]) -> None:
+    client, headers = admin
+    body = {"email": "li@lab.example", "role": "viewer"}
+    invite = client.post(
+        "/api/v1/auth/invites", json=body, headers={**headers, "Origin": "https://ml.lab.example"}
+    ).json()
+    assert invite["accept_url"].startswith("https://ml.lab.example/invite#token=mwi_")  # https behind a proxy too
+    resend = f"/api/v1/auth/invites/{invite['id']}/resend"
+    for odd in ({}, {"Origin": "null"}):  # a script, or a page without an address
+        again = client.post(resend, headers={**headers, **odd}).json()
+        assert again["accept_url"].startswith("http://testserver/invite#token=mwi_")
 
 
 def test_cancel_validation_and_admin_only(admin: tuple[TestClient, dict[str, str]]) -> None:

@@ -11,7 +11,6 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.schemas.capabilities import Capabilities
 from backend.api.schemas.invites import Invite, InviteRequest
-from backend.core.platform.config import settings
 from backend.core.tenancy.audit.events import annotate
 from backend.core.tenancy.identity import auth, oidc
 from backend.core.tenancy.identity.store import (
@@ -286,9 +285,12 @@ class AcceptInviteRequest(BaseModel):
 
 
 def _accept_url(request: Request, token: str) -> str:
-    """The invite link: the API's accept endpoint with the one-time token (there is no accept screen yet)."""
-    base = str(request.base_url).rstrip("/") + settings.API_V1_PREFIX
-    return f"{base}/auth/invites/accept?token={token}"
+    """The invite link: the UI's invite page (``frontend/src/pages/AcceptInvite.jsx``) with the one-time token in the
+    fragment, which stays out of access logs. The page is on the address the admin's browser is on; a call without
+    an ``Origin`` (a script) gets the API's own address, which the UI shares in Docker."""
+    origin = request.headers.get("origin") or ""
+    base = origin if origin.startswith(("http://", "https://")) else str(request.base_url)
+    return f"{base.rstrip('/')}/invite#token={token}"
 
 
 @router.get("/invites", response_model=list[Invite])

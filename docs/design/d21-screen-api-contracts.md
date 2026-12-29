@@ -1749,7 +1749,8 @@ Manage workspace members and their roles, pending invites and API tokens, and sh
 
 **New (implemented)**: invites are served by `api/routes/auth.py` from the identity store (table `invites`,
 migration 0012); admins only. There is no mail sender, so the create and resend responses carry `accept_url` once
-(the screen shows it to copy); the link's one-time token goes to the open `POST /auth/invites/accept` with a name,
+(the screen shows it to copy). It opens the UI's `/invite` page (`pages/AcceptInvite.jsx`) on the address the admin's
+browser is on, with the one-time token in the fragment; the page sends it to the open `POST /auth/invites/accept` with a name,
 which creates a local user with the invited role and email and returns their first API token. Resend issues a new
 token (the old link stops working); invites last 14 days. Gaps: ISS-0082.
 
