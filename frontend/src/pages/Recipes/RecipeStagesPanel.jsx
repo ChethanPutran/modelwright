@@ -9,7 +9,7 @@ import Can from '../../components/ui/Can.jsx';
 import { getStageForm, getStages } from './api';
 import RecipeForm from './RecipeForm';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 
 // A titled card of one stage's settings. Training has one too, so every stage reads the same; only the others can be removed.
 export function StageCard({ title, note, onRemove, unused = false, children }) {
@@ -21,7 +21,7 @@ export function StageCard({ title, note, onRemove, unused = false, children }) {
           {note && <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 400, ml: 1 }}>{note}</Typography>}
           {unused && <Typography component="span" sx={{ fontSize: 11, color: 'warning.main', ml: 1 }}>unused by the checked pipeline</Typography>}
         </Typography>
-        {onRemove && <Can action="write" what="edit a recipe"><ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={onRemove}/></Can>}
+        {onRemove && <Can action="write" what="edit a recipe"><ActionButton icon={DeleteOutlineOutlined} label="Remove" color="error" onClick={onRemove}/></Can>}
       </Box>
       {children}
     </Box>

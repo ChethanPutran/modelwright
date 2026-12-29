@@ -18,7 +18,11 @@ export default function BarChart({
   const H = vbHeight;
   const top = 16;
   const max = Math.max(0, ...series.flatMap((s) => s.values || []));
-  if (!categories.length || !max) return <Typography variant="body2" color="text.secondary">Nothing to show yet.</Typography>;
+  if (!categories.length || !max) return (
+    <Typography variant="body2" sx={{
+      color: "text.secondary"
+    }}>Nothing to show yet.</Typography>
+  );
   const slot = slotWidth || (W - 20) / categories.length;
   const center = (i) => (firstCenter !== undefined ? firstCenter + slot * i : 10 + slot * (i + 0.5));
   const barW = barWidth || Math.min(44, (slot * 0.7) / series.length);

@@ -10,7 +10,7 @@ import { formatTime } from '../../utils/format';
 import { saveBlob } from '../../utils/download';
 import { errorText, runAction } from '../../utils/plannedAction';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, FileDownloadOutlined } from '@mui/icons-material';
+import { DeleteOutlineOutlined, FileDownloadOutlined } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 const listBackups = () => settingsAPI.getBackups();
@@ -93,7 +93,13 @@ export default function BackupPanel() {
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mx: 2, mb: 1 }}>{notice.text}</Alert>}
       {backups.error && <Alert severity="error" sx={{ mx: 2, mb: 1 }}>{backups.error}</Alert>}
       {backups.data && items.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No backups yet.</Typography>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 2,
+            pb: 1.5
+          }}>No backups yet.</Typography>
       ) : (
         <Table size="small" aria-label="Settings backups">
           <TableHead>
@@ -113,7 +119,7 @@ export default function BackupPanel() {
                 <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                     <Button size="small" variant="outlined" sx={smallButtonSx} aria-label={`Restore ${b.backup_id}`} onClick={() => restore(b)}>Restore…</Button>
-                    <ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${b.backup_id}`}
+                    <ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${b.backup_id}`}
                       onClick={() => remove(b)}/>
                   </Box>
                 </TableCell>

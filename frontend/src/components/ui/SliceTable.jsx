@@ -18,7 +18,11 @@ export default function SliceTable({
   slices = [], labels = {}, metrics, showDelta = true, statusAs = 'column', sliceLabel = 'Slice', samplesLabel = 'Samples', sx,
 }) {
   if (!slices.length) {
-    return <Typography variant="body2" color="text.secondary">No slices: the dataset has no metadata to slice by.</Typography>;
+    return (
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>No slices: the dataset has no metadata to slice by.</Typography>
+    );
   }
   const keys = metrics || Object.keys(slices[0].metrics || {});
   const deltaKey = keys[0];

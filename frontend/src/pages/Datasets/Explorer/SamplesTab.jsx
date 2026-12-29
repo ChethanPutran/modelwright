@@ -70,7 +70,9 @@ function FileSamples({ datasetId, version, classes, isMedia, modality, hasSynthe
           {samples.error && <Typography color="error" variant="body2">{samples.error}</Typography>}
           {items.length > 0
             ? (format === 'list' ? <SampleList items={items} /> : <SampleGrid items={items} />)
-            : !samples.loading && <Typography variant="body2" color="text.secondary">No samples.</Typography>}
+            : !samples.loading && <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>No samples.</Typography>}
           {nextCursor && <Button size="small" sx={{ mt: 1 }} onClick={loadMore}>Show more</Button>}
         </Panel>
       ) : (

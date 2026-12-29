@@ -12,7 +12,9 @@ const Counts = ({ title, items }) => {
   return (
     <>
       <Typography variant="h6" gutterBottom>{title}</Typography>
-      <Typography variant="caption" color="text.secondary">{items.length ? `The latest ${items.length}` : 'None yet'}</Typography>
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>{items.length ? `The latest ${items.length}` : 'None yet'}</Typography>
       <List dense>
         <ListItem><ListItemIcon><PlayArrowIcon color="info" /></ListItemIcon><ListItemText primary="Unfinished" secondary={c.running} /></ListItem>
         <ListItem><ListItemIcon><CheckCircleIcon color="success" /></ListItemIcon><ListItemText primary="Completed" secondary={c.completed} /></ListItem>
@@ -24,12 +26,21 @@ const Counts = ({ title, items }) => {
 
 export const ActiveJobsTab = ({ activeJobs, runs, jobs, onCancel, onViewDetails, onControl }) => (
   <Grid container spacing={3}>
-    <Grid item xs={12} md={8}>
+    <Grid
+      size={{
+        xs: 12,
+        md: 8
+      }}>
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>Active Jobs</Typography>
           {activeJobs.length === 0 ? (
-            <Typography color="text.secondary" textAlign="center" py={4}>No background job is running. Pipeline runs are on the Runs screen.</Typography>
+            <Typography
+              sx={{
+                color: "text.secondary",
+                textAlign: "center",
+                py: 4
+              }}>No background job is running. Pipeline runs are on the Runs screen.</Typography>
           ) : (
             <Box>
               {activeJobs.map((job) => (
@@ -47,7 +58,11 @@ export const ActiveJobsTab = ({ activeJobs, runs, jobs, onCancel, onViewDetails,
       </Card>
     </Grid>
 
-    <Grid item xs={12} md={4}>
+    <Grid
+      size={{
+        xs: 12,
+        md: 4
+      }}>
       <Card>
         <CardContent>
           <Counts title="Pipeline runs" items={runs} />

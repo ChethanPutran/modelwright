@@ -61,7 +61,12 @@ function Analysis({ result }) {
         <Box sx={{ display: 'flex', height: 12, gap: '2px', borderRadius: '4px', overflow: 'hidden' }} title={parts.map((p) => `${p.label} ${p.count}`).join(', ')}>
           {parts.filter((p) => p.count).map((p) => <Box key={p.key} sx={{ flex: `${p.count / total} 1 0`, bgcolor: p.color }} />)}
         </Box>
-        <Typography color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.45 }}><WithCode text={result.opaque_note} /></Typography>
+        <Typography
+          sx={{
+            color: "text.secondary",
+            fontSize: 12,
+            lineHeight: 1.45
+          }}><WithCode text={result.opaque_note} /></Typography>
         {!!special.length && (
           <Box sx={{ maxHeight: 132, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: 12 }}>
             {special.map((n) => (

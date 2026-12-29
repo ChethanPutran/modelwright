@@ -57,7 +57,9 @@ export default function SpotCheckGrid({ generatorId, executionId, revision, onEx
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 1 }}>
         {rows.map((row) => (
           <Box key={row.key} sx={{ border: 1, borderColor: marked.has(row.key) ? 'error.main' : 'divider', borderRadius: 1, p: 1, display: 'flex', gap: 0.5, opacity: row.excluded ? 0.5 : 1 }}>
-            <Checkbox size="small" checked={row.excluded || marked.has(row.key)} disabled={row.excluded} onChange={() => toggle(row.key)} inputProps={{ 'aria-label': `Mark row ${row.key} as bad` }} sx={{ p: 0.5, alignSelf: 'flex-start' }} />
+            <Checkbox size="small" checked={row.excluded || marked.has(row.key)} disabled={row.excluded} onChange={() => toggle(row.key)} sx={{ p: 0.5, alignSelf: 'flex-start' }} slotProps={{
+              input: { 'aria-label': `Mark row ${row.key} as bad` }
+            }} />
             <Typography sx={{ fontSize: 12, wordBreak: 'break-word' }}>{rowSummary(row.fields)}{row.excluded ? ' (excluded)' : ''}</Typography>
           </Box>
         ))}

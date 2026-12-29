@@ -31,10 +31,16 @@ export default function ProfileDialog({ me, onClose, onSaved }) {
         <Stack spacing={2} sx={{ pt: 1 }}>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Name" value={name} autoFocus onChange={(e) => setName(e.target.value)}
-            inputProps={{ maxLength: 255 }} error={!name.trim()} helperText={name.trim() ? ' ' : 'A name is required'} />
+            error={!name.trim()} helperText={name.trim() ? ' ' : 'A name is required'} slotProps={{
+            htmlInput: { maxLength: 255 }
+          }} />
           <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-            inputProps={{ maxLength: 255 }} helperText="Optional. Teammates see it on the team list." />
-          <Typography variant="caption" color="text.secondary">
+            helperText="Optional. Teammates see it on the team list." slotProps={{
+            htmlInput: { maxLength: 255 }
+          }} />
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             Role: {me.role}. Only an admin can change it.
           </Typography>
         </Stack>

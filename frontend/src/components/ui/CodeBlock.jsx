@@ -39,7 +39,9 @@ export default function CodeBlock({ code, children, title, step, aside, minHeigh
             </Box>
           )}
           <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }} noWrap>{title}</Typography>
-          {aside && <Typography variant="caption" color="text.secondary" noWrap>{aside}</Typography>}
+          {aside && <Typography variant="caption" noWrap sx={{
+            color: "text.secondary"
+          }}>{aside}</Typography>}
           <Button size="small" variant="outlined" onClick={copy} sx={{ minWidth: 0, py: 0, px: 1, fontSize: 11, ...(design ? { minHeight: 22, height: 22 } : {}) }}>
             {copied ? 'Copied' : 'Copy'}
           </Button>

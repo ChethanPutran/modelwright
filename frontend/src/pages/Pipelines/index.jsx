@@ -14,7 +14,7 @@ import { createDefinition, deleteDefinition, getDefinition, listDefinitions, sav
 import { unsavedSteps } from '../Dashboard/components/builder/savedCanvas';
 import { readPersistentState } from '../../hooks/usePersistentState';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function Pipelines() {
@@ -67,7 +67,13 @@ export default function Pipelines() {
       <Panel title="Pipelines" bodySx={LIST_PANEL_BODY_SX}>
         {list.loading && <LinearProgress />}
         {!list.loading && items.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 2,
+              pb: 1.5
+            }}>
             No pipelines yet. Create one, then add steps on the canvas.
           </Typography>
         ) : (
@@ -93,7 +99,7 @@ export default function Pipelines() {
                       <Button size="small" variant="outlined" sx={smallButtonSx} component={RouterLink} to={`/pipelines/${encodeURIComponent(p.id)}/overview`}
                         aria-label={`Overview of ${p.name}`} onClick={(e) => e.stopPropagation()}>Overview</Button>
                       <Can action="write" what="rename a pipeline"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}/></Can>
-                      <Can action="write" what="delete a pipeline"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}/></Can>
+                      <Can action="write" what="delete a pipeline"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

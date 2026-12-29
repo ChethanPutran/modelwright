@@ -7,7 +7,7 @@ import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
   InputLabel, FormControl, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 import { compactTableSx } from '../../components/ui';
 import { errorText } from '../../utils/plannedAction';
 import { POOLS, autoLayout, editableUnit, nextName, planProblems, unitSpecs } from './workersModel';
@@ -94,22 +94,28 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
             {units.map((u, i) => (
               <TableRow key={i}>
                 <TableCell>
-                  <TextField size="small" value={u.name} onChange={(e) => change(i, { name: e.target.value })} inputProps={{ 'aria-label': 'Worker name' }} sx={{ width: 110 }} />
+                  <TextField size="small" value={u.name} onChange={(e) => change(i, { name: e.target.value })} sx={{ width: 110 }} slotProps={{
+                    htmlInput: { 'aria-label': 'Worker name' }
+                  }} />
                 </TableCell>
                 <TableCell>
                   {node.gpus.length ? node.gpus.map((g) => (
                     <Tooltip key={g.index} title={`GPU ${g.index}${g.name ? ` · ${g.name}` : ''}`}>
                       <Checkbox
                         size="small" checked={u.gpus.includes(g.index)} onChange={() => change(i, { gpus: toggle(u.gpus, g.index) })}
-                        inputProps={{ 'aria-label': `${u.name} uses GPU ${g.index}` }}
+                        slotProps={{
+                          input: { 'aria-label': `${u.name} uses GPU ${g.index}` }
+                        }}
                       />
                     </Tooltip>
                   )) : <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>no GPUs reported</Typography>}
                 </TableCell>
                 {sharing && (
                   <TableCell>
-                    <TextField size="small" type="number" value={u.gpu_memory_fraction ?? ''} placeholder="1" inputProps={{ min: 0.05, max: 1, step: 0.05, 'aria-label': 'GPU share' }}
-                      onChange={(e) => change(i, { gpu_memory_fraction: e.target.value })} sx={numberSx} />
+                    <TextField size="small" type="number" value={u.gpu_memory_fraction ?? ''} placeholder="1" onChange={(e) => change(i, { gpu_memory_fraction: e.target.value })}
+                      sx={numberSx} slotProps={{
+                      htmlInput: { min: 0.05, max: 1, step: 0.05, 'aria-label': 'GPU share' }
+                    }} />
                   </TableCell>
                 )}
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -120,8 +126,10 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
                 </TableCell>
                 {['cpu_cores', 'memory_gb', 'rate'].map((key) => (
                   <TableCell key={key}>
-                    <TextField size="small" type="number" value={u[key] ?? ''} inputProps={{ min: 0, 'aria-label': key }}
-                      onChange={(e) => change(i, { [key]: e.target.value })} sx={numberSx} />
+                    <TextField size="small" type="number" value={u[key] ?? ''} onChange={(e) => change(i, { [key]: e.target.value })}
+                      sx={numberSx} slotProps={{
+                      htmlInput: { min: 0, 'aria-label': key }
+                    }} />
                   </TableCell>
                 ))}
                 <TableCell>
@@ -133,16 +141,20 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
                   </Select>
                 </TableCell>
                 <TableCell>
-                  <TextField size="small" value={u.environment} placeholder="base" inputProps={{ 'aria-label': `${u.name} environment` }}
-                    onChange={(e) => change(i, { environment: e.target.value })} sx={{ width: 90 }} />
+                  <TextField size="small" value={u.environment} placeholder="base" onChange={(e) => change(i, { environment: e.target.value })}
+                    sx={{ width: 90 }} slotProps={{
+                    htmlInput: { 'aria-label': `${u.name} environment` }
+                  }} />
                 </TableCell>
                 <TableCell>
-                  <Checkbox size="small" checked={u.desired === 'running'} inputProps={{ 'aria-label': `${u.name} running` }}
-                    onChange={(e) => change(i, { desired: e.target.checked ? 'running' : 'stopped' })} />
+                  <Checkbox size="small" checked={u.desired === 'running'} onChange={(e) => change(i, { desired: e.target.checked ? 'running' : 'stopped' })}
+                    slotProps={{
+                      input: { 'aria-label': `${u.name} running` }
+                    }} />
                 </TableCell>
                 <TableCell>
                   <IconButton size="small" aria-label={`Remove ${u.name}`} onClick={() => setUnitsState((all) => all.filter((_, j) => j !== i))}>
-                    <DeleteOutline fontSize="small" />
+                    <DeleteOutlineOutlined fontSize="small" />
                   </IconButton>
                 </TableCell>
               </TableRow>

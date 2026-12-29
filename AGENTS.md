@@ -152,7 +152,7 @@ functions of `core/engines/ml` or handlers where practical, so the API starts fa
 
 ## 6. JavaScript / React (`frontend/`)
 
-- React 19 + Vite + MUI v6. Follow `eslint.config.js`, including the React compiler rules.
+- React 19 + Vite + MUI v9 (style props go in `sx`, also inside `slotProps`). Follow `eslint.config.js`, including the React compiler rules.
   - Do not call setState synchronously in effects unless unavoidable.
   - Use no refs during render.
   - Keep non-component exports out of component files (fast-refresh rule).

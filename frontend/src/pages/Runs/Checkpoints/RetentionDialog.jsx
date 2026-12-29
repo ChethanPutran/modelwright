@@ -39,7 +39,9 @@ export default function RetentionDialog({ metrics, onClose, onSave }) {
           <TextField size="small" type="number" label="Project checkpoint quota (GB, empty for none)" value={quotaGb(policy.quota_bytes)}
                      slotProps={{ htmlInput: { min: 0, step: 'any' } }}
                      onChange={(e) => set({ quota_bytes: e.target.value === '' ? null : Math.round(Number(e.target.value) * GB) })} />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             When a training step ends over the quota, the oldest checkpoints of finished runs are deleted. The resume point of a stopped run and
             running steps are never touched{policy.quota_bytes != null ? `. Now: ${formatBytes(policy.quota_bytes)}` : ''}.
           </Typography>

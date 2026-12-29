@@ -11,7 +11,7 @@ import { formatTime } from '../../utils/format';
 import { createDataPipeline, deleteDataPipeline, getDataPipeline, listDataPipelines, saveDataPipeline } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, DriveFileRenameOutline } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
 
 export default function DataPipelines() {
@@ -64,7 +64,13 @@ export default function DataPipelines() {
       <Panel title="Data pipelines" bodySx={LIST_PANEL_BODY_SX}>
         {state.loading && <LinearProgress />}
         {!state.loading && state.items.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 2,
+              pb: 1.5
+            }}>
             No data pipelines yet. A data pipeline cleans, splits and augments a source into a new dataset.
           </Typography>
         ) : (
@@ -90,7 +96,7 @@ export default function DataPipelines() {
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                       <Can action="write" what="rename a data pipeline"><ActionButton icon={DriveFileRenameOutline} label="Rename…" aria-label={`Rename ${p.name}`} onClick={stop(() => rename(p))}/></Can>
-                      <Can action="write" what="delete a data pipeline"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}/></Can>
+                      <Can action="write" what="delete a data pipeline"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${p.name}`} onClick={stop(() => remove(p))}/></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

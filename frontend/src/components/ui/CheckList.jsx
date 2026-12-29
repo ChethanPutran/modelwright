@@ -76,7 +76,9 @@ export default function CheckList({ items, onOpen, look }) {
             <Box component="span" aria-hidden sx={{ color: TONE_COLOR[tone], width: 14, fontSize: 12, lineHeight: 1.6 }}>{MARK[tone]}</Box>
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.title}</Typography>
-              {item.detail && <Typography variant="caption" color="text.secondary" component="div">{item.detail}</Typography>}
+              {item.detail && <Typography variant="caption" component="div" sx={{
+                color: "text.secondary"
+              }}>{item.detail}</Typography>}
             </Box>
             <Typography sx={{ fontSize: 12, color: TONE_COLOR[tone], whiteSpace: 'nowrap' }}>{item.result}</Typography>
             {item.action && onOpen && (

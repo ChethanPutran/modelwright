@@ -11,7 +11,15 @@ const REVOCABLE = new Set(['pending', 'active']);
 
 export default function RegistrationsTable({ registrations, onRevoke }) {
   if (!registrations.length) {
-    return <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>No join tokens yet. Register Machine… creates one.</Typography>;
+    return (
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          px: 2,
+          pb: 1.5
+        }}>No join tokens yet. Register Machine… creates one.</Typography>
+    );
   }
   return (
     <Table size="small" aria-label="Machine registrations" sx={compactTableSx}>

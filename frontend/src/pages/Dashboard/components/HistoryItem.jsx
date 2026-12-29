@@ -14,7 +14,9 @@ export const HistoryItem = ({ item, onLoad, onDelete, onViewDetails }) => (
       <Typography variant="subtitle2">
         {item.name || `Pipeline ${new Date(item.createdAt).toLocaleString()}`}
       </Typography>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {item.stages?.length || 0} stages • Created:{' '}
         {new Date(item.createdAt).toLocaleDateString()}
       </Typography>

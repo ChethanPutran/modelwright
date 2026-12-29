@@ -7,7 +7,15 @@ const TONE = { running: 'running', waiting_for_memory: 'paused', queued: 'queued
 
 export default function QueueTable({ queue }) {
   if (!queue.length) {
-    return <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>Nothing is running or waiting.</Typography>;
+    return (
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          px: 2,
+          pb: 1.5
+        }}>Nothing is running or waiting.</Typography>
+    );
   }
   return (
     <Table size="small" aria-label="Job queue" sx={compactTableSx}>

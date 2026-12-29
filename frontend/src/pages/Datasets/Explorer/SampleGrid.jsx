@@ -13,8 +13,12 @@ export default function SampleGrid({ items, size = 160 }) {
           </Box>
           <Box sx={{ p: 0.75 }}>
             <Typography sx={{ fontSize: 11, fontFamily: 'ui-monospace, Menlo, monospace' }} noWrap title={s.path}>{s.path}</Typography>
-            {s.label && <Typography variant="caption" color="text.secondary" component="div" noWrap>{s.label}</Typography>}
-            {s.note && <Typography variant="caption" color="warning.main" component="div" title={s.note} noWrap>{s.note}</Typography>}
+            {s.label && <Typography variant="caption" component="div" noWrap sx={{
+              color: "text.secondary"
+            }}>{s.label}</Typography>}
+            {s.note && <Typography variant="caption" component="div" title={s.note} noWrap sx={{
+              color: "warning.main"
+            }}>{s.note}</Typography>}
           </Box>
         </Box>
       ))}

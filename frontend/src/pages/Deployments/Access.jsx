@@ -39,7 +39,9 @@ function AccessBody({ deploymentId, policy, onSaved }) {
             : `Saved and applied to ${result.applied_to.length} replica${result.applied_to.length === 1 ? '' : 's'}.`}
         </Alert>
       )}
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>
         The replicas apply these at once, without deploying again. Limits count per replica.
       </Typography>
       <CatalogFieldForm fields={fields} values={values} onChange={setValues} />

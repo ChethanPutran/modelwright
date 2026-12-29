@@ -31,7 +31,12 @@ export default function MediaCard({ tint, tag, title, description, meta, disable
             {badge}
           </Box>
         ) : <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{title}</Typography>}
-        {description && <Typography color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.4 }}>{description}</Typography>}
+        {description && <Typography
+          sx={{
+            color: "text.secondary",
+            fontSize: 12,
+            lineHeight: 1.4
+          }}>{description}</Typography>}
         {meta && <Typography variant="caption" sx={{ pt: '4px', lineHeight: 'normal' }}>{meta}</Typography>}
       </Box>
     </ButtonBase>

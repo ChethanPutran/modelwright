@@ -14,7 +14,12 @@ export const JobDetailsDialog = ({ open, onClose, job, metrics }) => (
       {job && (
         <Box>
           <Typography variant="subtitle2">Job ID</Typography>
-          <Typography variant="body2" color="text.secondary" paragraph>{job.id}</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              marginBottom: "16px"
+            }}>{job.id}</Typography>
 
           <Typography variant="subtitle2">Status</Typography>
           <Box sx={{ mb: 2 }}><StatusDot status={job.status} /></Box>

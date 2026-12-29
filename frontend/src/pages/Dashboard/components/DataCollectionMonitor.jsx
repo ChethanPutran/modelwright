@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import {
   Language, MenuBook, School, Public, ExpandLess, ExpandMore, Close,
-  ErrorOutline, WarningAmber, InfoOutlined, Pause, PlayArrow, Stop,
+  ErrorOutlineOutlined, WarningAmber, InfoOutlined, Pause, PlayArrow, Stop,
 } from '@mui/icons-material';
 import Can from '../../../components/ui/Can.jsx';
 
@@ -94,7 +94,13 @@ const formatTime = (iso) => {
 
 const Stat = ({ label, value, color }) => (
   <Box sx={{ minWidth: 0 }}>
-    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+    <Typography
+      variant="caption"
+      sx={{
+        color: "text.secondary",
+        display: 'block',
+        lineHeight: 1.2
+      }}>
       {label}
     </Typography>
     <Typography variant="body2" sx={{ fontWeight: 600, color }}>{value}</Typography>
@@ -116,7 +122,13 @@ const ScraperRow = ({ scraper, onControl }) => {
         bgcolor: active ? 'action.hover' : 'background.paper',
       }}
     >
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mb: 0.5
+        }}>
         <KindIcon sx={{ fontSize: 18, color: kind.color }} />
         <Typography variant="subtitle2" sx={{ flexGrow: 1 }} noWrap>
           {scraper.name}
@@ -149,7 +161,13 @@ const ScraperRow = ({ scraper, onControl }) => {
         </Link>
       )}
 
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 0.75 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mt: 0.75
+        }}>
         <LinearProgress
           variant={scraper.state === 'searching' ? 'indeterminate' : 'determinate'}
           value={share}
@@ -173,7 +191,7 @@ const ScraperRow = ({ scraper, onControl }) => {
 };
 
 const EventIcon = ({ level }) =>
-  level === 'error' ? <ErrorOutline sx={{ fontSize: 14, color: 'error.main' }} />
+  level === 'error' ? <ErrorOutlineOutlined sx={{ fontSize: 14, color: 'error.main' }} />
     : level === 'warning' ? <WarningAmber sx={{ fontSize: 14, color: 'warning.main' }} />
       : <InfoOutlined sx={{ fontSize: 14, color: 'text.disabled' }} />;
 
@@ -189,12 +207,20 @@ export const DataCollectionMonitor = ({ snapshot, onClose, onControl }) => {
   return (
     <Card elevation={6}>
       <CardContent sx={{ pb: '12px !important' }}>
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            mb: 1
+          }}>
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }} noWrap>
               Data collection
             </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap>
+            <Typography variant="caption" noWrap sx={{
+              color: "text.secondary"
+            }}>
               Topic: “{snapshot.topic}”
             </Typography>
           </Box>
@@ -236,7 +262,12 @@ export const DataCollectionMonitor = ({ snapshot, onClose, onControl }) => {
           ))}
         </Stack>
 
-        <Stack direction="row" alignItems="center" sx={{ mt: 1.5 }}>
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: "center",
+            mt: 1.5
+          }}>
           <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
             Activity
           </Typography>
@@ -247,18 +278,37 @@ export const DataCollectionMonitor = ({ snapshot, onClose, onControl }) => {
         <Collapse in={showFeed}>
           <Box sx={{ maxHeight: 160, overflowY: 'auto', pr: 0.5 }}>
             {events.length === 0 && (
-              <Typography variant="caption" color="text.secondary">No activity yet</Typography>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>No activity yet</Typography>
             )}
             {events.map((e, i) => (
-              <Stack key={`${e.time}-${i}`} direction="row" spacing={0.75} alignItems="flex-start" sx={{ py: 0.25 }}>
+              <Stack
+                key={`${e.time}-${i}`}
+                direction="row"
+                spacing={0.75}
+                sx={{
+                  alignItems: "flex-start",
+                  py: 0.25
+                }}>
                 <EventIcon level={e.level} />
-                <Typography variant="caption" color="text.disabled" sx={{ minWidth: 58 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.disabled",
+                    minWidth: 58
+                  }}>
                   {formatTime(e.time)}
                 </Typography>
                 <Typography variant="caption" sx={{ fontWeight: 600, minWidth: 86 }} noWrap>
                   {e.scraper}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    wordBreak: 'break-word'
+                  }}>
                   {e.message}
                 </Typography>
               </Stack>

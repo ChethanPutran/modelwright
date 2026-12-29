@@ -43,7 +43,9 @@ export default function NotePanel({ target, emptyText = 'No notes yet.', readOnl
       ) : (
         <>
           <TextField multiline minRows={6} maxRows={20} value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder="Markdown" inputProps={{ 'aria-label': 'Note', maxLength: 20000 }} />
+            placeholder="Markdown" slotProps={{
+            htmlInput: { 'aria-label': 'Note', maxLength: 20000 }
+          }} />
           <Box sx={{ display: 'flex', gap: 1 }}>
             <Can action="write" what="edit notes"><Button size="small" variant="contained" disabled={busy} onClick={save}>Save note</Button></Can>
             <Button size="small" onClick={() => { setDraft(null); setNotice(null); }}>Cancel</Button>

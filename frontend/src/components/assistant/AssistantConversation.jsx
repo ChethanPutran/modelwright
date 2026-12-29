@@ -30,13 +30,17 @@ function Proposal({ p, onStatus, onApply }) {
         <Box key={s.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12 }}>
           <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: ACTION_TONE[s.action], width: 46 }}>{s.action}</Box>
           <Typography noWrap sx={{ fontSize: 12, flex: 1 }}>{s.name}</Typography>
-          <Typography variant="caption" color="text.secondary">{s.type}</Typography>
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>{s.type}</Typography>
         </Box>
       ))}
       {problems.map((x, i) => (
         <Typography key={i} variant="caption" sx={{ color: x.severity === 'error' ? 'error.main' : 'warning.main' }}>{x.step_id}: {x.message}</Typography>
       ))}
-      {p.rationale && <Typography variant="caption" color="text.secondary">{p.rationale}</Typography>}
+      {p.rationale && <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>{p.rationale}</Typography>}
       {!done && (
         <Box sx={{ display: 'flex', gap: 1 }}>
           {onApply ? (
@@ -65,7 +69,9 @@ function Message({ m, onStatus, onSuggest, onApply }) {
       </Box>
       {(m.proposals || []).map((p) => <Proposal key={p.id} p={p} onStatus={onStatus} onApply={onApply} />)}
       {(m.based_on || []).map((e, i) => (
-        <Typography key={i} variant="caption" color="text.secondary">
+        <Typography key={i} variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Based on: {e.label}
           {e.files?.length > 0 && <> · <Link component="button" variant="caption" onClick={() => navigate('/datasets')}>Show Files</Link></>}
         </Typography>
@@ -166,7 +172,9 @@ export default function AssistantConversation({ context, resumeId = null, focusS
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <Box sx={{ flex: 1, overflowY: 'auto', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {!messages.length && !busy && !notice && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
+        {!messages.length && !busy && !notice && <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>{hint}</Typography>}
         {messages.map((m) => <Message key={m.id} m={m} onStatus={setStatus} onSuggest={send} onApply={onApply && (() => onApply(conv.id))} />)}
         {busy && streamingText(messages) === null && <CircularProgress size={16} />}
         {notice && (

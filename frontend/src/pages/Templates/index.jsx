@@ -158,7 +158,9 @@ export default function Templates() {
           <TemplateCard key={t.id} template={t} index={i} selected={selected?.id === t.id} onSelect={() => setSelectedId(t.id)} />
         ))}
         {!loading && !error && shown.length === 0 && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {templates.length ? 'No template matches the filters.' : 'No templates yet.'}
           </Typography>
         )}

@@ -12,7 +12,7 @@ import { keyLabel } from '../../utils/metricFormat';
 import { getAlertRuleOptions, getAlertRules, saveAlertRules } from './api';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 
 function RulesEditor({ deploymentId, initial, options, onClose }) {
   const [rules, setRules] = useState(initial);
@@ -66,7 +66,7 @@ function RulesEditor({ deploymentId, initial, options, onClose }) {
                   </Select>
                 </TableCell>
                 <TableCell><Switch size="small" checked={r.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} /></TableCell>
-                <TableCell><ActionButton icon={DeleteOutline} label="Delete" color="error" aria-label={`Delete rule ${i + 1}`} onClick={() => remove(i)}/></TableCell>
+                <TableCell><ActionButton icon={DeleteOutlineOutlined} label="Delete" color="error" aria-label={`Delete rule ${i + 1}`} onClick={() => remove(i)}/></TableCell>
               </TableRow>
             ))}
           </TableBody>

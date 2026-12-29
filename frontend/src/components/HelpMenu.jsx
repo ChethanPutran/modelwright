@@ -2,7 +2,7 @@
 // project, or open the getting-started checklist.
 import { useState } from 'react';
 import { Alert, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Snackbar, Tooltip } from '@mui/material';
-import { ConstructionOutlined, FlagOutlined, HelpOutline, PlayArrowOutlined, TourOutlined } from '@mui/icons-material';
+import { ConstructionOutlined, FlagOutlined, HelpOutlineOutlined, PlayArrowOutlined, TourOutlined } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { readProgress } from './guide/guideStore.js';
 import { chooseGuide, continueGuide } from './guide/startGuide.js';
@@ -19,7 +19,7 @@ export default function HelpMenu({ onNavigate, buttonSx }) {
     <>
       <Tooltip title="Help" placement="top">
         <IconButton data-tour="help" aria-label="Help" aria-haspopup="menu" onClick={(e) => setAnchor(e.currentTarget)} sx={buttonSx}>
-          <HelpOutline fontSize="small" />
+          <HelpOutlineOutlined fontSize="small" />
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}

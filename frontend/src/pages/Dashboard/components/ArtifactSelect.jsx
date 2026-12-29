@@ -55,9 +55,10 @@ export const ArtifactSelect = ({
         renderValue={(val) => {
           if (!val) {
             return (
-              <Typography component="span" color="text.disabled" variant="body2">
-                — select an upstream output —
-              </Typography>
+              <Typography component="span" variant="body2" sx={{
+                color: "text.disabled"
+              }}>— select an upstream output —
+                              </Typography>
             );
           }
           if (typed) {
@@ -108,7 +109,9 @@ export const ArtifactSelect = ({
             <MenuItem key={a.value} value={a.value}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
                 <span>{a.outputLabel}</span>
-                <Typography component="span" color="text.secondary" variant="caption">
+                <Typography component="span" variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {a.kind}
                 </Typography>
               </Box>
@@ -122,7 +125,9 @@ export const ArtifactSelect = ({
             <MenuItem key={d.id} value={d.path}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 2 }}>
                 <span>{d.name}</span>
-                <Typography component="span" color="text.secondary" variant="caption">{d.kind}</Typography>
+                <Typography component="span" variant="caption" sx={{
+                  color: "text.secondary"
+                }}>{d.kind}</Typography>
               </Box>
             </MenuItem>
           )),

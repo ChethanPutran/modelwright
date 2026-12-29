@@ -6,7 +6,7 @@ import {
   Alert, Box, Button, Chip, FormControlLabel, IconButton, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell,
   TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { DeleteOutline, Logout } from '@mui/icons-material';
+import { DeleteOutlineOutlined, Logout } from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import { signOutUser } from '../../services/auth.js';
 import { NewTokenDialog, NewTokenShown, TokenTable } from './tokens';
@@ -62,8 +62,10 @@ function Users({ users, roles, me, onChange, onError }) {
                     <Tooltip title="Set by the identity provider at each sign-in"><span>{u.role}</span></Tooltip>
                   ) : (
                     <Can action="admin" platform what="change a role"><TextField select size="small" value={u.role} disabled={self} variant="standard"
-                      inputProps={{ 'aria-label': `Role of ${u.name}` }}
-                      onChange={(e) => update(u, { role: e.target.value })}>
+                      onChange={(e) => update(u, { role: e.target.value })}
+                      slotProps={{
+                        htmlInput: { 'aria-label': `Role of ${u.name}` }
+                      }}>
                       {roles.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
                     </TextField></Can>
                   )}
@@ -71,15 +73,24 @@ function Users({ users, roles, me, onChange, onError }) {
                 <TableCell>{fmtDate(u.last_seen_at)}</TableCell>
                 <TableCell>
                   <Can action="admin" platform what="enable or disable a user"><Switch size="small" checked={!u.disabled} disabled={self}
-                    inputProps={{ 'aria-label': `Enable ${u.name}` }}
-                    onChange={(e) => update(u, { disabled: !e.target.checked })} /></Can>
+                    onChange={(e) => update(u, { disabled: !e.target.checked })}
+                    slotProps={{
+                      input: { 'aria-label': `Enable ${u.name}` }
+                    }} /></Can>
                 </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mt: 2 }}>
+      <Stack
+        direction="row"
+        useFlexGap
+        spacing={1}
+        sx={{
+          flexWrap: "wrap",
+          mt: 2
+        }}>
         <TextField size="small" label="New user or service account" value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         <TextField select size="small" label="Role" value={draft.role} sx={{ minWidth: 140 }}
@@ -146,7 +157,12 @@ function Projects({ roles, canCreate, onError }) {
     <Paper sx={{ p: 2, mb: 3 }}>
       {confirmDialog}
       <Typography variant="h6" gutterBottom>Projects</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Runs, model graphs and datasets belong to a project; choose it in the menu. In Default everyone has their
         platform role; in other projects only members, with their project role.
       </Typography>
@@ -169,14 +185,28 @@ function Projects({ roles, canCreate, onError }) {
         </TableBody>
       </Table>
       {canCreate && (
-        <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mb: members ? 3 : 0 }}>
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={1}
+          sx={{
+            flexWrap: "wrap",
+            mb: members ? 3 : 0
+          }}>
           <TextField size="small" label="New project" value={draft} onChange={(e) => setDraft(e.target.value)} />
           <Can action="write" platform what="create a project"><Button variant="outlined" onClick={create} disabled={!draft.trim()}>Create</Button></Can>
         </Stack>
       )}
       {members && (
         <>
-          <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" sx={{ mb: 1 }}>
+          <Stack
+            direction="row"
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              alignItems: "center",
+              mb: 1
+            }}>
             <Typography variant="subtitle1" sx={{ flex: 1 }}>Members of {currentName}</Typography>
             <Can action="admin" what="delete a project"><Button size="small" color="error"
               onClick={act(async () => {
@@ -198,8 +228,10 @@ function Projects({ roles, canCreate, onError }) {
                   <TableCell>{m.name}{m.email ? ` (${m.email})` : ''}</TableCell>
                   <TableCell>
                     <Can action="admin" what="change a project role"><TextField select size="small" variant="standard" value={m.role}
-                      inputProps={{ 'aria-label': `Project role of ${m.name}` }}
-                      onChange={(e) => act(() => apiService.setProjectMember(current, m.user_id, e.target.value))()}>
+                      onChange={(e) => act(() => apiService.setProjectMember(current, m.user_id, e.target.value))()}
+                      slotProps={{
+                        htmlInput: { 'aria-label': `Project role of ${m.name}` }
+                      }}>
                       {roles.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
                     </TextField></Can>
                   </TableCell>
@@ -214,7 +246,7 @@ function Projects({ roles, canCreate, onError }) {
                           });
                           if (ok) await apiService.removeProjectMember(current, m.user_id);
                         })}>
-                        <DeleteOutline fontSize="small" />
+                        <DeleteOutlineOutlined fontSize="small" />
                       </IconButton>
                     </Tooltip></Can>
                   </TableCell>
@@ -222,7 +254,14 @@ function Projects({ roles, canCreate, onError }) {
               ))}
             </TableBody>
           </Table>
-          <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mt: 2 }}>
+          <Stack
+            direction="row"
+            useFlexGap
+            spacing={1}
+            sx={{
+              flexWrap: "wrap",
+              mt: 2
+            }}>
             <TextField select size="small" label="Add user" value={adding.user_id} sx={{ minWidth: 200 }}
               onChange={(e) => setAdding({ ...adding, user_id: e.target.value })}>
               {outsiders.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
@@ -304,10 +343,19 @@ export default function Access() {
       )}
 
       <Paper sx={{ p: 2, mb: 3 }}>
-        <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" spacing={2}>
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={2}
+          sx={{
+            flexWrap: "wrap",
+            alignItems: "center"
+          }}>
           <Box sx={{ flex: 1 }}>
             <Typography variant="subtitle1">{me.name}{me.email ? ` (${me.email})` : ''}</Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               Role <b>{me.role}</b> ({roleHelp[me.role] || ''}), signed in with {{
                 oidc: 'single sign-on', token: 'an API token', 'env-token': 'the bootstrap token (API_TOKENS)', anonymous: 'no sign-in',
               }[me.via] || me.via}
@@ -318,7 +366,14 @@ export default function Access() {
       </Paper>
 
       <Paper sx={{ p: 2, mb: 3 }}>
-        <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" sx={{ mb: 1 }}>
+        <Stack
+          direction="row"
+          useFlexGap
+          sx={{
+            flexWrap: "wrap",
+            alignItems: "center",
+            mb: 1
+          }}>
           <Typography variant="h6" sx={{ flex: 1 }}>API tokens</Typography>
           {isAdmin && (
             <FormControlLabel control={<Switch checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />}
@@ -326,7 +381,12 @@ export default function Access() {
           )}
           <Button variant="contained" onClick={() => setCreating(true)}>New token</Button>
         </Stack>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           For scripts, CI and the SDK: send <code>Authorization: Bearer &lt;token&gt;</code>. Only a hash is stored,
           so a token is shown once.
         </Typography>

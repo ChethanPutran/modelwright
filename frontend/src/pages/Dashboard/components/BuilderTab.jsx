@@ -49,7 +49,7 @@ import {
 } from '../../../utils/stageRunHelpers';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
-import { DeleteOutline, FileDownloadOutlined, ScienceOutlined } from '@mui/icons-material';
+import { DeleteOutlineOutlined, FileDownloadOutlined, ScienceOutlined } from '@mui/icons-material';
 import { createRecipeFromPipeline } from '../../Recipes/api';
 
 const NEXT_STAGE_GAP = 60; // between a stage and a new one that reads it
@@ -860,12 +860,12 @@ export const BuilderTab = ({
         {selectedStage.status === 'completed' ? 'Re-run stage' : 'Run stage'}
       </Button></Can>
       <Can action="write" what="run a stage"><Button variant="outlined" title="Run this stage and every downstream stage in dependency order" onClick={() => handleRunDownstreamOf(selectedStage.id)}>Run from here</Button></Can>
-      <ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={() => handleRemove(selectedStage.id)}/>
+      <ActionButton icon={DeleteOutlineOutlined} label="Remove" color="error" onClick={() => handleRemove(selectedStage.id)}/>
     </Box>
   );
   const savedActions = saved && selected && !runActive && (
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-      <Can action="write" what="save a pipeline"><ActionButton icon={DeleteOutline} label="Remove" color="error" onClick={() => performRemove(selected.id)}/></Can>
+      <Can action="write" what="save a pipeline"><ActionButton icon={DeleteOutlineOutlined} label="Remove" color="error" onClick={() => performRemove(selected.id)}/></Can>
     </Box>
   );
   const inspectorNode = selected && pendingSettings?.id === selected.id ? { ...selected, settings: pendingSettings.settings } : selected;
@@ -1043,7 +1043,9 @@ export const BuilderTab = ({
               <List dense sx={{ bgcolor: 'action.hover', borderRadius: 1 }}>
                 {pendingRemoval.invalidStages.map(({ stage, missing }) => (
                   <ListItem key={stage.id}>
-                    <ListItemText primary={stage.name} secondary={`needs ${describeMissing(missing)}`} primaryTypographyProps={{ fontWeight: 600 }} />
+                    <ListItemText primary={stage.name} secondary={`needs ${describeMissing(missing)}`} slotProps={{
+                      primary: { sx: { fontWeight: 600 } }
+                    }} />
                   </ListItem>
                 ))}
               </List>
@@ -1055,7 +1057,9 @@ export const BuilderTab = ({
               <List dense sx={{ bgcolor: 'action.hover', borderRadius: 1 }}>
                 {pendingRemoval.brokenRefs.map(({ stage, fieldLabel }, i) => (
                   <ListItem key={`${stage.id}-${i}`}>
-                    <ListItemText primary={stage.name} secondary={`"${fieldLabel}" points to a removed output`} primaryTypographyProps={{ fontWeight: 600 }} />
+                    <ListItemText primary={stage.name} secondary={`"${fieldLabel}" points to a removed output`} slotProps={{
+                      primary: { sx: { fontWeight: 600 } }
+                    }} />
                   </ListItem>
                 ))}
               </List>

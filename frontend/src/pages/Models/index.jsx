@@ -208,7 +208,9 @@ function ModelDetail({ name, onDeleted }) {
       )}
 
       <PageHeading title={m.name} subtitle={facts} />
-      {m.description && <Typography variant="body2" color="text.secondary">{m.description}</Typography>}
+      {m.description && <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>{m.description}</Typography>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
       <LineageStrip uri={uri} label={version && `${m.name} v${version.version}`} />
@@ -230,7 +232,9 @@ function ModelDetail({ name, onDeleted }) {
                                  showToggle={false} scale="bands" headAlign="left" cellRadius="3px" labelWidth={90} />
               : detail.data?.evaluation_report_id
                 ? <EvaluationFigures metrics={detail.data.summary?.metrics} labels={m.metric_labels} />
-                : <Typography variant="body2" color="text.secondary">No evaluation of this version yet.</Typography>}
+                : <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>No evaluation of this version yet.</Typography>}
           </Panel>
           <Panel variant="card" title={`v${version.version} · reproducibility`}>
             <Reproducibility record={detail.data?.reproducibility} />

@@ -8,7 +8,9 @@ export const JobStatusCard = ({ job, onCancel, onViewDetails, onControl }) => (
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
           <Typography variant="subtitle2">{job.name || `${job.type} Job`}</Typography>
-          <Typography variant="caption" color="text.secondary">ID: {job.id}</Typography>
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>ID: {job.id}</Typography>
         </Box>
         <StatusDot status={jobDisplayStatus(job)} />
       </Box>
@@ -16,7 +18,13 @@ export const JobStatusCard = ({ job, onCancel, onViewDetails, onControl }) => (
       {job.progress !== undefined && (
         <Box sx={{ mt: 1 }}>
           <LinearProgress variant="determinate" value={job.progress} sx={{ height: 4, borderRadius: 2 }} />
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              mt: 0.5,
+              display: 'block'
+            }}>
             {job.progress}% complete
           </Typography>
         </Box>

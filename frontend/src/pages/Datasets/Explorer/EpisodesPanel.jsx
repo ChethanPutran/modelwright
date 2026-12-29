@@ -67,7 +67,9 @@ export default function EpisodesPanel({ datasetId, version }) {
             </TableBody>
           </Table>
         </Box>
-        {items.length === 0 && <Typography variant="body2" color="text.secondary">The dataset has no episodes.</Typography>}
+        {items.length === 0 && <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>The dataset has no episodes.</Typography>}
         {extra.error && <Typography variant="body2" color="error">{extra.error}</Typography>}
         {nextCursor && <Button size="small" sx={{ mt: 1 }} onClick={loadMore}>Show more</Button>}
       </Panel>
@@ -75,7 +77,9 @@ export default function EpisodesPanel({ datasetId, version }) {
         <Panel title={`Episode ${current + 1}${shown?.instruction ? `: ${shown.instruction}` : ''}`}>
           {episode.error && <Alert severity="error">{episode.error}</Alert>}
           {!shown && !episode.error && <LinearProgress />}
-          {shown?.steps.length === 0 && <Typography variant="body2" color="text.secondary">The episode has no steps.</Typography>}
+          {shown?.steps.length === 0 && <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>The episode has no steps.</Typography>}
           {shown?.steps.length > 0 && (
             <>
               <EpisodeReplay key={`${key}|${current}`} steps={shown.steps} title={`Episode ${current + 1}`} frameWidth={cameras.length > 1 ? 560 : 320} />

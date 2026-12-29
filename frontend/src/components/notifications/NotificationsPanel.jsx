@@ -84,14 +84,37 @@ export default function NotificationsPanel({ counts, onClose, onChanged, onSetti
       </Box>
       {notice && <Typography variant="caption" component="div" sx={{ px: 1.75, pb: 1, color: notice.severity === 'error' ? 'error.main' : 'text.secondary' }}>{notice.text}</Typography>}
       {page.loading && <LinearProgress />}
-      {page.error && <Typography variant="body2" color="error.main" sx={{ px: 1.75, pb: 1.5 }}>{page.error}</Typography>}
+      {page.error && <Typography
+        variant="body2"
+        sx={{
+          color: "error.main",
+          px: 1.75,
+          pb: 1.5
+        }}>{page.error}</Typography>}
       {!page.loading && !page.error && page.items.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 1.75, pb: 2 }}>Nothing new.</Typography>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 1.75,
+            pb: 2
+          }}>Nothing new.</Typography>
       )}
       <Box sx={{ maxHeight: 'min(560px, calc(100vh - 200px))', overflowY: 'auto' }}>
         {groups.map((g) => (
           <Box key={g.label}>
-            <Typography variant="overline" component="div" color="text.secondary" sx={{ px: 1.75, pt: 1, pb: 0.5, lineHeight: 'normal', borderTop: 1, borderColor: 'gridline' }}>{g.label}</Typography>
+            <Typography
+              variant="overline"
+              component="div"
+              sx={{
+                color: "text.secondary",
+                px: 1.75,
+                pt: 1,
+                pb: 0.5,
+                lineHeight: 'normal',
+                borderTop: 1,
+                borderColor: 'gridline'
+              }}>{g.label}</Typography>
             {g.items.map((n) => <NotificationItem key={n.id} item={n} onOpen={open} />)}
           </Box>
         ))}

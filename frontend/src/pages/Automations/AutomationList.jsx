@@ -60,7 +60,13 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
           </Can>
         )}
         {automations.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>No automations yet.{templates.length > 0 && ' Start from a template, or add one with + New.'}</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 1,
+              py: 1
+            }}>No automations yet.{templates.length > 0 && ' Start from a template, or add one with + New.'}</Typography>
         )}
         {automations.map((a) => {
           const selected = a.id === selectedId;

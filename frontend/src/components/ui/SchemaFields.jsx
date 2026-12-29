@@ -139,7 +139,9 @@ function RowsField({ field, rows, onChange, optionsFor, disabled }) {
   return (
     <Stack spacing={1}>
       <Typography variant="body2" sx={{ fontWeight: 600 }}>{field.label}{field.required ? ' *' : ''}</Typography>
-      {field.help && <Typography variant="caption" color="text.secondary">{field.help}</Typography>}
+      {field.help && <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>{field.help}</Typography>}
       {items.map((row, i) => (
         // Rows have no id; they are edited in place, so the index is their key.
         <Box key={i} role="group" aria-label={`${field.label} ${i + 1}`}
@@ -178,7 +180,7 @@ function Field({ field, value, onChange, optionsFor, disabled, variant, valueLab
     return (
       <Autocomplete multiple freeSolo size="small" options={[]} disabled={disabled} value={Array.isArray(current) ? current : []}
         onChange={(_, v) => onChange(v.map((t) => String(t).trim()).filter(Boolean))}
-        renderTags={(tags, getTagProps) => tags.map((t, i) => { const { key, ...tagProps } = getTagProps({ index: i }); return <Chip key={key} size="small" label={t} {...tagProps} />; })}
+        renderValue={(tags, getItemProps) => tags.map((t, i) => { const { key, ...tagProps } = getItemProps({ index: i }); return <Chip key={key} size="small" label={t} {...tagProps} />; })}
         renderInput={(params) => <TextField {...params} {...common} placeholder="Type, then Enter" />} />
     );
   }

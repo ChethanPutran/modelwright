@@ -2,7 +2,7 @@
 // Duplicate… and Delete… act on it in place. Data pipelines use a generator through their Generator source step.
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
-import { Add as AddIcon, ContentCopy, DeleteOutline } from '@mui/icons-material';
+import { Add as AddIcon, ContentCopy, DeleteOutlineOutlined } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import RowName from '../../components/ui/RowName';
 import { Panel, StatusDot, ToolbarActions, useConfirm } from '../../components/ui';
@@ -108,7 +108,13 @@ export default function DataGenerators() {
       <Panel title="Data generators" bodySx={LIST_PANEL_BODY_SX}>
         {state.loading && <LinearProgress />}
         {!state.loading && state.items.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 2,
+              pb: 1.5
+            }}>
             No data generators yet. A generator makes synthetic training data (tables, time series, images or text) from
             settings you choose, checks it with verifiers and writes it as a dataset; data pipelines can use it as a source.
           </Typography>
@@ -135,7 +141,7 @@ export default function DataGenerators() {
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                       <Can action="write" what="duplicate a data generator"><ActionButton icon={ContentCopy} label="Duplicate…" aria-label={`Duplicate ${g.name}`} onClick={stop(() => duplicate(g))} /></Can>
-                      <Can action="write" what="delete a data generator"><ActionButton icon={DeleteOutline} label="Delete…" color="error" aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))} /></Can>
+                      <Can action="write" what="delete a data generator"><ActionButton icon={DeleteOutlineOutlined} label="Delete…" color="error" aria-label={`Delete ${g.name}`} onClick={stop(() => remove(g))} /></Can>
                     </Box>
                   </TableCell>
                 </TableRow>

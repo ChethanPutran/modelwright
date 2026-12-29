@@ -65,7 +65,11 @@ function ProductionModel({ card }) {
 }
 
 function ActivityFeed({ items }) {
-  if (!items.length) return <Typography variant="body2" color="text.secondary">Nothing has happened in this project yet.</Typography>;
+  if (!items.length) return (
+    <Typography variant="body2" sx={{
+      color: "text.secondary"
+    }}>Nothing has happened in this project yet.</Typography>
+  );
   return items.map((e) => (
     <Box key={e.id} className="feed" sx={{ display: 'flex', gap: '10px', fontSize: 12, lineHeight: 1.4 }}>
       <InitialsAvatar name={e.actor?.name || 'System'} id={e.actor?.user_id} initials={e.actor?.initials} size={24} muted={!e.actor} />
@@ -171,7 +175,9 @@ export default function Overview() {
               bodySx={{ ...CARD.bodySx, display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {o.production_model
                 ? <ProductionModel card={o.production_model} />
-                : <Typography variant="body2" color="text.secondary">No model in production yet.</Typography>}
+                : <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>No model in production yet.</Typography>}
             </Panel>
           </Box>
 
@@ -179,7 +185,9 @@ export default function Overview() {
             <Panel title="Recent runs" actions={<CardLink to="/dashboard?tab=runs">All runs</CardLink>} {...CARD} bodySx={{ pb: '6px' }}>
               {o.recent_runs.length
                 ? <RecentRuns runs={o.recent_runs} metricLabel={o.metric_short_label} />
-                : <Typography variant="body2" color="text.secondary">No runs yet. Build a pipeline on the canvas and run it.</Typography>}
+                : <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>No runs yet. Build a pipeline on the canvas and run it.</Typography>}
             </Panel>
             <Panel title="Activity" {...CARD} bodySx={{ ...CARD.bodySx, display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <ActivityFeed items={feed} />

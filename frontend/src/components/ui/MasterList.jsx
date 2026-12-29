@@ -17,7 +17,13 @@ export default function MasterList({
     <ListPane title={title} subtitle={subtitle} actions={actions} footer={foot} footerSx={footerSx} width={width}>
       <List dense disablePadding aria-label={title}>
         {!loading && items.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 2 }}>{empty}</Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              px: 1,
+              py: 2
+            }}>{empty}</Typography>
         )}
         {items.map((item) => (
           <ListItemButton

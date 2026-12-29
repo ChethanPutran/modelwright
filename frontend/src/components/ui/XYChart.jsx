@@ -80,7 +80,16 @@ export default function XYChart({
         </Box>
       )}
       {all.length === 0 ? (
-        <Typography variant="caption" color="text.secondary" component="div" sx={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Typography
+          variant="caption"
+          component="div"
+          sx={{
+            color: "text.secondary",
+            height,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}>
           No data points yet.
         </Typography>
       ) : (

@@ -19,7 +19,11 @@ const rowSx = (cols) => ({ display: 'grid', gridTemplateColumns: cols, alignItem
 
 export default function VersionTable({ versions, selected, onSelect, metricLabels = {} }) {
   if (!versions.length) {
-    return <Typography variant="body2" color="text.secondary">No versions yet.</Typography>;
+    return (
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>No versions yet.</Typography>
+    );
   }
   const metricKeys = [...new Set(versions.flatMap((v) => Object.keys(v.metrics || {})))];
   const provisional = versions.some((v) => v.metrics_provisional);

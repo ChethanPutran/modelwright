@@ -73,12 +73,16 @@ export default function StorageBrowser({ connection }) {
       {entries.length > 0 && (
         <Box role="table" aria-label="Files and folders" sx={{ p: '6px 20px', overflow: 'auto' }}>
           <Box role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, alignItems: 'center', fontSize: 11, fontWeight: 600, color: 'text.secondary', borderBottom: 1, borderColor: 'gridline', py: '4px' }}>
-            <Checkbox size="small" checked={allOnPage} onChange={togglePage} inputProps={{ 'aria-label': 'Pick everything listed' }} sx={{ p: '4px' }} />
+            <Checkbox size="small" checked={allOnPage} onChange={togglePage} sx={{ p: '4px' }} slotProps={{
+              input: { 'aria-label': 'Pick everything listed' }
+            }} />
             <span>Name</span><span>Size</span><span>Modified</span>
           </Box>
           {entries.map((e) => (
             <Box key={e.path} role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, alignItems: 'center', fontSize: 13, py: '3px', borderBottom: 1, borderColor: 'gridline', bgcolor: picked[e.path] ? 'background.tint' : 'transparent' }}>
-              <Checkbox size="small" checked={Boolean(picked[e.path])} onChange={() => toggle(e)} inputProps={{ 'aria-label': `Pick ${e.name}` }} sx={{ p: '4px' }} />
+              <Checkbox size="small" checked={Boolean(picked[e.path])} onChange={() => toggle(e)} sx={{ p: '4px' }} slotProps={{
+                input: { 'aria-label': `Pick ${e.name}` }
+              }} />
               <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                 <DesignIcon name={e.kind === 'folder' ? 'folder' : 'page'} size={14} color="text.secondary" />
                 {e.kind === 'folder' ? (

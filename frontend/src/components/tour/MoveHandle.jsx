@@ -6,7 +6,13 @@ import { DragIndicator } from '@mui/icons-material';
 export default function MoveHandle({ handle, children, sx }) {
   return (
     <Box {...handle} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'grab', touchAction: 'none', userSelect: 'none', '&:active': { cursor: 'grabbing' }, ...sx }}>
-      <Typography variant="caption" color="text.secondary" aria-live="polite" sx={{ flexGrow: 1 }}>{children}</Typography>
+      <Typography
+        variant="caption"
+        aria-live="polite"
+        sx={{
+          color: "text.secondary",
+          flexGrow: 1
+        }}>{children}</Typography>
       <ButtonBase aria-label="Move this box: drag it, or use the arrow keys" title="Drag to move" disableRipple
         sx={{ width: 28, height: 24, mr: '-6px', borderRadius: '6px', color: 'text.secondary', cursor: 'inherit', touchAction: 'none', '&.Mui-focusVisible': { outline: 2, outlineColor: 'primary.main' } }}>
         <DragIndicator sx={{ fontSize: 18, transform: 'rotate(90deg)' }} />

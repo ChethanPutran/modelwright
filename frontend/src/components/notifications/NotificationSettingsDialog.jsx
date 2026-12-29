@@ -38,19 +38,32 @@ export default function NotificationSettingsDialog({ onClose, onChanged }) {
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth aria-labelledby="notification-settings-title">
       <DialogTitle id="notification-settings-title">Notification settings</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 1
+          }}>
           Choose what you are told about. This is your own setting; a kind you turn off is hidden, not deleted.
         </Typography>
         {loading && <LinearProgress />}
         {(error || problem) && <Alert severity="error" sx={{ mb: 1 }}>{error || problem}</Alert>}
         {byGroup(kinds).map((group) => (
           <Box key={group.name} sx={{ mt: 1.5 }}>
-            <Typography variant="overline" color="text.secondary" component="div" sx={{ lineHeight: 'normal' }}>{group.name}</Typography>
+            <Typography
+              variant="overline"
+              component="div"
+              sx={{
+                color: "text.secondary",
+                lineHeight: 'normal'
+              }}>{group.name}</Typography>
             {group.kinds.map((k) => (
               <Box key={k.kind} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                   <Typography sx={{ fontSize: 13 }}>{k.label}</Typography>
-                  <Typography variant="caption" color="text.secondary">{k.description}</Typography>
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>{k.description}</Typography>
                 </Box>
                 <Switch size="small" checked={k.enabled} onChange={(e) => toggle(k.kind, e.target.checked)} slotProps={{ input: { 'aria-label': k.label } }} />
               </Box>

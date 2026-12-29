@@ -24,7 +24,13 @@ export const SavePipelineDialog = ({ open, onClose, onSave, stageCount }) => {
           value={name} onChange={(e) => setName(e.target.value)}
           placeholder="Enter a name for this pipeline"
         />
-        <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            mt: 1,
+            display: 'block'
+          }}>
           {stageCount} stage{stageCount !== 1 ? 's' : ''} will be saved
         </Typography>
       </DialogContent>

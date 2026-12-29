@@ -5,7 +5,7 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Table, TableBody, TableCell, TableHead,
   TableRow, Typography,
 } from '@mui/material';
-import { DeleteOutline, Edit, RestartAlt, StopCircleOutlined, PlayArrow, PauseCircleOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined, Edit, RestartAlt, StopCircleOutlined, PlayArrow, PauseCircleOutlineOutlined } from '@mui/icons-material';
 import { ChoiceCard, Panel, StatusDot, compactTableSx, useConfirm } from '../../components/ui';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import Can from '../../components/ui/Can.jsx';
@@ -60,7 +60,7 @@ function UnitsTable({ node, onAction }) {
               <Can action="write" platform what="control a worker">
                 <ActionButton icon={RestartAlt} label="Restart" aria-label={`Restart ${u.name}`} sx={{ mr: 0.5 }} onClick={() => onAction(node, u, 'restart')} />
                 {u.desired === 'running'
-                  ? <ActionButton icon={PauseCircleOutline} label="Drain: finish the step, then stop" aria-label={`Drain ${u.name}`} sx={{ mr: 0.5 }} onClick={() => onAction(node, u, 'drain')} />
+                  ? <ActionButton icon={PauseCircleOutlineOutlined} label="Drain: finish the step, then stop" aria-label={`Drain ${u.name}`} sx={{ mr: 0.5 }} onClick={() => onAction(node, u, 'drain')} />
                   : <ActionButton icon={PlayArrow} label="Start" aria-label={`Start ${u.name}`} sx={{ mr: 0.5 }} onClick={() => onAction(node, u, 'start')} />}
                 <ActionButton icon={StopCircleOutlined} label="Stop now: its step is queued again" color="error" aria-label={`Stop ${u.name} now`} onClick={() => onAction(node, u, 'stop_now')} />
               </Can>
@@ -174,7 +174,13 @@ export default function NodesPanel({ onMessage, onRegister }) {
         </Box>
       )}
       {!error && !nodes.length && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 2,
+            pb: 1.5
+          }}>
           No nodes yet. Add this machine or another server to run one isolated worker per GPU; until then, any shared worker takes any step.
         </Typography>
       )}
@@ -193,7 +199,7 @@ export default function NodesPanel({ onMessage, onRegister }) {
             <Box sx={{ flex: 1 }} />
             <Can action="write" platform what="edit workers">
               <ActionButton icon={Edit} label="Edit workers…" aria-label={`Edit the workers of ${node.name}`} sx={{ mr: 0.5 }} onClick={() => setEditing(node)} />
-              <ActionButton icon={DeleteOutline} label="Remove…" color="error" aria-label={`Remove ${node.name}`} onClick={() => remove(node)} />
+              <ActionButton icon={DeleteOutlineOutlined} label="Remove…" color="error" aria-label={`Remove ${node.name}`} onClick={() => remove(node)} />
             </Can>
           </Box>
           {node.checks?.some((c) => !c.ok) && <CheckList checks={node.checks.filter((c) => !c.ok)} />}
