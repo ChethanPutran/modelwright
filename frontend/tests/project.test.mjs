@@ -16,7 +16,7 @@ globalThis.window = {
 };
 
 const {
-  DEFAULT_PROJECT, getProjectId, isProjectChosen, newProjectPath, newProjectStart, notifyProjectsChanged, onProjectsChanged, projectStorageKey, setProjectId,
+  DEFAULT_PROJECT, followProjectLink, getProjectId, isProjectChosen, linkedProject, newProjectPath, newProjectStart, notifyProjectsChanged, onProjectsChanged, projectStorageKey, setProjectId,
 } = await import(
   '../src/services/project.js'
 );
@@ -62,4 +62,43 @@ test('a template of the gallery is carried to the New Project sheet, and the pro
   assert.equal(newProjectStart({ id: 'p_1', pipeline_id: 'pl_1' }, template), '/pipelines/pl_1');
   assert.equal(newProjectStart({ id: 'p_1', pipeline_id: null }, template), template.path);
   assert.equal(newProjectStart({ id: 'p_1' }, null), undefined);
+});
+
+// ISS-0680: a link from Doc Explainer opened in the project this browser had open, and the graph was "not found".
+const fakeHistory = () => {
+  const calls = [];
+  return { calls, state: { idx: 3 }, replaceState: (state, title, url) => calls.push({ state, url }) };
+};
+
+test('a link that names its project opens in that project, whatever this browser had open', () => {
+  setProjectId('p_other');
+  const history = fakeHistory();
+  const followed = followProjectLink({ pathname: '/studio/models/mg_1', search: '?project=default', hash: '' }, history);
+  assert.equal(followed, true);
+  assert.equal(getProjectId(), DEFAULT_PROJECT);
+  assert.equal(isProjectChosen(), true);
+  assert.deepEqual(history.calls, [{ state: { idx: 3 }, url: '/studio/models/mg_1' }]);
+});
+
+test('the project parameter leaves the address and the rest of it stays', () => {
+  const history = fakeHistory();
+  followProjectLink({ pathname: '/studio/models/mg_1', search: '?view=full&project=p_87&tab=2', hash: '#node' }, history);
+  assert.equal(getProjectId(), 'p_87');
+  assert.equal(history.calls[0].url, '/studio/models/mg_1?view=full&tab=2#node');
+});
+
+test('a link without a project changes nothing', () => {
+  setProjectId('p_mine');
+  const history = fakeHistory();
+  for (const search of ['', '?view=full', '?project=', '?project=%20']) {
+    assert.equal(followProjectLink({ pathname: '/studio/models/mg_1', search, hash: '' }, history), false);
+  }
+  assert.equal(getProjectId(), 'p_mine');
+  assert.deepEqual(history.calls, []);
+});
+
+test('the project of a link is read from its query', () => {
+  assert.equal(linkedProject('?project=p_1'), 'p_1');
+  assert.equal(linkedProject('?a=1&project=%20p_2%20'), 'p_2');
+  assert.equal(linkedProject('?a=1'), null);
 });
