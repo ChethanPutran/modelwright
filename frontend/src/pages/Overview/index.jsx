@@ -128,7 +128,7 @@ export default function Overview() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, '& .MuiTypography-root': { lineHeight: 'normal' }, '& .MuiButton-root': { height: 28 }, '& .feed .MuiTypography-root': { lineHeight: 1.4 } }}>
       <PageHeading title={p?.name || 'Overview'} subtitle={subtitle}>
         <SegmentedControl variant="pill" ariaLabel="View" options={VIEWS} value={view} onChange={setView} />
-        <ActionButton icon={ShareOutlined} label="Share…" onClick={() => navigate('/access')}/>
+        <ActionButton icon={ShareOutlined} label="Share…" onClick={() => navigate('/team')}/>
         <Button variant="contained" component={RouterLink} to="/dashboard?tab=builder" sx={{ px: '14px', whiteSpace: 'nowrap' }}>Run Pipeline</Button>
       </PageHeading>
       {(overview.error || project.error) && <Alert severity="error">{overview.error || project.error}</Alert>}
