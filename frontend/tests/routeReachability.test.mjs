@@ -32,6 +32,7 @@ const LINKED = {
   '/runs/:executionId/failure': ['pages/Runs/RunsView/index.jsx', '/failure`'],
   '/data-pipelines/:id': ['pages/DataPipelines/index.jsx', '`/data-pipelines/${'],
   '/data-generators/:id': ['pages/DataGenerators/index.jsx', '`/data-generators/${'],
+  '/compute/machines/:machineId': ['pages/Compute/MachinesTable.jsx', 'to={machinePath(m.id)}'],
 };
 
 // Pages without a sidebar row and the button or link that opens each one besides the palette.

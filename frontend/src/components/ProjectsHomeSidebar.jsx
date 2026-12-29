@@ -10,7 +10,8 @@ import SidebarFooter from './SidebarFooter.jsx';
 import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
 import { getProjectId, isDefaultProject, onProjectsChanged, openProject, orderProjects, projectLabel } from '../services/project.js';
-import { HOME_PLATFORM, itemHref } from '../navigation/sections.js';
+import { HOME_PLATFORM, forRole, itemHref } from '../navigation/sections.js';
+import usePermissions from '../hooks/usePermissions.js';
 
 // The design's 240 px pane grows by 0.6 px in its 1398 px window (flex: 1 1 240px beside flex: 999 1 560px).
 export const HOME_SIDEBAR_WIDTH = 240.6;
@@ -28,6 +29,7 @@ function SectionLabel({ children, pt }) {
 
 export default function ProjectsHomeSidebar({ status, dotColor, onNavigate, onHide }) {
   const navigate = useNavigate();
+  const admin = usePermissions().can('admin', true);
   const loadProjects = useCallback(() => apiService.listProjects(), []);
   const { data, reload } = useApiData(loadProjects);
   const projects = orderProjects(data);
@@ -73,7 +75,7 @@ export default function ProjectsHomeSidebar({ status, dotColor, onNavigate, onHi
       </List>
       <List dense disablePadding component="nav" aria-label="Platform" sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <SectionLabel pt={16}>Platform</SectionLabel>
-        {HOME_PLATFORM.map((item) => (
+        {forRole(HOME_PLATFORM, admin).map((item) => (
           <SourceListRow
             key={item.id}
             icon={item.icon}

@@ -627,7 +627,7 @@ async def test_a_machine_is_forgotten_with_its_workers_and_name(redis_db):
 
 @pytest.mark.asyncio
 async def test_an_idle_worker_with_the_default_settings_keeps_waiting(redis_db):
-    """The wait for a task ends without an error; it lasts as long as redis-py's own default timeout (ISS-0694)."""
+    """The wait for a task ends without an error; it lasts as long as redis-py's own default timeout (ISS-0695)."""
     worker = SharedMemoryWorker(store=SharedMemoryStore(redis_db), worker_id="idle")
     task = asyncio.create_task(worker.start())
     done, _ = await asyncio.wait({task}, timeout=worker.heartbeat_interval_seconds + 1.5)

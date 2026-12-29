@@ -325,11 +325,22 @@ STEPS: list[dict[str, Any]] = [
 ]
 
 
-def product_tour() -> dict[str, Any]:
-    """The tour as the UI draws it."""
+# Screens only platform admins see (the UI hides them from everyone else), so their tour features are left out too.
+ADMIN_FEATURES = frozenset({"compute", "settings"})
+
+
+def _for_member(step: dict[str, Any]) -> dict[str, Any]:
+    features = step.get("features")
+    if not features:
+        return step
+    return {**step, "features": [f for f in features if f["target"] not in ADMIN_FEATURES]}
+
+
+def product_tour(admin: bool = True) -> dict[str, Any]:
+    """The tour as the UI draws it; without ``admin``, without the admin-only screens."""
     return {
         "welcome": WELCOME,
-        "steps": STEPS,
+        "steps": STEPS if admin else [_for_member(step) for step in STEPS],
         "finish": FINISH,
         "finish_without_project": FINISH_WITHOUT_PROJECT,
     }

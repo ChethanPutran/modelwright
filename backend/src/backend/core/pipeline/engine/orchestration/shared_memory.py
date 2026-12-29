@@ -18,7 +18,7 @@ from .models import OrchestrationEvent, OrchestrationTask, SharedMemoryRecord, T
 _XAUTOCLAIM_MIN_PARTS = 2
 
 # How long a reply may take before the connection counts as lost. It must be longer than a worker's wait for its next
-# task (``read_tasks``); the default of redis-py 8 is that same 5 seconds, which ended every idle worker (ISS-0694).
+# task (``read_tasks``); the default of redis-py 8 is that same 5 seconds, which ended every idle worker (ISS-0695).
 SOCKET_TIMEOUT_SECONDS = 30
 
 

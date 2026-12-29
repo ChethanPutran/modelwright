@@ -32,6 +32,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    and_,
     case,
     delete,
     func,
@@ -50,6 +51,7 @@ logger = logging.getLogger(__name__)
 
 UNFINISHED = ("created", "running", "paused", "pending")
 UNFINISHED_STEPS = ("created", "pending", "queued", "running", "retrying", "paused")
+FINISHED_STEPS = ("completed", "failed", "cancelled")
 INTERRUPTED = "interrupted"
 
 
@@ -86,8 +88,16 @@ class PipelineStep(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Where and when the step ran (D28 §4.3), from its snapshot: a machine's history is a query on these.
+    machine_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    unit_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    __table_args__ = (Index("ix_pipeline_steps_type_status", "type", "status"),)
+    __table_args__ = (
+        Index("ix_pipeline_steps_type_status", "type", "status"),
+        Index("ix_pipeline_steps_machine_ended", "machine_id", "ended_at"),
+    )
 
 
 class StepMetric(Base):
@@ -464,7 +474,20 @@ def _parse_time(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(str(value))
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC) if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def step_placement_columns(step: dict[str, Any]) -> dict[str, Any]:
+    """The ``pipeline_steps`` columns of a snapshot step's machine, unit and times (D28 §4.3)."""
+    found = step.get("placement")
+    placed: dict[str, Any] = found if isinstance(found, dict) else {}
+    machine, unit = placed.get("machine_id"), placed.get("unit_id")
+    return {
+        "machine_id": str(machine)[:255] if machine else None,
+        "unit_id": str(unit)[:255] if unit else None,
+        "started_at": _parse_time(step.get("started_at")),
+        "ended_at": _parse_time(step.get("ended_at")),
+    }
 
 
 class RunStore:
@@ -578,6 +601,7 @@ class RunStore:
                     summary=step.get("summary"),
                     error=step.get("error"),
                     updated_at=now,
+                    **step_placement_columns(step),
                 )
             )
             for point in step.get("metric_series") or []:
@@ -852,6 +876,85 @@ class RunStore:
         query = query.order_by(PipelineRun.started_at.desc(), PipelineStep.node_id).limit(limit)
         async with self._session() as session:
             return [_step_view(step, run) for step, run in (await session.execute(query)).all()]
+
+    async def step_counts_on(self, machine_id: str, since: datetime) -> dict[str, int]:
+        """How many steps that ran on the machine ended since ``since``, per status (completed, failed, cancelled)."""
+        query = (
+            select(PipelineStep.status, func.count())
+            .where(
+                PipelineStep.machine_id == machine_id,
+                PipelineStep.ended_at >= since,
+                PipelineStep.status.in_(FINISHED_STEPS),
+            )
+            .group_by(PipelineStep.status)
+        )
+        async with self._session() as session:
+            return {str(status): int(n) for status, n in (await session.execute(query)).all()}
+
+    async def ran_on(self, machine_id: str) -> bool:
+        """Whether a stored step names the machine (it may have been forgotten since)."""
+        query = select(PipelineStep.execution_id).where(PipelineStep.machine_id == machine_id).limit(1)
+        async with self._session() as session:
+            return (await session.execute(query)).first() is not None
+
+    async def machine_steps(
+        self,
+        machine_id: str,
+        statuses: Sequence[str] = FINISHED_STEPS,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        limit: int = 50,
+        after: tuple[datetime, str, str] | None = None,
+    ) -> builtins.list[dict[str, Any]]:
+        """Finished steps that ran on the machine, the last to end first (D28 §4.2). ``after`` is the
+        ``(ended_at, execution_id, node_id)`` of the last step of the previous page."""
+        query = (
+            select(PipelineStep, PipelineRun)
+            .join(PipelineRun, PipelineRun.execution_id == PipelineStep.execution_id)
+            .where(
+                PipelineStep.machine_id == machine_id,
+                PipelineStep.ended_at.is_not(None),
+                PipelineStep.status.in_(list(statuses)),
+            )
+        )
+        if since is not None:
+            query = query.where(PipelineStep.ended_at >= since)
+        if until is not None:
+            query = query.where(PipelineStep.ended_at < until)
+        if after is not None:
+            ended, execution_id, node_id = after
+            query = query.where(
+                or_(
+                    PipelineStep.ended_at < ended,
+                    and_(
+                        PipelineStep.ended_at == ended,
+                        or_(
+                            PipelineStep.execution_id > execution_id,
+                            and_(PipelineStep.execution_id == execution_id, PipelineStep.node_id > node_id),
+                        ),
+                    ),
+                )
+            )
+        query = query.order_by(
+            PipelineStep.ended_at.desc(), PipelineStep.execution_id, PipelineStep.node_id
+        ).limit(limit)
+        async with self._session() as session:
+            return [
+                {
+                    "execution_id": step.execution_id,
+                    "node_id": step.node_id,
+                    "name": step.name,
+                    "type": step.type,
+                    "status": step.status,
+                    "error": step.error,
+                    "unit_id": step.unit_id,
+                    "started_at": _aware(step.started_at),
+                    "ended_at": _aware(step.ended_at),
+                    "project_id": run.project_id,
+                    "run_number": run.run_number,
+                }
+                for step, run in (await session.execute(query)).all()
+            ]
 
     async def mark_job_removed(self, job_id: str, project_id: str, kind: str) -> None:
         """Record that the deployment or batch job (``kind``) of ``job_id`` was removed (idempotent)."""
@@ -1247,6 +1350,13 @@ def _job_view(row: JobRecord) -> dict[str, Any]:
         "stored": True,
         **({"error": row.error} if row.error else {}),  # e.g. "Interrupted by a server restart" set at start()
     }
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    """A stored time with its zone (SQLite returns UTC times without one, ISS-0075)."""
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 def _iso(value: datetime | None) -> str | None:

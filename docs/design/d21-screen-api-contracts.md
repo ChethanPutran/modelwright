@@ -1707,6 +1707,13 @@ machine and starts its agent. `GET /compute/queue` entries gain `pool`, `unit_id
 D23 phase 3 adds `project_ids` to each unit of a plan (reserved for those projects; empty = any) and makes the default
 quotas and `COMPUTE_FAIR_SHARE_HOURS` editable through `PATCH /settings/runtime`.
 
+**New (implemented, 2026-12-29, [D28](d28-machine-detail.md))**: one machine. `GET /compute/machines/{machine_id}`
+(`MachineDetail`: its Machines row, node, workers with stale heartbeats marked, live steps, its agent's reachability
+checks and the last 24 h's step counts; 404 when no heartbeat, node, agent or stored step names it) and
+`GET /compute/machines/{machine_id}/steps?status=&since=&until=&limit=&cursor=` (`MachineStepPage`, keyset pages).
+`GET /compute/utilization` takes `machine_id`; `GET /compute/queue` entries gain `placed_units` and `started_at`;
+`GET /compute/nodes/{id}` and `GET /compute/nodes/discovered` gain `checks_at`, and discovered machines their `checks`.
+
 **Endpoints**
 
 | Endpoint | Purpose | Response | Backend notes |

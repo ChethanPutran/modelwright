@@ -208,10 +208,12 @@ async def dismiss_onboarding(
 
 
 @router.get("/onboarding/tour", response_model=ProductTour)
-async def get_tour() -> ProductTour:
-    """The product tour's screens and steps, in order, and the guided projects."""
+async def get_tour(request: Request) -> ProductTour:
+    """The product tour's screens and steps, in order, and the guided projects. Compute and Settings, which only
+    platform admins see, are left out for everyone else."""
     guides = guided_projects()
-    return ProductTour.model_validate({**product_tour(), "guided_project": guides[0], "guided_projects": guides})
+    tour = product_tour(admin=current_principal(request).can("admin"))
+    return ProductTour.model_validate({**tour, "guided_project": guides[0], "guided_projects": guides})
 
 
 @router.post("/onboarding/tour/complete", response_model=OnboardingChecklist)

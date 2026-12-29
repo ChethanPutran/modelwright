@@ -7,6 +7,7 @@ machine registration tokens (ISS-0083).
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -29,9 +30,11 @@ from backend.api.schemas.compute import (
     ComputeUnitSpec,
     DiscoveredNode,
     Machine,
+    MachineDetail,
     MachineEdit,
     MachineRegistration,
     MachineRegistrationRecord,
+    MachineStepPage,
     MachineUtilizationSeries,
     ProjectQuotaUsage,
     QueueEntry,
@@ -39,7 +42,7 @@ from backend.api.schemas.compute import (
     QuotaOverride,
     ReachabilityResult,
 )
-from backend.core.pipeline.compute import node_admin, service
+from backend.core.pipeline.compute import machine_detail, node_admin, service
 from backend.core.pipeline.compute.cloud import registry as cloud_registry
 from backend.core.pipeline.compute.cloud.base import CloudComputeConfigError, CloudComputeError, ProvisionSpec
 from backend.core.pipeline.compute.cloud.provisioning import (
@@ -121,11 +124,12 @@ async def compute_machines(
 async def compute_utilization(
     metric: Literal["gpu", "cpu", "memory", "vram"] = Query("gpu"),
     hours: int = Query(24, ge=1, le=MAX_HOURS),
+    machine_id: str | None = Query(None, description="Only this machine's series (the machine page, D28)"),
     principal: Principal = Depends(auth.current_principal),
 ) -> list[MachineUtilizationSeries]:
     """Per-machine samples (one every 5 minutes, kept 62 days); machines without the metric are left out."""
     auth.require(principal, "admin")
-    series = await get_sample_store().series(metric, hours)
+    series = await get_sample_store().series(metric, hours, machine_id)
     return [MachineUtilizationSeries.model_validate(s) for s in series]
 
 
@@ -302,6 +306,54 @@ async def check_reachability(
     remote = [node.id for node in await nodes.store.nodes() if node.kind != "local"]
     checks.append(check_shared_data(settings.ARTIFACT_STORE, remote))
     return [ReachabilityResult.model_validate(check.model_dump()) for check in checks]
+
+
+async def _project_names(principal: Principal) -> dict[str, str]:
+    return {p["id"]: p["name"] for p in await get_identity_store().projects_for(principal)}
+
+
+# Registered after the literal /machines/registrations and /machines/reachability paths, so those match first.
+@router.get("/machines/{machine_id}", response_model=MachineDetail, responses=_example(MachineDetail.EXAMPLE))
+async def get_machine(
+    machine_id: str,
+    principal: Principal = Depends(_admin),
+    registrations: RegistrationStore = Depends(get_machine_registrations),
+    nodes: PlanPublisher = Depends(get_node_publisher),
+    run_store: RunStore = Depends(get_run_store),
+) -> MachineDetail:
+    """One machine (D28): its row of the Machines table, its node, workers, the live steps on it, its agent's
+    reachability checks and how many steps ended here in the last 24 h. 404 when nothing names the id."""
+    publisher = nodes if settings.ORCHESTRATION_BACKEND == "shared_memory" else None
+    try:
+        found = await machine_detail.detail(
+            get_orchestrator(), publisher, run_store, machine_id, await _project_names(principal)
+        )
+    except service.MachineNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    if found["machine"] is not None and settings.ORCHESTRATION_BACKEND != "local":
+        found["machine"] = (await _with_registration([found["machine"]], registrations, nodes))[0]
+    return MachineDetail.model_validate(found)
+
+
+@router.get("/machines/{machine_id}/steps", response_model=MachineStepPage)
+async def get_machine_steps(
+    machine_id: str,
+    step_status: str = Query("all", alias="status", description="all, completed, failed or cancelled"),
+    since: datetime | None = Query(None, description="Steps that ended at or after this time"),
+    until: datetime | None = Query(None, description="Steps that ended before this time"),
+    limit: int = Query(50, ge=1, le=200),
+    cursor: str | None = Query(None, description="next_cursor of the previous page"),
+    principal: Principal = Depends(_admin),
+    run_store: RunStore = Depends(get_run_store),
+) -> MachineStepPage:
+    """Finished steps that ran on the machine, the last to end first, a page at a time (D28 §4.2)."""
+    try:
+        page = await machine_detail.history(
+            run_store, machine_id, await _project_names(principal), step_status, since, until, limit, cursor
+        )
+    except machine_detail.MachineHistoryError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return MachineStepPage.model_validate(page)
 
 
 @router.patch("/machines/{machine_id}", response_model=Machine)

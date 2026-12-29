@@ -81,6 +81,7 @@ class AgentHeartbeat(BaseModel):
     gpus: list[dict[str, Any]] = Field(default_factory=list)
     units: list[UnitReport] = Field(default_factory=list)
     checks: list[ReachabilityCheck] = Field(default_factory=list)  # what the node reaches (D23 §6.5)
+    checked_at: datetime | None = None  # when the agent ran those checks (at its start)
     last_seen: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

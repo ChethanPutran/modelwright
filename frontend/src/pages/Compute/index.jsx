@@ -15,8 +15,9 @@ import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
 import {
-  getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, removeMachine, renameMachine, revokeRegistration,
+  getBackends, getCosts, getMachines, getQueue, getUtilization, listRegistrations, registerMachine, revokeRegistration,
 } from './api';
+import { askRemove, askRename } from './machineActions';
 import CloudMachines from './CloudMachines';
 import MachinesTable from './MachinesTable';
 import NodesPanel from './NodesPanel';
@@ -74,20 +75,15 @@ export default function Compute() {
   };
 
   const rename = async (m) => {
-    const name = await confirm({ title: `Rename ${m.id}`, input: { label: 'Name', value: m.name }, confirmLabel: 'Rename' });
-    if (!name || name === m.name) return;
-    setMessage(await runAction(() => renameMachine(m.id, name), `Renamed to ${name}.`));
+    const result = await askRename(confirm, m);
+    if (!result) return;
+    setMessage(result);
     reload();
   };
   const remove = async (m) => {
-    const ok = await confirm({
-      title: `Remove ${m.name}?`,
-      message: 'The machine stopped reporting and is forgotten, and its registration is revoked. Its past runs are kept. '
-        + 'To bring it back, register it again.',
-      confirmLabel: 'Remove', destructive: true,
-    });
-    if (!ok) return;
-    setMessage(await runAction(() => removeMachine(m.id), `Removed ${m.name}.`));
+    const result = await askRemove(confirm, m);
+    if (!result) return;
+    setMessage(result);
     reload();
     registrations.reload();
   };

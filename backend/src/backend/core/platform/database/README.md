@@ -34,6 +34,7 @@ The shared SQL database of the platform: declarative `Base`, Alembic migrations,
 ### Tests
 
 - `backend/tests/api/test_graph_comments.py`
+- `backend/tests/api/test_machine_detail.py`
 - `backend/tests/pipeline_engine/test_lineage.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`
 - `backend/tests/pipeline_engine/test_run_store_tables.py`

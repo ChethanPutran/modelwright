@@ -1,6 +1,8 @@
 // Steps running or waiting in every project: the pool and compute unit of each (D23), why it waits, and its memory.
-import { Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
 import { StatusDot, compactTableSx, statusLabel } from '../../components/ui';
+import { machineOfUnit, machinePath } from './machineModel';
 
 // Presentation only: the tone of a queue state.
 const TONE = { running: 'running', waiting_for_memory: 'paused', queued: 'queued', paused: 'paused' };
@@ -39,7 +41,13 @@ export default function QueueTable({ queue }) {
               {q.waiting_reason && <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{q.waiting_reason}</Typography>}
             </TableCell>
             <TableCell>{q.pool || '—'}</TableCell>
-            <TableCell>{q.unit_id || q.machine_id || '—'}</TableCell>
+            <TableCell>
+              {q.unit_id || q.machine_id ? (
+                <Link component={RouterLink} to={machinePath(q.machine_id || machineOfUnit(q.unit_id))} underline="hover" color="inherit">
+                  {q.unit_id || q.machine_id}
+                </Link>
+              ) : '—'}
+            </TableCell>
             <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
               {`${Number(q.reserved_memory_gb).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`}
             </TableCell>

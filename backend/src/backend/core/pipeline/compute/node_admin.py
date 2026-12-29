@@ -16,6 +16,7 @@ from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node, Node
 from backend.core.pipeline.compute.plan import AgentHeartbeat, AsyncKeyValue, PlanChannel, PlanPublisher
 from backend.core.platform.config import settings
 from backend.core.platform.first_party import install_hint, provider
+from backend.core.platform.logging_config import mask_url_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,14 @@ def runtimes() -> list[dict[str, Any]]:
     return out
 
 
+def public_checks(agent: AgentHeartbeat | None) -> list[dict[str, Any]]:
+    """The agent's reachability checks, with any credentials in their messages hidden (D28 §5): the agent writes
+    them as it found them, and a Redis error can quote the URL with its password."""
+    if agent is None:
+        return []
+    return [{**check.model_dump(), "detail": mask_url_credentials(check.detail)} for check in agent.checks]
+
+
 def _status(node: Node, agent: AgentHeartbeat | None, applied: int | None) -> str:
     if node.status == NodeStatus.DRAINING:
         return "draining"
@@ -119,7 +128,8 @@ def node_view(
         "plan_version": version,
         "applied_version": applied,
         "agent_seen_at": agent.last_seen if agent else None,
-        "checks": [check.model_dump() for check in agent.checks] if agent else [],
+        "checks": public_checks(agent),
+        "checks_at": agent.checked_at if agent else None,
         "units": views,
     }
 
@@ -156,7 +166,14 @@ async def discovered(nodes: NodeStore, channel: PlanChannel) -> list[dict[str, A
     over SSH): the admin adds them to choose their workers; until then each runs one worker with every GPU."""
     known = {node.id for node in await nodes.nodes()}
     return [
-        {"id": beat.node_id, "gpus": beat.gpus, "last_seen": beat.last_seen, "workers": len(beat.units)}
+        {
+            "id": beat.node_id,
+            "gpus": beat.gpus,
+            "last_seen": beat.last_seen,
+            "workers": len(beat.units),
+            "checks": public_checks(beat),
+            "checks_at": beat.checked_at,
+        }
         for beat in await channel.agents()
         if beat.node_id not in known
     ]

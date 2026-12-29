@@ -6,6 +6,7 @@ import { LinearProgress } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
 
 import Navigation from './components/Navigation.jsx';
+import AdminOnly from './components/AdminOnly.jsx';
 import { lightTheme, darkTheme, globalStyles } from './components/Theme.jsx';
 import { WebSocketProvider } from './context/WebSocketContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
@@ -24,6 +25,7 @@ const Datasets = lazy(() => import('./pages/Datasets'));
 const Projects = lazy(() => import('./pages/Projects'));
 const Overview = lazy(() => import('./pages/Overview'));
 const Compute = lazy(() => import('./pages/Compute'));
+const MachineDetail = lazy(() => import('./pages/Compute/MachineDetail'));
 const Team = lazy(() => import('./pages/Team'));
 const Secrets = lazy(() => import('./pages/Secrets'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
@@ -156,9 +158,10 @@ function App() {
                 <Route path="/lineage" element={<Lineage />} />
                 <Route path="/compare" element={<Compare />} />
                 <Route path="/federated" element={<Federated />} />
-                <Route path="/settings" element={<Settings />} />
+                <Route path="/settings" element={<AdminOnly what="Settings"><Settings /></AdminOnly>} />
                 <Route path="/access" element={<Navigate to="/team" replace />} />
-                <Route path="/compute" element={<Compute />} />
+                <Route path="/compute" element={<AdminOnly what="Compute"><Compute /></AdminOnly>} />
+                <Route path="/compute/machines/:machineId" element={<AdminOnly what="the machine page"><MachineDetail /></AdminOnly>} />
                 <Route path="/team" element={<Team />} />
                 <Route path="/secrets" element={<Secrets />} />
                 <Route path="/plugins" element={<Plugins />} />

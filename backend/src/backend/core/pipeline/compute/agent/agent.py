@@ -32,6 +32,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import cast
@@ -159,6 +160,7 @@ class NodeAgent:
         self.plan: NodePlan | None = None  # the last plan read
         self.gpus: list[GpuInfo] = []
         self.checks: list[ReachabilityCheck] = []  # set by run_agent at start (D23 §6.5)
+        self.checked_at: datetime | None = None
         self._gpus_read_at: float | None = None
 
     # -- reconcile -------------------------------------------------------------------------------------------------
@@ -383,6 +385,7 @@ class NodeAgent:
             gpus=[gpu.model_dump() for gpu in self.gpus],
             units=[entry.report() for entry in self.units.values()],
             checks=self.checks,
+            checked_at=self.checked_at,
         )
 
     def refresh_gpus(self) -> None:
@@ -471,6 +474,7 @@ async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
     launchers: dict[str, Launcher] = {**{name: make() for name, make in LAUNCHERS.items()}, process.id: process}
     agent = NodeAgent(node_id or socket.gethostname(), process, channel, layout=layout, launchers=launchers)
     agent.checks = await node_checks(settings.REDIS_URL, get_artifact_store(), Path(settings.RUNTIME_PATH) / "temp")
+    agent.checked_at = datetime.now(UTC)
     for check in agent.checks:
         (logger.info if check.ok else logger.warning)("Reachability %s: %s", check.name, check.detail)
     stop = asyncio.Event()
