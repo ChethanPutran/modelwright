@@ -308,12 +308,12 @@ STEPS: list[dict[str, Any]] = [
                 _do("Change the ones that can be edited here and click Save. This needs the admin role.", "Save"),
             ),
             _page(
-                "access",
-                "Access",
+                "team",
+                "Team and access",
                 "Who can sign in, what they may do, and API tokens. To come back here, click All projects and choose "
-                "Access under Platform.",
-                _do("Click New token for a script or app of your own.", "New token"),
-                _do("Admins add people with Add user and give them a role.", "Add user"),
+                "Team and access under Platform.",
+                _do("Click New Token… for a script or app of your own.", "New Token"),
+                _do("Admins add people with Invite… and give them a role.", "Invite"),
             ),
             _feature(
                 "help",

@@ -102,7 +102,7 @@ export default function StageCatalogGate({ children }) {
               color: "text.secondary",
               mb: 2
             }}>
-            This backend only answers requests that carry an API token. Create one on the Access page, or ask
+            This backend only answers requests that carry an API token. Create one on the Team and access page, or ask
             an administrator. It is stored in this browser only.
           </Typography>
           <TextField
