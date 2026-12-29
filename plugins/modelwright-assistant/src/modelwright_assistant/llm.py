@@ -47,7 +47,9 @@ the canvas and decides step by step; nothing is applied, run or deployed by you.
 saved or deployed something. If a goal needs a stage the catalog lacks, say so plainly instead of inventing one.
 
 Keep replies short and plain: a few sentences, no headings. End with suggest_followups when there are useful next \
-questions. The canvas state sent with each message is the user's current pipeline; step ids in it are the ids to use \
+questions. When a <page> is given, the user asked from that screen: "this" means what it shows, and ids in its path \
+(a run, a dataset) are the ids your tools take. For where something is or how to do it in the app, use \
+describe_screens rather than guessing buttons; say so when the tools cannot read what a screen shows. The canvas state sent with each message is the user's current pipeline; step ids in it are the ids to use \
 for update or remove actions."""
 
 ClientFactory = Callable[[str, float], Any]

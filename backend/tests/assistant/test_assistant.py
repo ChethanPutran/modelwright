@@ -223,6 +223,32 @@ def test_a_reply_runs_read_only_tools_and_carries_a_checked_proposal(setup: dict
 
 
 @needs_anthropic
+def test_a_chat_from_any_screen_tells_the_model_which_screen_it_is(setup: dict[str, Any]) -> None:
+    client = setup["client"]
+    context = {"kind": "page", "page": {"path": "/runs/run-a/failure", "title": "Failed run"}}
+    conv = client.post(API, json={"context": context}).json()
+    assert conv["context_kind"] == "page" and conv["title"] == "Workspace chat"
+    setup["claude"] = FakeClaude([answer(tool("t1", "describe_screens", {})), answer(text("Under Runs."))])
+    reply = client.post(f"{API}/{conv['id']}/messages", json={"text": "Where are my runs?", "context": context})
+    assert reply.status_code == 201 and reply.json()["text"] == "Under Runs."
+    asked, answered = setup["claude"].calls
+    assert asked["messages"][-1]["content"].startswith(
+        '<page>{"path": "/runs/run-a/failure", "title": "Failed run"}</page>'
+    )
+    assert "every run of the project" in answered["messages"][-1]["content"][0]["content"].lower()
+    too_long = {"kind": "page", "page": {"path": "/" * 1001, "title": ""}}
+    assert client.post(API, json={"context": too_long}).status_code == 422
+
+
+def test_a_screen_is_explained_step_by_step_and_an_unknown_one_is_an_error() -> None:
+    toolbox = Toolbox(FakePlatform(), "default", {"kind": "page"})
+    runs, failed = asyncio.run(toolbox.run("describe_screens", {"screen": "runs"}))
+    assert not failed and "pause, resume or stop" in runs
+    message, failed = asyncio.run(toolbox.run("describe_screens", {"screen": "nowhere"}))
+    assert failed and "gives the names" in message
+
+
+@needs_anthropic
 def test_decisions_are_recorded_and_told_to_the_next_reply(setup: dict[str, Any]) -> None:
     client = setup["client"]
     step = {"id": "s1", "name": "Clean", "type": "preprocessing", "config": {}, "depends_on": [], "action": "add"}

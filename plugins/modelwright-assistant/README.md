@@ -1,6 +1,6 @@
 # modelwright-assistant
 
-A Modelwright plugin with the **chat assistant** of the Pipeline Canvas and Model Studio:
+A Modelwright plugin with the **chat assistant** of every screen, the Pipeline Canvas and Model Studio:
 
 - **Explains** why a run or a step failed, and what stages and settings exist.
 - **Drafts pipeline steps** for a goal, checked against the stage catalog. You accept or discard each step; the

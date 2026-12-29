@@ -14,6 +14,7 @@ import StageInspector from './builder/StageInspector';
 import BuilderDock from './builder/BuilderDock';
 import BuilderToolbar from './builder/BuilderToolbar';
 import AssistantChat from './builder/AssistantChat';
+import { usePageAssistant } from '../../../components/assistant/pageAssistant.js';
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply, withStreamedText } from '../../ModelStudio/assistantMessages.js';
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
@@ -77,6 +78,9 @@ const getDownstreamClosure = (startStageId, pipeline) => {
   }
   return closure;
 };
+
+// The canvas as the assistant is told of it.
+const assistantCanvas = (name, steps, edges = []) => ({ name, nodes: steps.map(({ id, type, name: label, config }) => ({ id, type, name: label, config })), edges });
 
 const defOf = (type) => STAGE_DEFINITIONS.find((d) => d.id === type) || null;
 
@@ -196,6 +200,12 @@ export const BuilderTab = ({
     else next.delete('assistant');
     return next;
   }), [setSearchParams]);
+  // The floating assistant button opens this pane; a saved pipeline has none, so the floating chat is told its steps.
+  const startAssistant = useCallback(() => openAssistant(true), [openAssistant]);
+  const canvas = useMemo(() => (saved
+    ? assistantCanvas(definition.name, definition.document.nodes.map((n) => ({ ...n, config: n.settings || {} })), definition.document.edges)
+    : assistantCanvas('Pipeline Canvas', pipeline)), [saved, definition, pipeline]);
+  usePageAssistant({ shown: assistant, open: saved ? null : startAssistant, pipeline: canvas });
 
   // The latest drafted pipeline that is still open.
   const draft = useMemo(() => [...messages].reverse().flatMap((m) => m.proposals || [])
@@ -251,7 +261,7 @@ export const BuilderTab = ({
     try {
       const context = {
         kind: 'pipeline',
-        pipeline: { name: conversation.title, nodes: pipeline.map((st) => ({ id: st.id, type: st.type, name: st.name, config: st.config })), edges: [] },
+        pipeline: assistantCanvas(conversation.title, pipeline),
         graph_id: null,
         dataset_ids: null,
       };

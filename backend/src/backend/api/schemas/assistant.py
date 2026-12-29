@@ -11,6 +11,14 @@ from pydantic import Field
 
 from backend.api.schemas.base import Contract
 
+ContextKind = Literal["pipeline", "model_graph", "page"]
+
+
+class AssistantPage(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"path": "/runs/8f2c/failure", "title": "Failed run"}
+    path: str = Field(max_length=1000, description="address of the open screen in the app, with its query")
+    title: str = Field("", max_length=200, description="the screen's title")
+
 
 class AssistantContext(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
@@ -18,13 +26,15 @@ class AssistantContext(Contract):
         "pipeline": {"name": "retina-grading", "nodes": [], "edges": []},
         "graph_id": None,
         "dataset_ids": ["ds_fundus2025"],
+        "page": None,
     }
-    kind: Literal["pipeline", "model_graph"]
+    kind: ContextKind = Field(description="page: asked from the button every screen has")
     pipeline: dict[str, Any] | None = Field(
         None, description="same shape as config.pipeline_json in POST /pipelines/execute"
     )
     graph_id: str | None = Field(None)
     dataset_ids: list[str] | None = Field(None, description="datasets attached as context")
+    page: AssistantPage | None = Field(None, description="the screen the user is looking at (kind page)")
 
 
 class AssistantConversation(Contract):
@@ -38,7 +48,7 @@ class AssistantConversation(Contract):
     }
     id: str
     title: str
-    context_kind: Literal["pipeline", "model_graph"]
+    context_kind: ContextKind
     created_at: datetime
     updated_at: datetime
     messages: list[AssistantMessage]

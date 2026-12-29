@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 MAX_CANVAS_CHARS = 30_000
 DEFAULT_PIPELINE_NAME = "Pipeline Canvas"
+PAGE_CONVERSATION_TITLE = "Workspace chat"  # it follows the user from screen to screen, so no screen names it
 
 
 class AssistantService:
@@ -71,6 +72,8 @@ class AssistantService:
         if context.get("kind") == "model_graph":
             graph = await self.platform.graph(project_id, context["graph_id"]) if context.get("graph_id") else None
             return f"{(graph or {}).get('name') or 'Model graph'} · model graph"
+        if context.get("kind") == "page":
+            return PAGE_CONVERSATION_TITLE
         name = (context.get("pipeline") or {}).get("name") or DEFAULT_PIPELINE_NAME
         return f"{name} · new pipeline"
 
@@ -197,8 +200,9 @@ def _user_turn(text: str, context: dict[str, Any], focus_step: str | None) -> st
     )
     if len(canvas) > MAX_CANVAS_CHARS:
         canvas = canvas[:MAX_CANVAS_CHARS] + " …(truncated)"
+    page = f"<page>{json.dumps(context['page'])}</page>\n" if context.get("page") else ""
     focus = f"\n<focus_step>{focus_step}</focus_step>" if focus_step else ""
-    return f"<canvas>{canvas}</canvas>{focus}\n\n{text}"
+    return f"{page}<canvas>{canvas}</canvas>{focus}\n\n{text}"
 
 
 _clients: dict[tuple[str, float], Any] = {}

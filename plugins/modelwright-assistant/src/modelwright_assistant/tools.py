@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from backend.core.features.assistant.platform import Platform
 from backend.core.features.assistant.store import PROPOSAL_PREFIX, new_id
+from backend.core.features.workspace.tour import STEPS as TOUR_STEPS
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,12 @@ _STEP_SCHEMA = {
 }
 
 TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "describe_screens",
+        "description": "The app's screens and what each is for; with a screen's name, also how to use it step by step. "
+        "Use it for questions about where something is or how to do it.",
+        "input_schema": _schema({"screen": {"type": "string", "description": "a screen's name from the full list"}}),
+    },
     {
         "name": "list_stages",
         "description": "The pipeline stages this platform offers (id, name, what each needs and produces). Only "
@@ -124,6 +131,10 @@ class ToolInputError(ValueError):
     """The model called a tool with input that does not fit its schema."""
 
 
+class _ScreenInput(BaseModel):
+    screen: str | None = None
+
+
 class _StageId(BaseModel):
     stage_id: str
 
@@ -164,6 +175,13 @@ class _SuggestionsInput(BaseModel):
 
 def _value(status: Any) -> Any:
     return getattr(status, "value", status)
+
+
+def _screens() -> list[dict[str, Any]]:
+    """The screens as the product tour explains them, each with the sidebar section it is in."""
+    return [
+        {**feature, "section": step["title"]} for step in TOUR_STEPS for feature in (step.get("features") or [step])
+    ]
 
 
 def _run_summary(run: dict[str, Any]) -> dict[str, Any]:
@@ -247,6 +265,17 @@ class Toolbox:
         except LookupError as exc:
             return str(exc), True
         return _dump(result), False
+
+    async def _tool_describe_screens(self, raw: dict[str, Any]) -> Any:
+        wanted = _ScreenInput.model_validate(raw).screen
+        screens = _screens()
+        if not wanted:
+            return [{"name": s["title"], "section": s["section"], "for": s["text"]} for s in screens]
+        found = next((s for s in screens if s["title"].lower() == wanted.lower()), None)
+        if found is None:
+            raise LookupError(f"No screen {wanted!r}; describe_screens without a screen gives the names")
+        how = [step["text"] for step in found.get("how") or []]
+        return {"name": found["title"], "section": found["section"], "for": found["text"], "how": how}
 
     async def _tool_list_stages(self, _: dict[str, Any]) -> Any:
         return [
