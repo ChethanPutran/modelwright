@@ -25,7 +25,7 @@ import GuidedProject from './guide/GuidedProject.jsx';
 import ProductTour from './tour/ProductTour.jsx';
 import { currentStep, pointsIntoSidebar, useTourStore } from './tour/tourStore.js';
 import { isProjectChosen } from '../services/project.js';
-import { SECTIONS, activeItemId, itemHref, pageTitle, backLink } from '../navigation/sections.js';
+import { SECTIONS, activeItemId, itemHref, pageTitle, backLink, visibleRows } from '../navigation/sections.js';
 import { PageChromeContext, SourceListRow, ToolbarSlotContext } from './ui';
 import { apiService } from '../services/api.jsx';
 import { useApiData } from '../hooks/useApiData.js';
@@ -156,10 +156,11 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
                 {section.label}
               </Typography>
             )}
-            {section.items.map((item) => (
+            {visibleRows(section, activeId).map((item) => (
               <SourceListRow
                 key={item.id}
                 tourTarget={item.id}
+                nested={item.nested}
                 icon={item.icon}
                 label={item.label}
                 count={counts[item.id]}
