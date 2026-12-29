@@ -648,7 +648,10 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         **({"precision_note": precision_note} if precision_note else {}),
         "history": history[-200:],
         "samples": samples,
-        "params": {k: v for k, v in asdict(params).items() if k not in ("sample_prompts", "distributed")},
+        "params": {
+            **{k: v for k, v in asdict(params).items() if k not in ("sample_prompts", "distributed")},
+            "extras": params.extras.model_dump(),  # asdict leaves a pydantic model as it is, which is not JSON
+        },
     }
     (out_dir / "training_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
     import shutil
