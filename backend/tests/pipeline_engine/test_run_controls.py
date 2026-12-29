@@ -98,7 +98,7 @@ async def test_stopping_a_running_step_cancels_it_and_skips_dependents():
     assert pipeline.nodes["a"].status == NodeStatus.CANCELLED
     assert "stopped by the user" in pipeline.nodes["a"].error
     assert ran_b == []
-    assert controls.get(node_key(execution_id, "a")) == STOPPED  # kept for a thread that looks later (ISS-0663)
+    assert controls.get(node_key(execution_id, "a")) == STOPPED  # kept for a thread that looks later (ISS-0661)
 
 
 @pytest.mark.asyncio
@@ -177,7 +177,7 @@ async def test_stopping_the_pipeline_marks_unfinished_steps_cancelled():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stop", ["pipeline", "step"])
 async def test_a_thread_that_looks_late_still_sees_the_stop(stop: str) -> None:
-    """ISS-0663: the run ended and forgot the stop before the trainer's next look, so it trained to the end."""
+    """ISS-0661: the run ended and forgot the stop before the trainer's next look, so it trained to the end."""
     started, run_over, seen = threading.Event(), threading.Event(), threading.Event()
     execution_id = uuid4()
 
