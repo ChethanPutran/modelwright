@@ -99,6 +99,7 @@ refused while the recorded process runs.
 
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_data_jobs.py`
+- `backend/tests/api/test_machine_detail.py`
 - `backend/tests/api/test_machine_registration.py`
 - `backend/tests/distributed/test_ray_backend.py`
 - `backend/tests/pipeline_engine/test_fair_share.py`

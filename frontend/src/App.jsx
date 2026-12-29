@@ -25,6 +25,7 @@ const Access = lazy(() => import('./pages/Access'));
 const Projects = lazy(() => import('./pages/Projects'));
 const Overview = lazy(() => import('./pages/Overview'));
 const Compute = lazy(() => import('./pages/Compute'));
+const MachineDetail = lazy(() => import('./pages/Compute/MachineDetail'));
 const Team = lazy(() => import('./pages/Team'));
 const Secrets = lazy(() => import('./pages/Secrets'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
@@ -160,6 +161,7 @@ function App() {
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/access" element={<Access />} />
                 <Route path="/compute" element={<Compute />} />
+                <Route path="/compute/machines/:machineId" element={<MachineDetail />} />
                 <Route path="/team" element={<Team />} />
                 <Route path="/secrets" element={<Secrets />} />
                 <Route path="/plugins" element={<Plugins />} />

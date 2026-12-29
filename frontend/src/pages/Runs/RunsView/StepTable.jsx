@@ -1,7 +1,10 @@
 // The run's steps on one timeline (the design's Step | Timeline | Time table): a dot per state, each step's bar over
 // the run's span (to now plus the time the running step has left), how long it ran, and the compute unit or machine it
 // ran on (D23 §11) under its name.
-import { Box } from '@mui/material';
+import { Box, Link } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import usePermissions from '../../../hooks/usePermissions';
+import { machinePath } from '../../../navigation/objectRoutes';
 import { timelineBars } from '../../../utils/format';
 import { minutesSeconds, stepSeconds } from './runText';
 
@@ -9,6 +12,8 @@ const DOT = { completed: 'run.done', running: 'primary.main', paused: 'warning.m
 const grid = { display: 'grid', gridTemplateColumns: '160px 1fr 90px', px: '14px', alignItems: 'center' };
 
 export default function StepTable({ steps, etaSeconds, now }) {
+  const { can } = usePermissions();
+  const admin = can('admin', true); // the machine page is for platform admins (D28)
   const bars = timelineBars(steps, now, { until: etaSeconds ? now + etaSeconds * 1000 : undefined });
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }} role="table" aria-label="Steps">
@@ -26,7 +31,9 @@ export default function StepTable({ steps, etaSeconds, now }) {
                 {step.name}
                 {step.ran_on && (
                   <Box component="span" title={`Ran on ${step.ran_on}`} sx={{ display: 'block', fontSize: 11, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {step.ran_on}
+                    {admin
+                      ? <Link component={RouterLink} to={machinePath(step.ran_on)} underline="hover" color="inherit">{step.ran_on}</Link>
+                      : step.ran_on}
                   </Box>
                 )}
               </Box>

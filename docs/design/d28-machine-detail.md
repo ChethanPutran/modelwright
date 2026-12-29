@@ -1,6 +1,7 @@
 # D28: Machine detail: the jobs, workers and health of one machine
 
-Status: **draft for review**. Nothing here is implemented. It extends the Compute screen of
+Status: **phases 1 and 2 implemented** (2026-12-29, branch `feat/machine-detail-view`); phase 3, the worker log tail,
+is not built (`TODO.md`). §8 lists where the build differs from this design. It extends the Compute screen of
 [D21](d21-screen-api-contracts.md#compute) and the compute nodes of [D23](d23-compute-nodes-and-workers.md).
 
 ## 1. What was asked
@@ -253,3 +254,27 @@ Docs in the same branch: the D21 Compute section (new endpoints), D23 §12.3 (th
 3. Should a project member (not an admin) see the machine a step of their project ran on, with a read-only view of
    this page limited to their steps?
 4. Log tail (phase 3): is 64 KB per request enough, and should a lost machine's last tail be kept?
+
+## 8. As built (phases 1 and 2)
+
+- **Backend:** `core/pipeline/compute/machine_detail.py` (`detail`, `history`); routes in `api/routes/compute.py`;
+  models `MachineDetail`, `MachineWorker`, `MachineStep`, `MachineStepPage` in `api/schemas/compute.py`.
+- **Frontend:** `frontend/src/pages/Compute/MachineDetail/` (page, current jobs, workers, usage, history); wording and
+  links in `pages/Compute/machineModel.js` (tested in `frontend/tests/computeMachine.test.mjs`); the machine, node and
+  worker actions shared with the Compute screen in `pages/Compute/machineActions.js`. Links from the Machines table, the
+  Nodes panel (nodes and discovered machines), the Queue's "Runs on" cell and, for platform admins, a run step's
+  "ran on" line (`machinePath` in `navigation/objectRoutes.js`).
+- **Storage:** the step table is `pipeline_steps` (not `run_steps`). Migration `0038_run_step_placement.py` adds
+  `machine_id`, `unit_id`, `started_at` and `ended_at`, indexed on `(machine_id, ended_at)`: `updated_at` is rewritten
+  on every save of the run, so it cannot order a history. The backfill reads each run's snapshot in batches of 200 runs.
+- **Statuses:** history and counts use the stored step statuses `completed`, `failed`, `cancelled` (the page shows
+  completed as "succeeded"); the `status` filter takes `all` or one of them.
+- **Reachability time:** the agent runs its checks once at start; `AgentHeartbeat.checked_at` records when, shown as
+  `checks_at`. Check messages pass through `mask_url_credentials` for nodes, discovered machines and this page.
+- **Current jobs:** queue entries gain `placed_units` (every unit of a gang step) and `started_at` (the step's own
+  start, for "running for"). A step still waiting for a unit belongs to no machine, so it is listed only in local mode.
+- **Workers:** the in-process executor is one worker `<machine>/api` in local mode. A machine that is not a node shows
+  the units its agent reports (with pid and restarts) when it runs one, then its heartbeat workers, all without actions.
+- **Drain all** drains each planned unit through the existing unit action; there is no new endpoint.
+- **Tests:** `backend/tests/api/test_machine_detail.py` (a file of its own beside `test_compute.py`).
+- **Not built:** the Runs tab's `step` query parameter (§4.1): `[open]` opens the run, or a failed step's failure page.
