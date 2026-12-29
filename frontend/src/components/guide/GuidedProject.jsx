@@ -7,7 +7,7 @@ import { getProjectId, isProjectChosen, openProject } from '../../services/proje
 import { errorText } from '../../utils/plannedAction';
 import { getTour } from '../tour/startTour.js';
 import GuideCard from './GuideCard.jsx';
-import GuideOption from './GuideOption.jsx';
+import GuideGrid from './GuideGrid.jsx';
 import StoryPicture from './StoryPicture.jsx';
 import { stepHref } from './guideSteps.js';
 import { readProgress, useGuideStore, writeProgress } from './guideStore.js';
@@ -15,10 +15,10 @@ import { startGuidedProject } from './startGuide.js';
 
 function Choice({ guides, onPick, onClose }) {
   return (
-    <Dialog open maxWidth="xs" fullWidth aria-labelledby="guide-choice-title" onClose={onClose}>
+    <Dialog open maxWidth="md" fullWidth aria-labelledby="guide-choice-title" onClose={onClose}>
       <DialogTitle id="guide-choice-title">What do you want to build?</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {guides.map((g) => <GuideOption key={g.id} guide={g} onPick={() => onPick(g)} />)}
+      <DialogContent>
+        <GuideGrid guides={guides} onPick={onPick} />
       </DialogContent>
       <DialogActions><Button onClick={onClose}>Not now</Button></DialogActions>
     </Dialog>
