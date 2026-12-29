@@ -658,6 +658,27 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                     ],
                 ),
                 SettingGroup(
+                    title="Email",
+                    description="Sends team invites. With no mail server, the admin copies the invite link.",
+                    fields=[
+                        f("SMTP_HOST", "Mail server (SMTP)", "text"),
+                        f("SMTP_PORT", "Port", "number"),
+                        f(
+                            "SMTP_SECURITY",
+                            "Encryption",
+                            "choice",
+                            options=[
+                                SettingOption(value="starttls", label="STARTTLS (port 587)"),
+                                SettingOption(value="tls", label="TLS (port 465)"),
+                                SettingOption(value="none", label="None"),
+                            ],
+                        ),
+                        f("SMTP_USERNAME", "User name", "text"),
+                        f("SMTP_PASSWORD", "Password", "secret"),
+                        f("MAIL_FROM", "Sender", "text", "Empty means the user name."),
+                    ],
+                ),
+                SettingGroup(
                     title="Secrets and audit",
                     fields=[
                         f("SECRETS_KEY", "Secrets encryption key", "secret", "Empty means a key file under var/keys."),

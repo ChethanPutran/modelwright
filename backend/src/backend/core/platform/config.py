@@ -170,6 +170,16 @@ class Settings(BaseSettings):
     # Role for a signed-in user whose token names none; empty = such users are refused.
     OIDC_DEFAULT_ROLE: str = "viewer"
 
+    # Email for team invites (core/platform/mail.py): the SMTP server turns it on; empty = the admin copies the link.
+    # SMTP_SECURITY: starttls (port 587), tls (port 465) or none (a relay on a trusted network).
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = Field(default=587, ge=1, le=65535)
+    SMTP_SECURITY: Literal["starttls", "tls", "none"] = "starttls"
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
+    # The sender, e.g. "Modelwright <ml@lab.example>"; empty = the user name.
+    MAIL_FROM: str = ""
+
     # Run history (ISS-0004): SQLAlchemy async URL; empty = SQLite at RUNTIME_PATH/runs.db.
     # Postgres: postgresql+asyncpg://user:password@host:5432/modelwright
     RUN_STORE_URL: str = ""

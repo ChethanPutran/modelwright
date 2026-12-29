@@ -16,5 +16,4 @@ export const sendInvite = (body) => apiService.request('/auth/invites', { method
 export const resendInvite = (id) => apiService.request(`/auth/invites/${encodeURIComponent(id)}/resend`, { method: 'POST' });
 export const cancelInvite = (id) => apiService.request(`/auth/invites/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
-/** The platform sends no email: the message carries the one-time accept link for the admin to pass on. */
-export const inviteText = (lead, invite) => (invite?.accept_url ? `${lead}. Send them this link (shown once): ${invite.accept_url}` : `${lead}.`);
+export { inviteText } from '../../utils/invite.js';
