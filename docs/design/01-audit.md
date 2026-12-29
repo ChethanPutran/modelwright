@@ -183,7 +183,7 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 ## Known technical debt
 
 - Legacy packages that the live pipeline doesn't use: `core/models`, `core/rag`, `core/tasks` (`old/` was removed on 2026-12-17). Decide whether to keep them or delete them.
-- Lint errors that predate this work: `PipelineStatsBar`, `SavePipelineDialog`, `usePipelineHistory`, `useStatistics`, contexts.
+- Lint errors that predate this work: `PipelineStatsBar`, `SavePipelineDialog`, `usePipelineHistory`, contexts.
 - Job state is held in memory or Redis; there is no persistent database of runs and artifacts.
 - `backend/.env` contains secrets. It is git-ignored, and the keys should be rotated.
 

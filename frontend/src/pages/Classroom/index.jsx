@@ -40,7 +40,7 @@ export default function Classroom() {
   if (error) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: 420, ...designPageSx(16, 20) }}>
-        <Alert severity="info">This project is not a course yet ({error}). An instructor can set it up here.</Alert>
+        <Alert severity="info">{error}. An instructor can set it up here with a code and a title.</Alert>
         {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
         <TextField size="small" label="Course code" value={setup.code} onChange={(e) => setSetup({ ...setup, code: e.target.value })} />
         <TextField size="small" label="Course title" value={setup.title} onChange={(e) => setSetup({ ...setup, title: e.target.value })} />

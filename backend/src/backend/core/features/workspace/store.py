@@ -20,6 +20,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.features.workspace.people import actor_ref
 from backend.core.platform.database.base import create_engine
+from backend.core.platform.db import utc
 
 TRAINING = "training"
 DATA = "data"
@@ -181,7 +182,7 @@ class WorkspaceStore:
                     .order_by(PipelineRevisionRow.revision.desc())
                 )
             ).scalars()
-            return [{"revision": r.revision, "name": r.name, "saved_at": r.saved_at} for r in rows]
+            return [{"revision": r.revision, "name": r.name, "saved_at": utc(r.saved_at)} for r in rows]
 
     async def create_definition(
         self,

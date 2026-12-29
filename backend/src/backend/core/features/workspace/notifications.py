@@ -28,7 +28,7 @@ def from_runs(runs: list[dict[str, Any]], project_id: str, reads: dict[str, bool
         status = run_status(run)
         raw = str(run.get("status") or "")
         ended = parse_time(run.get("ended_at")) or (parse_time(run.get("started_at")) if raw == "interrupted" else None)
-        if status not in ("completed", "failed", "cancelled") or ended is None:
+        if status not in ("completed", "failed", "cancelled", "interrupted") or ended is None:
             continue
         execution_id = str(run.get("execution_id"))
         number = run.get("run_number")
@@ -40,7 +40,7 @@ def from_runs(runs: list[dict[str, Any]], project_id: str, reads: dict[str, bool
             where = f"{failed.get('name')}: " if failed and failed.get("name") else ""
             kind, category, severity = "run_failed", "alert", "error"
             title, text = f"Run {short} failed", f"{where}{reason[:ERROR_TEXT_CHARS]}"
-        elif status == "cancelled":
+        elif status in ("cancelled", "interrupted"):
             interrupted = raw == "interrupted"
             kind, category, severity = ("run_interrupted" if interrupted else "run_stopped"), "alert", "warning"
             title = f"Run {short} " + ("was interrupted" if interrupted else "was stopped")

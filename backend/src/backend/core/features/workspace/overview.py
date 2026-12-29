@@ -63,9 +63,10 @@ def best_metric(series: list[dict[str, Any]], name: str) -> dict[str, Any] | Non
             previous, best = best, point
     if best is None:
         return None
+    label = METRIC_LABELS.get(name, name)
     return {
         "name": name,
-        "label": f"Best {METRIC_LABELS.get(name, name).lower()}",
+        "label": f"Best {label[:1].lower()}{label[1:]}",  # "Best validation R²": only the first word is lowered
         "value": best["value"],
         "run_number": best["run_number"],
         "execution_id": best["execution_id"],

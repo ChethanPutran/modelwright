@@ -167,7 +167,7 @@ class LabelingQueueItem(Contract):
     position: int = Field(description="1-based")
     state: Literal["labelled", "current", "pending", "skipped"]
     model_confidence: float | None = Field(None)
-    thumbnail_url: str
+    thumbnail_url: str | None = Field(None, description="null for a table row, which has no picture")
 
 
 def _queued(n: int, state: str, confidence: float | None) -> dict[str, Any]:

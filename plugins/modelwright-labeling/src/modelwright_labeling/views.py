@@ -94,7 +94,7 @@ def queue_entry(task_id: str, row: LabelingItemRow, state: str) -> dict[str, Any
         "position": row.position,
         "state": state,
         "model_confidence": float(confidence) if confidence is not None else None,
-        "thumbnail_url": content_url(task_id, row.item_id, THUMB_PX),
+        "thumbnail_url": content_url(task_id, row.item_id, THUMB_PX) if row.width else None,  # a table row has none
     }
 
 

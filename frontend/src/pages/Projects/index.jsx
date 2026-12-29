@@ -28,6 +28,7 @@ const COLUMNS = '2.2fr 1.4fr 1fr 1fr 1fr 64px'; // the last: rename / delete
 const RUN_LOOK = {
   running: ['Running', 'info.main'], pending: ['Queued', 'text.secondary'], paused: ['Paused', 'text.secondary'],
   completed: ['Completed', 'success.main'], failed: ['Failed', 'error.main'], cancelled: ['Stopped', 'text.secondary'],
+  interrupted: ['Interrupted', 'warning.main'],
 };
 
 const TemplateCard = ({ template, first, onClick }) => {
