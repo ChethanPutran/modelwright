@@ -35,7 +35,7 @@ function DesignBars({ bars, height, labelled, range, ariaLabel, theme }) {
         {ticks.map((g) => (
           <g key={g}>
             <line x1="40" y1={y(g)} x2={Wd - 10} y2={y(g)} stroke={theme.palette.gridline} />
-            <text x="34" y={y(g) + 3} textAnchor="end" fontSize="10" fill={text}>{g.toLocaleString()}</text>
+            <text x="34" y={y(g) + 3} textAnchor="end" fontSize="12" fill={text}>{g.toLocaleString()}</text>
           </g>
         ))}
         {bars.map((b, i) => {
@@ -43,8 +43,8 @@ function DesignBars({ bars, height, labelled, range, ariaLabel, theme }) {
           return (
             <g key={b.key ?? b.label ?? i}>
               <path d={barPath(cx - 22, 44, y(b.value), base)} fill={theme.palette.primary.main}><title>{b.tip}</title></path>
-              <text x={cx} y={y(b.value) - 5} textAnchor="middle" fontSize="10" fill={theme.palette.text.primary}>{b.value.toLocaleString()}</text>
-              <text x={cx} y={base + 16} textAnchor="middle" fontSize="10" fill={text}>{b.label}</text>
+              <text x={cx} y={y(b.value) - 5} textAnchor="middle" fontSize="12" fill={theme.palette.text.primary}>{b.value.toLocaleString()}</text>
+              <text x={cx} y={base + 16} textAnchor="middle" fontSize="12" fill={text}>{b.label}</text>
             </g>
           );
         })}
@@ -64,8 +64,8 @@ function DesignBars({ bars, height, labelled, range, ariaLabel, theme }) {
       ))}
       {range && (
         <>
-          <text x="10" y={height - 5} fontSize="10" fill={text}>{range[0]}</text>
-          <text x="410" y={height - 5} textAnchor="end" fontSize="10" fill={text}>{range[1]}</text>
+          <text x="10" y={height - 5} fontSize="12" fill={text}>{range[0]}</text>
+          <text x="410" y={height - 5} textAnchor="end" fontSize="12" fill={text}>{range[1]}</text>
         </>
       )}
     </svg>
@@ -96,8 +96,8 @@ export default function DistributionBars({ bars, height = 190, labelled = false,
             </rect>
             {labelled && (
               <>
-                <text x={cx} y={base - h - 5} textAnchor="middle" fontSize="11" fill={theme.palette.text.primary}>{b.value.toLocaleString()}</text>
-                <text x={cx} y={base + 16} textAnchor="middle" fontSize="11" fill={text}>{b.label}</text>
+                <text x={cx} y={base - h - 5} textAnchor="middle" fontSize="12" fill={theme.palette.text.primary}>{b.value.toLocaleString()}</text>
+                <text x={cx} y={base + 16} textAnchor="middle" fontSize="12" fill={text}>{b.label}</text>
               </>
             )}
           </g>
@@ -105,8 +105,8 @@ export default function DistributionBars({ bars, height = 190, labelled = false,
       })}
       {range && (
         <>
-          <text x={left} y={height - 4} fontSize="11" fill={text}>{range[0]}</text>
-          <text x={W - left} y={height - 4} textAnchor="end" fontSize="11" fill={text}>{range[1]}</text>
+          <text x={left} y={height - 4} fontSize="12" fill={text}>{range[0]}</text>
+          <text x={W - left} y={height - 4} textAnchor="end" fontSize="12" fill={text}>{range[1]}</text>
         </>
       )}
     </svg>

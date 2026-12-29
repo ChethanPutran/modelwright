@@ -12,7 +12,7 @@ export default function GeneratorRevisionField({ field, value, onChange, generat
         helperText={pinned ? `Pinned to r${pinned}` : 'Follows the latest revision'} slotProps={{ htmlInput: { min: 0 } }} />
       {newer && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography sx={{ fontSize: 11, color: 'warning.main' }}>{`Newer: r${generator.revision}`}</Typography>
+          <Typography sx={{ fontSize: 12, color: 'warning.main' }}>{`Newer: r${generator.revision}`}</Typography>
           <Button size="small" onClick={() => onChange(generator.revision)}>Use latest</Button>
         </Box>
       )}

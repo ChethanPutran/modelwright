@@ -76,7 +76,7 @@ export default function AuditLog() {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <AuditFilters filters={filters} onChange={changeFilters} facets={facets} users={users} />
         <Box sx={{ flexGrow: 1 }} />
-        {page && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{`${page.total} events`}</Typography>}
+        {page && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{`${page.total} events`}</Typography>}
       </Box>
 
       <Paper variant="outlined" sx={{ borderRadius: '10px', overflow: 'hidden' }}>
@@ -115,11 +115,11 @@ export default function AuditLog() {
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>
                     <Pill shape="tag" tone={actionTone(ev.action)} label={actionLabel(ev.action)} />
                     {ev.outcome !== 'success' && (
-                      <Typography component="span" sx={{ ml: 1, fontSize: 11, color: 'error.main' }}>{ev.outcome}</Typography>
+                      <Typography component="span" sx={{ ml: 1, fontSize: 12, color: 'error.main' }}>{ev.outcome}</Typography>
                     )}
                   </TableCell>
                   <TableCell>{ev.summary}</TableCell>
-                  <TableCell sx={{ fontFamily: MONO_STACK, fontSize: '11px !important', lineHeight: '1.55 !important', color: 'text.secondary' }}>
+                  <TableCell sx={{ fontFamily: MONO_STACK, fontSize: '12px !important', lineHeight: '1.55 !important', color: 'text.secondary' }}>
                     {[ev.ip, ev.client].filter(Boolean).join(' · ')}
                   </TableCell>
                   <TableCell>

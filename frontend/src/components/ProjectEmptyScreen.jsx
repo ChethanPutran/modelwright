@@ -43,7 +43,7 @@ export default function ProjectEmptyScreen({ area, title, art, toolbar, onAction
       {others.length > 0 && (
         <Box component="section" aria-label="Other empty states in this project"
              sx={{ borderTop: 1, borderColor: 'divider', p: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: '10px', bgcolor: 'background.inspector' }}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Other empty states in this project</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>Other empty states in this project</Box>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
             {others.map((copy) => (
               <EmptyState key={copy.area} variant="card" icon={AREA_ICON[copy.area]} title={copy.title}

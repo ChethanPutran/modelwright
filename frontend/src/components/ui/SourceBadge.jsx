@@ -15,7 +15,7 @@ export default function SourceBadge({ code, colorKey, color, size = 22 }) {
       aria-hidden
       sx={{
         width: size, height: size, flexShrink: 0, borderRadius: '5px', bgcolor: fill, color: textOn(fill),
-        fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       }}
     >
       {code}

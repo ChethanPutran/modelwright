@@ -46,7 +46,7 @@ export default function MasterList({
       </List>
       {more && <LoadMore onMore={more.onMore} busy={more.busy} />}
       {note && (
-        <Typography component="div" sx={{ px: 1.5, py: 1, fontSize: 11, lineHeight: 1.5, color: 'text.secondary' }}>{note}</Typography>
+        <Typography component="div" sx={{ px: 1.5, py: 1, fontSize: 12, lineHeight: 1.5, color: 'text.secondary' }}>{note}</Typography>
       )}
     </ListPane>
   );

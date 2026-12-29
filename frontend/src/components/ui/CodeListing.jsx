@@ -19,7 +19,7 @@ export default function CodeListing({ source, marks = {}, focusLine, sx, look = 
     <Box
       ref={ref}
       sx={{
-        fontFamily: studio ? MONO_STACK : 'monospace', fontSize: studio ? 11 : 12, lineHeight: studio ? 1.55 : '18px', py: 1,
+        fontFamily: studio ? MONO_STACK : 'monospace', fontSize: 12, lineHeight: studio ? 1.55 : '18px', py: 1,
         overflow: 'auto', height: '100%', ...sx,
       }}
     >

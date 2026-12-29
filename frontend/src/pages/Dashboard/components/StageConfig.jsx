@@ -328,7 +328,7 @@ const currentOutputName = (kind) =>
                   <MenuItem key={String(opt.value)} value={opt.value} disabled={opt.disabled}>
                     {opt.label}
                     {opt.note && (
-                      <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 11 }} />
+                      <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 12 }} />
                     )}
                   </MenuItem>
                 ))}
@@ -368,7 +368,7 @@ const currentOutputName = (kind) =>
                 <MenuItem key={String(opt.value)} value={opt.value} disabled={opt.disabled && !selected.includes(opt.value)}>
                   {opt.label}
                   {opt.note && (
-                    <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 11 }} />
+                    <Chip size="small" label={opt.note} variant="outlined" sx={{ ml: 1, height: 18, fontSize: 12 }} />
                   )}
                 </MenuItem>
               ))}

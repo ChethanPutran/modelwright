@@ -12,8 +12,8 @@ import { KIND_COLOUR } from './graphView.js';
 import { shapeText, useLoad } from './viewUtils.js';
 import { getAttention } from '../../api.js';
 
-const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
-const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
+const LAB = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
+const SEC = { fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
 
 // "−6.41": three significant digits with a typographic minus, as the design prints numbers.
 const num = (v) => (typeof v === 'number' ? Number(v.toPrecision(3)).toString().replace('-', '−') : '—');

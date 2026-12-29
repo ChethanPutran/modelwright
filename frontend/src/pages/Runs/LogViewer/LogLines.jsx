@@ -43,7 +43,7 @@ export default function LogLines({ items, query, matches, currentLine, wrap, has
       ref={boxRef}
       sx={{
         flexGrow: 1, minHeight: 0, overflow: 'auto', py: 1, bgcolor: 'log.paper',
-        fontFamily: MONO_STACK, fontSize: 11.5, lineHeight: 1.75,
+        fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.75,
       }}
     >
       {hasEarlier && (
@@ -78,7 +78,7 @@ export default function LogLines({ items, query, matches, currentLine, wrap, has
             <Box component="span" sx={{ minWidth: 30, flex: '0 0 auto', textAlign: 'right', color: 'text.tertiary' }}>{l.line}</Box>
             <Box component="span" sx={{ flex: '0 0 92px', color: 'text.secondary' }}>{time(l.timestamp)}</Box>
             <Box component="span" sx={{ flex: '0 0 52px' }}>
-              <Box component="span" sx={{ fontSize: 11, fontWeight: 600, px: '5px', borderRadius: '3px', textTransform: 'uppercase', bgcolor: chipBg, color: chipFg }}>
+              <Box component="span" sx={{ fontSize: 12, fontWeight: 600, px: '5px', borderRadius: '3px', textTransform: 'uppercase', bgcolor: chipBg, color: chipFg }}>
                 {l.level}
               </Box>
             </Box>

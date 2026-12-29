@@ -5,7 +5,7 @@ import { MeterRow, Panel, cardHeadSx } from '../../components/ui';
 import CheckList from '../../components/ui/CheckList';
 
 const SPLIT_COLORS = ['primary.main', 'orange.main', 'secondary.main'];
-const note = { fontSize: 11, lineHeight: 'normal', color: 'text.secondary' };
+const note = { fontSize: 12, lineHeight: 'normal', color: 'text.secondary' };
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const pct = (share) => `${Math.round(share * 100)}%`;
 

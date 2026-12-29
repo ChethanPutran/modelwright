@@ -80,7 +80,7 @@ const PerClass = ({ rows, insights }) => (
         ))}
       </TableBody>
     </Table>
-    {insights.map((line) => <Box key={line} component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{line}</Box>)}
+    {insights.map((line) => <Box key={line} component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{line}</Box>)}
   </>
 );
 
@@ -182,7 +182,7 @@ function ModelResults({ data, labels, unit }) {
               return (
                 <Box key={m.sample_id} sx={{ display: 'flex', flexDirection: 'column', gap: '3px', width: 92 }}>
                   <SampleThumb url={m.image_url} alt={m.file || m.sample_id} size={92} />
-                  <Typography sx={{ fontSize: 11, lineHeight: 'normal' }} title={`${m.true_class} → ${m.predicted_class}`}>{pair}</Typography>
+                  <Typography sx={{ fontSize: 12, lineHeight: 'normal' }} title={`${m.true_class} → ${m.predicted_class}`}>{pair}</Typography>
                   <Typography variant="caption" sx={{ lineHeight: 'normal' }}>{`p = ${m.confidence.toFixed(2)}`}</Typography>
                 </Box>
               );

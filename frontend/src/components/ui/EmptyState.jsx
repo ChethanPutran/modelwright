@@ -40,9 +40,9 @@ export default function EmptyState({ variant = 'page', art, icon, title, descrip
         </Box>
       )}
       {hint && (
-        <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           Or from the command line:{' '}
-          <Box component="code" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, bgcolor: 'background.note', p: '1px 5px', borderRadius: '4px' }}>{hint}</Box>
+          <Box component="code" sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55, bgcolor: 'background.note', p: '1px 5px', borderRadius: '4px' }}>{hint}</Box>
         </Box>
       )}
     </Box>

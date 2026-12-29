@@ -80,12 +80,12 @@ export default function AvailablePlugins({ onInstalled, onMessage, installedCoun
         {missing.map((p) => (
           <PluginRow key={p.name} id={p.name} label={p.label} description={p.description} onOpen={() => setOpenName(p.name)}
             control={<InstallButton plugin={p} onInstall={install} />}>
-            {p.needs && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Needs {p.needs}</Typography>}
+            {p.needs && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Needs {p.needs}</Typography>}
             {p.install_state === 'installing' && <LinearProgress aria-label={`Installing ${p.label}`} />}
             {p.install_state === 'failed' && (
               <Alert severity="error" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>Could not install it: {p.install_message}</Alert>
             )}
-            {!p.can_install && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{p.cannot_install_reason}</Typography>}
+            {!p.can_install && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{p.cannot_install_reason}</Typography>}
           </PluginRow>
         ))}
       </Box>

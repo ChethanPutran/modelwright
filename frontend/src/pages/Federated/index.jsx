@@ -18,7 +18,7 @@ const SITE_STATUS = { connected: ['success.main', '●', 'Connected'], slow: ['w
 const CONTRIBUTION = { included: ['success.main', '●', 'Included'], included_late: ['warning.main', '▲', 'Included, late'], excluded: ['error.main', '✕', 'Excluded'] };
 const LIVE = new Set(['running', 'paused', 'pending']);
 const POLL_MS = 3000;
-const lab = { fontSize: 11, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -33,7 +33,7 @@ function SiteCard({ site, sampleNoun, now }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <DesignIcon name="hospital" size={16} color="primary.main" sx={{ flexShrink: 1 }} />
         <Box component="span" sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>{site.name}</Box>
-        <Box component="span" sx={{ fontSize: 11, color }}>{mark} {label}</Box>
+        <Box component="span" sx={{ fontSize: 12, color }}>{mark} {label}</Box>
       </Box>
       {site.location && <Box component="span" sx={lab}>{site.location}</Box>}
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '3px 10px', fontSize: 12 }}>

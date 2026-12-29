@@ -31,7 +31,7 @@ export default function RunMetricChart({ points, bestRun, label }) {
       {grid.map((g) => (
         <g key={g}>
           <line x1={LEFT} y1={y(g)} x2={RIGHT} y2={y(g)} stroke={theme.palette.gridline} />
-          <text x={30} y={y(g) + 3} textAnchor="end" fontSize="10" fill={muted}>{yFormat(g)}</text>
+          <text x={30} y={y(g) + 3} textAnchor="end" fontSize="12" fill={muted}>{yFormat(g)}</text>
         </g>
       ))}
       <polyline points={points.map((p) => `${x(p.run_number).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}
@@ -45,8 +45,8 @@ export default function RunMetricChart({ points, bestRun, label }) {
           </circle>
         );
       })}
-      <text x={LEFT} y={166} fontSize="10" fill={muted}>{`#${first}`}</text>
-      <text x={RIGHT} y={166} textAnchor="end" fontSize="10" fill={muted}>{`#${last}`}</text>
+      <text x={LEFT} y={166} fontSize="12" fill={muted}>{`#${first}`}</text>
+      <text x={RIGHT} y={166} textAnchor="end" fontSize="12" fill={muted}>{`#${last}`}</text>
     </svg>
   );
 }

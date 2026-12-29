@@ -9,7 +9,7 @@ import VersionStrip from './VersionStrip';
 import { checkRows } from './quality';
 
 const num = (v) => Number(v).toLocaleString();
-const lab = { fontSize: 11, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
 const note = (text) => <Box component="span" sx={lab}>{text}</Box>;
 
 export default function StatisticsTab({ stats, quality, profile, profileLoading, profileError, datasetId, onTargetChange, versions, version, diff, unit, classNoun = 'class' }) {

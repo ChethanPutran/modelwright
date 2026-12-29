@@ -9,6 +9,7 @@ import StageCatalogGate from './components/StageCatalogGate.jsx';
 import AcceptInvite from './pages/AcceptInvite.jsx';
 import { isInvitePage } from './utils/invite.js';
 import { followProjectLink } from './services/project.js';
+import '@fontsource-variable/inter/wght.css';
 import './index.css';
 
 followProjectLink(); // before anything sends X-Project-Id: a link that names its project opens in it (ISS-0680)

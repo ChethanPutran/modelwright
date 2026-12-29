@@ -125,7 +125,7 @@ function ProjectTile({ project, current, onEdit, onDelete }) {
       <ProjectActions project={project} onEdit={onEdit} onDelete={onDelete} sx={{ position: 'absolute', right: 6, top: 6 }} />
       <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{project.name}</Typography>
       <Typography sx={{ fontSize: 12, color: runColor, lineHeight: 'normal' }}>{runText}</Typography>
-      <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>
         {project.stats ? `${project.stats.runs} runs · ${project.stats.artifacts} artifacts · ` : ''}{formatModified(project.stats?.modified_at || project.created_at)}
       </Typography>
     </ButtonBase>
@@ -253,7 +253,7 @@ export default function Projects() {
           </Box>
         ) : (
           <Box role="table" aria-label="Projects" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
-            <Box role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, p: '8px 16px', fontSize: 11, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
+            <Box role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, p: '8px 16px', fontSize: 12, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
               <span>Name</span><span>Last run</span><span>Runs</span><span>Artifacts</span><span>Modified</span><span />
             </Box>
             {ordered.map((p, i) => (

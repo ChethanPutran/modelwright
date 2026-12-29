@@ -11,7 +11,7 @@ export const STEP_INSPECTOR_WIDTH = 280;
 
 const Row = ({ label, children, color }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-    <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Box>
+    <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Box>
     <Box component="span" sx={{ color }}>{children}</Box>
   </Box>
 );
@@ -22,7 +22,7 @@ function Header({ node, spec }) {
       <DesignIcon name={spec?.icon || 'datapipe'} size={14} color={categoryColor(spec?.category)} />
       <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }} noWrap>{node?.title || 'Step'}</Typography>
       <Box sx={{ flexGrow: 1 }} />
-      {spec && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{spec.category.charAt(0).toUpperCase() + spec.category.slice(1)}</Typography>}
+      {spec && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{spec.category.charAt(0).toUpperCase() + spec.category.slice(1)}</Typography>}
     </>
   );
 }
@@ -40,7 +40,7 @@ export default function StepInspector({ node, spec, stats, diagnostics, onChange
           <SchemaFields variant="inspector" fields={spec?.fields} values={node.settings} optionsFor={optionsFor} renderField={renderField}
             onChange={(settings) => onChange({ ...node, settings })} />
           {spec?.category !== 'source' && framework && (
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               {onFramework ? `Runs on ${label}.` : 'Runs on the built-in engine (no implementation for the chosen framework).'}
             </Typography>
           )}

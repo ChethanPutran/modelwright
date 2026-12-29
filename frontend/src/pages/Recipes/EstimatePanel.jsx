@@ -13,8 +13,8 @@ const VERDICT = {
 const BASIS = { dry_run: 'from a dry-run batch', formula: 'rough figure from a formula' };
 const BREAKDOWN = ['weights', 'optimizer', 'activations', 'workspace'];
 
-const lab = { fontSize: 11, color: 'text.secondary' };
-const sec = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+const lab = { fontSize: 12, color: 'text.secondary' };
+const sec = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 const millions = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} M` : n.toLocaleString());
 
 export default function EstimatePanel({ estimate, loading, error, onApply }) {

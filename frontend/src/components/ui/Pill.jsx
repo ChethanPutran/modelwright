@@ -30,7 +30,7 @@ export default function Pill({ tone = 'neutral', label, shape = 'pill', inline =
       component="span"
       sx={{
         display: tag || inline ? 'inline' : 'inline-block', px: tag ? '7px' : 1, py: '2px', borderRadius: tag ? '4px' : '10px', bgcolor: bg, color: fg,
-        fontSize: 11, fontWeight: tag ? 600 : 400, lineHeight: tag ? 'inherit' : inline ? 'normal' : 1.4, whiteSpace: 'nowrap',
+        fontSize: 12, fontWeight: tag ? 600 : 400, lineHeight: tag ? 'inherit' : inline ? 'normal' : 1.4, whiteSpace: 'nowrap',
       }}
     >
       {label}

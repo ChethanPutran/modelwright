@@ -33,7 +33,7 @@ const boxSx = {
   height: 24, px: '6px', border: 1, borderColor: 'line.frame', borderRadius: '5px', font: 'inherit', fontSize: 13,
   color: 'text.primary', bgcolor: 'background.paper', boxSizing: 'content-box', outline: 'none',
 };
-const hintSx = { fontSize: 11, color: 'text.secondary' };
+const hintSx = { fontSize: 12, color: 'text.secondary' };
 const lineSx = { display: 'flex', gap: '8px', alignItems: 'center' };
 
 // How an editable setting takes effect, from the catalog.
@@ -333,7 +333,7 @@ export default function Settings() {
                     <DesignIcon name={SECTION_ICONS[s.icon] || 'settingsGeneral'} size={18} strokeWidth={1.6} color={on ? 'primary.main' : 'text.secondary'} />
                     <Box component="span" sx={{ flex: 1 }}>{s.label}</Box>
                     {restartTabs.has(s.id) && (
-                      <Box component="span" aria-label="waiting for a restart" title="A saved value waits for an API restart" sx={{ fontSize: 11, color: 'warning.main' }}>↻</Box>
+                      <Box component="span" aria-label="waiting for a restart" title="A saved value waits for an API restart" sx={{ fontSize: 12, color: 'warning.main' }}>↻</Box>
                     )}
                     {unsaved.has(s.id) && (
                       <Box component="span" aria-label="unsaved changes" title="Unsaved changes" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'primary.main' }} />

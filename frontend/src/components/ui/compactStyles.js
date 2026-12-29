@@ -2,7 +2,7 @@
 // cells. Input (.inp): 26 px high, 12 px text, 5 px corners. Field label (.sec): 11 px semibold grey above a control.
 export const compactTableSx = {
   '& .MuiTableCell-root': { p: '7px 8px', fontSize: 12 },
-  '& .MuiTableCell-head': { p: '6px 8px', fontSize: 11, bgcolor: 'transparent' },
+  '& .MuiTableCell-head': { p: '6px 8px', fontSize: 12, bgcolor: 'transparent' },
 };
 
 export const compactInputSx = {
@@ -13,7 +13,7 @@ export const compactInputSx = {
   '& .MuiSelect-select': { pt: '6px', pb: '4px', pr: '24px !important' },
 };
 
-export const fieldLabelSx = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+export const fieldLabelSx = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 
 // The shell pads the content 18 px 20 px; the admin designs pad it `top` px and `x` px. A page root with this style
 // moves its content to the design's padding and lets text take the design's normal line height (MUI typography
