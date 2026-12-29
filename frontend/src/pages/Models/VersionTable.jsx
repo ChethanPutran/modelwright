@@ -1,5 +1,6 @@
 // A registered model's versions: stage, the run that produced it, headline metrics, size and age.
 import { Box, Typography } from '@mui/material';
+import RowName from '../../components/ui/RowName';
 import Pill from '../../components/ui/Pill';
 import { stateTone } from '../../components/ui/stateTone';
 import { statusLabel } from '../../components/ui/status';
@@ -38,7 +39,7 @@ export default function VersionTable({ versions, selected, onSelect, metricLabel
                  borderBottom: i === versions.length - 1 ? 0 : 1, borderColor: 'background.rowLine',
                  bgcolor: v.version === selected ? 'home.unreadTint' : 'transparent',
                }}>
-            <b>{`v${v.version}`}</b>
+            <b><RowName aria-pressed={v.version === selected} onClick={() => onSelect(v.version)}>{`v${v.version}`}</RowName></b>
             <span>{v.stage ? <Pill inline tone={stateTone(v.stage)} label={statusLabel(v.stage)} /> : '—'}</span>
             <span>{fromText(v)}</span>
             {metricKeys.map((k) => (

@@ -29,7 +29,7 @@ export const ActiveJobsTab = ({ activeJobs, runs, jobs, onCancel, onViewDetails,
         <CardContent>
           <Typography variant="h6" gutterBottom>Active Jobs</Typography>
           {activeJobs.length === 0 ? (
-            <Typography color="text.disabled" textAlign="center" py={4}>No background job is running. Pipeline runs are on the Runs screen.</Typography>
+            <Typography color="text.secondary" textAlign="center" py={4}>No background job is running. Pipeline runs are on the Runs screen.</Typography>
           ) : (
             <Box>
               {activeJobs.map((job) => (

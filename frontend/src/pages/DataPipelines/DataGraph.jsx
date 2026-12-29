@@ -60,7 +60,7 @@ function StepCard({ data, selected }) {
 }
 
 const nodeTypes = { step: StepCard };
-const EDGE_LABEL_STYLE = { fontSize: 10, fontWeight: 600 };
+const EDGE_LABEL_STYLE = { fontSize: 11, fontWeight: 600 };
 
 // The alignment lines of a drag, over the canvas.
 function GuidesLayer({ guides }) {

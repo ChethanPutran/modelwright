@@ -910,7 +910,7 @@ function Studio({ graphId }) {
           <Box
             sx={{
               position: 'absolute', left: 16, bottom: 14, zIndex: 5, display: 'flex', gap: '12px', fontSize: 11, color: 'text.secondary',
-              bgcolor: 'rgba(255,255,255,0.92)', p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
+              bgcolor: 'background.paper', p: '5px 10px', borderRadius: '6px', border: 1, borderColor: 'divider',
             }}
           >
             <span><Box component="b" sx={{ color: 'error.main' }}>✕</Box> Error</span>
@@ -1002,7 +1002,7 @@ function Studio({ graphId }) {
                 variant="contained"
                 onClick={train}
                 disabled={saving || !isMain || !report?.valid}
-                sx={{ px: '14px', '&.Mui-disabled': { bgcolor: 'primary.main', color: 'primary.contrastText', opacity: 0.45 } }}
+                sx={{ px: '14px', '&.Mui-disabled': { bgcolor: 'primary.fill', color: 'primary.contrastText', opacity: 0.45 } }}
               >
                 {errorCount > 0 ? 'Train' : 'Use in Pipeline'}
               </Button></Can>

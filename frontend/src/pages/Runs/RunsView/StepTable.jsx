@@ -25,7 +25,7 @@ export default function StepTable({ steps, etaSeconds, now }) {
               <Box component="span" sx={{ minWidth: 0 }}>
                 {step.name}
                 {step.ran_on && (
-                  <Box component="span" title={`Ran on ${step.ran_on}`} sx={{ display: 'block', fontSize: 10, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Box component="span" title={`Ran on ${step.ran_on}`} sx={{ display: 'block', fontSize: 11, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {step.ran_on}
                   </Box>
                 )}

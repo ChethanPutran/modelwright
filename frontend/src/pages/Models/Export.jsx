@@ -36,7 +36,7 @@ const Check = ({ checked, onChange, label, disabled }) => (
          sx={{ position: 'absolute', opacity: 0, width: 0, height: 0 }} />
     <Box component="span" aria-hidden sx={{
       width: 14, height: 14, borderRadius: '3px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: 10, ...(checked ? { bgcolor: 'primary.main', color: 'primary.contrastText' } : { border: 1, borderColor: 'line.frame' }),
+      fontSize: 11, ...(checked ? { bgcolor: 'primary.fill', color: 'primary.contrastText' } : { border: 1, borderColor: 'line.frame' }),
     }}>{checked ? '✓' : ''}</Box>
     {label}
   </Box>

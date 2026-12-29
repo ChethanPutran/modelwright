@@ -24,11 +24,11 @@ function Proposal({ p, onStatus, onApply }) {
     <Box sx={{ border: 1, borderColor: 'divider', borderStyle: done ? 'solid' : 'dashed', borderRadius: '8px', p: 1.25, display: 'flex', flexDirection: 'column', gap: 0.75, bgcolor: 'background.paper' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{p.title}</Typography>
-        <Chip size="small" label={problems.length ? `Draft · ${plural(problems.length, 'problem')}` : p.status.replace('_', ' ')} color={problems.length ? 'error' : 'default'} variant="outlined" sx={{ height: 20, fontSize: 10 }} />
+        <Chip size="small" label={problems.length ? `Draft · ${plural(problems.length, 'problem')}` : p.status.replace('_', ' ')} color={problems.length ? 'error' : 'default'} variant="outlined" sx={{ height: 20, fontSize: 11 }} />
       </Box>
       {(p.steps || []).map((s) => (
         <Box key={s.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12 }}>
-          <Box component="span" sx={{ fontSize: 10, fontWeight: 700, color: ACTION_TONE[s.action], width: 46 }}>{s.action}</Box>
+          <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: ACTION_TONE[s.action], width: 46 }}>{s.action}</Box>
           <Typography noWrap sx={{ fontSize: 12, flex: 1 }}>{s.name}</Typography>
           <Typography variant="caption" color="text.secondary">{s.type}</Typography>
         </Box>
@@ -58,7 +58,7 @@ function Message({ m, onStatus, onSuggest, onApply }) {
   const user = m.role === 'user';
   return (
     <Box sx={{ alignSelf: user ? 'flex-end' : 'stretch', maxWidth: user ? '85%' : '100%', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-      <Box sx={{ px: 1.25, py: 0.75, borderRadius: '10px', bgcolor: user ? 'primary.main' : 'action.hover', color: user ? 'primary.contrastText' : 'text.primary' }}>
+      <Box sx={{ px: 1.25, py: 0.75, borderRadius: '10px', bgcolor: user ? 'primary.fill' : 'action.hover', color: user ? 'primary.contrastText' : 'text.primary' }}>
         {user
           ? <Typography sx={{ fontSize: 12.5, whiteSpace: 'pre-wrap' }}>{m.text}</Typography>
           : <ReplyText text={m.text} sx={{ fontSize: 12.5 }} />}

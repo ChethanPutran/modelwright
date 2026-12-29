@@ -46,7 +46,7 @@ function ComponentCard({ c, badge, draft, selected, onClick, note }) {
         <DesignIcon name={c.ui?.icon || 'components'} size={15} color="primary.main" />
         <Box component="span" sx={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label || c.name}</Box>
         <Box sx={{ flex: 1 }} />
-        {badge && <Box component="span" sx={{ fontSize: 10, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
+        {badge && <Box component="span" sx={{ fontSize: 11, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
       </Box>
       <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, color: 'text.secondary' }}>{signatureOf(c)}</Box>
       {(note || c.summary) && <Box component="span" sx={{ ...LAB, lineHeight: 1.4 }}>{note || c.summary}</Box>}

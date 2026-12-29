@@ -31,7 +31,7 @@ export default function CodeBlock({ code, children, title, step, aside, minHeigh
               component="span"
               sx={{
                 width: 18, height: 18, borderRadius: '50%', bgcolor: design ? 'background.tint' : 'action.selected',
-                color: design ? 'info.main' : 'primary.main', fontSize: 10,
+                color: design ? 'info.main' : 'primary.main', fontSize: 11,
                 fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
               }}
             >

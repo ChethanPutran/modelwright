@@ -19,7 +19,7 @@ export default function MediaCard({ tint, tag, title, description, meta, disable
       <Box sx={{ height: 80, background: `linear-gradient(135deg, ${tint}, ${tint}${fade})`, display: 'flex', alignItems: 'flex-end', p: '8px 10px', boxSizing: 'border-box', gap: 0.75, flexWrap: 'wrap', ...headerSx }}>
         {children}
         {tag && (
-          <Box component="span" sx={{ fontSize: 10, fontWeight: 600, lineHeight: 'normal', px: '7px', py: '2px', borderRadius: '4px', bgcolor: 'rgba(255,255,255,0.92)', color: '#1D1D1F' }}>
+          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, lineHeight: 'normal', px: '7px', py: '2px', borderRadius: '4px', bgcolor: 'rgba(255,255,255,0.92)', color: '#1D1D1F' }}>
             {tag}
           </Box>
         )}

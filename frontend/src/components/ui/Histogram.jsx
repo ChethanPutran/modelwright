@@ -30,7 +30,7 @@ export default function Histogram({ binEdges = [], counts = [], height = 120, la
         );
       })}
       {lo !== undefined && (
-        <Box component="g" sx={{ fill: (t) => t.palette.text.secondary, fontSize: 10 }}>
+        <Box component="g" sx={{ fill: (t) => t.palette.text.secondary, fontSize: 11 }}>
           <text x={0} y={H + 14}>{fmt(lo)}</text>
           {zero !== null && <text x={zero} y={H + 14} textAnchor="middle">0</text>}
           <text x={W} y={H + 14} textAnchor="end">{fmt(hi)}</text>

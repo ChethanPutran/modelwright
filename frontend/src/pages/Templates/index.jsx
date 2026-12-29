@@ -36,7 +36,7 @@ function TemplateCard({ template, index, selected, onSelect }) {
       headerSx={{ height: 84, alignItems: 'center', justifyContent: 'center', p: 0, gap: '6px' }}
       title={template.name}
       badge={(
-        <Box component="span" sx={{ fontSize: 10, lineHeight: 'normal', px: '6px', py: '1px', borderRadius: '4px', bgcolor: 'gridline', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+        <Box component="span" sx={{ fontSize: 11, lineHeight: 'normal', px: '6px', py: '1px', borderRadius: '4px', bgcolor: 'gridline', color: 'text.secondary', whiteSpace: 'nowrap' }}>
           {tagText(template)}
         </Box>
       )}

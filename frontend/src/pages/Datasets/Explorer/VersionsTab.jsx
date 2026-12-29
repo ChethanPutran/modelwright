@@ -1,5 +1,6 @@
 // Version history: every version with where it came from, and the diff of the selected one against its parent.
 import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import RowName from '../../../components/ui/RowName';
 import { Panel } from '../../../components/ui';
 import { formatTime } from '../../../utils/format';
 import { DiffSummary } from './VersionStrip';
@@ -23,7 +24,7 @@ export default function VersionsTab({ versions, selected, onSelect, diff, unit }
           <TableBody>
             {versions.map((v) => (
               <TableRow key={v.version} hover selected={v.version === selected} onClick={() => onSelect(v.version)} sx={{ cursor: 'pointer' }}>
-                <TableCell sx={{ fontWeight: v.is_current ? 600 : 400 }}>{v.version}{v.is_current ? ' (current)' : ''}</TableCell>
+                <TableCell sx={{ fontWeight: v.is_current ? 600 : 400 }}><RowName aria-pressed={v.version === selected} onClick={() => onSelect(v.version)}>{v.version}</RowName>{v.is_current ? ' (current)' : ''}</TableCell>
                 <TableCell>{formatTime(v.created_at)}</TableCell>
                 <TableCell align="right">{v.item_count.toLocaleString()}</TableCell>
                 <TableCell>{v.note}</TableCell>

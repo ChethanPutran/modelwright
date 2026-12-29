@@ -73,8 +73,8 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
               aria-current={selected ? 'true' : undefined}
               sx={{
                 width: '100%', display: 'flex', justifyContent: 'flex-start', alignItems: 'flex-start', gap: '10px', p: '9px 10px', borderRadius: '8px',
-                textAlign: 'left', bgcolor: selected ? 'primary.main' : 'transparent', color: selected ? 'primary.contrastText' : 'text.primary',
-                '&:hover': { bgcolor: selected ? 'primary.main' : 'action.hover' },
+                textAlign: 'left', bgcolor: selected ? 'primary.fill' : 'transparent', color: selected ? 'primary.contrastText' : 'text.primary',
+                '&:hover': { bgcolor: selected ? 'primary.fill' : 'action.hover' },
               }}
             >
               <Toggle on={a.enabled} label={`${a.enabled ? 'Pause' : 'Enable'} ${a.name}`} onChange={(v) => onToggle(a, v)} />

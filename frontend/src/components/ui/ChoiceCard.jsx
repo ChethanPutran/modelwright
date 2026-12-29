@@ -21,7 +21,7 @@ export default function ChoiceCard({ title, tag, tagColor = 'default', descripti
           <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{title}</Typography>
           {tag && (
             <Box component="span" sx={{
-              fontSize: 10, px: '6px', py: '1px', borderRadius: '4px', lineHeight: 'normal',
+              fontSize: 11, px: '6px', py: '1px', borderRadius: '4px', lineHeight: 'normal',
               bgcolor: tagColor === 'success' ? PILL_TINTS.success[0] : 'gridline', color: tagColor === 'success' ? 'success.main' : 'text.secondary',
             }}
             >

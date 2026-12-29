@@ -8,7 +8,7 @@ function NumberDisc({ n, sx }) {
       component="span"
       aria-hidden
       sx={{
-        width: 20, height: 20, flex: '0 0 20px', borderRadius: '50%', bgcolor: 'primary.main', color: 'primary.contrastText',
+        width: 20, height: 20, flex: '0 0 20px', borderRadius: '50%', bgcolor: 'primary.fill', color: 'primary.contrastText',
         fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', ...sx,
       }}
     >

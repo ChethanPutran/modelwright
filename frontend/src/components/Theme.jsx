@@ -1,14 +1,15 @@
 import { createTheme } from '@mui/material/styles';
+import { PEOPLE, accents, onStatus } from './accents.js';
 
 // Modelwright design tokens: a macOS-style look (source-list sidebar, unified toolbar, hairlines, one accent).
 // The UI redesign canvas ("Modelwright UI redesign") is the reference for every value here.
 export const tokens = {
   light: {
-    accent: '#007AFF',
-    accentHover: '#0063D1',
+    accent: accents.light.main,
+    accentHover: accents.light.hover,
     text: '#1D1D1F',
     textSecondary: '#636366',
-    textTertiary: '#8E8E93',
+    textTertiary: '#6E6E73',
     window: '#FFFFFF',
     page: '#F5F5F7',
     sidebar: '#EEEEF0',
@@ -59,7 +60,7 @@ export const tokens = {
     errorRule: '#F3C2C2',
     skippedMark: '#C7C7CC',
     secondaryTint: '#F4ECF8',
-    avatars: ['#E07A00', '#8E44AD', '#0058B8', '#1E7B34'],
+    avatars: [PEOPLE.orange, PEOPLE.purple, PEOPLE.navy, PEOPLE.green],
     // Run screens: a finished step's dot and bar; the log view's paper, search hits (the current one stronger), the
     // current hit's row and a warning's row.
     doneMark: '#28A745',
@@ -74,7 +75,7 @@ export const tokens = {
     logHitCurrent: '#FFD60A',
     logCurrentRow: '#FFFBE6',
     logWarnRow: '#FFF9F0',
-    selectedRow: '#007AFF',
+    selectedRow: accents.light.fill,
     // Graph canvases (Model Studio): dotted background, edges, I/O nodes, form fields, soft row lines.
     canvas: '#F7F7F9',
     canvasDot: '#D1D1D6',
@@ -95,7 +96,7 @@ export const tokens = {
     addedTint: '#F2F8F3',
     removedTint: '#FFF5F5',
     changedTint: '#F2F7FF',
-    placeholder: '#8E8E93',
+    placeholder: '#6E6E73',
     // Ship screens: a Finder path selection and the rollout's current-stage tint.
     pathSelected: '#DCDCE0',
     chartOrangeTint: '#FFF7EE',
@@ -106,7 +107,7 @@ export const tokens = {
     assistantBorder: '#E2D2F0',
     assistantLine: '#B9A3CC',
     acceptedTint: '#E9F6EC',
-    presence: ['#007AFF', '#8E44AD', '#E07A00', '#1E7B34', '#C41E1E'],
+    presence: [PEOPLE.blue, PEOPLE.purple, PEOPLE.orange, PEOPLE.green, PEOPLE.red],
     heatRamp: ['#F5F9FF', '#DCEBFF', '#B3D3FF', '#7DB3FF', '#3D8BF0', '#0B5CC8'],
     // Status colours always come with a label or an icon, never alone.
     success: '#1E7B34',
@@ -115,8 +116,8 @@ export const tokens = {
     error: '#C41E1E',
   },
   dark: {
-    accent: '#0A84FF',
-    accentHover: '#409CFF',
+    accent: accents.dark.main,
+    accentHover: accents.dark.hover,
     text: '#F5F5F7',
     textSecondary: '#98989D',
     textTertiary: '#8E8E93',
@@ -162,7 +163,7 @@ export const tokens = {
     errorRule: 'rgba(255, 69, 58, 0.4)',
     skippedMark: '#48484A',
     secondaryTint: 'rgba(191, 90, 242, 0.18)',
-    avatars: ['#FF9F0A', '#BF5AF2', '#64B5FF', '#30D158'],
+    avatars: [PEOPLE.orange, PEOPLE.purple, PEOPLE.navy, PEOPLE.green],
     doneMark: '#30D158',
     diffRemoved: 'rgba(255, 69, 58, 0.16)',
     diffRemovedStrong: 'rgba(255, 69, 58, 0.42)',
@@ -173,7 +174,7 @@ export const tokens = {
     logHitCurrent: 'rgba(255, 214, 10, 0.6)',
     logCurrentRow: 'rgba(255, 214, 10, 0.1)',
     logWarnRow: 'rgba(255, 159, 10, 0.08)',
-    selectedRow: '#0A84FF',
+    selectedRow: accents.dark.fill,
     canvas: '#1A1A1C',
     canvasDot: '#3A3A3C',
     edge: '#6E6E73',
@@ -202,7 +203,7 @@ export const tokens = {
     assistantBorder: '#4A3558',
     assistantLine: '#7E6A90',
     acceptedTint: '#12301B',
-    presence: ['#0A84FF', '#BF5AF2', '#FF9F0A', '#30D158', '#FF453A'],
+    presence: [PEOPLE.blue, PEOPLE.purple, PEOPLE.orange, PEOPLE.green, PEOPLE.red],
     heatRamp: ['#16202C', '#13304F', '#174777', '#1F63A6', '#2F80D8', '#64B5FF'],
     success: '#30D158',
     info: '#64B5FF',
@@ -220,13 +221,14 @@ const build = (mode) => {
   return createTheme({
     palette: {
       mode,
-      primary: { main: t.accent, dark: t.accentHover, contrastText: '#FFFFFF' },
+      // `fill` is the accent under white text (a chosen row, a filled button).
+      primary: { main: t.accent, dark: t.accentHover, fill: accents[mode].fill, contrastText: '#FFFFFF' },
       secondary: { main: mode === 'light' ? '#8E44AD' : '#BF5AF2', contrastText: '#FFFFFF' },
-      orange: { main: t.orange, contrastText: '#FFFFFF' },
-      success: { main: t.success, contrastText: '#FFFFFF' },
-      info: { main: t.info, contrastText: '#FFFFFF' },
-      warning: { main: t.warning, contrastText: '#FFFFFF' },
-      error: { main: t.error, contrastText: '#FFFFFF' },
+      orange: { main: t.orange, contrastText: onStatus(mode) },
+      success: { main: t.success, contrastText: onStatus(mode) },
+      info: { main: t.info, contrastText: onStatus(mode) },
+      warning: { main: t.warning, contrastText: onStatus(mode) },
+      error: { main: t.error, contrastText: onStatus(mode) },
       text: { primary: t.text, secondary: t.textSecondary, tertiary: t.textTertiary },
       background: { default: t.page, paper: t.window, listPane: t.listPane, accentTint: t.accentTint, listSelected: t.listSelected, subtle: t.subtle, track: t.track, segTrack: t.segTrack, segOn: t.segOn, note: t.note, inspector: t.inspector, tint: t.tint, canvas: t.canvas,
         pathSelected: t.pathSelected, rowLine: t.rowLine, secondaryTint: t.secondaryTint },
@@ -289,6 +291,7 @@ const build = (mode) => {
           // The designs' .btn (outlined, text) and .pri (contained): 28 px high, 13 px type.
           root: { borderRadius: 6, height: 28, minHeight: 28, minWidth: 0, padding: '0 12px', fontSize: 13, fontWeight: 400, lineHeight: 'normal' },
           contained: { fontWeight: 600, padding: '0 14px' },
+          containedPrimary: { backgroundColor: accents[mode].fill, '&:hover': { backgroundColor: accents[mode].fillHover } },
           outlined: { borderColor: t.buttonLine, color: t.text, backgroundColor: t.buttonFill, '&:hover': { borderColor: t.buttonLine, backgroundColor: t.buttonHover } },
           // The designs draw one button size; small buttons are the same .btn / .pri.
           sizeSmall: { height: 28, minHeight: 28, padding: '0 12px', fontSize: 13 },
@@ -311,7 +314,10 @@ const build = (mode) => {
       MuiDrawer: { styleOverrides: { paper: { backgroundColor: t.sidebar, borderRight: `1px solid ${t.sidebarLine}` } } },
       MuiTabs: { styleOverrides: { root: { minHeight: 36 }, indicator: { height: 2 } } },
       MuiTab: { styleOverrides: { root: { minHeight: 36, textTransform: 'none', fontSize: '0.8125rem', padding: '6px 12px' } } },
-      MuiChip: { styleOverrides: { root: { borderRadius: 6, height: 22, fontSize: '0.6875rem' } } },
+      MuiChip: { styleOverrides: {
+        root: { borderRadius: 6, height: 22, fontSize: '0.6875rem' },
+        filledPrimary: { backgroundColor: accents[mode].fill, '&.MuiChip-clickable:hover': { backgroundColor: accents[mode].fillHover } },
+      } },
       MuiTooltip: { styleOverrides: { tooltip: { fontSize: '0.6875rem', borderRadius: 5 } } },
       MuiDialog: { styleOverrides: { paper: { borderRadius: 12, border: `1px solid ${t.hairline}` } } },
       MuiTableCell: {

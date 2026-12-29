@@ -100,7 +100,7 @@ function DiffBoard({ nodes, edges }) {
             {s.tag && (
               <Box
                 component="span"
-                sx={{ position: 'absolute', top: -10, left: 8, fontSize: 10, fontWeight: 700, color: 'common.white', bgcolor: `${s.tone}.main`, p: '1px 6px', borderRadius: '4px' }}
+                sx={{ position: 'absolute', top: -10, left: 8, fontSize: 11, fontWeight: 700, color: `${s.tone}.contrastText`, bgcolor: `${s.tone}.main`, p: '1px 6px', borderRadius: '4px' }}
               >
                 {s.tag}
               </Box>

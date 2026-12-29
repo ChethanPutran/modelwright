@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { DesignIcon, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import Can from '../../components/ui/Can.jsx';
 import useApiData from '../../hooks/useApiData';
@@ -21,7 +22,8 @@ export default function ModelGraphs() {
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   const items = Array.isArray(list.data) ? list.data : [];
-  const open = (id) => navigate(`/studio/models/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/studio/models/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
 
   // A new model starts from the blank graph, as the studio's own new working copy does.
   const create = async () => {
@@ -86,7 +88,7 @@ export default function ModelGraphs() {
               {items.map((g) => (
                 <TableRow key={g.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(g.id)}>
                   <TableCell sx={{ fontWeight: 600 }}>
-                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><DesignIcon name="models" size={15} color="primary.main" />{g.name}</Box>
+                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><DesignIcon name="models" size={15} color="primary.main" /><RowName to={pathOf(g.id)}>{g.name}</RowName></Box>
                   </TableCell>
                   <TableCell align="right">{g.revision_count}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatAgo(g.updated_at)}</TableCell>

@@ -36,7 +36,7 @@ const PreviewNode = memo(({ data }) => {
         <Box
           component="span"
           sx={{
-            position: 'absolute', top: -9, right: 8, px: 0.75, borderRadius: '4px', fontSize: 10, fontWeight: 600,
+            position: 'absolute', top: -9, right: 8, px: 0.75, borderRadius: '4px', fontSize: 11, fontWeight: 600,
             bgcolor: tone || 'text.secondary', color: 'background.paper',
           }}
         >
@@ -101,7 +101,7 @@ function Graph({ nodes, edges, onNodeClick }) {
       source: e.source,
       target: e.target,
       label: e.label,
-      labelStyle: { fontFamily: 'monospace', fontSize: 10, fill: e.tone ? colour(e.tone) : theme.palette.text.secondary },
+      labelStyle: { fontFamily: 'monospace', fontSize: 11, fill: e.tone ? colour(e.tone) : theme.palette.text.secondary },
       labelBgStyle: { fill: theme.palette.background.paper },
       labelBgPadding: [4, 2],
       labelBgBorderRadius: 4,

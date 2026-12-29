@@ -31,8 +31,8 @@ function Row({ active, tone, title, sub, count, onClick }) {
       sx={{
         display: 'flex', alignItems: 'center', gap: '8px', p: '7px 10px', borderRadius: '7px', width: '100%', font: 'inherit',
         fontSize: 12, lineHeight: 'normal', textAlign: 'left', justifyContent: 'flex-start',
-        bgcolor: active ? 'primary.main' : 'transparent', color: active ? 'primary.contrastText' : 'text.primary',
-        '&:hover': { bgcolor: active ? 'primary.main' : 'action.hover' },
+        bgcolor: active ? 'primary.fill' : 'transparent', color: active ? 'primary.contrastText' : 'text.primary',
+        '&:hover': { bgcolor: active ? 'primary.fill' : 'action.hover' },
       }}
     >
       <Box component="span" aria-hidden sx={{ width: 16, textAlign: 'center', fontWeight: 700, color: active ? 'inherit' : color }}>{mark}</Box>

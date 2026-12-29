@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { FormDialog, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import MeterRow from '../../components/ui/MeterRow';
 import useApiData from '../../hooks/useApiData';
@@ -30,7 +31,8 @@ export default function TaskList() {
   );
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
-  const open = (id) => navigate(`/labeling/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/labeling/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
   const remove = async (e, t) => {
     e.stopPropagation();
     const ok = await confirm({
@@ -70,7 +72,7 @@ export default function TaskList() {
             <TableBody>
               {(tasks.data || []).map((t) => (
                 <TableRow key={t.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(t.id)}>
-                  <TableCell><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography variant="caption" color="text.secondary">{t.task_label}</Typography></TableCell>
+                  <TableCell><Typography sx={{ fontSize: 13, fontWeight: 600 }}><RowName to={pathOf(t.id)}>{t.name}</RowName></Typography><Typography variant="caption" color="text.secondary">{t.task_label}</Typography></TableCell>
                   <TableCell>{datasetName(t.dataset_id)} · {t.dataset_version}</TableCell>
                   <TableCell><MeterRow label={null} value={t.labelled / (t.total || 1)} text={`${t.labelled.toLocaleString()} / ${t.total.toLocaleString()}`} /></TableCell>
                   <TableCell>{t.labelers.map((l) => l.name).join(', ')}</TableCell>
