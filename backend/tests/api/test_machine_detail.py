@@ -98,7 +98,7 @@ def _beat(worker_id: str, unit: str | None, age_s: float = 0, active: int = 0, *
         worker_id=worker_id,
         machine_id=unit.split("/")[0] if unit else machine,
         active_tasks=active,
-        last_seen=NOW - timedelta(seconds=age_s),
+        last_seen=datetime.now(UTC) - timedelta(seconds=age_s),  # not NOW: a full run gets here minutes after it
         metadata=metadata,
     )
 
