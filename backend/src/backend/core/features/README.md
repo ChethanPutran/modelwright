@@ -25,7 +25,7 @@ L4 features: built on runs and artifacts; may import every layer below.
 | [`experiments/`](experiments/README.md) | ML and training | Experiments: several model graphs trained with the same data, settings and seeds, and compared fairly (d21 "Experiments"). |
 | [`federated/`](federated/README.md) | Serving and release | Federated learning jobs (d21 Federated): a server and simulated sites trained in-process, with persisted rounds. |
 | [`inference/`](inference/README.md) | Serving and release | Batch inference: run a stored model over a dataset and write its predictions. |
-| [`labeling/`](labeling/README.md) | Data | Labeling (d21 "Labeling", D22 §3.2): tasks on a dataset version, each labeler's queue, annotations with boxes, agreement between labelers (Cohen's kappa), export, model suggestions, and saving the labels as a new dataset version. |
+| [`labeling/`](labeling/README.md) | Data | Labeling (d21 "Labeling", D22 §3.2), the part every install has: the tables, their store, and what the routes and jobs need of the labeling tool. The tool itself (queues, agreement, export, suggestions, saving labels) is the plugin ``plugins/modelwright-labeling`` (D27 §4.2), registered as the feature ``labeling``. |
 | [`monitoring/`](monitoring/README.md) | Serving and release | Deployment monitoring (d21 Monitoring, D22 §3.4): request metrics of the model servers, prediction drift and alerts. |
 | [`plugins/`](plugins/README.md) | Serving and release | Plugins (d18 §6): third-party component packs and cloud deployment targets with a versioned manifest. |
 | [`registry/`](registry/README.md) | Serving and release | Model registry: registered models, versions, stages and model cards (d21 Models). |

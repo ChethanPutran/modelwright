@@ -282,6 +282,13 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "Search and import datasets from Kaggle and OpenML.",
         provides={"connector": {"kaggle": "Kaggle", "openml": "OpenML"}},
     ),
+    FirstPartyPlugin(
+        "labeling",
+        "Labeling",
+        "feature",
+        "Label images and tables: queues, boxes, agreement, model suggestions, export and new dataset versions.",
+        provides={"feature": {"labeling": "Labeling"}},
+    ),
 )
 
 

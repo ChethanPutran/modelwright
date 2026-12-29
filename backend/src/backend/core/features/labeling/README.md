@@ -17,25 +17,18 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Files
 
-- `__init__.py`: Labeling (d21 "Labeling", D22 §3.2): tasks on a dataset version, each labeler's queue, annotations with boxes, agreement between labelers (Cohen's kappa), export, model suggestions, and saving the labels as a new dataset version.
-- `agreement.py`: Agreement between labelers: Cohen's kappa and the items they disagree on.
-- `export.py`: Annotations of a labeling task in external formats: Label Studio JSON, CSV and COCO.
-- `items.py`: The items of a labeling task, read from a dataset version of ``core/engines/datasets``.
-- `jobs.py`: The work of the labeling data jobs (ISS-0200), run by their orchestrator handlers wherever the step runs (the API process or a shared-memory worker): scoring a task's items with its suggestion model, and writing the labelled items as the next version of the task's dataset. Both read the task from the store when they run and report through a ``JobProgress`` from their worker thread, so pause holds them and stop ends them.
-- `models.py`: Labeling tables (D22 §3.2, Alembic revision 0014) and the errors of the labeling subsystem.
-- `service.py`: The labeling service: tasks on dataset versions, each labeler's queue, annotations, agreement, export, and saving the labels as a new dataset version.
+- `__init__.py`: Labeling (d21 "Labeling", D22 §3.2), the part every install has: the tables, their store, and what the routes and jobs need of the labeling tool. The tool itself (queues, agreement, export, suggestions, saving labels) is the plugin ``plugins/modelwright-labeling`` (D27 §4.2), registered as the feature ``labeling``.
+- `contract.py`: What the API routes, the demo seed and the data jobs need of the labeling plugin.
+- `models.py`: Labeling tables (D22 §3.2, Alembic revision 0014), an item before it is stored, and the errors of labeling.
 - `store.py`: Persistence of labeling tasks, items, annotations and skips (tables of revision 0014, in the run-store database).
-- `suggestions.py`: Model suggestions for labeling: a trained Model Studio classifier scores every item of a task.
-- `versions.py`: Writing a labeling task's labels as a new version of its source dataset.
-- `views.py`: API shapes of labeling rows (``LabelingTask``, ``LabelingItem``, ``Annotation``, queue entries).
 
 ### Used by other packages (its public interface)
 
-`LabelingError`, `LabelingForbiddenError`, `LabelingNotFoundError`, `LabelingService`, `get_labeling_store`, `jobs`, `reset_labeling_store`, `service.LabelingService`, `store.LabelingStore`, `store.get_labeling_store`
+`LABELING`, `LabelingError`, `LabelingForbiddenError`, `LabelingNotFoundError`, `LabelingService`, `LabelingStore`, `get_labeling_store`, `reset_labeling_store`, `store.get_labeling_store`
 
 ### Depends on
 
-`engines.datasets`, `engines.ml.runtime`, `pipeline.engine`, `platform.config`, `platform.database`, `platform.job_progress`, `tenancy.projects`
+`platform.database`
 
 ### Imported by
 
@@ -43,13 +36,13 @@ Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (readin
 
 ### Settings read
 
-`API_V1_PREFIX`
+None.
 
 ### Tests
 
 - `backend/tests/api/test_data_jobs.py`
-- `backend/tests/api/test_labeling.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
-- `backend/tests/pipeline_engine/test_project_path_readers.py`
+- `backend/tests/labeling/test_labeling.py`
+- `backend/tests/labeling/test_labeling_plugin.py`
 
 <!-- module-facts:end -->

@@ -41,6 +41,7 @@ from backend.core.platform.backends import (
     ExecutionBackend,
     StorageBackend,
 )
+from backend.core.platform.features import Feature, add_feature
 from backend.core.platform.first_party import is_installed, provider
 
 if TYPE_CHECKING:
@@ -249,6 +250,12 @@ class PluginContext:
         hub's connector (see ``plugins/modelwright-hubs``)."""
         self._require_kind("connector")
         self._add_undo(lambda: add_hub(hub), f"data source {hub.id!r}")
+
+    def register_feature(self, feature: Feature) -> None:
+        """Provide the work behind a screen of the core (kind ``feature``): its service, which the core's routes call, and
+        the functions of its jobs. The core names the features it has routes for (``core/platform/features.py``)."""
+        self._require_kind("feature")
+        self._add_undo(lambda: add_feature(feature), f"feature {feature.id!r}")
 
     def register_metric(self, metric: Metric) -> None:
         """Add an evaluation metric (kind ``metric``): computed for the tasks it names, labelled in reports, and

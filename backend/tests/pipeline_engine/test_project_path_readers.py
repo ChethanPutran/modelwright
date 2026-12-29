@@ -15,8 +15,6 @@ from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.deployment.deployer import deployment_root, legacy_deployment_root
 from backend.core.features.deployment.deployments import ROUTING_TOKEN_SUFFIX, new_secret_file, secret_file
 from backend.core.features.evaluation.reports import ReportNotFoundError, _thumbnail
-from backend.core.features.labeling.models import LabelingError
-from backend.core.features.labeling.suggestions import load_model
 from backend.core.platform.config import settings
 from backend.core.tenancy.projects import path_project, project_output_path
 
@@ -66,16 +64,6 @@ def test_an_evaluation_thumbnail_reads_only_its_projects_dataset_folder(runtime:
         MINE, str(project_output_path(settings.DATA_STORAGE_PATH, "featurized", MINE, "j1")), "a.png", THUMBNAIL_SIDE
     )
     assert Image.open(io.BytesIO(jpeg)).size == (THUMBNAIL_SIDE, THUMBNAIL_SIDE)
-
-
-def test_a_labeling_suggestion_model_of_another_project_is_refused(runtime: Path) -> None:
-    theirs = project_output_path(settings.MODEL_STORAGE_PATH, "training", THEIRS, "j1")
-    theirs.mkdir(parents=True)
-    with pytest.raises(LabelingError, match="another project"):
-        load_model(str(theirs), {"project_id": MINE})
-    # The task's own project passes the check and fails later, on what the folder holds.
-    with pytest.raises(LabelingError, match="not a trained Model Studio model"):
-        load_model(str(theirs), {"project_id": THEIRS})
 
 
 def test_deployments_keep_their_files_in_their_projects_folder(runtime: Path) -> None:

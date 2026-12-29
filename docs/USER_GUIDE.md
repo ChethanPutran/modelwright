@@ -351,6 +351,8 @@ so when it runs without it.
 **Dataset hubs** adds Kaggle and OpenML to the Data sources screen. Without it they are listed there as a plugin to install.
 Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 
+**Labeling** is the tool behind the Labeling screen. Without it the screen says so; tasks and annotations you made are kept.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

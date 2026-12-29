@@ -237,7 +237,7 @@ class DatasetImportJob(BaseJob):
 
 
 class LabelingSuggestionsJob(BaseJob):
-    """Scoring a labeling task's items with its suggestion model (core/features/labeling, ISS-0200)."""
+    """Scoring a labeling task's items with its suggestion model (plugins/modelwright-labeling, ISS-0200)."""
 
     job_type: JobType = JobType.LABELING_SUGGESTIONS
     config: LabelingSuggestionsConfig = Field(default_factory=LabelingSuggestionsConfig)
@@ -245,7 +245,7 @@ class LabelingSuggestionsJob(BaseJob):
 
 
 class LabelingVersionJob(BaseJob):
-    """Saving a labeling task's labels as a new dataset version (core/features/labeling, ISS-0200)."""
+    """Saving a labeling task's labels as a new dataset version (plugins/modelwright-labeling, ISS-0200)."""
 
     job_type: JobType = JobType.LABELING_DATASET_VERSION
     config: LabelingVersionConfig = Field(default_factory=LabelingVersionConfig)

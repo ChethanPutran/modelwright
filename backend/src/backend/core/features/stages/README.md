@@ -39,7 +39,7 @@ module may import the engine and any engine-layer package, which is why they liv
 
 ### Depends on
 
-`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.plugins`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.job_progress`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
+`common`, `engines.data_collection`, `engines.datasets`, `engines.ml`, `engines.ml.evaluation`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.optimization`, `engines.ml.runtime`, `engines.ml.serving`, `engines.ml.serving.cloud`, `engines.ml.tasks`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.collaboration`, `features.data_pipelines`, `features.data_sources`, `features.deployment`, `features.evaluation`, `features.labeling`, `features.plugins`, `features.registry`, `pipeline.engine`, `pipeline.engine.handlers`, `platform.config`, `platform.database`, `platform.features`, `platform.job_progress`, `platform.storage`, `tenancy.identity`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 
@@ -61,6 +61,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/generative/test_generative_plugin.py`
 - `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/labeling/test_labeling_plugin.py`
 - `backend/tests/llm/test_finetuning_methods.py`
 - `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`

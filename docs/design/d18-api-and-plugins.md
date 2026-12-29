@@ -251,7 +251,9 @@ plugins this one builds on: they load first, and it does not load without them (
 (`register_finetuning_strategy`, `ml/modalities/text/adapters.py`) of the Fine-tuning step. Kind `scraper` (plugin API 2.4)
 registers a `SourceScraper` class (`register_scraper`, `engines/data_collection/sources.py`): a source of the Data
 collection step, with the shared limits, pause and stop. One that `writes_dataset` runs on its own and completes its
-folder in `finish_dataset`. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
+folder in `finish_dataset`. Kind `feature` (plugin API 2.5) registers a `Feature` (`register_feature`,
+`core/platform/features.py`): the work behind a screen whose routes, tables and contracts are in the core (labeling). The routes
+answer 501, and its jobs fail, naming the plugin while none provides it. Kind `optimization` registers an `OptimizationMethod` (`register_optimization`,
 `ml/optimization/methods.py`): listed after the built-in methods, with an `accepts(model_path)` for the models it takes;
 its result must carry the model path and the size and speed metrics the step records. Kind `evaluator` registers an
 `Evaluator` (`register_evaluator`, `ml/evaluation/evaluators.py`): the Evaluation step runs the first one whose

@@ -82,7 +82,7 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 | `polars`, `spark`, `web-text` | Already plugins |
 | `scrapers` | Wikipedia, arXiv, Gutenberg, Open Library and the image scraper (done: `plugins/modelwright-scrapers`). The polite HTTP client, the collector, the web crawler, the Hugging Face Hub source and the settings of the step stay in the core |
 | `datagen` | Synthetic data: CTGAN, language-model and diffusion generators, verifiers (`engines/data_generation`, `features/data_generators`) |
-| `labeling` | The labeling tool (`features/labeling`) |
+| `labeling` | The labeling tool (done: `plugins/modelwright-labeling`). The routes, the tables and their store stay in the core, so tasks are kept without the plugin and a dataset a task reads is not deleted |
 | `hubs` | Kaggle and OpenML (done: `plugins/modelwright-hubs`). The Hugging Face Hub, torchvision and connected storage stay in the core |
 
 ### 4.3 Compute and deployment
@@ -111,6 +111,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `training_backend` | An entry of `BACKENDS`: a way to build and train models (plugin API 2.1) | vision |
 | `finetuning` | A method or a strategy of the Fine-tuning step (plugin API 2.3) | llm |
 | `scraper` | A source of the Data collection step (plugin API 2.4) | scrapers |
+| `feature` | The work behind a screen whose routes, tables and contracts are in the core: its service and jobs (plugin API 2.5, `core/platform/features.py`) | labeling, team features |
 | `optimization` | An optimization type | onnx |
 | `execution_backend` | A way to run steps (local is built in) | distributed |
 | `storage_backend` | An artifact store (local is built in) | cloud |
@@ -119,7 +120,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.4, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `optimization`,
+Built so far (plugin API 2.5, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 

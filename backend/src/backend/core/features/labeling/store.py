@@ -15,7 +15,6 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from backend.core.features.labeling.items import SourceItem
 from backend.core.features.labeling.models import (
     AnnotationRow,
     LabelingForbiddenError,
@@ -23,6 +22,7 @@ from backend.core.features.labeling.models import (
     LabelingNotFoundError,
     LabelingSkipRow,
     LabelingTaskRow,
+    SourceItem,
 )
 from backend.core.platform.database.base import create_engine
 

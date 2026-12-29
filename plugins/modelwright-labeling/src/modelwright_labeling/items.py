@@ -18,13 +18,12 @@ import csv
 import json
 import logging
 from collections.abc import Iterator
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from backend.core.engines.datasets.explorer import sample_id
 from backend.core.engines.datasets.store import IMAGE_SUFFIXES
-from backend.core.features.labeling.models import LabelingError, LabelingNotFoundError
+from backend.core.features.labeling.models import LabelingError, LabelingNotFoundError, SourceItem
 
 logger = logging.getLogger(__name__)
 
@@ -37,17 +36,6 @@ TABLE_FILE_SUFFIXES = {".csv", ".parquet"}
 PATH_KEY = "_path"
 ROW_KEY = "_row"
 FOLDER_KEY = "folder"
-
-
-@dataclass
-class SourceItem:
-    """One item as read from the dataset, before it is stored."""
-
-    item_id: str
-    file_name: str
-    width: int | None = None
-    height: int | None = None
-    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 def _files(root: Path, suffixes: set[str]) -> list[Path]:

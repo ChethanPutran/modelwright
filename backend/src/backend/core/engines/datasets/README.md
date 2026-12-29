@@ -44,7 +44,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Used by other packages (its public interface)
 
-`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `eda`, `explorer`, `explorer.SampleNotFoundError`, `explorer.sample_id`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
+`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `eda`, `explorer`, `explorer.SampleNotFoundError`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
 
 ### Depends on
 
@@ -52,7 +52,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Imported by
 
-`api.models`, `api.routes`, `common`, `config`, `controllers`, `features.bundles`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.labeling`, `features.samples`, `features.stages`, `pipeline.engine`, `dependencies`
+`api.models`, `api.routes`, `common`, `config`, `controllers`, `features.bundles`, `features.data_generators`, `features.data_pipelines`, `features.data_pipelines.steps`, `features.data_sources`, `features.samples`, `features.stages`, `pipeline.engine`, `dependencies`
 
 ### Settings read
 
@@ -69,7 +69,6 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/api/test_dataset_explorer.py`
 - `backend/tests/api/test_dataset_profile_routes.py`
 - `backend/tests/api/test_dataset_synthetic_filter.py`
-- `backend/tests/api/test_labeling.py`
 - `backend/tests/api/test_project_from_template.py`
 - `backend/tests/api/test_recipes.py`
 - `backend/tests/api/test_run_screens.py`
@@ -96,6 +95,8 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/experiments/test_experiments.py`
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/hubs/test_hubs.py`
+- `backend/tests/labeling/test_labeling.py`
+- `backend/tests/labeling/test_labeling_plugin.py`
 - `backend/tests/llm/test_preference_steps.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_leakage_and_slices.py`

@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from fastapi import FastAPI
 
 from backend.controllers.recipe_controller import RecipeController
-from backend.core.features.labeling.service import LabelingService
-from backend.core.features.labeling.store import get_labeling_store
+from backend.core.features.labeling import LABELING
 from backend.core.platform.config import settings
-from backend.dependencies.data import get_data_jobs, get_dataset_store
+from backend.core.platform.features import FEATURES
+from backend.dependencies.data import get_data_jobs, get_dataset_store, get_labeling_service
 from backend.seed import data, deployment, extras, history, models, people, project, studio, training, workshop
 from backend.seed.client import running_app, seed_client
 from backend.seed.context import SeedContext
@@ -71,7 +71,10 @@ async def _seed(api: FastAPI, deploy: bool) -> SeedReport:
     try:
         training.seed_recipe(ctx, RecipeController())
         await training.seed_sweep(ctx)
-        await data.seed_labeling(ctx, LabelingService(get_labeling_store(), datasets, get_data_jobs()))
+        if LABELING in FEATURES:
+            await data.seed_labeling(ctx, get_labeling_service(datasets, get_data_jobs()))
+        else:
+            logger.info("No labeling task in the demo: the Labeling plugin is not installed")
         await data.seed_connection(ctx)
         await studio.seed_automation(ctx)
         await _activity(api, ctx)

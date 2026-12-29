@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-labeling",
+  "version": "0.1.0",
+  "description": "Label images and tables: queues, boxes, agreement, model suggestions, export.",
+  "kinds": [
+    "feature"
+  ],
+  "plugin_api": "2.5"
+}

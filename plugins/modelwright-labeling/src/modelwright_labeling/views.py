@@ -6,8 +6,8 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
-from backend.core.features.labeling import agreement, export, suggestions
-from backend.core.features.labeling.items import public_metadata
+from modelwright_labeling import agreement, export, suggestions
+from modelwright_labeling.items import public_metadata
 from backend.core.features.labeling.models import AnnotationRow, LabelingItemRow, LabelingTaskRow
 from backend.core.features.labeling.store import aware
 from backend.core.platform.config import settings

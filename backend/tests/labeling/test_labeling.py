@@ -14,19 +14,19 @@ from typing import Any
 
 import numpy as np
 import pytest
+from api.data_jobs_harness import Harness, local_orchestrator
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
+from modelwright_labeling import agreement
 from PIL import Image
 
 from backend.api.routes import labeling as labeling_routes
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.store import DatasetStore
-from backend.core.features.labeling import agreement, reset_labeling_store
+from backend.core.features.labeling import reset_labeling_store
 from backend.core.platform.config import settings
 from backend.core.tenancy.identity.store import Principal
 from backend.dependencies.data import get_data_jobs, get_dataset_store
-
-from .data_jobs_harness import Harness, local_orchestrator
 
 URL = "/api/v1/labeling-tasks"
 CLASSES = ["cat", "dog", "bird"]
@@ -342,7 +342,9 @@ def test_a_task_can_be_renamed_and_given_more_classes(env: dict[str, Any]) -> No
     item = client.get(f"{URL}/{tid}/queue", params={"limit": 1}).json()["items"][0]["item_id"]
     assert _label(env, tid, item, "cat", "asha").status_code == 201
 
-    edited = client.patch(f"{URL}/{tid}", json={"name": "pets v2", "task_label": "Which pet?", "classes": [*CLASSES, "fish"]})
+    edited = client.patch(
+        f"{URL}/{tid}", json={"name": "pets v2", "task_label": "Which pet?", "classes": [*CLASSES, "fish"]}
+    )
     assert edited.status_code == 200, edited.text
     body = edited.json()
     assert body["name"] == "pets v2" and body["task_label"] == "Which pet?" and body["labelled"] == 1
@@ -370,8 +372,8 @@ def test_editing_a_task_refuses_changes_that_would_change_annotations(env: dict[
 
 
 def test_deleting_a_task_stops_its_suggestions_job_first(env: dict[str, Any]) -> None:
-    from backend.core.features.labeling import LabelingService
-    from backend.core.features.labeling.service import suggestions_job_id
+    from modelwright_labeling.service import LabelingService, suggestions_job_id
+
     from backend.core.features.labeling.store import get_labeling_store
 
     tid = _create(env, _images_dataset(env)).json()["id"]
