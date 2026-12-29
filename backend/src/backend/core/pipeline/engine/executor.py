@@ -504,7 +504,7 @@ class PipelineExecutor:
             if execution_id in self._running_pipelines:
                 del self._running_pipelines[execution_id]
             controls.clear_prefix(execution_key(execution_id))
-            controls.clear_prefix(f"node:{execution_id}:")
+            controls.clear_prefix(f"node:{execution_id}:", keep_stops=True)  # run ids are never used again
 
     async def _skip_gated(
         self,

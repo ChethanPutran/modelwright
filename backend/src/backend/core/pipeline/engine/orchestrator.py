@@ -1377,6 +1377,7 @@ class PipelineOrchestrator:
         for job_id in [j for j, job in self._jobs.items() if getattr(job, "execution_id", None) == execution_id]:
             self._jobs.pop(job_id, None)
         controls.clear_prefix(execution_key(execution_id))
+        controls.clear_prefix(f"node:{execution_id}:")
         await self.state_manager.cleanup_checkpoints(execution_id)
         return snapshot
 
