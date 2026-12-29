@@ -517,6 +517,19 @@ robot may have at most 32 state and 32 action numbers. In our runs on
 10 with the objects anywhere. Advanced settings name another SmolVLA on the Hub
 (`hf://owner/name`).
 
+**Learn world model** teaches the robot what its actions lead to instead of what to do. From one look it imagines the
+next steps: the state, the reward and what each camera will show. To act, it imagines hundreds of short futures and
+starts the best one, then looks again (*Steps planned ahead*; advanced: *Planned actions carried out*). It only
+considers moves about as unusual as those in the demonstrations, because its predictions hold only there. The Runs
+screen shows how far off its predictions are for each step ahead, on demonstrations it did not learn from, and a film
+of what happened (above) next to what it imagined (below).
+
+It needs demonstrations that also show things going wrong, so record with a lot of noise (0.8 rather than 0.3). In our
+runs with 0.8, over 20 episodes per condition, it did about as well as behaviour cloning on the same demonstrations:
+95% as demonstrated (behaviour cloning 100%), 65% with the objects anywhere (70%), 95% in changed light (95%) and 90%
+with new phrasings (95%). With 0.3 planning did worse than copying. Imported datasets without rewards give it nothing
+to plan for, so it then copies.
+
 Observation chooses what the policy reads: the cameras and the whole state, the cameras and the joints only (the
 honest choice for a real robot, which does not know where the objects are), or the state only.
 
@@ -526,9 +539,9 @@ in new ways). It reports the success rate, average return and mean steps per con
 its report is on the **Evaluation** screen too. A policy learned
 from a LeRobot dataset of a real robot cannot be evaluated here, since there is no simulation of that robot.
 
-**Ready pipelines and the guided project.** The template gallery's **Robots** group has five ready pipelines:
+**Ready pipelines and the guided project.** The template gallery's **Robots** group has six ready pipelines:
 Push the block (behaviour cloning), Action chunks (ACT), Diffusion Policy, Vision, language, action (the small
-VLA), and Fine-tune SmolVLA. Each records 100 demonstrations, learns from them and evaluates the policy; all but the
+VLA), Imagine, then act (the world model), and Fine-tune SmolVLA. Each records 100 demonstrations, learns from them and evaluates the policy; all but the
 last, which needs a GPU, also have a sample project. The
 guided project **Robot apprentice** walks you through adding the three stages yourself, running them and finding the
 conditions the arm copes with worst.

@@ -25,16 +25,19 @@ and needs nothing beyond the backend's own packages (numpy, torch, Pillow, pyarr
   loads the published weights (`lerobot/smolvla_base`, Apache 2.0) without the `lerobot` package and gives the same
   numbers as the original code. The half that sees and reads is kept as published, the half that acts is trained. The
   result is a `robot_policy` too, with the model's sizes and tokenizer beside the weights (about 1 GB).
+- **The "Learn world model" stage** (`imagine.py`, the model in `world_model.py`): from one look, a recurrent model
+  imagines the state, the reward and the pictures its actions lead to. To act it searches for departures from a copy
+  of the demonstrations ("habit") that it expects to pay (the cross-entropy method), no larger than those it has seen.
+  The result is a `robot_policy` too. It learns from the actions the robot carried out, which noisy demonstrations
+  now keep (`carried_out`) beside the ones shown.
 - **The "Evaluate robot policy" stage** (`evaluate.py`): success rate and steps in simulation under the conditions
   seen, positions, lighting and phrasings, from unseen seeds.
 
-- **Content** (`content.py`): the template gallery's "Robots" group (four ready pipelines, one per method family,
+- **Content** (`content.py`): the template gallery's "Robots" group (five ready pipelines, one per method family,
   each with a sample project, and "Fine-tune SmolVLA", which needs a GPU) and the guided project "Robot apprentice" (drawings in the frontend's
   `components/guide/ArmPictures.jsx`).
 
 Not planned: control of real robots, which needs safety work of its own.
-
-Next (TODO.md, "modelwright-robotics"): world models.
 
 Install it on the Plugins screen, or by hand: `cd backend && uv sync --extra cpu --extra plugin-robotics` (with your other extras), then enable it on the
 Plugins screen.

@@ -527,7 +527,10 @@ nothing for robots or scientific machine learning.
   Branch `feat/robotics-vla`.
 - [x] Fine-tuning of open VLAs: SmolVLA, in our own code with the published weights ("Fine-tune SmolVLA", for a GPU).
   Branch `feat/robotics-smolvla`.
-- [ ] World models: predict and plan, on the video world model (V05).
+- [x] World models: predict and plan. "Learn world model" (a small recurrent model of our own that imagines states,
+  rewards and pictures, and plans with the cross-entropy method). It is not built on the video world model (V05): that
+  one writes picture tokens one by one, far too slow to try hundreds of futures at every step. Branch
+  `feat/robotics-world-model`.
 - [x] Evaluation in simulation: success rate per task, with new object positions, lighting and instructions.
   "Evaluate robot policy" (conditions seen, positions, lighting, phrasings). Branch `feat/robotics-imitation`.
 - [x] Pipelines, ready samples (first: a simulated arm that pushes a block) and a guided project. The "Robots"

@@ -7,7 +7,8 @@ A folder of kind ``demonstrations``:
   instruction, length, whether it succeeded (when known) and its file.
 - ``episodes/episode_000000.npz``: ``state`` (steps x state size, float32), ``action`` (steps x action size,
   float32), ``reward`` (steps, float32; zeros when unknown) and ``image.<camera>`` (steps x height x width x 3, uint8)
-  for each camera.
+  for each camera. When the robot did something else than the action shown (noise added while recording, so that the
+  demonstrations show how to recover), ``carried_out`` (as ``action``) is what it did: what led to the next step.
 
 The same format holds demonstrations recorded in simulation and ones imported from LeRobot datasets, so the
 learning stages read one thing.
@@ -65,9 +66,10 @@ class DemoWriter:
         (folder / EPISODES_DIR).mkdir(parents=True, exist_ok=True)
 
     def add(self, instruction: str, state: np.ndarray, action: np.ndarray, images: dict[str, np.ndarray],
-            reward: np.ndarray | None = None, success: bool | None = None) -> DemoEpisode:  # fmt: skip
+            reward: np.ndarray | None = None, success: bool | None = None,
+            carried_out: np.ndarray | None = None) -> DemoEpisode:  # fmt: skip
         steps = len(state)
-        if len(action) != steps or any(len(v) != steps for v in images.values()):
+        if len(action) != steps or (carried_out is not None and len(carried_out) != steps) or any(len(v) != steps for v in images.values()):
             raise DemonstrationsError("an episode's states, actions and pictures must have one row per step")
         if set(images) != set(self.meta.cameras):
             raise DemonstrationsError(
@@ -81,6 +83,8 @@ class DemoWriter:
             "reward": np.zeros(steps, np.float32) if reward is None else np.asarray(reward, dtype=np.float32),
             **{IMAGE_PREFIX + k: np.asarray(v, dtype=np.uint8) for k, v in images.items()},
         }
+        if carried_out is not None:
+            arrays["carried_out"] = np.asarray(carried_out, dtype=np.float32).reshape(steps, -1)
         np.savez_compressed(self.folder / name, **arrays)  # type: ignore[arg-type]
         entry = DemoEpisode(index, instruction, steps, success, name)
         self.meta.episodes.append(entry)
@@ -115,7 +119,7 @@ def episode_file(folder: Path, entry: DemoEpisode) -> Path:
 
 
 def read_episode(folder: Path, entry: DemoEpisode) -> dict[str, np.ndarray]:
-    """``state``, ``action``, ``reward`` and ``image.<camera>`` of one episode."""
+    """``state``, ``action``, ``reward``, ``image.<camera>`` and perhaps ``carried_out`` of one episode."""
     path = episode_file(folder, entry)
     with np.load(path, allow_pickle=False) as data:
         return {k: data[k] for k in data.files}

@@ -33,9 +33,10 @@ def test_the_ready_pipelines_and_samples_are_in_the_robots_group(plugin: Any) ->
     ids = [t.id for t in content.PIPELINE_TEMPLATES]
     assert MODALITY_LABELS["robots"] == "Robots"
     assert set(ids) <= {t.id for t in TEMPLATES} and check_templates(list(content.PIPELINE_TEMPLATES)) == []
-    assert ids[-1] == "robot_finetune_smolvla"
+    assert ids[-2:] == ["robot_world_model", "robot_finetune_smolvla"]
+    assert [s.type for s in instantiate(ids[-2]).stages][1] == "learn_world_model"
     assert [s.type for s in instantiate(ids[-1]).stages][1] == "finetune_smolvla"
-    for template_id, method in zip(ids[:-1], ["bc", "act", "diffusion", "vla"], strict=True):
+    for template_id, method in zip(ids[:4], ["bc", "act", "diffusion", "vla"], strict=True):
         stages = instantiate(template_id).stages
         assert [s.type for s in stages] == [
             "record_demonstrations",
