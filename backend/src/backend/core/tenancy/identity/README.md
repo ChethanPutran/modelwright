@@ -48,7 +48,6 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 - `backend/tests/api/test_bundle_imports.py`
 - `backend/tests/api/test_bundles.py`
 - `backend/tests/api/test_capabilities.py`
-- `backend/tests/api/test_classroom.py`
 - `backend/tests/api/test_collaboration.py`
 - `backend/tests/api/test_compute.py`
 - `backend/tests/api/test_compute_costs.py`
@@ -70,6 +69,7 @@ Dependency direction inside the package: auth and oidc use store; store imports 
 - `backend/tests/api/test_team_invites.py`
 - `backend/tests/api/test_user_delete.py`
 - `backend/tests/api/test_workspace.py`
+- `backend/tests/classroom/test_classroom.py`
 - `backend/tests/deployment/test_deployment_keys.py`
 - `backend/tests/deployment/test_deployment_logs.py`
 - `backend/tests/deployment/test_deployment_policy.py`

@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-classroom",
+  "version": "0.1.0",
+  "description": "A course in a project: assignments, students' progress, results and bundles.",
+  "kinds": [
+    "feature"
+  ],
+  "plugin_api": "2.5"
+}

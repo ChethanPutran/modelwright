@@ -3,15 +3,15 @@ orchestrator, ISS-0200) and the services built on them. Tests replace them with 
 
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 
 from backend.controllers.data_jobs_controller import DataJobsController
 from backend.core.engines.datasets.store import DatasetStore
 from backend.core.features.data_sources import DataSourceService, get_data_source_store
 from backend.core.features.labeling import LABELING, LabelingService, get_labeling_store
 from backend.core.platform.config import settings
-from backend.core.platform.features import FeatureUnavailableError, get_feature
 from backend.core.platform.job_progress import JobStarter
+from backend.dependencies.features import require_feature
 
 
 def get_data_jobs() -> JobStarter:
@@ -29,11 +29,7 @@ def get_labeling_service(
     datasets: DatasetStore = Depends(get_dataset_store), jobs: JobStarter = Depends(get_data_jobs)
 ) -> LabelingService:
     """The labeling plugin's service; 501 naming the plugin when it is not installed."""
-    try:
-        feature = get_feature(LABELING)
-    except FeatureUnavailableError as exc:
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, str(exc)) from exc
-    service: LabelingService = feature.service(get_labeling_store(), datasets, jobs)
+    service: LabelingService = require_feature(LABELING).service(get_labeling_store(), datasets, jobs)
     return service
 
 

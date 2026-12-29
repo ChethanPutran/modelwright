@@ -356,6 +356,13 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "Train one model over several simulated sites that share only their updates: FedAvg, FedProx, clipping and noise.",
         provides={"feature": {"federated": "Federated learning"}},
     ),
+    FirstPartyPlugin(
+        "classroom",
+        "Classroom",
+        "feature",
+        "A course in a project: assignments, students' progress and results, submissions linked to runs.",
+        provides={"feature": {"classroom": "Classroom"}},
+    ),
 )
 
 

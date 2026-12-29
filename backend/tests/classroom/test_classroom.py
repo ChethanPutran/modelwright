@@ -9,10 +9,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from first_party_plugins import without_plugin_entries
+from modelwright_classroom.service import ClassroomService
 
 from backend.api.routes import classroom as classroom_routes
 from backend.core.features.bundles.service import BundleExports
-from backend.core.features.classroom import ClassroomService, get_classroom_store, reset_classroom_store
+from backend.core.features.classroom import get_classroom_store, reset_classroom_store
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import store as identity
@@ -136,3 +138,16 @@ def test_bundles_publish_only_finished_exports_of_the_project(
         "/api/v1/classroom/assignments", json={**ASSIGNMENT, "starter_bundle_id": published.json()["id"]}
     ).json()
     assert starter["starter_bundle"]["title"] == "A3 starter"
+
+
+def test_without_the_plugin_the_course_is_kept_and_the_routes_name_it(client: TestClient) -> None:
+    _setup(client)
+    app.dependency_overrides.clear()  # the real dependency, which looks for the plugin
+    with without_plugin_entries("feature"):
+        refused = client.get("/api/v1/classroom")
+        assert refused.status_code == 501
+        assert refused.json()["detail"] == (
+            "Classroom is not available: install or enable the Classroom plugin on the Plugins screen"
+        )
+        assert client.put("/api/v1/classroom", json={"code": "X", "title": "Y"}).status_code == 501
+    assert len(client.get("/api/v1/classroom").json()["assignments"]) == 1
