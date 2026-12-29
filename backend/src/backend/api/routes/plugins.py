@@ -42,6 +42,7 @@ KIND_LABELS = {
     "stage": "Stages",
     "training_program": "Training programs",
     "training_backend": "Trainers",
+    "finetuning": "Fine-tuning",
     "modality": "Data types",
     "optimization": "Optimizations",
     "evaluator": "Evaluators",

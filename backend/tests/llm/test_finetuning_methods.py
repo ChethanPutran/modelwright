@@ -9,9 +9,8 @@ from typing import Any
 import pytest
 
 from backend.common.job_models import FinetuningJob
-from backend.core.engines.ml.alignment.config import METHODS
-from backend.core.engines.ml.alignment.models import AlignmentParams
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training.finetuning_methods import METHODS, AlignmentParams
 from backend.core.features.stages import finetuning
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 from backend.core.pipeline.engine.job_builder import build_job
@@ -38,7 +37,7 @@ def _patch(monkeypatch: pytest.MonkeyPatch, result: dict[str, Any]) -> list[Alig
         return {"metrics": {"train_loss": 0.5, "reward_mean": 0.8}, "parameters": {"trainable": 7}, **result}
 
     monkeypatch.setattr(finetuning, "enforce_project_quota", enforce)
-    monkeypatch.setattr(finetuning, "train_alignment", train)
+    monkeypatch.setattr(finetuning, "train_with_method", train)
     return seen
 
 
@@ -46,6 +45,7 @@ def test_the_form_lists_every_method_and_hides_what_a_method_ignores() -> None:
     stage = next(s for s in stage_catalog() if s["id"] == "finetuning")
     fields = {f["key"]: f for f in stage["fields"] + stage["advancedFields"]}
     assert [o["value"] for o in fields["method"]["options"]] == list(METHODS)
+    assert not any(o.get("disabled") for key in ("method", "strategy_type") for o in fields[key]["options"])
     assert fields["method"]["default"] == "sft"
     assert "dpo" not in fields["num_generations"]["showWhen"]["method"]
     assert fields["checkpoint_steps"]["showWhen"] == {"method": ["sft"]}
@@ -70,6 +70,10 @@ async def test_settings_a_method_cannot_honour_are_refused(tmp_path: Path, monke
     handler = finetuning.FinetuningHandler()
     with pytest.raises(ValueError, match="checkpoint_steps"):
         await handler.execute(_job(tmp_path, method="dpo", checkpoint_steps=5))
+    with pytest.raises(ValueError, match="works with the SFT method only"):
+        await handler.execute(_job(tmp_path, method="dpo", strategy_type="prefix_tuning"))
+    with pytest.raises(ValueError, match="work with the SFT method"):
+        await handler.execute(_job(tmp_path, method="dpo", strategy_type="full", unfreeze_every=2))
     with pytest.raises(ValueError, match="writes text"):
         await handler.execute(_job(tmp_path, method="dpo", model_type="bert"))
     with pytest.raises(ValueError, match="judge_model"):

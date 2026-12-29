@@ -18,6 +18,7 @@ some earlier stage of the pipeline must produce before the builder lets this sta
 
 from __future__ import annotations
 
+from collections.abc import Container
 from typing import Any, get_args
 
 from pydantic import BaseModel
@@ -338,6 +339,17 @@ def _missing_programs() -> list[dict[str, Any]]:
         _opt(name, label, disabled=True, note=install_hint(plugin))
         for name, label, plugin in provided("training_program")
         if name not in PROGRAMS
+    ]
+
+
+def _missing_finetuning(kind: str, here: Container[str]) -> list[dict[str, Any]]:
+    """The fine-tuning methods or strategies of first-party plugins that are not installed, disabled, with the plugin."""
+    from backend.core.platform.first_party import install_hint, provided
+
+    return [
+        _opt(name, label, disabled=True, note=install_hint(plugin))
+        for name, label, plugin in provided(kind)
+        if name not in here
     ]
 
 
@@ -978,18 +990,12 @@ def _training() -> dict[str, Any]:
 
 
 def _finetuning() -> dict[str, Any]:
-    from backend.core.engines.ml.alignment.config import METHODS, REWARD_SOURCES, methods_of
-    from backend.core.engines.ml.modalities.text.adapters import (
-        LOW_RANK,
-        PROMPTS,
-        QLORA_HINT,
-        STRATEGIES,
-        qlora_available,
-    )
+    from backend.core.engines.ml.modalities.text.adapters import PROMPTS, STRATEGIES
     from backend.core.engines.ml.training.finetuning_config import FinetuningConfig as C
+    from backend.core.engines.ml.training.finetuning_methods import METHODS, REWARD_SOURCES, methods_of
 
     sampled = {"method": methods_of("rollout")}
-    low_rank = {"strategy_type": list(LOW_RANK)}
+    low_rank = {"strategy_type": [k for k in STRATEGIES if STRATEGIES.get(k).low_rank]}
 
     def setting(key: str, label: str, type_: str = "number", **extra: Any) -> dict[str, Any]:
         help_text = C.model_fields[key].description
@@ -1013,17 +1019,18 @@ def _finetuning() -> dict[str, Any]:
                 helperText="Empty = previous model step, or the model name below",
             ),
             _field("model_name", "…or Hugging Face model", "text", placeholder="e.g., distilgpt2"),
-            setting("method", "Method", "select", options=[_opt(k, spec.label) for k, spec in METHODS.items()]),
+            setting(
+                "method", "Method", "select",
+                options=[_opt(k, METHODS.get(k).label) for k in METHODS] + _missing_finetuning("finetuning_method", METHODS),
+            ),
             _field(
                 "strategy_type",
                 "Strategy",
                 "select",
                 default="lora",
-                options=[
-                    _opt(k, label, disabled=k == "qlora" and not qlora_available()) for k, label in STRATEGIES.items()
-                ],
-                helperText="Preference and reinforcement learning train with LoRA or the full model"
-                + ("" if qlora_available() else f". {QLORA_HINT}"),
+                options=[_opt(k, STRATEGIES.get(k).label) for k in STRATEGIES]
+                + _missing_finetuning("finetuning_strategy", STRATEGIES),
+                helperText="Preference and reinforcement learning train with LoRA or the full model",
             ),
             _field("dataset", "Dataset", "artifact", accept=["clean_data", "raw_data"], helperText=UPSTREAM_DATA),
             setting(

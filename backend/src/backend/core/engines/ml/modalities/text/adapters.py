@@ -1,56 +1,68 @@
 """Ways to fine-tune a language model while changing few of its weights, or none.
 
 ``lora``    low-rank layers beside the attention projections, merged into the model before it is saved
-``qlora``   the same on a base model held in 4 bits; the adapters are merged into the full-precision base afterwards
 ``prompt_tuning``, ``prefix_tuning``   learned positions in front of every text (``runtime/prompt_runtime.py``)
+
+Plugins add strategies (``register_finetuning_strategy``): QLoRA, LoRA on a base model held in 4 bits, is in
+``modelwright-llm``.
 """
 
 from __future__ import annotations
 
-import importlib.util
-from typing import TYPE_CHECKING, Any, cast
+from dataclasses import dataclass
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
 
+from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.runtime.prompt_runtime import KINDS, PromptedLM
+from backend.core.platform.first_party import install_hint, provider
 
 if TYPE_CHECKING:
     import torch
     from transformers import PreTrainedModel
 
-STRATEGIES = {
-    "lora": "LoRA (small adapters, merged on save)",
-    "full": "Full fine-tune",
-    "qlora": "QLoRA (LoRA on a 4-bit base model)",
-    "prompt_tuning": "Prompt tuning (learned words before every text)",
-    "prefix_tuning": "Prefix tuning (learned context in every layer)",
-}
-LOW_RANK = ("lora", "qlora")
 PROMPTS = KINDS
-QUANTIZER = "bitsandbytes"
-QLORA_HINT = (
-    f"QLoRA needs the {QUANTIZER} package on the server: uv sync --extra qlora (with the extras already in use)"
-)
 
 
-def qlora_available() -> bool:
-    return importlib.util.find_spec(QUANTIZER) is not None
+@dataclass(frozen=True)
+class Strategy:
+    """What of the model trains."""
+
+    id: str
+    label: str
+    low_rank: bool = False  # trains LoRA adapters, which are merged before the model is saved
+    # "package.module:function" (device -> ``from_pretrained`` arguments) of a base model held in fewer bits; the
+    # adapters are then merged into the base in its own precision.
+    load_options: str = ""
 
 
-def four_bit_options(device: torch.device) -> dict[str, Any]:
-    """``from_pretrained`` arguments that load a model in 4 bits on ``device``."""
-    import torch
-    from transformers import BitsAndBytesConfig
+STRATEGIES: Registry[Strategy] = Registry("fine-tuning strategy")
+for _strategy in (
+    Strategy("lora", "LoRA (small adapters, merged on save)", low_rank=True),
+    Strategy("full", "Full fine-tune"),
+    Strategy("prompt_tuning", "Prompt tuning (learned words before every text)"),
+    Strategy("prefix_tuning", "Prefix tuning (learned context in every layer)"),
+):
+    STRATEGIES.register(_strategy.id, _strategy)
 
-    if not qlora_available():
-        raise ValueError(QLORA_HINT)
-    if device.type == "cpu":
-        compute = torch.float32
-    else:
-        compute = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-    build = cast(Any, BitsAndBytesConfig)  # untyped in transformers
-    config = build(
-        load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=compute
-    )
-    return {"quantization_config": config, "device_map": {"": device}}
+
+def get_strategy(name: str) -> Strategy:
+    """The strategy; ValueError naming the first-party plugin that brings it when it is not here."""
+    if name in STRATEGIES:
+        return STRATEGIES.get(name)
+    plugin = provider("finetuning_strategy", name)
+    if plugin is not None:
+        raise ValueError(f"To train with {plugin.provides['finetuning_strategy'][name]!r}, {install_hint(plugin)}")
+    raise ValueError(f"Fine-tuning strategy {name!r} is not supported; use one of {', '.join(STRATEGIES)}")
+
+
+def load_options(strategy: Strategy, device: torch.device) -> dict[str, Any] | None:
+    """The ``from_pretrained`` arguments of a strategy that holds the base model in fewer bits, else None."""
+    if not strategy.load_options:
+        return None
+    module, _, function = strategy.load_options.partition(":")
+    options: dict[str, Any] = getattr(import_module(module), function)(device)
+    return options
 
 
 def with_prompt(

@@ -339,6 +339,11 @@ Unified autoregressive, Unified diffusion and Multimodal masked generator with t
 painter. The Audio and Video plugins need it: installing one of them installs it too, and it cannot be switched off while
 one of them is on. Models you have already trained keep working.
 
+**Language-model tuning** brings the Fine-tuning methods that learn from preferences and rewards (DPO to RLOO), the QLoRA
+strategy, the data steps Judge answers and Filter answer pairs, and the templates Preference tuning (DPO), RLHF with PPO and
+Correct answers with GRPO with their samples. Fine-tuning on example texts, with LoRA, the full model or a learned prompt,
+needs no plugin.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -521,7 +526,7 @@ Add an **Evaluation** step to score the model (BLEU-4, CIDEr, perplexity, exact 
 
 ## Teaching a language model from preferences and rewards
 
-The **Fine-tuning** step has a **Method**. *SFT* learns from example texts; the others start from a model that already writes text.
+The **Fine-tuning** step has a **Method**. *SFT* learns from example texts; the others start from a model that already writes text and need the **Language-model tuning** plugin (see [Plugins](#plugins)).
 
 | Method | Learns from | Rows in the dataset |
 |---|---|---|
@@ -547,7 +552,7 @@ The Fine-tuning step's *Strategy* says what is trained. With the SFT method you 
 | Strategy | What trains | Good for |
 |---|---|---|
 | LoRA | small layers beside the attention, merged into the model at the end | the usual choice |
-| QLoRA | the same, with the model held in 4 bits meanwhile | a model that hardly fits in memory; the server needs `uv sync --extra qlora` |
+| QLoRA | the same, with the model held in 4 bits meanwhile | a model that hardly fits in memory; needs the **Language-model tuning** plugin |
 | Prompt tuning, prefix tuning | a few learned words, or context in every layer; the model stays as it is | small steering of a good model |
 | Full | everything | a small model or a lot of data |
 
@@ -563,9 +568,9 @@ The welcome page (help menu → **Getting started**) offers a sample project for
 |---|---|---|---|
 | Shapes, House prices, Tiny stories | images, table, text | classify, predict a number, write text | minutes |
 | Power demand (Time series plugin), Low and high tones (Audio plugin) | series, audio | forecast the next hour, tell sounds apart | under a minute |
-| Friendly answers | preferences | DPO: rude answers disappear | about a minute |
-| Friendly answers, by reward | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
-| Sums | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
+| Friendly answers (Language-model tuning plugin) | preferences | DPO: rude answers disappear | about a minute |
+| Friendly answers, by reward (same plugin) | preferences | RLHF: example answers, reward model, PPO | about 2 minutes |
+| Sums (same plugin) | questions with answers | GRPO: right answers rise from about 1 in 5 to 3 in 4 | about 3 minutes |
 | Date formats | text pairs | an encoder-decoder rewrites text | about 7 minutes; 99 of 100 dates come out right |
 | Shape painter (Generative models plugin) | images | a diffusion Transformer draws rough shapes from noise | about 7 minutes; watch the pictures on the run page |
 | Captioned shapes (Vision plugin) | images and text | fine-tune SmolVLM to describe pictures | needs a download; a GPU is advised |

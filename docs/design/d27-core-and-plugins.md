@@ -70,7 +70,7 @@ Names drop the `modelwright-` prefix here.
 | `graph` | Graph networks (done: `plugins/modelwright-graph`) |
 | `3d` | Point clouds (done: `plugins/modelwright-3d`) |
 | `timeseries` | Forecasting (done: `plugins/modelwright-timeseries`); backtests are still to build |
-| `llm` | DPO, PPO, GRPO and the other alignment methods, QLoRA, AI judges, distillation of language models (`ml/alignment`, the QLoRA parts of fine-tuning) |
+| `llm` | DPO, PPO, GRPO and the other preference and reward methods, QLoRA, AI judges and the data steps that make answer pairs, three pipelines with samples (done: `plugins/modelwright-llm`). The settings of the methods stay in the core, because saved pipelines hold them; so do SFT and the other strategies. Distillation of language models is still to build (today's distillation is for Model Studio graphs and stays in the core) |
 | `rl`, `robotics`, `sciml` | New, as planned in `TODO.md` |
 
 The generative plugin is what `video` and `audio` build on: both require it (§9).
@@ -106,9 +106,10 @@ language-model service, so sending data out is installed on purpose), and the ne
 | Kind | What a plugin registers | Needed by |
 |---|---|---|
 | `modality` | A data type: reader, featurize step, form fields, icon | every domain plugin |
-| `training_program` | An entry of `PROGRAMS` | generative, llm, rl, sciml |
+| `training_program` | An entry of `PROGRAMS` | generative, rl, sciml |
 | `stage` | A pipeline stage: config model, handler, inputs and outputs for the artifact resolver, catalog entry | rl, robotics |
 | `training_backend` | An entry of `BACKENDS`: a way to build and train models (plugin API 2.1) | vision |
+| `finetuning` | A method or a strategy of the Fine-tuning step (plugin API 2.3) | llm |
 | `optimization` | An optimization type | onnx |
 | `execution_backend` | A way to run steps (local is built in) | distributed |
 | `storage_backend` | An artifact store (local is built in) | cloud |
@@ -117,7 +118,7 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.2, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `optimization`,
+Built so far (plugin API 2.3, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 
@@ -169,7 +170,7 @@ draws them below the run's pictures; a viewer this platform does not have shows 
    plugin's sample; and every process that reads a graph loads the plugins first (pipeline workers, and the processes of
    a run on several GPUs through `distributed.PROCESS_SETUP`). The drawings of guided projects stay in the core (§6).
 3. **The domains**, from the most separate to the most entangled: graph, 3d, timeseries, audio, video, vision,
-   generative, llm. Then data, compute and team features.
+   generative, llm (all done, 2026-12-29). Then data, compute and team features.
 4. **`rl`, `robotics` and `sciml`** are new and are built as plugins from the start, after step 1.
 
 Each move is one pull request with its tests, and the platform works between any two of them.

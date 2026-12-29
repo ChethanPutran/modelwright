@@ -36,7 +36,7 @@ SHORT: dict[str, dict[str, Any]] = {
 # The modules with the samples of the plugins whose content came from the core (D27 step 3). The vision plugin's is not
 # here: it needs a pretrained model from the Hub.
 PLUGIN_SAMPLES = {"modelwright-graph": "content", "modelwright-timeseries": "content", "modelwright-audio": "samples",
-                  "modelwright-video": "samples", "modelwright-generative": "samples"}  # fmt: skip
+                  "modelwright-video": "samples", "modelwright-generative": "samples", "modelwright-llm": "samples"}  # fmt: skip
 
 
 def _plugin_samples() -> list[Any]:

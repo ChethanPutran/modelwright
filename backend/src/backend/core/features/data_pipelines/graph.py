@@ -22,6 +22,7 @@ import yaml
 from backend.core.features.data_pipelines import frameworks
 from backend.core.features.data_pipelines.rows import Row, StepError
 from backend.core.features.data_pipelines.steps import STEPS, StepDef
+from backend.core.platform.first_party import install_hint, provider
 
 
 class DocumentError(ValueError):
@@ -40,6 +41,10 @@ def nodes_by_id(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def step_of(node: dict[str, Any]) -> StepDef:
     step = STEPS.get(str(node.get("step")))
     if step is None:
+        plugin = provider("data_step", str(node.get("step")))
+        if plugin is not None:
+            label = plugin.provides["data_step"][str(node.get("step"))]
+            raise DocumentError(f"Step {node.get('id')!r}: for {label!r}, {install_hint(plugin)}", str(node.get("id")))
         raise DocumentError(
             f"Step {node.get('id')!r}: unknown step type {node.get('step')!r}; use one from GET /data-pipelines/steps "
             "(a step a plugin adds needs the plugin enabled)",

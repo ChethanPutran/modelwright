@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import Field
 
-from backend.core.engines.ml.alignment.config import AlignmentSettings
+from backend.core.engines.ml.training.finetuning_methods import AlignmentSettings
 
 
 @dataclass

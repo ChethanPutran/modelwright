@@ -545,9 +545,10 @@ with epoch and failure markers and this machine's limits in local mode (ISS-0139
 
 ## 15. Preference and reinforcement learning on language models (built 2026-12-27)
 
-`core/engines/ml/alignment` trains with DPO, IPO, SimPO, ORPO, KTO, a reward model, PPO, GRPO, Dr. GRPO, GSPO and RLOO.
-The Fine-tuning stage calls it when `method` is not "sft"; `FinetuningConfig` inherits `AlignmentSettings`, and `METHODS`
-is the registry the form, the validation and the dispatch read.
+The plugin `modelwright-llm` trains with DPO, IPO, SimPO, ORPO, KTO, a reward model, PPO, GRPO, Dr. GRPO, GSPO and RLOO
+(in the core until 2026-12-29). It registers a `FinetuningMethod` for each in `METHODS`
+(`ml/training/finetuning_methods.py`), which the form and the Fine-tuning stage read; only "sft" is built in. The settings
+(`AlignmentSettings`, which `FinetuningConfig` inherits) stay in the core, because saved pipelines hold them.
 
 - **Own loops, not TRL.** The objectives are short functions of log-probabilities (`losses.py`) tested against values
   worked out by hand. There are two loops: `preference.py` for compared answers and `rollout.py` for sampled ones. They
@@ -620,8 +621,8 @@ is the registry the form, the validation and the dispatch read.
 - **Strategies** (`modalities/text/adapters.py`, also the options of the form): `lora`, `full`, `qlora`, `prompt_tuning`,
   `prefix_tuning`. Preference and reinforcement learning take `lora` and `full`; the others are refused there.
 - **QLoRA:** the base model is loaded in 4 bits (NF4, double quantization) and LoRA trains on top. The adapters are then
-  merged into the full-precision base, because merging into 4-bit weights would round them. Needs the `qlora` extra
-  (`bitsandbytes`); without it the option is off and says what to install.
+  merged into the full-precision base, because merging into 4-bit weights would round them. A `Strategy` that the plugin
+  `modelwright-llm` registers, with its package `bitsandbytes`; without the plugin the option is off and names it.
 - **Prompt and prefix tuning** (`runtime/prompt_runtime.py`): only the learned positions train. They cannot be merged, so
   the folder has the learned tensor and the tokenizer, with a copy of the base model in `base/` and no `config.json` of its
   own: a loader that does not know the layout fails instead of running the base model without its prompt. Evaluation, batch

@@ -13,9 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from backend.core.engines.ml.alignment import data, losses
-from backend.core.engines.ml.alignment.models import (
-    AlignmentParams,
+from modelwright_llm import data, losses
+from modelwright_llm.models import (
     Pace,
     Reference,
     batches,
@@ -29,8 +28,9 @@ from backend.core.engines.ml.alignment.models import (
     summary,
     with_lora,
 )
-from backend.core.engines.ml.alignment.rewards import reward_function
+from modelwright_llm.rewards import reward_function
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training.finetuning_methods import AlignmentParams
 
 if TYPE_CHECKING:
     import torch

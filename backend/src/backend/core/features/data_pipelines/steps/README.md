@@ -20,13 +20,13 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 - `image_steps.py`: Image transform steps (Pillow): remove bad files, labels from a CSV, resize + normalise, centre crop, augment.
 - `join.py`: The Join step: the rows of two inputs matched on key columns, side by side (a table join).
 - `output.py`: The output step: names the dataset a build writes and its format. Planning it checks the settings against its input; ``core/features/data_pipelines/writer.py`` writes the files during a build.
-- `preference_steps.py`: Steps that make data for supervised and preference fine-tuning: join columns into a training text, let a language model judge which of two answers is better (RLAIF), and drop pairs that teach nothing.
 - `sources.py`: Source steps: an image folder or a table file, from an uploaded dataset or a folder steps may read.
 - `split.py`: The split step: train / validation / test, stratified by a label column, reproducible by its seed.
 - `synthetic.py`: Synthetic data step: new rows made from existing ones, deterministic for a seed.
 - `table_clean.py`: Table cleaning steps: drop or fill missing values, rename columns, sort rows, change a column's type.
 - `table_steps.py`: Table transform steps: filter rows, select columns, remove duplicate rows. They act on every row's ``fields``, so they also work on the values of image rows (file, label, split).
 - `text_steps.py`: Text steps: clean texts, filter them by length and language, remove near duplicates, split them into chunks.
+- `text_template.py`: Join columns into one text, for example a question and its answer as a training example.
 - `url_filter.py`: Filter by domain: drops (or keeps only) the rows whose URL is on a list of domains, such as a blacklist of web crawl hosts. A domain also covers its subdomains: ``example.com`` matches ``news.example.com``.
 
 ### Used by other packages (its public interface)
@@ -35,7 +35,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Depends on
 
-`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.alignment`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
+`engines.data_generation`, `engines.data_generation.kinds`, `engines.datasets`, `engines.ml.modalities.image`, `engines.ml.modalities.text`, `engines.ml.runtime`
 
 ### Imported by
 
@@ -56,10 +56,12 @@ None.
 - `backend/tests/data_pipelines/test_generator_llm_step.py`
 - `backend/tests/data_pipelines/test_generator_step.py`
 - `backend/tests/data_pipelines/test_pandas_stop.py`
-- `backend/tests/data_pipelines/test_preference_steps.py`
 - `backend/tests/data_pipelines/test_spark_text_steps.py`
 - `backend/tests/data_pipelines/test_text_steps.py`
+- `backend/tests/data_pipelines/test_text_template.py`
 - `backend/tests/data_pipelines/test_url_filter.py`
 - `backend/tests/data_pipelines/test_web_text_plugin.py`
+- `backend/tests/first_party_plugins.py`
+- `backend/tests/llm/test_preference_steps.py`
 
 <!-- module-facts:end -->

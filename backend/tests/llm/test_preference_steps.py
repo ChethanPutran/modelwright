@@ -1,4 +1,4 @@
-"""Steps for fine-tuning data: a text template, a model that judges two answers (RLAIF) and a pair filter."""
+"""Steps for fine-tuning data: a model that judges two answers (RLAIF) and a pair filter."""
 
 from __future__ import annotations
 
@@ -8,14 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from data_pipelines.test_engine import context, store  # noqa: F401  (a fixture)
+from modelwright_llm import data
+from modelwright_llm.steps import PREVIEW_PAIRS
 
 from backend.core.engines.datasets.store import DatasetStore
-from backend.core.engines.ml.alignment import data
 from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps import STEPS
-from backend.core.features.data_pipelines.steps.preference_steps import PREVIEW_PAIRS
-
-from .test_engine import context, store  # noqa: F401  (a fixture)
 
 ROWS = [
     {"prompt": "2 + 2?", "answer_a": "5", "answer_b": "4"},
@@ -32,7 +31,7 @@ def ctx(store: DatasetStore) -> RunContext:
 @pytest.fixture
 def judge(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     """A judge that knows the right answers; returns how many pairs it was asked for."""
-    from backend.core.engines.ml.alignment import judge as module
+    from modelwright_llm import judge as module
 
     asked: list[int] = []
 
@@ -51,15 +50,6 @@ def _run(step: str, rows: list[dict[str, Any]], ctx: RunContext, **settings: Any
     spec = STEPS[step]
     assert spec.run is not None
     return spec.run("n", spec.parse("n", settings), [Row(id=str(i), fields=r) for i, r in enumerate(rows)], ctx)
-
-
-def test_the_template_joins_columns_and_names_a_missing_one(ctx: RunContext) -> None:
-    result = _run("text_template", [{"q": "Why?", "a": None}], ctx, template="{q} -> {a}!", column="t")
-    assert result.rows[0].fields == {"q": "Why?", "a": None, "t": "Why? -> !"}
-    with pytest.raises(StepError, match="'nope'"):
-        _run("text_template", [{"q": "Why?"}], ctx, template="{nope}")
-    with pytest.raises(StepError, match="in braces"):
-        _run("text_template", [{"q": "Why?"}], ctx, template="nothing")
 
 
 def test_the_judge_writes_pairs_the_preference_methods_read(ctx: RunContext, judge: list[int]) -> None:

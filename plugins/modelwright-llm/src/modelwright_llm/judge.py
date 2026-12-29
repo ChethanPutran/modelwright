@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, cast
 
-from backend.core.engines.ml.alignment.data import encode_prompt
-from backend.core.engines.ml.alignment.models import device_of, forward, load_model, load_tokenizer
+from modelwright_llm.data import encode_prompt
+from modelwright_llm.models import device_of, forward, load_model, load_tokenizer
 
 if TYPE_CHECKING:
     from transformers import PreTrainedTokenizerBase

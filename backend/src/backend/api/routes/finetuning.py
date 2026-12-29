@@ -233,7 +233,7 @@ async def get_finetuning_logs(
 async def get_strategies() -> ListResourcesResponse:
     """Get available fine-tuning strategies"""
     return ListResourcesResponse(
-        items=[{"name": name, "description": label} for name, label in STRATEGIES.items()],
+        items=[{"name": name, "description": STRATEGIES.get(name).label} for name in STRATEGIES],
         user_id=None,
         status="success",
         message="Available fine-tuning strategies retrieved successfully",

@@ -18,11 +18,13 @@ from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
 from backend.core.engines.ml.evaluation.metrics import Metric, add_metric
 from backend.core.engines.ml.modalities import MODALITIES, Modality
+from backend.core.engines.ml.modalities.text.adapters import STRATEGIES, Strategy
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, OptimizationMethod
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
+from backend.core.engines.ml.training.finetuning_methods import METHODS, FinetuningMethod
 from backend.core.engines.ml.training.programs import PROGRAMS, ProgramSpec
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
 from backend.core.features.data_pipelines.frameworks import DataFramework, register_framework
@@ -154,6 +156,17 @@ class PluginContext:
         is imported when a step trains one of its tasks on one of its data types."""
         self._require_kind("training_backend")
         self._add(BACKENDS, backend.name, backend)
+
+    def register_finetuning_method(self, method: FinetuningMethod) -> None:
+        """Add a way to learn from the dataset (kind ``finetuning``): the Fine-tuning step's Method lists it, and its
+        ``trainer`` (``"package.module:function"``) is imported when a step runs it."""
+        self._require_kind("finetuning")
+        self._add(METHODS, method.id, method)
+
+    def register_finetuning_strategy(self, strategy: Strategy) -> None:
+        """Add a choice of what trains (kind ``finetuning``): the Fine-tuning step's Strategy lists it."""
+        self._require_kind("finetuning")
+        self._add(STRATEGIES, strategy.id, strategy)
 
     def register_optimization(self, method: OptimizationMethod) -> None:
         """Add an optimization method (kind ``optimization``): the Optimization step lists it after the built-in ones
