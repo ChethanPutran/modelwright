@@ -170,9 +170,10 @@ draws them below the run's pictures; a viewer this platform does not have shows 
   code moves, so saved pipelines, graphs and models open as before.
 - **A missing plugin is named.** A pipeline, graph, model or sample that needs a plugin which is not installed says
   which one, on its page and in the API's error, instead of failing with an unknown id.
-- **One install for most people.** A meta-package `modelwright` installs the core and the common plugins (generative,
-  vision, audio, video, graph, llm, scrapers, datagen, onnx); `modelwright-core` alone is for small installs. The Docker
-  image keeps its `PLUGINS` build argument.
+- **One install for most people.** The backend's extra `common` installs the common plugins (generative, vision, audio,
+  video, graph, llm, scrapers, hubs, datagen, onnx), and `scripts/start_backend.sh` uses it; without it the core alone is
+  installed. It is an extra and not a package `modelwright`: the platform is installed from this repository, that name is
+  taken on PyPI, and it is the import name of the SDK. The Docker image keeps its `PLUGINS` build argument.
 - **The plugin API version** goes to 2.0 with the new kinds. Plugins written for 1.0 keep loading.
 
 ## 8. Order
@@ -209,7 +210,7 @@ Each move is one pull request with its tests, and the platform works between any
    `graph_template`).
 2. **Repository layout:** the plugins stay in this repository's `plugins/` folder, tested by the same CI. Default: yes,
    until someone outside the project writes one.
-3. **Where tests live:** with the plugin's code. The core's CI runs the tests of the plugins that ship in the
-   meta-package. Default: yes.
+3. **Where tests live:** with the plugin's code. The core's CI runs the tests of the plugins in the
+   extra `common`. Default: yes.
 4. **Releases:** one version for the core and the first-party plugins, or a version each. Default: one version while
    they live in one repository.

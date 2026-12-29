@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from backend.core.platform.first_party import FIRST_PARTY
+
 ROOT = Path(__file__).resolve().parents[3]
 EXTRAS = set(
     tomllib.loads((ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
@@ -38,3 +40,14 @@ def test_the_plugins_of_the_images_have_an_extra(path: str, pattern: str) -> Non
     for names in lists:
         missing = {name for name in names.split() if f"plugin-{name}" not in EXTRAS}
         assert not missing, f"{path} installs unknown plugins: {sorted(missing)}"
+
+
+def test_the_start_script_installs_the_common_plugins() -> None:
+    script = (ROOT / "scripts" / "start_backend.sh").read_text(encoding="utf-8")
+    assert '--extra "${PLUGIN_EXTRA:-common}"' in script
+    project = tomllib.loads((ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    (common,) = project["optional-dependencies"]["common"]
+    match = re.fullmatch(r"backend\[([\w,-]+)\]", common)
+    assert match
+    names = match[1].split(",")
+    assert set(names) <= {plugin.extra for plugin in FIRST_PARTY}
