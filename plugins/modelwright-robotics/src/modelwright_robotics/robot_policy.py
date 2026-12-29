@@ -18,8 +18,8 @@ from typing import Any
 import numpy as np
 import torch
 
-from modelwright_robotics import smolvla
-from modelwright_robotics.networks import Policy, instruction_input
+from modelwright_robotics import smolvla, world_model
+from modelwright_robotics.networks import Policy, instruction_input, instruction_vector
 
 KIND = "robot_policy"
 CONFIG_FILE, WEIGHTS_FILE = "config.json", "weights.safetensors"
@@ -45,6 +45,8 @@ class PolicyConfig:
     source: str  # where the demonstrations came from, such as simulation:block_pusher
     options: dict[str, Any] = field(default_factory=dict)  # the simulated robot's options in the demonstrations
     metrics: dict[str, Any] = field(default_factory=dict)
+    reward_mean: float = 0.0  # of the demonstrations, for a world model
+    reward_std: float = 1.0
     base: str = ""  # the pretrained model it was fine-tuned from, with its commit
 
 
@@ -60,6 +62,28 @@ def state_columns(names: list[str], observation: str) -> list[int]:
 def build(config: PolicyConfig, action_size: int) -> Policy:
     cameras = 0 if config.observation == "state" else len(config.cameras)
     return Policy(config.method, len(config.state_columns), action_size, cameras, config.chunk, config.image_size)
+
+
+def build_world_model(config: PolicyConfig, action_size: int) -> world_model.WorldModel:
+    cameras = 0 if config.observation == "state" else len(config.cameras)
+    return world_model.WorldModel(len(config.state_columns), action_size, cameras, config.image_size)
+
+
+class Planner:
+    """A world model with the ``act`` of ``networks.Policy``: every chunk is the best plan it can imagine."""
+
+    def __init__(self, config: PolicyConfig, weights: dict[str, torch.Tensor], action_size: int) -> None:
+        self.net, self.horizon = build_world_model(config, action_size), config.chunk
+        self.net.load_state_dict(weights)
+        self.net.eval()
+        mean, std = torch.tensor(config.action_mean), torch.tensor(config.action_std)
+        unlimited = torch.full_like(mean, float("inf"))
+        self.low = -unlimited if config.action_low is None else (config.action_low - mean) / std
+        self.high = unlimited if config.action_high is None else (config.action_high - mean) / std
+
+    def act(self, state: torch.Tensor, images: list[torch.Tensor], words: torch.Tensor,
+            generator: torch.Generator | None = None) -> torch.Tensor:  # fmt: skip
+        return self.net.plan(state, images, words, self.horizon, self.low, self.high, generator)[None]
 
 
 def save_smolvla(folder: Path, config: PolicyConfig, net: smolvla.SmolVLA, tokenizer: Path) -> None:
@@ -102,11 +126,13 @@ class RobotPolicy:
             raise ValueError(f"{folder} holds no robot policy: connect a Learn from demonstrations step")
         self.config = PolicyConfig(**raw)
         weights, actions = load_file(str(folder / WEIGHTS_FILE)), len(self.config.action_mean)
-        self.net: Policy | SmolVLAActor
+        self.net: Policy | SmolVLAActor | Planner
         self.encode: Callable[[str], list[Any]]
         if self.config.method == smolvla.METHOD:
             self.net = SmolVLAActor(folder, weights, self.config.chunk, actions)
             self.encode = self.net.words
+        elif self.config.method == world_model.METHOD:
+            self.net, self.encode = Planner(self.config, weights, actions), instruction_vector
         else:
             self.net = build(self.config, actions)
             self.net.load_state_dict(weights)

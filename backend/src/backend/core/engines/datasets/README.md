@@ -110,6 +110,7 @@ The current implementation is intentionally lightweight in places. When adding p
 - `backend/tests/rl/test_rl_offline_content.py`
 - `backend/tests/rl/test_rl_plugin.py`
 - `backend/tests/robotics/test_robotics_plugin.py`
+- `backend/tests/robotics/test_robotics_world_model.py`
 - `backend/tests/security/test_projects.py`
 
 <!-- module-facts:end -->

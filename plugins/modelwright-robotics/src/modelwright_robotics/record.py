@@ -72,6 +72,7 @@ def record(config: RecordDemonstrationsSettings, context: StageContext) -> dict[
                     action, options)  # fmt: skip
     writer = DemoWriter(folder, meta)
     rng = np.random.default_rng(config.seed)
+    noisy = config.policy == "scripted" and config.action_noise > 0
     limit = min(config.max_steps, spec.max_episode_steps)
     replayed: list[dict[str, Any]] = []
     first_pictures: list[str] = []
@@ -79,7 +80,7 @@ def record(config: RecordDemonstrationsSettings, context: StageContext) -> dict[
         wait_or_stop(context.hooks, "recording demonstrations")
         env: Any = make_environment(config.environment, options)
         observation, _ = env.reset(seed=config.seed + episode)
-        states, actions, rewards = [], [], []
+        states, actions, rewards, done_actions = [], [], [], []
         images: dict[str, list[np.ndarray]] = {name: [] for name in cameras}
         done = False
         for t in range(limit):
@@ -92,8 +93,9 @@ def record(config: RecordDemonstrationsSettings, context: StageContext) -> dict[
             states.append(observation)
             actions.append(act)
             carried_out = act
-            if config.policy == "scripted" and config.action_noise > 0:  # the label stays the scripted action
+            if noisy:  # the label stays the scripted action
                 carried_out = list(np.clip(np.asarray(act) + rng.normal(0, config.action_noise, len(act)), -1, 1))
+            done_actions.append(carried_out)
             observation, reward, done, truncated, _ = env.step(carried_out)
             rewards.append(reward)
             if replayed and episode == 0 and t < REPLAY_FRAMES:
@@ -101,7 +103,8 @@ def record(config: RecordDemonstrationsSettings, context: StageContext) -> dict[
             if done or truncated:
                 break
         writer.add(env.instruction, np.asarray(states), np.asarray(actions),
-                   {k: np.stack(v) for k, v in images.items()}, np.asarray(rewards), bool(done))  # fmt: skip
+                   {k: np.stack(v) for k, v in images.items()}, np.asarray(rewards), bool(done),
+                   np.asarray(done_actions) if noisy else None)  # fmt: skip
         if episode < 4:  # noqa: PLR2004
             first_pictures += [
                 _save(images[name][0], context.output_dir, f"first/{episode}_{name}.png") for name in cameras

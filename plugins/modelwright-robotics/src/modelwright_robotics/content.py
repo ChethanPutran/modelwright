@@ -1,7 +1,7 @@
 """The plugin's ready pipelines, samples and guided project (kind ``content``), in the template gallery's "Robots"
 group.
 
-Every pipeline records its own demonstrations from the simulated arm, so none needs a dataset. All but the last run on a
+Every pipeline records its own demonstrations from the simulated arm, so none needs a dataset. All but SmolVLA's run on a
 CPU in a few minutes and need no download: the pictures are 32 pixels square and the networks small. "Fine-tune SmolVLA"
 downloads a pretrained model and is meant for a GPU, so it has no sample project.
 """
@@ -109,7 +109,27 @@ SMOLVLA = TemplateDef(
     ],
 )
 
-ON_A_CPU = (PUSH, CHUNKS, DIFFUSION, VLA)
+WORLD = TemplateDef(
+    id="robot_world_model",
+    name="Imagine, then act",
+    summary="The arm learns what its actions lead to, and plans by imagining.",
+    description="Records 100 demonstrations with a lot of noise on the arm's moves, so it sees what goes wrong too, and "
+    "learns a world model from them: what each action does to the blocks, the reward and the cameras' pictures. To act, "
+    "the arm imagines hundreds of short futures and starts the best. The run shows a film of what happened next to what "
+    "the model expected.",
+    modality=ROBOTS,
+    tags=["robot learning", "world model", "planning", "model-based"],
+    chips=["Record", "Imagine", "Evaluate"],
+    source="Demonstrations of the simulated arm's scripted controller (built into the plugin)",
+    estimate="About 10 minutes on a CPU",
+    steps=[
+        TemplateStepDef(key="record", stage="record_demonstrations", kind="data", config={**RECORD, "action_noise": 0.8}),
+        TemplateStepDef(key="learn", stage="learn_world_model", kind="train", config={"epochs": 15}),
+        TemplateStepDef(key="evaluate", stage="evaluate_robot_policy", kind="eval", config=dict(EVALUATE)),
+    ],
+)
+
+ON_A_CPU = (PUSH, CHUNKS, DIFFUSION, VLA, WORLD)
 PIPELINE_TEMPLATES = (*ON_A_CPU, SMOLVLA)
 
 
