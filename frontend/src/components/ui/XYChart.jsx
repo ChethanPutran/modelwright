@@ -2,6 +2,7 @@
 // limit) and vertical markers (epoch boundaries). Each point can carry a tooltip (<title>). 2+ series get a legend.
 // Used by the run, sweep, checkpoint, federated and recipe screens; no chart library.
 import { Box, Typography, useTheme } from '@mui/material';
+import usePhone, { PHONE_CHART_WIDTH } from './usePhone';
 
 const PAD = { left: 44, right: 14, top: 14, bottom: 22 };
 // look="card": the designs' card chart (420 x 200): light grid, an axis line along the bottom, dots with a white ring.
@@ -37,7 +38,9 @@ export default function XYChart({
   // the end of its line ('#12 0.866').
   const card = look === 'card';
   const pad = { ...(card ? CARD_PAD : PAD), ...padOverride };
-  const W = width ?? (card ? 420 : 600);
+  const phone = usePhone();
+  const fullWidth = width ?? (card ? 420 : 600);
+  const W = phone ? Math.min(fullWidth, PHONE_CHART_WIDTH) : fullWidth;
   const theme = useTheme();
   const color = (c, i) => {
     const key = c || DEFAULT_COLORS[i % DEFAULT_COLORS.length];

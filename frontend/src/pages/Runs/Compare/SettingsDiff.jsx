@@ -3,6 +3,7 @@
 // the text that changed is marked stronger. rows: [{ key, label, differs, values: [string] }], values in column order.
 import { Box } from '@mui/material';
 import { CLAMP } from '../../../components/ui/clampText';
+import { scrollRowsSx } from '../../../components/ui/tableStyles';
 import { changedSegments } from './settingsDiff';
 
 const TINT = {
@@ -20,7 +21,7 @@ function Value({ text, other, tone }) {
 export default function SettingsDiff({ title, columns, rows }) {
   const grid = { display: 'grid', gridTemplateColumns: `minmax(0, 1.6fr) repeat(${columns.length}, minmax(0, 1fr))`, p: '8px 16px', lineHeight: 'normal', columnGap: '8px' };
   return (
-    <Box role="table" aria-label="Settings" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
+    <Box role="table" aria-label="Settings" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', ...scrollRowsSx(180 + 130 * columns.length) }}>
       <Box role="row" sx={{ ...grid, fontSize: 12, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
         <Box component="span" role="columnheader" sx={CLAMP}>{title}</Box>
         {columns.map((c) => <Box component="span" role="columnheader" key={c.key} title={String(c.label)} sx={CLAMP}>{c.label}</Box>)}

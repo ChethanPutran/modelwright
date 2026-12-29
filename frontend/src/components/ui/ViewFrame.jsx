@@ -47,7 +47,7 @@ export default function ViewFrame({
   }, [screen, onClose]);
   if (screen) {
     return (
-      <Box sx={{ m: '-18px -20px', height: 'calc(100vh - 52px)', display: 'flex', bgcolor: 'background.paper', position: 'relative', minHeight: 480, lineHeight: 'normal' }}>
+      <Box sx={{ m: '-18px -20px', height: { xs: 'auto', md: 'var(--page-height, calc(100dvh - 52px))' }, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, bgcolor: 'background.paper', position: 'relative', minHeight: 480, lineHeight: 'normal' }}>
         <PageHeading title={title} subtitle={subtitle} beside={beside}>
           {actions}
         </PageHeading>
@@ -62,7 +62,7 @@ export default function ViewFrame({
         anchor="right"
         variant="persistent"
         open={open}
-        slotProps={{ paper: { sx: { width, top: TOOLBAR, height: `calc(100% - ${TOOLBAR}px)`, display: 'flex', flexDirection: 'column' } } }}
+        slotProps={{ paper: { sx: { width, maxWidth: '100vw', top: TOOLBAR, height: `calc(100% - ${TOOLBAR}px)`, display: 'flex', flexDirection: 'column' } } }}
       >
         <Header title={title} subtitle={subtitle} actions={actions} onClose={onClose} />
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>{children}</Box>
@@ -76,7 +76,7 @@ export default function ViewFrame({
       maxWidth={false}
       slotProps={{
         paper: {
-          sx: { width: 'calc(100vw - 48px)', height: 'calc(100vh - 48px)', maxWidth: 'none', maxHeight: 'none', m: 3, borderRadius: '12px', display: 'flex', flexDirection: 'column' },
+          sx: { width: { xs: 'calc(100vw - 16px)', sm: 'calc(100vw - 48px)' }, height: { xs: 'calc(100dvh - 16px)', sm: 'calc(100dvh - 48px)' }, maxWidth: 'none', maxHeight: 'none', m: { xs: 1, sm: 3 }, borderRadius: '12px', display: 'flex', flexDirection: 'column' },
         },
       }}
     >

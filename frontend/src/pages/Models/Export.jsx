@@ -158,10 +158,10 @@ function ExportDialog({ name, version, data, onClose }) {
             data.input_spec && `input ${data.input_spec}`].filter(Boolean).join(' · ')}
         </Box>
       </Box>
-      <Box sx={{ display: 'flex', minHeight: 420 }}>
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, minHeight: 420 }}>
         <Box role="radiogroup" aria-label="Format" sx={{
-          flex: '0 0 300px', borderRight: 1, borderColor: 'divider', p: '8px', display: 'flex', flexDirection: 'column', gap: '2px',
-          bgcolor: 'background.inspector', boxSizing: 'content-box',
+          flex: { xs: 'none', md: '0 0 300px' }, borderRight: 1, borderRightWidth: { xs: 0, md: 1 }, borderBottom: 1, borderBottomWidth: { xs: 1, md: 0 }, borderColor: 'divider', p: '8px', display: 'flex', flexDirection: 'column', gap: '2px',
+          bgcolor: 'background.inspector', boxSizing: { xs: 'border-box', md: 'content-box' },
         }}>
           <Box component="span" sx={{ ...SEC, p: '6px 10px 4px' }}>Format</Box>
           {formats.map((f) => {
@@ -217,7 +217,7 @@ export default function Export() {
       <Dialog open onClose={close} maxWidth={false} aria-label="Export model"
               slotProps={{
                 backdrop: { sx: { bgcolor: 'rgba(30,30,35,0.28)' } },
-                paper: { sx: { bgcolor: 'transparent', boxShadow: 'none', border: 0, m: 0, mt: '70px', alignSelf: 'flex-start', overflow: 'visible', maxWidth: '92%', width: 722 } },
+                paper: { sx: { bgcolor: 'transparent', boxShadow: 'none', border: 0, m: 0, mt: { xs: '16px', sm: '70px' }, maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 86px)' }, alignSelf: 'flex-start', overflow: 'visible', maxWidth: '92%', width: 722 } },
               }}>
         {error && <Alert severity="error">{error}</Alert>}
         {data && <ExportDialog name={modelName} version={Number(version)} data={data} onClose={close} />}

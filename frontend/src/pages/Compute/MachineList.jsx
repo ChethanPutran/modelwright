@@ -19,7 +19,7 @@ export default function MachineList({ machines }) {
             component={RouterLink}
             to={machinePath(m.id)}
             sx={{
-              display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 40, px: 1, borderRadius: '6px',
+              display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center', columnGap: 1.5, minHeight: 40, px: 1, py: { xs: '6px', sm: 0 }, borderRadius: '6px',
               textDecoration: 'none', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' },
             }}
           >
@@ -32,7 +32,8 @@ export default function MachineList({ machines }) {
               </Typography>
               <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>{hardwareText(m.hardware)}</Typography>
             </Box>
-            <Typography noWrap sx={{ fontSize: 12, color: m.status === 'lost' ? 'error.main' : 'text.secondary' }}>
+            {/* On a phone the summary goes on its own line under the hardware. */}
+            <Typography noWrap sx={{ fontSize: 12, order: { xs: 1, sm: 0 }, flexBasis: { xs: '100%', sm: 'auto' }, pl: { xs: '88px', sm: 0 }, color: m.status === 'lost' ? 'error.main' : 'text.secondary' }}>
               {machineSummary(m, formatAgo)}
             </Typography>
             <ChevronRight aria-hidden sx={{ fontSize: 18, color: 'text.secondary' }} />

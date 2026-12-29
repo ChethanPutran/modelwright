@@ -76,10 +76,10 @@ export default function AuditLog() {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <AuditFilters filters={filters} onChange={changeFilters} facets={facets} users={users} />
         <Box sx={{ flexGrow: 1 }} />
-        {page && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{`${page.total} events`}</Typography>}
+        {page && <Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>{`${page.total} events`}</Typography>}
       </Box>
 
-      <Paper variant="outlined" sx={{ borderRadius: '10px', overflow: 'hidden' }}>
+      <Paper variant="outlined" sx={{ borderRadius: '10px', overflow: 'hidden', overflowX: { xs: 'auto', lg: 'hidden' } }}>
         {loading && <LinearProgress />}
         {error && <Alert severity="error">{error}</Alert>}
         {!loading && !error && items.length === 0 && (

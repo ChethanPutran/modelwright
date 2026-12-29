@@ -92,7 +92,7 @@ export default function PreviewPane({ pipelineId, preview, nodeTitle, problems =
   const [view, setView] = useState(rowsOnly ? 'table' : 'samples');
   return (
     <Box component="section" aria-label="Preview" sx={{ flexShrink: 0, maxHeight: '40%', overflowY: 'auto', borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal', ...sx }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', lg: 'nowrap' }, alignItems: 'center', gap: '10px' }}>
         <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{title || `Preview after "${nodeTitle}"`}</Typography>
         <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>
           {`${preview.samples.length} of ${preview.sampled_rows.toLocaleString()} sampled rows · before → after`}

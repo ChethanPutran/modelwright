@@ -22,7 +22,7 @@ function LastRun({ run }) {
   if (!run) return <Typography component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>Never run</Typography>;
   const rows = run.rows_kept != null ? ` · ${run.rows_kept.toLocaleString()} rows` : '';
   return (
-    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, whiteSpace: { xs: 'nowrap', lg: 'normal' } }}>
       <StatusDot status={run.status} size="small" />
       <span>{`${run.status}${rows}`}</span>
       {run.ended_at && <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{formatAgo(run.ended_at)}</Typography>}
@@ -137,7 +137,7 @@ export default function DataGenerators() {
                   <TableCell>{MODALITY_LABELS[g.modality] || g.modality}</TableCell>
                   <TableCell>{kindName(g.kind)}</TableCell>
                   <TableCell align="right">{`r${g.revision}`}</TableCell>
-                  <TableCell><LastRun run={g.last_run} /></TableCell>
+                  <TableCell sx={{ minWidth: { xs: 150, lg: 0 } }}><LastRun run={g.last_run} /></TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                       <Can action="write" what="duplicate a data generator"><ActionButton icon={ContentCopy} label="Duplicate…" aria-label={`Duplicate ${g.name}`} onClick={stop(() => duplicate(g))} /></Can>

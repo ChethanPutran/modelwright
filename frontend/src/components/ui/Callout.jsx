@@ -20,7 +20,7 @@ export default function Callout({ tone = 'info', mark, action, children, sx }) {
     <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', p: '10px 12px', borderRadius: 2, bgcolor: bg, color: fg, fontSize: 12, lineHeight: 'normal', ...sx }}>
       {mark && <Box component="span" aria-hidden sx={{ color: markColor }}>{mark}</Box>}
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>{children}</Box>
-      {action}
+      {action && <Box sx={{ flexShrink: 0, maxWidth: '40%' }}>{action}</Box>}
     </Box>
   );
 }

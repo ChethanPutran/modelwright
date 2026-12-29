@@ -9,7 +9,7 @@ import { timelineBars } from '../../../utils/format';
 import { minutesSeconds, stepSeconds } from './runText';
 
 const DOT = { completed: 'run.done', running: 'primary.main', paused: 'warning.main', failed: 'error.main' };
-const grid = { display: 'grid', gridTemplateColumns: '160px 1fr 90px', px: '14px', alignItems: 'center' };
+const grid = { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1.4fr) minmax(0, 1fr) 64px', sm: '160px 1fr 90px' }, px: '14px', alignItems: 'center' };
 
 // `highlight`: the node id of the step the address names (`?step=`, from a machine's history), marked and scrolled to.
 export default function StepTable({ steps, etaSeconds, now, highlight = null }) {

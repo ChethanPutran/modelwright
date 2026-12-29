@@ -71,7 +71,7 @@ export default function StageCatalogGate({ children }) {
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 3 }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 3 }}>
       {state.status === 'loading' ? (
         <Box sx={{ textAlign: 'center' }}>
           <CircularProgress />

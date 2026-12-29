@@ -35,10 +35,14 @@ export const designTileSx = {
 };
 
 // A screen drawn edge to edge under the toolbar (a canvas with its own panes): cancels the shell's 18 px 20 px padding
-// and fills the window height below the toolbar (52 px, more when it wraps).
+// and fills the window height below the toolbar (--page-height, set by Navigation).
 export const fullBleedSx = {
-  m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', minHeight: 480, display: 'flex', lineHeight: 'normal',
+  m: '-18px -20px', height: 'var(--page-height, calc(100dvh - 52px))', minHeight: 480, display: 'flex', lineHeight: 'normal',
 };
+
+// fullBleedSx for a screen of text and forms: under `lg` it is as tall as its content and the page scrolls, instead of
+// panes that scroll inside a small window. Canvases and the log keep fullBleedSx.
+export const flowingBleedSx = { ...fullBleedSx, height: { xs: 'auto', lg: fullBleedSx.height }, minHeight: { xs: 0, lg: fullBleedSx.minHeight } };
 
 // The data and training designs' table inside a card: compactTableSx with grey semibold head text, light row rules
 // (#F0F0F2) and normal line height. Spread into a <Table sx>.

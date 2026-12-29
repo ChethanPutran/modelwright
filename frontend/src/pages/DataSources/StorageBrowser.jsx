@@ -71,7 +71,7 @@ export default function StorageBrowser({ connection }) {
         <Box sx={{ p: '14px 20px', fontSize: 12, color: 'text.secondary' }}>This folder is empty.</Box>
       )}
       {entries.length > 0 && (
-        <Box role="table" aria-label="Files and folders" sx={{ p: '6px 20px', overflow: 'auto' }}>
+        <Box role="table" aria-label="Files and folders" sx={{ p: '6px 20px', overflow: 'auto', '& > *': { minWidth: 480 } }}>
           <Box role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, alignItems: 'center', fontSize: 12, fontWeight: 600, color: 'text.secondary', borderBottom: 1, borderColor: 'gridline', py: '4px' }}>
             <Checkbox size="small" checked={allOnPage} onChange={togglePage} sx={{ p: '4px' }} slotProps={{
               input: { 'aria-label': 'Pick everything listed' }

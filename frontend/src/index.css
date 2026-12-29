@@ -7,6 +7,22 @@ body {
   /* The page colour comes from the MUI theme (light or dark appearance). */
 }
 
+/* Media never spills out of its container. */
+img,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+/* iOS zooms the page into a focused field whose text is under 16 px. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 code {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }

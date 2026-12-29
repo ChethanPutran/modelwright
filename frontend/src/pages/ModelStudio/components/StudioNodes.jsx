@@ -70,7 +70,7 @@ function Card({ title, caption, kind, icon, selected, severity, presence, pin, i
         width: CARD_WIDTH, boxSizing: 'content-box', position: 'relative', bgcolor: 'background.paper', fontSize: 12,
         border: tone ? 2 : 1, borderColor: tone || 'graph.control', borderRadius: '10px',
         boxShadow: tone ? '0 0 0 3px rgba(0,0,0,0.04)' : '0 1px 3px rgba(0,0,0,0.08)', lineHeight: 'normal',
-        '& .react-flow__handle': { bgcolor: 'graph.edge', opacity: 0 },
+        '& .react-flow__handle': { bgcolor: 'graph.edge', opacity: 0, '@media (hover: none)': { opacity: 1 } },
         '&:hover .react-flow__handle, & .react-flow__handle.connectingto, & .react-flow__handle.connectingfrom': { opacity: 1 },
       }}
     >
@@ -136,7 +136,7 @@ const nodeBox = (selected, severity, io) => ({
   whiteSpace: 'nowrap',
   position: 'relative',
   boxShadow: selected ? '0 0 0 4px rgba(0,122,255,0.18)' : '0 1px 2px rgba(0,0,0,0.06)',
-  '& .react-flow__handle': { bgcolor: 'graph.edge', opacity: 0 },
+  '& .react-flow__handle': { bgcolor: 'graph.edge', opacity: 0, '@media (hover: none)': { opacity: 1 } },
   '&:hover .react-flow__handle, & .react-flow__handle.connectingto, & .react-flow__handle.connectingfrom': { opacity: 1 },
 });
 

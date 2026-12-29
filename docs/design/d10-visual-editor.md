@@ -118,6 +118,23 @@ flowchart TB
 
 Panels are resizable and collapsible; the bottom panel and inspector can be docked right or bottom. The canvas always keeps at least 50% of the width.
 
+### Window sizes
+
+One layout stretches with the window; it changes structure only at the theme's breakpoints (`components/Navigation.jsx`):
+
+| Window | Sidebar | List pane | Palette | Inspector | Toolbar |
+|---|---|---|---|---|---|
+| 1200 px and wider | column | column | column | column on the right | one row |
+| 900 to 1199 px | column | column | column | below the content | wraps |
+| 600 to 899 px | drawer | above the content | button that opens a sheet | below the content | wraps |
+| under 600 px | drawer | above the content | button that opens a sheet | below the content | title, then a strip that scrolls sideways |
+
+- Full-window pages use `fullBleedSx` (height `--page-height`, set by Navigation); pages of text and forms use
+  `flowingBleedSx`, which scrolls with the page under 1200 px.
+- Wide tables and strips scroll inside their own card, never the page. Heights use `dvh`, not `vh`.
+- With a finger (`pointer: coarse`) controls are larger, one tap adds a palette item, and nothing depends on hover.
+- `<PageHeading wrap="narrow">` lets a toolbar with many actions wrap under 1440 px.
+
 ## 4. Palette and component library browser
 
 - **Source**: `GET /api/v1/model-studio/components` (manifests, [d09](d09-graph-ir.md) §9), cached with an ETag; plugin components appear without a frontend release.

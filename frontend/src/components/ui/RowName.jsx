@@ -4,6 +4,8 @@ import { Link } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 
 const LOOK = {
+  // On a phone the table scrolls sideways, so a name need not wrap at every word.
+  display: { xs: 'inline-block', sm: 'inline' }, minWidth: { xs: 110, sm: 0 },
   color: 'inherit', font: 'inherit', textAlign: 'left', verticalAlign: 'baseline',
   '&:focus-visible': { outline: 2, outlineStyle: 'solid', outlineColor: 'primary.main', outlineOffset: 2, borderRadius: '3px' },
 };

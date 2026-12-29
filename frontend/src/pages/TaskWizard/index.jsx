@@ -153,7 +153,7 @@ export default function TaskWizard() {
     backdrop: { sx: { bgcolor: 'home.scrim' } },
     paper: {
       'aria-label': 'New model wizard',
-      sx: { m: 0, mt: '70px', width: 722, maxWidth: '92%', borderRadius: '14px', border: 1, borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)', overflow: 'hidden', lineHeight: 'normal' },
+      sx: { m: 0, mt: { xs: '16px', sm: '70px' }, maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 86px)' }, width: 722, maxWidth: '92%', borderRadius: '14px', border: 1, borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)', overflow: 'hidden auto', lineHeight: 'normal' },
     },
   }}
 >
@@ -162,8 +162,8 @@ export default function TaskWizard() {
     <Stepper steps={STEPS} active={step} />
   </Box>
   {!tasks && <LinearProgress />}
-  <Box sx={{ display: 'flex' }}>
-    <Box sx={{ flex: '0 0 190px', boxSizing: 'content-box', bgcolor: 'background.inspector', borderRight: 1, borderColor: 'divider', p: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: 12 }}>
+  <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}>
+    <Box sx={{ flex: { xs: 'none', sm: '0 0 190px' }, boxSizing: { xs: 'border-box', sm: 'content-box' }, bgcolor: 'background.inspector', borderRight: 1, borderRightWidth: { xs: 0, sm: 1 }, borderBottom: 1, borderBottomWidth: { xs: 1, sm: 0 }, borderColor: 'divider', p: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: 12 }}>
       <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>Chosen so far</Typography>
       {chosen.length === 0 && <Typography variant="caption" sx={{ lineHeight: 'normal' }}>Nothing yet.</Typography>}
       {chosen.map((c) => (

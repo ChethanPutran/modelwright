@@ -4,6 +4,10 @@ export const COMPACT_TABLE_SX = {
   '& td': { p: '7px 8px', borderBottomColor: 'gridline', fontVariantNumeric: 'tabular-nums', lineHeight: 'normal' },
 };
 
+// A table drawn as a grid of rows (not a <Table>): columns keep `minWidth` px in total, and a narrower card scrolls
+// sideways instead of squeezing them.
+export const scrollRowsSx = (minWidth) => ({ overflowX: 'auto', overflowY: 'hidden', '& > *': { minWidth } });
+
 // A list screen's table with no icon button in its rows (Recipes rows end with one, 32 px high): rows are as tall as
 // Recipes rows so every list reads the same.
 export const LIST_TABLE_SX = { '& tbody td': { height: 51, boxSizing: 'border-box' } };

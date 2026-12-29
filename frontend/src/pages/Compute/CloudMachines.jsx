@@ -95,7 +95,7 @@ export default function CloudMachines({ onChanged, onMessage }) {
           <TableHead>
             <TableRow>
               <TableCell>Machine</TableCell><TableCell>Host</TableCell><TableCell>Target</TableCell><TableCell>GPUs</TableCell>
-              <TableCell>Rate / GPU-hour</TableCell><TableCell>Status</TableCell><TableCell>Started</TableCell><TableCell align="right" />
+              <TableCell sx={{ minWidth: { xs: 110, lg: 0 } }}>Rate / GPU-hour</TableCell><TableCell>Status</TableCell><TableCell>Started</TableCell><TableCell align="right" />
             </TableRow>
           </TableHead>
           <TableBody>

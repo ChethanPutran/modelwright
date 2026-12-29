@@ -46,7 +46,8 @@ export default function SegmentedControl({ options, value, onChange, ariaLabel, 
       value={value}
       aria-label={ariaLabel}
       onChange={(_, next) => { if (next !== null) onChange(next); }}
-      sx={[base, small && SMALL, ...(Array.isArray(sx) ? sx : [sx])]}
+      // A control wider than a phone's row scrolls inside itself.
+      sx={[{ maxWidth: '100%', overflowX: { xs: 'auto', md: 'visible' }, '& .MuiToggleButton-root': { flexShrink: { xs: 0, md: 1 } } }, base, small && SMALL, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       {options.map((o) => (
         <ToggleButton

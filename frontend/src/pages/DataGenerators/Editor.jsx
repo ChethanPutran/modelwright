@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, IconButton, LinearProgress, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
 import { Casino } from '@mui/icons-material';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import { Callout, PageHeading, SegmentedControl, fullBleedSx } from '../../components/ui';
+import { Callout, PageHeading, SegmentedControl, flowingBleedSx } from '../../components/ui';
 import SchemaFields from '../../components/ui/SchemaFields.jsx';
 import Can from '../../components/ui/Can.jsx';
 import { fieldLabelSx } from '../../components/ui/compactStyles';
@@ -141,7 +141,7 @@ export default function DataGeneratorEditor() {
   const settingsFields = [...(kind?.fields || []), ...(advanced ? kind?.advanced_fields || [] : [])];
 
   return (
-    <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
+    <Box sx={{ ...flowingBleedSx, flexDirection: 'column' }}>
       <PageHeading title={edited?.name || 'Data generator'} subtitle={subtitle} tag={dirty ? 'Unsaved' : undefined}>
         {dirty && <Can action="write" what="save a data generator"><Button variant="outlined" onClick={save} disabled={busy}>Save</Button></Can>}
         <Can action="write" what="preview a data generator"><Button variant="outlined" onClick={runPreview} disabled={busy || !kind}>Preview</Button></Can>
@@ -160,8 +160,8 @@ export default function DataGeneratorEditor() {
         </Alert>
       )}
       {edited && doc && (
-        <Box sx={{ flexGrow: 1, display: 'flex', minHeight: 0 }}>
-          <Box component="aside" aria-label="Generator settings" sx={{ width: 360, flexShrink: 0, overflowY: 'auto', borderRight: 1, borderColor: 'divider', p: 2, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+        <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, minHeight: 0 }}>
+          <Box component="aside" aria-label="Generator settings" sx={{ width: { xs: 'auto', md: 'min(360px, 45%)', lg: 360 }, flexShrink: 0, overflowY: 'auto', borderRight: 1, borderRightWidth: { xs: 0, md: 1 }, borderBottom: 1, borderBottomWidth: { xs: 1, md: 0 }, borderColor: 'divider', p: 2, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
             <TextField size="small" label="Name" value={edited.name} onChange={(e) => setEdited({ ...edited, name: e.target.value })}
               slotProps={{ htmlInput: { maxLength: 120 } }} />
             <Section title="Settings">

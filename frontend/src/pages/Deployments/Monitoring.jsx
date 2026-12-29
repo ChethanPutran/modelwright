@@ -69,11 +69,11 @@ const timeTicks = (points) => {
 
 const Banner = ({ m, onLink }) => (
   <Box sx={{
-    display: 'flex', alignItems: 'center', gap: '10px', p: '10px 12px', borderRadius: '8px', fontSize: 12,
+    display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center', gap: '10px', p: '10px 12px', borderRadius: '8px', fontSize: 12,
     bgcolor: 'graph.noteBg', color: 'graph.noteText',
   }}>
     <DesignIcon name="warningTriangle" size={16} strokeWidth={2} color="warning.main" />
-    <Box component="span" sx={{ flexGrow: 1 }}>
+    <Box component="span" sx={{ flex: { xs: '1 1 200px', sm: '1 1 auto' } }}>
       {m.banner_severity && <b>{`${keyLabel(m.banner_severity)}:`}</b>} {m.banner}
     </Box>
     {m.banner_link && (

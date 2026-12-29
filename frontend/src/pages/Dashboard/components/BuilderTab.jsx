@@ -27,7 +27,7 @@ import { planConnection } from './builder/connect';
 import { runSaved } from './builder/savedCanvas';
 import { onBuilderPrefill, peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
+import { CodeBlock, DesignIcon, PaletteSheet, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
 import { alpha } from '@mui/material/styles';
 import { apiService } from '../../../services/api';
 import useApiData from '../../../hooks/useApiData';
@@ -949,7 +949,8 @@ export const BuilderTab = ({
   };
 
   return (
-    <Box sx={{ ...fullBleedSx, flexWrap: 'nowrap' }}>
+    // Under `md` the palette, the canvas with its dock and the inspector stack, and the page scrolls.
+    <Box sx={{ ...fullBleedSx, flexWrap: 'nowrap', flexDirection: { xs: 'column', md: 'row' }, height: { xs: 'auto', md: fullBleedSx.height } }}>
       {confirmDialog}
       <BuilderToolbar
         title={saved ? definition.name : 'Pipeline Canvas'}
@@ -975,9 +976,11 @@ export const BuilderTab = ({
       </BuilderToolbar>
       {savedPipelines}
 
-      <StagePalette onPick={pickStage} onPlanned={(item) => notify(`${item.label}: ${item.note}`, 'info')} />
+      <PaletteSheet label="Add a stage…">
+        {(close) => <StagePalette onPick={(type) => { close(); pickStage(type); }} onPlanned={(item) => notify(`${item.label}: ${item.note}`, 'info')} />}
+      </PaletteSheet>
 
-      <Box sx={{ flex: '999 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ flex: { xs: 'none', md: '999 1 420px' }, height: { xs: `calc(var(--page-height) * ${selected || adding ? 0.6 : 0.9})`, md: 'auto' }, minHeight: { xs: 400, md: 0 }, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {view === 'code' && saved ? (
           <Box sx={{ flexGrow: 1, overflow: 'auto', p: '14px 16px' }}>
             <CodeBlock code={code ?? 'Loading…'} />
@@ -987,8 +990,8 @@ export const BuilderTab = ({
             <PipelineVisualizer nodes={nodes} edges={[...edges, ...impliedEdges]} selectedId={effectiveSelected} onConnect={connectSteps} onDisconnect={disconnectSteps} onNodeMove={moveStep} centerRef={centerRef} onNodeClick={(id) => { setAdding(null); setSelectedId(id); }}
               onPaneClick={() => { setSelectedId(null); setDismissedRunId(runningId); }} />
             {!saved && (
-              <Box sx={{ display: 'flex', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary', flexGrow: 1 }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage on the left to start a pipeline.'}</Typography>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, px: '14px', py: '6px', borderTop: 1, borderColor: 'divider', alignItems: 'center' }}>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', flex: '1 1 160px' }}>{pipeline.length ? 'Builder pipeline' : 'Pick a stage to start a pipeline.'}</Typography>
                 <Can action="write" what="save a pipeline"><Button size="small" onClick={onSave} disabled={!pipeline.length}>Save to history</Button></Can>
                 <ActionButton icon={FileDownloadOutlined} label="Export" onClick={handleExport} disabled={!pipeline.length}/>
                 <Button size="small" onClick={handleImport}>Import</Button>

@@ -3,7 +3,7 @@
 // for some kinds of rows shows them; with a step selected, steps for other kinds than its rows are dimmed.
 import { useMemo, useState } from 'react';
 import { Box, InputBase, Tooltip, Typography } from '@mui/material';
-import { DesignIcon } from '../../components/ui';
+import { DesignIcon, tapToAdd } from '../../components/ui';
 import { categoryColor } from './categories';
 import { fits } from './modalities.js';
 
@@ -48,7 +48,7 @@ export default function StepPalette({ specs, onAdd, disabled, given, givenBy }) 
                     draggable={!off}
                     aria-disabled={off}
                     onDragStart={(e) => { e.dataTransfer.setData(STEP_DRAG_TYPE, s.id); e.dataTransfer.effectAllowed = 'move'; }}
-                    onDoubleClick={() => !off && onAdd(s.id)}
+                    {...tapToAdd(() => !off && onAdd(s.id))}
                     sx={{ ...ROW, cursor: off ? 'not-allowed' : 'grab', opacity: off || misfit ? 0.5 : 1 }}
                   >
                     <DesignIcon name={s.icon} size={14} color={categoryColor(s.category)} />

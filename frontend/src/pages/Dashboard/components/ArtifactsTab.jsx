@@ -214,7 +214,7 @@ const ArtifactListView = ({ query: toolbarQuery }) => {
                       <TableCell>
                         <Chip size="small" label={a.category_label || a.category} color={CATEGORY_COLOR[a.category] || 'default'} />
                       </TableCell>
-                      <TableCell sx={{ maxWidth: 420 }}>
+                      <TableCell sx={{ minWidth: 220, maxWidth: 420 }}>
                         <Typography
                           variant="body2"
                           sx={{
@@ -332,7 +332,7 @@ export const ArtifactsTab = () => {
       </PageHeading>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)} sx={{ mb: 2 }}>{notice.text}</Alert>}
       {view === 'list' ? <ArtifactListView query={query} /> : (
-        <Box sx={{ m: '-18px -20px', height: 'calc(100vh - 52px)', overflow: 'hidden' }}>
+        <Box sx={{ m: '-18px -20px', height: { xs: 'auto', md: 'var(--page-height, calc(100dvh - 52px))' }, overflow: 'hidden' }}>
           {summary.error && <Alert severity="error" sx={{ m: 2 }}>{summary.error}</Alert>}
           <ArtifactColumns summary={s} query={query} onDownload={download} onLineage={(uri) => navigate(lineageHref(uri))} onCopy={copy} />
         </Box>

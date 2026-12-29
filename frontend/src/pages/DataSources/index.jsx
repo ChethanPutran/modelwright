@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import SelectBox from '../../components/ui/SelectBox';
-import { DesignIcon, FormDialog, fullBleedSx, useConfirm } from '../../components/ui';
+import { DesignIcon, FormDialog, flowingBleedSx, useConfirm } from '../../components/ui';
 import ActionNotice from '../../components/ui/ActionNotice';
 import ListPane from '../../components/ui/ListPane';
 import PageHeading from '../../components/ui/PageHeading';
@@ -87,7 +87,7 @@ export default function DataSources() {
   const selected = selectedRef ?? items.find((i) => !i.imported)?.ref;
 
   return (
-    <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
+    <Box sx={{ ...flowingBleedSx, flexDirection: 'column' }}>
       <PageHeading
         title={browsed ? 'Connected storage' : provider?.name || 'Data sources'}
         beside={provider && !browsed && (

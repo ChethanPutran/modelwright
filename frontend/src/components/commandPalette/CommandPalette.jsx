@@ -119,7 +119,7 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
         <Box component="kbd" sx={{ fontSize: 12, lineHeight: 'normal', fontFamily: 'inherit', color: 'text.secondary', border: 1, borderColor: 'control', borderRadius: '4px', px: 0.75, py: '1px' }}>esc</Box>
       </Box>
       {searching && result.key !== key && <LinearProgress sx={{ height: 2 }} />}
-      <Box role="listbox" aria-label="Results" sx={{ px: 1, pt: 0.75, pb: 1, maxHeight: 'min(480px, calc(100vh - 260px))', overflowY: 'auto' }}>
+      <Box role="listbox" aria-label="Results" sx={{ px: 1, pt: 0.75, pb: 1, maxHeight: 'min(480px, calc(100dvh - 260px))', overflowY: 'auto' }}>
         {notice && <Typography variant="caption" component="div" sx={{ px: 1.25, py: 0.75, color: notice.severity === 'error' ? 'error.main' : 'text.secondary' }}>{notice.text}</Typography>}
         {result.error && result.key === key && <Typography
           variant="caption"
@@ -188,7 +188,7 @@ export default function CommandPalette({ isDarkMode = false, onToggleTheme }) {
       fullWidth
       maxWidth={false}
       sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
-      slotProps={{ backdrop: { sx: { bgcolor: 'home.scrim' } }, paper: { sx: { width: 642, maxWidth: '90vw', mt: '110px', borderRadius: '14px', borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)' } } }}
+      slotProps={{ backdrop: { sx: { bgcolor: 'home.scrim' } }, paper: { sx: { width: 642, maxWidth: '90vw', mt: { xs: '16px', sm: '110px' }, borderRadius: '14px', borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)' } } }}
     >
       {open && <Palette onClose={() => setOpen(false)} isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} />}
     </Dialog>

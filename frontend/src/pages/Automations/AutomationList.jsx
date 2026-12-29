@@ -39,7 +39,7 @@ export default function AutomationList({ automations, selectedId, onSelect, onTo
       width={290}
       actions={(
         <Can action="write" what="create an automation">
-          <Button variant="outlined" onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5, whiteSpace: 'nowrap', flexShrink: 0 }}>+ New</Button>
+          <Button variant="outlined" disabled={!onNew} onClick={onNew} sx={{ minHeight: 24, height: 24, fontSize: 12, px: 1.5, whiteSpace: 'nowrap', flexShrink: 0 }}>+ New</Button>
         </Can>
       )}
     >

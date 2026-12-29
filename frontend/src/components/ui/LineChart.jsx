@@ -2,6 +2,7 @@
 // on each line. `series` = [{ key, label, points: [{ t, value }], color? (theme path) }]; values share one y scale
 // from 0 to `yMax`.
 import { Box, Typography, useTheme } from '@mui/material';
+import usePhone, { PHONE_CHART_WIDTH } from './usePhone';
 import { seriesColor } from './seriesColor';
 
 const TOP = 10;
@@ -21,9 +22,11 @@ const timeLabel = (ms, spanMs) => {
 // y of `yMax`) and `gridValues` (the gridlines, default half and full scale).
 export default function LineChart({
   series, yMax = 100, unit = '%', ariaLabel, ticks = 5, legend = true, palette = 'default', xTicks: givenTicks, look = 'default',
-  width: W = 420, height: H = 170, left: LEFT = 34, top: givenTop, gridValues,
+  width = 420, height: H = 170, left: LEFT = 34, top: givenTop, gridValues,
 }) {
   const theme = useTheme();
+  const phone = usePhone();
+  const W = phone ? Math.min(width, PHONE_CHART_WIDTH) : width;
   const times = series.flatMap((s) => s.points.map((p) => new Date(p.t).getTime())).filter((t) => !Number.isNaN(t));
   if (!times.length) {
     return (

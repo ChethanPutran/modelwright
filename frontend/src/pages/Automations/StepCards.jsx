@@ -28,7 +28,7 @@ const Card = ({ heading, children }) => (
 );
 
 const Arrow = () => (
-  <Box aria-hidden sx={{ pt: '90px', textAlign: 'center', color: 'text.tertiary', fontSize: 18, display: { xs: 'none', md: 'block' } }}>→</Box>
+  <Box aria-hidden sx={{ pt: '90px', textAlign: 'center', color: 'text.tertiary', fontSize: 18, display: { xs: 'none', lg: 'block' } }}>→</Box>
 );
 
 function AddMenu({ label, specs, onAdd }) {
@@ -59,7 +59,7 @@ function StepItem({ step, spec, index, numbered, open, onOpen, onChange, onRemov
         </Box>
         <Tooltip title="Remove">
           <IconButton className="step-remove" size="small" onClick={(e) => { e.stopPropagation(); onRemove(); }} aria-label="Remove"
-            sx={{ visibility: 'hidden', position: 'absolute', top: 3, right: 3, p: 0.25, bgcolor: 'background.paper' }}>
+            sx={{ visibility: 'hidden', '@media (hover: none)': { visibility: 'visible' }, position: 'absolute', top: 3, right: 3, p: 0.25, bgcolor: 'background.paper' }}>
             <RemoveIcon sx={{ fontSize: 13 }} />
           </IconButton>
         </Tooltip>
@@ -101,7 +101,7 @@ function StepList({ steps, specs, numbered, addLabel, onChange, optionsFor }) {
 export default function StepCards({ automation, catalog, onChange, optionsFor }) {
   const triggerSpec = catalog.triggers.find((t) => t.id === automation.trigger.type);
   return (
-    <Box sx={{ display: 'grid', gap: '6px', alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1.15fr)' } }}>
+    <Box sx={{ display: 'grid', gap: '6px', alignItems: 'start', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1.15fr)' } }}>
       <Card heading="WHEN">
         <SegmentedControl
           variant="pill"

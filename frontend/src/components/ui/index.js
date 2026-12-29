@@ -26,6 +26,8 @@ export { default as ChoiceCard } from './ChoiceCard';
 export { default as SelectBox } from './SelectBox';
 export { default as RowName } from './RowName';
 export { default as MediaCard } from './MediaCard';
+export { default as PaletteSheet } from './PaletteSheet';
+export { tapToAdd } from './tapToAdd';
 export { default as ViewFrame } from './ViewFrame';
 export { default as CodeListing } from './CodeListing';
 export { default as CountedList } from './CountedList';
@@ -58,7 +60,7 @@ export { default as LinkListPane } from './LinkListPane';
 export { default as InspectorPane, INSPECTOR_WIDTH } from './InspectorPane';
 export { default as Pill } from './Pill';
 export {
-  cardHeadSx, cardTableSx, compactTableSx, compactInputSx, designPageSx, designTileSx, fieldLabelSx, fullBleedSx, smallButtonSx,
+  cardHeadSx, cardTableSx, compactTableSx, compactInputSx, designPageSx, designTileSx, fieldLabelSx, flowingBleedSx, fullBleedSx, smallButtonSx,
 } from './compactStyles';
 export { default as Callout } from './Callout';
 export { default as DesignIcon } from './DesignIcon';

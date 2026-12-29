@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Link } from '@mui/material';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import SelectBox from '../../../components/ui/SelectBox';
-import { fullBleedSx } from '../../../components/ui';
+import { flowingBleedSx } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import DiscussionButton from '../../../components/collaboration/DiscussionButton';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
@@ -101,7 +101,7 @@ export default function DatasetExplorer() {
   };
 
   return (
-    <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
+    <Box sx={{ ...flowingBleedSx, flexDirection: 'column' }}>
       <PageHeading back={{ to: '/datasets', label: 'Datasets' }} title={dataset.name || datasetId} subtitle={subtitle}>
         {versionList.length > 0 && (
           <SelectBox aria-label="Version" value={version} onChange={(e) => setPicked(e.target.value)}>

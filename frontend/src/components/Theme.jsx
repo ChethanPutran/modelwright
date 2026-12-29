@@ -217,6 +217,13 @@ export const tokens = {
 export const FONT_STACK = '"Inter Variable", system-ui, sans-serif';
 export const MONO_STACK = 'ui-monospace, "SF Mono", Menlo, monospace';
 
+// Phones; and screens used with a finger, where controls get larger targets than the designs' desktop sizes.
+const PHONE = '@media (max-width: 599.95px)';
+const TOUCH = '@media (pointer: coarse)';
+// Text links and other low controls of a page; the components excluded here get their touch height below. :where() keeps
+// the specificity at zero, so a component's own position wins.
+const LOW_CONTROLS = ':where(main, aside) :where(a, button):where(:not(.MuiButton-root, .MuiListItemButton-root, .MuiMenuItem-root, .MuiToggleButton-root))';
+
 const build = (mode) => {
   const t = tokens[mode];
   return createTheme({
@@ -264,9 +271,10 @@ const build = (mode) => {
       fontFamily: FONT_STACK,
       fontSize: 13,
       htmlFontSize: 16,
-      h1: { fontSize: '1.75rem', fontWeight: 700 },
-      h2: { fontSize: '1.5rem', fontWeight: 700 },
-      h3: { fontSize: '1.375rem', fontWeight: 700 },
+      // Headings reach their design size at 1024 px and shrink a little below it.
+      h1: { fontSize: 'clamp(1.375rem, 1.1rem + 1.1vw, 1.75rem)', fontWeight: 700 },
+      h2: { fontSize: 'clamp(1.25rem, 1rem + 0.8vw, 1.5rem)', fontWeight: 700 },
+      h3: { fontSize: 'clamp(1.1875rem, 1rem + 0.6vw, 1.375rem)', fontWeight: 700 },
       h4: { fontSize: '1.25rem', fontWeight: 700 },
       h5: { fontSize: '1.0625rem', fontWeight: 600 },
       h6: { fontSize: '0.9375rem', fontWeight: 600 },
@@ -284,13 +292,18 @@ const build = (mode) => {
         styleOverrides: {
           body: { WebkitFontSmoothing: 'antialiased', backgroundColor: t.page },
           code: { fontFamily: MONO_STACK },
+          // A finger gets 6 px more above and below them, without moving anything.
+          [TOUCH]: {
+            [LOW_CONTROLS]: { position: 'relative' },
+            [`${LOW_CONTROLS}::after`]: { content: "''", position: 'absolute', inset: '-6px 0' },
+          },
         },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
           // The designs' .btn (outlined, text) and .pri (contained): 28 px high, 13 px type.
-          root: { borderRadius: 6, height: 28, minHeight: 28, minWidth: 0, padding: '0 12px', fontSize: 13, fontWeight: 400, lineHeight: 'normal', whiteSpace: 'nowrap' },
+          root: { borderRadius: 6, height: 28, minHeight: 28, minWidth: 0, padding: '0 12px', fontSize: 13, fontWeight: 400, lineHeight: 'normal', whiteSpace: 'nowrap', [TOUCH]: { minHeight: '36px !important' } },
           contained: { fontWeight: 600, padding: '0 14px' },
           containedPrimary: { backgroundColor: accents[mode].fill, '&:hover': { backgroundColor: accents[mode].fillHover } },
           outlined: { borderColor: t.buttonLine, color: t.text, backgroundColor: t.buttonFill, '&:hover': { borderColor: t.buttonLine, backgroundColor: t.buttonHover } },
@@ -299,7 +312,8 @@ const build = (mode) => {
           containedSizeSmall: { padding: '0 14px' },
         },
       },
-      MuiIconButton: { styleOverrides: { root: { borderRadius: 6 } } },
+      MuiIconButton: { styleOverrides: { root: { borderRadius: 6, [TOUCH]: { minWidth: 36, minHeight: 36 } } } },
+      MuiToggleButton: { styleOverrides: { root: { [TOUCH]: { minHeight: 32 } } } },
       MuiPaper: {
         defaultProps: { elevation: 0 },
         styleOverrides: { root: { backgroundImage: 'none' }, outlined: { borderColor: t.hairline } },
@@ -312,7 +326,11 @@ const build = (mode) => {
         defaultProps: { elevation: 0, color: 'inherit' },
         styleOverrides: { root: { backgroundColor: t.window, color: t.text, borderBottom: `1px solid ${t.hairline}` } },
       },
-      MuiDrawer: { styleOverrides: { paper: { backgroundColor: t.sidebar, borderRight: `1px solid ${t.sidebarLine}` } } },
+      MuiDrawer: { styleOverrides: {
+        // A drawer that opens over the page goes over the toolbar too, which would cover its first controls.
+        root: { '&.MuiModal-root': { zIndex: 1300 } },
+        paper: { backgroundColor: t.sidebar, borderRight: `1px solid ${t.sidebarLine}` },
+      } },
       MuiTabs: { styleOverrides: { root: { minHeight: 36 }, indicator: { height: 2 } } },
       MuiTab: { styleOverrides: { root: { minHeight: 36, textTransform: 'none', fontSize: '0.8125rem', padding: '6px 12px' } } },
       MuiChip: { styleOverrides: {
@@ -320,12 +338,15 @@ const build = (mode) => {
         filledPrimary: { backgroundColor: accents[mode].fill, '&.MuiChip-clickable:hover': { backgroundColor: accents[mode].fillHover } },
       } },
       MuiTooltip: { styleOverrides: { tooltip: { fontSize: '0.75rem', borderRadius: 5 } } },
-      MuiDialog: { styleOverrides: { paper: { borderRadius: 12, border: `1px solid ${t.hairline}` } } },
+      MuiDialog: { styleOverrides: { paper: {
+        borderRadius: 12, border: `1px solid ${t.hairline}`,
+        [PHONE]: { margin: 16, maxWidth: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' },
+      }, paperFullWidth: { [PHONE]: { width: 'calc(100% - 32px)' } } } },
       // On a phone a wide table scrolls sideways inside its card, not the page.
-      MuiTable: { styleOverrides: { root: { '@media (max-width: 599.95px)': { display: 'block', overflowX: 'auto' } } } },
+      MuiTable: { styleOverrides: { root: { [PHONE]: { display: 'block', overflowX: 'auto' } } } },
       MuiTableCell: {
         styleOverrides: {
-          root: { borderBottomColor: t.rowLine, fontSize: '0.75rem', padding: '9px 16px' },
+          root: { borderBottomColor: t.rowLine, fontSize: '0.75rem', padding: '9px 16px', [PHONE]: { minWidth: 84 } },
           head: {
             color: t.textSecondary, fontWeight: 600, fontSize: '0.75rem', padding: '8px 16px',
             borderBottomColor: t.hairline,
@@ -338,7 +359,7 @@ const build = (mode) => {
           root: { borderRadius: 6, backgroundColor: t.window, '& .MuiOutlinedInput-notchedOutline': { borderColor: t.control } },
         },
       },
-      MuiListItemButton: { styleOverrides: { root: { borderRadius: 6 } } },
+      MuiListItemButton: { styleOverrides: { root: { borderRadius: 6, [TOUCH]: { minHeight: 40 } } } },
     },
   });
 };

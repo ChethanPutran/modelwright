@@ -141,9 +141,9 @@ export default function ArtifactColumns({ summary, query, onDownload, onLineage,
   const files = useApiData(overviewLoader).data?.files || [];
 
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'nowrap', minHeight: '100%', lineHeight: 'normal' }}>
-      {/* The preview stays on the right at every width: the columns scroll sideways instead of pushing it below. */}
-      <Box sx={{ flex: '1 1 0', minWidth: 0, overflowX: 'auto', display: 'flex' }}>
+    <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flexWrap: 'nowrap', minHeight: '100%', lineHeight: 'normal' }}>
+      {/* The columns scroll sideways; the preview stays on their right, or goes below them under `md`. */}
+      <Box sx={{ flex: { xs: 'none', md: '1 1 0' }, height: { xs: '45dvh', md: 'auto' }, minWidth: 0, overflowX: 'auto', display: 'flex' }}>
         <Column label="Categories">
           {categories.map((c) => (
             <Item key={c.category} state={c.category === category ? 'selected' : null}
@@ -182,7 +182,7 @@ export default function ArtifactColumns({ summary, query, onDownload, onLineage,
       </Box>
       {artifact && (
         <Box component="aside" aria-label="Preview" sx={{
-          flex: '0 0 340px', overflowY: 'auto', borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector', p: 2,
+          flex: { xs: 'none', md: '0 0 340px' }, overflowY: 'auto', borderLeft: 1, borderLeftWidth: { xs: 0, md: 1 }, borderTop: 1, borderTopWidth: { xs: 1, md: 0 }, borderColor: 'divider', bgcolor: 'background.inspector', p: 2,
           boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: 12,
         }}>
           <Preview key={`${artifact}:${file}`} uri={artifact} file={file} onDownload={onDownload} onLineage={onLineage} onCopy={onCopy} />
