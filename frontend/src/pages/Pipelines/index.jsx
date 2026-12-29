@@ -10,6 +10,8 @@ import useApiData from '../../hooks/useApiData';
 import { formatAgo } from '../../utils/format';
 import { runAction, runGuardedDelete } from '../../utils/plannedAction';
 import { createDefinition, deleteDefinition, getDefinition, listDefinitions, saveDefinition } from '../Dashboard/components/builder/api';
+import { unsavedSteps } from '../Dashboard/components/builder/savedCanvas';
+import { readPersistentState } from '../../hooks/usePersistentState';
 import ActionButton from '../../components/ui/ActionButton.jsx';
 import { DeleteOutline, DriveFileRenameOutline } from '@mui/icons-material';
 import { LIST_PANEL_BODY_SX } from '../../components/ui/tableStyles';
@@ -19,6 +21,7 @@ export default function Pipelines() {
   const list = useApiData(listDefinitions, 'pipelines|list');
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
+  const [waiting] = useState(() => unsavedSteps(readPersistentState('builder.pipeline', [], Array.isArray)));
   const items = Array.isArray(list.data) ? list.data : [];
   const open = (id) => navigate(`/pipelines/${encodeURIComponent(id)}`);
 
@@ -53,6 +56,11 @@ export default function Pipelines() {
         <Can action="write" what="create a pipeline"><Button variant="contained" startIcon={<AddIcon />} onClick={create}>New pipeline</Button></Can>
       </ToolbarActions>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
+      {waiting > 0 && (
+        <Alert severity="info" action={<Button color="inherit" size="small" component={RouterLink} to="/dashboard?tab=builder">Open the canvas</Button>}>
+          {`The canvas has ${waiting} step${waiting === 1 ? '' : 's'} not saved as a pipeline yet. Run or Save on the canvas adds the pipeline here.`}
+        </Alert>
+      )}
       {list.error && <Alert severity="error">{list.error}</Alert>}
       <Panel title="Pipelines" bodySx={LIST_PANEL_BODY_SX}>
         {list.loading && <LinearProgress />}

@@ -130,7 +130,8 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
   /* Run the entire pipeline                                             */
   /* ------------------------------------------------------------------ */
   
-  const run = useCallback(async () => {
+  // `pipelineId` is the saved pipeline the run belongs to, if any.
+  const run = useCallback(async (pipelineId = null) => {
     if (!pipeline.length) return { ok: false, reason: 'empty' };
 
     setIsRunning(true);
@@ -141,10 +142,6 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
       // the backend executes the registered jobs in dependency order; starting
       // them individually here as well would run every stage twice.
       const pipelineJson = pipelineJsonOf(pipeline);
-
-      // A pipeline copied from a saved one (every stage carries its id) is recorded as a run of it.
-      const definitionIds = new Set(pipeline.map((s) => s.definitionId || null));
-      const pipelineId = definitionIds.size === 1 ? [...definitionIds][0] : null;
 
       const result = await apiService.executePipelineDirectly({
         pipelineJson,

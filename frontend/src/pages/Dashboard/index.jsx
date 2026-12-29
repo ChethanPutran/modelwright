@@ -23,7 +23,8 @@ import { JobDetailsDialog } from './components/JobDetailsDialog';
 import { rehydrateJobs } from '../../utils/rehydrateJobs';
 import { getPipelineEdges } from '../../utils/pipelineEdges';
 import { documentFromStages } from './components/builder/canvasModel';
-import { createDefinition } from './components/builder/api';
+import { createDefinition, getDefinition, saveDefinition } from './components/builder/api';
+import { copiedFrom, saveCanvas } from './components/builder/savedCanvas';
 import { wireSavedEdges } from './components/builder/connect';
 
 import { useWebSocketContext } from '../../context/useWebSocketContext';
@@ -35,6 +36,7 @@ import { useCollectionProgress } from '../../hooks/useCollectionProgress';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import { usePipelineRuns } from '../../hooks/usePipelineRuns';
 import { apiService } from '../../services/api';
+import { errorText } from '../../utils/plannedAction';
 import { STAGE_DEFINITIONS } from '../../constants/pipelineStages';
 import { DASHBOARD_TABS, tabFromSearch, withTab } from '../../navigation/sections';
 import { StatusDot, ToolbarActions } from '../../components/ui';
@@ -74,6 +76,8 @@ const Dashboard = () => {
   const [pipeline, setPipeline] = usePersistentState('builder.pipeline', [], isStageList);
   // Builder stages of each run, to reopen a run in the builder.
   const [runStages, setRunStages] = usePersistentState('runs.stages', {}, isPlainObject);
+  // The saved pipeline the canvas was last kept as (builder/savedCanvas.js).
+  const [savedLink, setSavedLink] = usePersistentState('builder.saved', null, (v) => v === null || isPlainObject(v));
   const runs = usePipelineRuns();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [jobDetailsDialog, setJobDetailsDialog] = useState(false);
@@ -138,13 +142,30 @@ const Dashboard = () => {
   }, [subscribe, execution.updatePipelineStatus, jobs.updateFromSocket, runs.liveCount, runs.refresh]);
 
   // -------------------- Handlers --------------------
+  // Keep the canvas as a saved pipeline of the project; resolves to it.
+  const keepCanvas = useCallback(async (name = null) => {
+    const document = documentFromStages(pipeline, getPipelineEdges(pipeline));
+    const link = await saveCanvas({ stages: pipeline, document, link: savedLink, name, api: { createDefinition, getDefinition, saveDefinition } });
+    const kept = new Set(pipeline.map((s) => s.id));
+    setSavedLink(link);
+    setPipeline((prev) => prev.map((s) => (kept.has(s.id) ? { ...s, savedAs: link.id } : s)));
+    return link;
+  }, [pipeline, savedLink, setSavedLink, setPipeline]);
+
   const handleRun = useCallback(async () => {
-    const result = await execution.run();
+    let pipelineId = copiedFrom(pipeline);
+    let unsaved = null; // why the pipeline could not be saved: it runs all the same
+    if (pipeline.length && !pipelineId) {
+      try {
+        pipelineId = (await keepCanvas()).id;
+      } catch (err) {
+        unsaved = errorText(err);
+      }
+    }
+    const result = await execution.run(pipelineId);
     if (result.ok) {
-      notify(
-        result.executionId ? 'Pipeline started. Showing its live log.' : 'Pipeline execution started successfully!',
-        'success',
-      );
+      if (unsaved) notify(`Pipeline started, but it was not saved to the project's pipelines: ${unsaved}`, 'warning');
+      else notify('Pipeline started. It is under Pipeline Canvas.', 'success');
       if (result.executionId) {
         setRunStages((prev) => {
           // keep the 30 most recent runs
@@ -161,20 +182,20 @@ const Dashboard = () => {
       notify('Please add stages to the pipeline first', 'warning');
     else notify(`Pipeline execution failed: ${result.reason || 'no reason given'}`, 'error');
     return result;
-  }, [execution, notify, pipeline, runs, setRunStages, setCurrentTab, navigate]);
+  }, [execution, keepCanvas, notify, pipeline, runs, setRunStages, setCurrentTab, navigate]);
 
   // Saved twice: in this browser's history, and as a saved pipeline of the project (POST /pipelines/definitions).
   const handleSave = useCallback(
     async (name) => {
       saveToHistory(pipeline, name);
       try {
-        const saved = await createDefinition(name, documentFromStages(pipeline, getPipelineEdges(pipeline)));
+        const saved = await keepCanvas(name);
         notify(`Saved "${saved.name}" to the project's pipelines`, 'success');
       } catch (err) {
-        notify(`Saved to history only; the project's copy failed: ${err.message}`, 'warning');
+        notify(`Saved to history only; the project's copy failed: ${errorText(err)}`, 'warning');
       }
     },
-    [pipeline, saveToHistory, notify]
+    [pipeline, keepCanvas, saveToHistory, notify]
   );
 
   const handleViewJobDetails = useCallback(
