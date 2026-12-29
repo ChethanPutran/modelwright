@@ -6,6 +6,7 @@ that is compared with what the input is now.
   its inputs is itself stale or invalid.
 - ``invalid``: an input it was made from changed in a way that breaks it (a column removed, the vocabulary changed;
   ``contracts.compare``). Only the direct dependant is invalid; what was made from it is ``stale``.
+  A model graph named by its revision (``mg_..@sha256:..``) is always ``current``: a revision never changes.
 - ``unknown``: an input was not hashed when the step ran, or is not on this machine now.
 
 Pure functions over a lineage graph, a ``{uri: sha256 | None}`` map and a way to read a contract now, so they can be
@@ -69,7 +70,8 @@ def with_status(
     kinds = {n["uri"]: n.get("kind") for n in graph.get("nodes", [])}
     edges = []
     for e in graph.get("edges", []):
-        status = classify(e.get("src_sha256"), now.get(e["src"]))
+        pinned = kinds.get(e["src"]) == "model_graph" and "@sha256:" in e["src"]
+        status = CURRENT if pinned else classify(e.get("src_sha256"), now.get(e["src"]))
         change = None
         if status == STALE and read_contract is not None and e.get("src_contract"):
             change = compare(e["src_contract"], read_contract(e["src"], kinds.get(e["src"])))

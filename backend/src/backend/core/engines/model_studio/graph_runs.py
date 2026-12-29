@@ -58,7 +58,9 @@ def graph_runs(snapshots: list[dict[str, Any]], graph_id: str, revision: str | N
             if revision and trained_revision != revision:
                 continue
             number = run.get("run_number")
-            dataset = (step.get("resolved_inputs") or {}).get(DATASET_INPUT)
+            # Wired from an earlier step, or named by path in the settings (then only its hash entry holds it, ISS-0673).
+            hashed = (step.get("input_hashes") or {}).get(DATASET_INPUT) or {}
+            dataset = (step.get("resolved_inputs") or {}).get(DATASET_INPUT) or hashed.get("path")
             runs.append(
                 {
                     "execution_id": str(run.get("execution_id")),

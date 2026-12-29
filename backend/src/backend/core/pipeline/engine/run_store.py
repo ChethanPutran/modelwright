@@ -299,22 +299,39 @@ def _output_kind(step_type: str, key: str) -> str:
     return _OUTPUT_KIND.get(key, key)
 
 
+def step_inputs(step: dict[str, Any]) -> dict[str, str]:
+    """{input field: uri} of what a step snapshot read: the inputs wired from earlier steps, and those its settings name
+    by path, which the snapshot holds only where they were hashed (ISS-0673). A path that was not hashed, such as a
+    dataset name on the Hugging Face Hub, is not listed."""
+    hashes = step.get("input_hashes")
+    hashed = hashes.items() if isinstance(hashes, dict) else ()
+    inputs = {field: entry.get("path") for field, entry in hashed if isinstance(entry, dict)}
+    inputs.update(step.get("resolved_inputs") or {})
+    return {field: uri for field, uri in inputs.items() if isinstance(uri, str) and uri}
+
+
 def step_lineage(step: dict[str, Any]) -> list[tuple[str, str, str, str, str]]:
     """(src_kind, src_uri, dst_kind, dst_uri, relation) for every input -> output pair of a step snapshot."""
     kinds = _input_kinds()
     step_type = str(step.get("type") or "")
-    inputs = [
-        (kinds.get(field, "input"), value)
-        for field, value in (step.get("resolved_inputs") or {}).items()
-        if isinstance(value, str) and value
-    ]
-    graph_id = (step.get("settings") or {}).get("model_graph")
-    if step_type == "model_graph" and isinstance(graph_id, str) and graph_id:
-        inputs.append(("graph", f"graph:{graph_id}"))
+    read = step_inputs(step)
+    inputs = [(kinds.get(field, "input"), uri) for field, uri in read.items()]
+    settings = step.get("settings") or {}
+    graph_id = settings.get("model_graph")
+    if isinstance(graph_id, str) and graph_id:
+        if step_type == "model_graph":
+            inputs.append(("graph", f"graph:{graph_id}"))
+        elif settings.get("graph_revision") and "config.graph_artifact" not in read:
+            # A graph chosen in the settings, named as a Model graph step names the revision it hands on.
+            inputs.append(("model_graph", f"{graph_id}@{settings['graph_revision']}"))
     outputs = [
         (_output_kind(step_type, kind), uri)
         for kind, uri in (step.get("outputs") or {}).items()
         if kind in OUTPUT_KINDS and kind != "checkpoint" and isinstance(uri, str) and uri
+        # What a step only hands on is not made by it: the model an evaluation read, the graph a training step trained.
+        # (A fine-tuning step may write over the model it read; that one it did make.)
+        and not (step_type == "model_evaluation" and uri in read.values())
+        and not (kind == "model_graph" and uri == graph_id)
     ]
     return [
         (src_kind, src, dst_kind, dst, _relation(step_type, src_kind))
@@ -325,25 +342,25 @@ def step_lineage(step: dict[str, Any]) -> list[tuple[str, str, str, str, str]]:
 
 
 def step_input_contracts(step: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """{input uri: contract} of the wired inputs of a step snapshot whose contract was read when it ran."""
+    """{input uri: contract} of the inputs of a step snapshot whose contract was read when it ran."""
     hashes = step.get("input_hashes") or {}
     found: dict[str, dict[str, Any]] = {}
-    for field, uri in (step.get("resolved_inputs") or {}).items():
+    for field, uri in step_inputs(step).items():
         entry = hashes.get(field) if isinstance(hashes, dict) else None
         contract = entry.get("contract") if isinstance(entry, dict) else None
-        if isinstance(uri, str) and uri and isinstance(contract, dict):
+        if isinstance(contract, dict):
             found[uri] = contract
     return found
 
 
 def step_input_hashes(step: dict[str, Any]) -> dict[str, str]:
-    """{input uri: sha256} of the wired inputs of a step snapshot that were hashed when it ran."""
+    """{input uri: sha256} of the inputs of a step snapshot that were hashed when it ran."""
     hashes = step.get("input_hashes") or {}
     found: dict[str, str] = {}
-    for field, uri in (step.get("resolved_inputs") or {}).items():
+    for field, uri in step_inputs(step).items():
         entry = hashes.get(field) if isinstance(hashes, dict) else None
         sha = entry.get("sha256") if isinstance(entry, dict) else None
-        if isinstance(uri, str) and uri and isinstance(sha, str) and sha:
+        if isinstance(sha, str) and sha:
             found[uri] = sha
     return found
 

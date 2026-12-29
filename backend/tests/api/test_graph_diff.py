@@ -161,6 +161,10 @@ def test_runs_lists_the_projects_training_runs_of_the_graph_by_revision(
         assert latest["metrics"] == {"val_accuracy": 0.86, "loss": 1.2}
         assert latest["dataset"] == "var/data/rows.csv"
         assert latest["recipe_hash"] == runs[1]["recipe_hash"]  # same recipe, other revision and output folder
+        typed = _training_run("r6", 6, graph_id, head)  # its data is named by path in the settings (ISS-0673)
+        typed["steps"][1].update(resolved_inputs=None, input_hashes={"dataset_config.dataset_path": {"path": "/d/typed.csv"}})
+        seed_runs(tmp_path, [typed])
+        assert client.get(f"/api/v1/model-graphs/{graph_id}/runs").json()[0]["dataset"] == "/d/typed.csv"
         only_base = client.get(f"/api/v1/model-graphs/{graph_id}/runs", params={"revision": base}).json()
         assert [r["execution_id"] for r in only_base] == ["r1"]
         assert client.get(f"/api/v1/model-graphs/{graph_id}/runs", headers=OTHER).status_code == 404
