@@ -205,13 +205,14 @@ async def test_node_runs_on_worker_and_returns_result(redis_db, monkeypatch):
         # The worker's job state was copied back to the API's job.
         assert job.progress == 100
         # Progress published on the worker reached the API's WebSocket manager.
+        # Redis channels span its databases, so messages of tests in other processes arrive here too.
+        mine = []
         for _ in range(20):
-            if forwarded.await_count:
+            mine = [call.args[1] for call in forwarded.await_args_list if call.args[0] == str(job.job_id)]
+            if mine:
                 break
             await asyncio.sleep(0.1)
-        forwarded.assert_awaited()
-        assert forwarded.await_args.args[0] == str(job.job_id)
-        assert forwarded.await_args.args[1]["progress"] == 50
+        assert mine and mine[-1]["progress"] == 50
     finally:
         await dispatcher.stop()
         await _stop_worker(worker, worker_task)
@@ -622,3 +623,15 @@ async def test_a_machine_is_forgotten_with_its_workers_and_name(redis_db):
     assert [b.machine_id for b in await store.list_worker_heartbeats()] == ["box-b"]
     assert await store.machine_names() == {}
     await store.set_machine_name("box-b", "")
+
+
+@pytest.mark.asyncio
+async def test_an_idle_worker_with_the_default_settings_keeps_waiting(redis_db):
+    """The wait for a task ends without an error; it lasts as long as redis-py's own default timeout (ISS-0697)."""
+    worker = SharedMemoryWorker(store=SharedMemoryStore(redis_db), worker_id="idle")
+    task = asyncio.create_task(worker.start())
+    done, _ = await asyncio.wait({task}, timeout=worker.heartbeat_interval_seconds + 1.5)
+    assert not done, task.exception()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
