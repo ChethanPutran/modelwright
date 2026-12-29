@@ -46,6 +46,7 @@ from backend.core.platform.database.base import default_url as run_store_url
 from backend.core.platform.environment import capture_environment
 from backend.core.platform.settings_catalog import mask_url_credentials
 from backend.core.platform.storage.step_artifacts import PRODUCED_KEY
+from backend.core.platform.trackers import TRACKERS, masked
 from backend.core.tenancy.projects import DEFAULT_PROJECT, request_project
 from backend.core.tenancy.secrets.redaction import Redactor, redactor_for
 
@@ -1240,6 +1241,20 @@ class PipelineOrchestrator:
         finally:
             get_quota_gate().unregister_execution(execution_id)
             await self.state_manager.cleanup_checkpoints(execution_id)
+            if TRACKERS:  # on its own: a slow tracker must not hold up the run's end
+                task = asyncio.create_task(self._track_run(context))
+                self._execution_tasks.add(task)
+                task.add_done_callback(self._execution_tasks.discard)
+
+    async def _track_run(self, context: ExecutionContext) -> None:
+        """Hand the finished run to the trackers of plugins (kind ``tracker``), its secrets masked."""
+        run = masked(self._execution_entry(context), context.redact)
+        for tracker in list(TRACKERS.values()):
+            # A plugin's code: whatever it raises is only logged, tracking must never break a run.
+            [failure] = await asyncio.gather(asyncio.to_thread(tracker.log_run, run), return_exceptions=True)
+            if failure is not None:
+                reason = context.redact(f"{type(failure).__name__}: {failure}")
+                logger.warning("Run %s was not copied to %s: %s", context.execution_id, tracker.label, reason)
 
     async def get_execution_status(self, execution_id: UUID) -> dict[str, Any]:
         if execution_id not in self.active_executions:

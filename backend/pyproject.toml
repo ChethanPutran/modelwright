@@ -18,9 +18,10 @@ dependencies = [
     "boto3>=1.45.3",
     "cryptography>=50.0.1",
     "datasets==5.2.0",
+    "docker>=7.1",
     "fastapi==0.168.2",
     "httpx==0.28.1",
-    "mlflow>=3.16.1",
+    "matplotlib>=3.10",
     "numpy==2.4.1",
     "nvidia-ml-py>=13.580",
     "pandas==2.3.3",
@@ -88,6 +89,7 @@ plugin-labeling = ["modelwright-labeling"]
 plugin-datagen = ["modelwright-datagen"]
 plugin-cloud = ["modelwright-cloud"]
 plugin-distributed = ["modelwright-distributed"]
+plugin-mlflow = ["modelwright-mlflow"]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -150,6 +152,7 @@ modelwright-labeling = { path = "../plugins/modelwright-labeling", editable = tr
 modelwright-datagen = { path = "../plugins/modelwright-datagen", editable = true }
 modelwright-cloud = { path = "../plugins/modelwright-cloud", editable = true }
 modelwright-distributed = { path = "../plugins/modelwright-distributed", editable = true }
+modelwright-mlflow = { path = "../plugins/modelwright-mlflow", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },

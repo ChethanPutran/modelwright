@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from backend.core.platform import runtime_settings
 from backend.core.platform.backends import EXECUTION_BACKENDS, STORAGE_BACKENDS
 from backend.core.platform.config import Settings, settings
+from backend.core.platform.trackers import TRACKERS
 
 FieldType = Literal["text", "number", "boolean", "path", "list", "secret", "choice"]
 # Input step of an editable setting that is not a whole number (requests per second).
@@ -532,6 +533,18 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                     title="Run history",
                     fields=[
                         f("RUN_STORE_URL", "Run history database", "text", "Empty means SQLite at var/runs.db."),
+                        *(  # the mlflow plugin's tracker
+                            [
+                                f(
+                                    "MLFLOW_TRACKING_URI",
+                                    "MLflow",
+                                    "text",
+                                    "The MLflow server or folder that finished runs are copied to.",
+                                )
+                            ]
+                            if "mlflow" in TRACKERS
+                            else []
+                        ),
                     ],
                 ),
                 SettingGroup(

@@ -142,7 +142,7 @@ One-way MGIR → readable PyTorch (`model.py` with `build_model()`), determinist
 | Reproducibility record (code version, environment, data hash, seed) | Done: each step stores a sha256 of every input it read (files, folders, cached; `core/platform/storage/content_hash.py`) and each run its environment (commit, Python, torch/transformers/peft/numpy, device; `core/platform/environment.py`). `GET /pipelines/executions/{id}/record` shows hashes, software, hardware, the commit and pinned/environment checks; the model registry version shows code version, environment, data hash and seed (ISS-0093, ISS-0111). Not recorded: determinism flags; re-runs are not implemented |
 | Model and dataset versioning | Missing |
 | Project bundles (export and import) | Partial: signed `.mwbundle` export of graphs, dataset uploads and run records, and import with signature and hash checks, a preview against the project and keep / replace / rename per item (`core/features/bundles/`); only bundles signed by the same platform key import; no recipes, models or comments (ISS-0085, ISS-0187, ISS-0188) |
-| MLflow or similar tracker | Partial: a `use_mlflow` flag exists but isn't connected |
+| MLflow or similar tracker | Partial: with the plugin `plugins/modelwright-mlflow` every finished run is copied to MLflow (settings, metrics, curves; not files, and not while it runs) |
 | Automations (scheduled and event-driven runs) | Partial: schedule, finished-run and new-dataset-version triggers, run/promote/notify actions, a scheduler in the API lifespan (2026-12-19, `core/features/automations/`, ISS-0176); no metric or webhook triggers, in-app notifications only (ISS-0180) |
 
 ## Module H: Evaluation and deployment (about 40%)

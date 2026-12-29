@@ -20,7 +20,7 @@ What exists today (see [01-audit.md](01-audit.md)):
 
   A `TrainerCallback` (`Live`) calls `control()` in `on_step_end`. On "paused" it blocks in a sleep loop; on "stopped" it sets `control.should_training_stop`. It calls `report()` from `on_log`. The pipeline handlers (`training_handler.py`, `finetuning_handler.py`) build `RunHooks` from the run controls in `core/pipeline/engine/control.py`. When the shared-memory backend is active, those controls are mirrored to the Redis hash `pipeline:controls`.
 - The trainer always runs with `save_strategy="no"` and deletes its `checkpoints/` directory at the end. No checkpoint survives a run, so a crashed run cannot be resumed.
-- `core/engines/ml/training/config.py` declares fields the live path ignores: `optimizer`, `scheduler`, `max_grad_norm`, `fp16`, `early_stopping_patience`, `save_total_limit`, `use_mlflow`, `distributed`, `n_gpu`.
+- `core/engines/ml/training/config.py` declares fields the live path ignores: `optimizer`, `scheduler`, `max_grad_norm`, `fp16`, `early_stopping_patience`, `save_total_limit`, `use_mlflow` (since removed), `distributed`, `n_gpu`.
 - Training is single-process. The device is CPU, or one CUDA device if `torch.cuda.is_available()`; the GPU path has not been tested on a GPU. The loss history (`history`, capped at 200 entries) is returned in the final summary only. Live progress reaches the UI as text messages, not as a time series.
 
 The design below keeps `RunHooks` as the seed of a wider interface, keeps the HF `Trainer` path as one built-in program, and moves everything else behind three separate documents (graph, recipe, run spec) and one loop abstraction (`TrainingProgram`).

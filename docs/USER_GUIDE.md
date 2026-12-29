@@ -368,6 +368,11 @@ runs a Kubernetes node's agent needs this plugin. Before you turn it off, choose
 the server does not start with a backend it does not have. Shared workers, and training on several GPUs or machines, need no
 plugin.
 
+**MLflow** copies every finished run to MLflow, for teams that compare their work there: one experiment per project, one
+run per pipeline run, and under it one run per step with its settings, metrics and loss curves. Files are not copied. Set
+`MLFLOW_TRACKING_URI` in `backend/.env` to your server; without it the runs go to the folder `mlruns` under the runtime
+folder. The run history here is kept either way, and a run is not affected when MLflow cannot be reached.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:

@@ -1,6 +1,6 @@
 """Training stage config: the single source of its defaults and limits."""
 
-from dataclasses import dataclass, field  # ← added `field`
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Literal, Self
 
@@ -97,13 +97,6 @@ class TrainingParameters:
     # Early stopping
     early_stopping_patience: int = 3
     early_stopping_threshold: float = 0.01
-
-    # MLflow tracking
-    use_mlflow: bool = True
-    mlflow_experiment: str = "llm_finetuning"
-    mlflow_uri: str = "./mlruns"
-    # ↓ dataclasses.field, NOT pydantic.Field
-    mlflow_params: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """Convert config to dictionary"""

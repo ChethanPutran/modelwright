@@ -188,7 +188,7 @@ The pattern matches the audit. The pieces that make the product distinctive (**B
 | G1 | Run history, step logs, progress | List runs, per-step status and logs | MVP (keep) | Straightforward | **Done**: `frontend/.../HistoryTab.jsx`, `PipelineRunsTab.jsx`, `ExecutionLogsTab.jsx`; `GET /pipelines/executions/{id}/logs` | G-01 |
 | G2 | Final metrics | Loss, perplexity, samples | MVP (keep) | Straightforward | **Done** for LMs: `core/engines/ml/modalities/text/evaluate.py` | G-01 |
 | G3 | Persistent run metadata store | Postgres for runs, params, lineage (replacing in-memory/Redis state) | MVP | Substantial engineering | Missing (audit: no persistent DB) | G-01, NFR-F-02 |
-| G4 | Tracking interface + MLflow backend | Platform API for metrics/params/artefacts; MLflow behind it | MVP | Straightforward | Partial: `use_mlflow` flag exists, not connected | G-01 |
+| G4 | Tracking interface + MLflow backend | Platform API for metrics/params/artefacts; MLflow behind it | MVP | Straightforward | Partial: finished runs are copied to MLflow by a plugin (D27, kind `tracker`) | G-01 |
 | G5 | Live metric charts | Streamed over the existing WebSocket (`frontend/src/context/WebSocketContext.jsx`) | MVP | Straightforward | Missing | G-02 |
 | G6 | System metrics per run | CPU/GPU/VRAM charts per run | v1 | Straightforward | Missing | G-02 |
 | G7 | Artefact store | S3/MinIO for checkpoints, samples, exports | MVP | Straightforward | Missing (local filesystem `data/` today) | G-05 |

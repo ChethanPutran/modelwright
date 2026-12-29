@@ -27,5 +27,6 @@ Single-file modules:
 - `runtime_settings.py`: Settings an admin may change from the Settings screen while the platform runs (TODO.md "Editable runtime settings").
 - `settings_catalog.py`: The Settings screen's content (``GET /settings/catalog``): the platform configuration that takes effect.
 - `sql_store.py`: Shared base of the async SQL stores that live in the run-store database (``RUN_STORE_URL``).
+- `trackers.py`: Experiment trackers that plugins add (D27 §5, kind ``tracker``): each finished run is handed to all of them.
 
 <!-- module-facts:end -->

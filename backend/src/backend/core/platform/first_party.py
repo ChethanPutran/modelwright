@@ -333,6 +333,14 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
             "compute_runtime": {"kubernetes": "Kubernetes pods"},
         },
     ),
+    FirstPartyPlugin(
+        "mlflow",
+        "MLflow",
+        "tracker",
+        "Copy every finished run to MLflow: settings, metrics and loss curves.",
+        needs="An MLflow server, or nothing: without one it writes to a folder.",
+        provides={"tracker": {"mlflow": "MLflow"}},
+    ),
 )
 
 

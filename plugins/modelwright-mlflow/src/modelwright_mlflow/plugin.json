@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-mlflow",
+  "version": "0.1.0",
+  "description": "Copy every finished run to MLflow: settings, metrics and loss curves.",
+  "kinds": [
+    "tracker"
+  ],
+  "plugin_api": "2.9"
+}
