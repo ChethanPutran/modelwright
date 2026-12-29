@@ -87,6 +87,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/llm/test_finetuning_methods.py`
 - `backend/tests/llm/test_qlora.py`
 - `backend/tests/ml/test_captioning_metrics.py`
+- `backend/tests/ml/test_distributed_launch.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
