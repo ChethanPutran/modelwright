@@ -44,14 +44,18 @@ def render_evaluation_report(report: dict[str, Any]) -> bytes:
     """``report`` is the EvaluationReport view (``EvaluationReports.get``)."""
     summary = report["summary"]
     name = summary.get("model_name")
-    model = f"{name} v{summary['model_version']}" if name else summary.get("model_uri") or "model"
+    policy = summary.get("task") == "policy"
+    unnamed = f"the policy for {summary.get('dataset_name')}" if policy else summary.get("model_uri") or "model"
+    model = f"{name} v{summary['model_version']}" if name else unnamed
     doc = PdfDocument(f"Evaluation report {summary['report_id'][:8]}", "Modelwright evaluation report")
     doc.heading_block(f"Evaluation of {model}", _tested_on(summary))
     doc.facts(
         [
             ("Report", str(summary["report_id"])),
             ("Model", str(summary.get("model_uri") or "")),
-            ("Dataset", str(summary.get("dataset_uri") or "")),
+            ("Environment", str(summary.get("dataset_name") or ""))
+            if policy
+            else ("Dataset", str(summary.get("dataset_uri") or "")),
             ("Samples", f"{summary.get('samples', 0):,} {summary.get('sample_unit') or ''}".strip()),
             ("Task", str(summary.get("task") or "")),
             ("Run", f"#{summary['run_number']}" if summary.get("run_number") else str(summary.get("execution_id"))),
@@ -75,7 +79,7 @@ def render_evaluation_report(report: dict[str, Any]) -> bytes:
     if report.get("insights"):
         doc.heading("Insights")
         doc.bullets(report["insights"])
-    if summary.get("task") == "policy" and report.get("slices"):
+    if policy and report.get("slices"):
         labels = {t["key"]: t["label"] for t in report["tiles"]}
         keys = list(report["slices"][0]["metrics"])
         doc.heading("By condition")
