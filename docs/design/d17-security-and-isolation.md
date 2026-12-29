@@ -8,7 +8,7 @@ Status: draft. First slice implemented 2026-12-18 (`feat/platform-foundations`):
 - **Removed endpoint:** `POST /settings/env` is gone.
 Second slice 2026-12-18 (`feat/auth-roles`, §9):
 - **Users and roles (`core/tenancy/identity/store.py`):** platform-wide roles viewer < developer < maintainer < admin; users and tokens are stored in the run-history database (migration 0003). The token in `API_TOKENS` is the bootstrap admin (`local:admin`).
-- **Personal API tokens:** `lft_` tokens created at `/auth/tokens` and on the Access page (`/access`). They are shown once and stored as sha256; they can expire and be revoked; a token's role is at most its owner's. When a token is used, the effective role is the lower of the token's and the owner's, so demoting or disabling a user also limits their tokens.
+- **Personal API tokens:** `lft_` tokens created at `/auth/tokens` and on the Team and access page (`/team`; `/access` until 2026-12-29). They are shown once and stored as sha256; they can expire and be revoked; a token's role is at most its owner's. When a token is used, the effective role is the lower of the token's and the owner's, so demoting or disabling a user also limits their tokens.
 - **OIDC (`core/tenancy/identity/oidc.py`, `frontend/src/services/oidc.js`):** the SPA signs in with authorization code + PKCE as a public client and sends the access token. The API checks the RS/PS/ES signature against the issuer's JWKS (refetched on an unknown key id, at most once a minute), plus issuer, audience (`OIDC_AUDIENCE` or the client id) and expiry. The role comes from `OIDC_ROLE_CLAIM` (dotted path, `modelwright:` or the older `llm-platform:` prefix allowed), with `OIDC_DEFAULT_ROLE` as the fallback. Signed-in users are recorded and can be disabled; verified tokens are cached for at most 60 s.
 - **Authorisation (`auth.action_for`, `auth.require`):** GET and side-effect-free POSTs (validate, codegen, encode/decode) need viewer; other writes need developer; `/deployment` writes, and pipelines with a deployment step, need maintainer; `/settings` writes and other users' tokens need admin. WebSockets need viewer.
 
@@ -273,7 +273,7 @@ Recommendation: start with **RBAC in code with a single `authorize(principal, ac
 checks (`auth.action_for` maps each route to one of these actions), so the UI keeps no role table. `usePermissions()`
 reads it; `<Can action="write" what="delete a run">` shows its child as is when allowed and otherwise disabled, with a tooltip
 naming the role ("Viewers cannot delete a run. It needs the Editor role or above."). `platform` selects the platform role for
-the workspace-wide screens (Team, Access, Compute). With authentication off, or while the answer is loading, nothing is
+the workspace-wide screens (Team, Compute). With authentication off, or while the answer is loading, nothing is
 disabled; the server still refuses what the role does not allow. A new write control goes inside a `<Can>`.
 
 ## 10. Plugin trust levels
