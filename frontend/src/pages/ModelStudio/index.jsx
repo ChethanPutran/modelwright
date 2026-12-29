@@ -945,7 +945,7 @@ function Studio({ graphId }) {
   }
 
   return (
-    <Box sx={{ m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', display: 'flex', minHeight: 480, bgcolor: 'background.paper' }}>
+    <Box sx={{ m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, minHeight: 480, bgcolor: 'background.paper' }}>
       <PageHeading
         title={pkg.name}
         subtitle={subtitle}
@@ -1039,7 +1039,7 @@ function Studio({ graphId }) {
       </Menu>
 
       {mode === 'graph' && !reviewing && (
-        <Box sx={{ flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minWidth: 0, minHeight: 0 }}>
+        <Box sx={{ display: { xs: 'none', sm: 'block' }, flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minWidth: 0, minHeight: 0 }}>
           <Palette
             catalog={studioCatalog}
             onAdd={(id) => addAt(id, centerPosition())}
@@ -1081,7 +1081,7 @@ function Studio({ graphId }) {
         <Box
           sx={{
             // 287 px: the Studio design's 280 px panel as its 188 px fields lay it out.
-            flex: '0 0 287px', borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector',
+            flex: { xs: '0 0 45%', sm: '0 0 287px' }, borderStyle: 'solid', borderWidth: { xs: '1px 0 0', sm: '0 0 0 1px' }, borderColor: 'divider', bgcolor: 'background.inspector',
             minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
           }}
         >

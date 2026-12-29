@@ -181,7 +181,7 @@ export default function CompareRuns({ kind, from = null }) {
       {!runs.loading && chosen.length < 2 && <Alert severity="info">Add at least two runs to compare them.</Alert>}
       {!runs.loading && !all.length && <Alert severity="info">{`There are no ${(KIND_LABELS[kind] || kind).toLowerCase()} runs to compare yet.`}</Alert>}
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: chartMetric ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: chartMetric ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' } }}>
         {/* The design's chart is an inline svg, which leaves a 5 px line gap under it. */}
         {chartMetric && (
         <Panel variant="card" headerSx={cardHeadSx} title={chartMetric.label} sx={{ gap: '6px', pb: '19px' }}>

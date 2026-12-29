@@ -35,9 +35,9 @@ export const designTileSx = {
 };
 
 // A screen drawn edge to edge under the toolbar (a canvas with its own panes): cancels the shell's 18 px 20 px padding
-// and fills the window height below the 52 px toolbar.
+// and fills the window height below the toolbar (52 px, more when it wraps).
 export const fullBleedSx = {
-  m: '-18px -20px', height: 'calc(100vh - 52px)', minHeight: 480, display: 'flex', lineHeight: 'normal',
+  m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', minHeight: 480, display: 'flex', lineHeight: 'normal',
 };
 
 // The data and training designs' table inside a card: compactTableSx with grey semibold head text, light row rules

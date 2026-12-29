@@ -12,7 +12,7 @@ export default function EdaTab({ datasetId, version }) {
   const { charts = [], note } = eda.data || {};
   if (!charts.length) return <Alert severity="info">{note || 'There are no charts for this data yet.'}</Alert>;
   return (
-    <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))' }}>
+    <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))' }}>
       {charts.map((c) => <EdaChart key={c.id} spec={c} />)}
     </Box>
   );
