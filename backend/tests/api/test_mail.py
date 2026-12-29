@@ -30,6 +30,7 @@ class MailServer(socketserver.ThreadingTCPServer):
         self.messages: list[str] = []
         self.refuse: dict[str, str] = {}  # command -> the server's answer
         self.signed_in = False
+        self.hangs_up_after_a_refused_sign_in = False
 
 
 class Conversation(socketserver.StreamRequestHandler):
@@ -40,13 +41,19 @@ class Conversation(socketserver.StreamRequestHandler):
 
     def handle(self) -> None:
         self.say("220 ready")
+        refused = False
         while line := self.rfile.readline().decode().strip():
             command = line.split()[0].upper()
             if command in self.server.refuse:
                 self.say(self.server.refuse[command])
             elif command == "EHLO":
                 self.say("250-here")
-                self.say("250 AUTH PLAIN")
+                self.say("250 AUTH PLAIN LOGIN")
+            elif command == "AUTH" and self.server.hangs_up_after_a_refused_sign_in:
+                if refused:
+                    return
+                refused = True
+                self.say("535 no")
             elif command == "AUTH":
                 self.server.signed_in = True
                 self.say("235 ok")
@@ -133,6 +140,13 @@ def test_refusals_are_explained_without_the_password(
     with pytest.raises(mail.MailError, match=reason) as caught:
         mail.send("li@lab.example", "Hello", "text")
     assert "hush" not in str(caught.value) and not server.messages
+
+
+def test_a_server_that_hangs_up_on_a_refused_sign_in_points_to_the_password(server: MailServer) -> None:
+    server.hangs_up_after_a_refused_sign_in = True  # smtplib tries the next sign-in method and finds the line closed
+    with pytest.raises(mail.MailError, match="SMTP_USERNAME and SMTP_PASSWORD") as caught:
+        mail.send("li@lab.example", "Hello", "text")
+    assert "SMTP_HOST" not in str(caught.value) and "hush" not in str(caught.value) and not server.messages
 
 
 def test_encryption_that_the_server_lacks_is_not_skipped(server: MailServer, monkeypatch: pytest.MonkeyPatch) -> None:
