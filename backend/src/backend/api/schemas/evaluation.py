@@ -270,12 +270,12 @@ class EvaluationReportSummary(Contract):
     model_name: str | None = Field(None)
     model_version: int | None = Field(None)
     dataset_uri: str
-    dataset_name: str
+    dataset_name: str = Field(description="for a policy, the environment it was played in")
     split: Literal["test", "validation", "all"]
     samples: int
     sample_unit: str | None = Field(None, description="what a sample is, plural: 'images', 'rows', 'documents'")
-    task: Literal["classification", "regression", "language_model"]
-    headline: dict[str, float] = Field(description="accuracy/macro_f1 or rmse/r2 or perplexity")
+    task: Literal["classification", "regression", "language_model", "policy"]
+    headline: dict[str, float] = Field(description="accuracy/macro_f1, rmse/r2, perplexity or success_rate/mean_return")
     headline_labels: dict[str, str] = Field(
         default_factory=dict, description="display name of each headline metric ('RMSE', 'R²')"
     )
@@ -293,7 +293,7 @@ class EvaluationSlice(Contract):
         "delta_vs_overall": {"accuracy": -0.03, "macro_f1": -0.035},
         "status": "below_target",
     }
-    name: str = Field(description="e.g. 'Camera: Canon'")
+    name: str = Field(description="e.g. 'Camera: Canon'; for a policy a condition, e.g. 'Changed light'")
     samples: int
     metrics: dict[str, float] = Field(description="accuracy, macro_f1, ...")
     delta_vs_overall: dict[str, float] = Field(description="same keys, slice minus overall")

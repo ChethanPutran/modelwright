@@ -9,7 +9,6 @@ one, else of the first episode.
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from typing import Any
@@ -19,12 +18,12 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from backend.core.engines.ml.environments import ENVIRONMENTS, make_environment
+from backend.core.engines.ml.evaluation.policy_report import REPORT_KIND, Condition, write_policy_report
 from backend.core.engines.ml.runtime.hooks import TrainingStopped
 from backend.core.pipeline.engine.plugin_stages import PluginStage, StageContext, StageInput
 from modelwright_robotics import robot_policy
 
 FIRST_SEED = 100_000
-REPORT = "report"
 REPLAY_FRAMES = 200
 CONDITIONS: dict[str, tuple[str, dict[str, Any]]] = {
     "seen": ("As in the demonstrations", {}),
@@ -65,13 +64,14 @@ def evaluate(config: EvaluateRobotPolicySettings, context: StageContext) -> dict
     spec = ENVIRONMENTS.get(env_id)
     known = set(spec.options_model.model_fields) if spec.options_model else set()
     rows: list[dict[str, Any]] = []
+    conditions: list[Condition] = []
     replayed: list[dict[str, Any]] = []  # a failure's steps when there is one, else the first episode's
     replay_title, failure_kept = "", False
     total = len(config.names()) * config.episodes
     for ci, name in enumerate(config.names()):
         label, change = CONDITIONS[name]
         options = {**acting.config.options, **{k: v for k, v in change.items() if k in known}}
-        wins, lengths = [], []
+        wins, lengths, returns = [], [], []
         for e in range(config.episodes):
             while (state := context.hooks.control()) == "paused":
                 time.sleep(0.5)
@@ -81,35 +81,35 @@ def evaluate(config: EvaluateRobotPolicySettings, context: StageContext) -> dict
             observation, _info = env.reset(seed=FIRST_SEED + e)
             acting.reset()
             frames: list[dict[str, Any]] = []
-            done, steps = False, 0
+            done, steps, total_return = False, 0, 0.0
             for t in range(spec.max_episode_steps):
                 images = {c: env.camera(c, acting.config.image_size) for c in acting.config.cameras}
                 action = acting.act(observation, images, env.instruction)
                 if config.replay and not failure_kept and t < REPLAY_FRAMES:
                     frames.append({"picture": env.render(), "action": [round(a, 4) for a in action]})
                 observation, reward, done, truncated, _ = env.step(action)
-                steps = t + 1
+                steps, total_return = t + 1, total_return + float(reward)
                 if frames:
                     frames[-1]["reward"] = float(reward)
                 if done or truncated:
                     break
             wins.append(done)
             lengths.append(steps)
+            returns.append(total_return)
             if frames and (not done or not replayed):  # the first failure is the most telling replay
                 failure_kept = not done
                 replayed = [{"frame": _save(f.pop("picture"), context.output_dir, f"replay/{t}.png"), **f}
                             for t, f in enumerate(frames)]  # fmt: skip
                 replay_title = f"{'A failure' if not done else 'An episode'} ({label}): {env.instruction}"
             context.hooks.report(100 * (ci * config.episodes + e + 1) / total, f"{label}: episode {e + 1}", {})
+        conditions.append(Condition(label, returns, lengths, wins))
         rows.append({"condition": name, "label": label, "success_rate": round(sum(wins) / len(wins), 6),
                      "mean_steps": round(float(np.mean(lengths)), 3)})  # fmt: skip
-    report = {"policy": config.policy_path, "method": acting.config.method, "environment": env_id,
+    details = {"method": acting.config.method, "environment": env_id,
               "episodes_per_condition": config.episodes, "first_seed": FIRST_SEED, "results": rows}  # fmt: skip
-    context.output_dir.mkdir(parents=True, exist_ok=True)
     path = context.output_dir / "evaluation.json"
-    path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    metrics = {f"success_{r['condition']}": r["success_rate"] for r in rows}
-    metrics["success_rate"] = round(float(np.mean([r["success_rate"] for r in rows])), 6)
+    overall = write_policy_report(path, config.policy_path, spec.label, conditions, details)
+    metrics = {f"success_{r['condition']}": r["success_rate"] for r in rows} | overall
     views: list[dict[str, Any]] = [
         {"viewer": "chart", "title": "Success rate by condition", "x_label": "Condition", "y_label": "Success rate",
          "series": [{"name": "success rate", "points": [[i + 1, r["success_rate"]] for i, r in enumerate(rows)]}]},
@@ -120,7 +120,7 @@ def evaluate(config: EvaluateRobotPolicySettings, context: StageContext) -> dict
     if replayed:
         views.append({"viewer": "episode", "title": replay_title[:120], "steps": replayed})
     return {
-        "artifacts": {REPORT: str(path)},
+        "artifacts": {REPORT_KIND: str(path)},
         "summary": ", ".join(f"{r['label']}: {r['success_rate']:.0%}" for r in rows),
         "metrics": metrics,
         "views": views,
@@ -149,7 +149,7 @@ def stage() -> PluginStage:
         fields=fields,
         advanced_fields=advanced,
         inputs=[StageInput("policy_path", robot_policy.KIND, True)],
-        produces=[REPORT],
+        produces=[REPORT_KIND],
         color="#7c3aed",
         icon="plugins",
     )

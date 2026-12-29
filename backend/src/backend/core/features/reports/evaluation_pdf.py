@@ -35,13 +35,18 @@ def _matrix(axes: Axes, labels: list[str], matrix: list[list[int]]) -> None:
                 )
 
 
+def _tested_on(summary: dict[str, Any]) -> str:
+    where = summary.get("dataset_name") or ""
+    return f"Played in {where}" if summary.get("task") == "policy" else f"{where} · {summary.get('split')} split"
+
+
 def render_evaluation_report(report: dict[str, Any]) -> bytes:
     """``report`` is the EvaluationReport view (``EvaluationReports.get``)."""
     summary = report["summary"]
     name = summary.get("model_name")
     model = f"{name} v{summary['model_version']}" if name else summary.get("model_uri") or "model"
     doc = PdfDocument(f"Evaluation report {summary['report_id'][:8]}", "Modelwright evaluation report")
-    doc.heading_block(f"Evaluation of {model}", f"{summary.get('dataset_name') or ''} · {summary.get('split')} split")
+    doc.heading_block(f"Evaluation of {model}", _tested_on(summary))
     doc.facts(
         [
             ("Report", str(summary["report_id"])),
@@ -70,6 +75,15 @@ def render_evaluation_report(report: dict[str, Any]) -> bytes:
     if report.get("insights"):
         doc.heading("Insights")
         doc.bullets(report["insights"])
+    if summary.get("task") == "policy" and report.get("slices"):
+        labels = {t["key"]: t["label"] for t in report["tiles"]}
+        keys = list(report["slices"][0]["metrics"])
+        doc.heading("By condition")
+        doc.table(
+            ["Condition", "Episodes", *(labels.get(k, k) for k in keys)],
+            [[s["name"], s["samples"], *(f"{s['metrics'][k]:.3f}" for k in keys)] for s in report["slices"]],
+            [0.34, 0.12, *([0.54 / len(keys)] * len(keys))],
+        )
     if report.get("per_class"):
         doc.heading("Per class")
         doc.table(

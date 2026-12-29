@@ -80,7 +80,11 @@ def test_every_method_learns_and_is_evaluated_through_the_stages(
     RobotPolicy(folder)  # loads
     report = _run("evaluate_robot_policy", tmp_path / "eval", {"policy_path": str(folder), "episodes": 1,
                                                                "conditions": "seen, phrasings"})  # fmt: skip
-    rows = json.loads(Path(report["artifacts"]["report"]).read_text())["results"]
+    written = json.loads(Path(report["artifacts"]["report"]).read_text())
+    rows = written["results"]
+    assert written["task"] == "policy" and [s["metrics"]["success_rate"] for s in written["slices"]] == [
+        r["success_rate"] for r in rows
+    ]
     assert [r["condition"] for r in rows] == ["seen", "phrasings"]
     views = check_views(report["views"], tmp_path / "eval")
     assert [v["viewer"] for v in views] == ["chart", "table", "episode"]

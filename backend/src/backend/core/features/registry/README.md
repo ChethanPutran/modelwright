@@ -42,6 +42,7 @@ None.
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
+- `backend/tests/registry/test_policy_reports.py`
 - `backend/tests/registry/test_source_step.py`
 - `backend/tests/registry/test_text_reports.py`
 - `backend/tests/registry/test_versions_by_uri.py`

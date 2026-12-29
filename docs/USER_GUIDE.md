@@ -438,7 +438,9 @@ steps.
 **Evaluate policy**, placed after Train policy, plays the policy on seeds it never trained on, at each of a list of
 variations (for example `0, 0.5, 1`). It reports the mean return, the success rate and the episode length per
 variation, with a chart, a table and a replay of an episode at the largest variation. A policy trained at variation
-0 usually does worse at 1: that gap is what the stage is for.
+0 usually does worse at 1: that gap is what the stage is for. The report is also on the **Evaluation** screen, with the
+results per condition and the change against the policy evaluated before it in the same environment; it can be exported
+as a PDF.
 
 **Learn from episodes** learns a policy offline from the episodes of a Record episodes step, running no environment
 while learning. Behaviour cloning copies the action taken in each observation. Conservative Q-learning (CQL, discrete
@@ -505,7 +507,8 @@ honest choice for a real robot, which does not know where the objects are), or t
 
 **Evaluate robot policy** runs the policy in simulation from new seeds under the conditions you list: `seen` (as in
 the demonstrations), `positions` (objects anywhere), `lighting` (changed light) and `phrasings` (instructions worded
-in new ways). It reports the success rate and mean steps per condition, with a replay of a failure. A policy learned
+in new ways). It reports the success rate, average return and mean steps per condition, with a replay of a failure, and
+its report is on the **Evaluation** screen too. A policy learned
 from a LeRobot dataset of a real robot cannot be evaluated here, since there is no simulation of that robot.
 
 **Ready pipelines and the guided project.** The template gallery's **Robots** group has four ready pipelines:

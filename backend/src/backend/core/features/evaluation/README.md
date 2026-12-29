@@ -32,7 +32,7 @@ Some paths are demo-oriented. For production evaluation, make dataset schema, pr
 ### Files
 
 - `__init__.py`: (no module docstring)
-- `reports.py`: Evaluation reports: the reports the evaluation stage wrote, indexed through the run store (d21 Evaluation).
+- `reports.py`: Evaluation reports: the reports the evaluation stage and plugins' policy evaluations wrote, indexed through the run store (d21 Evaluation).
 - `text_outputs.py`: What a text model answered in an evaluation, in one shape for every kind of text model.
 
 ### Used by other packages (its public interface)
@@ -56,6 +56,7 @@ None.
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
+- `backend/tests/registry/test_policy_reports.py`
 - `backend/tests/registry/test_text_reports.py`
 
 <!-- module-facts:end -->
