@@ -29,7 +29,7 @@ a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{
 
 The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps, reinforcement learning) are not in
 the default backend image. Name the ones you want in the `PLUGINS` build argument (space-separated: `polars`, `spark`,
-`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`, `cloud`, `distributed`, `mlflow`, `serving-pro`, `boosting`) and pass the plugins folder as a second build context; `spark` also installs Java:
+`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`, `cloud`, `distributed`, `mlflow`, `serving-pro`, `boosting`, `federated`, `classroom`, `assistant`, `automations`) and pass the plugins folder as a second build context; `spark` also installs Java:
 
 ```bash
 PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build      # Compose: the API and workers
@@ -37,9 +37,13 @@ docker build --build-arg PLUGINS="polars spark web-text" --build-context plugins
 ```
 
 The image installs them through the backend's `plugin-<name>` extras, so they are pinned by `uv.lock`. A plugin named
-without the build context stops the build with the reason. Compose installs `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen` and `cloud` unless you set `PLUGINS`;
+without the build context stops the build with the reason. Compose installs `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`, `cloud`, `federated`, `classroom` and `automations` unless you set `PLUGINS`;
 when you set it, name them too if you want them. The plain `docker build` image has no plugins. The registry also has `ghcr.io/<owner>/modelwright-backend`
 with the suffix `-plugins` (for example `:main-plugins`), which has all of them.
+
+Without Docker, `uv sync --extra cpu --extra common` installs the plugins most people want (`generative`, `vision`,
+`audio`, `video`, `graph`, `llm`, `scrapers`, `hubs`, `datagen`, `onnx`), as `scripts/start_backend.sh` does. For a small
+install leave `common` out and name only the `plugin-<name>` extras you need.
 
 An admin can also install a first-party plugin on the Plugins screen of a running server, in Docker too. It goes to
 `RUNTIME_PATH/plugin_packages/<name>` (the `var` volume in Docker, so it outlives the container), and the workers that

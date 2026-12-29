@@ -1,7 +1,8 @@
 """Classroom routes (d21 Classroom): the course of the project in ``X-Project-Id``, its assignments, students'
 progress, results and published bundles.
 
-Contracts: ``api/schemas/classroom.py``. Logic: ``core/features/classroom``. Reading is open to every member of the
+Contracts: ``api/schemas/classroom.py``. Logic: the plugin ``plugins/modelwright-classroom`` over the tables in
+``core/features/classroom``; without it every route answers 501 naming it. Reading is open to every member of the
 project; setting up the course, assignments, enrolment and bundles need the maintainer role; a student records their
 own submission.
 """
@@ -27,6 +28,7 @@ from backend.api.schemas.classroom import (
 )
 from backend.core.features.bundles.service import BundleError, BundleExports
 from backend.core.features.classroom import (
+    CLASSROOM,
     ClassroomConflictError,
     ClassroomError,
     ClassroomNotFoundError,
@@ -36,13 +38,17 @@ from backend.core.features.classroom import (
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
 from backend.dependencies.controller import get_orchestrator
+from backend.dependencies.features import require_feature
 from backend.dependencies.ship import page_offset
 
 router = APIRouter(prefix="/classroom", tags=["classroom"])
 
 
 def get_classroom_service() -> ClassroomService:
-    return ClassroomService(get_classroom_store(), get_orchestrator().execution_snapshot)
+    """The classroom plugin's service; 501 naming the plugin when it is not installed."""
+    feature = require_feature(CLASSROOM)
+    service: ClassroomService = feature.service(get_classroom_store(), get_orchestrator().execution_snapshot)
+    return service
 
 
 def _is_instructor(principal: Principal) -> bool:

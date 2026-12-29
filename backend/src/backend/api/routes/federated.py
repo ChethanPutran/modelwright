@@ -1,8 +1,8 @@
 """Federated learning routes (d21 Federated): create a simulated federated job, follow its rounds and contributions,
 change its settings and pause, resume or stop it.
 
-Contracts: ``api/schemas/federated.py``. Logic: ``core/features/federated``; the simulation:
-``core/engines/ml/federated``.
+Contracts: ``api/schemas/federated.py``. Jobs are kept by ``core/features/federated``; the plugin
+``plugins/modelwright-federated`` runs them, and without it every route answers 501 naming it.
 """
 
 from __future__ import annotations
@@ -19,18 +19,17 @@ from backend.api.schemas.federated import (
     FederatedRound,
     FederatedSettings,
 )
-from backend.core.engines.ml.federated.flower_backend import FlowerUnavailableError
 from backend.core.features.federated import (
+    FEDERATED,
     FederatedConflictError,
     FederatedError,
     FederatedJobNotFoundError,
     FederatedService,
     get_federated_store,
-    options,
-    view,
 )
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity.store import Principal
+from backend.dependencies.features import require_feature
 
 router = APIRouter(tags=["federated"])
 
@@ -38,11 +37,13 @@ _service: FederatedService | None = None
 
 
 def get_federated_service() -> FederatedService:
-    """One service per process (it owns the job tasks); rebuilt when the database behind it changes."""
+    """One service per process (it owns the job tasks), rebuilt when the database behind it changes; 501 naming the
+    plugin when none provides it."""
     global _service
+    feature = require_feature(FEDERATED)
     store = get_federated_store()
     if _service is None or _service.store is not store:
-        _service = FederatedService(store)
+        _service = feature.service(store)
     return _service
 
 
@@ -63,9 +64,9 @@ def _http(exc: Exception) -> HTTPException:
 
 
 @router.get("/federated/options", response_model=FederatedOptions)
-async def federated_options() -> dict[str, Any]:
+async def federated_options(service: FederatedService = Depends(get_federated_service)) -> dict[str, Any]:
     """Aggregation methods, limits, defaults and privacy options of the settings panel."""
-    return options()
+    return service.options()
 
 
 @router.post("/federated-jobs", response_model=FederatedJob, status_code=status.HTTP_202_ACCEPTED)
@@ -77,8 +78,8 @@ async def create_job(
 ) -> dict[str, Any]:
     """Create a federated job over simulated sites and start it in the background."""
     try:
-        return view(await service.create(project_id, body.model_dump(), principal.name))
-    except (FederatedError, FlowerUnavailableError) as exc:
+        return service.view(await service.create(project_id, body.model_dump(), principal.name))
+    except FederatedError as exc:
         raise _http(exc) from exc
 
 
@@ -88,7 +89,7 @@ async def list_jobs(
     service: FederatedService = Depends(get_federated_service),
 ) -> list[dict[str, Any]]:
     """Federated jobs of the current project, newest first."""
-    return [view(job) for job in await service.list_jobs(project_id)]
+    return [service.view(job) for job in await service.list_jobs(project_id)]
 
 
 @router.get("/federated-jobs/{job_id}", response_model=FederatedJob)
@@ -99,7 +100,7 @@ async def get_job(
 ) -> dict[str, Any]:
     """Header, sites with status, settings and the privacy budget spent."""
     try:
-        return view(await service.get(project_id, job_id))
+        return service.view(await service.get(project_id, job_id))
     except FederatedJobNotFoundError as exc:
         raise _http(exc) from exc
 
@@ -140,7 +141,7 @@ async def update_settings(
 ) -> dict[str, Any]:
     """Change a live job's settings; they apply from the next round."""
     try:
-        return view(await service.update_settings(project_id, job_id, body.model_dump()))
+        return service.view(await service.update_settings(project_id, job_id, body.model_dump()))
     except (FederatedError, FederatedJobNotFoundError) as exc:
         raise _http(exc) from exc
 
@@ -154,6 +155,6 @@ async def control_job(
 ) -> dict[str, Any]:
     """Pause, resume or stop a live job (action: pause|resume|stop)."""
     try:
-        return view(await service.control(project_id, job_id, action))
+        return service.view(await service.control(project_id, job_id, action))
     except (FederatedError, FederatedJobNotFoundError) as exc:
         raise _http(exc) from exc

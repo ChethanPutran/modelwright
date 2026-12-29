@@ -13,10 +13,12 @@ from backend.core.engines.model_import import (
     PoliteModelFiles,
     get_import_analysis_store,
 )
-from backend.core.features.automations import AutomationService, get_automation_store
+from backend.core.features.automations import AUTOMATIONS, AutomationService, get_automation_store
 from backend.core.features.samples import SampleProjects
 from backend.core.platform.config import settings
+from backend.core.platform.features import Feature
 from backend.core.tenancy.projects import DEFAULT_PROJECT
+from backend.dependencies.features import require_feature
 
 _services: dict[str, Any] = {}
 
@@ -56,11 +58,19 @@ def get_sample_projects() -> SampleProjects:
     return SampleProjects(get_identity_store(), datasets, get_model_studio_controller().store, get_workspace_store())
 
 
-def get_automation_service() -> AutomationService:
-    """The automation service over the automation tables and the running server's platform."""
+def make_automation_service(feature: Feature) -> AutomationService:
+    """The plugin's service over the automation tables and the running server's platform."""
     from backend.controllers.automation_platform import AutomationPlatform
     from backend.core.engines.datasets.store import DatasetStore
     from backend.dependencies.controller import get_orchestrator
 
     datasets = DatasetStore(settings.DATA_STORAGE_PATH / "uploads", settings.MAX_UPLOAD_MB * 2**20)
-    return AutomationService(get_automation_store(), AutomationPlatform(get_orchestrator(), datasets))
+    service: AutomationService = feature.service(
+        get_automation_store(), AutomationPlatform(get_orchestrator(), datasets)
+    )
+    return service
+
+
+def get_automation_service() -> AutomationService:
+    """The automations plugin's service; 501 naming the plugin when it is not installed."""
+    return make_automation_service(require_feature(AUTOMATIONS))

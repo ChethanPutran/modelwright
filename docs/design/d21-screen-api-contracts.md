@@ -131,7 +131,7 @@ actors (ISS-0102, ISS-0103).
   the user makes; the UI looks it up in the project's lists and keeps it with the progress in the browser.
 - ImportModel `GET /model-studio/import-sources`, `POST /model-studio/imports/analyses`, `POST /model-studio/imports`
   (`core/engines/model_import/`, table `model_import_analyses`; ISS-0175, gaps in ISS-0181).
-- Automations: all ten routes (`core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
+- Automations: all ten routes (the plugin `plugins/modelwright-automations` over `core/features/automations/`, tables `automations` and `automation_runs`, scheduler in the
   lifespan; ISS-0176, disabled types in ISS-0180).
 - CodeView `POST /model-studio/code-sync` (`core/engines/model_studio/code_sync.py`, ISS-0178; `report` is the validator
   report, ISS-0183).
@@ -852,7 +852,7 @@ of `run_ids`.
 On the Pipeline Canvas, a chat assistant drafts pipeline steps from a goal and explains and proposes fixes for problems; nothing changes until the user applies a proposal.
 
 **Status (2026-12-20): implemented** (branch `feat/assistant`). The four routes below are real (`api/routes/assistant.py`,
-contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend:
+contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend: the plugin `plugins/modelwright-assistant` over
 `core/features/assistant/` (`store`: tables `assistant_conversations` and `assistant_messages`, Alembic 0020, per
 project; `platform`: the read-only view of runs, datasets, model graphs and validation, implemented in
 `controllers/assistant_platform.py`; `tools`: the tool definitions and their execution; `llm`: the Anthropic Python SDK
@@ -881,7 +881,7 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   client-side and records the decision with `PATCH .../proposals/{id}`; later replies see the decisions in their history.
 - Auth: the routes are `write` (they store messages), so viewers can read conversations but not chat. Starting a
   conversation and deciding a proposal are audited (`assistant_conversation_started`, `assistant_proposal_decided`).
-- Tested with a fake Anthropic client only (`tests/api/test_assistant.py`); no live call to the Claude API was made
+- Tested with a fake Anthropic client only (`tests/assistant/test_assistant.py`); no live call to the Claude API was made
   while building it.
 
 **Uses today**
@@ -1255,7 +1255,7 @@ Line numbers are the stored row ids (increasing, not contiguous); cursors are `a
 
 PREVIEW: monitor a federated training job across sites (status, per-round global accuracy, per-site contributions) and edit its federated settings.
 
-**Still planned (2026-12-19):** no federated subsystem (ISS-0098).
+**Implemented:** every route below is real (`api/routes/federated.py`, `plugins/modelwright-federated` over the store in `core/features/federated/`, schemas in `api/schemas/federated.py`), plus `POST /federated-jobs`. Sites are simulated (ISS-0485).
 
 **Uses today**
 

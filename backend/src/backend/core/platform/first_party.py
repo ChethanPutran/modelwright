@@ -28,7 +28,7 @@ class FirstPartyPlugin:
 
     @property
     def install(self) -> str:
-        return f"cd backend && uv sync --extra cpu --extra cloud-storage --extra {self.extra}"
+        return f"cd backend && uv sync --inexact --extra cpu --extra cloud-storage --extra {self.extra}"
 
     @property
     def docker(self) -> str:
@@ -362,6 +362,35 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
                 "estimator.boost.LGBMRegressor": "LightGBM regressor",
             },
         },
+    ),
+    FirstPartyPlugin(
+        "federated",
+        "Federated learning",
+        "feature",
+        "Train one model over several simulated sites that share only their updates: FedAvg, FedProx, clipping and noise.",
+        provides={"feature": {"federated": "Federated learning"}},
+    ),
+    FirstPartyPlugin(
+        "classroom",
+        "Classroom",
+        "feature",
+        "A course in a project: assignments, students' progress and results, submissions linked to runs.",
+        provides={"feature": {"classroom": "Classroom"}},
+    ),
+    FirstPartyPlugin(
+        "automations",
+        "Automations",
+        "feature",
+        "Start pipelines, promote models or notify on a schedule, a finished run, new data or drift.",
+        provides={"feature": {"automations": "Automations"}},
+    ),
+    FirstPartyPlugin(
+        "assistant",
+        "Assistant",
+        "feature",
+        "A chat that explains failed runs and drafts pipeline steps, with Claude or a model you run yourself.",
+        needs="A Claude API key, or a server with an OpenAI-compatible API. What the assistant reads is sent to that model.",
+        provides={"feature": {"assistant": "The assistant"}},
     ),
 )
 

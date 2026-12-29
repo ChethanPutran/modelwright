@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from fastapi import FastAPI
 
 from backend.controllers.recipe_controller import RecipeController
+from backend.core.features.automations import AUTOMATIONS
 from backend.core.features.labeling import LABELING
 from backend.core.platform.config import settings
 from backend.core.platform.features import FEATURES
@@ -76,7 +77,10 @@ async def _seed(api: FastAPI, deploy: bool) -> SeedReport:
         else:
             logger.info("No labeling task in the demo: the Labeling plugin is not installed")
         await data.seed_connection(ctx)
-        await studio.seed_automation(ctx)
+        if AUTOMATIONS in FEATURES:
+            await studio.seed_automation(ctx)
+        else:
+            logger.info("No automations in the demo: the Automations plugin is not installed")
         await _activity(api, ctx)
     except Exception:
         # A half-made demo would make the next run think it is complete: remove the project so a rerun starts over.
@@ -104,7 +108,8 @@ async def _activity(api: FastAPI, ctx: SeedContext) -> None:
         await models.seed_production_model(client, ctx, runs)
         await history.seed_base_runs(client, ctx, runs)
         await models.seed_candidate_versions(client, ctx, runs)
-        await workshop.seed_automation_run(client, ctx)
+        if AUTOMATIONS in FEATURES:
+            await workshop.seed_automation_run(client, ctx)
         await workshop.seed_bundle_export(client, ctx)
         await extras.seed_extras(client, ctx)
 

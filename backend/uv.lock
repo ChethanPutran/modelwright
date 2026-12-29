@@ -524,7 +524,6 @@ dependencies = [
     { name = "aiohttp" },
     { name = "aiosqlite" },
     { name = "alembic" },
-    { name = "anthropic" },
     { name = "asyncpg" },
     { name = "av" },
     { name = "beautifulsoup4" },
@@ -568,6 +567,18 @@ cloud-storage = [
     { name = "azure-storage-blob" },
     { name = "google-cloud-storage" },
 ]
+common = [
+    { name = "modelwright-audio" },
+    { name = "modelwright-datagen" },
+    { name = "modelwright-generative" },
+    { name = "modelwright-graph" },
+    { name = "modelwright-hubs" },
+    { name = "modelwright-llm" },
+    { name = "modelwright-onnx" },
+    { name = "modelwright-scrapers" },
+    { name = "modelwright-video" },
+    { name = "modelwright-vision" },
+]
 cpu = [
     { name = "torch", version = "2.14.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
     { name = "torch", version = "2.14.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
@@ -588,11 +599,20 @@ gpu = [
 plugin-3d = [
     { name = "modelwright-3d" },
 ]
+plugin-assistant = [
+    { name = "modelwright-assistant" },
+]
 plugin-audio = [
     { name = "modelwright-audio" },
 ]
+plugin-automations = [
+    { name = "modelwright-automations" },
+]
 plugin-boosting = [
     { name = "modelwright-boosting" },
+]
+plugin-classroom = [
+    { name = "modelwright-classroom" },
 ]
 plugin-cloud = [
     { name = "modelwright-cloud" },
@@ -602,6 +622,9 @@ plugin-datagen = [
 ]
 plugin-distributed = [
     { name = "modelwright-distributed" },
+]
+plugin-federated = [
+    { name = "modelwright-federated" },
 ]
 plugin-generative = [
     { name = "modelwright-generative" },
@@ -674,10 +697,10 @@ requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "aiosqlite", specifier = ">=0.21" },
     { name = "alembic", specifier = "==1.18.4" },
-    { name = "anthropic", specifier = ">=2.23.0" },
     { name = "asyncpg", specifier = "==0.31.0" },
     { name = "av", specifier = ">=19.1.0" },
     { name = "azure-storage-blob", marker = "extra == 'cloud-storage'", specifier = ">=12.20" },
+    { name = "backend", extras = ["plugin-generative", "plugin-vision", "plugin-audio", "plugin-video", "plugin-graph", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-datagen", "plugin-onnx"], marker = "extra == 'common'" },
     { name = "beautifulsoup4", specifier = "==4.14.3" },
     { name = "boto3", specifier = ">=1.45.3" },
     { name = "cryptography", specifier = ">=50.0.1" },
@@ -689,11 +712,15 @@ requires-dist = [
     { name = "httpx", specifier = "==0.28.1" },
     { name = "matplotlib", specifier = ">=3.10" },
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
+    { name = "modelwright-assistant", marker = "extra == 'plugin-assistant'", editable = "../plugins/modelwright-assistant" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
+    { name = "modelwright-automations", marker = "extra == 'plugin-automations'", editable = "../plugins/modelwright-automations" },
     { name = "modelwright-boosting", marker = "extra == 'plugin-boosting'", editable = "../plugins/modelwright-boosting" },
+    { name = "modelwright-classroom", marker = "extra == 'plugin-classroom'", editable = "../plugins/modelwright-classroom" },
     { name = "modelwright-cloud", marker = "extra == 'plugin-cloud'", editable = "../plugins/modelwright-cloud" },
     { name = "modelwright-datagen", marker = "extra == 'plugin-datagen'", editable = "../plugins/modelwright-datagen" },
     { name = "modelwright-distributed", marker = "extra == 'plugin-distributed'", editable = "../plugins/modelwright-distributed" },
+    { name = "modelwright-federated", marker = "extra == 'plugin-federated'", editable = "../plugins/modelwright-federated" },
     { name = "modelwright-generative", marker = "extra == 'plugin-generative'", editable = "../plugins/modelwright-generative" },
     { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
     { name = "modelwright-hubs", marker = "extra == 'plugin-hubs'", editable = "../plugins/modelwright-hubs" },
@@ -745,7 +772,7 @@ requires-dist = [
     { name = "uvicorn", specifier = "==0.58.0" },
     { name = "websockets", specifier = "==16.0" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-boosting", "cloud-storage"]
+provides-extras = ["cpu", "cu", "gpu", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-boosting", "plugin-federated", "plugin-classroom", "plugin-assistant", "plugin-automations", "common", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3445,6 +3472,17 @@ version = "0.1.0"
 source = { editable = "../plugins/modelwright-3d" }
 
 [[package]]
+name = "modelwright-assistant"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-assistant" }
+dependencies = [
+    { name = "anthropic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "anthropic", specifier = ">=2.23.0" }]
+
+[[package]]
 name = "modelwright-audio"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-audio" }
@@ -3454,6 +3492,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "modelwright-generative", editable = "../plugins/modelwright-generative" }]
+
+[[package]]
+name = "modelwright-automations"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-automations" }
 
 [[package]]
 name = "modelwright-boosting"
@@ -3469,6 +3512,11 @@ requires-dist = [
     { name = "lightgbm", specifier = ">=4.7.0" },
     { name = "xgboost", specifier = ">=3.4.1" },
 ]
+
+[[package]]
+name = "modelwright-classroom"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-classroom" }
 
 [[package]]
 name = "modelwright-cloud"
@@ -3494,11 +3542,15 @@ name = "modelwright-datagen"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-datagen" }
 dependencies = [
+    { name = "anthropic" },
     { name = "diffusers" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "diffusers", specifier = ">=0.43" }]
+requires-dist = [
+    { name = "anthropic", specifier = ">=2.23.0" },
+    { name = "diffusers", specifier = ">=0.43" },
+]
 
 [[package]]
 name = "modelwright-distributed"
@@ -3514,6 +3566,11 @@ requires-dist = [
     { name = "kubernetes", specifier = ">=31" },
     { name = "ray", specifier = ">=2.50" },
 ]
+
+[[package]]
+name = "modelwright-federated"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-federated" }
 
 [[package]]
 name = "modelwright-generative"

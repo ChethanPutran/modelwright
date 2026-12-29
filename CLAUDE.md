@@ -52,8 +52,8 @@ cd mcp-server && uv sync && uv run modelwright-mcp      # tests: uv run pytest -
 python3 scripts/check_pr_body.py --file body.md
 
 # Install / update backend dependencies (uv; the lock file is backend/uv.lock)
-cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB)
-#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm / plugin-scrapers / plugin-hubs / plugin-labeling / plugin-datagen / plugin-cloud / plugin-distributed / plugin-mlflow / plugin-serving-pro / plugin-boosting (keep them in every sync)
+cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB); --extra common adds the plugins most people want
+#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm / plugin-scrapers / plugin-hubs / plugin-labeling / plugin-datagen / plugin-cloud / plugin-distributed / plugin-mlflow / plugin-serving-pro / plugin-boosting / plugin-federated / plugin-classroom / plugin-assistant / plugin-automations (keep them in every sync)
 cd backend && uv add <package>          # never pip install into the venv
 
 # Full stack in Docker: frontend (nginx) + API + coordinator + workers + Redis

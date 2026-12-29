@@ -1,0 +1,9 @@
+{
+  "name": "modelwright-assistant",
+  "version": "0.1.0",
+  "description": "A chat that explains problems and drafts pipeline steps, with Claude or a local model.",
+  "kinds": [
+    "feature"
+  ],
+  "plugin_api": "2.5"
+}

@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Runs inside the Modelwright backend's environment (it imports `backend`).
 dependencies = [
+    "anthropic>=2.23.0",
     "diffusers>=0.43",
 ]
 

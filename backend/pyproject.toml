@@ -11,7 +11,6 @@ dependencies = [
     "aiohttp==3.14.5",
     "aiosqlite>=0.21",
     "alembic==1.18.4",
-    "anthropic>=2.23.0",
     "asyncpg==0.31.0",
     "av>=19.1.0",
     "beautifulsoup4==4.14.3",
@@ -88,6 +87,15 @@ plugin-distributed = ["modelwright-distributed"]
 plugin-mlflow = ["modelwright-mlflow"]
 plugin-serving-pro = ["modelwright-serving-pro"]
 plugin-boosting = ["modelwright-boosting"]
+plugin-federated = ["modelwright-federated"]
+plugin-classroom = ["modelwright-classroom"]
+plugin-assistant = ["modelwright-assistant"]
+plugin-automations = ["modelwright-automations"]
+# The plugins most people want, in one extra (D27 §7): `uv sync --extra cpu --extra common`. scripts/start_backend.sh
+# installs it. The others are on the Plugins screen or have their own extra above.
+common = [
+    "backend[plugin-generative,plugin-vision,plugin-audio,plugin-video,plugin-graph,plugin-llm,plugin-scrapers,plugin-hubs,plugin-datagen,plugin-onnx]",
+]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
@@ -153,6 +161,10 @@ modelwright-distributed = { path = "../plugins/modelwright-distributed", editabl
 modelwright-mlflow = { path = "../plugins/modelwright-mlflow", editable = true }
 modelwright-serving-pro = { path = "../plugins/modelwright-serving-pro", editable = true }
 modelwright-boosting = { path = "../plugins/modelwright-boosting", editable = true }
+modelwright-federated = { path = "../plugins/modelwright-federated", editable = true }
+modelwright-classroom = { path = "../plugins/modelwright-classroom", editable = true }
+modelwright-assistant = { path = "../plugins/modelwright-assistant", editable = true }
+modelwright-automations = { path = "../plugins/modelwright-automations", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pypi-torch", extra = "cu" },
