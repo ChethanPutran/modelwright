@@ -871,11 +871,17 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   calling, a timeout answer **502** with a readable message and store nothing.
 - Model Studio gets the assistant too (context kind `model_graph`): the Assistant view in Studio's More… menu is the real
   panel (no `ComingSoon`); its proposals are shown and can be discarded, applying stays on the Pipeline Canvas.
+- Every screen (2026-12-29): a floating button in the app shell opens a chat with the context kind `page`
+  (`page: {path, title}` of the open screen, plus the canvas or graph it shows). One conversation per project and browser
+  tab, kept in `sessionStorage`. Sign-in answers and tokens in the address are not sent. Drafts open on the Pipeline Canvas
+  with the same conversation. The canvas and Model Studio register their own pane (`usePageAssistant`), which the button
+  opens instead. Code: `frontend/src/components/assistant/`.
 - No streaming: one 201 response per message, as the contract says (ISS-0216).
 - Tools (all read-only, scoped to the caller's project): `list_stages`, `describe_stage`, `list_runs`, `explain_run`,
-  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`; and two that only shape the reply:
-  `propose_steps` (each step is checked against the stage catalog: unknown stage and out-of-range or unknown option values
-  are `error` problems, unknown config keys are dropped with a `warning`) and `suggest_followups`. Evidence
+  `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`, `describe_screen` (how to use a screen, from the product tour's texts; the list of screens is in the system prompt); and two that only shape the reply:
+  `propose_steps` (each step is checked against the stage catalog: out-of-range or unknown option values
+  are `error` problems, unknown config keys are dropped with a `warning`; a draft with an unknown stage goes back to
+  the model with the valid ids) and `suggest_followups`. Evidence
   (`based_on`) records stage catalog, dataset and validation lookups.
 - Confirmation: the assistant never writes, runs or deploys. Proposals are data; the builder applies accepted steps
   client-side and records the decision with `PATCH .../proposals/{id}`; later replies see the decisions in their history.

@@ -22,7 +22,7 @@ from typing import Any
 import httpx
 
 from backend.core.features.assistant import AssistantUnavailableError
-from modelwright_assistant.tools import TOOLS, Toolbox
+from modelwright_assistant.tools import TOOLS, Toolbox, screen_list
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,9 @@ EFFORT = "medium"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 REFUSAL_TEXT = "I can't help with that request. Ask me about your pipeline, its runs or its data."
 ROUNDS_TEXT = "I stopped after looking up a lot of data without reaching an answer. Try a narrower question."
+DRAFT_TEXT = "Here is a draft. Check its settings before you accept its steps."  # out of rounds, with a draft attached
 
-SYSTEM_PROMPT = """You are the assistant of Modelwright, a web platform where people build machine-learning \
+SYSTEM_PROMPT = f"""You are the assistant of Modelwright, a web platform where people build machine-learning \
 pipelines on a canvas (data collection, preprocessing, tokenization, featurize, training, fine-tuning, evaluation, \
 optimization, deployment, batch inference) and design model graphs in Model Studio.
 
@@ -47,8 +48,14 @@ the canvas and decides step by step; nothing is applied, run or deployed by you.
 saved or deployed something. If a goal needs a stage the catalog lacks, say so plainly instead of inventing one.
 
 Keep replies short and plain: a few sentences, no headings. End with suggest_followups when there are useful next \
-questions. The canvas state sent with each message is the user's current pipeline; step ids in it are the ids to use \
-for update or remove actions."""
+questions. When a <page> is given, the user asked from that screen: "this" means what it shows, and ids in its path \
+(a run, a dataset) are the ids your tools take. Say so when the tools cannot read what a screen shows. The canvas state sent with each message is the user's current pipeline; step ids in it are the ids to use \
+for update or remove actions.
+
+These are all the screens of the app (section of the sidebar, purpose). To say where something is, name one of them; \
+before saying how to do something, call describe_screen with its name and use its steps and button names, never guessed \
+ones.
+{screen_list()}"""
 
 ClientFactory = Callable[[str, float], Any]
 # Streaming: ``emit("text", {"text": chunk})`` for each piece of the reply, ``emit("tool", {"name": ...})`` when a tool
@@ -153,7 +160,7 @@ async def reply(
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
         messages.append({"role": "user", "content": results})
     logger.info("Assistant reply stopped after %d tool rounds", MAX_TOOL_ROUNDS)
-    return ROUNDS_TEXT
+    return DRAFT_TEXT if toolbox.proposals else ROUNDS_TEXT
 
 
 # --- a local model behind the OpenAI chat API (vLLM and others) ---------------------------------------------------
@@ -407,4 +414,4 @@ async def reply_openai(
                 {"role": "tool", "tool_call_id": call.get("id"), "content": f"Error: {result}" if is_error else result}
             )
     logger.info("Assistant reply stopped after %d tool rounds", MAX_TOOL_ROUNDS)
-    return ROUNDS_TEXT
+    return DRAFT_TEXT if toolbox.proposals else ROUNDS_TEXT

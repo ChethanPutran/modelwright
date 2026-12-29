@@ -86,6 +86,15 @@ server must listen on an address the Docker network can reach (`--host 0.0.0.0` 
 `127.0.0.1`); keep it off the public network with a firewall. Small models follow the tools less reliably than Claude:
 the assistant only proposes drafts, and you still accept each step on the canvas.
 
+### Asking from any screen
+
+The round button in the bottom-right corner opens the assistant on every screen. It is told which screen you are on, so
+"why did this fail?" works on a run's page, and it can explain where something is and how to use it. The chat stays open
+while you move between screens and goes on after a reload; **New chat** starts over. A drafted pipeline has **Open on the
+canvas**, which shows the same chat beside the canvas, where you accept its steps. On the Pipeline Canvas and in Model
+Studio the button opens the assistant pane those screens already have. While the plugin or its model is missing, the chat
+says so and links to the screen where you add it.
+
 ## Python SDK and the `mw` command
 
 `sdk/` holds `modelwright-sdk` (`pip install ./sdk`). Set `MW_URL` (default `http://localhost:8000/api/v1`), `MW_TOKEN`
@@ -361,7 +370,7 @@ Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 **Automations** are the rules behind the Automations screen. Without it nothing fires: your automations are kept, and the
 server's log says how many are waiting.
 
-**Assistant** is the chat of the Pipeline Canvas and Model Studio. What it reads of your project is sent to the model you
+**Assistant** is the chat behind the button on every screen, and of the Pipeline Canvas and Model Studio. What it reads of your project is sent to the model you
 choose, so it is not installed by default, also not by Compose. Without it the chat says so; conversations are kept.
 
 **Data generation** adds the generators that use a model: rows learned from a real table, texts written by a language model,

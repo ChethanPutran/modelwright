@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from backend.core.features.assistant.platform import Platform
 from backend.core.features.assistant.store import PROPOSAL_PREFIX, new_id
+from backend.core.features.workspace.tour import STEPS as TOUR_STEPS
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,14 @@ _STEP_SCHEMA = {
 }
 
 TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "describe_screen",
+        "description": "How to use one screen of the app, step by step, with the names of its buttons. Call it before "
+        "telling the user how to do something.",
+        "input_schema": _schema(
+            {"screen": {"type": "string", "description": "a name from the list of screens"}}, ["screen"]
+        ),
+    },
     {
         "name": "list_stages",
         "description": "The pipeline stages this platform offers (id, name, what each needs and produces). Only "
@@ -124,6 +133,10 @@ class ToolInputError(ValueError):
     """The model called a tool with input that does not fit its schema."""
 
 
+class _ScreenInput(BaseModel):
+    screen: str
+
+
 class _StageId(BaseModel):
     stage_id: str
 
@@ -164,6 +177,18 @@ class _SuggestionsInput(BaseModel):
 
 def _value(status: Any) -> Any:
     return getattr(status, "value", status)
+
+
+def _screens() -> list[dict[str, Any]]:
+    """The screens as the product tour explains them, each with the sidebar section it is in."""
+    return [
+        {**feature, "section": step["title"]} for step in TOUR_STEPS for feature in (step.get("features") or [step])
+    ]
+
+
+def screen_list() -> str:
+    """One line per screen for the system prompt: a model that only had a tool for it guessed the screen instead."""
+    return "\n".join(f"- {s['title']} ({s['section']}): {s['text']}" for s in _screens())
 
 
 def _run_summary(run: dict[str, Any]) -> dict[str, Any]:
@@ -248,6 +273,15 @@ class Toolbox:
             return str(exc), True
         return _dump(result), False
 
+    async def _tool_describe_screen(self, raw: dict[str, Any]) -> Any:
+        wanted = _ScreenInput.model_validate(raw).screen
+        screens = _screens()
+        found = next((s for s in screens if s["title"].lower() == wanted.lower()), None)
+        if found is None:
+            raise LookupError(f"No screen {wanted!r}; the screens are: {', '.join(s['title'] for s in screens)}")
+        how = [step["text"] for step in found.get("how") or []]
+        return {"name": found["title"], "section": found["section"], "for": found["text"], "how": how}
+
     async def _tool_list_stages(self, _: dict[str, Any]) -> Any:
         return [
             {"id": s["id"], "name": s["name"], "requires": s.get("requires"), "produces": s.get("produces")}
@@ -327,6 +361,12 @@ class Toolbox:
         if len(self.proposals) >= MAX_PROPOSALS:
             raise ToolInputError(f"At most {MAX_PROPOSALS} proposals per reply")
         body = _ProposalInput.model_validate(raw)
+        unknown = sorted({s.type for s in body.steps if s.action != "remove"} - set(self._catalog))
+        if unknown:  # nothing the user could accept: the model corrects it instead
+            raise ToolInputError(
+                f"no such stages: {', '.join(unknown)}. Nothing was attached. Propose again with these stage ids only: "
+                f"{', '.join(self._catalog)}"
+            )
         steps, problems = self._check_steps(body.steps)
         proposal = {
             "id": new_id(PROPOSAL_PREFIX),

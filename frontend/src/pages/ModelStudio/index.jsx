@@ -18,6 +18,7 @@ import Palette from './components/Palette.jsx';
 import Inspector from './components/Inspector.jsx';
 import BottomPanel from './components/BottomPanel.jsx';
 import GraphDialog from './components/GraphDialog.jsx';
+import { usePageAssistant } from '../../components/assistant/pageAssistant.js';
 import { VIEWS } from './components/studioViews.js';
 import CodeView from './components/views/CodeView.jsx';
 import ValidationPanel from './components/views/ValidationPanel.jsx';
@@ -175,6 +176,9 @@ function Studio({ graphId }) {
   const fullView = searchParams.get('view');
   const setFullView = (key) => setSearchParams(key ? { view: key } : {});
   const FullView = VIEWS.find((v) => v.key === fullView)?.View;
+  // The floating assistant button opens the studio's own Assistant view.
+  const openAssistant = useCallback(() => setSearchParams({ view: 'assistant' }), [setSearchParams]);
+  usePageAssistant({ shown: fullView === 'assistant', open: openAssistant });
   const [menu, setMenu] = useState(null);
   const [revisions, setRevisions] = useState(null);
   // The revision the working copy was loaded or last saved at, sent with a save so a newer save by someone else is a 409.

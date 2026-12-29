@@ -20,6 +20,7 @@ import ProjectsHomeSidebar, { HOME_SIDEBAR_WIDTH } from './ProjectsHomeSidebar.j
 import NotificationsButton from './notifications/NotificationsButton.jsx';
 import CommandPalette from './commandPalette/CommandPalette.jsx';
 import SidebarFooter from './SidebarFooter.jsx';
+import FloatingAssistant from './assistant/FloatingAssistant.jsx';
 import GuidedProject from './guide/GuidedProject.jsx';
 import ProductTour from './tour/ProductTour.jsx';
 import { currentStep, pointsIntoSidebar, useTourStore } from './tour/tourStore.js';
@@ -332,6 +333,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           <ToolbarSlotContext.Provider value={toolbarSlot}>{children}</ToolbarSlotContext.Provider>
         </PageChromeContext.Provider>
       </Box>
+      {!touring && <FloatingAssistant title={heading?.title || title} right={inspectorOuter} />}
       <ProductTour sidebarWidth={isMobile ? 0 : sidebarWidth} />
       <GuidedProject sidebarWidth={isMobile ? 0 : sidebarWidth} />
     </>
