@@ -33,6 +33,27 @@ export const setProjectId = (projectId) => {
   }
 };
 
+// A link may name its project (?project=<id>), as Doc Explainer's "Open in Studio" does (ISS-0680). Graphs, runs and datasets
+// belong to a project, so a link opened in whatever project this browser had open showed "not found". The link's project
+// becomes this browser's choice before the app starts, and the parameter leaves the address so a reload does not repeat it.
+export const PROJECT_PARAM = 'project';
+
+export const linkedProject = (search) => {
+  const projectId = new URLSearchParams(search).get(PROJECT_PARAM)?.trim();
+  return projectId || null;
+};
+
+export const followProjectLink = (location = window.location, history = window.history) => {
+  const projectId = linkedProject(location.search);
+  if (!projectId) return false;
+  setProjectId(projectId);
+  const params = new URLSearchParams(location.search);
+  params.delete(PROJECT_PARAM);
+  const rest = params.toString();
+  history.replaceState(history.state, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  return true;
+};
+
 // A project was created, renamed or deleted on this page: lists of projects elsewhere on it (the projects home's
 // sidebar) load again.
 const PROJECTS_CHANGED_EVENT = 'modelwright.projectsChanged';
