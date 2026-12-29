@@ -6,6 +6,8 @@ import ErrorBoundary from './Error.jsx';
 import { StyledEngineProvider } from '@mui/material/styles';
 import App from './App.jsx';
 import StageCatalogGate from './components/StageCatalogGate.jsx';
+import AcceptInvite from './pages/AcceptInvite.jsx';
+import { isInvitePage } from './utils/invite.js';
 import './index.css';
 
 const rootElement = document.getElementById('root');
@@ -15,9 +17,11 @@ if (rootElement) {
     <React.StrictMode>
       <StyledEngineProvider injectFirst>
         <ErrorBoundary>
-          <StageCatalogGate>
-            <App />
-          </StageCatalogGate>
+          {isInvitePage(window.location.pathname) ? <AcceptInvite /> : (
+            <StageCatalogGate>
+              <App />
+            </StageCatalogGate>
+          )}
         </ErrorBoundary>
       </StyledEngineProvider>
     </React.StrictMode>
