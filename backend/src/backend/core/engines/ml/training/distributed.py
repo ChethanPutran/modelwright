@@ -95,10 +95,10 @@ def _worker_main(
     global _CONTEXT
     rank = cfg.node_rank * cfg.num_processes + local_rank
     use_cuda = torch.cuda.is_available() and _backend_name(cfg) == "nccl"
-    if use_cuda:
-        torch.cuda.set_device(local_rank)
     device = torch.device("cuda", local_rank) if use_cuda else torch.device("cpu")
     try:
+        if use_cuda:
+            torch.cuda.set_device(local_rank)
         for prepare in setup:
             prepare()
         addr = cfg.master_addr if cfg.num_nodes > 1 else "127.0.0.1"
@@ -140,6 +140,19 @@ def _worker_main(
         _CONTEXT = None
         if dist.is_initialized():
             dist.destroy_process_group()
+        messages.put(("done", local_rank))
+
+
+def _check_gpus(cfg: DistributedConfig) -> None:
+    """Refuse more processes than this machine has GPUs: each process takes one."""
+    if _backend_name(cfg) != "nccl" or not torch.cuda.is_available():
+        return
+    gpus = torch.cuda.device_count()
+    if cfg.num_processes > gpus:
+        raise DistributedTrainingError(
+            f"{cfg.num_processes} training processes need {cfg.num_processes} GPUs, one each, and this run has {gpus}. "
+            f"Lower the number of processes to {gpus}, or run the step where more GPUs are free."
+        )
 
 
 def launch(
@@ -149,6 +162,7 @@ def launch(
 
     ``target`` must be a module-level function (pickled by reference) that calls ``current()`` for its rank.
     """
+    _check_gpus(cfg)
     mp = multiprocessing.get_context("spawn")
     messages = mp.Queue()
     signal = mp.Value("i", 0)
@@ -160,6 +174,7 @@ def launch(
     for p in processes:
         p.start()
     state: dict[str, Any] = {"result": None, "failure": ""}
+    done: set[int] = set()  # local ranks whose code has ended
 
     def handle(message: tuple[Any, ...]) -> None:
         kind, *rest = message
@@ -169,6 +184,8 @@ def launch(
             hooks.checkpoint_saved()
         elif kind == "result":
             state["result"] = rest[0]
+        elif kind == "done":
+            done.add(rest[0])
         elif kind == "error" and not state["failure"]:
             state["failure"] = f"rank {rest[0]} failed:\n{rest[1]}"
 
@@ -178,7 +195,14 @@ def launch(
             try:
                 handle(messages.get(timeout=POLL_SECONDS))
             except queue.Empty:
-                continue
+                # A process that was killed reports nothing, and the others would wait for it until they time out.
+                for i, p in enumerate(processes):
+                    if p.exitcode and i not in done and not state["failure"]:
+                        rank = cfg.node_rank * cfg.num_processes + i
+                        state["failure"] = (
+                            f"rank {rank} ended without a message (exit code {p.exitcode}); "
+                            "a machine that is out of memory stops processes this way"
+                        )
         while True:  # what the ranks sent just before exiting
             try:
                 handle(messages.get(timeout=DRAIN_SECONDS if not state["failure"] else 0.1))
