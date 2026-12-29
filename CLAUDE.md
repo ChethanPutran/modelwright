@@ -53,7 +53,7 @@ python3 scripts/check_pr_body.py --file body.md
 
 # Install / update backend dependencies (uv; the lock file is backend/uv.lock)
 cd backend && uv sync --extra cpu      # or --extra cu for CUDA PyTorch (several GB)
-#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm (keep them in every sync)
+#   first-party plugins are opt-in extras: --extra plugin-polars / plugin-spark / plugin-web-text / plugin-rl / plugin-robotics / plugin-sciml / plugin-onnx / plugin-graph / plugin-3d / plugin-timeseries / plugin-audio / plugin-video / plugin-vision / plugin-generative / plugin-llm / plugin-scrapers (keep them in every sync)
 cd backend && uv add <package>          # never pip install into the venv
 
 # Full stack in Docker: frontend (nginx) + API + coordinator + workers + Redis
@@ -226,8 +226,9 @@ var/                            runtime output (git-ignored), see Configuration
 - **A Model Studio component:** add a `Component` to `core/engines/model_studio/components.py` (params, ports, shape rule,
   parameter count, lowering) and a test that compares its count and output shape with PyTorch. The palette, inspector,
   validator and codegen pick it up.
-- **A scraper:** subclass `SourceScraper` in `core/engines/data_collection/sources.py`, register it in `SCRAPER_CLASSES`, call
-  `checkpoint()` in loops, and add a test with a fake HTTP client.
+- **A scraper:** a `SourceScraper` (`core/engines/data_collection/sources.py`) in a plugin of kind `scraper` (see
+  `plugins/modelwright-scrapers`); call `checkpoint()` in loops, fetch through `self.http`, and add a test with a fake HTTP
+  client. Only the web crawler and the Hugging Face Hub are built in.
 - **An endpoint for a new screen:** write the contract first in `api/planned/<group>.py` (models with an `EXAMPLE`, a
   `planned(...)` route; d21). The frontend mocks from the example; implementing the real route moves the models to
   `api/schemas/<area>.py` and removes the `planned` call.

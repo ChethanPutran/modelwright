@@ -344,6 +344,10 @@ strategy, the data steps Judge answers and Filter answer pairs, and the template
 Correct answers with GRPO with their samples. Fine-tuning on example texts, with LoRA, the full model or a learned prompt,
 needs no plugin.
 
+**Site scrapers** brings sources of the Data collection step: Wikipedia, arXiv, Project Gutenberg, Open Library, and images
+with captions. The web crawler and the Hugging Face Hub need no plugin. A pipeline that names a source of this plugin says
+so when it runs without it.
+
 ## Reinforcement learning (plugin)
 
 Install **Reinforcement learning** on the Plugins screen (see [Plugins](#plugins)). It adds three environments:
@@ -509,7 +513,7 @@ The profile reads at most the first 200,000 rows or 100,000 records and says so 
 
 Fine-tuning a vision-language model needs the **Vision** plugin (see [Plugins](#plugins)); preparing the data does not.
 
-Collect pairs with a **Data collection** step whose only scraper is **Image-caption pairs**: it searches Wikimedia Commons for the topic (every file states its licence), or reads the pages you list under *Pages to read images from* (captions come from `figcaption` or `alt` text). It follows `robots.txt`, skips pages and images that say `noai`/`noimageai`, keeps only jpeg, png and webp within the size limits, drops duplicates, and keeps items with no stated licence only if you tick *Keep images with no stated licence*. Collecting images raises copyright and privacy questions the platform cannot settle for you; the licensed Commons source is the safe default. *Safety filter* **NSFW classifier** also runs a Hub model on every image and stops the run if it cannot load. The step's output is an image-caption dataset.
+Collect pairs with a **Data collection** step whose only scraper is **Image-caption pairs** (from the **Site scrapers** plugin): it searches Wikimedia Commons for the topic (every file states its licence), or reads the pages you list under *Pages to read images from* (captions come from `figcaption` or `alt` text). It follows `robots.txt`, skips pages and images that say `noai`/`noimageai`, keeps only jpeg, png and webp within the size limits, drops duplicates, and keeps items with no stated licence only if you tick *Keep images with no stated licence*. Collecting images raises copyright and privacy questions the platform cannot settle for you; the licensed Commons source is the safe default. *Safety filter* **NSFW classifier** also runs a Hub model on every image and stops the run if it cannot load. The step's output is an image-caption dataset.
 
 Import an image dataset from the Hub with a caption column (**Data → Sources**, the import's `caption_column`; a licence that is not clearly open needs `accept_license`), or lay out a folder yourself: `images/` plus `manifest.jsonl` with one `{"image": "images/a.jpg", "caption": "..."}` per line. Video-and-caption (`videos/`), audio-and-transcript (`audio/`, field `transcript`) and image-and-boxes (`images/` plus `annotations.jsonl`) datasets use the same idea.
 

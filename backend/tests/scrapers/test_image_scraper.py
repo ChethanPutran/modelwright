@@ -6,18 +6,20 @@ import json
 from pathlib import Path
 
 import pytest
-from PIL import Image
-
-from backend.core.engines.data_collection import sources as sources_module
-from backend.core.engines.data_collection.collector import MultiSourceCollector
-from backend.core.engines.data_collection.config import DataCollectionConfig
-from backend.core.engines.data_collection.images import (
+from modelwright_scrapers import image_scraper
+from modelwright_scrapers.image_scraper import ImageScraper
+from modelwright_scrapers.images import (
     ClassifierFilter,
     ImageFilterError,
     commons_images,
     get_filter,
     write_manifest,
 )
+from PIL import Image
+
+from backend.core.engines.data_collection import sources as sources_module
+from backend.core.engines.data_collection.collector import MultiSourceCollector
+from backend.core.engines.data_collection.config import DataCollectionConfig
 from backend.core.engines.data_collection.sources import HttpError, RawResponse, ResponseTooLarge
 from backend.core.engines.ml.modalities.image_text.data import accepts, read_pairs
 
@@ -119,7 +121,7 @@ async def run(cfg, folder: Path, control=None):
 
 @pytest.mark.asyncio
 async def test_commons_pairs_become_an_image_text_dataset(web, tmp_path):
-    api = sources_module.ImageScraper.COMMONS_API
+    api = ImageScraper.COMMONS_API
     web(
         {
             api: commons_answer(
@@ -158,7 +160,7 @@ async def test_commons_pairs_become_an_image_text_dataset(web, tmp_path):
 
 @pytest.mark.asyncio
 async def test_unlicensed_images_are_kept_only_when_allowed(web, tmp_path):
-    api = sources_module.ImageScraper.COMMONS_API
+    api = ImageScraper.COMMONS_API
     answer = commons_answer([("f", "https://up/f.png", "A gradient going down", "")])
     web({api: answer, "https://up/f.png": raw(picture("down"))})
     _c, result = await run(config(), tmp_path / "off")
@@ -169,7 +171,7 @@ async def test_unlicensed_images_are_kept_only_when_allowed(web, tmp_path):
 
 @pytest.mark.asyncio
 async def test_content_type_size_and_dimension_limits(web, tmp_path):
-    api = sources_module.ImageScraper.COMMONS_API
+    api = ImageScraper.COMMONS_API
     items = [
         ("gif", "https://up/1", "Declared as a gif picture", "CC0"),
         ("lie", "https://up/2", "Declared jpeg but really png", "CC0"),
@@ -314,7 +316,7 @@ def test_classifier_filter_rejects_flagged_images():
 
 @pytest.mark.asyncio
 async def test_the_filter_runs_on_every_image(web, tmp_path, monkeypatch):
-    api = sources_module.ImageScraper.COMMONS_API
+    api = ImageScraper.COMMONS_API
     web(
         {
             api: commons_answer([("a", "https://up/a", "A gradient going right", "CC0")]),
@@ -326,14 +328,14 @@ async def test_the_filter_runs_on_every_image(web, tmp_path, monkeypatch):
         def check(self, image):
             return "the safety filter flagged it as test"
 
-    monkeypatch.setattr(sources_module, "get_filter", lambda name: Reject())
+    monkeypatch.setattr(image_scraper, "get_filter", lambda name: Reject())
     _c, result = await run(config(), tmp_path)
     assert result.documents == []
 
 
 @pytest.mark.asyncio
 async def test_stop_keeps_the_pairs_collected_so_far(web, tmp_path):
-    api = sources_module.ImageScraper.COMMONS_API
+    api = ImageScraper.COMMONS_API
     kinds = ["right", "left", "down", "blocks"]
     items = [(k, f"https://up/{k}", f"A {k} picture of a test image", "CC0") for k in kinds]
     web({api: commons_answer(items), **{f"https://up/{k}": raw(picture(k)) for k in kinds}})
@@ -363,7 +365,8 @@ def test_images_run_on_their_own_and_pages_must_be_urls():
         DataCollectionConfig(topic="x", sources=["images", "wikipedia"]).resolved_sources()
     with pytest.raises(ValueError, match="http"):
         DataCollectionConfig(topic="x", sources=["images"], image_pages=["file:///etc/passwd"])
-    assert "images" not in DataCollectionConfig(topic="x", source="all").resolved_sources()
+    everything = DataCollectionConfig(topic="x", source="all").resolved_sources()
+    assert everything[0] == "web" and "images" not in everything and "wikipedia" in everything
 
 
 def test_commons_answer_parsing():
@@ -380,7 +383,7 @@ async def test_the_stage_output_is_the_image_text_dataset_folder(web, monkeypatc
     from backend.core.pipeline.engine.handlers import base_handler
     from backend.core.platform.config import settings
 
-    api = sources_module.ImageScraper.COMMONS_API
+    api = ImageScraper.COMMONS_API
     web(
         {
             api: commons_answer([("a", "https://up/a", "A gradient going right", "CC0")]),
@@ -408,14 +411,14 @@ def commons_sequence(monkeypatch, answers):
 
     async def request(self, url, *, as_json=False, as_bytes=False, **kwargs):
         calls.append(url)
-        if url == sources_module.ImageScraper.COMMONS_API:
+        if url == ImageScraper.COMMONS_API:
             return answers.pop(0), url
         if url.endswith("robots.txt"):
             raise HttpError(url, 404)
         return raw(picture("right")), url
 
     monkeypatch.setattr(sources_module.PoliteHttpClient, "request", request)
-    monkeypatch.setattr(sources_module.ImageScraper, "COMMONS_BUSY_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr(ImageScraper, "COMMONS_BUSY_WAIT_SECONDS", 0.0)
     return calls
 
 
@@ -425,7 +428,7 @@ async def test_a_busy_commons_search_is_retried_not_read_as_no_results(monkeypat
     calls = commons_sequence(monkeypatch, [BUSY, BUSY, answer])
     _collector, result = await run(config(), tmp_path)
     assert [d.content for d in result.documents] == ["A gradient going right"]
-    assert calls.count(sources_module.ImageScraper.COMMONS_API) == 3
+    assert calls.count(ImageScraper.COMMONS_API) == 3
 
 
 @pytest.mark.asyncio
@@ -435,11 +438,11 @@ async def test_a_commons_error_fails_the_scraper_with_the_reason(monkeypatch, tm
     _collector, result = await run(config(), tmp_path)
     scraper = result.snapshot["scrapers"][0]
     assert scraper["state"] == "failed" and "badvalue" in scraper["last_error"]
-    assert calls.count(sources_module.ImageScraper.COMMONS_API) == 1  # a bad request is not retried
+    assert calls.count(ImageScraper.COMMONS_API) == 1  # a bad request is not retried
 
 
 @pytest.mark.asyncio
 async def test_a_commons_search_busy_every_time_gives_up_with_the_reason(monkeypatch, tmp_path):
-    commons_sequence(monkeypatch, [BUSY] * (sources_module.ImageScraper.COMMONS_BUSY_RETRIES + 1))
+    commons_sequence(monkeypatch, [BUSY] * (ImageScraper.COMMONS_BUSY_RETRIES + 1))
     _collector, result = await run(config(), tmp_path)
     assert "too-busy" in result.snapshot["scrapers"][0]["last_error"]

@@ -134,7 +134,6 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/audio/test_joint_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
 - `backend/tests/data_collection/test_hub_token.py`
-- `backend/tests/data_collection/test_image_scraper.py`
 - `backend/tests/data_collection/test_multi_source_collection.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/data_uploads/test_dataset_readers_and_parquet.py`
@@ -224,6 +223,8 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/sciml/test_sciml_content.py`
 - `backend/tests/sciml/test_sciml_equations.py`
 - `backend/tests/sciml/test_sciml_networks.py`
+- `backend/tests/scrapers/test_image_scraper.py`
+- `backend/tests/scrapers/test_scrapers_plugin.py`
 - `backend/tests/security/test_projects.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
 - `backend/tests/shared_memory/test_crash_resume.py`

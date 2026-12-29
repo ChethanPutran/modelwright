@@ -54,7 +54,7 @@ async def test_a_refused_dataset_says_that_it_needs_a_token(hub: list[str | None
 
 
 def test_only_the_hugging_face_source_gets_the_token() -> None:
-    collector = MultiSourceCollector(_config(sources=["wikipedia", "huggingface"]), hub_token=TOKEN)
+    collector = MultiSourceCollector(_config(sources=["web", "huggingface"]), hub_token=TOKEN)
     assert [bool(s.request_headers()) for s in collector.scrapers] == [False, True]
 
 

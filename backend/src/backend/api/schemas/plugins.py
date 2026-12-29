@@ -30,6 +30,7 @@ PluginKindId = Literal[
     "data_step",
     "processing_engine",
     "data_verifier",
+    "scraper",
 ]
 
 

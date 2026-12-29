@@ -10,11 +10,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from backend.common.job_models import DataCollectionJob
-from backend.core.engines.data_collection import collector as collector_module
-from backend.core.engines.data_collection import sources as sources_module
 from backend.core.engines.data_collection.collector import MultiSourceCollector
 from backend.core.engines.data_collection.config import DataCollectionConfig
-from backend.core.engines.data_collection.sources import FETCHING, SourceScraper
+from backend.core.engines.data_collection.sources import FETCHING, SCRAPER_CLASSES, SourceScraper
 from backend.core.pipeline.engine.control import PAUSED, STOPPED
 
 
@@ -47,15 +45,12 @@ def make_fake(scraper_id, kind="web", items=10, delay=0.01, fail_after=None, con
 @pytest.fixture
 def fake_sources(monkeypatch):
     """Replace the real scrapers; returns a function to register fakes."""
-    registry = {}
-    monkeypatch.setattr(sources_module, "SCRAPER_CLASSES", registry)
-    monkeypatch.setattr(collector_module, "SCRAPER_CLASSES", registry)
-    import backend.core.engines.data_collection.config as config_module
+    for name in list(SCRAPER_CLASSES):
+        monkeypatch.delitem(SCRAPER_CLASSES, name)
 
     def register(*fakes):
         for f in fakes:
-            registry[f.id] = f
-        monkeypatch.setattr(config_module, "AVAILABLE_SOURCES", tuple(registry))
+            monkeypatch.setitem(SCRAPER_CLASSES, f.id, f)
 
     return register
 
@@ -69,7 +64,8 @@ def config(sources, limit, **kw):
 # ---------------------------------------------------------------------------
 
 
-def test_legacy_source_values_expand_to_scrapers():
+def test_legacy_source_values_expand_to_scrapers(fake_sources):
+    fake_sources(*(make_fake(name) for name in ("web", "wikipedia", "gutenberg", "openlibrary", "arxiv")))
     assert DataCollectionConfig(source="web").resolved_sources() == ["wikipedia", "web"]
     assert DataCollectionConfig(source="books").resolved_sources() == ["gutenberg", "openlibrary"]
     assert DataCollectionConfig(sources="arxiv, wikipedia").resolved_sources() == ["arxiv", "wikipedia"]

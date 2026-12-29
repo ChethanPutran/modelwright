@@ -57,6 +57,7 @@ KIND_LABELS = {
     "data_step": "Data-pipeline steps",
     "processing_engine": "Processing engines",
     "data_verifier": "Data-generation verifiers",
+    "scraper": "Scrapers",
 }
 PLUGINS_OFF = "Plugins are turned off on this server."
 _REMOTE = re.compile(r"(://|^git@|\.whl$|\.git$)")

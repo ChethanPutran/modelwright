@@ -12,7 +12,7 @@ What exists today (verified in code, see the audit):
 
 | Piece | Where | What it does | Fate |
 |---|---|---|---|
-| Multi-source collector | `core/engines/data_collection/sources.py` (`SourceScraper`, `SCRAPER_CLASSES`: wikipedia, arxiv, web, gutenberg, openlibrary), `collector.py`, `progress.py` | Concurrent, rate-limited (`PoliteHttpClient`) scraping with per-scraper pause/stop, quotas and a live tracker. Writes JSON documents. | Kept; becomes the **`scrape` connector type** (section 4.4). |
+| Multi-source collector | `core/engines/data_collection/sources.py` (`SourceScraper`, `SCRAPER_CLASSES`: web, huggingface, and those plugins register, such as `modelwright-scrapers`), `collector.py`, `progress.py` | Concurrent, rate-limited (`PoliteHttpClient`) scraping with per-scraper pause/stop, quotas and a live tracker. Writes JSON documents. | Kept; becomes the **`scrape` connector type** (section 4.4). |
 | Legacy scraper | `core/engines/data_collection/web_scraper.py`, `book_scraper.py`, `scraper_factory.py` | Older crawler that sent a browser-like User-Agent; never used by the live stage. | Deleted (ISS-0055). |
 | Corpus I/O | `core/engines/ml/modalities/text/corpus.py` | Reads json/jsonl/parquet/csv/txt into a list of dicts, `train.jsonl` / `validation.jsonl` split files, `load_records` loads everything into memory. | Becomes the **text reader** behind the dataset abstraction; in-memory loading replaced by streaming. |
 | Text preprocessing | `core/engines/ml/modalities/text/preprocess.py` | clean → filter (length, language, exact and MinHash/LSH near-dup) → enrich → chunk → split by document; writes `train.jsonl`, `validation.jsonl`, `stats.json`. | Decomposed into **text transform nodes** (section 5.3). |
