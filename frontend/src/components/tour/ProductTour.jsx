@@ -7,7 +7,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, D
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getChecklist } from '../../pages/Onboarding/api';
 import { PAGES, itemHref } from '../../navigation/sections.js';
-import GuideOption from '../guide/GuideOption.jsx';
+import GuideGrid from '../guide/GuideGrid.jsx';
 import { readProgress, useGuideStore } from '../guide/guideStore.js';
 import { completeTour, startTour } from './startTour.js';
 import TourStep from './TourStep.jsx';
@@ -25,15 +25,13 @@ const pageHref = (id) => {
 
 function TourScreen({ screen, onDismiss, guides, onGuide, children }) {
   return (
-    <Dialog open maxWidth="xs" fullWidth aria-labelledby="tour-screen-title" aria-describedby="tour-screen-text"
+    <Dialog open maxWidth="md" fullWidth aria-labelledby="tour-screen-title" aria-describedby="tour-screen-text"
       onClose={(_, reason) => reason === 'escapeKeyDown' && onDismiss()}>
       <DialogTitle id="tour-screen-title">{screen.title}</DialogTitle>
       <DialogContent>
         <DialogContentText id="tour-screen-text">{screen.text}</DialogContentText>
         <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 2, mb: 1 }}>Or build something</Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {guides.map((g) => <GuideOption key={g.id} guide={g} onPick={() => onGuide(g)} />)}
-        </Box>
+        <GuideGrid guides={guides} onPick={onGuide} />
       </DialogContent>
       <DialogActions>{children}</DialogActions>
     </Dialog>
