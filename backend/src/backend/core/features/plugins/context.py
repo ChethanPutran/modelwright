@@ -26,6 +26,7 @@ from backend.core.engines.ml.processing_engines import ProcessingEngine, registe
 from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import register_target
+from backend.core.engines.ml.serving.runtimes import ServingRuntime, register_runtime
 from backend.core.engines.ml.training.finetuning_methods import METHODS, FinetuningMethod
 from backend.core.engines.ml.training.programs import PROGRAMS, ProgramSpec
 from backend.core.engines.model_studio.components import CATEGORIES, COMPONENTS, Component, register
@@ -277,6 +278,12 @@ class PluginContext:
         """Copy finished runs to another tool (kind ``tracker``): the platform hands every run that ended to it."""
         self._require_kind("tracker")
         self._add_undo(lambda: add_tracker(tracker), f"tracker {tracker.id!r}")
+
+    def register_serving_runtime(self, runtime: ServingRuntime) -> None:
+        """Add a model server the Deployment step can use (kind ``serving_runtime``): its image is built and run like the
+        built-in ones. The process that builds images (the deploy runner, when there is one) needs the plugin too."""
+        self._require_kind("serving_runtime")
+        self._add_undo(lambda: register_runtime(runtime), f"serving runtime {runtime.id!r}")
 
     def register_metric(self, metric: Metric) -> None:
         """Add an evaluation metric (kind ``metric``): computed for the tasks it names, labelled in reports, and

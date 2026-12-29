@@ -27,6 +27,7 @@ from backend.core.engines.ml.modalities.text.tokenization_config import Tokeniza
 from backend.core.engines.ml.optimization.config import OptimizationConfig
 from backend.core.engines.ml.serving.config import DeploymentConfig
 from backend.core.engines.ml.serving.release_config import ReleaseConfig
+from backend.core.engines.ml.serving.runtimes import RuntimeSettingsError, runtime_arguments
 from backend.core.engines.ml.training.config import TrainingConfig
 from backend.core.engines.ml.training.finetuning_config import FinetuningConfig
 from backend.core.engines.model_studio.config import ModelGraphStageConfig
@@ -76,6 +77,12 @@ def _single(create: Callable[..., BaseJob], keyword: str, config: type[Any]) -> 
     return build
 
 
+def _deployment(settings: Settings) -> BaseJob:
+    config = DeploymentConfig.model_validate(settings)
+    runtime_arguments(config)  # refuses settings its model server cannot run with, before the steps in front of it run
+    return JobFactory.create_deployment_job(deployment_config=config)
+
+
 # Stage id (the step's ``type`` in a pipeline document) -> how its job is made.
 BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "data_collection": _single(JobFactory.create_data_collection_job, "data_collection_config", DataCollectionConfig),
@@ -86,7 +93,7 @@ BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "finetuning": _finetuning,
     "evaluation": _single(JobFactory.create_evaluation_job, "evaluation_config", EvaluationConfig),
     "optimization": _single(JobFactory.create_optimization_job, "optimization_config", OptimizationConfig),
-    "deployment": _single(JobFactory.create_deployment_job, "deployment_config", DeploymentConfig),
+    "deployment": _deployment,
     "batch_inference": _single(JobFactory.create_batch_inference_job, "batch_inference_config", BatchInferenceConfig),
     "model_graph": _single(JobFactory.create_model_graph_job, "model_graph_config", ModelGraphStageConfig),
     "release": _single(JobFactory.create_release_job, "release_config", ReleaseConfig),
@@ -136,3 +143,5 @@ def build_job(stage: str, settings: Settings | None, name: str = "") -> BaseJob 
     except ValidationError as exc:
         problems = [(".".join(str(p) for p in e["loc"]), e["msg"]) for e in exc.errors()]
         raise StepSettingsError(name or stage, problems) from exc
+    except RuntimeSettingsError as exc:
+        raise StepSettingsError(name or stage, [(exc.field, str(exc))]) from exc

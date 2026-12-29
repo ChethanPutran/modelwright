@@ -80,7 +80,7 @@ services:
         plugins: ./plugins  # the first-party plugins PLUGINS names
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
-        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud}  # first-party plugins to install: onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, polars, spark, web-text, rl, robotics, sciml, mlflow (space-separated)
+        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud}  # first-party plugins to install: onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, polars, spark, web-text, rl, robotics, sciml, mlflow, serving-pro (space-separated)
     # Runs pipeline nodes. Scale with --scale worker=N.
     command: ["python", "-m", "backend.core.pipeline.engine.orchestration.runner", "pipeline-worker"]
     # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
@@ -148,7 +148,7 @@ services:
         plugins: ./plugins  # the first-party plugins PLUGINS names
       args:
         TORCH_EXTRA: ${TORCH_EXTRA:-cpu}  # cu for CUDA wheels
-        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud}  # first-party plugins to install: onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, polars, spark, web-text, rl, robotics, sciml, mlflow (space-separated)
+        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud}  # first-party plugins to install: onnx, graph, 3d, timeseries, audio, video, vision, generative, llm, scrapers, hubs, labeling, datagen, cloud, polars, spark, web-text, rl, robotics, sciml, mlflow, serving-pro (space-separated)
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
     # The machine id is the hostname: a fixed one keeps this machine one row across restarts (ISS-0499).
     hostname: ${MACHINE_NAME:-modelwright-server}

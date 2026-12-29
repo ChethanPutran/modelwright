@@ -341,6 +341,14 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         needs="An MLflow server, or nothing: without one it writes to a folder.",
         provides={"tracker": {"mlflow": "MLflow"}},
     ),
+    FirstPartyPlugin(
+        "serving-pro",
+        "Fast serving",
+        "serving_runtime",
+        "Serve large language models with vLLM: many requests at once, and an OpenAI-compatible API.",
+        needs="An NVIDIA GPU and the NVIDIA Container Toolkit. The first deployment downloads vLLM's image (about 12 GB).",
+        provides={"serving_runtime": {"vllm": "vLLM (OpenAI-compatible API)"}},
+    ),
 )
 
 

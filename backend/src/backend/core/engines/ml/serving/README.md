@@ -20,6 +20,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `logs.py`: The output of a deployment's model servers (D26 §4): Docker containers' stdout and stderr, read once or followed.
 - `metrics.py`: The metrics and traffic-split module copied into every model server image as ``server_metrics.py``.
 - `release_config.py`: Release stage settings: publish a model as a registered version when the run reaches the step (D22 §4.7).
+- `runtimes.py`: Model servers that plugins add beside the built-in one (D26 §6, D27 §5, kind ``serving_runtime``).
 - `server_estimator.py`: Server and Dockerfile templates for Model Studio estimator graphs (scikit-learn, no torch).
 - `server_graph.py`: Server and Dockerfile templates for Model Studio graph models (tabular, image, text, language models).
 - `server_text.py`: Server and Dockerfile templates for Hugging Face language models (text modality).
@@ -28,11 +29,11 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 
 ### Used by other packages (its public interface)
 
-`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `cloud.registry.register_target`, `cloud.registry.target_labels`, `config.DeploymentConfig`, `config.EDITABLE_POLICY_FIELDS`, `config.PLANNED_TARGETS`, `config.POLICY_FIELDS`, `config.serving_policy`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.start_containers`, `deploy.stop_containers`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `logs.CloudLogFollower`, `logs.DEFAULT_TAIL`, `logs.HEARTBEAT_SECONDS`, `logs.LogLine`, `logs.MAX_TAIL`, `logs.docker_logs`, `logs.line`, `logs.merge_lines`, `metrics.INPUTS_PATH`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.POLICY_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`
+`candidates.candidate_name`, `candidates.start_candidate`, `candidates.stop_candidate`, `cloud.base.CloudConfigError`, `cloud.base.CloudCredentialsError`, `cloud.base.CloudTarget`, `cloud.base.EndpointState`, `cloud.base.EndpointStatus`, `cloud.base.deploy_to_cloud`, `cloud.registry.catalog`, `cloud.registry.get_target`, `cloud.registry.is_cloud_target`, `cloud.registry.register_target`, `cloud.registry.target_labels`, `config.DeploymentConfig`, `config.EDITABLE_POLICY_FIELDS`, `config.PLANNED_TARGETS`, `config.POLICY_FIELDS`, `config.serving_policy`, `deploy.CONTAINER_PORT`, `deploy.DeploymentError`, `deploy.build_image`, `deploy.deploy_model`, `deploy.find_runtime`, `deploy.image_tag`, `deploy.list_deployments`, `deploy.push_image`, `deploy.restart`, `deploy.start_containers`, `deploy.stop_containers`, `deploy.undeploy`, `deploy.upgrade_replicas`, `deploy.usage`, `logs.CloudLogFollower`, `logs.DEFAULT_TAIL`, `logs.HEARTBEAT_SECONDS`, `logs.LogLine`, `logs.MAX_TAIL`, `logs.docker_logs`, `logs.line`, `logs.merge_lines`, `metrics.INPUTS_PATH`, `metrics.LATENCY_BUCKETS_MS`, `metrics.METRICS_PATH`, `metrics.POLICY_PATH`, `metrics.ROUTING_PATH`, `metrics.ROUTING_TOKEN_HEADER`, `release_config.ReleaseConfig`, `runtimes.BUILT_IN`, `runtimes.RuntimeSettingsError`, `runtimes.SERVING_RUNTIMES`, `runtimes.ServingRuntime`, `runtimes.register_runtime`, `runtimes.runtime_arguments`
 
 ### Depends on
 
-`engines.ml.modalities.audio`, `engines.ml.runtime`, `platform.config`, `platform.first_party`
+`engines.ml.modalities.audio`, `engines.ml.runtime`, `platform.backends`, `platform.config`, `platform.first_party`
 
 ### Imported by
 
@@ -72,6 +73,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
+- `backend/tests/serving_pro/test_vllm_runtime.py`
 - `backend/tests/video/test_video.py`
 - `backend/tests/vision/test_vision_plugin.py`
 - `backend/tests/vision/test_vlm_trainer.py`

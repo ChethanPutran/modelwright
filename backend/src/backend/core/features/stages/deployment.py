@@ -10,6 +10,7 @@ from backend.common.job_models import DeploymentJob
 from backend.core.engines.ml.serving.cloud.base import deploy_to_cloud
 from backend.core.engines.ml.serving.cloud.registry import get_target, is_cloud_target
 from backend.core.engines.ml.serving.config import PLANNED_TARGETS, serving_policy
+from backend.core.engines.ml.serving.runtimes import runtime_arguments
 from backend.core.features.deployment.deployer import deployment_root, get_deployer
 from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX, new_secret_file
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
@@ -18,8 +19,6 @@ from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
 
 logger = logging.getLogger(__name__)
 
-DOCKER_FRAMEWORKS = {"docker", "fastapi", "container", "custom", ""}
-
 class DeploymentHandler(BaseHandler[DeploymentJob]):
     async def execute(self, job: DeploymentJob) -> dict[str, Any]:
         await self._mark_started(job)
@@ -27,13 +26,10 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
         try:
             if not c.model_path:
                 raise ValueError("No model to deploy: connect a training/fine-tuning/optimization step or set the model")
-            framework = (c.serving_framework or "docker").lower()
-            if framework not in DOCKER_FRAMEWORKS:
-                raise ValueError(f"Serving framework {c.serving_framework!r} is not available; "
-                                 f"use 'docker' (FastAPI model server container)")
+            runtime = runtime_arguments(c)
             target = (c.deployment_target or "local").lower()
             if target == "kubernetes":
-                return await self._deploy_kubernetes(job)
+                return await self._deploy_kubernetes(job, runtime)
             if is_cloud_target(target):
                 return await self._deploy_cloud(job, target)
             if target not in ("local", "docker"):
@@ -55,7 +51,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
                     replicas=c.replicas, host_port=c.host_port, memory_limit=c.memory_limit, cpus=c.cpus,
                     bind_address=c.bind_address, api_key=api_key, routing_token=routing_token,
                     policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count,
-                    gpu_device_ids=c.gpu_device_ids),
+                    gpu_device_ids=c.gpu_device_ids, **runtime),
                 min_interval=2.0)
             result.update({"success": True, "model_path": c.model_path,
                            "summary": f"Serving at {result['endpoint']} ({len(result['containers'])} container(s))"
@@ -75,7 +71,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
             raise
 
 
-    async def _deploy_kubernetes(self, job: DeploymentJob) -> dict[str, Any]:
+    async def _deploy_kubernetes(self, job: DeploymentJob, runtime: dict[str, Any]) -> dict[str, Any]:
         """Image plus Deployment/Service manifests; applied with kubectl when asked (core/features/deployment/kubernetes.py)."""
         c = job.config
         control = self._control_for(job)
@@ -92,7 +88,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
                 namespace=c.k8s_namespace, replicas=c.replicas, memory_limit=c.memory_limit, cpus=c.cpus,
                 service_type=c.k8s_service_type, registry=c.image_registry, apply=c.k8s_apply,
                 kube_context=c.kube_context, api_key=api_key, routing_token=routing_token,
-                policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count),
+                policy=serving_policy(c), gpu=c.gpu, gpu_count=c.gpu_count, **runtime),
             min_interval=2.0)
         where = "applied to" if result["applied"] else "written for"
         result.update({"success": True, "model_path": c.model_path,

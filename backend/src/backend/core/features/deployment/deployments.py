@@ -44,7 +44,7 @@ HEALTH_TIMEOUT_SECONDS = 3.0
 PREDICT_TIMEOUT_SECONDS = 60.0
 MAX_TRY_BODY_BYTES = 16 * 1024 * 1024
 # Routes 'Try it' may call on a model server (core/engines/ml/serving/deploy.py); anything else is refused.
-TRY_ROUTES = ("/predict", "/generate", "/fill-mask", "/caption", "/info", "/health")
+TRY_ROUTES = ("/predict", "/generate", "/fill-mask", "/caption", "/v1/completions", "/v1/chat/completions", "/info", "/health")
 GET_ROUTES = ("/info", "/health")
 DEPLOYMENT_SCAN_LIMIT = 500
 LOG_PAGE = 500  # startup log lines read per query

@@ -27,6 +27,7 @@ from typing import Any, Protocol
 from backend.core.engines.ml.serving.candidates import candidate_name
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT
 from backend.core.engines.ml.serving.metrics import ROUTING_PATH, ROUTING_TOKEN_HEADER
+from backend.core.engines.ml.serving.runtimes import BUILT_IN
 from backend.core.features.deployment.deployer import deployment_root, get_deployer
 from backend.core.features.deployment.deployments import (
     ROUTING_TOKEN_SUFFIX,
@@ -123,6 +124,9 @@ class DockerTraffic:
                 "The deployment's Kubernetes manifests were written but not applied; apply them (or deploy with"
                 " apply on) before starting a rollout"
             )
+        runtime = str((step.get("settings") or {}).get("serving_framework") or "")
+        if runtime.lower() not in BUILT_IN:
+            raise TrafficError(f"Rollouts are not available for a deployment served with {runtime}; deploy the new version")
         routing_token(step)
 
     async def start_candidate(

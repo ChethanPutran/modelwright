@@ -33,6 +33,7 @@ from typing import Any, cast
 from backend.core.engines.ml.modalities.audio import mel
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, prompt_runtime, vlm_runtime
 from backend.core.engines.ml.serving.metrics import server_metrics_source
+from backend.core.engines.ml.serving.runtimes import ServingRuntime, UnknownRuntimeError, serving_runtime
 from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
 from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
 from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
@@ -42,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 LABEL = "modelwright.deployment"
 ROLE_LABEL = f"{LABEL}.role"  # "candidate" on a rollout's candidate containers
+START_LABEL = f"{LABEL}.start_seconds"  # how long the server may take to load its model, when over the usual time
 VERSION_LABEL = f"{LABEL}.version"  # registry version a candidate container serves
 # Containers and images made before the rename to Modelwright: still listed, read and removed, never created.
 LEGACY_LABEL = "llm-platform.deployment"
@@ -60,6 +62,7 @@ RESTART_TIMEOUT_SECONDS = 10  # how long a container may take to stop before Doc
 
 
 PROMPT_FILE = "prompt_runtime.py"
+NOT_SERVED = shutil.ignore_patterns("checkpoints", "lora_adapter", "*.part")  # of a model folder
 
 
 class DeploymentError(RuntimeError):
@@ -154,11 +157,40 @@ def _estimator_versions(spec: dict[str, Any]) -> dict[str, str]:
     return out
 
 
-def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path:
-    """The Docker build context of a model server; ``gpu`` builds the image with the CUDA PyTorch wheels."""
+def find_runtime(name: str) -> ServingRuntime | None:
+    """The plugin runtime a deployment names (None: the built-in servers), or DeploymentError."""
+    try:
+        return serving_runtime(name)
+    except UnknownRuntimeError as exc:
+        raise DeploymentError(str(exc)) from exc
+
+
+def _runtime_context(src: Path, context_dir: Path, runtime: ServingRuntime) -> Path:
+    """The build context of a plugin's runtime: the model, its server and Dockerfile, and the policy layer."""
+    reason = runtime.check(src)
+    if reason:
+        raise DeploymentError(f"{runtime.label} cannot serve this model: {reason}")
+    if context_dir.exists():
+        shutil.rmtree(context_dir)
+    context_dir.mkdir(parents=True)
+    shutil.copytree(src, context_dir / "model", ignore=NOT_SERVED)
+    (context_dir / "server.py").write_text(runtime.server.lstrip(), encoding="utf-8")
+    (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
+    (context_dir / "Dockerfile").write_text(runtime.dockerfile.format(port=CONTAINER_PORT), encoding="utf-8")
+    (context_dir / ".dockerignore").write_text("**/__pycache__\n", encoding="utf-8")
+    _world_readable(context_dir)
+    return context_dir
+
+
+def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime: str = "") -> Path:
+    """The Docker build context of a model server; ``gpu`` builds the image with the CUDA PyTorch wheels, ``runtime``
+    names a plugin's server (``runtimes.py``)."""
     src = Path(model_path)
     if not src.is_dir():
         raise DeploymentError(f"Model directory not found: {model_path}")
+    plugin_runtime = find_runtime(runtime)
+    if plugin_runtime is not None:
+        return _runtime_context(src, context_dir, plugin_runtime)
     graph = graph_runtime.is_graph_model(src)
     prompt = prompt_runtime.is_prompt_model(src)
     if not graph and not prompt and not any((src / f).exists() for f in ("config.json", "optimization.json")):
@@ -166,7 +198,7 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False) -> Path
     if context_dir.exists():
         shutil.rmtree(context_dir)
     context_dir.mkdir(parents=True)
-    shutil.copytree(src, context_dir / "model", ignore=shutil.ignore_patterns("checkpoints", "lora_adapter", "*.part"))
+    shutil.copytree(src, context_dir / "model", ignore=NOT_SERVED)
     if graph:
         shutil.copy(graph_runtime.__file__, context_dir / "graph_runtime.py")
         shutil.copy(input_stats.__file__, context_dir / "input_stats.py")
@@ -257,6 +289,7 @@ def build_image(
     tag: str | None = None,
     customize: Callable[[Path], None] | None = None,
     gpu: bool = False,
+    runtime: str = "",
 ) -> tuple[str, Any, Path]:
     """Build the model server image with the local Docker daemon; returns (tag, image, build context).
     ``deployment_id`` names the build context folder; ``tag`` defaults to ``image_tag(deployment_id)``.
@@ -264,11 +297,11 @@ def build_image(
     client = _client()
     tag = tag or image_tag(deployment_id)
     report(5, "Preparing Docker build context")
-    ctx = build_context(model_path, context_root / deployment_id, gpu)
+    ctx = build_context(model_path, context_root / deployment_id, gpu, runtime)
     if customize is not None:
         customize(ctx)
 
-    report(10, f"Building image {tag} (first build downloads torch; later builds reuse the cached layer)")
+    report(10, f"Building image {tag} (the first build downloads the server's packages; later builds reuse the cached layer)")
     log_tail: list[str] = []
     last = time.time()
     labels = {LABEL: deployment_id, **stack_labels()}
@@ -326,6 +359,8 @@ def deploy_model(
     gpu: bool = False,
     gpu_count: int = 1,
     gpu_device_ids: str = "",
+    runtime: str = "",
+    runtime_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the model image and run it. Ports bind to ``bind_address`` (loopback unless asked otherwise);
     with ``api_key`` every route but /health needs ``X-API-Key`` or a bearer token. ``routing_token`` lets the platform
@@ -344,7 +379,12 @@ def deploy_model(
     short = deployment_id.replace("-", "")[:12]
     if gpu:
         check_gpu_runtime(client)
-    tag, image, ctx = build_image(model_path, deployment_id, context_root, report, should_stop, gpu=gpu)
+    plugin_runtime = find_runtime(runtime)
+    start_seconds = plugin_runtime.start_seconds if plugin_runtime else 0
+    health_timeout = max(health_timeout, start_seconds)
+    tag, image, ctx = build_image(
+        model_path, deployment_id, context_root, report, should_stop, gpu=gpu, runtime=runtime
+    )
 
     containers = []
     ports = []
@@ -366,7 +406,12 @@ def deploy_model(
             name=name,
             ports={f"{CONTAINER_PORT}/tcp": (bind_address, port)},
             **({"network": network} if network else {}),
-            labels={LABEL: deployment_id, f"{LABEL}.replica": str(i), **stack_labels()},
+            labels={
+                LABEL: deployment_id,
+                f"{LABEL}.replica": str(i),
+                **({START_LABEL: str(start_seconds)} if start_seconds else {}),
+                **stack_labels(),
+            },
             mem_limit=memory_limit,
             nano_cpus=int(cpus * 1e9),
             environment={
@@ -375,7 +420,9 @@ def deploy_model(
                 **({"ROUTING_TOKEN": routing_token} if routing_token else {}),
                 **({"POLICY_JSON": json.dumps(policy)} if policy else {}),
                 **({"DEVICE": "cuda"} if gpu else {}),
+                **({"RUNTIME_OPTIONS": json.dumps(runtime_options)} if runtime_options else {}),
             },
+            **({"shm_size": plugin_runtime.shm_size} if plugin_runtime and plugin_runtime.shm_size else {}),
             restart_policy={"Name": "unless-stopped"},
             **({"device_requests": [gpu_request(gpu_count, gpu_device_ids)]} if gpu else {}),
         )
@@ -706,7 +753,8 @@ def start_containers(deployment_id: str, health_timeout: float = 180.0) -> dict[
         f"http://{c.name}:{CONTAINER_PORT}" if settings.DEPLOY_NETWORK else f"http://localhost:{_published_port(c)}"
         for c in replicas
     ]
-    wait_healthy(replicas, probes, health_timeout, lambda: False)
+    slow = [int(s) for c in replicas if (s := container_label(c, START_LABEL)) and s.isdigit()]
+    wait_healthy(replicas, probes, max([health_timeout, *slow]), lambda: False)
     return {"deployment_id": deployment_id, "started_containers": [c.name for c in replicas]}
 
 

@@ -22,6 +22,7 @@ from backend.core.engines.ml.modalities import MODALITIES
 from backend.core.engines.ml.modalities.text.adapters import STRATEGIES
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS
 from backend.core.engines.ml.serving.cloud.registry import CLOUD_TARGETS
+from backend.core.engines.ml.serving.runtimes import SERVING_RUNTIMES
 from backend.core.engines.ml.training.finetuning_methods import METHODS
 from backend.core.engines.ml.training.programs import PROGRAMS
 from backend.core.engines.model_studio.components import COMPONENTS
@@ -87,7 +88,7 @@ def without_plugin_entries(kind: str) -> Iterator[None]:
     counts them as loaded, and the tests after this one would miss them."""
     entries = {"optimization": OPTIMIZATIONS._entries, "modality": MODALITIES._entries, "component": COMPONENTS,
                "training_backend": BACKENDS._entries, "training_program": PROGRAMS._entries,
-               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS, "scraper": SCRAPER_CLASSES, "connector": PLUGIN_HUBS, "feature": FEATURES, "generator": GENERATOR_KINDS, "deployment_target": CLOUD_TARGETS, "compute_provider": CLOUD_COMPUTE_TARGETS, "execution_backend": EXECUTION_BACKENDS, "compute_runtime": LAUNCHERS, "tracker": TRACKERS}[kind]  # fmt: skip
+               "finetuning_method": METHODS._entries, "finetuning_strategy": STRATEGIES._entries, "data_step": STEPS, "scraper": SCRAPER_CLASSES, "connector": PLUGIN_HUBS, "feature": FEATURES, "generator": GENERATOR_KINDS, "deployment_target": CLOUD_TARGETS, "compute_provider": CLOUD_COMPUTE_TARGETS, "execution_backend": EXECUTION_BACKENDS, "compute_runtime": LAUNCHERS, "tracker": TRACKERS, "serving_runtime": SERVING_RUNTIMES}[kind]  # fmt: skip
     moved = {entry for entry, _, _ in provided(kind)}
     before = dict(entries)
     for key in before:

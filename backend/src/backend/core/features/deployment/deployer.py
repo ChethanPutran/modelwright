@@ -70,7 +70,7 @@ def _root_project(context_root: Path) -> str:
     root = context_root.resolve()
     return root.name if root.parent == legacy_deployment_root() else DEFAULT_PROJECT
 
-START_TIMEOUT_SECONDS = 240  # a started deployment loads its model before it answers /health
+START_TIMEOUT_SECONDS = 960  # a started deployment loads its model before it answers /health
 
 
 class Deployer(Protocol):

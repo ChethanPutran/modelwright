@@ -260,6 +260,20 @@ reason. `serving_framework` becomes `runtime` (the old field is read as an alias
 Registry availability; old and new bodies give the same outputs; error shape for each code; OpenAI routes, streaming
 included, against a tiny model; custom schema validation; vLLM image build context (no GPU needed to test the files).
 
+### 6.5 As built: vLLM (D27 step 3)
+
+- `serving/runtimes.py` holds only the runtimes of plugins (`ServingRuntime`, kind `serving_runtime`); the built-in
+  servers stay as they are, and the setting keeps its name `serving_framework` (`docker` or `vllm`).
+- `plugins/modelwright-serving-pro` builds on vLLM's own image with the model copied in. Its `server.py` runs vLLM on a port
+  inside the container and passes requests on behind `server_metrics`, so keys, limits, logs and metrics (§5) are shared.
+  It answers `/v1/chat/completions` and `/v1/completions` (streaming), `/generate`, `/predict`, `/info` and `/health` (503
+  while the model loads).
+- Settings: `serving_max_length`, `serving_gpu_share`, `serving_dtype`; `gpu_count` is vLLM's tensor parallel size.
+- A step that asks for vLLM without a GPU, with less than 8 GB of memory (vLLM alone takes 2) or on a managed cloud is
+  refused before the run starts (`job_builder`). A model it cannot serve is refused before the image is built.
+- Not built: rollouts to a vLLM candidate (refused), and §6.3 and the OpenAI routes for the FastAPI servers.
+- Checked on one RTX A6000 with a small GPT-2 trained in the platform. Not checked: several GPUs, Kubernetes, large models.
+
 ## 7. Phase 6: test a deployment with the project's data
 
 - Try it gets a **Dataset** source beside the file and JSON sources: pick a dataset of the project, a split, N rows

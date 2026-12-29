@@ -93,7 +93,7 @@ The generative plugin is what `video` and `audio` build on: both require it (§9
 | `distributed` | Steps on a Ray cluster and workers as Kubernetes pods (done: `plugins/modelwright-distributed`). The Redis workers, nodes, units and their process and Docker runtimes stay in the core: Compose and the Compute screen are built on them. DeepSpeed stays too: it is one strategy of the core's distributed training, runs in its own environment (the `deepspeed` extra) and the training form already names it |
 | `onnx` | ONNX export and its runtime (onnx, onnxruntime, onnxscript) |
 | `mlflow` | A copy of every finished run in MLflow (done: `plugins/modelwright-mlflow`). The core depended on MLflow without using it; the run history stays the record |
-| `serving-pro` | vLLM or TGI for large language models |
+| `serving-pro` | vLLM for large language models (done: `plugins/modelwright-serving-pro`, D26 §6.5). TGI is not planned: vLLM covers the same models and API |
 
 ### 4.4 Teams and other features
 
@@ -118,13 +118,14 @@ language-model service, so sending data out is installed on purpose), and the ne
 | `execution_backend` | A way to run steps (local and Redis workers are built in) | distributed |
 | `compute_runtime` | How a node runs its workers (process and Docker are built in; plugin API 2.8) | distributed |
 | `tracker` | A tool that finished runs are copied to (plugin API 2.9, `core/platform/trackers.py`) | mlflow |
+| `serving_runtime` | A model server the Deployment step can use (the FastAPI ones are built in; plugin API 2.10, `ml/serving/runtimes.py`) | serving-pro |
 | `storage_backend` | An artifact store (local and the S3, GCS and Azure ones are built in) | outside plugins |
 | `environment` | An environment for policies | rl, robotics |
 | `evaluator` | Metrics and a report for a kind of model | audio, rl, sciml |
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.9, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `generator`, `deployment_target`, `compute_provider`, `compute_runtime`, `tracker`, `optimization`,
+Built so far (plugin API 2.10, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `generator`, `deployment_target`, `compute_provider`, `compute_runtime`, `tracker`, `serving_runtime`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 
