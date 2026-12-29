@@ -420,6 +420,19 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                     ],
                 ),
                 SettingGroup(
+                    title="Machine history",
+                    description="The finished steps each machine's page lists.",
+                    fields=[
+                        f(
+                            "COMPUTE_MACHINE_HISTORY_DAYS",
+                            "Keep machine history (days)",
+                            "number",
+                            "0 keeps it as long as the runs. Older steps keep their run; only where they ran is "
+                            "forgotten.",
+                        ),
+                    ],
+                ),
+                SettingGroup(
                     title="Kubernetes",
                     description="The cluster a kubernetes node runs its worker pods in.",
                     fields=[

@@ -94,6 +94,7 @@ export default function RunsView({ onOpenInBuilder }) {
   }, { replace: true });
   const shown = (runs.data || []).filter(KEEP[filter]).filter(hasKind(kind));
   const chosenId = params.get('run') || shown[0]?.execution_id || null;
+  const linkedStep = params.get('run') === chosenId ? params.get('step') : null; // a step a machine's history links to
   const run = (runs.data || []).find((r) => r.execution_id === chosenId) || null;
   const detail = useApiData(() => chosenId && getRun(chosenId), `run|${chosenId}`);
   const metrics = useApiData(() => chosenId && getMetrics(chosenId), `metrics|${chosenId}`);
@@ -222,7 +223,7 @@ export default function RunsView({ onOpenInBuilder }) {
           };
         })}
         selectedId={chosenId}
-        onSelect={(id) => setParams((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true })}
+        onSelect={(id) => setParams((p) => { const n = new URLSearchParams(p); n.set('run', id); n.delete('step'); return n; }, { replace: true })}
         loading={runs.loading && !runs.data}
         more={moreRuns}
         empty="No runs yet. Build a pipeline and press Run."
@@ -290,7 +291,7 @@ export default function RunsView({ onOpenInBuilder }) {
           ) : <RunSummaryTiles run={run} now={now} />}
           <RunPictures key={chosenId} pictures={pictures.data?.pictures} />
           <RunViews key={`views-${chosenId}`} data={views.data} />
-          <StepTable now={now} steps={run.steps || []} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
+          <StepTable now={now} steps={run.steps || []} highlight={linkedStep} etaSeconds={run.status === 'running' ? detailStep?.eta_seconds : null} />
         </>
       )}
     </Box>

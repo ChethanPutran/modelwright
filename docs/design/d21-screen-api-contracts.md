@@ -1713,6 +1713,9 @@ checks and the last 24 h's step counts; 404 when no heartbeat, node, agent or st
 `GET /compute/machines/{machine_id}/steps?status=&since=&until=&limit=&cursor=` (`MachineStepPage`, keyset pages).
 `GET /compute/utilization` takes `machine_id`; `GET /compute/queue` entries gain `placed_units` and `started_at`;
 `GET /compute/nodes/{id}` and `GET /compute/nodes/discovered` gain `checks_at`, and discovered machines their `checks`.
+These two machine routes are open to project members too (D28 §7): `MachineDetail.read_only` is then true, and the
+page and history hold only their projects' steps (404 for a machine none of them ran on). The Machines panel of the
+Compute screen is a compact list of links to these pages.
 
 **Endpoints**
 

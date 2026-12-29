@@ -1,6 +1,6 @@
 """One machine (D28): the detail of an online node, a heartbeat-only machine, a lost one, local mode and Redis down;
 its live steps (gang steps included); the history of steps that ran on it, stored in indexed columns and backfilled
-by migration 0038; and admin-only access."""
+by migration 0038; a project member's read-only view; and history retention."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity import store as identity
+from backend.core.tenancy.projects import DEFAULT_PROJECT
 from backend.dependencies.admin import get_node_publisher
 from backend.dependencies.ship import get_run_store
 from backend.main import app
@@ -404,14 +405,54 @@ def test_the_routes_page_the_history_and_filter_the_usage(
     assert [s["machine_id"] for s in series] == ["lab-2"]
 
 
-def test_the_machine_page_is_for_platform_admins(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_project_member_sees_a_read_only_page_of_their_own_steps(
+    client: TestClient, run_store: RunStore, publisher: PlanPublisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asyncio.run(_add_node(publisher))
+    mine = _run("r1", [_step("mine", "completed", 2)], project=DEFAULT_PROJECT)
+    theirs = _run("r2", [_step("theirs", "failed", 1), _step("away", "completed", 1, machine="elsewhere")], 4, "p-x")
+    for run in (mine, theirs):
+        asyncio.run(run_store.save(run))
+    monkeypatch.setattr(settings, "ORCHESTRATION_BACKEND", "shared_memory")
+    nodes = {"train": _queue_node("train", NodeStatus.RUNNING, placed_unit="lab-2/gpu0")}
+    beats = [_beat("lab-2/gpu0", "lab-2/gpu0", active=1)]
+    monkeypatch.setattr(compute_routes, "get_orchestrator", lambda: _orchestrator(beats, nodes=nodes))
     token = auth.new_token()
     monkeypatch.setattr(settings, "API_TOKENS", auth.hash_token(token))
     admin = {"Authorization": f"Bearer {token}"}
-    dev = client.post("/api/v1/auth/users", json={"name": "Dev", "role": "developer"}, headers=admin).json()
-    dev_token = client.post("/api/v1/auth/tokens", json={"name": "t", "user_id": dev["id"]}, headers=admin).json()
-    as_dev = {"Authorization": f"Bearer {dev_token['token']}"}
-    host = hardware.machine_id()
-    assert client.get(f"{BASE}/machines/{host}", headers=as_dev).status_code == 403
-    assert client.get(f"{BASE}/machines/{host}/steps", headers=as_dev).status_code == 403
-    assert client.get(f"{BASE}/machines/{host}", headers=admin).status_code == 200
+    store = identity.get_identity_store()
+    dev = asyncio.run(store.create_user("Dev", "developer"))
+    dev_token, _ = asyncio.run(store.create_token(dev["id"], "t"))
+    as_dev = {"Authorization": f"Bearer {dev_token}"}
+
+    full = client.get(f"{BASE}/machines/lab-2", headers=admin).json()
+    assert full["read_only"] is False and full["node"] is not None and full["current"]
+    page = client.get(f"{BASE}/machines/lab-2", headers=as_dev)
+    assert page.status_code == 200, page.text
+    body = page.json()
+    assert body["read_only"] is True and body["node"] is None and body["checks"] == [] and body["current"] == []
+    assert body["counts_24h"] == {"completed": 1} and body["machine"]["editable"] is False
+    assert body["workers"] and all(w["actions"] == [] and w["current_job_ids"] == [] for w in body["workers"])
+    steps = client.get(f"{BASE}/machines/lab-2/steps", headers=as_dev).json()
+    assert [s["node_id"] for s in steps["items"]] == ["mine"]
+    # A machine only other projects used is not theirs to see; the admin sees it.
+    assert client.get(f"{BASE}/machines/elsewhere", headers=as_dev).status_code == 404
+    assert client.get(f"{BASE}/machines/elsewhere", headers=admin).status_code == 200
+    assert client.get(f"{BASE}/utilization", params={"metric": "cpu"}, headers=as_dev).status_code == 403
+    assert client.patch(f"{BASE}/machines/lab-2", json={"name": "x"}, headers=as_dev).status_code == 403
+
+
+def test_machine_history_keeps_the_days_the_admin_set(run_store: RunStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    old, new = _step("old", "completed", 3 * 24 * 60), _step("new", "completed", 1)
+    asyncio.run(run_store.save(_run("r1", [old, new])))
+    assert asyncio.run(run_store.forget_placements(0)) == 0  # 0 keeps everything
+    monkeypatch.setattr(settings, "COMPUTE_MACHINE_HISTORY_DAYS", 2)
+    # Hidden at once, before start-up clears it.
+    page = asyncio.run(machine_detail.history(run_store, "lab-2", {}, since=NOW - timedelta(days=30)))
+    assert [s["node_id"] for s in page["items"]] == ["new"]
+    assert asyncio.run(run_store.forget_placements(2)) == 1
+    monkeypatch.setattr(settings, "COMPUTE_MACHINE_HISTORY_DAYS", 0)
+    page = asyncio.run(machine_detail.history(run_store, "lab-2", {}))
+    assert [s["node_id"] for s in page["items"]] == ["new"]
+    [run] = asyncio.run(run_store.list(limit=10))
+    assert {s["node_id"] for s in run["steps"]} == {"old", "new"}  # the run keeps its steps

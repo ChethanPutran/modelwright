@@ -20,7 +20,7 @@ import builtins
 import json
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -477,6 +477,15 @@ def _parse_time(value: Any) -> datetime | None:
     return parsed.astimezone(UTC) if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def _in_projects(query: Any, projects: Sequence[str] | None) -> Any:
+    """``query`` over pipeline_steps limited to the runs of ``projects`` (None = every project)."""
+    if projects is None:
+        return query
+    return query.join(PipelineRun, PipelineRun.execution_id == PipelineStep.execution_id).where(
+        PipelineRun.project_id.in_(list(projects))
+    )
+
+
 def step_placement_columns(step: dict[str, Any]) -> dict[str, Any]:
     """The ``pipeline_steps`` columns of a snapshot step's machine, unit and times (D28 §4.3)."""
     found = step.get("placement")
@@ -877,8 +886,11 @@ class RunStore:
         async with self._session() as session:
             return [_step_view(step, run) for step, run in (await session.execute(query)).all()]
 
-    async def step_counts_on(self, machine_id: str, since: datetime) -> dict[str, int]:
-        """How many steps that ran on the machine ended since ``since``, per status (completed, failed, cancelled)."""
+    async def step_counts_on(
+        self, machine_id: str, since: datetime, projects: Sequence[str] | None = None
+    ) -> dict[str, int]:
+        """How many steps that ran on the machine ended since ``since``, per status (completed, failed, cancelled);
+        with ``projects``, only the steps of those projects' runs."""
         query = (
             select(PipelineStep.status, func.count())
             .where(
@@ -889,13 +901,32 @@ class RunStore:
             .group_by(PipelineStep.status)
         )
         async with self._session() as session:
-            return {str(status): int(n) for status, n in (await session.execute(query)).all()}
+            rows = (await session.execute(_in_projects(query, projects))).all()
+            return {str(status): int(n) for status, n in rows}
 
-    async def ran_on(self, machine_id: str) -> bool:
-        """Whether a stored step names the machine (it may have been forgotten since)."""
+    async def ran_on(self, machine_id: str, projects: Sequence[str] | None = None) -> bool:
+        """Whether a stored step names the machine (it may have been forgotten since); with ``projects``, a step of
+        one of those projects' runs."""
         query = select(PipelineStep.execution_id).where(PipelineStep.machine_id == machine_id).limit(1)
         async with self._session() as session:
-            return (await session.execute(query)).first() is not None
+            return (await session.execute(_in_projects(query, projects))).first() is not None
+
+    async def forget_placements(self, days: int) -> int:
+        """Clear where steps that ended more than ``days`` days ago ran (machine history retention, D28 §7); the steps
+        and their runs stay. ``days`` 0 keeps everything. Returns how many steps were changed."""
+        if days <= 0:
+            return 0
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        async with self._session() as session, session.begin():
+            result = await session.execute(
+                update(PipelineStep)
+                .where(PipelineStep.machine_id.is_not(None), PipelineStep.ended_at < cutoff)
+                .values(machine_id=None, unit_id=None)
+            )
+        count = changed_rows(result) or 0
+        if count:
+            logger.info("Forgot the machine of %d step(s) that ended more than %d days ago", count, days)
+        return count
 
     async def machine_steps(
         self,
@@ -905,9 +936,11 @@ class RunStore:
         until: datetime | None = None,
         limit: int = 50,
         after: tuple[datetime, str, str] | None = None,
+        projects: Sequence[str] | None = None,
     ) -> builtins.list[dict[str, Any]]:
         """Finished steps that ran on the machine, the last to end first (D28 §4.2). ``after`` is the
-        ``(ended_at, execution_id, node_id)`` of the last step of the previous page."""
+        ``(ended_at, execution_id, node_id)`` of the last step of the previous page; ``projects`` keeps the steps of
+        those projects' runs only."""
         query = (
             select(PipelineStep, PipelineRun)
             .join(PipelineRun, PipelineRun.execution_id == PipelineStep.execution_id)
@@ -917,6 +950,8 @@ class RunStore:
                 PipelineStep.status.in_(list(statuses)),
             )
         )
+        if projects is not None:
+            query = query.where(PipelineRun.project_id.in_(list(projects)))
         if since is not None:
             query = query.where(PipelineStep.ended_at >= since)
         if until is not None:

@@ -90,6 +90,7 @@ class RuntimeSettingsUpdate(BaseModel):
     COMPUTE_ENFORCE_BUDGET: bool | None = Field(None, description="Refuse steps beyond the monthly budget")
     COMPUTE_PREEMPTION: bool | None = Field(None, description="Allow preempting running steps")
     COMPUTE_PREEMPTION_GRACE_SECONDS: int | None = Field(None, ge=0, le=3600, description="Preemption grace period")
+    COMPUTE_MACHINE_HISTORY_DAYS: int | None = Field(None, ge=0, le=36_500, description="Machine history; 0 = keep")
     COMPUTE_CRASH_RESUME_MAX_ATTEMPTS: int | None = Field(None, ge=0, le=1000, description="Resume attempts after a crash")
     SHARED_MEMORY_LEASE_SECONDS: int | None = Field(None, ge=1, le=86_400, description="Worker lease length")
     SHARED_MEMORY_NODE_TIMEOUT_SECONDS: int | None = Field(None, ge=0, le=604_800, description="Step timeout; 0 = none")

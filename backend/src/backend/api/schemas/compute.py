@@ -724,6 +724,7 @@ class MachineDetail(Contract):
         "checks_at": "2026-12-18T10:41:00Z",
         "counts_24h": {"completed": 62, "failed": 3, "cancelled": 0},
         "warning": None,
+        "read_only": False,
     }
     id: str
     name: str
@@ -736,6 +737,11 @@ class MachineDetail(Contract):
     checks_at: datetime | None = None
     counts_24h: dict[str, int] = Field(description="Steps that ended here in the last 24 h, by status")
     warning: str | None = Field(None, description="Why part of the page is missing (Redis down, a plugin backend)")
+    read_only: bool = Field(
+        False,
+        description="a project member's view (not a platform admin): only their projects' steps, no node, reachability "
+        "checks or actions",
+    )
 
 
 class MachineStep(Contract):

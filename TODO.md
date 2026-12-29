@@ -60,9 +60,10 @@ Rules:
   Lambda and RunPod targets are built (D23 phases 3 and 7).
 - [x] Machine page (D28 phases 1 and 2): a page per machine with its live steps, workers, checks, usage and step history.
   Branch `feat/machine-detail-view`.
+- [x] Machine page follow-ups (D28 §7): a compact Machines list, a read-only page for project members, machine history
+  retention (`COMPUTE_MACHINE_HISTORY_DAYS`) and the Runs tab's `step` parameter. Branch `feat/machine-page-follow-ups`.
 - [ ] Machine page phase 3 (D28 §4.4 D4, M8): the last lines of a worker's log on demand, asked of the node agent over
-  the plan channel, redacted, at most 64 KB, audited as `machine_log_viewed`. Also the Runs tab's `step` parameter so
-  the page's Open link selects the step (D28 §8).
+  the plan channel, redacted, at most 64 KB, audited as `machine_log_viewed`.
 - [ ] Join a worker on a second real host with `COMPUTE_REQUIRE_REGISTRATION=true` and a join token, then revoke it
   (ISS-0186; tested only against one local Redis).
 - [ ] Hold one live assistant conversation with a real `ANTHROPIC_API_KEY` (a goal, a failed-run question, apply a
