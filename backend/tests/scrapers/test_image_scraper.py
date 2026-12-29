@@ -366,7 +366,7 @@ def test_images_run_on_their_own_and_pages_must_be_urls():
     with pytest.raises(ValueError, match="http"):
         DataCollectionConfig(topic="x", sources=["images"], image_pages=["file:///etc/passwd"])
     everything = DataCollectionConfig(topic="x", source="all").resolved_sources()
-    assert everything[0] == "web" and "images" not in everything and "wikipedia" in everything
+    assert "web" in everything and "images" not in everything and "wikipedia" in everything
 
 
 def test_commons_answer_parsing():

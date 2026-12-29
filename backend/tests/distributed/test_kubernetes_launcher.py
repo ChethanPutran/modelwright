@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
+from modelwright_distributed import kubernetes as k8s
+from modelwright_distributed.kubernetes import KubernetesLauncher, pod_name
 
 from backend.core.pipeline.compute.agent.agent import NodeAgent
-from backend.core.pipeline.compute.agent.launchers import kubernetes as k8s
 from backend.core.pipeline.compute.agent.launchers import resolve_runtime
 from backend.core.pipeline.compute.agent.launchers.base import EXIT_CODE_UNKNOWN, Availability, Handle
-from backend.core.pipeline.compute.agent.launchers.kubernetes import KubernetesLauncher, pod_name
 from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node, NodeKind, Runtime
 from backend.core.pipeline.compute.plan import NodePlan
 from backend.core.platform.config import settings

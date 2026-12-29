@@ -22,24 +22,25 @@ heartbeat. Start it with ``python -m backend.core.pipeline.engine.orchestration.
 
 ### Used by other packages (its public interface)
 
-`agent.detect_gpus`, `agent.run_agent`, `agent.stop_units`, `launchers.PLANNED_RUNTIMES`, `launchers.resolve_runtime`
+`agent.detect_gpus`, `agent.run_agent`, `agent.stop_units`, `launchers.KIND`, `launchers.LAUNCHERS`, `launchers.Launcher`, `launchers.register_launcher`, `launchers.resolve_runtime`
 
 ### Depends on
 
-`pipeline.execution`, `platform.config`, `platform.storage`
+`pipeline.execution`, `platform.backends`, `platform.config`, `platform.first_party`, `platform.storage`
 
 ### Imported by
 
-`api.routes`, `pipeline.compute`, `pipeline.engine.orchestration`
+`api.routes`, `features.plugins`, `pipeline.compute`, `pipeline.engine.orchestration`
 
 ### Settings read
 
-`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_KUBERNETES_CONTEXT`, `COMPUTE_KUBERNETES_DRAIN_SECONDS`, `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_KUBERNETES_PULL_SECRET`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `REDIS_URL`, `RUNTIME_PATH`
+`ARTIFACT_STORE`, `COMPUTE_DOCKER_NETWORK`, `COMPUTE_WORKER_IMAGE`, `LOG_PATH`, `REDIS_URL`, `RUNTIME_PATH`
 
 ### Tests
 
+- `backend/tests/distributed/test_kubernetes_launcher.py`
+- `backend/tests/first_party_plugins.py`
 - `backend/tests/shared_memory/test_compute_runtimes.py`
-- `backend/tests/shared_memory/test_kubernetes_launcher.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 
 <!-- module-facts:end -->

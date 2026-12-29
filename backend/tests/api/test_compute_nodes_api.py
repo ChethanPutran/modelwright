@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from first_party_plugins import registered
 
 from backend.core.pipeline.compute import node_admin
 from backend.core.pipeline.compute.node_store import NodeStore
@@ -197,7 +198,8 @@ def test_this_machine_detects_its_gpus_and_starts_its_agent(
 def test_nodes_need_shared_workers_and_runtimes_list_what_they_need(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    runtimes = {r["id"]: r for r in client.get(f"{BASE}/runtimes").json()}
+    with registered("modelwright-distributed"):  # the kubernetes runtime
+        runtimes = {r["id"]: r for r in client.get(f"{BASE}/runtimes").json()}
     assert runtimes["process"]["available"] and runtimes["auto"]["available"]
     assert runtimes["docker"]["available"] and "COMPUTE_WORKER_IMAGE" in runtimes["docker"]["reason"]
     assert runtimes["kubernetes"]["available"] and "ARTIFACT_STORE=s3" in runtimes["kubernetes"]["reason"]

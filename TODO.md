@@ -49,7 +49,7 @@ Rules:
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
   image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.
-- [ ] Run the new compute paths for real: a Ray cluster (`ORCHESTRATION_BACKEND=ray`, ISS-0452), a worker killed mid-training with
+- [ ] Run the new compute paths for real: a Ray cluster of several machines (one machine is done, ISS-0452), a worker killed mid-training with
   Redis (crash resume, ISS-0451), an SSH GPU machine provisioned from `POST /compute/cloud/machines` (ISS-0453), and quotas
   with preemption on two concurrent runs (ISS-0450). All are tested with fakes only.
 - [x] Pause-to-checkpoint as a gentler preemption (ISS-0450), also when a more urgent step waits for a unit; branch `feat/preempt-to-checkpoint`. The Compute screen's quotas and cloud machines and the
@@ -248,6 +248,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `labeling`: `plugins/modelwright-labeling`. Branch `feat/plugin-labeling`.
   - [x] Step 3, `datagen`: `plugins/modelwright-datagen`, the last of data. Branch `feat/plugin-datagen`.
   - [x] Step 3, `cloud`: `plugins/modelwright-cloud`, the first of compute. Branch `feat/plugin-cloud`.
+  - [x] Step 3, `distributed`: `plugins/modelwright-distributed` (Ray, Kubernetes pods). Branch `feat/plugin-distributed`.
   - [ ] Step 3: compute and team features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
@@ -256,7 +257,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] GPU rental (RunPod, Lambda).
   - [x] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
   - [ ] The assistant and generators that call an outside language model service, so sending data out is installed on purpose.
-  - [ ] The optional extras (boosting, Kubernetes, DeepSpeed), so they show in the UI. Kaggle and OpenML are done (`hubs`), and diffusers (`datagen`).
+  - [ ] The optional extra `boosting`, so it shows in the UI. Kaggle and OpenML are done (`hubs`), diffusers (`datagen`) and Kubernetes (`distributed`); DeepSpeed stays an environment.
 - New plugins:
   - [ ] `modelwright-explain`: SHAP, integrated gradients, counterfactuals and attention maps for the models we train.
   - [ ] `modelwright-timeseries`: seasonal models, forecasting foundation models and backtests over rolling windows.

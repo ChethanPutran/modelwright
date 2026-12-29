@@ -10,11 +10,12 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-from backend.core.pipeline.compute.agent.launchers import PLANNED_RUNTIMES, resolve_runtime
+from backend.core.pipeline.compute.agent.launchers import KIND, LAUNCHERS, resolve_runtime
 from backend.core.pipeline.compute.node_store import NodeNotFoundError, NodeStore, get_node_store
 from backend.core.pipeline.compute.nodes import ComputeUnit, GpuInfo, Node, NodeStatus, Runtime
 from backend.core.pipeline.compute.plan import AgentHeartbeat, AsyncKeyValue, PlanChannel, PlanPublisher
 from backend.core.platform.config import settings
+from backend.core.platform.first_party import install_hint, provider
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ RUNTIME_NEEDS = {
     Runtime.AUTO: "kubernetes on a node of a Kubernetes cluster; docker when the plan sets hard limits and Docker is "
     "set up on the node; else process",
     Runtime.DOCKER: "Docker, COMPUTE_WORKER_IMAGE and, for GPUs, the NVIDIA container toolkit on the node",
-    Runtime.KUBERNETES: "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the kubernetes extra, "
+    Runtime.KUBERNETES: "a cluster the agent can reach (COMPUTE_KUBERNETES_CONTEXT), the Distributed plugin on its machine, "
     "COMPUTE_WORKER_IMAGE, ARTIFACT_STORE=s3 and, for GPUs, the NVIDIA device plugin",
 }
 
@@ -70,9 +71,10 @@ def require_shared_workers() -> None:
 def runtimes() -> list[dict[str, Any]]:
     out = []
     for runtime in Runtime:
-        planned = PLANNED_RUNTIMES.get(runtime, "")
-        reason = planned or RUNTIME_NEEDS.get(runtime, "")
-        out.append({"id": runtime.value, "label": RUNTIME_LABELS[runtime], "available": not planned, "reason": reason})
+        here = runtime == Runtime.AUTO or runtime.value in LAUNCHERS
+        plugin = None if here else provider(KIND, runtime.value)
+        reason = install_hint(plugin) if plugin is not None else RUNTIME_NEEDS.get(runtime, "")
+        out.append({"id": runtime.value, "label": RUNTIME_LABELS[runtime], "available": here, "reason": reason})
     return out
 
 

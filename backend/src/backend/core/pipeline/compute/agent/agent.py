@@ -36,7 +36,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import cast
 
-from backend.core.pipeline.compute.agent.launchers import CONTAINER_RUNTIMES
+from backend.core.pipeline.compute.agent.launchers import CONTAINER_RUNTIMES, LAUNCHERS, missing_runtime
 from backend.core.pipeline.compute.agent.launchers.base import Handle, Launcher, LauncherUnavailableError
 from backend.core.pipeline.compute.environments import python_for
 from backend.core.pipeline.compute.nodes import KNOWN_POOLS, ComputeUnit, GpuInfo, Node, NodeKind, Runtime, auto_layout
@@ -49,6 +49,7 @@ from backend.core.pipeline.compute.plan import (
     UnitReport,
 )
 from backend.core.pipeline.compute.reachability import ReachabilityCheck, node_checks
+from backend.core.platform.backends import load_plugins
 
 logger = logging.getLogger(__name__)
 
@@ -307,7 +308,7 @@ class NodeAgent:
         try:
             launcher = self.launchers.get(runtime)
             if launcher is None:
-                raise LauncherUnavailableError(f"the {runtime} runtime is not available on this node")
+                raise LauncherUnavailableError(missing_runtime(runtime))
             available = launcher.availability()
             if not available.available:
                 raise LauncherUnavailableError(f"the {runtime} runtime is not set up: {available.reason}")
@@ -441,9 +442,9 @@ def detect_gpus() -> list[GpuInfo]:
 def stop_units(node_id: str | None = None, launcher: Launcher | None = None) -> int:
     """Drain every worker an agent of ``node_id`` started that still runs (``runner node-agent --stop-units``):
     the way to stop a node's units once its agent is stopped. Returns how many were asked to stop."""
-    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, KubernetesLauncher, ProcessLauncher
-
-    launchers: list[Launcher] = [launcher] if launcher else [ProcessLauncher(), DockerLauncher(), KubernetesLauncher()]
+    if launcher is None:
+        load_plugins()  # their runtimes have workers to stop too
+    launchers: list[Launcher] = [launcher] if launcher else [make() for make in LAUNCHERS.values()]
     stopped = 0
     for each in launchers:
         found = each.adopt_all(node_id or socket.gethostname())
@@ -459,18 +460,15 @@ async def run_agent(node_id: str | None = None, layout: str = "single") -> None:
 
     from redis.asyncio import Redis
 
-    from backend.core.pipeline.compute.agent.launchers import DockerLauncher, KubernetesLauncher, ProcessLauncher
+    from backend.core.pipeline.compute.agent.launchers import ProcessLauncher
     from backend.core.platform.config import settings
     from backend.core.platform.storage.artifact_store import get_artifact_store
 
     redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     channel = PlanChannel(cast("AsyncKeyValue", redis))
     process = ProcessLauncher()
-    launchers: dict[str, Launcher] = {
-        process.id: process,
-        DockerLauncher.id: DockerLauncher(),
-        KubernetesLauncher.id: KubernetesLauncher(),
-    }
+    load_plugins()  # before the agent adopts what runs: a plugin's runtime (kubernetes) may hold some of it
+    launchers: dict[str, Launcher] = {**{name: make() for name, make in LAUNCHERS.items()}, process.id: process}
     agent = NodeAgent(node_id or socket.gethostname(), process, channel, layout=layout, launchers=launchers)
     agent.checks = await node_checks(settings.REDIS_URL, get_artifact_store(), Path(settings.RUNTIME_PATH) / "temp")
     for check in agent.checks:

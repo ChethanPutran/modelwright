@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import pickle
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from modelwright_distributed import ray_backend
+from modelwright_distributed.ray_backend import RayNodeDispatcher, cluster_machines, task_resources
 
-from backend.core.pipeline.compute import ray_backend, service
-from backend.core.pipeline.compute.ray_backend import RayNodeDispatcher, cluster_machines, task_resources
-from backend.core.pipeline.engine.orchestration.pipeline_bridge import RemoteNodeError
+from backend.core.pipeline.compute import service
+from backend.core.pipeline.engine.handlers import base_handler
+from backend.core.pipeline.engine.handlers import registry as handler_registry
+from backend.core.pipeline.engine.orchestration.pipeline_bridge import RemoteNodeError, run_serialized_node
 from backend.core.platform.config import settings
 
 
@@ -65,6 +69,28 @@ def test_a_failed_ray_task_becomes_a_remote_node_error() -> None:
     dispatcher = RayNodeDispatcher(client=FakeRay(fail=True))
     with pytest.raises(RemoteNodeError, match="worker died"):
         asyncio.run(dispatcher.dispatch("model_training", _job()))
+
+
+def test_a_step_that_fails_on_the_cluster_says_why_without_a_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The worker's side for real, in this process: its answer must survive the trip between processes (ISS-0651)."""
+
+    class Failing:
+        async def execute(self, job: Any) -> dict[str, Any]:
+            await base_handler.manager.broadcast_to_all_clients({"type": "execution_update"})
+            await base_handler.manager.notify_job_update("j", {"status": "running"})  # no client here: not an error
+            raise ValueError("Input data not found: /x")
+
+    monkeypatch.setattr(base_handler, "manager", base_handler.manager)  # put back what the worker replaces
+    monkeypatch.setattr(handler_registry, "build_node_handlers", lambda: {"data_processing": Failing()})
+
+    class InProcess(FakeRay):
+        def get(self, handle: Any) -> dict[str, Any]:
+            answer: dict[str, Any] = pickle.loads(pickle.dumps(run_serialized_node(self.submitted[-1][0])))
+            return answer
+
+    with pytest.raises(RemoteNodeError) as caught:
+        asyncio.run(RayNodeDispatcher(client=InProcess()).dispatch("data_processing", _job()))
+    assert str(caught.value) == "Input data not found: /x"
 
 
 def test_default_resources_and_cluster_nodes_as_machines() -> None:

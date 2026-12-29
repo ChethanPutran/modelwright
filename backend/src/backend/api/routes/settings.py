@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from backend.api.schemas.settings import RuntimeSettingsPatch
 from backend.controllers.settings_controller import InvalidBackupError, SettingsController
+from backend.core.platform.runtime_settings import UnknownExecutionBackendError
 from backend.core.platform.settings_catalog import SettingSection, settings_catalog
 from backend.core.tenancy.audit import events as audit_events
 from backend.core.tenancy.identity import auth
@@ -56,7 +57,10 @@ async def update_runtime_settings(
     in the catalog (422 names the field), saved under the runtime folder where they override backend/.env, and applied
     at once. Returns the updated catalog."""
     auth.require(principal, "admin")
-    changes = await controller.update_runtime_settings(body)
+    try:
+        changes = await controller.update_runtime_settings(body)
+    except UnknownExecutionBackendError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     audit_events.annotate(
         request,
         resource_id="runtime",

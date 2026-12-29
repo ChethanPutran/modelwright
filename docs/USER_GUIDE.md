@@ -156,7 +156,7 @@ registered at Lambda as `COMPUTE_LAMBDA_SSH_KEY_NAME` with its private key in `C
 created machine; its price per GPU-hour stays on the steps it ran.
 
 Kubernetes: a node of kind `kubernetes` runs its workers as pods (runtime "Automatic" or "Kubernetes pods"). Run its
-agent where it can reach the cluster's API, with `uv sync --extra kubernetes`, `COMPUTE_KUBERNETES_CONTEXT` (empty = the
+agent where it can reach the cluster's API, with the `distributed` plugin on its machine (`uv sync --extra plugin-distributed`), `COMPUTE_KUBERNETES_CONTEXT` (empty = the
 in-cluster service account or the current kubeconfig context), `COMPUTE_KUBERNETES_NAMESPACE`, `COMPUTE_WORKER_IMAGE`
 and `ARTIFACT_STORE=s3` (pods share no disk with the platform). GPUs come from the cluster's NVIDIA device plugin: a
 worker's GPU list gives only how many it gets. Stopping a worker lets it finish its step for up to
@@ -361,6 +361,12 @@ Face Inference Endpoints, and GPU machines from Lambda Cloud and RunPod on the C
 as unavailable, and deployments and machines made earlier stay listed but cannot be reached or deleted from here. Delete
 the ones you no longer need before you turn it off: the provider keeps billing them. Docker, Kubernetes, SSH machines and
 the S3, Google Cloud and Azure artifact stores need no plugin.
+
+**Distributed** runs work on a cluster you already have: the steps on a Ray cluster (Settings, Execution, "Ray cluster"),
+and the workers of a Kubernetes node as pods. The machines of the Ray cluster need the platform's backend; the machine that
+runs a Kubernetes node's agent needs this plugin. Before you turn it off, choose another place to run steps if you use Ray:
+the server does not start with a backend it does not have. Shared workers, and training on several GPUs or machines, need no
+plugin.
 
 ## Reinforcement learning (plugin)
 
