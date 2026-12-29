@@ -16,7 +16,8 @@ export function canvasName(stages) {
   return names.slice(0, MAX_NAMED_STEPS).join(' → ') + (more > 0 ? ` + ${more} more` : '');
 }
 
-/** The saved pipeline whose copy the whole canvas is (Run on a saved pipeline copies it here), or null. */
+/** The saved pipeline whose copy the whole canvas is, or null. Until 2026-12-29 Run on a saved pipeline copied it here, and
+ * a browser may still hold such a copy. */
 export function copiedFrom(stages) {
   const ids = new Set(stages.map((s) => s.definitionId || null));
   return ids.size === 1 ? [...ids][0] : null;
@@ -69,3 +70,9 @@ export async function saveCanvas({ stages, document, link, name = null, api }) {
 const linkFrom = (saved, sent, auto) => ({
   id: saved.id, revision: saved.revision, name: saved.name, auto, sent, stored: saved.document,
 });
+
+/** Run an open saved pipeline: the server runs what it stores, so edits are saved first. Null when saving them failed. */
+export async function runSaved({ definition, dirty, save, run }) {
+  const stored = dirty ? await save() : definition;
+  return stored ? run(stored) : null;
+}

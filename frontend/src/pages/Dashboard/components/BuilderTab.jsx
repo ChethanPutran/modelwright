@@ -24,6 +24,7 @@ import * as builderApi from './builder/api';
 import { rehydrateJobs } from '../../../utils/rehydrateJobs';
 import { pipelineJsonOf, validationBody, validationProblems } from '../../../utils/pipelineValidation';
 import { planConnection } from './builder/connect';
+import { runSaved } from './builder/savedCanvas';
 import { onBuilderPrefill, peekBuilderPrefill, clearBuilderPrefill } from '../../../utils/builderPrefill';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CodeBlock, DesignIcon, fullBleedSx, smallButtonSx, useConfirm } from '../../../components/ui';
@@ -100,7 +101,7 @@ export const BuilderTab = ({
   executionLogs = [],
   definitionId = null,  // /pipelines/:id or ?pipeline=<id>: a saved pipeline
   pathRoute = false,    // the saved pipeline is in the path: opening another one navigates to its path
-  onCloseDefinition,
+  onRunSaved,           // run the open saved pipeline as the server stores it
   onOpenRuns,
 }) => {
   const [selectedId, setSelectedId] = useState(null);
@@ -612,8 +613,10 @@ export const BuilderTab = ({
       setDefinition(next);
       setDefinitionDirty(false);
       notify('Pipeline saved', 'success');
+      return next;
     } catch (err) {
       notify(`Could not save: ${err.message}`, 'error');
+      return null;
     }
   }, [definition, notify]);
 
@@ -787,11 +790,7 @@ export const BuilderTab = ({
   const plural = (n) => `${n} problem${n > 1 ? 's' : ''}`;
 
   const handleRunGuarded = useCallback(async () => {
-    if (saved) {
-      onCloseDefinition?.(definition);
-      return;
-    }
-    if (cascadeActive) {
+    if (!saved && cascadeActive) {
       notify('A cascade is already running', 'warning');
       return;
     }
@@ -809,17 +808,23 @@ export const BuilderTab = ({
     } catch (err) {
       // The check itself failed (server unreachable): run anyway, /execute checks the same and refuses with the reason.
       notify(`Could not check the pipeline before running: ${errorText(err)}`, 'warning');
-    } finally {
-      setChecking(false);
     }
     if (refused.length) {
+      setChecking(false);
       setDockTab('problems');
       notify(`Cannot run: ${plural(refused.length)} (see Problems)`, 'error');
       return;
     }
     // A run the server refuses says why in the log: show it.
-    Promise.resolve(onRun()).then((result) => { if (result && !result.ok) setDockTab('log'); });
-  }, [saved, definition, onCloseDefinition, localProblems, validateOnServer, onRun, notify, cascadeActive]);
+    try {
+      const result = saved
+        ? await runSaved({ definition, dirty: definitionDirty, save: saveDefinition, run: onRunSaved })
+        : await onRun();
+      if (result && !result.ok) setDockTab('log');
+    } finally {
+      setChecking(false);
+    }
+  }, [saved, definition, definitionDirty, saveDefinition, onRunSaved, localProblems, validateOnServer, onRun, notify, cascadeActive]);
 
   const handleValidate = useCallback(async () => {
     setDockTab('problems');
@@ -962,7 +967,7 @@ export const BuilderTab = ({
         onValidate={handleValidate}
         onRun={handleRunGuarded}
         checking={checking}
-        runDisabled={checking || (saved ? false : pipeline.length === 0 || isRunning || cascadeActive)}
+        runDisabled={checking || (saved ? definition.document.nodes.length === 0 : pipeline.length === 0 || isRunning || cascadeActive)}
         onAssistant={saved ? null : () => openAssistant(true)}
       >
         <Button variant="outlined" onClick={() => setBrowsing(true)}>Saved Pipelines…</Button>

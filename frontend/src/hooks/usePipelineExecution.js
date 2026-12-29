@@ -130,9 +130,10 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
   /* Run the entire pipeline                                             */
   /* ------------------------------------------------------------------ */
   
-  // `pipelineId` is the saved pipeline the run belongs to, if any.
-  const run = useCallback(async (pipelineId = null) => {
-    if (!pipeline.length) return { ok: false, reason: 'empty' };
+  // `pipelineId` is the saved pipeline the run belongs to, if any; with `asSaved` the server runs that pipeline as it is
+  // stored (its latest revision) and the canvas is not read.
+  const run = useCallback(async (pipelineId = null, { asSaved = false } = {}) => {
+    if (!asSaved && !pipeline.length) return { ok: false, reason: 'empty' };
 
     setIsRunning(true);
     clearLogs();
@@ -141,7 +142,7 @@ export const usePipelineExecution = (pipeline, setPipeline) => {
       // Run the whole pipeline once. Each node carries its stage's job_id, so
       // the backend executes the registered jobs in dependency order; starting
       // them individually here as well would run every stage twice.
-      const pipelineJson = pipelineJsonOf(pipeline);
+      const pipelineJson = asSaved ? null : pipelineJsonOf(pipeline);
 
       const result = await apiService.executePipelineDirectly({
         pipelineJson,
